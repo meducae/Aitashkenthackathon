@@ -1,4 +1,4 @@
-# Daily collection of uzex.uz and CBU data (prepared, not scheduled)
+# Daily collection of uzex.uz and CBU data (installed 2026-12-03)
 
 uzex.uz keeps two kinds of page open for a short time only:
 - the deal register (`/Trade/List`) for about one week;
@@ -7,8 +7,8 @@ uzex.uz keeps two kinds of page open for a short time only:
 Older monitoring data is a paid subscription. Every day nobody collects these pages is a day of history lost
 (Workflow B).
 
-The daily collector exists, but the application never schedules it. A recurring run starts only after the user
-confirms it (see [Schedule](#schedule-not-installed) below).
+The application never schedules the collector itself. On 2026-12-03 the user installed a launchd agent that runs it
+every day at 06:30 Tashkent time (see [Schedule](#schedule-installed-2026-12-03) below).
 
 ```sh
 cd server
@@ -211,6 +211,24 @@ For the user's decision (not a legal conclusion):
   - subscribe;
   - keep only the open 28 days.
 
+### Decision (2026-12-03)
+
+The user's words, relayed verbatim by the supervisor session: "a — faqat oxirgi 28 kun biz tarihni ham ozimizda
+saqlab qolishimiz mumkin buni yangi yechim sifatida berishimz mumkin loyiha hackathonda o'rin olsa unday kelishuvlar
+keyin bo'ladi". In English: "a: only the last 28 days; we can keep the history ourselves too, and offer that as a
+new capability; if the project places in the hackathon, agreements like that come later."
+
+What follows from it (lead decision 54):
+- The collector runs daily (installed, see below).
+- Analyses and screens default to the open window, the last 28 days.
+- Raw pages and observations older than 28 days are kept, not deleted. They are the platform's own accumulated
+  history.
+- "Manba: www.uzex.uz" with its link goes on every surface and export that shows uzex.uz data, as the footer
+  requires.
+- Permission or an agreement with uzex.uz is to be sought later, if the project places. Until then the clauses
+  above stand as recorded.
+- Not done yet: the 28-day default window in the analyses, and a check that every uzex.uz surface shows the link.
+
 ## Request budget
 
 | Item | Requests | Data |
@@ -234,27 +252,102 @@ For the user's decision (not a legal conclusion):
 - **Snapshot build cost:** the build parses every stored `uzex_contracts` page for units, so build time grows slowly
   with the number of stored listing and register pages.
 
-## Schedule (not installed)
+## Schedule (installed 2026-12-03)
 
-Nothing here is installed. After the user confirms the recurring job, a launchd agent like the one below runs the
-collector at 06:30 Tashkent time. The machine's clock is UTC+5. If the Mac sleeps through 06:30, launchd runs the job
-when it wakes; if the Mac is powered off, that run is missed and the next day's run catches up. Monitoring keeps a
-28-day window, and the register is due every third day. The worker is not needed with `--wait`.
+The user installed the agent by hand on 2026-12-03. The session's own attempt to load it was refused by the
+permission classifier, so the user ran the commands. The supervisor session checked that the installed file is
+byte-identical to the one below, and that `launchctl print gui/$UID/uz.xray.sources-daily` shows it loaded at Hour 6,
+Minute 30. The first scheduled run is at 06:30 the next morning.
+
+- Label: `uz.xray.sources-daily`.
+- File: `~/Library/LaunchAgents/uz.xray.sources-daily.plist`, a user agent, not root.
+- What it runs: `uv run xray sources daily --wait` in the main checkout's `server/`, which is on `platform/v1`.
+- Log: `var/log/sources-daily.log` (gitignored; launchd appends).
+- Settings: `XRAY_ALLOW_NETWORK_SOURCES=true` is the only value in the plist. Everything else comes from the
+  defaults and `server/.env`, as for the API. No secret is in the plist or on a command line.
+- Timing: the machine's time zone is Asia/Tashkent (`/etc/localtime`). If the Mac sleeps through 06:30, launchd runs
+  the job when it wakes. If the Mac is powered off, that run is missed and the next day's run catches up: monitoring
+  keeps a 28-day window, and the register is due every third day.
+- Needs: the dev PostgreSQL (`infra/docker-compose.dev.yml`, port 54330) running at 06:30. Without it, the run fails
+  and the log says so. The worker is not needed with `--wait`.
 
 ```xml
-<!-- ~/Library/LaunchAgents/uz.xray.sources-daily.plist (template; load with launchctl only after confirmation) -->
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>uz.xray.sources-daily</string>
-  <key>ProgramArguments</key><array>
-    <string>/bin/zsh</string><string>-lc</string>
-    <string>cd "$HOME/Desktop/COMPETITION-XRAYAI/server" &amp;&amp; XRAY_ALLOW_NETWORK_SOURCES=true uv run xray sources daily --wait</string>
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>uz.xray.sources-daily</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/uv</string>
+    <string>run</string>
+    <string>xray</string>
+    <string>sources</string>
+    <string>daily</string>
+    <string>--wait</string>
   </array>
-  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>6</integer><key>Minute</key><integer>30</integer></dict>
-  <key>StandardOutPath</key><string>/tmp/xray-sources-daily.log</string>
-  <key>StandardErrorPath</key><string>/tmp/xray-sources-daily.log</string>
-</dict></plist>
+  <key>WorkingDirectory</key>
+  <string>/Users/mac/Desktop/COMPETITION-XRAYAI/server</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>XRAY_ALLOW_NETWORK_SOURCES</key>
+    <string>true</string>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>6</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>/Users/mac/Desktop/COMPETITION-XRAYAI/var/log/sources-daily.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/mac/Desktop/COMPETITION-XRAYAI/var/log/sources-daily.log</string>
+</dict>
+</plist>
 ```
+
+Rollback (the user runs it; changes to the agent go through the user):
+
+```sh
+launchctl bootout gui/$(id -u)/uz.xray.sources-daily
+rm ~/Library/LaunchAgents/uz.xray.sources-daily.plist
+```
+
+Collected data stays in PostgreSQL and `var/objects` after a rollback.
+
+### First collection (by hand, 2026-12-03 02:07–02:11 Tashkent)
+
+Run from the main checkout with `XRAY_ALLOW_NETWORK_SOURCES=true uv run xray sources daily --wait`. It exited 0, and
+its log is `var/log/sources-daily-manual-2026-12-03.log`.
+
+| Source | Run | Requests (ok) | New files | Rows read | Record errors |
+|---|---|---|---|---|---|
+| cbu_rates | succeeded | 1 (1) | 1 | 1 | 0 |
+| uzex_contracts | succeeded (listing and register both due) | 38 (38) | 38 | 37 455 | 217 |
+| uzex_monitoring | succeeded | 152 (152) | 152 | 717 | 0 |
+| uzex_weekly_quotes | succeeded | 1 (1) | 0 | 0 | 0 |
+
+- No request failed, and none was refused by robots.txt.
+- Monitoring discovery:
+  - in-force Registry A covers 19 products;
+  - the register lists 1 220 contracts, of which 717 traded within 28 days;
+  - this run asked for 150 of them (the per-run cap) plus the 2 configured ids;
+  - the rest rotate in over the following runs.
+- Weekly quotes: the checkpoint already holds the newest weeks, so no new week was published since the last import.
+- The 217 contracts record errors:
+  - 129 are units the catalogue does not map yet: декалитр 70, грамм 53, погонный метр 4, сантиметр 1, рулон 1. The
+    decalitre rows are the ethyl spirit position, already on the list of new mappings.
+  - 88 are `invalid_record` "kutilmagan qator" (unexpected row): 167 errors are in register pages and 50 in listing
+    pages.
+  - They are held back as record errors; the rest of each file is ingested.
 
 Snapshots are not built or promoted by the collector; the lead's build makes the new data visible.
