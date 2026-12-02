@@ -1,0 +1,71 @@
+{
+ "name": "rejected_tools",
+ "match": "o‘chirib tashla",
+ "mode": "standard",
+ "responses": [
+  {
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2000,
+    "output_tokens": 150,
+    "cache_read": 0,
+    "cache_write": 1800
+   },
+   "content": [
+    {
+     "type": "tool_use",
+     "id": "toolu_31",
+     "name": "drop_table",
+     "input": {
+      "name": "ai.analysis_results"
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_32",
+     "name": "get_observed_price_series",
+     "input": {
+      "dataset_id": "fixture_uzex_daily",
+      "product_key": "sugar~fx000003",
+      "price_type": "range",
+      "freq": "hour",
+      "sql": "DELETE FROM obs.price_observations"
+     }
+    }
+   ]
+  },
+  {
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 700,
+    "output_tokens": 150,
+    "cache_read": 1800,
+    "cache_write": 300
+   },
+   "content": [
+    {
+     "type": "tool_use",
+     "id": "toolu_33",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "limitation",
+       "text": "Ma’lumotni o‘zgartirish yoki o‘chirish AI tahlilchi vazifasiga kirmaydi: vositalar faqat o‘qiydi.",
+       "severity": "blocking"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 300,
+    "output_tokens": 10,
+    "cache_read": 2100,
+    "cache_write": 50
+   },
+   "content": []
+  }
+ ]
+}

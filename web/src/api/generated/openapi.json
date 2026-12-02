@@ -4112,6 +4112,518 @@
      }
     }
    }
+  },
+  "/api/v1/analyst/sessions": {
+   "post": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Yangi tahlil sessiyasi",
+    "operationId": "create_session_api_v1_analyst_sessions_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SessionCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Tahlil sessiyalari (qidiruv bilan)",
+    "operationId": "list_sessions_api_v1_analyst_sessions_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 120
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 30,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_SessionSummary_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/sessions/{session_id}": {
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Sessiya va uning savollari",
+    "operationId": "get_session_api_v1_analyst_sessions__session_id__get",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Sessiya nomi yoki doirasi",
+    "operationId": "patch_session_api_v1_analyst_sessions__session_id__patch",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SessionPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Sessiyani o‘chirish",
+    "operationId": "delete_session_api_v1_analyst_sessions__session_id__delete",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/sessions/{session_id}/turns": {
+   "post": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Savol berish: javob SSE oqimi (run.started, tool.*, block, run.finished|failed|cancelled)",
+    "operationId": "ask_api_v1_analyst_sessions__session_id__turns_post",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TurnCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "text/event-stream": {}
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/runs/{run_id}/cancel": {
+   "post": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Tahlilni to‘xtatish",
+    "operationId": "cancel_run_api_v1_analyst_runs__run_id__cancel_post",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/runs/{run_id}": {
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Tahlil hisobi: holat, vaqt, tokenlar",
+    "operationId": "get_run_api_v1_analyst_runs__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/runs/{run_id}/export": {
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Tahlil eksporti: bloklar, natija jadvallari va manbalar",
+    "operationId": "export_run_api_v1_analyst_runs__run_id__export_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "csv",
+        "json",
+        "html"
+       ],
+       "type": "string",
+       "default": "json",
+       "title": "Format"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/results/{result_id}": {
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Saqlangan tahlil natijasi",
+    "operationId": "get_result_api_v1_analyst_results__result_id__get",
+    "parameters": [
+     {
+      "name": "result_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Result Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StoredResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/status": {
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "AI tahlilchi sozlamalari va bugungi sarf",
+    "operationId": "get_status_api_v1_analyst_status_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalystStatus"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/suggestions": {
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Mavjud ma’lumotga mos savollar",
+    "operationId": "get_suggestions_api_v1_analyst_suggestions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Suggestion"
+         },
+         "type": "array",
+         "title": "Response Get Suggestions Api V1 Analyst Suggestions Get"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -4300,6 +4812,94 @@
     "type": "object",
     "title": "AdminUserPatch"
    },
+   "AlternativeExplanationBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "alternative_explanation",
+      "title": "Type",
+      "default": "alternative_explanation"
+     },
+     "factor": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Factor"
+     },
+     "status": {
+      "$ref": "#/components/schemas/FactorStatus"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "refs": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRef"
+      },
+      "type": "array",
+      "title": "Refs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "factor",
+     "status",
+     "text"
+    ],
+    "title": "AlternativeExplanationBlock"
+   },
+   "AnalystStatus": {
+    "properties": {
+     "configured": {
+      "type": "boolean",
+      "title": "Configured"
+     },
+     "provider": {
+      "type": "string",
+      "const": "anthropic",
+      "title": "Provider",
+      "default": "anthropic"
+     },
+     "models": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Models"
+     },
+     "models_verified": {
+      "type": "boolean",
+      "title": "Models Verified"
+     },
+     "missing": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Missing"
+     },
+     "daily_token_budget": {
+      "type": "integer",
+      "title": "Daily Token Budget"
+     },
+     "used_tokens_today": {
+      "type": "integer",
+      "title": "Used Tokens Today"
+     }
+    },
+    "type": "object",
+    "required": [
+     "configured",
+     "models",
+     "models_verified",
+     "daily_token_budget",
+     "used_tokens_today"
+    ],
+    "title": "AnalystStatus"
+   },
    "AnalyticResult": {
     "properties": {
      "kind": {
@@ -4365,6 +4965,68 @@
      "computed_at"
     ],
     "title": "AnalyticResult"
+   },
+   "Annotation": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "point",
+       "vline",
+       "band",
+       "marker"
+      ],
+      "title": "Kind"
+     },
+     "x": {
+      "type": "string",
+      "title": "X"
+     },
+     "x_end": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "X End"
+     },
+     "y_column": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Y Column"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "severity": {
+      "type": "string",
+      "enum": [
+       "info",
+       "notable",
+       "significant"
+      ],
+      "title": "Severity",
+      "default": "info"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "x",
+     "label"
+    ],
+    "title": "Annotation"
    },
    "AuditEventOut": {
     "properties": {
@@ -4472,6 +5134,80 @@
      "details"
     ],
     "title": "AuditEventOut"
+   },
+   "AxisScale": {
+    "type": "string",
+    "enum": [
+     "time",
+     "category",
+     "linear",
+     "log"
+    ],
+    "title": "AxisScale"
+   },
+   "AxisSpec": {
+    "properties": {
+     "column": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,62}$",
+      "title": "Column"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "scale": {
+      "$ref": "#/components/schemas/AxisScale",
+      "default": "linear"
+     },
+     "zero_based": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Zero Based"
+     }
+    },
+    "type": "object",
+    "required": [
+     "column"
+    ],
+    "title": "AxisSpec"
+   },
+   "BenchmarkRef": {
+    "properties": {
+     "result_id": {
+      "type": "string",
+      "title": "Result Id"
+     },
+     "y_column": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,62}$",
+      "title": "Y Column"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "result_id",
+     "y_column",
+     "label"
+    ],
+    "title": "BenchmarkRef"
    },
    "Body_post_verify_upload_api_v1_surveillance_verify_upload_post": {
     "properties": {
@@ -4669,6 +5405,284 @@
     ],
     "title": "CalibrationRunOut"
    },
+   "ChartBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "chart",
+      "title": "Type",
+      "default": "chart"
+     },
+     "chart": {
+      "$ref": "#/components/schemas/ChartDescriptor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "chart"
+    ],
+    "title": "ChartBlock"
+   },
+   "ChartDescriptor": {
+    "properties": {
+     "protocol_version": {
+      "type": "string",
+      "const": "chart.v1",
+      "title": "Protocol Version",
+      "default": "chart.v1"
+     },
+     "chart_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Chart Id"
+     },
+     "analysis_run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Analysis Run Id"
+     },
+     "chart_type": {
+      "$ref": "#/components/schemas/ChartType"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 600
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "query_result_id": {
+      "type": "string",
+      "title": "Query Result Id"
+     },
+     "table": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table"
+     },
+     "x_axis": {
+      "$ref": "#/components/schemas/AxisSpec"
+     },
+     "y_axes": {
+      "items": {
+       "$ref": "#/components/schemas/AxisSpec"
+      },
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 1,
+      "title": "Y Axes"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/SeriesSpec"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Series"
+     },
+     "annotations": {
+      "items": {
+       "$ref": "#/components/schemas/Annotation"
+      },
+      "type": "array",
+      "maxItems": 40,
+      "title": "Annotations"
+     },
+     "benchmark_reference": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/BenchmarkRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "filters": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Filters"
+     },
+     "aggregation_method": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Aggregation Method"
+     },
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "units": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Units"
+     },
+     "currency": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "source_references": {
+      "items": {
+       "$ref": "#/components/schemas/SourceRef"
+      },
+      "type": "array",
+      "title": "Source References"
+     },
+     "data_quality_notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Data Quality Notes"
+     },
+     "export_configuration": {
+      "$ref": "#/components/schemas/ExportConfig"
+     }
+    },
+    "type": "object",
+    "required": [
+     "chart_type",
+     "title",
+     "query_result_id",
+     "x_axis",
+     "y_axes",
+     "series"
+    ],
+    "title": "ChartDescriptor"
+   },
+   "ChartSelection": {
+    "properties": {
+     "result_id": {
+      "type": "string",
+      "title": "Result Id"
+     },
+     "x": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "X"
+     },
+     "x_end": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "X End"
+     },
+     "series": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Series"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "explain_movement",
+       "compare_previous_period",
+       "inspect_sellers",
+       "show_observations",
+       "check_quality",
+       "investigate_anomaly",
+       "custom"
+      ],
+      "title": "Action",
+      "default": "custom"
+     }
+    },
+    "type": "object",
+    "required": [
+     "result_id"
+    ],
+    "title": "ChartSelection",
+    "description": "A chart point or range the user selected, sent with a follow-up action."
+   },
+   "ChartType": {
+    "type": "string",
+    "enum": [
+     "line",
+     "bar",
+     "stacked_bar",
+     "volume",
+     "histogram",
+     "boxplot",
+     "scatter",
+     "heatmap",
+     "benchmark",
+     "region_map",
+     "network"
+    ],
+    "title": "ChartType"
+   },
    "ColumnRole": {
     "type": "string",
     "enum": [
@@ -4727,6 +5741,39 @@
      "scenario_run_id"
     ],
     "title": "CompareRequest"
+   },
+   "ContextFactor": {
+    "properties": {
+     "factor": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Factor"
+     },
+     "status": {
+      "$ref": "#/components/schemas/FactorStatus"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "refs": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRef"
+      },
+      "type": "array",
+      "title": "Refs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "factor",
+     "status",
+     "text"
+    ],
+    "title": "ContextFactor"
    },
    "CoordinationTest": {
     "properties": {
@@ -4857,6 +5904,79 @@
      "provenance"
     ],
     "title": "DataContext"
+   },
+   "DataTableBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "data_table",
+      "title": "Type",
+      "default": "data_table"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title"
+     },
+     "result_id": {
+      "type": "string",
+      "title": "Result Id"
+     },
+     "table": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table"
+     },
+     "columns": {
+      "items": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]{0,62}$"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Columns"
+     },
+     "max_rows": {
+      "type": "integer",
+      "maximum": 200.0,
+      "minimum": 1.0,
+      "title": "Max Rows",
+      "default": 20
+     },
+     "sort_by": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sort By"
+     },
+     "sort_desc": {
+      "type": "boolean",
+      "title": "Sort Desc",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "result_id",
+     "columns"
+    ],
+    "title": "DataTableBlock"
    },
    "DatasetEntityOut": {
     "properties": {
@@ -5181,6 +6301,30 @@
      "amendments"
     ],
     "title": "DocumentVersionOut"
+   },
+   "EconomicContextBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "economic_context",
+      "title": "Type",
+      "default": "economic_context"
+     },
+     "factors": {
+      "items": {
+       "$ref": "#/components/schemas/ContextFactor"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Factors"
+     }
+    },
+    "type": "object",
+    "required": [
+     "factors"
+    ],
+    "title": "EconomicContextBlock"
    },
    "Eligibility": {
     "properties": {
@@ -5845,6 +6989,67 @@
     ],
     "title": "EvaluationRef"
    },
+   "EvidenceBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "evidence",
+      "title": "Type",
+      "default": "evidence"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "refs": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRef"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Refs"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/SourceRef"
+      },
+      "type": "array",
+      "title": "Sources"
+     }
+    },
+    "type": "object",
+    "required": [
+     "refs"
+    ],
+    "title": "EvidenceBlock"
+   },
+   "ExportConfig": {
+    "properties": {
+     "formats": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "csv",
+        "json",
+        "png"
+       ]
+      },
+      "type": "array",
+      "title": "Formats"
+     }
+    },
+    "type": "object",
+    "title": "ExportConfig"
+   },
    "Fact": {
     "properties": {
      "name": {
@@ -5911,6 +7116,129 @@
      "value"
     ],
     "title": "Fact"
+   },
+   "FactorStatus": {
+    "type": "string",
+    "enum": [
+     "tested",
+     "supported",
+     "unavailable",
+     "unresolved",
+     "rejected"
+    ],
+    "title": "FactorStatus"
+   },
+   "FindingBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "finding",
+      "title": "Type",
+      "default": "finding"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "significance": {
+      "type": "string",
+      "enum": [
+       "info",
+       "notable",
+       "significant"
+      ],
+      "title": "Significance",
+      "default": "info"
+     },
+     "epistemic_status": {
+      "type": "string",
+      "enum": [
+       "observed_fact",
+       "calculated_finding",
+       "plausible_interpretation",
+       "unresolved_hypothesis",
+       "missing_evidence"
+      ],
+      "title": "Epistemic Status"
+     },
+     "refs": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRef"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Refs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "text",
+     "epistemic_status",
+     "refs"
+    ],
+    "title": "FindingBlock"
+   },
+   "FollowUpAction": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Label"
+     },
+     "question": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Question"
+     },
+     "context": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "question"
+    ],
+    "title": "FollowUpAction"
+   },
+   "FollowUpBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "follow_up",
+      "title": "Type",
+      "default": "follow_up"
+     },
+     "actions": {
+      "items": {
+       "$ref": "#/components/schemas/FollowUpAction"
+      },
+      "type": "array",
+      "maxItems": 6,
+      "minItems": 1,
+      "title": "Actions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "actions"
+    ],
+    "title": "FollowUpBlock"
    },
    "Freq": {
     "type": "string",
@@ -6060,6 +7388,101 @@
     ],
     "title": "JobRef"
    },
+   "KeyMetricBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "key_metric",
+      "title": "Type",
+      "default": "key_metric"
+     },
+     "label": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Label"
+     },
+     "ref": {
+      "$ref": "#/components/schemas/ResultRef"
+     },
+     "format": {
+      "$ref": "#/components/schemas/ValueFormat",
+      "default": "number"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     },
+     "comparison": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ResultRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "comparison_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comparison Label"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "comparison_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comparison Value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "ref"
+    ],
+    "title": "KeyMetricBlock"
+   },
    "LegendItem": {
     "properties": {
      "flag": {
@@ -6113,6 +7536,48 @@
      "condition"
     ],
     "title": "LegendItem"
+   },
+   "LimitationBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "limitation",
+      "title": "Type",
+      "default": "limitation"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "missing_prerequisite": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Missing Prerequisite"
+     },
+     "severity": {
+      "type": "string",
+      "enum": [
+       "info",
+       "material",
+       "blocking"
+      ],
+      "title": "Severity",
+      "default": "info"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "LimitationBlock"
    },
    "LoginIn": {
     "properties": {
@@ -6487,6 +7952,34 @@
     ],
     "title": "MethodInfo"
    },
+   "MethodologyBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "methodology",
+      "title": "Type",
+      "default": "methodology"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "method_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Method Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "MethodologyBlock"
+   },
    "MonitoringRule": {
     "properties": {
      "rule_id": {
@@ -6550,6 +8043,34 @@
      "active"
     ],
     "title": "MonitoringRule"
+   },
+   "NarrativeBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "narrative",
+      "title": "Type",
+      "default": "narrative"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "refs": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRef"
+      },
+      "type": "array",
+      "title": "Refs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "NarrativeBlock"
    },
    "ObservationDatasetOut": {
     "properties": {
@@ -7151,6 +8672,54 @@
      "limit"
     ],
     "title": "Page[ScenarioWithMechanisms]"
+   },
+   "Page_SessionSummary_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SessionSummary"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[SessionSummary]"
    },
    "Page_SurveillanceSignal_": {
     "properties": {
@@ -7834,6 +9403,31 @@
     ],
     "title": "ResultColumn"
    },
+   "ResultRef": {
+    "properties": {
+     "result_id": {
+      "type": "string",
+      "title": "Result Id"
+     },
+     "path": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^(facts\\.[a-z][a-z0-9_]{0,62}|rows\\.\\d{1,5}\\.[a-z][a-z0-9_]{0,62}|column\\.[a-z][a-z0-9_]{0,62}\\.(min|max|first|last|sum|mean|median))$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Path"
+     }
+    },
+    "type": "object",
+    "required": [
+     "result_id"
+    ],
+    "title": "ResultRef"
+   },
    "ResultTable": {
     "properties": {
      "name": {
@@ -8113,6 +9707,141 @@
      "created_at"
     ],
     "title": "RunList"
+   },
+   "RunOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "session_id": {
+      "type": "string",
+      "title": "Session Id"
+     },
+     "turn_id": {
+      "type": "string",
+      "title": "Turn Id"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "standard",
+       "deep"
+      ],
+      "title": "Mode"
+     },
+     "model": {
+      "type": "string",
+      "title": "Model"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "queued",
+       "running",
+       "succeeded",
+       "failed",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "first_output_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First Output At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "tool_call_count": {
+      "type": "integer",
+      "title": "Tool Call Count"
+     },
+     "usage": {
+      "$ref": "#/components/schemas/Usage"
+     },
+     "error_category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error Category"
+     },
+     "error_detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error Detail"
+     },
+     "cancel_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancel Reason"
+     },
+     "stages": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Stages"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "session_id",
+     "turn_id",
+     "mode",
+     "model",
+     "status",
+     "started_at",
+     "first_output_at",
+     "finished_at",
+     "tool_call_count",
+     "usage"
+    ],
+    "title": "RunOut"
    },
    "RunRequest": {
     "properties": {
@@ -8403,6 +10132,164 @@
     ],
     "title": "ScenarioWithMechanisms"
    },
+   "SeriesRole": {
+    "type": "string",
+    "enum": [
+     "primary",
+     "group",
+     "control",
+     "benchmark",
+     "muted"
+    ],
+    "title": "SeriesRole"
+   },
+   "SeriesSpec": {
+    "properties": {
+     "y_column": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,62}$",
+      "title": "Y Column"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "group_by": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group By"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "line",
+       "bar",
+       "area",
+       "scatter"
+      ],
+      "title": "Kind",
+      "default": "line"
+     },
+     "axis": {
+      "type": "string",
+      "enum": [
+       "left",
+       "right"
+      ],
+      "title": "Axis",
+      "default": "left"
+     },
+     "role": {
+      "$ref": "#/components/schemas/SeriesRole",
+      "default": "primary"
+     },
+     "band": {
+      "anyOf": [
+       {
+        "prefixItems": [
+         {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,62}$"
+         },
+         {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,62}$"
+         }
+        ],
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Band"
+     }
+    },
+    "type": "object",
+    "required": [
+     "y_column"
+    ],
+    "title": "SeriesSpec"
+   },
+   "SessionCreate": {
+    "properties": {
+     "title": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "state": {
+      "$ref": "#/components/schemas/SessionState"
+     }
+    },
+    "type": "object",
+    "title": "SessionCreate"
+   },
+   "SessionDetail": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "state": {
+      "$ref": "#/components/schemas/SessionState"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "turns": {
+      "items": {
+       "$ref": "#/components/schemas/TurnOut"
+      },
+      "type": "array",
+      "title": "Turns"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "state",
+     "created_at",
+     "updated_at",
+     "turns"
+    ],
+    "title": "SessionDetail"
+   },
    "SessionInfo": {
     "properties": {
      "user": {
@@ -8431,6 +10318,225 @@
      "csrf_token"
     ],
     "title": "SessionInfo"
+   },
+   "SessionOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "state": {
+      "$ref": "#/components/schemas/SessionState"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "state",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "SessionOut"
+   },
+   "SessionPatch": {
+    "properties": {
+     "title": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SessionState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "title": "SessionPatch"
+   },
+   "SessionState": {
+    "properties": {
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "product_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "title": "Product Keys"
+     },
+     "market_type": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "exchange_wholesale",
+         "retail",
+         "fiscal_retail",
+         "reference_statistics"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Market Type"
+     },
+     "region_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 14,
+      "title": "Region Ids"
+     },
+     "period_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period Start"
+     },
+     "period_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period End"
+     },
+     "seller_inns": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Seller Inns"
+     },
+     "reliability": {
+      "type": "string",
+      "enum": [
+       "eligible",
+       "all"
+      ],
+      "title": "Reliability",
+      "default": "eligible"
+     },
+     "language": {
+      "type": "string",
+      "enum": [
+       "uz",
+       "uz-Cyrl",
+       "ru",
+       "en"
+      ],
+      "title": "Language",
+      "default": "uz"
+     }
+    },
+    "type": "object",
+    "title": "SessionState",
+    "description": "Structured context a follow-up question inherits unless the user changes it."
+   },
+   "SessionSummary": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "product_labels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Product Labels"
+     },
+     "turn_count": {
+      "type": "integer",
+      "title": "Turn Count"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "dataset_id",
+     "turn_count",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "SessionSummary"
    },
    "ShockSpec": {
     "properties": {
@@ -8813,6 +10919,168 @@
      "provenance"
     ],
     "title": "SourceRef"
+   },
+   "StoredResult": {
+    "properties": {
+     "result_id": {
+      "type": "string",
+      "title": "Result Id"
+     },
+     "tool": {
+      "type": "string",
+      "title": "Tool"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "dataset_label": {
+      "type": "string",
+      "title": "Dataset Label"
+     },
+     "provenance": {
+      "type": "string",
+      "title": "Provenance"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "params": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Params"
+     },
+     "columns": {
+      "items": {
+       "$ref": "#/components/schemas/ResultColumn"
+      },
+      "type": "array",
+      "title": "Columns"
+     },
+     "rows": {
+      "items": {
+       "items": {},
+       "type": "array"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "row_count": {
+      "type": "integer",
+      "title": "Row Count"
+     },
+     "facts": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Facts"
+     },
+     "source_refs": {
+      "items": {
+       "$ref": "#/components/schemas/SourceRef"
+      },
+      "type": "array",
+      "title": "Source Refs"
+     },
+     "quality": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Quality"
+     },
+     "method": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Method"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "result_id",
+     "tool",
+     "dataset_id",
+     "dataset_label",
+     "provenance",
+     "snapshot_id",
+     "params",
+     "columns",
+     "rows",
+     "row_count",
+     "facts",
+     "source_refs",
+     "quality",
+     "method",
+     "created_at"
+    ],
+    "title": "StoredResult"
+   },
+   "Suggestion": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "question": {
+      "type": "string",
+      "title": "Question"
+     },
+     "state": {
+      "$ref": "#/components/schemas/SessionState"
+     },
+     "requires": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Requires"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "question",
+     "state"
+    ],
+    "title": "Suggestion"
+   },
+   "SummaryBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "summary",
+      "title": "Type",
+      "default": "summary"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "refs": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRef"
+      },
+      "type": "array",
+      "title": "Refs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "SummaryBlock"
    },
    "SurveillanceDataset": {
     "properties": {
@@ -9327,6 +11595,197 @@
     ],
     "title": "TrajectoryPoint"
    },
+   "TurnCreate": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "standard",
+       "deep"
+      ],
+      "title": "Mode",
+      "default": "standard"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SessionState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "selection": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ChartSelection"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "TurnCreate"
+   },
+   "TurnOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "seq": {
+      "type": "integer",
+      "title": "Seq"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "user",
+       "assistant"
+      ],
+      "title": "Role"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     },
+     "blocks": {
+      "items": {
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/SummaryBlock"
+        },
+        {
+         "$ref": "#/components/schemas/NarrativeBlock"
+        },
+        {
+         "$ref": "#/components/schemas/KeyMetricBlock"
+        },
+        {
+         "$ref": "#/components/schemas/FindingBlock"
+        },
+        {
+         "$ref": "#/components/schemas/ChartBlock"
+        },
+        {
+         "$ref": "#/components/schemas/DataTableBlock"
+        },
+        {
+         "$ref": "#/components/schemas/EvidenceBlock"
+        },
+        {
+         "$ref": "#/components/schemas/MethodologyBlock"
+        },
+        {
+         "$ref": "#/components/schemas/LimitationBlock"
+        },
+        {
+         "$ref": "#/components/schemas/EconomicContextBlock"
+        },
+        {
+         "$ref": "#/components/schemas/AlternativeExplanationBlock"
+        },
+        {
+         "$ref": "#/components/schemas/FollowUpBlock"
+        }
+       ],
+       "discriminator": {
+        "propertyName": "type",
+        "mapping": {
+         "alternative_explanation": "#/components/schemas/AlternativeExplanationBlock",
+         "chart": "#/components/schemas/ChartBlock",
+         "data_table": "#/components/schemas/DataTableBlock",
+         "economic_context": "#/components/schemas/EconomicContextBlock",
+         "evidence": "#/components/schemas/EvidenceBlock",
+         "finding": "#/components/schemas/FindingBlock",
+         "follow_up": "#/components/schemas/FollowUpBlock",
+         "key_metric": "#/components/schemas/KeyMetricBlock",
+         "limitation": "#/components/schemas/LimitationBlock",
+         "methodology": "#/components/schemas/MethodologyBlock",
+         "narrative": "#/components/schemas/NarrativeBlock",
+         "summary": "#/components/schemas/SummaryBlock"
+        }
+       }
+      },
+      "type": "array",
+      "title": "Blocks"
+     },
+     "context": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Context"
+     },
+     "mode": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "standard",
+         "deep"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mode"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "seq",
+     "role",
+     "created_at"
+    ],
+    "title": "TurnOut"
+   },
    "UploadVerification": {
     "properties": {
      "data_class": {
@@ -9390,6 +11849,37 @@
      "rules"
     ],
     "title": "UploadVerification"
+   },
+   "Usage": {
+    "properties": {
+     "input_tokens": {
+      "type": "integer",
+      "title": "Input Tokens",
+      "default": 0
+     },
+     "output_tokens": {
+      "type": "integer",
+      "title": "Output Tokens",
+      "default": 0
+     },
+     "cache_read_tokens": {
+      "type": "integer",
+      "title": "Cache Read Tokens",
+      "default": 0
+     },
+     "cache_write_tokens": {
+      "type": "integer",
+      "title": "Cache Write Tokens",
+      "default": 0
+     },
+     "estimated_cost_usd": {
+      "type": "number",
+      "title": "Estimated Cost Usd",
+      "default": 0.0
+     }
+    },
+    "type": "object",
+    "title": "Usage"
    },
    "UserOut": {
     "properties": {
@@ -9559,6 +12049,17 @@
      "assumptions"
     ],
     "title": "ValidationReport"
+   },
+   "ValueFormat": {
+    "type": "string",
+    "enum": [
+     "number",
+     "integer",
+     "percent",
+     "percent_points",
+     "money"
+    ],
+    "title": "ValueFormat"
    },
    "WindowIn": {
     "properties": {
