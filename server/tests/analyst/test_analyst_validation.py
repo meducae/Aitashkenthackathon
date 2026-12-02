@@ -139,6 +139,15 @@ def test_written_number_readings_and_precision() -> None:
     )
 
 
+def test_product_codes_are_not_numbers() -> None:
+    text = "Shakar (TS-2), Avtobenzin A-92 va Dizel EVRO K-4 kotirovkalari."
+    assert [n.text for n in written_numbers(text)] == []
+    assert [n.text for n in written_numbers("Narx 5-hafta, 12-15 oralig‘ida")] == [
+        "12",
+        "15",
+    ]  # a range is checked
+
+
 def _series(n: int) -> Stored:
     prices = [9_000_000 + (i * 7_919_993) % 1_800_000 for i in range(n)]
     rows = [[f"2025-{1 + i // 28:02d}-{1 + i % 28:02d}", str(p), "E1"] for i, p in enumerate(prices)]
@@ -180,6 +189,16 @@ def test_a_count_never_supports_a_percentage_and_direction_must_match() -> None:
     assert _ok("Narx 3,3 % ga oshdi, lekin hajm kamaydi.", A)
     assert not _ok("Narx −3,3 % o‘zgardi.", A)
     assert not _ok("Narx o‘n besh foiz oshdi.", A)  # a percentage in words cannot be checked
+
+
+def test_the_change_between_extremes_keeps_its_direction() -> None:
+    # A falling series whose maximum comes first: 9 500 000 -> 8 600 000 is -9,47 %; the spread is +10,47 %.
+    rows = [["2025-01-06", "9500000", "E1"], ["2025-01-13", "9100000", "E1"], ["2025-01-20", "8600000", "E1"]]
+    falling = stored("res-fall", rows=rows, facts={})
+    assert _ok("Narx 9,5 % ga tushdi.", falling)
+    assert not _ok("Narx 10,5 % ga oshdi.", falling) and not _ok("Narx 9,5 % ga oshdi.", falling)
+    rising = stored("res-rise", rows=list(reversed(rows)), facts={})
+    assert _ok("Narx 10,5 % ga oshdi.", rising) and not _ok("Narx 10,5 % ga tushdi.", rising)
 
 
 # ------------------------------------------------------------------------------------------------ one class per block
