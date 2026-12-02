@@ -14,6 +14,7 @@ from xray.modules.screening.signals.residual import MAX_UNITS_PER_PRODUCT as RES
 from xray.modules.screening.signals.residual import METHOD_ID as RESIDUAL_METHOD_ID
 from xray.modules.screening.signals.residual import METHOD_VERSION as RESIDUAL_METHOD_VERSION
 from xray.modules.screening.signals.residual import MIN_MARKET_UNITS as RESIDUAL_MIN_MARKET_UNITS
+from xray.modules.screening.signals.retail_service import RETAIL_DAILY_SYNC
 
 _T = Thresholds()
 
@@ -107,5 +108,5 @@ REPEATED_PARALLEL = MethodInfo(
     },
 )
 
-METHODS: list[MethodInfo] = [EXCHANGE_WEEKLY_SYNC, RESIDUAL_CORRELATION, REPEATED_PARALLEL]
+METHODS: list[MethodInfo] = [EXCHANGE_WEEKLY_SYNC, RESIDUAL_CORRELATION, REPEATED_PARALLEL, RETAIL_DAILY_SYNC]
 METHODS_BY_ID = {m.method_id: m for m in METHODS}

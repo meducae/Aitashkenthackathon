@@ -20,7 +20,8 @@ from xray.core.db import DB
 from xray.core.schemas import Page
 from xray.modules.iam.deps import require
 from xray.modules.iam.service import Principal
-from xray.modules.screening.signals import store
+from xray.modules.screening.signals import retail_service, store
+from xray.modules.screening.signals.retail_service import RetailSyncRequest
 from xray.modules.screening.signals.service import (
     price_synchronization,
     repeated_parallel_movements,
@@ -68,6 +69,19 @@ def get_repeated_parallel_movements(
     ctx: AnalyticsContextImpl = Depends(analytics_context),
 ) -> AnalyticResult:
     return repeated_parallel_movements(ctx, req)
+
+
+@router.get(
+    retail_service.PATH,
+    response_model=AnalyticResult,
+    summary="AI-11: daily retail shelf-price synchronization.",
+)
+def get_retail_synchronization(
+    req: Annotated[RetailSyncRequest, Query()],
+    _: Principal = Depends(require(retail_service.PERMISSION)),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> AnalyticResult:
+    return retail_service.retail_synchronization(ctx, req)
 
 
 # ------------------------------------------------------------------------------------- cartel-screening runs, signals
