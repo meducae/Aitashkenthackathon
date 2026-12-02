@@ -100,7 +100,8 @@ recomputes them from stored text.
   needs at least three independent owners.
 - More observed exchange series need contract ids from a legitimate public listing or from the analysts themselves.
   The adapter takes a list of contract ids as configuration, invents no ids and respects robots and attribution.
-- `spot.uzex.uz` price ranges still need a check before an adapter is written (it answered 502 on 2026-12-02).
+- `spot.uzex.uz` price ranges still need a check before an adapter is written (robots.txt answered 502 on three
+  checks on 2026-12-02; the checklist is in `LIVE_REFRESH.md`).
 
 ## Follow-up checks (2026-12-02, data session)
 
@@ -123,7 +124,8 @@ Each item below was read from the live page or from a copy saved during the chec
     some in litres, the rest without a unit;
   - stored as price type `exchange_quote`, product level, never mixed with seller ranges. Adapter
     `parse_weekly_quotes_html`.
-- **spot.uzex.uz:** the home page and robots.txt both answered `502 Bad Gateway` (nginx) on two attempts. No adapter is
+- **spot.uzex.uz:** the home page and robots.txt both answered `502 Bad Gateway` (nginx) on two attempts, and robots.txt
+  again at 15:33 (third check). No adapter is
   written; sugar and the other goods that moved there have no observed seller-level series after the move (contract
   17065 shows no monitoring rows for November 2026).
 - **narxtahlil.uz:** robots.txt disallows `/api/`, which is where the weekly Excel files are served. They are not

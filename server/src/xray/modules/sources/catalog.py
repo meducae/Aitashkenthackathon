@@ -173,7 +173,7 @@ SOURCES: tuple[SourceSpec, ...] = (
                 ("Kunlik minimal va maksimal narx; bitim darajasidagi ma’lumot emas.", UZEX_ATTRIBUTION),
             ),
         ),
-        config={"contract_ids": ["17065", "2374"], "window_start": "2024-01-01", "from_listing": False},
+        config={"contract_ids": ["17065", "2374"], "window_start": "2024-01-01"},
         reference_files=(("uzex-shakar-2024.csv", "monitoring_csv"),),
     ),
     SourceSpec(
@@ -251,7 +251,6 @@ SOURCES: tuple[SourceSpec, ...] = (
                 ),
             ),
         ),
-        config={"page_length": 1000},
     ),
     SourceSpec(
         id="siat_3780",
