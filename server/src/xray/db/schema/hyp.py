@@ -216,7 +216,7 @@ hypothesis_runs = Table(
 hypothesis_evaluations = Table(
     "hypothesis_evaluations",
     metadata,
-    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("id", Text, primary_key=True),  # the engine's deterministic id (run, hypothesis)
     Column(
         "run_id",
         UUID(as_uuid=True),
@@ -260,7 +260,9 @@ hypothesis_evaluations = Table(
 hypothesis_evidence = Table(
     "hypothesis_evidence",
     metadata,
-    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "id", Text, nullable=False
+    ),  # engine id; an analyst record's evidence keeps the record id in every run
     _case(),
     Column(
         "run_id",
@@ -268,6 +270,7 @@ hypothesis_evidence = Table(
         ForeignKey("hyp.hypothesis_runs.id", ondelete="RESTRICT"),
         nullable=False,
     ),
+    PrimaryKeyConstraint("run_id", "id"),
     Column("kind", Text, nullable=False),
     Column("epistemic_type", Text, nullable=False),
     Column("data_class", Text, nullable=False),
@@ -293,13 +296,14 @@ hypothesis_evidence = Table(
 evidence_relationships = Table(
     "evidence_relationships",
     metadata,
-    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("id", Text, nullable=False),  # engine id, unique within its run
     Column(
         "run_id",
         UUID(as_uuid=True),
         ForeignKey("hyp.hypothesis_runs.id", ondelete="RESTRICT"),
         nullable=False,
     ),
+    PrimaryKeyConstraint("run_id", "id"),
     Column("source_type", Text, nullable=False),
     Column("source_id", Text, nullable=False),
     Column("target_type", Text, nullable=False),
@@ -311,7 +315,6 @@ evidence_relationships = Table(
     CheckConstraint(enum_check("source_type", NODE_TYPES), name="source_type"),
     CheckConstraint(enum_check("target_type", NODE_TYPES), name="target_type"),
     CheckConstraint(enum_check("relationship", RELATIONSHIPS), name="relationship"),
-    Index("ix_evidence_relationships_run_id", "run_id"),
     schema="hyp",
 )
 
@@ -444,7 +447,7 @@ hypothesis_reviews = Table(
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column(
         "evaluation_id",
-        UUID(as_uuid=True),
+        Text,
         ForeignKey("hyp.hypothesis_evaluations.id", ondelete="RESTRICT"),
         nullable=False,
     ),
@@ -464,7 +467,7 @@ counterfactual_specs = Table(
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column(
         "evaluation_id",
-        UUID(as_uuid=True),
+        Text,
         ForeignKey("hyp.hypothesis_evaluations.id", ondelete="RESTRICT"),
         nullable=False,
     ),
@@ -485,7 +488,7 @@ counterfactual_comparisons = Table(
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column(
         "evaluation_id",
-        UUID(as_uuid=True),
+        Text,
         ForeignKey("hyp.hypothesis_evaluations.id", ondelete="RESTRICT"),
         nullable=False,
     ),
