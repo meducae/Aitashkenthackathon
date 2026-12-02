@@ -11590,6 +11590,19 @@
       "title": "Agents Per District",
       "default": 10
      },
+     "dispersion_region_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dispersion Region Id"
+     },
      "seed": {
       "type": "integer",
       "minimum": 0.0,

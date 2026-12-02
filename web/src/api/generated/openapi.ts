@@ -2901,6 +2901,8 @@ export interface components {
              * @default 10
              */
             agents_per_district: number;
+            /** Dispersion Region Id */
+            dispersion_region_id?: string | null;
             /**
              * Seed
              * @default 20261202

@@ -22,7 +22,7 @@ gives the estimate; the validation-window target checks it.
 | `seasonal_amplitude` | Same series | Per category (≥ 24 months): detrended log price on annual sine and cosine; median amplitude, circular-mean peak; bootstrap over categories (400) | `seasonal_amplitude_pct`, `seasonal_peak_day_of_year` | 24 months |
 | `exchange_daily_moves` | uzex.uz published daily range (`range_min`, `range_max`) | Per bound, never averaged: share of consecutive trading-day pairs (dataset calendar) where a bound moved; identical series once; SE clustered by day; SD of the moves | `wholesale_change_prob_daily`, `wholesale_change_sd_pct` | 30 moves |
 | `usd_uzs_path` | CBU official rates | Log change per elapsed day | `fx_drift_annual_pct`, `fx_vol_daily_pct` | 60 changes |
-| `district_dispersion` | narxtahlil district averages | Cross-district coefficient of variation per category and date (≥ 3 districts), median | Markup and procurement dispersion, by simulated moments | 2 points |
+| `district_dispersion` | narx.stat.uz district averages (`district_average`, SOATO districts) | Coefficient of variation across the districts of **one region** per category and week (≥ 3 districts), median. The region is `dispersion_region_id` (the showcase: `toshkent_shahri`), else the region with the most districts, recorded. Districts of different regions are never pooled | Markup and procurement dispersion, by simulated moments: one virtual region per district up to PopulationSpec's 14, at most 2,000 agents | 2 points |
 | `price_level` | SIAT average for the product | Latest observed level | `price_level:<product>` (the initial condition) | — |
 
 `monthly_price_growth` is a proxy for the general price level drawn from food categories of Tashkent markets. It is
