@@ -9,7 +9,7 @@ from uuid import UUID
 import pytest
 from reference_snapshot import register
 from sqlalchemy import select
-from test_runs_api import API
+from test_runs_api import API, drain
 
 from xray.db.schema import iam
 from xray.modules.simulation import showcase
@@ -62,6 +62,22 @@ def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine,
         params={"calibrated": True, "product_key": "shakar", "status": "succeeded", "limit": 2},
     ).json()["items"]
     assert {r["id"] for r in found} == {first["runs"]["scenario"]["id"], first["runs"]["baseline"]["id"]}
+    # a detector evaluation on the showcase scenario adds calibrated runs: the dashboard excludes them
+    evaluation = client.post(
+        f"{API}/detector-evaluations",
+        json={"scenario_id": run["scenario_id"], "runs": 1, "detectors": ["naive_comovement"]},
+    )
+    assert evaluation.status_code == 202, evaluation.text
+    assert drain(engine, "simulation.detector_evaluation") == ["succeeded"]
+    newest = client.get(f"{API}/simulation/runs", params={"calibrated": True, "limit": 2}).json()["items"]
+    assert all("evaluation_job_id" in r["summary"] for r in newest)
+    pinned = client.get(
+        f"{API}/simulation/runs",
+        params={"showcase": "sugar_market", "evaluation": False, "status": "succeeded", "limit": 2},
+    ).json()["items"]
+    assert {r["id"] for r in pinned} == {first["runs"]["scenario"]["id"], first["runs"]["baseline"]["id"]}
+    made = client.get(f"{API}/simulation/runs", params={"evaluation": True, "limit": 200}).json()["items"]
+    assert made and all("evaluation_job_id" in r["summary"] for r in made)
 
     paths = _paths(client, scenario_run)
     assert paths[0][2] == pytest.approx(level["estimate"], rel=0.15)  # the run starts at the calibrated level

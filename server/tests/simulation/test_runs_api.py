@@ -304,13 +304,17 @@ def test_chain_paths_agents_and_run_filters(analyst, engine) -> None:  # type: i
     mine = analyst.get(
         f"{API}/simulation/runs", params={"product_key": "shakar", "status": "succeeded"}
     ).json()
-    assert {r["id"] for r in mine["items"]} == {run["id"], base["id"]}
+    # other tests (the showcase) may also simulate "shakar": this pair is included, other products are not
+    assert {run["id"], base["id"]} <= {r["id"] for r in mine["items"]}
+    none = analyst.get(f"{API}/simulation/runs", params={"product_key": "no-such-product"}).json()
+    assert none["total"] == 0 and none["items"] == []
     # the filter partitions the runs by whether their recorded parameter set came from a calibration run (another
     # test may have activated a calibrated set in this database, so the expected side is read from the run itself)
     ids = {}
     for flag in (True, False):
         found = analyst.get(
-            f"{API}/simulation/runs", params={"calibrated": flag, "product_key": "shakar"}
+            f"{API}/simulation/runs",
+            params={"calibrated": flag, "product_key": "shakar", "scenario_id": run["scenario_id"]},
         ).json()
         ids[flag] = {r["id"] for r in found["items"]}
     assert ids[True] | ids[False] == {run["id"], base["id"]} and not ids[True] & ids[False]

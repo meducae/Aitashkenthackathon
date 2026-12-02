@@ -219,9 +219,12 @@ def list_runs(
     calibrated: bool | None = None,
     product_key: str | None = None,
     status: str | None = None,
+    evaluation: bool | None = None,
+    showcase: str | None = None,
 ) -> tuple[list[RunList], int]:
     """Newest first. `calibrated`: the run used a parameter set produced by a calibration run (or not);
-    `product_key`: the scenario simulates that product."""
+    `product_key`: the scenario simulates that product; `evaluation`: the run was made by a detector evaluation
+    (summary.evaluation_job_id) or not; `showcase`: summary.showcase equals the value (e.g. sugar_market)."""
     t = sim.runs
     conds: list[Any] = []
     if scenario_id is not None:
@@ -245,6 +248,11 @@ def list_runs(
                 select(sim.scenarios.c.id).where(sim.scenarios.c.spec["products"].contains([product_key]))
             )
         )
+    if evaluation is not None:
+        made_by_evaluation = t.c.summary.has_key("evaluation_job_id")
+        conds.append(made_by_evaluation if evaluation else ~made_by_evaluation)
+    if showcase is not None:
+        conds.append(t.c.summary["showcase"].astext == showcase)
     total = conn.execute(select(func.count()).select_from(t).where(*conds)).scalar_one()
     rows = conn.execute(
         select(t).where(*conds).order_by(desc(t.c.created_at), t.c.role).limit(limit).offset(offset)
