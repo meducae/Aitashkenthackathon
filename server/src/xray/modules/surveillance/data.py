@@ -7,7 +7,7 @@ price and never an average of minimum and maximum)."""
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -184,6 +184,9 @@ class SeriesFilter:
     entity_ids: tuple[str, ...] = ()
     registry_id: str | None = None
     date_to: date | None = None
+    date_from: date | None = (
+        None  # a bounded load (the matrix); runs and enterprise views load the whole history
+    )
 
 
 def _where(dataset_id: str, f: SeriesFilter, alias: str = "o") -> tuple[str, list[Any]]:
@@ -205,6 +208,9 @@ def _where(dataset_id: str, f: SeriesFilter, alias: str = "o") -> tuple[str, lis
     if f.date_to:
         sql.append(f"{alias}.obs_date <= ?")
         params.append(f.date_to)
+    if f.date_from:
+        sql.append(f"{alias}.obs_date >= ?")
+        params.append(f.date_from)
     return " AND ".join(sql), params
 
 
@@ -217,9 +223,11 @@ def load_entities(con: Any, dataset_id: str) -> dict[str, tuple[str, str | None,
 
 
 def load_series(con: Any, meta: DatasetMeta, f: SeriesFilter) -> list[Series]:
-    where, params = _where(meta.dataset_id, f)
     """Daily series (one value per observed day) of eligible rows with a positive price. Region and district are
-    part of the key: rows of one seller in two regions are two series, never a median across regions."""
+    part of the key: rows of one seller in two regions are two series, never a median across regions. The region
+    label is the reference name (norm.regions), or the region as recorded when the reference has none (an upload's
+    free-text region)."""
+    where, params = _where(meta.dataset_id, f)
     group = "o.entity_id, o.product_key, o.price_type, o.unit, o.market_type, o.contract_type, o.region_id, o.district"
     rows = con.execute(
         f"""
@@ -249,11 +257,14 @@ def load_series(con: Any, meta: DatasetMeta, f: SeriesFilter) -> list[Series]:
     entities = load_entities(con, meta.dataset_id)
     out: list[Series] = []
     current: Series | None = None
+    current_raw: tuple[Any, ...] | None = None
     for r in rows:
-        key = SeriesKey(
-            meta.dataset_id, str(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]), r[5], r[6], r[7]
-        )
-        if current is None or current.key != key:
+        raw = r[:8]
+        if current is None or raw != current_raw:
+            current_raw = raw
+            key = SeriesKey(
+                meta.dataset_id, str(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]), r[5], r[6], r[7]
+            )
             label, owner, verified = entities.get(key.entity_id, (key.entity_id, None, False))
             current = Series(
                 key=key,
@@ -268,8 +279,26 @@ def load_series(con: Any, meta: DatasetMeta, f: SeriesFilter) -> list[Series]:
                 region_label=(str(r[14]) if r[14] is not None else key.region_id),
             )
             out.append(current)
-        current.points.append(DayPoint(r[8], Decimal(r[9]), tuple(str(i) for i in r[10])))
+        current.points.append(DayPoint(r[8], Decimal(r[9]), tuple(map(str, r[10]))))
     return out
+
+
+def series_starts(con: Any, meta: DatasetMeta, f: SeriesFilter) -> dict[str, date]:
+    """Series key -> its first eligible observation with a positive price (f.date_from is ignored): tells a bounded
+    load whether it holds a series' whole history."""
+    where, params = _where(meta.dataset_id, replace(f, date_from=None))
+    group = "o.entity_id, o.product_key, o.price_type, o.unit, o.market_type, o.contract_type, o.region_id, o.district"
+    rows = con.execute(
+        f"SELECT {group}, min(o.obs_date) FROM obs.price_observations o WHERE {where} AND o.eligible AND o.price > 0 "
+        f"GROUP BY ALL",
+        params,
+    ).fetchall()
+    return {
+        SeriesKey(
+            meta.dataset_id, str(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]), r[5], r[6], r[7]
+        ).key: r[8]
+        for r in rows
+    }
 
 
 def multi_observation_days(series: list[Series]) -> int:

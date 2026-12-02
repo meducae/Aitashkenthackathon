@@ -9,11 +9,11 @@ import statistics
 import time
 import uuid
 from collections.abc import Iterator
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from openpyxl import load_workbook
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from surveillance_helpers import DAYS
 from test_surveillance_upload import sample_csv
@@ -112,6 +112,33 @@ def test_matrix_page(client, users, current_snapshot: str) -> None:  # type: ign
     assert any("716" in x and "kuzatilgan emas" in x for x in body["limitations"])  # synthetic: not evaluated
 
 
+def test_matrix_page_states_what_it_applied(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    """Contract v3 and review M5: the applied mode and floor, the row's region, and cells only for the page's rows."""
+    users.login(client, ["analyst"])
+    body = client.get(f"{BASE}/uzex/matrix", params={**WINDOW, "limit": 1}).json()
+    assert body["mode"] == "strict" and body["min_move_pct"] == 0.01  # the active rule's floor
+    [row] = body["rows"]
+    # the fixture's norm.regions has no name for this region, so the region as recorded is the label
+    assert row["region_id"] == "toshkent_viloyati" and row["region_label"] == "toshkent_viloyati"
+    assert row["series_key"].endswith("|toshkent_viloyati|-") and len(row["cells"]) == len(body["dates"])
+    raw = client.get(f"{BASE}/uzex/matrix", params={**WINDOW, "limit": 1, "min_move_pct": 0}).json()
+    assert raw["min_move_pct"] == 0
+    below = next(i for i in raw["legend"] if i["flag"] == "below_min_move")
+    assert "chegara 0" in below["condition"] and "< 0 %" not in below["condition"]  # review L7
+
+
+def test_episode_status_is_as_of_the_coverage_end(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    """Review L4: a date_to past the data does not make old episodes current; the response says as of when."""
+    users.login(client, ["analyst"])
+    params = {
+        "dataset_id": DS,
+        "date_from": DAYS[-30].isoformat(),
+        "date_to": (DAYS[-1] + timedelta(days=200)).isoformat(),
+    }
+    body = client.get(f"{BASE}/uzex/matrix", params=params).json()
+    assert any(f"{DAYS[-1].isoformat()} holatiga ko‘ra" in x for x in body["limitations"])
+
+
 def test_matrix_validation_is_422(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
     users.login(client, ["analyst"])
     url = f"{BASE}/uzex/matrix"
@@ -131,6 +158,11 @@ def test_matrix_validation_is_422(client, users, current_snapshot: str) -> None:
         url, params={**WINDOW, "date_from": DAYS[-1].isoformat(), "date_to": DAYS[0].isoformat()}
     )
     assert reversed_window.status_code == 422 and reversed_window.json()["code"] == "invalid_window"
+    too_long = client.get(url, params={**WINDOW, "date_from": (DAYS[-1] - timedelta(days=400)).isoformat()})
+    assert too_long.status_code == 422 and too_long.json()["code"] == "window_too_long"  # review M5
+    assert too_long.json()["max_window_days"] == 400
+    exactly = client.get(url, params={**WINDOW, "date_from": (DAYS[-1] - timedelta(days=399)).isoformat()})
+    assert exactly.status_code == 200, exactly.text
 
 
 def test_matrix_export(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
@@ -148,6 +180,17 @@ def test_matrix_export(client, users, current_snapshot: str) -> None:  # type: i
     assert head["Ma’lumot sinfi"] == "Sintetik baholash (synthetic_evaluation)"
     assert head["Ma’lumotlar to‘plami"] == f"Sun’iy sinov ma’lumoti ({DS})"
     assert head["mode"] == "non_decreasing" and head["date_from"] == DAYS[0].isoformat()
+    assert head["date_to"] == DAYS[-1].isoformat() and head["min_move_pct"] == "0.01 — qoida"
+    defaulted = client.get(
+        f"{BASE}/uzex/matrix.xlsx", params={"dataset_id": DS, "date_to": DAYS[-1].isoformat()}
+    )
+    ws2 = load_workbook(io.BytesIO(defaulted.content))["Matritsa"]
+    head2 = {ws2.cell(r, 1).value: ws2.cell(r, 2).value for r in range(1, 20)}
+    # review L10: the applied window, not the first and last displayed dates
+    assert (
+        head2["date_from"]
+        == f"{(DAYS[-1] - timedelta(days=service.DEFAULT_WINDOW_DAYS - 1)).isoformat()} — standart oyna"
+    )
     assert head["price_type"] == "range_min (minimal narx) — standart"
     cells = [c for row in wb.worksheets for line in row.iter_rows() for c in line if c.value is not None]
     assert all(c.data_type != "f" for c in cells)
@@ -262,6 +305,54 @@ def test_verify_upload_api(client, users, current_snapshot: str) -> None:  # typ
     assert client.post(url, data={"data_class": "observed_public"}).status_code == 422  # no file
 
 
+def test_upload_sample_downloads_and_verifies_completely(client, users) -> None:  # type: ignore[no-untyped-def]
+    """The served sample is the reference file itself, and every one of its 508 rows is accepted."""
+    from xray.settings import get_settings
+
+    users.login(client, ["analyst"])
+    resp = client.get(f"{BASE}/upload-sample")
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"].startswith("text/csv")
+    assert resp.headers["content-disposition"] == 'attachment; filename="uzex-shakar-2024.v1.csv"'
+    assert resp.content == (get_settings().reference_dir / "uzex-shakar-2024.v1.csv").read_bytes()
+    body = client.post(
+        f"{BASE}/verify-upload",
+        files={"file": ("uzex-shakar-2024.v1.csv", resp.content, "text/csv")},
+        data={"data_class": resp.headers["x-data-class"]},
+    ).json()
+    assert body["data_class"] == "observed_public"
+    assert (body["rows_read"], body["rows_accepted"], body["rejected_total"]) == (508, 508, 0)
+    assert body["series"] == 4 and body["episodes_total"] == len(body["episodes"]) > 0
+    assert any("716" in x for x in body["limitations"])  # not evaluated for an upload, and says why
+
+
+def test_upload_sample_requires_login(client) -> None:  # type: ignore[no-untyped-def]
+    client.cookies.clear()
+    assert client.get(f"{BASE}/upload-sample").status_code == 401
+
+
+def test_verify_upload_is_rate_limited_per_user(client, users) -> None:  # type: ignore[no-untyped-def]
+    from xray.modules.surveillance import upload
+
+    users.login(client, ["analyst"])
+    raw, _ = sample_csv()
+    url = f"{BASE}/verify-upload"
+    for _ in range(upload.RATE_LIMIT_PER_MINUTE):
+        ok = client.post(
+            url, files={"file": ("x.csv", raw, "text/csv")}, data={"data_class": "observed_public"}
+        )
+        assert ok.status_code == 200, ok.text
+    limited = client.post(
+        url, files={"file": ("x.csv", raw, "text/csv")}, data={"data_class": "observed_public"}
+    )
+    assert limited.status_code == 429 and limited.json()["code"] == "upload_rate_limited"
+    users.login(client, ["analyst"])  # another user has their own budget
+    other = client.post(
+        url, files={"file": ("x.csv", raw, "text/csv")}, data={"data_class": "observed_public"}
+    )
+    assert other.status_code == 200, other.text
+
+
 def test_matrix_page_latency(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
     """Measured, not tuned: one cold request (series computed and cached) and 30 page requests on the fixture."""
     users.login(client, ["analyst"])
@@ -349,3 +440,63 @@ def test_cli_run_rejects_an_unknown_dataset(engine, current_snapshot: str, capsy
     code, out, err = _cli(capsys, "--dataset", "no_such_dataset", "--wait")
     assert code == 2 and out == {} and "unknown_dataset" in err
     assert _drain(engine) == []  # nothing was queued
+
+
+# ---------------------------------------------------------------------------------------------------------- review L8
+
+
+def test_run_requests_dedupe_through_the_job_key(engine, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    from xray.db.schema.ops import jobs as jobs_table
+    from xray.modules.surveillance import runner
+
+    assert _drain(engine) is not None  # nothing of earlier tests left queued
+    with engine.begin() as conn:
+        first, _, created = runner.enqueue_run(conn, DS, created_by=None)
+        again, _, created_again = runner.enqueue_run(conn, DS, created_by=None)
+    assert created and not created_again and again == first
+    assert _drain(engine) == ["succeeded"]
+    with engine.begin() as conn:
+        later, status, created_later = runner.enqueue_run(conn, DS, created_by=None)
+        keys = dict(
+            conn.execute(
+                select(jobs_table.c.id, jobs_table.c.idempotency_key).where(
+                    jobs_table.c.id.in_([first, later])
+                )
+            ).all()
+        )
+    assert created_later and status == "queued" and later != first
+    assert keys == {first: None, later: f"surveillance.run|{DS}"}  # a finished job released its key
+    assert _drain(engine) == ["succeeded"]
+
+
+def test_a_run_follows_its_job(engine, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    """A run left 'running' by a job that failed reports the job's status, and a new attempt closes it."""
+    from xray.db.schema.ops import jobs as jobs_table
+    from xray.modules.ops import jobs
+    from xray.modules.surveillance.rules import default_rules
+
+    dataset = "l8_orphan_run"
+    with engine.begin() as conn:
+        job_id = jobs.enqueue(conn, "test.surveillance_orphan", {}, max_attempts=1)
+        conn.execute(update(jobs_table).where(jobs_table.c.id == job_id).values(status="failed"))
+        store.create_run(
+            conn,
+            snapshot_id=current_snapshot,
+            dataset_id=dataset,
+            rules=default_rules(),
+            job_id=job_id,
+            triggered_by=None,
+        )
+    try:
+        with engine.begin() as conn:
+            [run] = store.list_runs(conn, dataset)
+            assert run.status == "failed"
+            assert store.fail_leftover_runs(conn, job_id) == 1
+            stored = conn.execute(
+                select(ana.screening_runs.c.status).where(ana.screening_runs.c.dataset_id == dataset)
+            ).scalar_one()
+            assert stored == "failed"
+    finally:
+        with engine.begin() as conn:
+            conn.execute(delete(ana.screening_runs).where(ana.screening_runs.c.dataset_id == dataset))
+            conn.execute(delete(jobs_table).where(jobs_table.c.id == job_id))

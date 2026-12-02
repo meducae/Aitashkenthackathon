@@ -68,6 +68,9 @@ MAX_REJECTED_SHOWN = 1000
 MAX_EPISODES_SHOWN = 1000  # the lists are capped; the *_total fields count everything
 MAX_SIGNALS_SHOWN = 1000
 RATE_LIMIT_PER_MINUTE = 6  # successful verifications per user (router)
+# The 508 uzex.uz sugar rows in CSV v1 (data/reference/SOURCES.md), served as the upload sample; class observed_public.
+SAMPLE_FILE = "uzex-shakar-2024.v1.csv"
+SAMPLE_DATA_CLASS = Provenance.observed_public
 MAX_TEXT = 300
 UPLOAD_DATASET = "upload"
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")

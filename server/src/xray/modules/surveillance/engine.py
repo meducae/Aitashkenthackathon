@@ -161,9 +161,16 @@ def classify(new: Decimal, old: Decimal, min_move_pct: float) -> ChangeKind:
 
 
 def compute_changes(points: list[DayPoint], calendar: TradingCalendar, min_move_pct: float) -> list[Change]:
+    """One change per pair of consecutive observed points; the kind is classify()'s, with the ratio computed once."""
     changes: list[Change] = []
+    kind: ChangeKind
     for i in range(1, len(points)):
         prev, cur = points[i - 1], points[i]
+        if cur.price == prev.price:
+            pct, kind = 0.0, "unchanged"
+        else:
+            pct = pct_change(cur.price, prev.price)
+            kind = "below_min" if abs(pct) < min_move_pct else ("up" if pct > 0 else "down")
         changes.append(
             Change(
                 index=i,
@@ -171,10 +178,10 @@ def compute_changes(points: list[DayPoint], calendar: TradingCalendar, min_move_
                 prev_date=prev.obs_date,
                 price=cur.price,
                 prev_price=prev.price,
-                pct=pct_change(cur.price, prev.price),
+                pct=pct,
                 abs_change=cur.price - prev.price,
                 missing_between=calendar.trading_between(prev.obs_date, cur.obs_date),
-                kind=classify(cur.price, prev.price, min_move_pct),
+                kind=kind,
             )
         )
     return changes
@@ -186,6 +193,17 @@ class EpisodeParams:
     min_move_pct: float = 0.0
     max_gap_trading_days: int = 2
     max_flat_run: int = 2
+
+
+def resets_episodes(c: Change, params: EpisodeParams) -> bool:
+    """After this change find_episodes' state no longer depends on earlier points: a decrease or a gap always ends an
+    episode (and a gap followed by an increase starts one at this change), and in strict mode so does any non-increase.
+    A bounded load is exact for every episode that starts at or after such a change."""
+    return (
+        c.kind == "down"
+        or c.missing_between > params.max_gap_trading_days
+        or (params.mode == "strict" and c.kind != "up")
+    )
 
 
 @dataclass(frozen=True)

@@ -43,6 +43,7 @@ from xray.modules.surveillance.rules import (
     load_active_rules,
     load_base_rates,
 )
+from xray.settings import get_settings
 from xray.warehouse.access import AnalyticsContextImpl, analytics_context
 
 router = APIRouter(prefix="/surveillance", tags=["surveillance"])
@@ -283,6 +284,28 @@ def post_verify_upload(
 
 
 UPLOAD_ACTION = "surveillance.upload_verified"
+
+
+@router.get(
+    "/upload-sample",
+    summary="Namuna CSV v1 fayli (uzex.uz shakar, 508 qator, observed_public)",
+    response_class=Response,
+    responses={200: {"content": {"text/csv": {}}}},
+)
+def get_upload_sample(_: Principal = Depends(require("market.read"))) -> Response:
+    """The reference file as stored (data/reference/SOURCES.md gives its source and checksum); upload it as-is with
+    data_class observed_public."""
+    path = get_settings().reference_dir / upload.SAMPLE_FILE
+    if not path.is_file():
+        raise NotFound("Namuna fayli serverda topilmadi (XRAY_REFERENCE_DIR).", code="upload_sample_missing")
+    return Response(
+        content=path.read_bytes(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{upload.SAMPLE_FILE}"',
+            "X-Data-Class": upload.SAMPLE_DATA_CLASS.value,
+        },
+    )
 
 
 def _upload_rate_limit(conn: Connection, principal: Principal) -> None:

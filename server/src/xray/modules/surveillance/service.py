@@ -6,7 +6,7 @@ from __future__ import annotations
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
 
@@ -59,6 +59,7 @@ from xray.modules.surveillance.engine import (
     TradingCalendar,
     compute_changes,
     find_episodes,
+    resets_episodes,
     sharp_swings,
 )
 from xray.modules.surveillance.rules import RuleSet, legend, persistent_condition
@@ -632,28 +633,17 @@ def _matrix_data(
             _CACHE.move_to_end(key)
             return hit
     params = episode_params(rules, req.mode, min_move)
-    series = data.load_series(
-        con,
-        meta,
-        SeriesFilter(
-            price_types=(price_type,),
-            product_keys=tuple(req.product_key),
-            entity_ids=tuple(req.entity_id),
-            registry_id=req.registry_id,
-            date_to=date_to,
-        ),
-    )
     scope = swing_scope(con, meta)
     as_of = _as_of(meta, calendar, date_to)
-    results = [
-        analyse(s, calendar, params, rules, rates, as_of, scope.for_product(s.key.product_key))
-        for s in series
-        if s.points
-    ]
+    results = _window_results(
+        con, meta, req, price_type, calendar, params, rules, rates, as_of, scope, date_from, date_to
+    )
+    series = [r.series for r in results]
     dates = _window_dates(calendar, results, date_from, date_to)
     rows = [matrix_row(r, rules, params, date_from) for r in results]
     limitations = series_limitations(meta, calendar, series, rates, scope)
     limitations.append(f"Epizod holati (davom etmoqda / yopilgan) {as_of.isoformat()} holatiga ko‘ra.")
+    limitations.append(LIMIT_WINDOW_ROWS)
     if defaulted:
         limitations.append(
             f"Sana oralig‘i berilmagan: {date_from.isoformat()} — {date_to.isoformat()} ko‘rsatildi."
@@ -675,6 +665,78 @@ def _matrix_data(
         while len(_CACHE) > _CACHE_SIZE:
             _CACHE.popitem(last=False)
     return md
+
+
+MATRIX_SYNC_DAYS = (
+    31  # history loaded before the swing reference span, so that most series contain a reset change
+)
+LIMIT_WINDOW_ROWS = "Matritsada oynada kamida bitta kuzatuvi bo‘lgan qatorlar ko‘rsatiladi."
+
+
+def _history_is_enough(
+    r: SeriesResult, first_date: date | None, date_from: date, params: EpisodeParams
+) -> bool:
+    """True when the bounded load gives this series the same window cells, episodes and row summary as its whole
+    history: either the whole history was loaded, or a reset change (engine.resets_episodes) lies before date_from,
+    so every episode that ends in the window or is ongoing starts after it, and the point before the window is
+    loaded."""
+    if first_date is None or r.series.points[0].obs_date <= first_date:
+        return True
+    return any(c.prev_date < date_from and resets_episodes(c, params) for c in r.changes)
+
+
+def _window_results(
+    con: Any,
+    meta: DatasetMeta,
+    req: MatrixRequest,
+    price_type: str,
+    calendar: TradingCalendar,
+    params: EpisodeParams,
+    rules: RuleSet,
+    rates: RateTable,
+    as_of: date,
+    scope: SwingScope,
+    date_from: date,
+    date_to: date,
+) -> list[SeriesResult]:
+    """The analysed series observed in [date_from, date_to]. Loads only a bounded history (the swing reference span
+    plus MATRIX_SYNC_DAYS before date_from) and reloads the whole history of any series for which that is not
+    provably enough, so the result equals a whole-history analysis (review M5: a page costs the window, not the
+    dataset)."""
+    swing = "sharp_price_swing"
+    lookback = rules.i(swing, "window_days") + rules.i(swing, "max_reference_lag_days") + MATRIX_SYNC_DAYS
+    f = SeriesFilter(
+        price_types=(price_type,),
+        product_keys=tuple(req.product_key),
+        entity_ids=tuple(req.entity_id),
+        registry_id=req.registry_id,
+        date_to=date_to,
+    )
+
+    def run(series: list[Series]) -> list[SeriesResult]:
+        return [
+            analyse(s, calendar, params, rules, rates, as_of, scope.for_product(s.key.product_key))
+            for s in series
+            if any(date_from <= p.obs_date <= date_to for p in s.points)
+        ]
+
+    bounded = run(data.load_series(con, meta, replace(f, date_from=date_from - timedelta(days=lookback))))
+    starts = data.series_starts(con, meta, f)
+    redo = {
+        r.series.key.key
+        for r in bounded
+        if not _history_is_enough(r, starts.get(r.series.key.key), date_from, params)
+    }
+    if not redo:
+        return bounded
+    entities = tuple(sorted({r.series.key.entity_id for r in bounded if r.series.key.key in redo}))
+    whole = {
+        r.series.key.key: r
+        for r in run(
+            [s for s in data.load_series(con, meta, replace(f, entity_ids=entities)) if s.key.key in redo]
+        )
+    }
+    return [whole.get(r.series.key.key, r) for r in bounded]
 
 
 def _sort_key(sort: str) -> Callable[[MatrixRow], tuple[Any, ...]]:

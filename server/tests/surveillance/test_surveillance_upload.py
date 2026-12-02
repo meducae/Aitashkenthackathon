@@ -13,6 +13,7 @@ from surveillance_helpers import NO_RATES, rates
 
 from xray.core.errors import UnprocessableData
 from xray.core.schemas import Provenance
+from xray.modules.surveillance import upload
 from xray.modules.surveillance.rules import default_rules
 from xray.modules.surveillance.upload import CSV_COLUMNS, parse_csv, verify_upload
 
@@ -243,3 +244,63 @@ def test_red_cells_only_where_the_persistent_signal_holds(steps: list[str], red:
     cells = resp.rows[0].cells
     assert [("episode" in c.flags) for c in cells] == [False, False, True, True, True, False]
     assert any("consecutive_increase" in c.flags for c in cells) is red
+
+
+def _csv(rows: list[list[str]]) -> bytes:
+    return ("\n".join([HEADER, *(",".join(r) for r in rows)]) + "\n").encode()
+
+
+def test_regions_are_separate_series_never_a_median() -> None:
+    """Review M3: one chain's milk in two regions gives two series at the prices charged, not a median of both."""
+    rows = []
+    for i, d in enumerate(weekdays(6)):
+        for region, price in (("Toshkent", 10000 + 100 * i), ("Samarqand", 14000)):
+            rows.append(
+                [
+                    d.isoformat(),
+                    "Sut Savdo",
+                    "",
+                    "Sut",
+                    "2.5 %",
+                    "l",
+                    "retail_shelf",
+                    str(price),
+                    "",
+                    region,
+                    "",
+                ]
+            )
+    result = verify_upload(_csv(rows), Provenance.observed_public, default_rules(), NO_RATES)
+    assert result.rows_accepted == 12 and result.series == 2
+    [episode] = result.episodes  # only Toshkent rises
+    assert episode.series_key.endswith("|Toshkent|-") and episode.before_price == Decimal("10000.0000")
+
+
+def test_synthetic_upload_never_echoes_a_seller_name() -> None:
+    """Review L1: ids, series keys and evidence of a synthetic or simulated upload carry codes only."""
+    raw, _ = sample_csv()
+    for data_class in (Provenance.synthetic_evaluation, Provenance.simulation_output):
+        result = verify_upload(raw, data_class, default_rules(), NO_RATES)
+        assert result.episodes and result.signals
+        dumped = result.model_dump_json()
+        assert not any(name in dumped for name in ("Alfa", "Beta", "Gamma"))  # the sellers' names
+        assert all(e.entity_id.startswith(("S-", "V-")) for e in result.episodes)
+        assert "e’lon qilgan" in result.data_class_label
+    observed = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    assert {e.entity_id for e in observed.episodes} == {"Alfa Shakar"}  # a published name stays as published
+
+
+def test_upload_lists_are_capped_with_totals(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review M6: the response carries at most the shown number of items and states every total."""
+    raw, _ = sample_csv()
+    full = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    assert full.episodes_total == len(full.episodes) == 1 and full.signals_total == len(full.signals) >= 2
+    assert not any("jami" in x for x in full.limitations)
+    monkeypatch.setattr(upload, "MAX_EPISODES_SHOWN", 0)
+    monkeypatch.setattr(upload, "MAX_SIGNALS_SHOWN", 1)
+    capped = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    assert capped.episodes == [] and capped.episodes_total == 1
+    assert len(capped.signals) == 1 and capped.signals_total == full.signals_total
+    assert capped.signals[0].signal_key == full.signals[0].signal_key  # the ranked head is kept
+    assert sum("jami" in x for x in capped.limitations) == 2
+    assert any("e’lon qilgan" in x for x in capped.limitations)  # the declared class is a caveat

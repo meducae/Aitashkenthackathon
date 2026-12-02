@@ -231,6 +231,26 @@ def test_sharp_swing_against_the_base_rate_in_force(observed_con, observed_meta,
     assert not [s for s in comp.signals if s.kind == "insufficient_data"]
 
 
+def test_swing_evidence_cites_every_row_the_decision_used(observed_con, observed_meta, rules) -> None:  # type: ignore[no-untyped-def]
+    """Review L11: each flagged day and its own reference observation are cited, so every flagged day recomputes from
+    the evidence alone."""
+    comp = compute(observed_con, observed_meta, rules, rates(5.0))
+    e1 = signals(comp, "sharp_price_swing", "E1")[0]
+    points = by_series(comp, "E1").series.points
+    flagged = [s for s in by_series(comp, "E1").swings if s.flagged]
+    assert len(flagged) == 17
+    cited = set(e1.evidence_ids)
+    for s in flagged:
+        assert (
+            set(points[s.index].observation_ids) <= cited
+            and set(points[s.ref_index].observation_ids) <= cited
+        )
+    used = {i for s in flagged for i in (s.index, s.ref_index)}
+    assert len(e1.evidence_ids) == len({oid for i in used for oid in points[i].observation_ids})
+    data_error = next(a for a in e1.alternatives if a["explanation"] == "Ma’lumot xatosi")
+    assert data_error["status"] == "unresolved"  # review L5: eligible rows do not rule out an error
+
+
 def test_sharp_swing_below_the_rate_is_not_flagged(observed_con, observed_meta, rules) -> None:  # type: ignore[no-untyped-def]
     comp = compute(observed_con, observed_meta, rules, rates(13.5))
     assert signals(comp, "sharp_price_swing", price_type=None) == []
@@ -309,6 +329,19 @@ def test_signals_are_ranked_by_tier(observed_con, observed_meta, rules) -> None:
     order = {"high": 0, "medium": 1, "low": 2, "info": 3}
     tiers = [order[s.priority_tier] for s in comp.signals]
     assert tiers == sorted(tiers) and comp.signals[0].kind == "sharp_price_swing"
+
+
+def test_region_is_in_the_key_with_its_reference_name(con) -> None:  # type: ignore[no-untyped-def]
+    """Review M3: the series key carries the region, and the label is the norm.regions name."""
+    meta = data.require_dataset(con, TRUTH.dataset_id)
+    series = data.load_series(con, meta, SeriesFilter())
+    names = {s.key.region_id: s.region_label for s in series}
+    assert names == {
+        "toshkent_shahri": "Toshkent shahri",
+        "samarqand": "Samarqand viloyati",
+        "fargona": "Farg‘ona viloyati",
+    }
+    assert all(s.key.key.endswith(f"|{s.key.region_id}|-") for s in series)
 
 
 def test_registry_dataset_runs_supply_and_auction_rules(con, rules) -> None:  # type: ignore[no-untyped-def]
