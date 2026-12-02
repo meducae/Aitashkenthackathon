@@ -315,8 +315,8 @@ def registry_path(row: FileRow, settings: Settings | None = None) -> Path:
 def contract_context(
     rows: list[FileRow], store: LocalObjectStore, settings: Settings | None = None
 ) -> tuple[dict[str, uzex.ContractInfo], list[tuple[FileRow, Parsed]]]:
-    """Per contract: the published name and unit from the newest listing page that has it (uzex.uz ContractsSumNew).
-    `rows` are uzex_contracts files oldest first, as a snapshot's inputs list them; the snapshot build and the proof
+    """Per contract: the published name and unit from the newest page that has it (uzex.uz ContractsSumNew listing or
+    the Trade/List deal register). `rows` are uzex_contracts files oldest first, as a snapshot's inputs list them; the snapshot build and the proof
     re-parse (sources.verify) both use this, so a monitoring page is read with the same units both times."""
     info: dict[str, uzex.ContractInfo] = {}
     parsed_pages: list[tuple[FileRow, Parsed]] = []
@@ -324,10 +324,16 @@ def contract_context(
         parsed = parse_stored(row, read_bytes(row, store, settings))
         parsed_pages.append((row, parsed))
         stamp = row.received_at.date().isoformat()
+        page = (
+            "uzex.uz bitimlar reyestri (Trade/List)"
+            if row.file_kind == "deals_html"
+            else "uzex.uz shartnomalar ro‘yxati (ContractsSumNew)"
+        )
         for c in parsed.contracts:
-            info[c.contract_id] = uzex.ContractInfo(
-                c.contract_id, c.name, c.unit_raw, f"uzex.uz shartnomalar ro‘yxati (ContractsSumNew), {stamp}"
-            )
+            known = info.get(c.contract_id)
+            # The register names the product grade only; a listing name (with the seller) is kept when there is one.
+            name = known.name if known and row.file_kind == "deals_html" else c.name
+            info[c.contract_id] = uzex.ContractInfo(c.contract_id, name, c.unit_raw, f"{page}, {stamp}")
     return info, parsed_pages
 
 
@@ -417,6 +423,8 @@ def _parse(
         return uzex.parse_monitoring_html(data, contract_id, row.origin_ref, contracts)
     if kind == "contracts_html":
         return uzex.parse_contracts_html(data)
+    if kind == "deals_html":
+        return uzex.parse_deals_html(data)
     if kind == "weekly_quotes_html":
         return uzex.parse_weekly_quotes_html(data, row.origin_ref)
     if kind == "siat_csv":
