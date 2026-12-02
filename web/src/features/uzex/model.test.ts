@@ -22,7 +22,7 @@ import {
   sparkSegments,
 } from './matrixModel'
 import { formatLines } from './present'
-import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode } from './seriesModel'
+import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode, zoomWindow } from './seriesModel'
 import type { MatrixCell } from './types'
 
 /** Uzbek number formatting groups digits with a narrow no-break space; compare with plain spaces. */
@@ -213,5 +213,25 @@ describe('upload lineage', () => {
   it('compresses line ids into ranges', () => {
     expect(formatLines(['line:3', 'line:1', 'line:2', 'line:7', 'line:9', 'line:10'])).toBe('1–3, 7, 9–10')
     expect(formatLines(['obs-1'])).toBe('obs-1')
+  })
+})
+
+describe('chart drill-down window', () => {
+  const dates = Array.from({ length: 40 }, (_, i) => `d${String(i).padStart(2, '0')}`)
+
+  it('shows the whole series without an episode', () => {
+    expect(zoomWindow(dates, undefined)).toEqual({ startValue: 'd00', endValue: 'd39' })
+    expect(zoomWindow([], undefined)).toBeUndefined()
+  })
+
+  it('frames the episode with context on both sides, clamped to the series', () => {
+    // Episode d10..d14 (4 steps): context max(5, 2) = 5 trading days each side.
+    expect(zoomWindow(dates, { before_date: 'd10', end_date: 'd14' })).toEqual({ startValue: 'd05', endValue: 'd19' })
+    // A long episode d02..d30: context ceil(28/2) = 14, clamped at both ends.
+    expect(zoomWindow(dates, { before_date: 'd02', end_date: 'd30' })).toEqual({ startValue: 'd00', endValue: 'd39' })
+    // Ends that are not listed (e.g. a day outside the trading calendar) snap inward to the listed days.
+    expect(zoomWindow(dates, { before_date: 'd09x', end_date: 'd14x' })).toEqual({ startValue: 'd05', endValue: 'd19' })
+    // An episode outside the series: the whole series.
+    expect(zoomWindow(dates, { before_date: 'e00', end_date: 'e05' })).toEqual({ startValue: 'd00', endValue: 'd39' })
   })
 })

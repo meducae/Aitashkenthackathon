@@ -14,6 +14,11 @@ afterEach(() => vi.unstubAllGlobals())
 
 const RESULT: UploadVerification = {
   data_class: 'observed_public',
+  data_class_label: 'Kuzatilgan · ochiq manba (yuklovchi e’lon qilgan)',
+  rejected_total: 1,
+  episodes_total: 1,
+  signals_total: 1,
+  limitations: [],
   file_sha256: 'a'.repeat(64),
   rows_read: 12,
   rows_accepted: 11,
@@ -35,6 +40,14 @@ function renderPanel() {
   )
 }
 
+/** Choose the declared class through react-aria's hidden native select (the same state as the visible picker). */
+function declareClass(value: string) {
+  const select = document.querySelector('select') as HTMLSelectElement
+  fireEvent.change(select, { target: { value } })
+}
+
+const isDisabled = (el: HTMLElement) => el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true'
+
 describe('UploadPanel', () => {
   it('posts the file with its declared class and shows the recomputed card with line numbers', async () => {
     let sent: FormData | undefined
@@ -50,6 +63,9 @@ describe('UploadPanel', () => {
 
     const file = new File(['date,entity\n'], 'judge.csv', { type: 'text/csv' })
     fireEvent.change(screen.getByLabelText('Fayl'), { target: { files: [file] } })
+    // No class is preselected: the file cannot be checked until its declared class is chosen.
+    expect(isDisabled(screen.getByRole('button', { name: 'Tekshirish' }))).toBe(true)
+    declareClass('observed_authorized')
     fireEvent.click(screen.getByRole('button', { name: 'Tekshirish' }))
 
     const card = await screen.findByRole('article', { name: 'Tekshiruv natijasi' })
@@ -57,7 +73,8 @@ describe('UploadPanel', () => {
     expect(fetchMock.mock.calls[0][1]!.method).toBe('POST')
     expect(sent).toBeInstanceOf(FormData)
     expect((sent!.get('file') as File).name).toBe('judge.csv')
-    expect(sent!.get('data_class')).toBe('observed_public')
+    expect(sent!.get('data_class')).toBe('observed_authorized')
+    expect(within(card).getByText('fayl e’lon qilgan sinf')).toBeTruthy()
 
     expect(within(card).getByText('a'.repeat(64))).toBeTruthy()
     const rejected = within(card).getByRole('table', { name: /Rad etilgan qatorlar/ })
@@ -81,6 +98,7 @@ describe('UploadPanel', () => {
     )
     renderPanel()
     fireEvent.change(screen.getByLabelText('Fayl'), { target: { files: [new File(['x'], 'bad.csv')] } })
+    declareClass('observed_public')
     fireEvent.click(screen.getByRole('button', { name: 'Tekshirish' }))
     expect(await screen.findByText('Fayl tekshirilmadi')).toBeTruthy()
     expect(screen.getByText('Sarlavha CSV v1 emas')).toBeTruthy()
@@ -95,6 +113,7 @@ describe('UploadPanel', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(many), { status: 200, headers: { 'Content-Type': 'application/json' } })))
     renderPanel()
     fireEvent.change(screen.getByLabelText('Fayl'), { target: { files: [new File(['x'], 'long.csv')] } })
+    declareClass('observed_public')
     fireEvent.click(screen.getByRole('button', { name: 'Tekshirish' }))
     const episodes = await screen.findByRole('table', { name: /Epizodlar \(14\)/ })
     expect(within(episodes).getAllByRole('row')).toHaveLength(11)

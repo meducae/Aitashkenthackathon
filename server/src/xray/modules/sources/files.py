@@ -7,6 +7,7 @@ import io
 import re
 import zipfile
 from dataclasses import dataclass, field
+from typing import BinaryIO
 
 from xray.core.errors import UnprocessableData
 from xray.modules.sources.catalog import FileKind
@@ -14,7 +15,9 @@ from xray.modules.sources.catalog import FileKind
 ZIP_MAGIC = b"PK\x03\x04"
 MAX_ZIP_ENTRIES = 2000
 MAX_ZIP_RATIO = 100  # uncompressed / compressed
-MAX_ZIP_UNCOMPRESSED = 512 * 1024 * 1024
+MAX_ZIP_UNCOMPRESSED = 100 * 1024 * 1024
+MAX_ZIP_ENTRY = 64 * 1024 * 1024  # openpyxl reads sharedStrings.xml whole
+SNIFF_BYTES = 65536
 
 
 def sniff(data: bytes) -> str:
@@ -38,19 +41,33 @@ def sniff(data: bytes) -> str:
     return "csv" if "," in first or ";" in first else "unknown"
 
 
-def _is_xlsx(data: bytes) -> bool:
+def sniff_file(fh: BinaryIO) -> str:
+    """sniff() for a seekable file without reading it whole (an archive's directory is read from its end)."""
+    fh.seek(0)
+    head = fh.read(SNIFF_BYTES + 1)
+    fh.seek(0)
+    if head.startswith(ZIP_MAGIC):
+        return "xlsx" if _is_xlsx(fh) else "zip"
+    return sniff(head)
+
+
+def _is_xlsx(data: bytes | BinaryIO) -> bool:
     try:
-        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        with zipfile.ZipFile(io.BytesIO(data) if isinstance(data, bytes) else data) as zf:
             names = set(zf.namelist())
     except zipfile.BadZipFile:
         return False
+    finally:
+        if not isinstance(data, bytes):
+            data.seek(0)
     return "[Content_Types].xml" in names and "xl/workbook.xml" in names
 
 
-def guard_archive(data: bytes) -> None:
-    """Refuse archives that expand far beyond their size (zip bombs), have too many entries, or nest archives."""
+def guard_archive(data: bytes | BinaryIO) -> None:
+    """Refuse archives that expand far beyond their size (zip bombs), have too many or too large entries, or nest
+    archives. Sizes come from the central directory; reading an entry never goes past its declared size."""
     try:
-        zf = zipfile.ZipFile(io.BytesIO(data))
+        zf = zipfile.ZipFile(io.BytesIO(data) if isinstance(data, bytes) else data)
     except zipfile.BadZipFile as exc:
         raise UnprocessableData("Arxiv fayli buzilgan.", code="bad_archive") from exc
     with zf:
@@ -59,7 +76,8 @@ def guard_archive(data: bytes) -> None:
             raise UnprocessableData("Arxivda juda ko‘p fayl bor.", code="archive_too_many_entries")
         total = sum(i.file_size for i in infos)
         compressed = max(1, sum(i.compress_size for i in infos))
-        if total > MAX_ZIP_UNCOMPRESSED or total / compressed > MAX_ZIP_RATIO:
+        largest = max((i.file_size for i in infos), default=0)
+        if total > MAX_ZIP_UNCOMPRESSED or largest > MAX_ZIP_ENTRY or total / compressed > MAX_ZIP_RATIO:
             raise UnprocessableData(
                 "Arxiv ochilganda haddan tashqari kattalashadi (zip-bomba himoyasi).", code="archive_bomb"
             )
@@ -73,8 +91,13 @@ def xlsx_to_csv(data: bytes) -> bytes:
     import openpyxl
 
     guard_archive(data)
-    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     try:
+        wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    except Exception as exc:  # openpyxl raises many types for a malformed workbook
+        raise UnprocessableData("Excel fayli o‘qilmadi.", code="bad_workbook") from exc
+    try:
+        if not wb.worksheets:
+            raise UnprocessableData("Excel faylida varaq yo‘q.", code="bad_workbook")
         ws = wb.worksheets[0]
         buf = io.StringIO()
         writer = csv.writer(buf, lineterminator="\n")
@@ -85,6 +108,10 @@ def xlsx_to_csv(data: bytes) -> bytes:
                     for v in row
                 ]
             )
+    except UnprocessableData:
+        raise
+    except Exception as exc:  # a malformed sheet fails while rows are read
+        raise UnprocessableData("Excel varag‘i o‘qilmadi.", code="bad_workbook") from exc
     finally:
         wb.close()
     return buf.getvalue().encode("utf-8")

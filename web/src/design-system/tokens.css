@@ -260,6 +260,7 @@
   --tz-radius-1: var(--tz-radius-xs);
   --tz-radius-2: var(--tz-radius-md);
   --tz-radius-3: var(--tz-radius-lg);
+  --tz-radius-none: 0; /* deliberately square: flat sections, frameless stacked rows */
   --tz-radius-pill: 999px;
   --tz-radius-round: 999px;
   --tz-cut: 0px;
@@ -382,29 +383,8 @@
 }
 
 [data-density='compact'] {
-  /* Compact radii for the operational workspace (README decision 3): controls and analytical surfaces 4–8 px,
-     dialogs at most 12 px. Derived radius tokens are re-declared here because custom properties inherit their
-     computed value, so overriding only the base steps would not reach them. */
-  --tz-radius-xs: 4px;
-  --tz-radius-sm: 4px;
-  --tz-radius-md: 6px;
-  --tz-radius-lg: 8px;
-  --tz-radius-xl: 8px;
-  --tz-radius-2xl: 8px;
-  --tz-radius-button: 6px;
-  --tz-radius-input: 6px;
-  --tz-radius-search: 6px;
-  --tz-radius-chip: 4px;
-  --tz-radius-tag: 4px;
-  --tz-radius-popover: 6px;
-  --tz-radius-card: 8px;
-  --tz-radius-widget: 8px;
-  --tz-radius-panel: 8px;
-  --tz-radius-dialog: 12px;
-  --tz-radius-composer: 8px;
-  --tz-radius-1: 4px;
-  --tz-radius-2: 6px;
-  --tz-radius-3: 8px;
+  /* Compact density for the operational workspace: heights, paddings and text only. Radii stay on the UZEX-final
+     steps (6/8/12/16/24 px and pills; README decision 5, directive 05). */
   --tz-control-height: 2.25rem; /* 36 */
   --tz-row-height: 2.5rem;
   --tz-cell-pad-x: var(--tz-space-3);

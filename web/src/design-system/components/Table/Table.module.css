@@ -227,7 +227,7 @@ th.cell {
   height: auto;
   padding: var(--tz-space-1) 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--tz-radius-none);
   background: none;
 }
 
@@ -308,7 +308,7 @@ th.cell {
     height: auto;
     padding: var(--tz-space-1) 0;
     border: 0;
-    border-radius: 0;
+    border-radius: var(--tz-radius-none);
     background: none;
   }
 

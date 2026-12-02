@@ -17,10 +17,10 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import Field
-from sqlalchemy import Connection, Engine, desc, func, select, update
+from sqlalchemy import Connection, Engine, desc, func, or_, select, update
 
 from xray.contracts.simulation import RunOut, RunRequest, ScenarioOut, ScenarioSpecV1, ValidationReport
-from xray.core.errors import Conflict, NotFound, UnprocessableData
+from xray.core.errors import Conflict, Forbidden, NotFound, UnprocessableData
 from xray.core.ids import uuid7
 from xray.core.timeutil import utcnow
 from xray.db.schema import sim
@@ -216,13 +216,43 @@ def list_runs(
     job_id: UUID | None,
     limit: int,
     offset: int,
+    calibrated: bool | None = None,
+    product_key: str | None = None,
+    status: str | None = None,
+    evaluation: bool | None = None,
+    showcase: str | None = None,
 ) -> tuple[list[RunList], int]:
+    """Newest first. `calibrated`: the run used a parameter set produced by a calibration run (or not);
+    `product_key`: the scenario simulates that product; `evaluation`: the run was made by a detector evaluation
+    (summary.evaluation_job_id) or not; `showcase`: summary.showcase equals the value (e.g. sugar_market)."""
     t = sim.runs
-    conds = []
+    conds: list[Any] = []
     if scenario_id is not None:
         conds.append(t.c.scenario_id == scenario_id)
     if job_id is not None:
         conds.append(t.c.job_id == job_id)
+    if status is not None:
+        conds.append(t.c.status == status)
+    if calibrated is not None:
+        from_calibration = select(sim.parameter_sets.c.id).where(
+            sim.parameter_sets.c.calibration_run_id.is_not(None)
+        )
+        conds.append(
+            t.c.parameter_set_id.in_(from_calibration)
+            if calibrated
+            else or_(t.c.parameter_set_id.is_(None), t.c.parameter_set_id.not_in(from_calibration))
+        )
+    if product_key is not None:
+        conds.append(
+            t.c.scenario_id.in_(
+                select(sim.scenarios.c.id).where(sim.scenarios.c.spec["products"].contains([product_key]))
+            )
+        )
+    if evaluation is not None:
+        made_by_evaluation = t.c.summary.has_key("evaluation_job_id")
+        conds.append(made_by_evaluation if evaluation else ~made_by_evaluation)
+    if showcase is not None:
+        conds.append(t.c.summary["showcase"].astext == showcase)
     total = conn.execute(select(func.count()).select_from(t).where(*conds)).scalar_one()
     rows = conn.execute(
         select(t).where(*conds).order_by(desc(t.c.created_at), t.c.role).limit(limit).offset(offset)
@@ -302,8 +332,11 @@ def create_runs(
     return job_id, [run_out(get_run_row(conn, i)) for i in ids]
 
 
-def cancel_run(conn: Connection, run_id: UUID) -> RunList:
+def cancel_run(conn: Connection, run_id: UUID, user_id: UUID) -> RunList:
+    """Only the user who started a run may cancel it (a run is one user's compute, not a shared resource)."""
     row = get_run_row(conn, run_id)
+    if row["created_by"] != user_id:
+        raise Forbidden("Hisobni faqat uni boshlagan foydalanuvchi to‘xtata oladi.", code="not_run_owner")
     if row["status"] in ("succeeded", "failed", "cancelled"):
         raise Conflict("Hisob allaqachon yakunlangan.", code="run_finished")
     pair = [run_id] + ([row["paired_run_id"]] if row["paired_run_id"] else [])
@@ -324,6 +357,17 @@ def pair_rows(conn: Connection, scenario_run_id: UUID) -> tuple[dict[str, Any], 
         raise UnprocessableData("Ssenariy hisobi kerak.", code="not_scenario_run")
     baseline = get_run_row(conn, scenario["paired_run_id"]) if scenario["paired_run_id"] else None
     return scenario, baseline
+
+
+def scenario_for_baseline(conn: Connection, baseline_id: UUID) -> dict[str, Any] | None:
+    row = (
+        conn.execute(
+            select(sim.runs).where(sim.runs.c.paired_run_id == baseline_id, sim.runs.c.role == "scenario")
+        )
+        .mappings()
+        .first()
+    )
+    return dict(row) if row else None
 
 
 def build_plan(conn: Connection, scenario_row: dict[str, Any], with_baseline: bool) -> RunPlan:
@@ -498,4 +542,13 @@ def runs_for_compare(
     for row in (base, scen):
         if row["status"] != "succeeded" or not row["artifact_key"]:
             raise UnprocessableData("Hisob hali tugallanmagan.", code="run_not_ready")
+    specs = dict(
+        conn.execute(
+            select(sim.scenarios.c.id, sim.scenarios.c.spec).where(
+                sim.scenarios.c.id.in_([base["scenario_id"], scen["scenario_id"]])
+            )
+        ).all()
+    )
+    base["scenario_spec"] = specs.get(base["scenario_id"]) or {}
+    scen["scenario_spec"] = specs.get(scen["scenario_id"]) or {}
     return base, scen

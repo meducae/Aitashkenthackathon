@@ -7,7 +7,7 @@ price and never an average of minimum and maximum)."""
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -22,6 +22,11 @@ LABEL_ORGANIZER = "Sintetik baholash — tashkilotchi namunasi"
 LABEL_SYNTHETIC = "Sun’iy sinov ma’lumoti"
 UZEX_URL = "https://www.uzex.uz"
 NON_OBSERVED = {Provenance.synthetic_evaluation, Provenance.simulation_output}
+OBSERVED_FAMILY = {
+    Provenance.observed_public,
+    Provenance.observed_authorized,
+    Provenance.aggregated_observations,
+}
 
 # Matrix default when no price type is requested: the first one a dataset has, in this order.
 PRICE_TYPE_PREFERENCE = (
@@ -136,7 +141,8 @@ def daily_price_types(con: Any, dataset_id: str) -> list[str]:
 
 
 def load_calendar(con: Any, meta: DatasetMeta) -> TradingCalendar:
-    """The dataset's trading calendar (meta.datasets.calendar_id); without one, the dataset's observed activity."""
+    """The dataset's trading calendar (meta.datasets.calendar_id); without one, Monday to Friday plus observed days
+    (basis weekday_rule), so a weekday without rows counts as missing."""
     if meta.calendar_id:
         rows = con.execute(
             "SELECT cal_date, is_trading_day, basis FROM obs.trading_calendar WHERE calendar_id = ? ORDER BY cal_date",
@@ -149,7 +155,26 @@ def load_calendar(con: Any, meta: DatasetMeta) -> TradingCalendar:
         "SELECT DISTINCT obs_date FROM obs.price_observations WHERE dataset_id = ? AND freq = 'day' AND eligible",
         [meta.dataset_id],
     ).fetchall()
-    return TradingCalendar.from_activity({r[0] for r in dates})
+    return TradingCalendar.weekday_rule({r[0] for r in dates})
+
+
+def load_essential_periods(con: Any, dataset_id: str) -> dict[str, list[tuple[date | None, date | None]]]:
+    """Registry B membership of the dataset's daily products: essential_goods entries verified from the legal source
+    (716-son qaror, 1-ilova), as (effective_from, effective_to) periods per product_key; None is open."""
+    rows = con.execute(
+        """
+        SELECT DISTINCT o.product_key, m.effective_from, m.effective_to
+        FROM obs.price_observations o
+        JOIN obs.monitored_products m ON m.product_id = o.product_id
+        WHERE o.dataset_id = ? AND o.freq = 'day' AND m.registry_id = 'essential_goods'
+          AND m.entry_status = 'verified_from_source'
+        """,
+        [dataset_id],
+    ).fetchall()
+    out: dict[str, list[tuple[date | None, date | None]]] = {}
+    for product_key, start, end in rows:
+        out.setdefault(str(product_key), []).append((start, end))
+    return out
 
 
 @dataclass(frozen=True)
@@ -159,6 +184,9 @@ class SeriesFilter:
     entity_ids: tuple[str, ...] = ()
     registry_id: str | None = None
     date_to: date | None = None
+    date_from: date | None = (
+        None  # a bounded load (the matrix); runs and enterprise views load the whole history
+    )
 
 
 def _where(dataset_id: str, f: SeriesFilter, alias: str = "o") -> tuple[str, list[Any]]:
@@ -180,6 +208,9 @@ def _where(dataset_id: str, f: SeriesFilter, alias: str = "o") -> tuple[str, lis
     if f.date_to:
         sql.append(f"{alias}.obs_date <= ?")
         params.append(f.date_to)
+    if f.date_from:
+        sql.append(f"{alias}.obs_date >= ?")
+        params.append(f.date_from)
     return " AND ".join(sql), params
 
 
@@ -192,52 +223,82 @@ def load_entities(con: Any, dataset_id: str) -> dict[str, tuple[str, str | None,
 
 
 def load_series(con: Any, meta: DatasetMeta, f: SeriesFilter) -> list[Series]:
+    """Daily series (one value per observed day) of eligible rows with a positive price. Region and district are
+    part of the key: rows of one seller in two regions are two series, never a median across regions. The region
+    label is the reference name (norm.regions), or the region as recorded when the reference has none (an upload's
+    free-text region)."""
     where, params = _where(meta.dataset_id, f)
+    group = "o.entity_id, o.product_key, o.price_type, o.unit, o.market_type, o.contract_type, o.region_id, o.district"
     rows = con.execute(
         f"""
-        SELECT o.entity_id, o.product_key, o.price_type, o.unit, o.market_type, o.contract_type, o.obs_date,
+        SELECT {group}, o.obs_date,
                CASE WHEN o.price_type = 'range_min' THEN min(o.price)
                     WHEN o.price_type = 'range_max' THEN max(o.price)
                     ELSE median(o.price) END AS price,
                list(o.observation_id ORDER BY o.observation_id) AS ids,
-               min(o.spec_label), min(o.price_unit_label), min(o.data_class)
+               min(o.spec_label), min(o.price_unit_label), min(o.data_class), min(r.name_uz)
         FROM obs.price_observations o
-        WHERE {where} AND o.eligible
-        GROUP BY o.entity_id, o.product_key, o.price_type, o.unit, o.market_type, o.contract_type, o.obs_date
-        ORDER BY o.entity_id, o.product_key, o.price_type, o.unit, o.market_type, o.contract_type, o.obs_date
+        LEFT JOIN norm.regions r ON r.region_id = o.region_id
+        WHERE {where} AND o.eligible AND o.price > 0
+        GROUP BY {group}, o.obs_date
+        ORDER BY {group}, o.obs_date
         """,
         params,
     ).fetchall()
     excluded_rows = con.execute(
         f"""
-        SELECT o.entity_id, o.product_key, o.price_type, o.unit, o.market_type, o.contract_type, count(*)
-        FROM obs.price_observations o WHERE {where} AND NOT o.eligible
+        SELECT {group}, count(*)
+        FROM obs.price_observations o WHERE {where} AND (NOT o.eligible OR o.price IS NULL OR o.price <= 0)
         GROUP BY ALL
         """,
         params,
     ).fetchall()
-    excluded = {tuple(r[:6]): int(r[6]) for r in excluded_rows}
+    excluded = {tuple(r[:8]): int(r[8]) for r in excluded_rows}
     entities = load_entities(con, meta.dataset_id)
     out: list[Series] = []
     current: Series | None = None
+    current_raw: tuple[Any, ...] | None = None
     for r in rows:
-        key = SeriesKey(meta.dataset_id, str(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]), r[5])
-        if current is None or current.key != key:
+        raw = r[:8]
+        if current is None or raw != current_raw:
+            current_raw = raw
+            key = SeriesKey(
+                meta.dataset_id, str(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]), r[5], r[6], r[7]
+            )
             label, owner, verified = entities.get(key.entity_id, (key.entity_id, None, False))
             current = Series(
                 key=key,
-                data_class=str(r[11]),
+                data_class=str(r[13]),
                 entity_label=label,
                 owner_id=owner,
                 owner_verified=verified,
-                spec_label=str(r[9]),
-                price_unit_label=str(r[10]),
+                spec_label=str(r[11]),
+                price_unit_label=str(r[12]),
                 points=[],
-                excluded_rows=excluded.get(tuple(r[:6]), 0),
+                excluded_rows=excluded.get(tuple(r[:8]), 0),
+                region_label=(str(r[14]) if r[14] is not None else key.region_id),
             )
             out.append(current)
-        current.points.append(DayPoint(r[6], Decimal(r[7]), tuple(str(i) for i in r[8])))
+        current.points.append(DayPoint(r[8], Decimal(r[9]), tuple(map(str, r[10]))))
     return out
+
+
+def series_starts(con: Any, meta: DatasetMeta, f: SeriesFilter) -> dict[str, date]:
+    """Series key -> its first eligible observation with a positive price (f.date_from is ignored): tells a bounded
+    load whether it holds a series' whole history."""
+    where, params = _where(meta.dataset_id, replace(f, date_from=None))
+    group = "o.entity_id, o.product_key, o.price_type, o.unit, o.market_type, o.contract_type, o.region_id, o.district"
+    rows = con.execute(
+        f"SELECT {group}, min(o.obs_date) FROM obs.price_observations o WHERE {where} AND o.eligible AND o.price > 0 "
+        f"GROUP BY ALL",
+        params,
+    ).fetchall()
+    return {
+        SeriesKey(
+            meta.dataset_id, str(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]), r[5], r[6], r[7]
+        ).key: r[8]
+        for r in rows
+    }
 
 
 def multi_observation_days(series: list[Series]) -> int:
@@ -262,8 +323,9 @@ def load_products(con: Any, dataset_id: str) -> list[tuple[str, str, list[str]]]
 def series_count(con: Any, dataset_id: str) -> int:
     row = con.execute(
         """
-        SELECT count(*) FROM (SELECT DISTINCT entity_id, product_key, price_type, unit, market_type, contract_type
-        FROM obs.price_observations WHERE dataset_id = ? AND freq = 'day' AND eligible)
+        SELECT count(*) FROM (SELECT DISTINCT entity_id, product_key, price_type, unit, market_type, contract_type,
+               region_id, district
+        FROM obs.price_observations WHERE dataset_id = ? AND freq = 'day' AND eligible AND price > 0)
         """,
         [dataset_id],
     ).fetchone()

@@ -2,7 +2,7 @@
  * The operational workspace shell: compact density, light flat surfaces (UZEX-final principles), a navigation rail,
  * a top bar with the data-provenance context and the account menu. Pages render their own header inside <main>.
  */
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../app/auth'
@@ -10,6 +10,7 @@ import { PRODUCT_NAME } from '../content'
 import { cx } from '../design-system/cx'
 import { Icon } from '../design-system/icons/Icon'
 import { EASE_STANDARD, motionS } from '../design-system/motion'
+import { Swap, WorkspaceMotion } from '../design-system/motionPrimitives'
 import { NAV, isCurrent, isListed, isReady } from './nav'
 import styles from './WorkspaceLayout.module.css'
 
@@ -29,6 +30,8 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
   const { can } = useAuth()
   const { pathname } = useLocation()
   return (
+    // One layout group per copy of the navigation (rail, drawer): the current marker moves within its own copy.
+    <LayoutGroup id={onNavigate ? 'nav-drawer' : 'nav-rail'}>
     <nav aria-label="Ish maydoni bo‘limlari" className={styles.nav}>
       {NAV.map((group) => {
         const items = group.items.filter((item) => can(item.permission) && isListed(item))
@@ -47,6 +50,15 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
                       aria-current={current ? 'page' : undefined}
                       onClick={onNavigate}
                     >
+                      {current && (
+                        // Shared layout: the current-section marker slides from the previous section to this one.
+                        <motion.span
+                          layoutId="nav-current"
+                          className={styles.navMarker}
+                          transition={{ duration: motionS('layout'), ease: EASE_STANDARD }}
+                          aria-hidden="true"
+                        />
+                      )}
                       <Icon name={item.icon} size={20} filled={current} />
                       <span>{item.label}</span>
                       {!isReady(item) && <span className={styles.navPending}>qurilmoqda</span>}
@@ -59,6 +71,7 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
         )
       })}
     </nav>
+    </LayoutGroup>
   )
 }
 
@@ -107,8 +120,11 @@ function AccountMenu() {
 export function WorkspaceLayout() {
   useWorkspaceSurface()
   const [drawer, setDrawer] = useState(false)
+  const { pathname } = useLocation()
 
   return (
+    // Motion follows the app's reduced-motion setting as well as the OS one.
+    <WorkspaceMotion>
     <div className={styles.shell} data-density="compact">
       <a className={styles.skip} href="#ws-main">
         Asosiy mazmunga o‘tish
@@ -130,7 +146,11 @@ export function WorkspaceLayout() {
           <AccountMenu />
         </header>
         <main id="ws-main" className={styles.main} tabIndex={-1}>
-          <Outlet />
+          {/* Another page (a section, or a drill-down such as matrix -> episode) fades in; filters and other search
+              parameters keep the same page and never replay it. */}
+          <Swap swapKey={pathname} className={styles.page}>
+            <Outlet />
+          </Swap>
         </main>
         <footer className={styles.footer}>
           Mustaqil tahliliy vosita. Davlat organlari tomonidan tasdiqlanmagan va ularning rasmiy xizmati emas. Statistik
@@ -164,5 +184,6 @@ export function WorkspaceLayout() {
         )}
       </AnimatePresence>
     </div>
+    </WorkspaceMotion>
   )
 }

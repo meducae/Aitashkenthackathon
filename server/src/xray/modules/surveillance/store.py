@@ -24,8 +24,11 @@ from xray.core.ids import uuid7
 from xray.core.schemas import Page
 from xray.core.timeutil import utcnow
 from xray.db.schema import ana
-from xray.modules.surveillance.rules import RuleSet
-from xray.modules.surveillance.service import METHOD_ID, METHOD_VERSION, Computation, episode_model
+from xray.modules.surveillance.rules import METHOD_ID, RuleSet
+from xray.modules.surveillance.service import METHOD_VERSION, Computation, episode_model
+
+JOB_KIND = "surveillance.run"
+ALL_DAILY = "all_daily"  # job payload scope: every daily dataset of the current snapshot
 
 CHUNK = 1000
 
@@ -190,27 +193,57 @@ def latest_run_id(conn: Connection, dataset_id: str, snapshot_id: str) -> UUID |
     ).scalar_one_or_none()
 
 
-def active_run_job(conn: Connection, dataset_id: str) -> Any:
-    """A queued or running surveillance job of this dataset, if any (a second request returns it, not a duplicate)."""
+def active_run_job(conn: Connection, dataset_id: str | None) -> Any:
+    """A queued or running surveillance job covering this request, if any (a second request returns it, not a
+    duplicate). dataset_id None is the all-daily-datasets scope. A dataset is also covered by a *queued* all-daily job
+    (a running one has already pinned its snapshot and may be past the dataset)."""
     from xray.db.schema.ops import jobs
 
+    all_daily = jobs.c.payload["scope"].astext == ALL_DAILY
+    covers = (
+        all_daily
+        if dataset_id is None
+        else or_(
+            jobs.c.payload["dataset_id"].astext == dataset_id, and_(all_daily, jobs.c.status == "queued")
+        )
+    )
     return conn.execute(
         select(jobs.c.id, jobs.c.status)
-        .where(
-            jobs.c.kind == "surveillance.run",
-            jobs.c.status.in_(("queued", "running")),
-            jobs.c.payload["dataset_id"].astext == dataset_id,
-        )
+        .where(jobs.c.kind == JOB_KIND, jobs.c.status.in_(("queued", "running")), covers)
         .order_by(jobs.c.created_at.desc())
         .limit(1)
     ).first()
 
 
+def fail_leftover_runs(conn: Connection, job_id: UUID) -> int:
+    """Runs of this job still 'running' from an earlier attempt (its worker died between transactions)."""
+    r = ana.screening_runs.c
+    return (
+        conn.execute(
+            ana.screening_runs.update()
+            .where(r.method_id == METHOD_ID, r.job_id == job_id, r.status == "running")
+            .values(status="failed", error={"reason": "worker_lost"}, finished_at=utcnow())
+        ).rowcount
+        or 0
+    )
+
+
+def _effective_status(run_status: str, job_status: str | None) -> str:
+    """A run follows its job: a run left 'running' by a job that has failed or was cancelled reports the job's
+    status (the worker died between the run's two transactions)."""
+    if run_status == "running" and job_status in ("failed", "cancelled"):
+        return job_status
+    return run_status
+
+
 def list_runs(conn: Connection, dataset_id: str, limit: int = 20) -> list[SurveillanceRunOut]:
+    from xray.db.schema.ops import jobs
+
     r = ana.screening_runs.c
     rows = (
         conn.execute(
-            select(ana.screening_runs)
+            select(ana.screening_runs, jobs.c.status.label("job_status"))
+            .select_from(ana.screening_runs.outerjoin(jobs, jobs.c.id == r.job_id))
             .where(r.method_id == METHOD_ID, r.dataset_id == dataset_id)
             .order_by(r.created_at.desc(), r.id.desc())
             .limit(limit)
@@ -222,7 +255,7 @@ def list_runs(conn: Connection, dataset_id: str, limit: int = 20) -> list[Survei
         SurveillanceRunOut(
             id=str(row["id"]),
             dataset_id=row["dataset_id"],
-            status=row["status"],
+            status=_effective_status(row["status"], row["job_status"]),  # type: ignore[arg-type]
             snapshot_id=row["snapshot_id"],
             rule_versions=dict((row["params"] or {}).get("rule_versions", {})),
             counts={k: int(v) for k, v in (row["stats"] or {}).items() if isinstance(v, int)},

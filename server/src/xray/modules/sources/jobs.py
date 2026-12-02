@@ -1,4 +1,5 @@
-"""Background jobs: source.ingest_file, snapshot.build (source.refresh lives in fetch.py when network fetching is on)."""
+"""Background jobs: source.ingest_file, source.refresh (live fetch, only with XRAY_ALLOW_NETWORK_SOURCES) and
+snapshot.build."""
 
 from __future__ import annotations
 
@@ -44,3 +45,17 @@ def snapshot_build_job(ctx: JobContext) -> dict[str, Any]:
         "datasets": result.datasets,
         "tables": result.tables,
     }
+
+
+@handler("source.refresh")
+def refresh_job(ctx: JobContext) -> dict[str, Any]:
+    from xray.modules.sources import fetch
+
+    return fetch.refresh(
+        ctx.engine,
+        str(ctx.payload["source_id"]),
+        job_id=ctx.job_id,
+        triggered_by=ctx.created_by,
+        progress=ctx.progress,
+        check_cancelled=ctx.check_cancelled,
+    )

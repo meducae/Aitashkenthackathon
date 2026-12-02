@@ -1,0 +1,51 @@
+/* Workspace home (/ish): observed and simulated panels side by side from 1280 px, stacked below. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tz-space-4);
+  align-items: start;
+}
+
+@media (min-width: 1280px) {
+  .grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  min-width: 0;
+  padding: var(--tz-space-5);
+  border: 1px solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tz-space-2) var(--tz-space-3);
+}
+
+.title {
+  margin: 0;
+  font: var(--tz-type-h2);
+  color: var(--tz-color-ink);
+}
+
+.text {
+  margin: 0;
+  color: var(--tz-color-ink-2);
+}

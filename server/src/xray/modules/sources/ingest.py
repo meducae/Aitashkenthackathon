@@ -27,7 +27,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from xray.core.errors import NotFound, UnprocessableData
 from xray.core.ids import uuid7
-from xray.core.objectstore import LocalObjectStore, sha256_file
+from xray.core.objectstore import LocalObjectStore, StoredObject, sha256_file
 from xray.core.timeutil import utcnow
 from xray.db.schema import src
 from xray.modules.sources import catalog
@@ -71,6 +71,16 @@ def get_file(conn: Connection, file_id: UUID) -> FileRow:
     if row is None:
         raise NotFound("Fayl topilmadi.")
     return FileRow.of(row)
+
+
+def find_file(conn: Connection, source_id: str, sha256: str) -> FileRow | None:
+    """The file already stored for this source with these bytes (files are unique per source and sha256)."""
+    row = conn.execute(
+        select(src.source_files).where(
+            src.source_files.c.source_id == source_id, src.source_files.c.sha256 == sha256
+        )
+    ).first()
+    return FileRow.of(row) if row is not None else None
 
 
 # --------------------------------------------------------------------------------------------------------- seed
@@ -205,6 +215,7 @@ def register_file(
     file_kind: str | None = None,
     data_class: str | None = None,
     received_by: UUID | None = None,
+    stored: StoredObject | None = None,
 ) -> tuple[FileRow, bool]:
     """Store a file once per (source, sha256). A registry file is hashed in place and never copied."""
     spec = catalog.SOURCES_BY_ID.get(source_id)
@@ -215,7 +226,9 @@ def register_file(
         raise UnprocessableData(f"Fayl turi aniqlanmadi: {original_name}", code="unknown_file_kind")
     if spec.kind == "upload_contract" and data_class is None:
         raise UnprocessableData("Fayl ma’lumot sinfini e’lon qilishi kerak.", code="data_class_required")
-    if path is not None and data is None and origin == "registered_path":
+    if stored is not None:  # an upload already streamed into the object store under the size cap
+        sha, size, key = stored.sha256, stored.size, stored.key
+    elif path is not None and data is None and origin == "registered_path":
         sha, size, key = sha256_file(path), path.stat().st_size, None
     else:
         if data is None and path is not None:
@@ -223,13 +236,9 @@ def register_file(
         assert data is not None
         stored = store.put_bytes(data)
         sha, size, key = stored.sha256, stored.size, stored.key
-    existing = conn.execute(
-        select(src.source_files).where(
-            src.source_files.c.source_id == source_id, src.source_files.c.sha256 == sha
-        )
-    ).first()
+    existing = find_file(conn, source_id, sha)
     if existing is not None:
-        return FileRow.of(existing), False
+        return existing, False
     file_id = uuid7()
     conn.execute(
         src.source_files.insert().values(
@@ -256,16 +265,21 @@ def read_bytes(row: FileRow, store: LocalObjectStore, settings: Settings | None 
     import hashlib
 
     settings = settings or get_settings()
-    if row.origin == "registered_path" and row.origin_ref and row.origin_ref.startswith(REGISTRY_PREFIX):
-        if settings.registry_dir is None:
-            raise UnprocessableData("XRAY_REGISTRY_DIR sozlanmagan.", code="registry_dir_missing")
-        data = (settings.registry_dir / row.origin_ref.removeprefix(REGISTRY_PREFIX)).read_bytes()
-    elif store.exists(row.storage_key):
-        data = store.open(row.storage_key).read()
-    elif row.origin_ref and row.origin_ref.startswith(REFERENCE_PREFIX):
-        data = (settings.reference_dir / row.origin_ref.removeprefix(REFERENCE_PREFIX)).read_bytes()
-    else:
-        raise UnprocessableData(f"Fayl obyekt omborida yo‘q: {row.original_name}", code="object_missing")
+    missing = UnprocessableData(f"Fayl topilmadi: {row.original_name}", code="object_missing")
+    try:
+        if row.origin == "registered_path" and row.origin_ref and row.origin_ref.startswith(REGISTRY_PREFIX):
+            if settings.registry_dir is None:
+                raise UnprocessableData("XRAY_REGISTRY_DIR sozlanmagan.", code="registry_dir_missing")
+            data = (settings.registry_dir / row.origin_ref.removeprefix(REGISTRY_PREFIX)).read_bytes()
+        elif store.exists(row.storage_key):
+            with store.open(row.storage_key) as fh:
+                data = fh.read()
+        elif row.origin_ref and row.origin_ref.startswith(REFERENCE_PREFIX):
+            data = (settings.reference_dir / row.origin_ref.removeprefix(REFERENCE_PREFIX)).read_bytes()
+        else:
+            raise missing
+    except OSError as exc:  # never surface a server path
+        raise missing from exc
     if hashlib.sha256(data).hexdigest() != row.sha256:
         raise UnprocessableData(
             f"Fayl o‘zgargan (sha256 mos emas): {row.original_name}", code="sha256_mismatch"
@@ -315,7 +329,10 @@ def parse_stored(
     if kind == "monitoring_csv":
         return uzex.parse_monitoring_csv(data, contracts)
     if kind == "monitoring_html":
-        contract_id = _query_value(row.origin_ref, "contractid") or row.original_name.split("_")[1]
+        parts = row.original_name.split("_")
+        contract_id = _query_value(row.origin_ref, "contractid") or (parts[1] if len(parts) > 1 else "")
+        if not contract_id.isdigit():
+            raise UnprocessableData("Monitoring sahifasi shartnoma raqamisiz.", code="contract_id_missing")
         return uzex.parse_monitoring_html(data, contract_id, row.origin_ref, contracts)
     if kind == "contracts_html":
         return uzex.parse_contracts_html(data)

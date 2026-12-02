@@ -1,0 +1,258 @@
+"""Price explanation: residual arithmetic, uncertainty, no double counting, benchmark membership, evidence states,
+missing internal data and honest refusals."""
+
+from __future__ import annotations
+
+import math
+from datetime import date, timedelta
+
+import pytest
+
+from xray.contracts.dna import ExplanationOut, ExplanationRequest, FactorOut
+from xray.core.errors import UnprocessableData
+from xray.core.schemas import Provenance
+from xray.modules.explanation.engine import MODEL_VERSION, evidence_state, explain
+from xray.modules.market_dna.testing import TRUTH as WORLD
+from xray.modules.market_dna.testing import UZEX
+from xray.warehouse.access import AnalyticsContextImpl
+from xray.warehouse.testing import TRUTH as FX
+
+INTERNAL = {
+    "procurement_costs",
+    "inventory",
+    "operating_costs",
+    "distribution_costs",
+    "chain_pricing",
+    "promotions",
+}
+
+
+def factor(out: ExplanationOut, name: str) -> FactorOut:
+    return next(f for f in out.factors if f.factor == name)
+
+
+def world_week(weeks: int) -> date:
+    return date(2024, 1, 1) + timedelta(weeks=weeks)
+
+
+def world_event(
+    ctx: AnalyticsContextImpl, entity: str, start: date, days: int = 6, **kw: object
+) -> ExplanationOut:
+    req = ExplanationRequest(
+        dataset_id=WORLD.dataset_id,
+        product_key=WORLD.retail_key,
+        entity_id=entity,
+        event_start=start,
+        event_end=start + timedelta(days=days),
+        **kw,
+    )  # type: ignore[arg-type]
+    return explain(ctx, req).out
+
+
+def assert_arithmetic(out: ExplanationOut) -> None:
+    """log observed = Σ log contributions + log residual (percent values do not add up and are not summed)."""
+    assert out.decomposition_valid
+    observed = math.log1p(out.observed_change_pct / 100)
+    expected = math.log1p((out.expected_change_pct or 0) / 100)
+    residual = math.log1p((out.residual_change_pct or 0) / 100)
+    contributions = [f.contribution_log for f in out.factors if f.contribution_log is not None]
+    assert sum(contributions) == pytest.approx(expected, abs=2e-6)
+    assert expected + residual == pytest.approx(observed, abs=2e-6)
+    assert out.diagnostics["decomposition_check"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_idiosyncratic_move_stays_in_the_residual(world: AnalyticsContextImpl) -> None:
+    """R5 alone +6 % in week 100; wholesale moved little; competitors did not move beyond it."""
+    out = world_event(world, "R5", WORLD.idiosyncratic_week)
+    assert_arithmetic(out)
+    assert out.residual_change_pct == pytest.approx(6.0, abs=0.4)
+    assert factor(out, "common_market_shock").evidence_state == "contradicted_by_available_data"
+    assert factor(out, "wholesale_price").evidence_state == "contradicted_by_available_data"
+    assert out.diagnostics["residual_z"] > 5
+    pi = out.prediction_interval
+    assert pi is not None and not (pi.ci_low <= out.observed_change_pct <= pi.ci_high)  # type: ignore[operator]
+    assert any("kartel" in text for text in out.limitations)  # the residual is explicitly not cartel activity
+    assert out.model_version == MODEL_VERSION
+
+
+def test_common_shock_is_explained_once(world: AnalyticsContextImpl) -> None:
+    """Week 90: wholesale +8 % passes to every store. The model explains R1's move; the benchmark moved as much,
+    but that move is already explained by wholesale, so the common shock adds (almost) nothing: no double counting."""
+    out = world_event(world, "R1", WORLD.common_shock_week, days=13)
+    assert_arithmetic(out)
+    wholesale = factor(out, "wholesale_price")
+    assert wholesale.evidence_state == "supported_by_available_data"
+    assert out.observed_change_pct > 4
+    pi = out.prediction_interval
+    assert pi is not None and pi.ci_low <= out.observed_change_pct <= pi.ci_high  # type: ignore[operator]
+    shock = factor(out, "common_market_shock")
+    assert out.benchmark["observed_change_pct"] > 3  # the benchmark did move with the shock …
+    assert (
+        shock.contribution_log is not None and abs(shock.contribution_log) < 0.005
+    )  # … but is not counted twice
+    assert factor(out, "retail_benchmark").evidence_state == "not_evaluated"
+
+
+def test_benchmark_excludes_the_candidate_its_owner_and_aggregates(world: AnalyticsContextImpl) -> None:
+    out = world_event(world, "R1", WORLD.idiosyncratic_week)
+    units = {m["unit"] for m in out.benchmark["members"]}  # type: ignore[union-attr]
+    assert units == {"entity:R4", "entity:R5", "owner:OWN-B"}
+    excluded = {e["entity"]: e["reason"] for e in out.benchmark["excluded"]}  # type: ignore[union-attr]
+    assert set(excluded) == {"Do‘kon R1", "Do‘kon R2"}
+    assert "egaga" in excluded["Do‘kon R2"]
+    assert "agregat" in str(out.benchmark["rule"])
+
+
+def test_seasonality_is_estimated_on_macro_residuals(world: AnalyticsContextImpl) -> None:
+    """With two full years before the event, a seasonal profile is estimated after the macro drivers; the world has
+    no seasonality, so the seasonal term is not supported, and the arithmetic still closes."""
+    out = world_event(world, "R3", world_week(115))
+    seasonal = factor(out, "seasonality")
+    assert seasonal.contribution_log is not None and "p_value" in seasonal.details
+    assert seasonal.evidence_state != "supported_by_available_data"
+    assert_arithmetic(out)
+
+
+def test_missing_internal_data_is_listed_with_its_source(world: AnalyticsContextImpl) -> None:
+    out = world_event(world, "R5", WORLD.idiosyncratic_week)
+    listed = {u["factor"]: u["missing_source"] for u in out.unavailable_variables}
+    assert set(listed) >= INTERNAL
+    assert all(listed[name] for name in INTERNAL)
+    for name in INTERNAL:
+        f = factor(out, name)
+        assert (
+            f.factor_class == "internal"
+            and f.evidence_state == "not_evaluated"
+            and f.contribution_log is None
+        )
+    # Inflation and fuel: no source in the snapshot, so not evaluated even when requested.
+    out = world_event(world, "R5", WORLD.idiosyncratic_week, drivers=["usd_uzs", "inflation", "fuel"])
+    assert factor(out, "inflation").evidence_state == "not_evaluated"
+    assert {"inflation", "fuel"} <= {u["factor"] for u in out.unavailable_variables}
+    assert factor(out, "wholesale_price").details["reason"] == "so‘ralmagan"
+
+
+def test_training_ends_before_the_event(world: AnalyticsContextImpl) -> None:
+    out = world_event(world, "R5", WORLD.idiosyncratic_week)
+    assert out.diagnostics["base_period"] == (WORLD.idiosyncratic_week - timedelta(weeks=1)).isoformat()
+    assert out.diagnostics["training_rows"] == 98  # weeks 1..99 minus the lag rows
+    assert out.diagnostics["oos_skill"] > 0
+
+
+def test_aggregate_series_is_never_an_enterprise(world: AnalyticsContextImpl) -> None:
+    out = world_event(world, WORLD.district_aggregate, WORLD.idiosyncratic_week)
+    assert any("Agregat" in text for text in out.limitations)
+    assert (
+        out.benchmark["members"] == []
+    )  # only aggregates are comparable with an aggregate, and there is no other
+
+
+def test_synthetic_inputs_keep_the_synthetic_class(world: AnalyticsContextImpl) -> None:
+    out = world_event(world, "R1", WORLD.common_shock_week)
+    assert out.context.provenance == Provenance.synthetic_evaluation
+
+
+def test_single_seller_jump_in_the_registry_fixture(fixture: AnalyticsContextImpl) -> None:
+    req = ExplanationRequest(dataset_id=FX.dataset_id, product_key=FX.cement, entity_id=FX.single_jump_seller,
+                             price_type="initial_offered", event_start=FX.single_jump_week,
+                             event_end=FX.single_jump_week + timedelta(days=6))  # fmt: skip
+    out = explain(fixture, req).out
+    assert_arithmetic(out)
+    assert out.residual_change_pct == pytest.approx(15.0, abs=1.5)
+    assert factor(out, "common_market_shock").evidence_state == "contradicted_by_available_data"
+    # The registry's synthetic USD rate steps once (week 30): one jump identifies no slope.
+    fx = factor(out, "usd_uzs")
+    assert fx.evidence_state == "insufficient_evidence" and fx.contribution_log is None
+
+
+def test_daily_series_with_a_flat_benchmark_uses_the_cross_check(fixture: AnalyticsContextImpl) -> None:
+    req = ExplanationRequest(dataset_id="fixture_uzex_daily", product_key="sugar~fx000003", entity_id="E2",
+                             price_type="range_min", event_start=date(2025, 3, 31), event_end=date(2025, 4, 4))  # fmt: skip
+    out = explain(fixture, req).out
+    assert out.diagnostics["freq"] == "day"
+    assert out.observed_change_pct == pytest.approx(8.0, abs=1e-6)
+    shock = factor(out, "common_market_shock")
+    assert shock.evidence_state == "contradicted_by_available_data" and "cross_check" in shock.details
+
+
+def test_short_history_gives_no_decomposition(fixture: AnalyticsContextImpl) -> None:
+    week = FX.common_shock_week
+    req = ExplanationRequest(dataset_id=FX.dataset_id, product_key=FX.cement, price_type="initial_offered",
+                             event_start=week, event_end=week + timedelta(days=6))  # fmt: skip
+    out = explain(fixture, req).out
+    assert not out.decomposition_valid
+    assert (
+        out.expected_change_pct is None
+        and out.residual_change_pct is None
+        and out.prediction_interval is None
+    )
+    assert "24" in str(out.diagnostics["reason"])
+    assert out.limitations[0].startswith(
+        "Narx o‘zgarishi tarkibiy qismlarga ajratilmadi"
+    )  # reason stated first
+    assert "24" in out.limitations[0]
+    assert all(f.contribution_log is None for f in out.factors)
+    assert factor(out, "common_market_shock").details["reason"].startswith("bozor qatori")
+
+
+def test_real_exchange_series(reference: AnalyticsContextImpl) -> None:
+    """uzex.uz Angren Shakar, daily minimum: an observed price change explained with observed inputs only."""
+    row = (
+        reference.duck()
+        .execute(
+            "WITH s AS (SELECT obs_date, price_value, lag(price_value) OVER (ORDER BY obs_date) AS prev"
+            " FROM obs.price_observations WHERE dataset_id = ? AND entity_id = 'uzex-17065' AND price_type = 'range_min')"
+            " SELECT obs_date FROM s WHERE prev IS NOT NULL AND price_value <> prev ORDER BY obs_date OFFSET 6 LIMIT 1",
+            [UZEX],
+        )
+        .fetchone()
+    )
+    assert row is not None
+    req = ExplanationRequest(dataset_id=UZEX, product_key="sugar~uzexts2", entity_id="uzex-17065",
+                             price_type="range_min", event_start=row[0], event_end=row[0])  # fmt: skip
+    out = explain(reference, req).out
+    assert out.context.provenance == Provenance.estimated_parameters
+    assert abs(out.observed_change_pct) > 0
+    fx = factor(out, "usd_uzs")  # three CBU days in the reference seed: no slope is identifiable
+    assert fx.evidence_state == "insufficient_evidence" and fx.contribution_log is None
+    assert factor(out, "wholesale_price").evidence_state == "not_evaluated"
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "code"),
+    [
+        ({"price_type": None}, "price_type_required"),
+        ({"product_key": "nope"}, "unknown_product_key"),
+        ({"entity_id": "E9"}, "unknown_entity"),
+        ({"price_type": "executed"}, "unknown_price_type"),
+        ({"event_start": date(2025, 4, 4), "event_end": date(2025, 3, 31)}, "invalid_event_window"),
+        ({"event_start": date(2024, 1, 1), "event_end": date(2024, 1, 5)}, "no_observations"),
+        ({"event_start": date(2025, 1, 6), "event_end": date(2025, 1, 6)}, "no_pre_event_observation"),
+        ({"dataset_id": "missing"}, "unknown_dataset"),
+    ],
+)
+def test_requests_that_cannot_be_explained_are_422(
+    fixture: AnalyticsContextImpl, kwargs: dict, code: str
+) -> None:
+    base = {"dataset_id": "fixture_uzex_daily", "product_key": "sugar~fx000003", "entity_id": "E2",
+            "price_type": "range_min", "event_start": date(2025, 3, 31), "event_end": date(2025, 4, 4)}  # fmt: skip
+    with pytest.raises(UnprocessableData) as err:
+        explain(fixture, ExplanationRequest(**(base | kwargs)))
+    assert err.value.code == code
+
+
+@pytest.mark.parametrize(
+    ("contribution", "se", "observed", "state"),
+    [
+        (0.05, 0.01, 0.06, "supported_by_available_data"),
+        (-0.05, 0.01, -0.06, "supported_by_available_data"),  # signs are aligned with the move
+        (0.03, 0.02, 0.06, "consistent_with_available_data"),
+        (-0.03, 0.01, 0.06, "contradicted_by_available_data"),
+        (0.001, 0.001, 0.06, "contradicted_by_available_data"),  # can explain < 10 % at most
+        (-0.01, 0.03, 0.06, "insufficient_evidence"),
+        (0.05, 0.01, 0.002, "contradicted_by_available_data"),  # predicts a material move that did not happen
+        (0.002, 0.003, 0.001, "consistent_with_available_data"),
+    ],
+)
+def test_evidence_state_rule(contribution: float, se: float, observed: float, state: str) -> None:
+    assert evidence_state(contribution, se, observed) == state

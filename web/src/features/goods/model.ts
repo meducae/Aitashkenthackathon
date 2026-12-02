@@ -17,6 +17,7 @@ import type {
 import type { BadgeTone } from '../../design-system/components'
 import type { IconName } from '../../design-system/icons/registry'
 import { formatDate } from '../../lib/format'
+import { OBSERVED_FAMILY, type DataClass } from '../shared/dataClass'
 
 export type {
   AnalyticResult,
@@ -112,9 +113,6 @@ export function matchesSearch(entry: EntryOut, query: string): boolean {
     .some((v) => fold(v).includes(q))
 }
 
-/** Classes that count as observed coverage of a registry entry. */
-const OBSERVED_FAMILY = new Set<EntryCoverage['data_class']>(['observed_public', 'observed_authorized', 'aggregated_observations'])
-
 /**
  * The entry's coverage in the active mode: observed classes normally, the synthetic evaluation sample only in its own
  * mode. Classes are never shown together.
@@ -125,7 +123,7 @@ export function visibleCoverage(entry: Pick<EntryOut, 'coverage'>, synthetic: bo
 
 /** Observed classes normally; the synthetic evaluation sample only in its own mode; estimates and simulations never. */
 export function shownInMode(dataClass: EntryCoverage['data_class'], synthetic: boolean): boolean {
-  return synthetic ? dataClass === 'synthetic_evaluation' : OBSERVED_FAMILY.has(dataClass)
+  return synthetic ? dataClass === 'synthetic_evaluation' : OBSERVED_FAMILY.has(dataClass as DataClass)
 }
 
 /** Entries filtered by the URL state, in the act's position order ("2" before "10", "2.1" after "2"). */
@@ -217,3 +215,17 @@ export function primaryPriceType(dataset: Pick<ObservationDatasetOut, 'price_typ
 }
 
 export { seriesChart } from '../shared/seriesChart'
+
+/**
+ * The unit of an observed series: its price column's unit once the series is loaded ("birlik ko‘rsatilmagan" when
+ * the source states none). Before that, the dataset's label when all its keys share one; otherwise undefined (not
+ * known yet, so nothing is claimed).
+ */
+export function seriesUnit(result: AnalyticResult | undefined, datasetUnit: string | null): string | undefined {
+  const table = result?.tables?.find((t) => t.name === 'series') ?? result?.tables?.[0]
+  if (table) {
+    const price = table.columns.find((c) => c.role === 'measure' && (c.type === 'decimal' || c.type === 'number'))
+    if (price) return price.unit ?? 'birlik ko‘rsatilmagan'
+  }
+  return datasetUnit ?? undefined
+}

@@ -162,7 +162,19 @@ def test_pooling_sums_numerators_and_denominators() -> None:
         "denominator": 2,
         "value": 0.5,
         "per_sample": {"min": 0.0, "median": 0.5, "max": 1.0},
+        "per_run": {"min": 0.0, "median": 0.5, "max": 1.0},
     }
+    assert pooled["independent_runs"] == 2  # without run ids every part is its own run
+
+
+def test_pooling_counts_replicates_of_one_run_as_one_independent_run() -> None:
+    hit = score_ranked([card(1, [1, 2, 3])], [event("t1", [1, 2, 3])], OWNER)
+    miss = score_ranked([], [event("t1", [1, 2, 3])], OWNER)
+    pooled = pool([hit, hit, miss, miss], ["r1", "r1", "r2", "r2"])
+    assert pooled["samples"] == 4 and pooled["independent_runs"] == 2
+    assert pooled["recall_at_20"]["per_run"] == {"min": 0.0, "median": 0.5, "max": 1.0}
+    with pytest.raises(ValueError):
+        pool([hit], ["r1", "r2"])
 
 
 def test_attribution_prefers_agent_level_causes_over_common_shocks() -> None:

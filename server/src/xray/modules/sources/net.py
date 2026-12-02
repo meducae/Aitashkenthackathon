@@ -4,7 +4,10 @@ Every network fetch of the platform goes through `PoliteClient`:
   * it refuses to run unless `XRAY_ALLOW_NETWORK_SOURCES=true` (tests inject a mock transport instead);
   * it sends a generic User-Agent that names no person, team or project;
   * it keeps at most one request per `min_interval_s` per host across the process (default 1 s);
-  * it reads robots.txt once per host and refuses disallowed paths (a missing robots.txt allows everything);
+  * it reads robots.txt once per host and refuses disallowed paths, with RFC 9309 semantics (groups for the same agent
+    are merged, the longest matching rule wins, Allow wins a tie; a missing robots.txt allows everything). The
+    standard library's parser reads only the first `*` group and takes the first match, which on uzex.uz (an
+    `Allow: /` group before the Disallow group) would allow /Trade/OffersSum;
   * it retries transport errors, 429 and 5xx with exponential backoff (Retry-After honoured), at most `retries` times;
   * it caps the response size and returns the bytes with their sha256 and the retrieval time.
 """
@@ -12,9 +15,10 @@ Every network fetch of the platform goes through `PoliteClient`:
 from __future__ import annotations
 
 import hashlib
+import re
 import threading
 import time
-import urllib.robotparser
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from urllib.parse import urlsplit
@@ -24,10 +28,65 @@ import httpx
 from xray.core.timeutil import utcnow
 from xray.settings import Settings, get_settings
 
-USER_AGENT = "Mozilla/5.0 (compatible; xray-public-data-client/1.0)"
+USER_AGENT = "Mozilla/5.0 (compatible; xray-public-data-client/1.0)"  # names no person, team or project
 DEFAULT_MAX_BYTES = 25 * 1024 * 1024
 
+ROBOTS_AGENT = "xray-public-data-client"  # the product token of USER_AGENT
+
 _host_lock = threading.Lock()
+
+
+@dataclass(frozen=True)
+class RobotsRules:
+    """The rules of robots.txt that apply to this client (RFC 9309)."""
+
+    rules: tuple[tuple[bool, re.Pattern[str], int], ...]  # (allow, compiled path pattern, pattern length)
+
+    @classmethod
+    def parse(cls, text: str, product_token: str = ROBOTS_AGENT) -> RobotsRules:
+        groups: list[tuple[list[str], list[tuple[bool, str]]]] = []
+        agents: list[str] = []
+        rules: list[tuple[bool, str]] = []
+        for raw in text.lstrip("\ufeff").splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if ":" not in line:
+                continue
+            name, value = (part.strip() for part in line.split(":", 1))
+            name = name.lower()
+            if name == "user-agent":
+                if rules:  # a user-agent line after rules starts a new group
+                    groups.append((agents, rules))
+                    agents, rules = [], []
+                agents.append(value.lower())
+            elif name in ("allow", "disallow") and agents and value:  # an empty Disallow is no rule
+                rules.append((name == "allow", value))
+        if agents:
+            groups.append((agents, rules))
+        token = product_token.lower()
+        specific = [r for a, rs in groups if token in a for r in rs]
+        chosen = (
+            specific
+            if any(token in a for a, _ in groups)
+            else [r for a, rs in groups if "*" in a for r in rs]
+        )
+        return cls(tuple((allow, _pattern(value), len(value)) for allow, value in chosen))
+
+    def allowed(self, url: str) -> bool:
+        parts = urlsplit(url)
+        target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+        best: tuple[int, bool] | None = None
+        for allow, pattern, length in self.rules:
+            if pattern.match(target) and (best is None or length > best[0] or (length == best[0] and allow)):
+                best = (length, allow)
+        return True if best is None else best[1]
+
+
+def _pattern(value: str) -> re.Pattern[str]:
+    anchored = value.endswith("$")
+    body = re.escape(value[:-1] if anchored else value).replace(r"\*", ".*")
+    return re.compile(body + ("$" if anchored else ""))
+
+
 _last_request: dict[str, float] = {}
 
 
@@ -69,9 +128,9 @@ class PoliteClient:
     respect_robots: bool = True
     transport: httpx.BaseTransport | None = None  # tests inject httpx.MockTransport
     sleep: object = time.sleep  # tests replace it to keep runs fast
-    _robots: dict[str, urllib.robotparser.RobotFileParser | None] = field(default_factory=dict)
+    _robots: dict[str, RobotsRules | None] = field(default_factory=dict)
 
-    def _client(self) -> httpx.Client:
+    def _client(self, on_request: Callable[[httpx.Request], None] | None = None) -> httpx.Client:
         if self.transport is None and not self.settings.allow_network_sources:
             raise NetworkDisabled("Tarmoq manbalari o‘chirilgan (XRAY_ALLOW_NETWORK_SOURCES).")
         return httpx.Client(
@@ -79,6 +138,7 @@ class PoliteClient:
             timeout=self.timeout_s,
             follow_redirects=True,
             headers={"User-Agent": USER_AGENT, "Accept-Language": "uz,ru;q=0.8,en;q=0.5"},
+            event_hooks={"request": [on_request]} if on_request else None,
         )
 
     def _wait_turn(self, host: str) -> None:
@@ -95,23 +155,18 @@ class PoliteClient:
         parts = urlsplit(url)
         host = f"{parts.scheme}://{parts.netloc}"
         if host not in self._robots:
-            parser: urllib.robotparser.RobotFileParser | None = urllib.robotparser.RobotFileParser()
+            parsed: RobotsRules | None = None
             try:
                 result = self._get(f"{host}/robots.txt", check_robots=False)
                 body = result.content.decode("utf-8", errors="replace")
-                looks_like_robots = result.status == 200 and "<html" not in body[:500].lower()
-                if looks_like_robots and parser is not None:
-                    parser.parse(body.splitlines())
-                else:
-                    parser = None  # no robots.txt: nothing is disallowed
+                if result.status == 200 and "<html" not in body[:500].lower():
+                    parsed = RobotsRules.parse(body)  # otherwise no robots.txt: nothing is disallowed
             except FetchFailed as exc:
-                if exc.status is not None and 400 <= exc.status < 500:
-                    parser = None
-                else:
+                if exc.status is None or not 400 <= exc.status < 500:
                     raise
-            self._robots[host] = parser
+            self._robots[host] = parsed
         robots = self._robots[host]
-        return True if robots is None else robots.can_fetch(USER_AGENT, url)
+        return True if robots is None else robots.allowed(url)
 
     def get(self, url: str) -> FetchResult:
         return self._get(url, check_robots=True)
@@ -122,7 +177,17 @@ class PoliteClient:
         host = urlsplit(url).netloc
         last_error = "unknown"
         last_status: int | None = None
-        with self._client() as client:
+        first = httpx.URL(url)
+
+        def on_redirect(request: httpx.Request) -> None:
+            """Every redirect hop is checked against its host's robots.txt and paced like a first request."""
+            if request.url == first:
+                return
+            if check_robots and not self.allowed(str(request.url)):
+                raise RobotsDisallowed(f"robots.txt disallows the redirect to {request.url}")
+            self._wait_turn(request.url.netloc.decode("ascii"))
+
+        with self._client(on_redirect) as client:
             for attempt in range(1, self.retries + 2):
                 self._wait_turn(host)
                 retry_after: float | None = None

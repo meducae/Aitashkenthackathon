@@ -72,6 +72,8 @@ def run_calibration(ctx: JobContext) -> dict[str, Any]:
             check_cancelled=ctx.check_cancelled,
         )
     except BaseException as exc:
+        if getattr(exc, "code", None) == "calibration_not_queued":
+            raise  # a repeated job for a run already executed: the stored run stays as it is
         status = "cancelled" if isinstance(exc, JobCancelled) else "failed"
         with ctx.engine.begin() as conn:
             conn.execute(

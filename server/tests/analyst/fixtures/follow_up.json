@@ -1,0 +1,59 @@
+{
+ "name": "follow_up",
+ "match": "jadval ko‘rinishida",
+ "mode": "standard",
+ "responses": [
+  {
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1200,
+    "output_tokens": 300,
+    "cache_read": 2600,
+    "cache_write": 400
+   },
+   "content": [
+    {
+     "type": "tool_use",
+     "id": "toolu_11",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "data_table",
+       "title": "Haftalik narx oralig‘i",
+       "result_id": "{{history:0}}",
+       "columns": [
+        "period",
+        "value_min",
+        "value_max",
+        "observations"
+       ],
+       "max_rows": 30
+      }
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_12",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "limitation",
+       "text": "Bu sinov to‘plami: narxlar sun’iy va bozor narxi emas.",
+       "severity": "material"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 300,
+    "output_tokens": 20,
+    "cache_read": 3000,
+    "cache_write": 100
+   },
+   "content": []
+  }
+ ]
+}

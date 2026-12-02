@@ -84,6 +84,9 @@ class AnalystConfig(BaseSettings):
     # JSON object {model_id: {input, output, cache_write_5m, cache_write_1h, cache_read[, long_prompt, ...]}}
     # overriding or extending provider.PRICING (USD per million tokens).
     pricing_json: str | None = None
+    # Development and tests only: replay recorded responses from this directory instead of calling Anthropic
+    # (modules/analyst/replay.py). Refused in production.
+    replay_dir: str | None = None
 
     @field_validator("api_key", mode="before")
     @classmethod
@@ -112,11 +115,21 @@ class AnalystConfig(BaseSettings):
         return value
 
     @property
+    def replaying(self) -> bool:
+        if not self.replay_dir:
+            return False
+        from xray.settings import get_settings
+
+        if get_settings().env == "prod":
+            raise RuntimeError("XRAY_ANALYST_REPLAY_DIR is not allowed in production")
+        return True
+
+    @property
     def configured(self) -> bool:
-        return self.api_key is not None
+        return self.api_key is not None or self.replaying
 
     def missing(self) -> list[str]:
-        return [] if self.configured else ["ANTHROPIC_API_KEY"]
+        return [] if self.api_key is not None else ["ANTHROPIC_API_KEY"]
 
     def models(self) -> dict[str, str]:
         return {"standard": self.standard_model, "deep": self.deep_model, "fast": self.fast_model}

@@ -34,6 +34,7 @@ from xray.modules.simulation.evaluation.truth_store import read_truth
 from xray.modules.simulation.mechanisms import EvaluationMechanisms
 from xray.modules.simulation.population import build_population
 from xray.modules.simulation.seeds import split_seed
+from xray.modules.simulation.validation import MAX_RUN_CELL_DAYS, max_agents
 
 JOB_KIND = "simulation.detector_evaluation"
 LABEL_UZ = (
@@ -120,6 +121,21 @@ def create_evaluation(conn: Connection, req: DetectorEvaluationRequest, user_id:
     spec, _ = runs.split_spec(row["spec"])
     if req.sweep is not None:
         _check_sweep(conn, spec, req.sweep)
+    work = (
+        max_agents(spec)
+        * len(spec.products)
+        * spec.horizon_days
+        * spec.replicates
+        * 2
+        * req.runs
+        * (len(req.sweep.values) if req.sweep else 1)
+    )
+    if work > MAX_EVALUATION_CELL_DAYS:
+        raise UnprocessableData(
+            f"Baholash hajmi {work:,} > {MAX_EVALUATION_CELL_DAYS:,} (agent × mahsulot × kun × replikatsiya × 2 × "
+            "hisob × qiymat). Hisoblar yoki replikatsiyalar sonini kamaytiring.",
+            code="evaluation_too_large",
+        )
     params = {
         "scenario_id": req.scenario_id,
         "runs": req.runs,
@@ -141,7 +157,7 @@ def create_evaluation(conn: Connection, req: DetectorEvaluationRequest, user_id:
                 run_ids=[],
                 detector=detector,
                 detector_version=DETECTORS[detector],
-                params=params,
+                params=params | {"holdout": _holdout(conn, req, detector)},
                 split=req.split,
                 metrics={},
                 status="queued",
@@ -152,6 +168,35 @@ def create_evaluation(conn: Connection, req: DetectorEvaluationRequest, user_id:
     return EvaluationRef(
         job_id=str(job_id), status="queued", kind=JOB_KIND, evaluation_ids=[str(i) for i in ids]
     )
+
+
+MAX_EVALUATION_CELL_DAYS = 4 * MAX_RUN_CELL_DAYS
+HOLDOUT_NOTE_UZ = (
+    "Test bo‘limi faqat tasodifiy shovqinni (urug‘larni) ajratadi: virtual bozor tuzilishi va rejalashtirilgan "
+    "hodisalar dizayni ishlab chiqish bo‘limidagi bilan bir xil. Har bir test baholash qayd etiladi."
+)
+
+
+def _holdout(conn: Connection, req: DetectorEvaluationRequest, detector: str) -> dict[str, Any]:
+    """What the split holds out, and how often this detector version was already tested on this scenario."""
+    t = sim.detector_evaluations
+    previous = conn.execute(
+        select(func.count())
+        .select_from(t)
+        .where(
+            t.c.split == "test",
+            t.c.detector == detector,
+            t.c.detector_version == DETECTORS[detector],
+            t.c.params["scenario_id"].astext == req.scenario_id,
+            t.c.status != "failed",
+        )
+    ).scalar_one()
+    return {
+        "held_out": "seeds",
+        "same_across_splits": ["population", "planned_event_design"],
+        "previous_test_evaluations": int(previous) if req.split == "test" else None,
+        "note_uz": HOLDOUT_NOTE_UZ,
+    }
 
 
 def _check_sweep(conn: Connection, spec: Any, sweep: SweepSpec) -> None:
@@ -310,6 +355,7 @@ def score_runs(
 ) -> dict[str, dict[str, Any]]:
     """Pooled metrics per detector, per sweep value and per role (scenario with its mechanisms, matched baseline)."""
     parts: dict[tuple[str, float | None, str], list[dict[str, Any]]] = {}
+    part_runs: dict[tuple[str, float | None, str], list[str]] = {}
     for value, scenario_run in pairs:
         scenario = runs.get_run_row(conn, scenario_run)
         baseline = runs.get_run_row(conn, scenario["paired_run_id"]) if scenario["paired_run_id"] else None
@@ -333,6 +379,7 @@ def score_runs(
                     parts.setdefault((detector, value, role), []).append(
                         score_ranked(ranked, events, owner_of)
                     )
+                    part_runs.setdefault((detector, value, role), []).append(str(scenario_run))
     out: dict[str, dict[str, Any]] = {}
     values = sorted({v for v, _ in pairs}, key=lambda v: (v is not None, v if v is not None else 0.0))
     for detector in detectors:
@@ -341,8 +388,14 @@ def score_runs(
             by_value.append(
                 {
                     "value": value,
-                    "scenario": pool(parts.get((detector, value, "scenario"), [])),
-                    "baseline": pool(parts.get((detector, value, "baseline"), [])),
+                    "scenario": pool(
+                        parts.get((detector, value, "scenario"), []),
+                        part_runs.get((detector, value, "scenario"), []),
+                    ),
+                    "baseline": pool(
+                        parts.get((detector, value, "baseline"), []),
+                        part_runs.get((detector, value, "baseline"), []),
+                    ),
                 }
             )
         out[detector] = {"label_uz": LABEL_UZ, "data_class": "simulation_output", "by_value": by_value}

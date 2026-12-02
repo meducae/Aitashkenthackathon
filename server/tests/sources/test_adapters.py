@@ -130,3 +130,33 @@ def test_sniff_and_archive_guards() -> None:
         z.writestr("inner.zip", b"PK\x03\x04")
     with pytest.raises(UnprocessableData):
         guard_archive(nested.getvalue())
+
+
+def test_parse_decimal_accepts_only_explicit_formats() -> None:
+    from decimal import Decimal
+
+    from xray.modules.sources.adapters.common import parse_decimal
+
+    assert parse_decimal("12 300 000,00") == Decimal("12300000.00")
+    assert parse_decimal("12300000.00 сум") == Decimal("12300000.00")
+    assert parse_decimal("12\xa0860\xa0000") == Decimal("12860000")
+    for text in ("12860000–13000000", "12 860 000 (1)", "1e5", "٣٤٥", "12,860,000", "1.2.3", "", "12 34"):
+        with pytest.raises(ValueError):
+            parse_decimal(text)
+
+
+def test_synthetic_upload_ids_are_codes_not_names() -> None:
+    from datetime import date
+
+    from xray.modules.sources.adapters.price_csv import parse_price_csv
+
+    body = (
+        b"date,entity,owner,product,spec,unit,price_type,price,quantity,region,source_row\n"
+        b"2026-11-02,Olmazor savdo MChJ,Olmazor Holding,sugar,1 kg,kg,retail_shelf,14900,,,a\n"
+    )
+    parsed = parse_price_csv(body, "synthetic_evaluation", date(2026, 11, 3))
+    record = parsed.prices[0]
+    assert record.entity_id == record.entity_label and record.entity_id.startswith("E-")
+    assert (
+        record.owner_id is not None and record.owner_id.startswith("O-") and "Olmazor" not in record.owner_id
+    )

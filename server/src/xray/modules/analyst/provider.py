@@ -795,6 +795,10 @@ async def provider_status(
 
     if not cfg.configured:
         return status(False, False, cfg.missing())
+    if (
+        cfg.api_key is None
+    ):  # replaying recorded responses (development only): usable, but no key and no live model
+        return status(True, False, cfg.missing())
     listing = await catalog.listing(client_factory(cfg), key_fingerprint(cfg))
     if listing.failure is not None:
         if listing.failure.category == "provider_auth":

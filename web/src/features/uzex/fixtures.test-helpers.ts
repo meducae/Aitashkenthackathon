@@ -44,6 +44,8 @@ function cell(date: string, price: string | null, change: number | null, flags: 
 
 export function row(overrides: Partial<MatrixRow> = {}): MatrixRow {
   return {
+    region_id: null,
+    region_label: null,
     series_key: 'ds|E1|sugar|range_min',
     entity_id: 'E1',
     entity_label: 'Korxona E1',
@@ -73,6 +75,8 @@ export function row(overrides: Partial<MatrixRow> = {}): MatrixRow {
 
 export function matrix(rows: MatrixRow[] = [row()], overrides: Partial<MatrixResponse> = {}): MatrixResponse {
   return {
+    mode: 'strict',
+    min_move_pct: 0.01,
     context: {
       dataset_id: 'uzex_sugar',
       dataset_label: 'uzex.uz shakar monitoringi',

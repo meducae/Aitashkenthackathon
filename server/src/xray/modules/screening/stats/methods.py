@@ -9,7 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from pydantic import Field
+
 from xray.contracts.results import MethodInfo
+from xray.core.schemas import ApiModel
 from xray.modules.screening.stats import robust
 
 OECD_2022 = (
@@ -38,6 +41,20 @@ class MethodSpec:
             parameters=parameters,
             requirements=dict(self.prerequisites),
         )
+
+
+class MethodOut(ApiModel):
+    """One entry of GET /analysis/methods. The registry is metadata from code, not data: no dataset, data class or
+    snapshot (lead decision: no DataContext)."""
+
+    method_id: str
+    version: str
+    owner: str  # stats | signals
+    name_uz: str
+    description_uz: str
+    thresholds: dict[str, Any] = Field(default_factory=dict)
+    prerequisites: dict[str, str] = Field(default_factory=dict)  # prerequisite -> Uzbek explanation
+    references: list[str] = Field(default_factory=list)
 
 
 _RETURNS_NOTE = (
@@ -186,5 +203,187 @@ CUSUM = MethodSpec(
     ),
 )
 
-METHODS: tuple[MethodSpec, ...] = (ROBUST_Z, IQR, ROLLING_MAD, PELT, CUSUM)
+SHOCK_BREADTH = MethodSpec(
+    method_id="shock_breadth",
+    version="1.0.0",
+    name_uz="Siljish kengligi: bozor bo‘yicha va guruhga xos",
+    description_uz=(
+        "Har sotuvchining ketma-ket ikki davrdagi e’lon qilingan boshlang‘ich narx medianasi log o‘zgarishi "
+        "(start_lr). Davrda faol sotuvchi — shu davr va oldingi davrda bitimi bor sotuvchi. |o‘zgarish| ≥ min_move_pct "
+        "bo‘lgan sotuvchilar ulushi kamida 60 % va faol sotuvchilar kamida 3 ta bo‘lsa — bozor bo‘yicha siljish; "
+        "kamida 2 sotuvchi, lekin 60 % dan kam — qisman (guruhga xos) siljish; bitta sotuvchi — yakka siljish. "
+        "Mustaqillik faqat tasdiqlangan egalik bo‘yicha tekshiriladi; aks holda har STIR alohida hisoblanadi."
+    ),
+    thresholds={"market_wide_share": 0.6, "min_active": 3, "min_group": 2, "min_move_pct": 3.0},
+    prerequisites={
+        "active": "Davrda kamida 3 ta faol sotuvchi (ketma-ket ikki davrda kuzatilgan).",
+        "measure": "Boshlang‘ich (e’lon qilingan) narx: sotuvchining o‘z qarori; bitim narxi auksion natijasi.",
+    },
+    references=(OECD_2022,),
+)
+
+CONTAMINATION = MethodSpec(
+    method_id="contamination_sensitivity",
+    version="1.0.0",
+    name_uz="Ma’lumot ifloslanishiga sezgirlik",
+    description_uz=(
+        "Bir xil davr statistikasi ikki populyatsiyada hisoblanadi: faqat yaroqli bitimlar (amalga oshgan, sifat "
+        "tekshiruvidan o‘tgan) va barcha amalga oshgan bitimlar (karantindagilar bilan, rad etilganlarsiz). Mediana va "
+        "o‘rtacha farqi foizda ko‘rsatiladi: mediana kam sezgir, o‘rtacha esa bitta noto‘g‘ri yozuvdan keskin "
+        "o‘zgaradi. Rad etilgan (tasdiqlangan xato) yozuvlar hech qachon kiritilmaydi."
+    ),
+    thresholds={"material_shift_pct": 1.0},
+    prerequisites={"populations": "Ikki populyatsiya bir xil filtr bilan (mahsulot, hudud, sana)."},
+)
+
+FORECAST = MethodSpec(
+    method_id="forecast_benchmark_models",
+    version="1.0.0",
+    name_uz="Prognoz: oddiy modellar va siljuvchi boshlang‘ich nuqtali tekshiruv",
+    description_uz=(
+        "Log narx uchun uchta oddiy model: tasodifiy sayr (oxirgi qiymat), drift (o‘rtacha o‘zgarish bilan) va "
+        "mavsumiy naive (kamida ikki to‘liq mavsum bo‘lsa). Har model kengayuvchi oynali siljuvchi boshlang‘ich "
+        "nuqtalarda 1..h davr oldinga sinaladi; o‘rtacha mutlaq xatosi (log) eng kichik model tanlanadi, tenglikda "
+        "soddarog‘i. 95 % oraliq: ŷ ± 1,96·RMSE_h (shu gorizontdagi sinov xatosi), narxga exp bilan o‘tkaziladi. "
+        "Tarix min_history davrdan qisqa yoki uzilishli bo‘lsa prognoz berilmaydi."
+    ),
+    thresholds={"min_history": 24, "interval": 0.95},
+    prerequisites={
+        "history": "Oxirgi uzilishsiz qismda kamida min_history davr.",
+        "stability": "Prognoz o‘tmish dinamikasining davomi: siyosat, shok yoki taklif o‘zgarishini hisobga olmaydi.",
+    },
+    references=(
+        "Hyndman, R. J., Athanasopoulos, G. (2021), Forecasting: Principles and Practice, 3rd ed., OTexts: 5.2 "
+        "(oddiy modellar), 5.10 (vaqt bo‘yicha kross-validatsiya).",
+    ),
+)
+
+BENCHMARKS = MethodSpec(
+    method_id="reference_benchmark",
+    version="1.0.0",
+    name_uz="Tashqi ma’lumot qatoriga nisbatan solishtirish",
+    description_uz=(
+        "Birja davr medianasi narxi mahsulot moslamasi asoslangan (ref.series.product_hint) va ma’lumot sinfi mos "
+        "tashqi qator bilan solishtiriladi: davrlar qatorning chastotasida. Darajalar faqat birliklar mos yoki massa "
+        "orqali aniq o‘tkaziladigan bo‘lsa (t ↔ kg) solishtiriladi; o‘zgarishlar (Δlog) birlikdan qat’i nazar. "
+        "Tashqi o‘rtacha — kontekst, sotuvchi uchun nazorat guruhi emas. Sintetik reyestr real qatorlar bilan "
+        "solishtirilmaydi."
+    ),
+    thresholds={"min_common_changes": 6},
+    prerequisites={
+        "mapping": "ref.series.product_hint mahsulot identifikatoriga teng (moslash quruvchi tomonidan asoslangan).",
+        "class": "Bir xil ma’lumot sinfi oilasi (kuzatilgan oilasi yoki aynan bir xil sintetik sinf).",
+    },
+)
+
+ECONOMIC_CONTEXT = MethodSpec(
+    method_id="economic_context_drivers",
+    version="1.0.0",
+    name_uz="Iqtisodiy omillar sinovi",
+    description_uz=(
+        "Davr medianasi narxining log o‘zgarishi taqsimlangan lag modeli bilan USD/UZS kursining log o‘zgarishiga "
+        "regressiya qilinadi; lag soni siljuvchi boshlang‘ich nuqtali vaqt bo‘yicha tekshiruvda bir standart xato "
+        "qoidasi bilan tanlanadi (eng yaxshi modeldan juftlangan kvadrat xatolar farqi 1 SE ichida bo‘lgan eng "
+        "qisqa lag), HAC "
+        "(Newey-West) xatolar. Omil o‘zgarishi doimiy drift yoki bitta sakrash bo‘lsa ta’sir aniqlanmaydi deb "
+        "ko‘rsatiladi. Mavsumiylik: oylar bo‘yicha F-test (kamida ikki to‘liq yil). Umumiy shoklar: siljish kengligi. "
+        "Tashqi narxlar: mos sinfdagi qator bilan o‘zgarishlar korrelyatsiyasi. Bu bog‘liqlik, sababiyat isboti emas."
+    ),
+    thresholds={"min_rows": 24, "min_train": 16, "ci": 0.95},
+    prerequisites={
+        "factor_class": "Omil narx bilan bir xil ma’lumot sinfi oilasidan: sintetik reyestr faqat o‘z kurslarini oladi.",
+        "variation": "Omil o‘zgarishi kamida 5 davrda medianadan farq qilishi kerak.",
+    },
+    references=(
+        "Newey, W. K., West, K. D. (1987), A simple, positive semi-definite, heteroskedasticity and autocorrelation "
+        "consistent covariance matrix, Econometrica 55(3).",
+        "Tashman, L. J. (2000), Out-of-sample tests of forecasting accuracy, Int. J. of Forecasting 16(4).",
+    ),
+)
+
+LIMITATIONS = MethodSpec(
+    method_id="analysis_limitations",
+    version="1.0.0",
+    name_uz="Tahlil cheklovlari",
+    description_uz=(
+        "Mavzu bo‘yicha zarur shartlar joriy snapshotdagi hisoblar bilan tekshiriladi (yozuvlar soni, sinf, qamrov): "
+        "har shart bajarilgan, qisman yoki yo‘q deb, aniq yetishmayotgan manba bilan ko‘rsatiladi."
+    ),
+)
+
+DNA = MethodSpec(
+    method_id="market_dna",
+    version="1.0.0",
+    name_uz="Bozor DNK profili",
+    description_uz=(
+        "Egasi × korxona × taqqoslanadigan mahsulot × hudud × oyna bo‘yicha kuzatilgan narx xulqi. Har parametr "
+        "qiymat, birlik, usul, manba, davr, kuzatuvlar soni, qamrov, noaniqlik, tekshiruv, model versiyasi va holat "
+        "(observed, estimated, not_identifiable) bilan. Ma’lumot yetmasa parametr bo‘sh va sababi bilan qoladi; "
+        "agregat profil korxona profili sifatida ko‘rsatilmaydi; oylik ma’lumotdan kunlik qat’iylik baholanmaydi."
+    ),
+    prerequisites={
+        "change_frequency": "Kamida 10 ta yaroqli ketma-ket interval.",
+        "benchmark": "Bir vaqtda kuzatilgan kamida 2 ta boshqa mustaqil birlik.",
+        "sensitivity": "Kamida 24 ta yaroqli qator va omilda kamida 5 ta mustaqil o‘zgarish.",
+    },
+    references=(
+        "Bils, M., Klenow, P. J. (2004), Some evidence on the importance of sticky prices, JPE 112(5).",
+        "Nakamura, E., Steinsson, J. (2008), Five facts about prices, QJE 123(4).",
+    ),
+)
+
+EXPLANATION = MethodSpec(
+    method_id="price_explanation",
+    version="1.0.0",
+    name_uz="Narx o‘zgarishini izohlash",
+    description_uz=(
+        "Hodisa oralig‘idagi kuzatilgan log o‘zgarish hodisagacha bo‘lgan ma’lumotda baholangan taqsimlangan lag "
+        "modeli (USD/UZS, ulgurji narx, mavsumiylik) va mustaqil benchmark (nomzod va uning egasiga tegishli "
+        "birliklar chiqarilgan) bo‘yicha kutilgan o‘zgarish va qoldiqqa ajratiladi. Ajratish log fazoda: hissalar "
+        "qo‘shiladi, foizlar alohida o‘tkaziladi va qo‘shilmaydi. Korrelyatsiyalangan omillar ikki marta "
+        "hisoblanmaydi: umumiy shok benchmarkning makro omillardan keyingi qoldig‘i sifatida olinadi. Qoldiq hech "
+        "qachon kartel faoliyati deb atalmaydi."
+    ),
+    thresholds={"min_train_rows": 24, "material_change_log": 0.01, "negligible_share": 0.1, "ci": 0.95},
+    prerequisites={
+        "history": "Hodisagacha kamida 24 ta yaroqli interval (model uchun).",
+        "benchmark": "Kamida 2 ta mustaqil benchmark a’zosi (umumiy shok uchun).",
+    },
+)
+
+LOCAL_MARKETS = MethodSpec(
+    method_id="district_price_comparison",
+    version="1.0.0",
+    name_uz="Tuman bozorlari taqqoslovi",
+    description_uz=(
+        "Faqat tuman darajasi (do‘kon koordinatalari yo‘q). Har davrda tuman narxi — tumandagi mustaqil birliklar "
+        "(bir egaga tegishli do‘konlar bitta) narxlari medianasi; boshqa tumanlar medianasiga nisbatan foizdagi "
+        "o‘rni, tumanlar orasidagi tarqoqlik (log IQR) va tuman ichidagi tarqoqlik. Agregat va alohida birliklar bitta "
+        "taqqoslovda aralashtirilmaydi. Bozor ulushi kuzatuvlar sonidan hisoblanmaydi; ma’muriy chegara iqtisodiy "
+        "bozor chegarasi emas; xaridorlar oqimi (catchment) ma’lumoti talab qilinadi va mavjud emas."
+    ),
+    thresholds={"min_districts": 2, "min_units_for_dispersion": 3},
+    prerequisites={
+        "district": "Kuzatuvda tuman ko‘rsatilgan bo‘lishi kerak.",
+        "comparison": "Kamida 2 tuman bir davrda kuzatilgan.",
+        "catchments": "Do‘kon koordinatalari va xaridorlar oqimi — mavjud emas (hisoblanmaydi).",
+    },
+)
+
+METHODS: tuple[MethodSpec, ...] = (
+    ROBUST_Z,
+    IQR,
+    ROLLING_MAD,
+    PELT,
+    CUSUM,
+    SHOCK_BREADTH,
+    CONTAMINATION,
+    FORECAST,
+    BENCHMARKS,
+    ECONOMIC_CONTEXT,
+    LIMITATIONS,
+    DNA,
+    EXPLANATION,
+    LOCAL_MARKETS,
+)
 METHODS_BY_ID: dict[str, MethodSpec] = {m.method_id: m for m in METHODS}

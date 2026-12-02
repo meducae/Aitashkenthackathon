@@ -150,6 +150,20 @@ describe('UzexPage', () => {
     expect(screen.getByText(/Kunlik foizlar yig‘indisi emas/)).toBeTruthy()
     expect(screen.getByRole('heading', { name: /Dalil qatorlari \(4\)/ })).toBeTruthy()
     expect(screen.getAllByText('Keskin kunlik o‘sish').length).toBeGreaterThan(0)
+    // The price type appears by its label, not its code; an observed source shows its owner.
+    expect(await screen.findByText(/· Minimal narx ·/)).toBeTruthy()
+    expect(screen.queryByText(/· range_min ·/)).toBeNull()
+    expect(screen.getByText(/Egasi/)).toBeTruthy()
+  })
+
+  it('shows no owner identifier for a synthetic sample series (sellers appear as codes only)', async () => {
+    const sample = enterpriseSeries({ owner_id: '921912462', entity_label: 'S-1a2b3c' })
+    sample.context = { ...sample.context, dataset_id: 'uzex_registry_sample', provenance: 'synthetic_evaluation' }
+    stubApi((url) => (url.pathname.includes('/surveillance/uzex/enterprises/') ? { body: sample } : routes(url)))
+    renderAt('/uzex/S1?dataset=uzex_registry_sample&product=sugar&price_type=executed&eval=1')
+    expect(await screen.findByRole('heading', { level: 1, name: 'S-1a2b3c' })).toBeTruthy()
+    expect(screen.queryByText(/Egasi/)).toBeNull()
+    expect(screen.queryByText(/921912462/)).toBeNull()
   })
 
   it('keeps rows from a second page addressable by their absolute index', async () => {
