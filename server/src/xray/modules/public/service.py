@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -51,6 +52,8 @@ from xray.db.schema import reg, sim
 from xray.modules.observations import service as observations
 from xray.modules.regulatory import service as regulatory
 from xray.modules.sources import catalog
+
+log = logging.getLogger("xray.public")
 
 METHOD_VERSION = "1.0"
 OBSERVED: tuple[Provenance, ...] = (Provenance.observed_public, Provenance.aggregated_observations)
@@ -430,6 +433,18 @@ def _targets(stored: dict[str, Any]) -> list[str]:
 
 
 def simulation_teaser(conn: Connection, run: dict[str, Any]) -> PublicSimulationTeaser | None:
+    """The teaser of a calibrated run, or None. The section is optional on a public page: when the run's stored
+    results are missing from this server's object store, it is left out (and logged) rather than answering 500."""
+    try:
+        return _teaser(conn, run)
+    except FileNotFoundError as exc:
+        log.warning(
+            "public teaser skipped: results of run %s missing from the object store (%s)", run["id"], exc
+        )
+        return None
+
+
+def _teaser(conn: Connection, run: dict[str, Any]) -> PublicSimulationTeaser | None:
     from xray.modules.simulation import runs as sim_runs
     from xray.modules.simulation.impact import ImpactQuery, consumer_impact
     from xray.modules.simulation.results import ResultsQuery, run_results

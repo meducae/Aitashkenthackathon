@@ -408,6 +408,22 @@ def test_teaser_is_204_without_a_calibrated_run(anonymous, engine, snapshots) ->
 
 
 @pytest.mark.slow
+def test_teaser_without_stored_results_is_204(anonymous, engine, snapshots, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """A calibrated run whose results are missing from the object store hides the section instead of a 500."""
+    _current(engine, snapshots, "full")
+    monkeypatch.setattr(
+        service, "latest_calibrated_run", lambda _conn: {"id": "run-missing", "calibration_targets": {}}
+    )
+
+    def missing(_conn, _run):  # type: ignore[no-untyped-def]
+        raise FileNotFoundError("5dd0e54b")
+
+    monkeypatch.setattr(service, "_teaser", missing)
+    response = anonymous.get(f"{API}/simulation-teaser")
+    assert response.status_code == 204
+    assert response.content == b""
+
+
 def test_teaser_shows_a_calibrated_run_with_its_label(client, users, engine, snapshots, tmp_path) -> None:  # type: ignore[no-untyped-def]
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "simulation"))
     try:
