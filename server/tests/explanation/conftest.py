@@ -82,3 +82,26 @@ def reference_with_sources(tmp_path_factory: pytest.TempPathFactory) -> Iterator
     )
     con.close()
     yield from _open(path, "snp_explanation_sources")
+
+
+@pytest.fixture(scope="session")
+def reference_duplicates(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    """The reference snapshot with Yashnobod's last sugar week observed twice (a second row of the same unit) and
+    Mirobod's middle sugar week on a source line shared by two ref rows (a wide source line)."""
+    import duckdb
+
+    path = tmp_path_factory.mktemp("explanation_duplicates") / "reference_duplicates.duckdb"
+    build_reference_snapshot(path, REFERENCE_DIR)
+    con = duckdb.connect(str(path))
+    last = "dataset_id = 'ref_narxtahlil' AND product_id = 'sugar' AND obs_date = DATE '2026-11-23'"
+    con.execute(
+        "INSERT INTO obs.price_observations SELECT * REPLACE (observation_id || ':2' AS observation_id,"
+        f" _line + 1000 AS _line) FROM obs.price_observations WHERE {last} AND district = 'Yashnobod'"
+    )
+    con.execute(
+        "INSERT INTO ref.observations SELECT * REPLACE (series_id || ':wide' AS series_id) FROM ref.observations"
+        " WHERE _line = (SELECT _line FROM obs.price_observations WHERE dataset_id = 'ref_narxtahlil'"
+        " AND product_id = 'sugar' AND obs_date = DATE '2026-11-16' AND district = 'Mirobod')"
+    )
+    con.close()
+    yield from _open(path, "snp_explanation_duplicates")

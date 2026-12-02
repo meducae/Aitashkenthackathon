@@ -1229,6 +1229,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market-dna/decision-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A unit's price decisions on the current snapshot (frame 4): changes with their rows, events, parallel moves */
+        get: operations["get_decision_history_api_v1_market_dna_decision_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market-dna/estimate": {
         parameters: {
             query?: never;
@@ -3335,6 +3352,103 @@ export interface components {
             /** Profiles */
             profiles: components["schemas"]["ColumnProfileOut"][];
         };
+        /** DecisionHistoryOut */
+        DecisionHistoryOut: {
+            context: components["schemas"]["DataContext"];
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "uploaded" | "synthetic_test" | "public_source" | "authorized_source" | "computed_scenario";
+            /** Origin Label Uz */
+            origin_label_uz: string;
+            /** Series Kind */
+            series_kind: ("posted" | "published_bound" | "published_quote" | "transaction") | null;
+            /** Series Kind Label Uz */
+            series_kind_label_uz: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Entity Label */
+            entity_label: string;
+            /** Owner Id */
+            owner_id: string | null;
+            /** Product Key */
+            product_key: string;
+            /** Price Type */
+            price_type: string | null;
+            /** Unit Label */
+            unit_label: string | null;
+            /**
+             * Freq
+             * @enum {string}
+             */
+            freq: "day" | "week" | "month";
+            /** First Date */
+            first_date: string | null;
+            /** Last Date */
+            last_date: string | null;
+            /** As Of */
+            as_of: string | null;
+            /** Stale */
+            stale: boolean;
+            /** Stale Reason Uz */
+            stale_reason_uz: string | null;
+            /** Observations */
+            observations: number;
+            /** Valid Intervals */
+            valid_intervals: number;
+            /** Changes */
+            changes: number;
+            /** Ups */
+            ups: number;
+            /** Downs */
+            downs: number;
+            /** Unchanged */
+            unchanged: number;
+            /** Up Frequency */
+            up_frequency: number | null;
+            up_frequency_ci: components["schemas"]["Uncertainty"] | null;
+            /** Down Frequency */
+            down_frequency: number | null;
+            down_frequency_ci: components["schemas"]["Uncertainty"] | null;
+            /** Typical Step Pct */
+            typical_step_pct: number | null;
+            /** Typical Step Abs */
+            typical_step_abs: number | null;
+            /** Median Up Pct */
+            median_up_pct: number | null;
+            /** Median Down Pct */
+            median_down_pct: number | null;
+            /** Decisions */
+            decisions: components["schemas"]["PriceDecision"][];
+            /** Events */
+            events: components["schemas"]["DocumentedEvent"][];
+            /** Parallel Moves */
+            parallel_moves: components["schemas"]["ParallelMove"][];
+            /** Limitations */
+            limitations: string[];
+        };
+        /**
+         * DecisionRow
+         * @description One original observation behind a figure; GET /sources/lineage resolves its file, line and sha256.
+         */
+        DecisionRow: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Observation Id */
+            observation_id: string;
+            /**
+             * Obs Date
+             * Format: date
+             */
+            obs_date: string;
+            /** Price */
+            price: string;
+            /** File Id */
+            file_id: string;
+            /** Line */
+            line: number;
+        };
         /** DemandSpec */
         DemandSpec: {
             /**
@@ -3557,6 +3671,22 @@ export interface components {
             amendments: {
                 [key: string]: string;
             }[];
+        };
+        /** DocumentedEvent */
+        DocumentedEvent: {
+            /**
+             * Obs Date
+             * Format: date
+             */
+            obs_date: string;
+            /** Kind */
+            kind: string;
+            /** Note Uz */
+            note_uz: string;
+            /** Source */
+            source: string;
+            /** Rows */
+            rows: components["schemas"]["DecisionRow"][];
         };
         /** EconomicContextBlock */
         EconomicContextBlock: {
@@ -4025,6 +4155,35 @@ export interface components {
             exact: boolean;
             /** Note */
             note?: string | null;
+        };
+        /**
+         * FactorContext
+         * @description The same-day observed value of a factor next to a decision: context, never a cause.
+         */
+        FactorContext: {
+            /** Factor Id */
+            factor_id: string;
+            /**
+             * Obs Date
+             * Format: date
+             */
+            obs_date: string;
+            /** Value */
+            value: number;
+            /** Unit */
+            unit: string;
+            /** Previous Date */
+            previous_date: string | null;
+            /** Change Pct */
+            change_pct: number | null;
+            /** Dataset Id */
+            dataset_id: string;
+            /** File Id */
+            file_id: string;
+            /** Line */
+            line: number;
+            /** Source Url */
+            source_url?: string | null;
         };
         /** FactorOut */
         FactorOut: {
@@ -5318,6 +5477,50 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /**
+         * ParallelMove
+         * @description Other units of the same dataset, product and price type that moved the same way in the same period: a
+         *     checkable question for a specialist, never a finding.
+         */
+        ParallelMove: {
+            /**
+             * Obs Date
+             * Format: date
+             */
+            obs_date: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "up" | "down";
+            /** Change Pct */
+            change_pct: number;
+            /** Peers */
+            peers: components["schemas"]["ParallelPeer"][];
+            /** Peers Total */
+            peers_total: number;
+            /** Independent Peers */
+            independent_peers: number;
+            /** Expected Same Way */
+            expected_same_way: number;
+            /** P Value */
+            p_value: number;
+            /** Question Uz */
+            question_uz: string;
+        };
+        /** ParallelPeer */
+        ParallelPeer: {
+            /** Entity Id */
+            entity_id: string;
+            /** Entity Label */
+            entity_label: string;
+            /** Change Pct */
+            change_pct: number;
+            /** Same Owner */
+            same_owner: boolean;
+            /** Rows */
+            rows: components["schemas"]["DecisionRow"][];
+        };
         /** ParameterSetOut */
         ParameterSetOut: {
             /** Id */
@@ -5375,6 +5578,39 @@ export interface components {
             strategy_mix?: {
                 [key: string]: number;
             };
+        };
+        /** PriceDecision */
+        PriceDecision: {
+            /**
+             * Obs Date
+             * Format: date
+             */
+            obs_date: string;
+            /**
+             * Previous Date
+             * Format: date
+             */
+            previous_date: string;
+            /** Previous Price */
+            previous_price: number;
+            /** Price */
+            price: number;
+            /** Change */
+            change: number;
+            /** Change Pct */
+            change_pct: number;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "up" | "down";
+            /** Consecutive Rises */
+            consecutive_rises: number;
+            /** Rise Started */
+            rise_started: string | null;
+            /** Rows */
+            rows: components["schemas"]["DecisionRow"][];
+            usd_uzs?: components["schemas"]["FactorContext"] | null;
         };
         /** PriceLeadershipSpec */
         PriceLeadershipSpec: {
@@ -7593,6 +7829,8 @@ export type DatasetFileOut = components['schemas']['DatasetFileOut'];
 export type DatasetInventoryOut = components['schemas']['DatasetInventoryOut'];
 export type DatasetProductOut = components['schemas']['DatasetProductOut'];
 export type DatasetQualityOut = components['schemas']['DatasetQualityOut'];
+export type DecisionHistoryOut = components['schemas']['DecisionHistoryOut'];
+export type DecisionRow = components['schemas']['DecisionRow'];
 export type DemandSpec = components['schemas']['DemandSpec'];
 export type DetectorEvaluationOut = components['schemas']['DetectorEvaluationOut'];
 export type DetectorEvaluationRequest = components['schemas']['DetectorEvaluationRequest'];
@@ -7601,6 +7839,7 @@ export type DnaParameterOut = components['schemas']['DnaParameterOut'];
 export type DnaProfileOut = components['schemas']['DnaProfileOut'];
 export type DocumentOut = components['schemas']['DocumentOut'];
 export type DocumentVersionOut = components['schemas']['DocumentVersionOut'];
+export type DocumentedEvent = components['schemas']['DocumentedEvent'];
 export type EconomicContextBlock = components['schemas']['EconomicContextBlock'];
 export type Eligibility = components['schemas']['Eligibility'];
 export type EnterpriseSeries = components['schemas']['EnterpriseSeries'];
@@ -7619,6 +7858,7 @@ export type ExplanationOut = components['schemas']['ExplanationOut'];
 export type ExplanationRequest = components['schemas']['ExplanationRequest'];
 export type ExportConfig = components['schemas']['ExportConfig'];
 export type Fact = components['schemas']['Fact'];
+export type FactorContext = components['schemas']['FactorContext'];
 export type FactorOut = components['schemas']['FactorOut'];
 export type FactorStatus = components['schemas']['FactorStatus'];
 export type FieldDefinition = components['schemas']['FieldDefinition'];
@@ -7686,10 +7926,13 @@ export type PageScreeningRunOut = components['schemas']['Page_ScreeningRunOut_']
 export type PageSessionSummary = components['schemas']['Page_SessionSummary_'];
 export type PageSignalOut = components['schemas']['Page_SignalOut_'];
 export type PageSurveillanceSignal = components['schemas']['Page_SurveillanceSignal_'];
+export type ParallelMove = components['schemas']['ParallelMove'];
+export type ParallelPeer = components['schemas']['ParallelPeer'];
 export type ParameterSetOut = components['schemas']['ParameterSetOut'];
 export type PasswordChangeIn = components['schemas']['PasswordChangeIn'];
 export type PermissionOut = components['schemas']['PermissionOut'];
 export type PopulationSpec = components['schemas']['PopulationSpec'];
+export type PriceDecision = components['schemas']['PriceDecision'];
 export type PriceLeadershipSpec = components['schemas']['PriceLeadershipSpec'];
 export type PriceLevelIn = components['schemas']['PriceLevelIn'];
 export type PriceMeasure = components['schemas']['PriceMeasure'];
@@ -10241,6 +10484,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DnaProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_decision_history_api_v1_market_dna_decision_history_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                entity_id: string;
+                product_key: string;
+                price_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionHistoryOut"];
                 };
             };
             /** @description Validation Error */

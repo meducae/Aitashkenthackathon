@@ -92,3 +92,45 @@ def posted_daily_profiles(posted_daily_ctx: AnalyticsContextImpl) -> Profiles:
 @pytest.fixture(scope="session")
 def estimate() -> Callable[..., Profiles]:
     return _estimate
+
+
+@pytest.fixture(scope="session")
+def history_ctx(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    """The daily fixture with its range_min rows copied as initial_offered (a posted series), and on that copy:
+    E1, E3 and E4 also rise 8 % on E2's rise day (1 April 2025); E1 on promo 3-5 March (no before and after, unknown
+    on 10 March); a documented supplier event on E1's first rise (2.4.0 event columns); the snapshot built two days
+    after the last observation (not stale); E5, a store with no rows."""
+    import duckdb
+
+    path = tmp_path_factory.mktemp("dna_history") / "history.duckdb"
+    build_fixture_snapshot(path)
+    add_posted_copy(path, "fixture_uzex_daily", "range_min", "initial_offered")
+    con = duckdb.connect(str(path))
+    posted = "dataset_id = 'fixture_uzex_daily' AND price_type = 'initial_offered'"
+    con.execute(
+        "UPDATE obs.price_observations SET price = price * 1.08, price_value = price_value * 1.08"
+        f" WHERE {posted} AND entity_id IN ('E1', 'E3', 'E4') AND obs_date >= DATE '2025-04-01'"
+    )
+    con.execute(f"UPDATE obs.price_observations SET promo = 'no' WHERE {posted} AND entity_id = 'E1'")
+    con.execute(
+        f"UPDATE obs.price_observations SET promo = '-5%' WHERE {posted} AND entity_id = 'E1'"
+        " AND obs_date BETWEEN DATE '2025-03-03' AND DATE '2025-03-05'"
+    )
+    con.execute(
+        f"UPDATE obs.price_observations SET promo = 'unknown' WHERE {posted} AND entity_id = 'E1'"
+        " AND obs_date = DATE '2025-03-10'"
+    )
+    for name in ("event_type", "event_note", "event_source"):
+        con.execute(f"ALTER TABLE obs.price_observations ADD COLUMN {name} VARCHAR")
+    con.execute(
+        "UPDATE obs.price_observations SET event_type = 'supplier_price', event_note = 'Yetkazib beruvchi narxi 1 %"
+        " oshdi', event_source = 'Faktura 12 (sinov)'"
+        f" WHERE {posted} AND entity_id = 'E1' AND obs_date = DATE '2025-02-17'"
+    )
+    con.execute("UPDATE meta.snapshot SET built_at = TIMESTAMPTZ '2025-06-25 10:00:00+05'")
+    con.execute(  # a store with no rows of this product
+        "INSERT INTO obs.entities SELECT * REPLACE ('E5' AS entity_id, 'E5' AS display_label, 'E5' AS owner_id)"
+        " FROM obs.entities WHERE dataset_id = 'fixture_uzex_daily' AND entity_id = 'E1'"
+    )
+    con.close()
+    yield from _open(path, "snp_dna_history")

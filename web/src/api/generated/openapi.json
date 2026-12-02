@@ -5808,6 +5808,82 @@
     }
    }
   },
+  "/api/v1/market-dna/decision-history": {
+   "get": {
+    "tags": [
+     "market_dna"
+    ],
+    "summary": "A unit's price decisions on the current snapshot (frame 4): changes with their rows, events, parallel moves",
+    "operationId": "get_decision_history_api_v1_market_dna_decision_history_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Price Type"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DecisionHistoryOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/market-dna/estimate": {
    "post": {
     "tags": [
@@ -12926,6 +13002,371 @@
     ],
     "title": "DatasetQualityOut"
    },
+   "DecisionHistoryOut": {
+    "properties": {
+     "context": {
+      "$ref": "#/components/schemas/DataContext"
+     },
+     "origin": {
+      "type": "string",
+      "enum": [
+       "uploaded",
+       "synthetic_test",
+       "public_source",
+       "authorized_source",
+       "computed_scenario"
+      ],
+      "title": "Origin"
+     },
+     "origin_label_uz": {
+      "type": "string",
+      "title": "Origin Label Uz"
+     },
+     "series_kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "posted",
+         "published_bound",
+         "published_quote",
+         "transaction"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Series Kind"
+     },
+     "series_kind_label_uz": {
+      "type": "string",
+      "title": "Series Kind Label Uz"
+     },
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     },
+     "owner_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Id"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "price_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Type"
+     },
+     "unit_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Label"
+     },
+     "freq": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ],
+      "title": "Freq"
+     },
+     "first_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First Date"
+     },
+     "last_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Date"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "stale": {
+      "type": "boolean",
+      "title": "Stale"
+     },
+     "stale_reason_uz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stale Reason Uz"
+     },
+     "observations": {
+      "type": "integer",
+      "title": "Observations"
+     },
+     "valid_intervals": {
+      "type": "integer",
+      "title": "Valid Intervals"
+     },
+     "changes": {
+      "type": "integer",
+      "title": "Changes"
+     },
+     "ups": {
+      "type": "integer",
+      "title": "Ups"
+     },
+     "downs": {
+      "type": "integer",
+      "title": "Downs"
+     },
+     "unchanged": {
+      "type": "integer",
+      "title": "Unchanged"
+     },
+     "up_frequency": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Up Frequency"
+     },
+     "up_frequency_ci": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Uncertainty"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "down_frequency": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Down Frequency"
+     },
+     "down_frequency_ci": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Uncertainty"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "typical_step_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Typical Step Pct"
+     },
+     "typical_step_abs": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Typical Step Abs"
+     },
+     "median_up_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Median Up Pct"
+     },
+     "median_down_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Median Down Pct"
+     },
+     "decisions": {
+      "items": {
+       "$ref": "#/components/schemas/PriceDecision"
+      },
+      "type": "array",
+      "title": "Decisions"
+     },
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/DocumentedEvent"
+      },
+      "type": "array",
+      "title": "Events"
+     },
+     "parallel_moves": {
+      "items": {
+       "$ref": "#/components/schemas/ParallelMove"
+      },
+      "type": "array",
+      "title": "Parallel Moves"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "context",
+     "origin",
+     "origin_label_uz",
+     "series_kind",
+     "series_kind_label_uz",
+     "entity_id",
+     "entity_label",
+     "owner_id",
+     "product_key",
+     "price_type",
+     "unit_label",
+     "freq",
+     "first_date",
+     "last_date",
+     "as_of",
+     "stale",
+     "stale_reason_uz",
+     "observations",
+     "valid_intervals",
+     "changes",
+     "ups",
+     "downs",
+     "unchanged",
+     "up_frequency",
+     "up_frequency_ci",
+     "down_frequency",
+     "down_frequency_ci",
+     "typical_step_pct",
+     "typical_step_abs",
+     "median_up_pct",
+     "median_down_pct",
+     "decisions",
+     "events",
+     "parallel_moves",
+     "limitations"
+    ],
+    "title": "DecisionHistoryOut"
+   },
+   "DecisionRow": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "observation_id": {
+      "type": "string",
+      "title": "Observation Id"
+     },
+     "obs_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Obs Date"
+     },
+     "price": {
+      "type": "string",
+      "title": "Price"
+     },
+     "file_id": {
+      "type": "string",
+      "title": "File Id"
+     },
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "observation_id",
+     "obs_date",
+     "price",
+     "file_id",
+     "line"
+    ],
+    "title": "DecisionRow",
+    "description": "One original observation behind a figure; GET /sources/lineage resolves its file, line and sha256."
+   },
    "DemandSpec": {
     "properties": {
      "model": {
@@ -13549,6 +13990,43 @@
      "amendments"
     ],
     "title": "DocumentVersionOut"
+   },
+   "DocumentedEvent": {
+    "properties": {
+     "obs_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Obs Date"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/DecisionRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     }
+    },
+    "type": "object",
+    "required": [
+     "obs_date",
+     "kind",
+     "note_uz",
+     "source",
+     "rows"
+    ],
+    "title": "DocumentedEvent"
    },
    "EconomicContextBlock": {
     "properties": {
@@ -14905,6 +15383,87 @@
      "value"
     ],
     "title": "Fact"
+   },
+   "FactorContext": {
+    "properties": {
+     "factor_id": {
+      "type": "string",
+      "title": "Factor Id"
+     },
+     "obs_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Obs Date"
+     },
+     "value": {
+      "type": "number",
+      "title": "Value"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "previous_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous Date"
+     },
+     "change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "file_id": {
+      "type": "string",
+      "title": "File Id"
+     },
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     },
+     "source_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "factor_id",
+     "obs_date",
+     "value",
+     "unit",
+     "previous_date",
+     "change_pct",
+     "dataset_id",
+     "file_id",
+     "line"
+    ],
+    "title": "FactorContext",
+    "description": "The same-day observed value of a factor next to a decision: context, never a cause."
    },
    "FactorOut": {
     "properties": {
@@ -18923,6 +19482,104 @@
     ],
     "title": "Page[SurveillanceSignal]"
    },
+   "ParallelMove": {
+    "properties": {
+     "obs_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Obs Date"
+     },
+     "direction": {
+      "type": "string",
+      "enum": [
+       "up",
+       "down"
+      ],
+      "title": "Direction"
+     },
+     "change_pct": {
+      "type": "number",
+      "title": "Change Pct"
+     },
+     "peers": {
+      "items": {
+       "$ref": "#/components/schemas/ParallelPeer"
+      },
+      "type": "array",
+      "title": "Peers"
+     },
+     "peers_total": {
+      "type": "integer",
+      "title": "Peers Total"
+     },
+     "independent_peers": {
+      "type": "integer",
+      "title": "Independent Peers"
+     },
+     "expected_same_way": {
+      "type": "number",
+      "title": "Expected Same Way"
+     },
+     "p_value": {
+      "type": "number",
+      "title": "P Value"
+     },
+     "question_uz": {
+      "type": "string",
+      "title": "Question Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "obs_date",
+     "direction",
+     "change_pct",
+     "peers",
+     "peers_total",
+     "independent_peers",
+     "expected_same_way",
+     "p_value",
+     "question_uz"
+    ],
+    "title": "ParallelMove",
+    "description": "Other units of the same dataset, product and price type that moved the same way in the same period: a\ncheckable question for a specialist, never a finding."
+   },
+   "ParallelPeer": {
+    "properties": {
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     },
+     "change_pct": {
+      "type": "number",
+      "title": "Change Pct"
+     },
+     "same_owner": {
+      "type": "boolean",
+      "title": "Same Owner"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/DecisionRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entity_id",
+     "entity_label",
+     "change_pct",
+     "same_owner",
+     "rows"
+    ],
+    "title": "ParallelPeer"
+   },
    "ParameterSetOut": {
     "properties": {
      "id": {
@@ -19089,6 +19746,91 @@
      "owners"
     ],
     "title": "PopulationSpec"
+   },
+   "PriceDecision": {
+    "properties": {
+     "obs_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Obs Date"
+     },
+     "previous_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Previous Date"
+     },
+     "previous_price": {
+      "type": "number",
+      "title": "Previous Price"
+     },
+     "price": {
+      "type": "number",
+      "title": "Price"
+     },
+     "change": {
+      "type": "number",
+      "title": "Change"
+     },
+     "change_pct": {
+      "type": "number",
+      "title": "Change Pct"
+     },
+     "direction": {
+      "type": "string",
+      "enum": [
+       "up",
+       "down"
+      ],
+      "title": "Direction"
+     },
+     "consecutive_rises": {
+      "type": "integer",
+      "title": "Consecutive Rises"
+     },
+     "rise_started": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rise Started"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/DecisionRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "usd_uzs": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FactorContext"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "obs_date",
+     "previous_date",
+     "previous_price",
+     "price",
+     "change",
+     "change_pct",
+     "direction",
+     "consecutive_rises",
+     "rise_started",
+     "rows"
+    ],
+    "title": "PriceDecision"
    },
    "PriceLeadershipSpec": {
     "properties": {
