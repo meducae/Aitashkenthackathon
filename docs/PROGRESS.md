@@ -49,7 +49,7 @@ its tool extensions in stage G. The user's decisions 1-4 still hold (`docs/direc
   - Registry A: PQ-3386 annex, 38 positions, item 13 expired.
   - Registry B: Cabinet of Ministers resolution No. 716, Annex 1, 10 goods. They match the team's list, so the
     registry is legally verified.
-  - Point 8 of resolution 716 gives the documented "sharp price swing" rule (30-day rise ≥ CBU base rate).
+  - point 3 of the Nizom approved by resolution 716 gives the documented sharp price swing rule (30-day rise ≥ CBU base rate).
   - uzex.uz: monitoring min/max per contract; weekly quotes (4 weeks public); robots and attribution rules.
 - **Contracts v2:**
   - data classes (one enum) and the snapshot `obs.*` observation layer;

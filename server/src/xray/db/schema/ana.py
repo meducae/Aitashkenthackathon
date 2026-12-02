@@ -85,7 +85,7 @@ SIGNAL_KINDS = (
     # Daily surveillance (directive 04)
     "sudden_price_increase",
     "persistent_price_increase",
-    "sharp_price_swing",  # documented condition: 30-day rise >= CBU base rate (Cabinet resolution No. 716, point 8)
+    "sharp_price_swing",  # documented condition: 30-day rise >= CBU base rate (Nizom approved by resolution No. 716, point 3)
     "abnormal_market_deviation",
     "repeated_parallel_movement",
     "offered_supply_reduction",
@@ -178,7 +178,7 @@ monitoring_rules = Table(
     Column("rule_id", Text, primary_key=True),  # e.g. persistent_price_increase
     Column("version", Text, primary_key=True),
     Column("params", JSONB, nullable=False),
-    Column("legal_basis", Text),  # e.g. "Vazirlar Mahkamasining 716-son qarori, 8-band" when documented
+    Column("legal_basis", Text),  # e.g. "716-son qaror bilan tasdiqlangan Nizomning 3-bandi" when documented
     Column("description_uz", Text, nullable=False),
     Column("active", Boolean, nullable=False, server_default=text("false")),
     Column("created_by", UUID(as_uuid=True)),

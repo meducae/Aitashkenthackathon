@@ -1,0 +1,49 @@
+# Rules for every session (read before your own brief)
+
+You are one of several Claude Code sessions building one product in parallel. The **lead** session owns contracts,
+migrations and `docs/architecture/CONTRACTS.md`, and reviews and merges your branch into `platform/v1`.
+
+## Read first, in this order
+1. `docs/directives/README.md`: the user's binding decisions. They override the directive texts.
+2. `docs/directives/04-strategic-pivot-surveillance-dna-digital-twin.md` (the current product direction) and the
+   sections of `01`–`03` that your brief names.
+3. `docs/architecture/CONTRACTS.md`, `CLAUDE.md`, `docs/PROGRESS.md`, `docs/data/SOURCES_STAGE_A.md`.
+4. Your brief: `docs/sessions/<name>.md`.
+
+## Where you work
+- Your worktree is `.claude/worktrees/<name>`, on branch `session/<name>`, created from `platform/v1`.
+- Write only the files your brief lists. Contracts, `db/schema`, migrations, `warehouse/{contract,aggregates,access,testing}.py`,
+  `core/`, `app.py`, `app_modules.py` and `cli.py` belong to the lead. Need a change there? Send the lead a short
+  message (SendMessage; the lead session is named `competition-xrayai-d2`) with the exact change and why. When the
+  lead says it is merged, run `git merge platform/v1` in your worktree.
+- Commit small, tested steps to your own branch. Never push, merge into other branches, force-push, rewrite history
+  or touch `main`/`platform/v1`.
+
+## Environment
+- PostgreSQL dev server: 127.0.0.1:54330 (xray/xray, container `xray-dev-postgres-1`). Tests create and drop their own
+  database, so parallel runs do not collide.
+- Backend: `cd server && uv sync`, then `uv run pytest -q`, `uv run ruff check src tests`,
+  `uv run ruff format --check src tests`, `uv run mypy`.
+- Web: `cd web && npm ci`, then `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
+  Regenerate API types with `npm run gen:api`.
+- The organizer registry is read-only at `/Users/mac/Desktop/UZEX(saralash)/uzex_spot_data`. Set
+  `XRAY_REGISTRY_DIR` to that path to enable tests marked `dataset`.
+
+## Guardrails
+- These folders are READ-ONLY: `~/Desktop/hackathonuzdec2`, `~/Desktop/UZEX(saralash)`, `~/Desktop/UZEX-final`,
+  `~/Desktop/IntroGerib`. Never write, move or delete there, and never copy the organizer's CSVs into git.
+- No secrets in code, logs or commits. Never read keys from other projects' `.env` files.
+- The State Emblem intro (`web/src/intro`, `web/public/emblem`, `web/assets-src`, `web/scripts/build-emblem-*`) stays
+  untouched, and its tests stay green.
+- Do not present the product as a UZEX or state service. Keep the footer disclaimer.
+- Data classes (directive 04) are carried by every record, result, chart and export, and are never mixed inside one
+  group, control or baseline. The organizer registry is `synthetic_evaluation`: shown only in synthetic evaluation
+  mode, with sellers as codes, and never called market or retail prices.
+- Every number shown comes from a service over real stored data. No mock data outside tests, no placeholder
+  presented as finished, no invented endpoints, credentials or legal facts.
+- Statistical signals are leads for analysts, not findings of wrongdoing. Scores are ranks, not probabilities.
+
+## Done means
+Implemented, tested (exact commands and counts in your final message), lint and types clean, committed on your
+branch. Then send the lead a short message: commits, what works, what does not, schema or contract requests. Before
+you report, verify your claims by running the checks.

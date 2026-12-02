@@ -3,8 +3,8 @@
     list of goods that monopolies and enterprises with >= 50 % state ownership sell on the domestic market only through
     exchange trading. Newest edition seen 28.12.2024; 38 positions, position 13 expired on 01.01.2025.
   * Registry B `essential_goods`: Cabinet of Ministers resolution No. 716 of 19.12.2022 (lex.uz/uz/mact/-6321693),
-    Annex 1 "Ijtimoiy ahamiyatga ega mahsulotlar ro‘yxati", 10 goods (edition 29.03.2024). Point 8 defines a sharp
-    price swing: a rise over the last 30 days at or above the Central Bank base rate.
+    Annex 1 "Ijtimoiy ahamiyatga ega mahsulotlar ro‘yxati", 10 goods (edition 29.03.2024). Point 3 of the Nizom
+    approved by the resolution defines a sharp price swing: a 30-day rise to at least the Central Bank base rate.
 Entries are parsed from the stored legal text of each version, never hard-coded; counts come from the text.
 
 Endpoints (/api/v1), permission market.read unless stated:

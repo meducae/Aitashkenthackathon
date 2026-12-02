@@ -41,15 +41,31 @@ recomputes them from stored text.
   - 6 Paxta yog‘i · 7 Kungaboqar yog‘i · 8 Guruch · 9 Shakar · 10 Sut (qadoqlangan)
   - These match the team's list exactly, so Registry B is **verified from a legal source** (status
     `verified_from_source`), not only a team list.
-- Monitoring provisions visible in the text:
-  - Point 2(a): the Competition Committee monitors price dynamics and analyses their causes.
-  - Point 6: daily price monitoring in markets, shops, retail chains and exchanges, using statistics, customs data and
-    other lawful sources.
-  - **Point 8: a sharp price swing is a rise over the last 30 days at or above the Central Bank base rate.** This is a
-    documented monitoring condition. The surveillance engine implements it as `sharp_price_swing` and needs the CBU
-    base-rate history (`reg.reference_rates`, stored with source and date).
-  - Annex 2, stage 4 (partly visible): checks that exchange-only goods are released onto the exchange in full, and checks
-    for reduced supply or manipulation. This is relevant to `offered_supply_reduction`.
+- Monitoring provisions (corrected 2026-12-02 after an independent verbatim re-read; an earlier summary misplaced
+  the definition):
+  - Resolution point 8 says only that the competent authority analyses cases of sharp price swings or agiotage
+    demand. It defines no window and no threshold.
+  - **The definition is in point 3 of the Nizom (regulation) approved by the resolution.** A sharp price swing of
+    socially significant goods is a rise over the last 30 days to a level equal to or above the Central Bank base rate
+    ("Markaziy bankning asosiy stavkasi"). Cite it as "716-son qaror bilan tasdiqlangan Nizomning 3-bandi", with the
+    Nizom's exact title taken from the stored page.
+  - Other Nizom points:
+    - Point 4: the Cabinet sets the sharp-swing period, up to 6 months.
+    - Point 6: regular monitoring uses daily prices formed in markets, shopping complexes, retail chains and exchanges
+      ("birjalarda kunlik shakllangan narxlar"), plus statistics, customs data and other lawful sources.
+    - Point 18: artificial shortages.
+    - Point 24: remedies, including putting goods onto exchange sales and not manipulating prices.
+  - The competent authorities are the Competition Committee, its regional departments and the Consumer Rights
+    Protection Agency.
+  - **Analytical application:** the legal text speaks of the price of the goods; it gives no seller or region
+    breakdown. Applying the 30-day rule to each enterprise-product series is the team's analytical application of a
+    documented criterion. The signal's method text and the UI say so, and never claim that the law defines it per
+    seller. The engine implements it as `sharp_price_swing` and needs the CBU base-rate history
+    (`reg.reference_rates`, stored with source and date).
+  - Edition to verify: a newer edition dated 16.12.2025 (Cabinet resolution No. 791 of 15.12.2025) is mentioned by a
+    summary but was not seen in verbatim text. The verified edition is 29.03.2024 (resolution No. 165). Before
+    freezing Registry B, session `data` checks the page's edition list and stores the version it actually verified,
+    with its retrieval date.
 
 ## uzex.uz public data
 
