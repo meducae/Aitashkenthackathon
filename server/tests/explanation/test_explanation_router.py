@@ -89,6 +89,44 @@ def test_explanation_is_stored_and_read_back(client, users, engine, world_snapsh
     assert run.model_spec["training_end"] < created["event_start"]
     assert {m["unit"] for m in run.benchmark["members"]} == {"entity:R4", "owner:OWN-A", "owner:OWN-B"}
     assert len(factors) == len(created["factors"])
+    # The decomposition order is stored per factor (migration 0005), not in model_spec.
+    by_position = sorted(factors, key=lambda f: f.position)
+    assert [f.position for f in by_position] == list(range(len(factors)))
+    assert [f.factor for f in by_position] == [f["factor"] for f in created["factors"]]
+    assert "factor_order" not in run.model_spec
+
+
+def test_runs_stored_before_factor_positions_keep_their_order(
+    client, users, engine, world_snapshot: str
+) -> None:  # type: ignore[no-untyped-def]
+    """A run stored before migration 0005 has no factor positions; its order comes from model_spec.factor_order."""
+    users.login(client, ["analyst"])
+    created = client.post(EXPLAIN, json=_body()).json()
+    names = [f["factor"] for f in created["factors"]]
+    legacy_id = uuid.uuid4()
+    with engine.begin() as conn:
+        run = conn.execute(
+            select(ana.explanation_runs).where(ana.explanation_runs.c.id == uuid.UUID(created["id"]))
+        ).one()
+        factors = conn.execute(
+            select(ana.explanation_factors).where(ana.explanation_factors.c.run_id == run.id)
+        ).all()
+        conn.execute(
+            insert(ana.explanation_runs).values(
+                {
+                    **run._asdict(),
+                    "id": legacy_id,
+                    "model_spec": {**run.model_spec, "factor_order": names[::-1]},
+                }
+            )
+        )
+        conn.execute(
+            insert(ana.explanation_factors),
+            [{**f._asdict(), "id": uuid.uuid4(), "run_id": legacy_id, "position": None} for f in factors],
+        )
+    legacy = client.get(f"{EXPLAIN}/{legacy_id}")
+    assert legacy.status_code == 200, legacy.text
+    assert [f["factor"] for f in legacy.json()["factors"]] == names[::-1]
 
 
 def test_explanation_needs_market_read(client, users, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]

@@ -88,7 +88,8 @@ are partial when data are thin; no value is ever filled in. `missing_components`
 parameter. Stored JSON is strict: a diagnostic that is not finite (e.g. Ljung-Box on constant residuals) is null.
 
 **Versioning**: every estimate inserts a new profile; `ana.dna_parameters` is append-only (database trigger). Reads
-return the newest profile per dataset × entity × product × price type (`latest=false` returns history). Estimation runs
+return the newest profile per dataset × entity × product × price type (`latest=false` returns history); the dataset is
+the indexed `dataset_id` column (migration 0005), or the first input dataset for profiles stored before it. Estimation runs
 as a job (`market_dna.estimate`) on the snapshot pinned at enqueue time. `GET /market-dna/{entity_id}` returns at most
 500 latest profiles; above that it refuses (422 `too_many_profiles`) instead of truncating, and `/profiles` pages.
 
@@ -186,7 +187,8 @@ market shock).
     the first entry of `limitations` (and `diagnostics.reason`).
 
 Runs are stored in `ana.explanation_runs` (event, scope, model spec incl. lags and training end, benchmark membership,
-results, inputs and classes, snapshot) and `ana.explanation_factors` (append-only). `GET /price-explanations/{id}`
+results, inputs and classes, snapshot) and `ana.explanation_factors` (append-only; `position` keeps the order of the
+decomposition, and runs stored before migration 0005 use `model_spec.factor_order`). `GET /price-explanations/{id}`
 returns the stored result unchanged.
 
 ## 5. Local markets (`modules/explanation/local_markets.py`, district level only)
