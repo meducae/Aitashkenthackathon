@@ -329,3 +329,12 @@
   color: var(--tz-color-ink-2);
   font-size: var(--tz-text-sm);
 }
+
+/* A series card's class badge and its investigation entry. */
+.seriesHeadSide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--tz-space-2);
+}
