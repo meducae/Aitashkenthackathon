@@ -9,7 +9,7 @@ import { Badge, Button, Notice, Select, TextArea, TextField } from '../../design
 import { cx } from '../../design-system/cx'
 import { formatDateTime } from '../../lib/format'
 import { useAddNote } from './api'
-import { FACTOR_STATUS, NOTE_KIND, noteChain, type NoteKind } from './model'
+import { CLOSED_STATUSES, FACTOR_STATUS, NOTE_KIND, noteChain, type NoteKind } from './model'
 import styles from './CasePage.module.css'
 import type { CaseDetail, NoteOut } from './types'
 
@@ -18,13 +18,18 @@ const FACTOR_STATUSES = Object.keys(FACTOR_STATUS) as FactorStatus[]
 
 function NoteForm({ detail, correcting, onDone }: { detail: CaseDetail; correcting: NoteOut | null; onDone: () => void }) {
   const canReview = detail.permissions.includes('decide')
+  const canEdit = detail.permissions.includes('edit')
   const add = useAddNote(detail.id)
-  const [kind, setKind] = useState<NoteKind>(correcting?.kind ?? 'note')
+  const [kind, setKind] = useState<NoteKind>(correcting?.kind ?? (canEdit ? 'note' : 'review_comment'))
   const [body, setBody] = useState(correcting?.body ?? '')
   const [factor, setFactor] = useState(correcting?.factor ?? '')
   const [factorStatus, setFactorStatus] = useState<FactorStatus>(correcting?.factor_status ?? 'tested')
   const alternative = kind === 'alternative_explanation'
-  const kinds: NoteKind[] = ['note', 'alternative_explanation', ...(canReview ? (['review_comment'] as const) : [])]
+  // a supervisor outside the case may write only the review comment (review R2)
+  const kinds: NoteKind[] = [
+    ...(canEdit ? (['note', 'alternative_explanation'] as const) : []),
+    ...(canReview ? (['review_comment'] as const) : []),
+  ]
   const valid = body.trim().length > 0 && (!alternative || factor.trim().length > 0)
 
   const submit = () => {
@@ -103,6 +108,8 @@ export function NotesPanel({ detail }: { detail: CaseDetail }) {
   const { user } = useAuth()
   const [correcting, setCorrecting] = useState<NoteOut | null>(null)
   const canEdit = detail.permissions.includes('edit')
+  const canReview = detail.permissions.includes('decide') && !CLOSED_STATUSES.has(detail.status)
+  const canWrite = (note: NoteOut) => (note.kind === 'review_comment' ? canReview : canEdit)
   const isLead = detail.lead?.id === user?.id
   const chain = noteChain(detail.notes)
 
@@ -130,7 +137,7 @@ export function NotesPanel({ detail }: { detail: CaseDetail }) {
                 </p>
               )}
               <p className={styles.noteBody}>{supersededBy ? <s>{note.body}</s> : note.body}</p>
-              {canEdit &&
+              {canWrite(note) &&
                 !supersededBy &&
                 note.kind !== 'decision_rationale' &&
                 (note.created_by.id === user?.id || isLead) &&
@@ -143,7 +150,7 @@ export function NotesPanel({ detail }: { detail: CaseDetail }) {
           ))}
         </ol>
       )}
-      {canEdit && (
+      {(canEdit || canReview) && (
         <NoteForm key={correcting?.id ?? 'new'} detail={detail} correcting={correcting} onDone={() => setCorrecting(null)} />
       )}
     </div>
