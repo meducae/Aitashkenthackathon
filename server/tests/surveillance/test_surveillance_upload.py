@@ -1,5 +1,6 @@
-"""Price observation CSV v1: validation with line numbers, and the same engine on the uploaded rows with line lineage,
-so a reviewer can recompute an episode from the file itself."""
+"""Price observation upload (CSV v1 or its xlsx form): the shared parser's validation with file lines (the header is
+line 1), the build's keys and codes, and the same engine on the uploaded rows with line lineage, so a reviewer can
+recompute an episode from the file itself."""
 
 from __future__ import annotations
 
@@ -7,18 +8,45 @@ import csv
 import io
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from surveillance_helpers import NO_RATES, rates
 
+from xray.contracts.surveillance import UploadVerification
 from xray.core.errors import UnprocessableData
 from xray.core.schemas import Provenance
+from xray.modules.sources import regions
+from xray.modules.sources.catalog import PRICE_CSV_V1
 from xray.modules.surveillance import upload
-from xray.modules.surveillance.rules import default_rules
-from xray.modules.surveillance.upload import CSV_COLUMNS, parse_csv, verify_upload
+from xray.modules.surveillance.engine import RateTable
+from xray.modules.surveillance.rules import RuleSet, default_rules
+from xray.modules.surveillance.upload import parse_upload
 
-HEADER = ",".join(CSV_COLUMNS)
+HEADER = ",".join(PRICE_CSV_V1)
 MON = date(2024, 3, 4)
+RECEIVED = date(2026, 12, 2)
+# Registry B membership as regulatory.monitored_products returns it (test data: sugar only)
+SUGAR_IN_B = [
+    ("essential_goods", "entry-1", "1", "Shakar", "sugar", "verified_from_source", "docv-1", None, None)
+]
+
+
+def verify(
+    raw: bytes,
+    data_class: Provenance,
+    rule_set: RuleSet | None = None,
+    rate_table: RateTable = NO_RATES,
+    monitored: list[tuple[Any, ...]] | None = None,
+) -> UploadVerification:
+    return upload.verify_upload(
+        raw,
+        data_class,
+        rule_set or default_rules(),
+        rate_table,
+        received_on=RECEIVED,
+        monitored=monitored or [],
+    )
 
 
 def weekdays(n: int) -> list[date]:
@@ -34,34 +62,21 @@ ALFA = ["100", "100", "100", "101", "102", "103", "103", "103", "103", "103", "1
 
 
 def sample_csv() -> tuple[bytes, dict[int, list[str]]]:
-    """Three sugar sellers, 12 trading days, range_min. Alfa rises 100 -> 103 over days 4-6 (lines 10, 13, 16)."""
+    """Three sugar sellers, 12 trading days, range_min; rows keyed by file line (header = 1). Alfa rises 100 -> 103
+    over days 4-6 (lines 11, 14, 17)."""
     lines = [HEADER]
     rows: dict[int, list[str]] = {}
-    n = 0
     for i, d in enumerate(weekdays(12)):
         for entity, price in (("Alfa Shakar", ALFA[i]), ("Beta Shakar", "100"), ("Gamma Shakar", "100")):
-            n += 1
-            row = [
-                d.isoformat(),
-                entity,
-                "",
-                "Shakar",
-                "TS-2 50 kg",
-                "t",
-                "range_min",
-                price,
-                "",
-                "",
-                f"src-{n}",
-            ]
-            rows[n] = row
+            row = [d.isoformat(), entity, "", "sugar", "TS-2 50 kg", "t", "range_min", price, "", "", ""]
             lines.append(",".join(row))
+            rows[len(lines)] = row
     return ("\n".join(lines) + "\n").encode(), rows
 
 
 def test_episode_recomputed_from_the_uploaded_lines() -> None:
     raw, rows = sample_csv()
-    out = verify_upload(raw, Provenance.observed_public, default_rules(), rates(13.5))
+    out = verify(raw, Provenance.observed_public, rate_table=rates(13.5))
     assert (out.rows_read, out.rows_accepted, out.rejected, out.series) == (36, 36, [], 3)
     assert len(out.file_sha256) == 64 and out.data_class == "observed_public"
     [ep] = out.episodes
@@ -72,8 +87,8 @@ def test_episode_recomputed_from_the_uploaded_lines() -> None:
         3,
         "closed",
     )
-    assert ep.observation_ids == ["line:7", "line:10", "line:13", "line:16"]
-    # the card, recomputed by hand from the CSV lines it names
+    assert ep.observation_ids == ["line:8", "line:11", "line:14", "line:17"]
+    # the card, recomputed by hand from the file lines it names
     first, last = (rows[int(i.split(":")[1])] for i in (ep.observation_ids[0], ep.observation_ids[-1]))
     by_hand = float((Decimal(last[7]) / Decimal(first[7]) - 1) * 100)
     assert ep.cumulative_pct == pytest.approx(by_hand) == pytest.approx(3.0)
@@ -91,79 +106,105 @@ def test_episode_recomputed_from_the_uploaded_lines() -> None:
 
 def test_synthetic_upload_shows_codes_not_names() -> None:
     raw, _ = sample_csv()
-    out = verify_upload(raw, Provenance.synthetic_evaluation, default_rules(), rates(13.5))
-    assert out.episodes[0].entity_label.startswith("S-") and len(out.episodes[0].entity_label) == 8
+    out = verify(raw, Provenance.synthetic_evaluation, rate_table=rates(13.5))
+    label = out.episodes[0].entity_label
+    assert label.startswith("E-") and len(label) == 10  # the shared parser's code (entity_code)
     assert all("Shakar" not in (s.entity_label or "") for s in out.signals)
     assert {s.data_class for s in out.signals} == {"synthetic_evaluation"}
 
 
-def test_upload_never_evaluates_the_716_rule() -> None:
-    """Review H1: an upload cannot establish Registry B membership (716-son qaror, 1-ilova), so the sharp-swing rule
-    is not evaluated, with a rate (no Nizom citation for, say, cement) or without one (no INSUFFICIENT_DATA)."""
-    long = [HEADER] + [
-        f"{(MON + timedelta(days=i)).isoformat()},Alfa,,Sement M400,,t,range_max,{100 + (i >= 31) * 20},,,"
-        for i in range(40)
-    ]
-    for rate_table in (rates(13.5), NO_RATES):
-        out = verify_upload(
-            ("\n".join(long)).encode(), Provenance.observed_public, default_rules(), rate_table
-        )
-        assert not [s for s in out.signals if s.rule_version == "sharp_price_swing v1"]
+def _swing_csv(product: str) -> bytes:
+    """40 calendar days of one seller, +20 % from day 31: a sharp swing wherever the 716 rule applies."""
+    return "\n".join(
+        [HEADER]
+        + [
+            f"{(MON + timedelta(days=i)).isoformat()},Alfa,,{product},,t,range_max,{100 + (i >= 31) * 20},,,"
+            for i in range(40)
+        ]
+    ).encode()
 
 
-def test_rows_are_rejected_with_line_and_column() -> None:
+def _swing(out: UploadVerification) -> list[Any]:
+    return [s for s in out.signals if "sharp_price_swing" in (s.rule_version or "")]
+
+
+def test_the_716_rule_applies_to_the_registry_b_basket_only() -> None:
+    """Registry B membership comes from the confirmed registry (regulatory.monitored_products). A product outside the
+    basket is a limitation ("716 savati tashqarisida"), never a rejection, and the rule is not evaluated for it; for
+    synthetic data the real CBU rate is never applied."""
+    cement = verify(
+        _swing_csv("cement"), Provenance.observed_public, rate_table=rates(13.5), monitored=SUGAR_IN_B
+    )
+    assert cement.rows_accepted == 40 and not _swing(cement)
+    [outside] = [x for x in cement.limitations if x.startswith("716 savati tashqarisida")]
+    assert "Portlandsement" in outside and not [x for x in cement.limitations if "(716) faqat" in x]
+    sugar = verify(
+        _swing_csv("sugar"), Provenance.observed_public, rate_table=rates(13.5), monitored=SUGAR_IN_B
+    )
+    assert _swing(sugar) and not [x for x in sugar.limitations if "savati tashqarisida" in x]
+    no_rate = verify(_swing_csv("sugar"), Provenance.observed_public, monitored=SUGAR_IN_B)
+    assert [s.kind for s in no_rate.signals if "716" in s.title] == [
+        "insufficient_data"
+    ]  # never a guessed rate
+    synthetic = verify(
+        _swing_csv("sugar"), Provenance.synthetic_evaluation, rate_table=rates(13.5), monitored=SUGAR_IN_B
+    )
+    assert not _swing(synthetic) and not [x for x in synthetic.limitations if "savati tashqarisida" in x]
+    assert [x for x in synthetic.limitations if "kuzatilgan emas" in x]
+
+
+def test_rows_are_rejected_with_file_line_and_column() -> None:
     body = [
-        HEADER,
-        "2024-03-04,A,,Shakar,,t,range_min,100,,,",  # 1 ok
-        "04.03.2024,A,,Shakar,,t,range_min,100,,,",  # 2 date format
-        "2024-02-30,A,,Shakar,,t,range_min,100,,,",  # 3 no such date
-        "2024-03-05,,,Shakar,,t,range_min,100,,,",  # 4 empty entity
-        "2024-03-05,A,,Shakar,,t,average,100,,,",  # 5 unknown price type
-        "2024-03-05,A,,Shakar,,t,range_min,-5,,,",  # 6 negative price
-        "2024-03-05,A,,Shakar,,t,range_min,abc,,,",  # 7 not a number
-        "2024-03-05,A,,Shakar,,t,range_min,1.23456,,,",  # 8 too many decimals
-        "2024-03-05,A,,Shakar,,t,range_min,100,-1,,",  # 9 negative quantity
-        "2024-03-05,A,,Shakar,,t,range_min,100,,",  # 10 wrong column count
-        "",  # blank: skipped but counted as a line
-        "2024-03-04,A,,Shakar,,t,range_min,100,,,",  # 12 duplicate of line 1
-        "2024-03-05,A,,Shakar,,t,range_min,101.5,,,",  # 13 ok
+        HEADER,  # 1
+        "2024-03-04,A,,sugar,,t,range_min,100,,,",  # 2 ok
+        "04.03.2024,A,,sugar,,t,range_min,100,,,",  # 3 date format
+        "2024-02-30,A,,sugar,,t,range_min,100,,,",  # 4 no such date
+        "2024-03-05,,,sugar,,t,range_min,100,,,",  # 5 empty entity
+        "2024-03-05,A,,sugar,,t,average,100,,,",  # 6 unknown price type
+        "2024-03-05,A,,sugar,,t,range_min,-5,,,",  # 7 negative price
+        "2024-03-05,A,,sugar,,t,range_min,abc,,,",  # 8 not a number
+        "2024-03-05,A,,sugar,,t,range_min,1.23456,,,",  # 9 too many decimals
+        "2024-03-05,A,,sugar,,t,range_min,100,-1,,",  # 10 negative quantity
+        "2024-03-05,A,,sugar,,t,range_min,100,,",  # 11 wrong column count
+        "",  # 12 blank: skipped, still a line
+        "2024-03-04,A,,sugar,,t,range_min,100,,,",  # 13 duplicate of line 2
+        "2024-03-05,A,,sugar,,t,range_min,101.5,,,",  # 14 ok
+        "2024-03-06,A,,Shakar,,t,range_min,100,,,",  # 15 not a catalogue product
+        "2099-01-01,A,,sugar,,t,range_min,100,,,",  # 16 after the day the file was received
     ]
-    rows, rejected, read = parse_csv("\n".join(body).encode())
-    assert read == 12 and [r.line for r in rows] == [1, 13]
-    got = [(r.line, r.column) for r in rejected]
+    up = parse_upload("\n".join(body).encode(), Provenance.observed_public, RECEIVED)
+    assert up.rows_read == 14 and [r.line for r, _ in up.records] == [2, 14]
+    got = [(r.line, r.column) for r in up.rejected]
     assert got == [
-        (2, "date"),
         (3, "date"),
-        (4, "entity"),
-        (5, "price_type"),
-        (6, "price"),
+        (4, "date"),
+        (5, "entity"),
+        (6, "price_type"),
         (7, "price"),
         (8, "price"),
-        (9, "quantity"),
-        (10, None),
-        (12, None),
+        (9, "price"),
+        (10, "quantity"),
+        (11, None),
+        (13, None),
+        (15, "product"),
+        (16, "date"),
     ]
-    assert "1-qator" in rejected[-1].reason and all(r.reason for r in rejected)
+    assert "2-qatorda" in up.rejected[9].reason and all(r.reason for r in up.rejected)
 
 
-def test_header_order_is_free_but_columns_are_exact() -> None:
-    reordered = list(reversed(CSV_COLUMNS))
+def test_the_header_is_exactly_csv_v1() -> None:
+    row = ["2024-03-04", "A", "", "sugar", "", "t", "range_min", "100", "", "", ""]
+    up = parse_upload(
+        ("﻿" + HEADER + "\n" + ",".join(row) + "\n").encode(), Provenance.observed_public, RECEIVED
+    )
+    assert len(up.records) == 1 and up.rejected == []  # a UTF-8 BOM is accepted
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(reordered)
-    values = dict(
-        zip(
-            CSV_COLUMNS,
-            ["2024-03-04", "A", "", "Shakar", "", "t", "range_min", "100", "", "", ""],
-            strict=True,
-        )
-    )
-    w.writerow([values[c] for c in reordered])
-    rows, rejected, _ = parse_csv(("﻿" + buf.getvalue()).encode())  # with a UTF-8 BOM
-    assert len(rows) == 1 and rejected == []
-    for bad in (HEADER.replace("price_type", "type"), HEADER + ",extra", HEADER + ",price"):
+    w.writerow(list(reversed(PRICE_CSV_V1)))
+    w.writerow(list(reversed(row)))
+    for bad in (buf.getvalue(), HEADER.replace("price_type", "type") + "\n", HEADER + ",extra\n"):
         with pytest.raises(UnprocessableData) as err:
-            parse_csv((bad + "\n").encode())
+            parse_upload(bad.encode(), Provenance.observed_public, RECEIVED)
         assert err.value.code == "csv_header"
 
 
@@ -172,21 +213,41 @@ def test_header_order_is_free_but_columns_are_exact() -> None:
     [
         (b"", "csv_empty"),
         (b"\xff\xfe\x00d", "csv_not_text"),
-        ("sana".encode("cp1251") + b"\xe9", "csv_encoding"),
+        ("sana,narx".encode("cp1251") + b"\xe9", "csv_encoding"),
+        (b"just one column\n", "upload_type"),
+        (b"PK\x03\x04 not really a workbook", "upload_type"),
     ],
 )
 def test_file_level_errors(raw: bytes, code: str) -> None:
     with pytest.raises(UnprocessableData) as err:
-        parse_csv(raw)
+        parse_upload(raw, Provenance.observed_public, RECEIVED)
     assert err.value.code == code
 
 
+def test_an_xlsx_upload_is_its_first_worksheet() -> None:
+    import openpyxl
+
+    raw, _ = sample_csv()
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    assert ws is not None
+    for record in csv.reader(io.StringIO(raw.decode())):
+        ws.append(record)
+    buf = io.BytesIO()
+    wb.save(buf)
+    from_csv = verify(raw, Provenance.observed_public)
+    from_xlsx = verify(buf.getvalue(), Provenance.observed_public)
+    assert from_xlsx.file_sha256 != from_csv.file_sha256  # the dataset is keyed by the uploaded file's bytes
+    assert (from_xlsx.rows_accepted, from_xlsx.series, from_xlsx.rejected) == (36, 3, [])
+    assert [(e.start_date, e.end_date, e.observation_ids) for e in from_xlsx.episodes] == [
+        (e.start_date, e.end_date, e.observation_ids) for e in from_csv.episodes
+    ]
+
+
 def test_empty_upload_returns_rejections_only() -> None:
-    out = verify_upload(
-        (HEADER + "\nbad,,,,,,,,,,\n").encode(), Provenance.observed_public, default_rules(), NO_RATES
-    )
+    out = verify((HEADER + "\nbad,,,,,,,,,,\n").encode(), Provenance.observed_public)
     assert (out.rows_read, out.rows_accepted, out.series, out.episodes, out.signals) == (1, 0, 0, [], [])
-    assert out.rejected[0].line == 1
+    assert out.rejected[0].line == 2
 
 
 def test_a_gap_in_an_upload_is_missing_not_consecutive() -> None:
@@ -196,10 +257,9 @@ def test_a_gap_in_an_upload_is_missing_not_consecutive() -> None:
     late = days[-1] + timedelta(weeks=7)
     prices = ["100", "101", "102", "103", "104", "110"]
     body = [HEADER] + [
-        f"{d.isoformat()},Alfa,,Shakar,,t,range_min,{p},,,"
-        for d, p in zip([*days, late], prices, strict=True)
+        f"{d.isoformat()},Alfa,,sugar,,t,range_min,{p},,," for d, p in zip([*days, late], prices, strict=True)
     ]
-    out = verify_upload("\n".join(body).encode(), Provenance.observed_public, default_rules(), NO_RATES)
+    out = verify("\n".join(body).encode(), Provenance.observed_public)
     assert not [s for s in out.signals if s.kind == "sudden_price_increase"]
     first = next(e for e in out.episodes if e.start_date == days[1])
     assert (first.start_date, first.end_date, first.increases, first.missing_trading_days) == (
@@ -221,22 +281,23 @@ def test_red_cells_only_where_the_persistent_signal_holds(steps: list[str], red:
     need R >= 2 %. +1.5 % stays a neutral episode, +3 % is red and signalled."""
     from xray.contracts.surveillance import MatrixRequest
     from xray.modules.surveillance import service
-    from xray.modules.surveillance.upload import UPLOAD_DATASET, load_into_duckdb
 
     days = weekdays(6)
     prices = ["100", "100", *steps, steps[-1]]
     body = [HEADER] + [
-        f"{d.isoformat()},Alfa,,Shakar,,t,range_min,{p},,," for d, p in zip(days, prices, strict=True)
+        f"{d.isoformat()},Alfa,,sugar,,t,range_min,{p},,," for d, p in zip(days, prices, strict=True)
     ]
     raw = "\n".join(body).encode()
-    out = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    out = verify(raw, Provenance.observed_public)
     assert [e.increases for e in out.episodes] == [3]
     assert bool([s for s in out.signals if s.kind == "persistent_price_increase"]) is red
-    rows, _, _ = parse_csv(raw)
-    con = load_into_duckdb(rows, Provenance.observed_public)
+    up = parse_upload(raw, Provenance.observed_public, RECEIVED)
+    con = upload.load_into_duckdb(up)
     try:
         service.clear_cache()
-        req = MatrixRequest(dataset_id=UPLOAD_DATASET, date_from=days[0], date_to=days[-1], min_move_pct=0.01)
+        req = MatrixRequest(
+            dataset_id=up.dataset.dataset_id, date_from=days[0], date_to=days[-1], min_move_pct=0.01
+        )
         resp = service.matrix(con, f"upload-m2-{red}", req, default_rules(), NO_RATES)
     finally:
         con.close()
@@ -254,51 +315,42 @@ def test_regions_are_separate_series_never_a_median() -> None:
     """Review M3: one chain's milk in two regions gives two series at the prices charged, not a median of both."""
     rows = []
     for i, d in enumerate(weekdays(6)):
-        for region, price in (("Toshkent", 10000 + 100 * i), ("Samarqand", 14000)):
+        for region, price in (("Toshkent shahri", 10000 + 100 * i), ("Samarqand", 14000)):
             rows.append(
-                [
-                    d.isoformat(),
-                    "Sut Savdo",
-                    "",
-                    "Sut",
-                    "2.5 %",
-                    "l",
-                    "retail_shelf",
-                    str(price),
-                    "",
-                    region,
-                    "",
-                ]
-            )
-    result = verify_upload(_csv(rows), Provenance.observed_public, default_rules(), NO_RATES)
+                [d.isoformat(), "Sut Savdo", "", "milk_packaged", "2.5 %", "l", "retail_shelf", str(price), "",
+                 region, ""]
+            )  # fmt: skip
+    result = verify(_csv(rows), Provenance.observed_public)
     assert result.rows_accepted == 12 and result.series == 2
     [episode] = result.episodes  # only Toshkent rises
-    assert episode.series_key.endswith("|Toshkent|-") and episode.before_price == Decimal("10000.0000")
+    assert f"|{regions.resolve('Toshkent shahri')}|" in episode.series_key
+    assert episode.before_price == Decimal("10000.0000")
 
 
 def test_synthetic_upload_never_echoes_a_seller_name() -> None:
     """Review L1: ids, series keys and evidence of a synthetic or simulated upload carry codes only."""
     raw, _ = sample_csv()
     for data_class in (Provenance.synthetic_evaluation, Provenance.simulation_output):
-        result = verify_upload(raw, data_class, default_rules(), NO_RATES)
-        assert result.episodes and result.signals
+        body = raw.replace(b"range_min", b"simulated") if data_class == Provenance.simulation_output else raw
+        result = verify(body, data_class)
+        assert result.episodes and result.signals, data_class
         dumped = result.model_dump_json()
         assert not any(name in dumped for name in ("Alfa", "Beta", "Gamma"))  # the sellers' names
-        assert all(e.entity_id.startswith(("S-", "V-")) for e in result.episodes)
+        assert all(e.entity_id.startswith("E-") for e in result.episodes)
         assert "e’lon qilgan" in result.data_class_label
-    observed = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    observed = verify(raw, Provenance.observed_public)
     assert {e.entity_id for e in observed.episodes} == {"Alfa Shakar"}  # a published name stays as published
 
 
 def test_upload_lists_are_capped_with_totals(monkeypatch: pytest.MonkeyPatch) -> None:
     """Review M6: the response carries at most the shown number of items and states every total."""
     raw, _ = sample_csv()
-    full = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    full = verify(raw, Provenance.observed_public)
     assert full.episodes_total == len(full.episodes) == 1 and full.signals_total == len(full.signals) >= 2
     assert not any("jami" in x for x in full.limitations)
     monkeypatch.setattr(upload, "MAX_EPISODES_SHOWN", 0)
     monkeypatch.setattr(upload, "MAX_SIGNALS_SHOWN", 1)
-    capped = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    capped = verify(raw, Provenance.observed_public)
     assert capped.episodes == [] and capped.episodes_total == 1
     assert len(capped.signals) == 1 and capped.signals_total == full.signals_total
     assert capped.signals[0].signal_key == full.signals[0].signal_key  # the ranked head is kept
@@ -310,8 +362,8 @@ def test_upload_series_are_capped_before_computing(monkeypatch: pytest.MonkeyPat
     """Review M6 residual: the work grows with the series, so a file with more than MAX_SERIES is refused."""
     raw, _ = sample_csv()  # three sellers, one series each
     monkeypatch.setattr(upload, "MAX_SERIES", 3)
-    assert verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES).series == 3
+    assert verify(raw, Provenance.observed_public).series == 3
     monkeypatch.setattr(upload, "MAX_SERIES", 2)
     with pytest.raises(UnprocessableData) as exc:
-        verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+        verify(raw, Provenance.observed_public)
     assert exc.value.code == "upload_too_many_series" and exc.value.extra == {"max_series": 2, "series": 3}

@@ -157,7 +157,11 @@ def get_simulation_teaser(
     teaser = (
         cache.get_or_compute(
             ("simulation_teaser", ctx.snapshot_id, str(run["id"])),
-            lambda: service.simulation_teaser(conn, run),
+            lambda: (
+                service.simulation_teaser(conn, run)
+                if service.sources_admissible(ctx.duck(), run["calibration_targets"] or {})
+                else None
+            ),
         )
         if run is not None
         else None

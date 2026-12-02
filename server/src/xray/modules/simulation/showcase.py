@@ -81,18 +81,22 @@ def _coverage(
     return Coverage(row[0], row[1])
 
 
-def _observed_key(con: Any, product_id: str, price_types: tuple[str, ...]) -> tuple[str, str] | None:
+def _observed_key(
+    con: Any, product_id: str, price_types: tuple[str, ...], freq: str | None = None
+) -> tuple[str, str] | None:
     row = con.execute(
         f"SELECT product_key, any_value(unit) FROM obs.price_observations WHERE product_id = ? "
         f"AND price_type IN ({', '.join('?' * len(price_types))}) AND data_class IN "
         "('observed_public', 'observed_authorized', 'aggregated_observations') "
+        f"{'AND freq = ? ' if freq else ''}"
         "GROUP BY product_key ORDER BY count(*) DESC, product_key LIMIT 1",
-        [product_id, *price_types],
+        [product_id, *price_types, *([freq] if freq else [])],
     ).fetchone()
     return (str(row[0]), str(row[1])) if row else None
 
 
 BOUND_UZ = {"range_min": "minimal narx", "range_max": "maksimal narx"}
+DISPERSION_REGION = "toshkent_shahri"  # the showcase market: districts of Tashkent city (sources.regions id)
 
 
 def observed_stress(con: Any, product_key: str) -> dict[str, Any] | None:
@@ -172,6 +176,7 @@ def produce(
     owners: int = 40,
     activate: bool = False,
     product_id: str = "sugar",
+    dispersion_region: str | None = DISPERSION_REGION,
     log: Any = print,
 ) -> dict[str, Any]:
     from xray.warehouse.access import open_snapshot
@@ -180,10 +185,17 @@ def produce(
         snap_id, path = calibration._snapshot(conn, snapshot_id)
     con = open_snapshot(snap_id, path)
     try:
-        level = _observed_key(con, product_id, ("average_market",))
+        # SIAT is monthly; weekly region aggregates (narxstat) share the price type and never stand in for it
+        level = _observed_key(con, product_id, ("average_market",), freq="month")
         exchange = _observed_key(con, product_id, ("range_min", "range_max"))
-        siat = _coverage(con, "price_type = 'average_market'", [])
-        districts = _coverage(con, "price_type = 'district_average'", [])
+        siat = _coverage(con, "price_type = 'average_market' AND freq = 'month'", [])
+        region = dispersion_region
+        districts = (
+            _coverage(con, "price_type = 'district_average' AND region_id = ?", [region]) if region else None
+        )
+        if districts is None:  # the stated region has no districts here: the target picks one and records it
+            region = None
+            districts = _coverage(con, "price_type = 'district_average'", [])
         fx = _coverage(con, "factor_id = 'usd_uzs'", [], table="obs.factor_observations")
         moves = (
             _coverage(con, "product_key = ? AND price_type = 'range_min'", [exchange[0]])
@@ -222,6 +234,7 @@ def produce(
         else [],
         "seed": seed,
         "activate": activate,
+        "dispersion_region_id": region,
     }
     unit = "so‘m/kg" if level and level[1] in UNIT_DIVISOR else "so‘m/birlik"
     req = calibration.CalibrationRequest.model_validate(request)
@@ -280,6 +293,10 @@ def produce(
         },
         "stress": stress,
         "unit": unit,
+        "dispersion": {
+            k: cal.results["simulated_moments"].get(k)
+            for k in ("region_id", "observed_districts", "virtual_regions", "agents_per_virtual_region")
+        },
     }
     with engine.begin() as conn:
         scenario = runs.create_scenario(conn, spec, user_id)
@@ -328,6 +345,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--horizon-days", type=int, default=365)
     parser.add_argument("--owners", type=int, default=40)
     parser.add_argument(
+        "--dispersion-region",
+        default=DISPERSION_REGION,
+        help="region id whose districts define the dispersion target (default: %(default)s)",
+    )
+    parser.add_argument(
         "--activate", action="store_true", help="make the calibrated set the active parameter set"
     )
     args = parser.parse_args(argv)
@@ -343,6 +365,7 @@ def main(argv: list[str] | None = None) -> int:
         horizon_days=args.horizon_days,
         owners=args.owners,
         activate=args.activate,
+        dispersion_region=args.dispersion_region,
         log=lambda m: print(m, file=sys.stderr),
     )
     print(json.dumps(out, ensure_ascii=False, indent=2, default=str))

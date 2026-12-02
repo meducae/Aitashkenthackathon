@@ -193,11 +193,15 @@ export const MARKET_TYPE: Record<ObservationDatasetOut['market_type'], string> =
   wholesale: 'Ulgurji',
   retail: 'Chakana',
 }
-export const GEOGRAPHY: Record<ObservationDatasetOut['geography'], string> = {
+export const GEOGRAPHY: Record<NonNullable<ObservationDatasetOut['geography']>, string> = {
   national: 'Respublika',
   region: 'Viloyatlar',
   city: 'Shaharlar',
   district: 'Tumanlar',
+}
+/** A dataset's geographic level as text. The server sends null when no level is known (an upload naming no region). */
+export function geographyLabel(geography: ObservationDatasetOut['geography']): string {
+  return geography ? GEOGRAPHY[geography] : 'Hudud darajasi ko‘rsatilmagan'
 }
 export const FREQ: Record<ObservationDatasetOut['freq'], string> = { day: 'Kunlik', week: 'Haftalik', month: 'Oylik' }
 export const ENTITY_LEVEL: Record<ObservationDatasetOut['entity_level'], string> = {

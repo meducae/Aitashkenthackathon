@@ -79,8 +79,8 @@ describe('district observations', () => {
       publishedChange: '-83.333333333334',
       change: '-83333.3333',
       sourceLine: 4515,
-      observationId: 'narxstat:1726290:174:2026-11-23:district_average',
-      previousObservationId: 'narxstat:1726290:174:2026-11-16:district_average',
+      observationId: '1726290:174:2026-11-23:district_average',
+      previousObservationId: '1726290:174:2026-11-16:district_average',
     })
   })
 

@@ -155,7 +155,7 @@ SOURCES: tuple[SourceSpec, ...] = (
                     "manba",
                 ),
                 name_pattern=r"^uzex-.*\.csv$",
-                notes="Jamoa yig‘gan nusxa (data/reference).",
+                notes="Monitoring sahifasining CSV nusxasi (yuklanadi); ochiq 28 kunlik oyna qoidasi qo‘llanadi.",
             ),
             FileKind(
                 "monitoring_html",
@@ -173,22 +173,31 @@ SOURCES: tuple[SourceSpec, ...] = (
                 ("Kunlik minimal va maksimal narx; bitim darajasidagi ma’lumot emas.", UZEX_ATTRIBUTION),
             ),
         ),
-        config={"contract_ids": ["17065", "2374"]},
-        reference_files=(("uzex-shakar-2024.csv", "monitoring_csv"),),
+        config={
+            "contract_ids": ["17065", "2374"],
+            # Contract ids published in the deal register whose grade maps to an in-force entry of this registry.
+            "discover_registry": "exchange_listed",
+            "discover_traded_within_days": 28,
+            "refetch_days": 7,  # one page per contract a week keeps its whole open 28-day window
+            "max_discovered_per_run": 150,
+        },
     ),
     SourceSpec(
         id="uzex_contracts",
-        name="uzex.uz: shartnomalar ro‘yxati (ContractsSumNew)",
+        name="uzex.uz: shartnomalar ro‘yxati (ContractsSumNew) va bitimlar reyestri (Trade/List)",
         kind="http_public",
         provenance="observed_public",
         adapter="uzex_contracts",
         adapter_version="1",
         description=(
             "Birjaning ochiq shartnomalar ro‘yxati: shartnoma raqami, nomi (sotuvchi bilan), lot, o‘lchov birligi, "
-            "bazis narxi. Monitoring uchun shartnoma raqamlari va narx birligi shu ro‘yxatdan olinadi."
+            "bazis narxi. Bitimlar reyestri: so‘nggi taxminan bir haftadagi bitimlar (shartnoma raqami, markasi, "
+            "birligi, sanasi). Monitoring uchun shartnoma raqamlari va narx birligi shu ikki sahifadan olinadi."
         ),
         integration_state="connected",
-        integration_note="robots.txt /Trade/ContractsSumNew ga ruxsat beradi; sekundiga ko‘pi bilan 1 so‘rov.",
+        integration_note=(
+            "robots.txt /Trade/ContractsSumNew va /Trade/List ga ruxsat beradi; sekundiga ko‘pi bilan 1 so‘rov."
+        ),
         expected_cadence="P7D",
         homepage_url="https://uzex.uz/Trade/ContractsSumNew",
         license="Sayt ma’lumotidan foydalanilganda www.uzex.uz ga havola talab qilinadi",
@@ -200,9 +209,36 @@ SOURCES: tuple[SourceSpec, ...] = (
                 ("Shartnoma raqami", "Nomi", "Lot", "O'lchov birligi", "Bazis narxi", "Omborning joylashuvi"),
                 name_pattern=r"^contracts_sum_.*\.html$",
             ),
+            FileKind(
+                "deals_html",
+                "html",
+                (
+                    "Shartnoma sanasi",
+                    "Bitim raqami",
+                    "Mahsulot narxi (so'm)",
+                    "Shartnoma №",
+                    "Mahsulot markasi",
+                    "Miqdori",
+                    "O'lchov birligi",
+                    "Shartnoma turi",
+                    "Bitimning bajarilish holati",
+                ),  # fmt: skip
+                name_pattern=r"^trade_list_.*\.html$",
+                notes=(
+                    "Bitimlar reyestri (/Trade/List, taxminan bir haftalik oyna): qaysi shartnomalar savdoda, markasi, "
+                    "birligi va eng yangi bitim sanasi. Qiymat ustuni o‘qilmaydi (birlik narxi yoki bitim summasi "
+                    "ekani ko‘rsatilmagan)."
+                ),
+            ),
         ),
         datasets=(),
-        config={"page_length": 1000, "max_pages": 30},
+        config={
+            "page_length": 1000,
+            "max_pages": 30,
+            "max_register_pages": 15,
+            "listing_every_days": 7,  # the daily collector's cadence for the ContractsSumNew listing
+            "register_every_days": 3,  # and for the deal register (a window of about one week)
+        },
     ),
     SourceSpec(
         id="uzex_weekly_quotes",
@@ -483,8 +519,8 @@ SOURCES: tuple[SourceSpec, ...] = (
         file_kinds=(),
         datasets=(),
         integration_note=(
-            "Integratsiya yo‘q: ruxsat etilgan Soliq / FAIR PRICE ma’lumoti mavjud emas, shuning uchun hech qanday "
-            "chek ko‘rsatilmaydi. Shart: Soliq bilan ma’lumot almashish kelishuvi va API kirish huquqi. Shu shartsiz "
+            "Integratsiya yo‘q; import formati (fiscal_export v1) tayyor, kirish kutilmoqda. Shart: Soliq bilan "
+            "ma’lumot almashish kelishuvi va API kirish huquqi. Shu shartsiz "
             "fiskal cheklar yaxlitligi (GAPS 01.F7) va keshbek namunasining siljishi (01.D6) baholanmaydi."
         ),
     ),

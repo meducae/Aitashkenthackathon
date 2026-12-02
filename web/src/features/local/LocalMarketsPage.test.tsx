@@ -16,19 +16,34 @@ vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
 
+// The hypotheses entry in the evidence sheet reads permissions; none by default (the entry stays hidden).
+const permissions = vi.hoisted(() => new Set<string>())
+vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
+
 beforeAll(() => installLayoutStubs())
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  permissions.clear()
+  posts.length = 0
+})
 
 type Reply = { status?: number; body: unknown }
 type Handler = (url: URL) => Reply
+
+/** Bodies of POST requests (the only write here: a case created from the evidence sheet). */
+const posts: { path: string; body: unknown }[] = []
 
 function stubApi(handler: Handler) {
   const calls: URL[] = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: string) => {
+    vi.fn(async (input: string, init?: RequestInit) => {
       const url = new URL(input, 'http://localhost')
       calls.push(url)
+      if (init?.method === 'POST') {
+        posts.push({ path: url.pathname, body: JSON.parse(String(init.body)) })
+        return new Response(JSON.stringify({ id: 'case-1', status: 'open' }), { status: 201, headers: { 'Content-Type': 'application/json' } })
+      }
       const { status = 200, body } = handler(url)
       return new Response(JSON.stringify(body), {
         status,
@@ -48,7 +63,15 @@ function api({ datasets = [NARXSTAT, NARXTAHLIL, SIAT], observations }: { datase
       const id = url.searchParams.get('product_id')
       return { body: id ? datasets.filter((d) => d.product_keys.some((k) => k.product_key.startsWith(`${id}~`))) : datasets }
     }
-    if (p.endsWith('/geographic-markets/observations')) return observations ? observations(url) : { body: observationsResult() }
+    if (p.endsWith('/geographic-markets/observations')) {
+      if (observations) return observations(url)
+      // As the service answers: only district_average has district rows; any other type is refused.
+      const priceType = url.searchParams.get('price_type')
+      if (priceType && priceType !== 'district_average') {
+        return { status: 422, body: { title: 'Unprocessable', status: 422, detail: `«${priceType}» narx turi bu mahsulotning tuman kuzatuvlarida yo‘q`, code: 'unknown_price_type' } }
+      }
+      return { body: observationsResult() }
+    }
     if (p.endsWith('/sources/lineage')) {
       const lineage = lineageOf(url.searchParams.get('observation_id') ?? '')
       return lineage ? { body: lineage } : notFound
@@ -61,7 +84,12 @@ function api({ datasets = [NARXSTAT, NARXTAHLIL, SIAT], observations }: { datase
 
 function Where() {
   const location = useLocation()
-  return <p data-testid="where">{location.search}</p>
+  return (
+    <>
+      <p data-testid="where">{location.search}</p>
+      <p data-testid="path">{location.pathname}</p>
+    </>
+  )
 }
 
 function renderAt(path: string) {
@@ -103,12 +131,13 @@ describe('LocalMarketsPage', () => {
     // No WebGL in jsdom: the map says so and the table carries the same selection.
     expect(screen.getByText('Xarita ko‘rsatilmadi')).toBeTruthy()
     expect(screen.getByText(/© OpenStreetMap contributors/)).toBeTruthy()
-    // The district rows come from the observations endpoint, product sugar of narxstat_weekly, Tashkent only.
+    // The district rows come from the observations endpoint, product sugar of narxstat_weekly, Tashkent only. No price
+    // type is sent: the dataset's primary type (average_market) is the region level, and the service picks the one
+    // type that has district rows.
     const request = calls.find((u) => u.pathname.endsWith('/geographic-markets/observations'))!
     expect(Object.fromEntries(request.searchParams)).toEqual({
       dataset_id: 'narxstat_weekly',
       product_key: 'sugar~0c1d2e3f',
-      price_type: 'district_average',
       region_id: 'toshkent_shahri',
     })
   })
@@ -262,5 +291,44 @@ describe('LocalMarketsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ikki' }))
     expect(where().get('davr')).toBe('2026-11-23')
     expect(where().get('tuman')).toBe('1726294')
+  })
+  it('offers no case entry without cases.create', async () => {
+    stubApi(api())
+    renderAt('/hududlar?tuman=1726290')
+    const sheet = await screen.findByRole('article', { name: 'Shakar, Yashnobod' })
+    await within(sheet).findByText(/Farq shu ikki manba satridan olingan/)
+    expect(within(sheet).queryByRole('button', { name: 'Tekshiruv ochish' })).toBeNull()
+  })
+
+  it('opens a case for the shown change only after confirmation, scoped to one dataset, district and two periods', async () => {
+    permissions.add('cases.create')
+    stubApi(api())
+    renderAt('/hududlar?tuman=1726290')
+    const sheet = await screen.findByRole('article', { name: 'Shakar, Yashnobod' })
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Tekshiruv ochish' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent).toContain('Yashnobod · Shakar: mahalliy narx')
+    expect(posts).toEqual([])
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tekshiruv ochish' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0].path).toBe('/api/v1/cases')
+    const body = posts[0].body as Record<string, unknown>
+    expect({ ...body, summary: plain(String(body.summary)) }).toEqual({
+      title: 'Yashnobod · Shakar: mahalliy narx',
+      summary:
+        'Yashnobod tumani, Shakar: 13 000 → 12 917 so‘m/kg, 18-noyabr 2026 → 25-noyabr 2026; farq −83 so‘m/kg (aniq −83.333333333334). Manba: ' +
+        NARXSTAT.label +
+        '.',
+      dataset_id: 'narxstat_weekly',
+      product_key: NARXSTAT.product_keys[0].product_key,
+      region_id: 'toshkent_shahri',
+      entity_ids: ['narxstat:1726290'],
+      market_id: 'district:toshkent_shahri:1726290',
+      period_start: '2026-11-16',
+      period_end: '2026-11-23',
+      data_class: 'aggregated_observations',
+      signal_ids: [],
+    })
+    await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/tekshiruvlar/case-1/gipotezalar'))
   })
 })

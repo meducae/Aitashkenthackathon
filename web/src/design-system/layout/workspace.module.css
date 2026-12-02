@@ -1,0 +1,309 @@
+/* Workspace layout primitives (directive 08): asymmetric page grid, dense panels on four levels, KPI strip and the
+   evidence inspector. Flat: fills and hairlines, no shadows. Radii come from the workspace geometry (tokens.css). */
+
+/* Page grid */
+.pageGrid {
+  display: grid;
+  gap: var(--tz-layout-gap);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.region {
+  min-width: 0;
+}
+
+.region[data-fill] {
+  align-self: stretch;
+}
+
+@media (min-width: 768px) {
+  .pageGrid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .region {
+    grid-column: span var(--tz-region-span-md, 6);
+  }
+}
+
+@media (min-width: 1024px) {
+  .pageGrid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .region {
+    grid-column: span var(--tz-region-span, 12);
+    grid-row: span var(--tz-region-rows, 1);
+  }
+}
+
+/* Dense panel */
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: var(--tz-border-width) solid var(--tz-panel-primary-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-panel-primary-bg);
+}
+
+.panel[data-level='secondary'] {
+  border-color: var(--tz-panel-secondary-border);
+  background: var(--tz-panel-secondary-bg);
+}
+
+.panel[data-level='utility'] {
+  border-color: var(--tz-panel-utility-border);
+  background: var(--tz-panel-utility-bg);
+}
+
+.panel[data-level='inspector'] {
+  border-color: var(--tz-panel-inspector-border);
+  border-top: 2px solid var(--tz-panel-inspector-rule);
+  background: var(--tz-panel-inspector-bg);
+}
+
+.panel[data-simulated] {
+  border-color: var(--tz-color-sim-border);
+  background: var(--tz-color-sim-surface);
+}
+
+/* A simulated inspector keeps the rule that marks it as the inspector. */
+.panel[data-level='inspector'][data-simulated] {
+  border-top-color: var(--tz-panel-inspector-rule);
+}
+
+/* Edge-to-edge content (a table, a chart) stays inside the rounded frame; clip keeps sticky descendants working. */
+.panel[data-flush] {
+  overflow: clip;
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-1) var(--tz-space-3);
+  min-height: 2.75rem;
+  padding: var(--tz-space-2) var(--tz-space-4);
+  border-bottom: var(--tz-border-width) solid var(--tz-color-border-subtle);
+}
+
+.panel[data-level='utility'] .panelHead {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.panel[data-simulated] .panelHead {
+  border-bottom-color: var(--tz-color-sim-border);
+}
+
+.panelTitle {
+  margin: 0;
+  color: var(--tz-color-ink);
+  font: var(--tz-type-panel-title);
+  font-variant-numeric: tabular-nums;
+}
+
+.panelMeta {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.panelActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2);
+  margin-left: auto;
+}
+
+.simTag {
+  padding: 0 var(--tz-space-2);
+  border: var(--tz-border-width) solid var(--tz-color-sim-border);
+  border-radius: var(--tz-radius-tag);
+  background: var(--tz-color-surface);
+  color: var(--tz-color-sim-text);
+  font: var(--tz-type-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.panelBody {
+  min-width: 0;
+  padding: var(--tz-space-3) var(--tz-space-4) var(--tz-space-4);
+}
+
+.panel[data-flush] > .panelBody {
+  padding: 0;
+}
+
+.panelFooter {
+  padding: var(--tz-space-2) var(--tz-space-4);
+  border-top: var(--tz-border-width) solid var(--tz-color-border-subtle);
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* KPI strip: cells share hairlines. Each cell draws its leading and top rule and is pulled 1 px back, so the rules
+   on the strip's outer edge fall under its frame (overflow: hidden) at any column count. */
+.kpiStrip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  margin: 0;
+  overflow: hidden;
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+}
+
+.kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+  min-width: 0;
+  margin: calc(-1 * var(--tz-border-width)) 0 0 calc(-1 * var(--tz-border-width));
+  padding: var(--tz-space-3) var(--tz-space-4);
+  border-top: var(--tz-border-width) solid var(--tz-color-border);
+  border-left: var(--tz-border-width) solid var(--tz-color-border);
+}
+
+.kpi[data-alert]::before {
+  content: '';
+  position: absolute;
+  inset: var(--tz-space-3) auto var(--tz-space-3) 0;
+  width: 3px;
+  background: var(--tz-color-critical);
+}
+
+.kpi dd {
+  margin: 0;
+}
+
+.kpiLabel {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-kpi-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiValue {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tz-space-1);
+  color: var(--tz-color-ink);
+  font: var(--tz-type-kpi);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.kpiUnit {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiUnavailable {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiTrend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiTrend[data-tone='positive'] {
+  color: var(--tz-color-up-text);
+}
+
+.kpiTrend[data-tone='negative'] {
+  color: var(--tz-color-down-text);
+}
+
+.kpiTrend[data-tone='caution'] {
+  color: var(--tz-color-warning);
+}
+
+.kpiMeta {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Analysis with an inspector */
+.withInspector {
+  display: grid;
+  gap: var(--tz-space-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.withInspectorMain {
+  min-width: 0;
+}
+
+@media (min-width: 1280px) {
+  .withInspector[data-inspector] {
+    grid-template-columns: minmax(0, 1fr) var(--tz-inspector-width, 22rem);
+  }
+
+  .withInspector[data-inspector='narrow'] {
+    --tz-inspector-width: 18rem;
+  }
+
+  .withInspector[data-inspector='wide'] {
+    --tz-inspector-width: 28rem;
+  }
+
+  .inspector[data-sticky] {
+    position: sticky;
+    top: calc(var(--tz-ws-topbar-height, 3rem) + var(--tz-space-4));
+    max-height: calc(100svh - var(--tz-ws-topbar-height, 3rem) - 2 * var(--tz-space-4));
+  }
+}
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: var(--tz-border-width) solid var(--tz-panel-inspector-border);
+  border-top: 2px solid var(--tz-panel-inspector-rule);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-panel-inspector-bg);
+}
+
+.inspectorHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tz-space-3);
+  padding: var(--tz-space-3) var(--tz-space-4);
+  border-bottom: var(--tz-border-width) solid var(--tz-color-border-subtle);
+}
+
+.inspectorTitles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.inspectorBody:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: -2px;
+}
+
+.inspectorBody {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--tz-space-3) var(--tz-space-4) var(--tz-space-4);
+  font: var(--tz-type-caption);
+  font-variant-numeric: tabular-nums;
+}

@@ -9,7 +9,7 @@ import { useMemo } from 'react'
 import { problemMessage } from '../../api/client'
 import { Disclosure, EmptyState, ErrorState, Link, Skeleton } from '../../design-system/components'
 import { formatDate, formatNumber } from '../../lib/format'
-import { useCalibratedRuns, useCalibrationRun, useCalibrations, useCompare, useConsumerImpact, useRunResults } from './api'
+import { useCalibratedRuns, useCalibrationRun, useCalibrations, useCompare, useConsumerImpact, useRunResults, useScenario } from './api'
 import { CalibrationEstimates, CalibrationTargetList } from './CalibrationPanel'
 import { ImpactFacts } from './ImpactPanel'
 import {
@@ -112,6 +112,10 @@ function CalibratedRun({ pair, calibrationFallback }: { pair: RunPair; calibrati
   const baselineId = pair.baseline?.id ?? null
   const summary = summaryOf(run)
   const stress = (summary.stress ?? null) as Stress | null
+  const observedStress = stress && typeof stress.pct === 'number' && stress.pct > 0 ? stress : null
+  // Without an observed exchange stress the showcase uses a labelled assumption: show the scenario's own shock and note.
+  const scenarioQ = useScenario(observedStress ? null : run.scenario_id)
+  const assumedShock = scenarioQ.data?.spec.shocks?.find((s) => s.target === 'wholesale_price' && typeof s.value === 'number')
   const unit = typeof summary.unit === 'string' ? summary.unit : null
   const calibrationId = typeof summary.calibration_run_id === 'string' ? summary.calibration_run_id : calibrationFallback
 
@@ -148,18 +152,25 @@ function CalibratedRun({ pair, calibrationFallback }: { pair: RunPair; calibrati
         )}
         . Prognoz emas.
       </p>
-      {stress && typeof stress.pct === 'number' && (
+      {observedStress ? (
         <p className={styles.note}>
-          Ssenariy: ulgurji narx zarbasi {stress.pct > 0 ? '+' : ''}
-          {formatNumber(stress.pct, 2)}%. Hajmi kuzatilgan:{' '}
-          {stress.bound
-            ? `uzex.uz shakar sotuvchisining e’lon qilingan ${BOUND_UZ[stress.bound] ?? stress.bound}`
+          Ssenariy: ulgurji narx zarbasi +{formatNumber(observedStress.pct ?? 0, 2)}%. Hajmi kuzatilgan:{' '}
+          {observedStress.bound
+            ? `uzex.uz shakar sotuvchisining e’lon qilingan ${BOUND_UZ[observedStress.bound] ?? observedStress.bound}`
             : 'uzex.uz shakar narx oralig‘i'}{' '}
-          bo‘yicha {formatNumber(stress.trading_days ?? 0)} savdo kunidagi eng katta o‘sish
-          {stress.from && stress.to ? ` (${formatDate(stress.from.slice(0, 10))} – ${formatDate(stress.to.slice(0, 10))})` : ''}
-          {stress.dataset_id ? `, manba ${stress.dataset_id}` : ''}.
+          bo‘yicha {formatNumber(observedStress.trading_days ?? 0)} savdo kunidagi eng katta o‘sish
+          {observedStress.from && observedStress.to
+            ? ` (${formatDate(observedStress.from.slice(0, 10))} – ${formatDate(observedStress.to.slice(0, 10))})`
+            : ''}
+          {observedStress.dataset_id ? `, manba ${observedStress.dataset_id}` : ''}.
         </p>
-      )}
+      ) : assumedShock && typeof assumedShock.value === 'number' ? (
+        <p className={styles.note}>
+          Ssenariy: ulgurji narx zarbasi {assumedShock.value > 0 ? '+' : ''}
+          {formatNumber(assumedShock.value, 2)}%, {formatNumber(assumedShock.start_day)}-kundan. Hajmi kuzatilmagan:
+          ssenariy farazi{assumedShock.note ? ` (${assumedShock.note})` : ''}.
+        </p>
+      ) : null}
       {finalDiff && typeof finalDiff.value === 'number' && (
         <p className={styles.diffLine}>
           <strong>

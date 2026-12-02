@@ -15,13 +15,20 @@ from uuid import UUID
 import duckdb
 from sqlalchemy import Connection, and_, any_, func, select
 
+from xray.contracts.sources import (
+    ClassFreshnessOut,
+    DataFreshnessOut,
+    DatasetFreshnessOut,
+    ExchangeCoverageItemOut,
+    ExchangeCoverageOut,
+)
 from xray.core.errors import NotFound, UnprocessableData
 from xray.core.ids import uuid7
 from xray.core.objectstore import LocalObjectStore
 from xray.core.schemas import Provenance
 from xray.core.timeutil import tashkent_today, utcnow
 from xray.db.schema import ana, iam, ops, src
-from xray.modules.sources import catalog, ingest
+from xray.modules.sources import catalog, ingest, products
 from xray.modules.sources.catalog import REGISTRY_DEALS
 from xray.modules.sources.schemas import (
     CalendarBrief,
@@ -48,6 +55,7 @@ from xray.modules.sources.schemas import (
     SourceOut,
 )
 from xray.settings import get_settings
+from xray.warehouse import asof
 from xray.warehouse.build.registry import party_code
 
 CADENCE_DAYS = {"P1D": 3, "P7D": 10, "P1M": 45}  # stale after (days since the newest observation)
@@ -609,7 +617,18 @@ def _registry_row(names: list[str], values: tuple[Any, ...]) -> dict[str, str]:
 def lineage(
     conn: Connection, con: duckdb.DuckDBPyConnection, snapshot_id: str, dataset_id: str, observation_id: str
 ) -> LineageOut:
-    data_class = _dataset_class(con, dataset_id)
+    # An id from an earlier snapshot (pinned case evidence, an old analyst result) may not resolve here: ids of
+    # region-bearing upload rows changed with the region in the key, and datasets can leave a snapshot. Screens show
+    # code observation_not_in_snapshot as "eski identifikator" instead of failing.
+    missing = NotFound(
+        "Eski identifikator: bu kuzatuv joriy snapshotda yo‘q.",
+        code="observation_not_in_snapshot",
+        extra={"snapshot_id": snapshot_id, "dataset_id": dataset_id, "observation_id": observation_id},
+    )
+    known = con.execute("SELECT provenance FROM meta.datasets WHERE dataset_id = ?", [dataset_id]).fetchone()
+    if known is None:
+        raise missing
+    data_class = str(known[0])
     row = con.execute(
         """SELECT o.observation_id, o.obs_date, coalesce(e.display_label, o.entity_id), o.product_key, o.price_type,
                   CAST(o.price AS VARCHAR), o.price_unit_label, o.reliability_state, o._file_id, o._line,
@@ -626,7 +645,7 @@ def lineage(
         [dataset_id, observation_id, dataset_id, observation_id],
     ).fetchone()
     if row is None:
-        raise NotFound("Kuzatuv joriy snapshotda topilmadi.")
+        raise missing
     f = con.execute(
         "SELECT file_id, name, sha256, bytes, rows, origin_ref FROM meta.source_files WHERE file_id = ?",
         [row[8]],
@@ -789,3 +808,148 @@ def promote(snapshot_id: str) -> SnapshotOut:
     invalidate_cache()
     with get_engine().connect() as conn:
         return get_snapshot(conn, snapshot_id)
+
+
+# ------------------------------------------------------------------------------------------- snapshot freshness
+def _has_table(con: duckdb.DuckDBPyConnection, schema: str, table: str) -> bool:
+    row = con.execute(
+        "SELECT count(*) FROM information_schema.tables WHERE table_schema = ? AND table_name = ?",
+        [schema, table],
+    ).fetchone()
+    return bool(row and row[0])
+
+
+def data_freshness(con: duckdb.DuckDBPyConnection, snapshot_id: str) -> DataFreshnessOut:
+    """Freshness of every dataset of the current snapshot and per data class, from the snapshot alone: the newest
+    observation and its frequency (the obs tables), when it became public (warehouse/asof.py over
+    meta.dataset_publication), the newest stored file (meta.source_file_receipts) and whether the next period is
+    overdue. Snapshots before contract 2.4.0 have no publication or receipt rows: those fields are None."""
+    today = tashkent_today()
+    built = con.execute("SELECT built_at, contract_version FROM meta.snapshot LIMIT 1").fetchone()
+    newest = {
+        r[0]: (r[1], r[2])
+        for r in con.execute(
+            """WITH o AS (
+                   SELECT dataset_id, freq, obs_date FROM obs.price_observations
+                   UNION ALL SELECT dataset_id, freq, obs_date FROM obs.factor_observations
+                   UNION ALL SELECT dataset_id, freq, obs_date FROM obs.supply_observations)
+               SELECT dataset_id, arg_max(freq, obs_date), max(obs_date) FROM o GROUP BY 1"""
+        ).fetchall()
+    }
+    publication: dict[str, tuple[Any, ...]] = {}
+    if _has_table(con, "meta", "dataset_publication"):
+        publication = {
+            r[0]: r[1:]
+            for r in con.execute(
+                "SELECT dataset_id, publication_lag_days, lag_kind, basis FROM meta.dataset_publication"
+            ).fetchall()
+        }
+    receipts: dict[str, Any] = {}
+    if _has_table(con, "meta", "source_file_receipts"):
+        receipts = dict(
+            con.execute(
+                """SELECT f.dataset_id, max(r.received_at) FROM meta.source_files f
+                   JOIN meta.source_file_receipts r ON r.file_id = f.file_id GROUP BY 1"""
+            ).fetchall()
+        )
+    datasets = []
+    for d in con.execute(
+        "SELECT dataset_id, source_id, label, provenance, rows, coverage_end FROM meta.datasets ORDER BY dataset_id"
+    ).fetchall():
+        freq, last = newest.get(d[0], (None, None))
+        last = last or d[5]
+        lag, kind, basis = publication.get(d[0], (None, None, None))
+        available = retrospective = next_available = overdue = None
+        if last is not None and freq is not None:
+            now = asof.available_from(last, freq, lag, kind)
+            available, retrospective = now.available_from, now.retrospective_basis
+            if freq != "day":  # the working or trading days ahead are not known: a daily gap is not judged
+                next_available = asof.available_from(
+                    asof.period_end(last, freq), freq, lag, kind
+                ).available_from
+                overdue = today > next_available
+        datasets.append(
+            DatasetFreshnessOut(
+                dataset_id=d[0],
+                source_id=d[1],
+                label=d[2],
+                data_class=Provenance(d[3]),
+                rows=d[4],
+                freq=freq,
+                newest_obs_date=last,
+                available_from=available,
+                retrospective_basis=retrospective,
+                publication_lag_days=lag,
+                lag_kind=kind,
+                publication_basis=basis,
+                newest_receipt_at=receipts.get(d[0]),
+                age_days=(today - last).days if last else None,
+                next_period_available_from=next_available,
+                overdue=overdue,
+            )
+        )
+    classes = []
+    for data_class in Provenance:  # one entry per class present; classes are never pooled
+        members = [d for d in datasets if d.data_class == data_class]
+        if not members:
+            continue
+        dates = [d.newest_obs_date for d in members if d.newest_obs_date]
+        received = [d.newest_receipt_at for d in members if d.newest_receipt_at]
+        classes.append(
+            ClassFreshnessOut(
+                data_class=data_class,
+                datasets=len(members),
+                rows=sum(d.rows for d in members),
+                newest_obs_date=max(dates) if dates else None,
+                newest_receipt_at=max(received) if received else None,
+                overdue=sum(1 for d in members if d.overdue),
+            )
+        )
+    return DataFreshnessOut(
+        snapshot_id=snapshot_id,
+        contract_version=built[1] if built else None,
+        built_at=built[0] if built else None,
+        as_of=today,
+        classes=classes,
+        datasets=datasets,
+    )
+
+
+# -------------------------------------------------------------------------------------------- exchange coverage
+def exchange_coverage(con: duckdb.DuckDBPyConnection, snapshot_id: str) -> ExchangeCoverageOut:
+    """obs.exchange_coverage of the current snapshot (contract 2.4.0, warehouse/build/exchange.py) with catalogue
+    names; products without a row were not checked, which is not the same as absent."""
+    if not _has_table(con, "obs", "exchange_coverage"):
+        return ExchangeCoverageOut(
+            snapshot_id=snapshot_id,
+            data_class=Provenance.observed_public,
+            supported=False,
+            items=[],
+            not_checked=sorted(products.BY_ID),
+        )
+    items = [
+        ExchangeCoverageItemOut(
+            product_id=r[0],
+            product_label=products.BY_ID[r[0]].uz if r[0] in products.BY_ID else r[0],
+            status=r[1],
+            checked_on=r[2],
+            contracts_listed=r[3],
+            unmapped_listed=r[4],
+            observed_from=r[5],
+            observed_to=r[6],
+            datasets=list(json.loads(r[7])),
+            note_uz=r[8],
+        )
+        for r in con.execute(
+            """SELECT product_id, status, checked_on, contracts_listed, unmapped_listed, observed_from, observed_to,
+                      datasets, note_uz FROM obs.exchange_coverage ORDER BY product_id"""
+        ).fetchall()
+    ]
+    checked = {i.product_id for i in items}
+    return ExchangeCoverageOut(
+        snapshot_id=snapshot_id,
+        data_class=Provenance.observed_public,
+        supported=True,
+        items=items,
+        not_checked=sorted(p for p in products.BY_ID if p not in checked),
+    )

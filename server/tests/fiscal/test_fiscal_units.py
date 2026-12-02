@@ -3,6 +3,7 @@ cashback fields, the test-fixture marker), discount allocation and the integrity
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -10,8 +11,8 @@ from uuid import uuid4
 
 import pytest
 
-from xray.core.errors import UnprocessableData
-from xray.modules.fiscal import integrity, parse
+from xray.core.errors import ServiceUnavailable, UnprocessableData
+from xray.modules.fiscal import integrity, parse, paths
 from xray.modules.fiscal.canon import (
     allocate_discount,
     merchant_code,
@@ -20,7 +21,9 @@ from xray.modules.fiscal.canon import (
     receipt_from_raw,
 )
 from xray.modules.fiscal.link import parse_link
+from xray.modules.fiscal.router import _safe_name
 from xray.modules.fiscal.snapshot import promo_state
+from xray.settings import Settings
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -176,6 +179,42 @@ def test_sum_mismatch_quarantines_and_review_overrides() -> None:
     assert integrity.state_for(r, signals, None)[0] == "quarantined"
     assert integrity.state_for(r, signals, "accept")[0] == "accepted"
     assert integrity.state_for(r, signals, "restore")[0] == "quarantined"
+
+
+def test_review_accept_never_lifts_a_transcription_above_limitations() -> None:
+    manual = replace(_receipt("15000"), manual=True)
+    assert integrity.state_for(manual, [], None) == ("accepted_with_limitations", "manual_transcription")
+    assert integrity.state_for(manual, [], "accept") == ("accepted_with_limitations", "review_accept_manual")
+    assert integrity.state_for(manual, [], "reject")[0] == "rejected"
+    assert integrity.state_for(manual, [], "quarantine")[0] == "quarantined"
+    mismatch = replace(
+        _receipt("15000", total="20000"), manual=True
+    )  # rejected or quarantined by its signals
+    assert (
+        integrity.state_for(mismatch, integrity.evaluate([mismatch]), "accept")[0]
+        == "accepted_with_limitations"
+    )
+    assert (
+        integrity.state_for(_receipt("15000"), [], "accept")[0] == "accepted"
+    )  # an export receipt is not capped
+
+
+def test_fiscal_writes_need_a_real_pseudonym_key_outside_tests() -> None:
+    dev = Settings(env="dev", pseudonym_key=None)
+    with pytest.raises(ServiceUnavailable) as refused:
+        paths.pseudonym_key(dev)
+    assert refused.value.code == "pseudonym_key_missing" and refused.value.status == 503
+    with pytest.raises(ServiceUnavailable):  # refused before the connection or the object store is touched
+        paths.stage_export(None, None, b"test_fixture\n", original_name="x.csv", settings=dev)  # type: ignore[arg-type]
+    assert paths.pseudonym_key(Settings(env="dev", pseudonym_key="k" * 32)) == b"k" * 32
+    assert paths.pseudonym_key(Settings(env="test", pseudonym_key=None))  # the suite's fixed key
+
+
+def test_upload_name_masks_tin_and_personal_id_runs() -> None:
+    assert _safe_name("C:\\exports\\eksport_301234567_20261130.csv") == "eksport_*********_20261130.csv"
+    assert _safe_name("../12345678901234 chek.jsonl") == "************** chek.jsonl"
+    assert _safe_name("eksport_2026-11-30.csv") == "eksport_2026-11-30.csv"
+    assert _safe_name("\x00\n") == "eksport"
 
 
 def test_refund_not_price_observation() -> None:

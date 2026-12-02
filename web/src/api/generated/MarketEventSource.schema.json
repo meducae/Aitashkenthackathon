@@ -1,0 +1,204 @@
+{
+ "additionalProperties": false,
+ "description": "What to normalize. Exactly one origin with its reference; an analyst interval names the series itself.",
+ "properties": {
+  "origin": {
+   "enum": [
+    "signal",
+    "surveillance_episode",
+    "analyst_interval",
+    "simulation_run"
+   ],
+   "title": "Origin",
+   "type": "string"
+  },
+  "signal_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Signal Id"
+  },
+  "episode_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Episode Id"
+  },
+  "simulation_run_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Simulation Run Id"
+  },
+  "dataset_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Dataset Id"
+  },
+  "product_key": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Product Key"
+  },
+  "price_type": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Price Type"
+  },
+  "entity_ids": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 50,
+   "title": "Entity Ids",
+   "type": "array"
+  },
+  "observation_start": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Observation Start"
+  },
+  "observation_end": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Observation End"
+  },
+  "baseline_start": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Baseline Start"
+  },
+  "event_type": {
+   "anyOf": [
+    {
+     "enum": [
+      "sudden_price_increase",
+      "persistent_price_increase",
+      "structural_change_point",
+      "repeated_parallel_movement",
+      "sharp_price_swing",
+      "abnormal_benchmark_deviation",
+      "offered_supply_reduction",
+      "unusual_auction_premium",
+      "regional_price_divergence",
+      "wholesale_retail_divergence",
+      "unusual_price_decrease",
+      "data_integrity_anomaly",
+      "analyst_interval",
+      "simulated_scenario"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Event Type"
+  },
+  "mode": {
+   "default": "observed",
+   "enum": [
+    "observed",
+    "synthetic_evaluation",
+    "simulation"
+   ],
+   "title": "Mode",
+   "type": "string"
+  },
+  "market_id": {
+   "anyOf": [
+    {
+     "pattern": "^(exchange:[a-z0-9_]+|district:[a-z_]+:[0-9]{7}|region:[a-z_]+:[0-9]{4})$",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Market Id"
+  },
+  "note": {
+   "anyOf": [
+    {
+     "maxLength": 2000,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Note"
+  }
+ },
+ "required": [
+  "origin"
+ ],
+ "title": "MarketEventSource",
+ "type": "object"
+}

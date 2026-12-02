@@ -3,7 +3,8 @@
  * responses; the client formats, it never computes prices, changes or episodes.
  */
 import { keepPreviousData, useMutation, useQueries, useQuery } from '@tanstack/react-query'
-import { ApiProblem, rawFetch } from '../../api/client'
+import { ApiProblem, getJson, rawFetch } from '../../api/client'
+import { useAuth } from '../../app/auth'
 import { toQueryString } from './filters'
 import type {
   EnterpriseSeries,
@@ -134,5 +135,62 @@ export function useRunsByDataset(datasetIds: readonly string[]) {
         getJsonSignal<SurveillanceRunOut[]>(`${BASE}/runs`, { dataset_id: id }, signal),
       staleTime: 60_000,
     })),
+  })
+}
+
+/** The server's cap on signal keys per GET /cases (investigations api MAX_SIGNAL_KEYS) and its page limit. */
+const CASE_KEYS_PER_REQUEST = 50
+const CASE_PAGE_LIMIT = 200
+/** Case statuses that still take work, as HypothesisEntry counts them (features/hypotheses/entry.tsx). */
+const OPEN_CASE = new Set(['open', 'in_review', 'awaiting_evidence', 'escalated'])
+const NO_CASES: ReadonlyMap<string, { id: string }> = new Map()
+
+export interface SignalCases {
+  /** Still looking: a host shows no case action yet, rather than a "new case" that may duplicate one. */
+  pending: boolean
+  /** The lookup failed: hosts let each entry look itself up. */
+  failed: boolean
+  /** Signal key -> the open case holding it. A key without an entry has no open case. */
+  byKey: ReadonlyMap<string, { id: string }>
+}
+
+interface CaseRow {
+  id: string
+  status: string
+  matched_signal_keys?: string[]
+}
+
+/**
+ * The open investigations of many signals in one request per 50 keys (GET /cases?signal_key=…; the server answers
+ * with matched_signal_keys, the requested keys each case holds), so a list of signal cards makes one lookup instead of
+ * one per card. Hosts pass the result to HypothesisEntry as `existingCase`. Without cases.read nothing is requested.
+ * Callers that pass the same keys share the request (same query key).
+ */
+export function useOpenCasesForSignals(signalKeys: readonly string[]): SignalCases {
+  const { can } = useAuth()
+  const canRead = can('cases.read') || can('cases.read_all')
+  const keys = [...new Set(signalKeys)].sort()
+  const chunks: string[][] = []
+  for (let i = 0; i < keys.length; i += CASE_KEYS_PER_REQUEST) chunks.push(keys.slice(i, i + CASE_KEYS_PER_REQUEST))
+  return useQueries({
+    queries: chunks.map((chunk) => ({
+      queryKey: ['cases', 'by-signals', chunk],
+      queryFn: () => getJson<{ items: CaseRow[] }>('/api/v1/cases', { signal_key: chunk, limit: CASE_PAGE_LIMIT }),
+      enabled: canRead,
+      staleTime: 60_000,
+    })),
+    combine: (results): SignalCases => {
+      if (!canRead) return { pending: false, failed: false, byKey: NO_CASES }
+      if (results.some((r) => r.isPending)) return { pending: true, failed: false, byKey: NO_CASES }
+      if (results.some((r) => r.isError)) return { pending: false, failed: true, byKey: NO_CASES }
+      const byKey = new Map<string, { id: string }>()
+      for (const r of results) {
+        for (const c of r.data?.items ?? []) {
+          if (!OPEN_CASE.has(c.status)) continue
+          for (const key of c.matched_signal_keys ?? []) if (!byKey.has(key)) byKey.set(key, { id: c.id })
+        }
+      }
+      return { pending: false, failed: false, byKey }
+    },
   })
 }

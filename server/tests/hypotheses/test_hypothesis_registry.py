@@ -11,6 +11,7 @@ import pytest
 
 from xray.contracts.hypotheses import EventType
 from xray.db.schema.ana import SIGNAL_KINDS
+from xray.modules.hypotheses import engine
 from xray.modules.hypotheses.registry import DEFINITIONS_DIR, EVALUATION_ORDER, load_from, load_registry
 
 
@@ -61,3 +62,20 @@ def test_signal_kinds_map_to_event_types() -> None:
             assert target is None or target in allowed, kind
             if target is None:
                 assert rule["reason_uz"], kind
+
+
+def test_every_active_method_has_its_code_version() -> None:
+    assert engine.method_mismatches(load_registry()) == []
+
+
+def test_a_method_version_the_code_does_not_have_is_reported(tmp_path: Path) -> None:
+    for source in DEFINITIONS_DIR.glob("H*.json"):
+        shutil.copy(source, tmp_path / source.name)
+    path = tmp_path / "H08.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for version in data["versions"]:
+        version["method_version"] = "9.9.9"
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    assert engine.method_mismatches(load_from(tmp_path)) == [
+        "H08 1.0.0: ownership.within_between registry 9.9.9, code 1.0.0"
+    ]
