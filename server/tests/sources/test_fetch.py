@@ -4,6 +4,7 @@ duplicates as no-ops, and the refresh route."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -12,7 +13,7 @@ from typing import Any
 import pytest
 from sqlalchemy import delete, select, update
 
-from xray.core.timeutil import utcnow
+from xray.core.timeutil import tashkent_today, utcnow
 from xray.db.schema import src
 from xray.modules.sources import catalog, fetch, ingest
 from xray.modules.sources.adapters.common import Parsed
@@ -160,7 +161,7 @@ def test_cbu_stops_at_the_first_failed_day(live: Any) -> None:
 
 
 def test_monitoring_fetches_configured_contracts_from_their_checkpoints(live: Any) -> None:
-    _configure(live, "uzex_monitoring", contract_ids=["17065", "../17066", "abc"], window_start="2026-11-01")
+    _configure(live, "uzex_monitoring", contract_ids=["17065", "../17066", "abc"])
     first_url = fetch.UZEX_MONITORING.format(cid="17065", start="2026-11-01", end="2026-11-30")
     page = _monitoring(
         [("2026.11.26", "12 860 000", "13 000 000"), ("2026.11.27", "12 900 000", "13 050 000")]
@@ -177,8 +178,51 @@ def test_monitoring_fetches_configured_contracts_from_their_checkpoints(live: An
     assert client.requested == [again_url] and again["stats"]["duplicates"] == 1  # 7-day overlap, same page
 
 
+def test_monitoring_never_requests_before_the_open_window() -> None:
+    """uzex.uz opens the last 4 weeks only; an old config window_start or a stale checkpoint never widens the request."""
+    cursor: dict[str, Any] = {"contracts": {"17065": "2024-08-01", "2374": "2026-11-20"}}
+    config = {"contract_ids": ["17065", "2374", "99408009"], "window_start": "2024-01-01"}
+    urls = [item.url for item in fetch.plan_monitoring(cursor, config, TODAY)]
+    assert urls == [
+        fetch.UZEX_MONITORING.format(cid="17065", start="2026-11-01", end="2026-11-30"),  # TODAY - 28
+        fetch.UZEX_MONITORING.format(cid="2374", start="2026-11-13", end="2026-11-30"),  # checkpoint - 7
+        fetch.UZEX_MONITORING.format(cid="99408009", start="2026-11-01", end="2026-11-30"),
+    ]
+    assert "window_start" not in next(s for s in catalog.SOURCES if s.id == "uzex_monitoring").config
+
+
+def test_a_fetched_page_contributes_only_its_open_window(live: Any, monkeypatch: Any) -> None:
+    """Rows older than retrieval day - 28 stay in the stored page but are never parsed into observations."""
+    monkeypatch.setattr(ingest, "ENFORCE_ENTITLEMENT", True)
+    _configure(live, "uzex_monitoring", contract_ids=["17065"])
+    received = tashkent_today()
+    old, recent = received - timedelta(days=40), received - timedelta(days=3)
+    page = _monitoring(
+        [
+            (old.strftime("%Y.%m.%d"), "12 000 000", "12 100 000"),
+            (recent.strftime("%Y.%m.%d"), "12 860 000", "13 000 000"),
+        ]
+    )
+    url = fetch.UZEX_MONITORING.format(cid="17065", start="2026-11-01", end="2026-11-30")
+    run = fetch.refresh(live, "uzex_monitoring", client=FakeClient({url: page}), today=TODAY)
+    assert run["status"] == "succeeded" and run["stats"]["outside_open_window"] == 2  # its min and max
+    assert "pulli obuna" in run["stats"]["outside_open_window_reason"]
+    with live.connect() as conn:
+        file_ids = conn.execute(
+            select(src.ingestion_runs.c.file_ids).where(src.ingestion_runs.c.id == run["run_id"])
+        ).scalar_one()
+        row = ingest.get_file(conn, file_ids[0])
+    parsed = ingest.parse_stored(row, page)
+    assert {p.obs_date for p in parsed.prices} == {recent}  # the old row is not an observation
+    assert (
+        parsed.meta["outside_open_window"] == "2"
+        and parsed.meta["open_window_start"] == (received - timedelta(days=28)).isoformat()
+    )
+    assert row.sha256 == hashlib.sha256(page).hexdigest()  # the stored page itself is untouched
+
+
 def test_robots_refusal_is_counted_and_fails_the_run(live: Any) -> None:
-    _configure(live, "uzex_monitoring", contract_ids=["17065"], window_start="2026-11-01")
+    _configure(live, "uzex_monitoring", contract_ids=["17065"])
     url = fetch.UZEX_MONITORING.format(cid="17065", start="2026-11-01", end="2026-11-30")
     run = fetch.refresh(live, "uzex_monitoring", client=FakeClient({url: RobotsDisallowed(url)}), today=TODAY)
     assert run["status"] == "failed" and run["stats"]["availability"]["robots_disallowed"] == 1

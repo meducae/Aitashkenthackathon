@@ -17,7 +17,7 @@ import io
 import json
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -28,7 +28,7 @@ from sqlalchemy.dialects.postgresql import insert
 from xray.core.errors import NotFound, UnprocessableData
 from xray.core.ids import uuid7
 from xray.core.objectstore import LocalObjectStore, StoredObject, sha256_file
-from xray.core.timeutil import utcnow
+from xray.core.timeutil import TASHKENT, utcnow
 from xray.db.schema import src
 from xray.modules.sources import catalog
 from xray.modules.sources.adapters import public, uzex
@@ -41,6 +41,24 @@ from xray.settings import Settings, get_settings
 MAX_STORED_ERRORS = 1000
 REGISTRY_PREFIX = "XRAY_REGISTRY_DIR/"
 REFERENCE_PREFIX = "data/reference/"
+# uzex.uz /Home/Monitoring (notice seen 02.12.2026): "so‘nggi 4 haftalik ma’lumotlar barcha foydalanuvchilar uchun
+# ochiq. 4 haftadan avvalgi ma’lumotlar pulli obuna asosida taqdim etiladi." A page fetched on day D therefore
+# contributes only listing dates >= D - 28 days; older rows stay in the stored file, untouched, and never reach a snapshot.
+MONITORING_OPEN_DAYS = 28
+OPEN_WINDOW_KINDS = ("monitoring_html", "monitoring_csv")
+# Stored files whose records never reach a snapshot, by sha256, with the reason shown wherever the file is listed. The
+# bytes stay stored and verifiable; only the user's decision (docs/directives/README.md, decision 13) lifts an entry.
+_SUGAR_2024 = (
+    "Karantin: 02.12.2026 da hackathonuzdec2/collect_uzex.py 2024 yil oynasi uchun olgan; uzex.uz ochiq 4 haftalik "
+    "oynasidan eski (undan eskisi pulli obuna). Foydalanuvchi qarorigacha snapshotga kiritilmaydi (13-qaror)."
+)
+QUARANTINED: dict[str, str] = {
+    "c340f7757b1fbc811951bd6490add90a130248954a142c779d31355b5585e3ba": _SUGAR_2024,  # uzex-shakar-2024.csv
+    "1e4d2287e0e4597552d9b4a624080d757661e13823f6b7e7dbda8def83c4253b": _SUGAR_2024,  # its .v1.csv derivative
+}
+# The entitlement rules above (quarantine, open window) apply wherever a stored file is parsed. Only tests that keep
+# the quarantined 2024 rows as a fixture switch this off, with monkeypatch; no setting or caller in the product does.
+ENFORCE_ENTITLEMENT = True
 
 
 @dataclass(frozen=True)
@@ -335,12 +353,56 @@ def _query_value(url: str | None, key: str) -> str | None:
     return m.group(1) if m else None
 
 
+def open_window_start(row: FileRow) -> date | None:
+    """The first listing date a fetched monitoring page may contribute: its retrieval day (Tashkent) minus 28 days."""
+    if row.file_kind not in OPEN_WINDOW_KINDS:
+        return None
+    return row.received_at.astimezone(TASHKENT).date() - timedelta(days=MONITORING_OPEN_DAYS)
+
+
+def _entitled(row: FileRow, parsed: Parsed) -> Parsed:
+    """Drops the records this file may not contribute: all of a quarantined file's, and a monitoring document's
+    listing dates before its open window. Counts and the reason go to `meta` (run stats, dataset notes)."""
+    if not ENFORCE_ENTITLEMENT:
+        return parsed
+    reason = QUARANTINED.get(row.sha256)
+    if reason is not None:
+        held = len(parsed.prices) + len(parsed.factors)
+        parsed.prices, parsed.factors, parsed.missing = [], [], []
+        parsed.meta["quarantined"] = reason
+        parsed.meta["quarantined_records"] = str(held)
+        return parsed
+    start = open_window_start(row)
+    if start is None:
+        return parsed
+    kept = [p for p in parsed.prices if p.obs_date >= start]
+    outside = len(parsed.prices) - len(kept)
+    parsed.prices = kept
+    parsed.missing = [m for m in parsed.missing if m[1] >= start]
+    parsed.meta["open_window_start"] = start.isoformat()
+    if outside:
+        parsed.meta["outside_open_window"] = str(outside)
+    return parsed
+
+
 def parse_stored(
     row: FileRow,
     data: bytes,
     *,
     contracts: dict[str, uzex.ContractInfo] | None = None,
     data_class: str | None = None,
+) -> Parsed:
+    """A stored file's records as every consumer sees them (ingestion stats, snapshot build, lineage, re-parse proof):
+    parsed by its adapter, then limited to what the file is entitled to contribute (`_entitled`)."""
+    return _entitled(row, _parse(row, data, contracts=contracts, data_class=data_class))
+
+
+def _parse(
+    row: FileRow,
+    data: bytes,
+    *,
+    contracts: dict[str, uzex.ContractInfo] | None,
+    data_class: str | None,
 ) -> Parsed:
     kind = row.file_kind
     if kind in ("deals", "contracts", "participants", "brokers", "usd_rates"):
@@ -517,6 +579,12 @@ def ingest_into_run(
         factor_records=len(parsed.factors),
         contract_records=len(parsed.contracts),
         errors_by_code=_count_codes(parsed.errors),
+        **(
+            {"outside_open_window": int(parsed.meta["outside_open_window"])}
+            if "outside_open_window" in parsed.meta
+            else {}
+        ),
+        **({"quarantined": parsed.meta["quarantined"]} if "quarantined" in parsed.meta else {}),
         columns=len(parsed.columns),
         **({"meta": parsed.meta} if parsed.meta else {}),
     )
