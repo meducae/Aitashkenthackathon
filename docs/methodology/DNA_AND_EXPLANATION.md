@@ -1,0 +1,208 @@
+# Market DNA, price explanation, local markets and statistical services: methodology
+
+Owner: session `dna`. Code: `server/src/xray/modules/{market_dna,explanation,screening/stats}`. Contracts:
+`server/src/xray/contracts/{dna,analytics}.py`. Every method below is also registered as a `MethodSpec` in
+`screening/stats/methods.py` (served by `GET /api/v1/analysis/methods`), so the UI shows the same text as this file.
+
+Statistical signals are leads for analysts, not findings of wrongdoing. Scores are ranks, not probabilities. A residual
+is the part the available data do not explain; it is never called cartel activity.
+
+## 1. Common rules
+
+### 1.1 Data classes
+
+Every result carries one `DataContext.provenance`. Inputs are listed with their classes (`input_datasets`).
+
+| Inputs | Output class |
+|---|---|
+| all observed family (`observed_public`, `observed_authorized`, `aggregated_observations`) | `estimated_parameters` for estimates (DNA parameters, explanations); the input class for observed medians (local markets) |
+| any `synthetic_evaluation` input | `synthetic_evaluation` |
+| any `simulation_output` input | `simulation_output` |
+| synthetic and simulation together | refused: 422 `mixed_data_classes` |
+
+Drivers come from a compatible class only (`obs_series.factor_scope`, `price_scope`): an observed series may use any
+observed-family factor; a synthetic dataset uses only its own rates and prices (same `dataset_id` and class). Groups,
+controls and benchmarks are single-class and single price type.
+
+### 1.2 Series on the observation layer (`stats/obs_series.py`)
+
+* A series is one `dataset_id × product_key × price_type` (× entity). Price types are never mixed: `range_min` and
+  `range_max` are two series; minimum and maximum are never averaged.
+* **Frequency** (`choose_freq`): the finest of day/week/month that is not finer than the source frequency and has
+  period coverage ≥ 0.5; the reason is reported. Daily behaviour is never inferred from weekly or monthly rows.
+* **Grid** (`Grid`): daily series use the dataset's trading calendar (`meta.datasets.calendar_id`,
+  `obs.trading_calendar`) when there is one, else weekdays; weekly series use ISO weeks; monthly series use calendar
+  months. A missing observation on a trading day is a **gap**, never "unchanged"; a holiday is not a gap.
+* **Changes**: Δlog p between consecutive grid positions only; across a gap the change is undefined (NaN).
+* **Coverage** = observed periods / grid periods between the first and last observation.
+
+### 1.3 Distributed-lag driver models (`stats/drivers.py`)
+
+    Δlog P_t = α + Σ_{l=0..L} β_l Δlog X_{t−l} + ε_t
+
+* **Identification guards** per driver (`driver_identifiable`): ≥ 24 finite changes; not a constant drift
+  (sd / (|mean| + sd) ≥ 0.1, else its effect cannot be separated from α); variation in ≥ 5 periods (|v − median| >
+  0.5 sd), so one jump never identifies a slope.
+* **Lag length** L ∈ 0..max (day 5, week 4, month 3): one-step-ahead rolling-origin errors with an expanding window
+  (first origin after 16 rows), all candidates scored on the same rows. Selection: **paired one-standard-error rule** —
+  the shortest L whose squared errors exceed those of the lowest-MSE L by no more than one standard error of the mean
+  paired difference. (Plain minimum MSE picked 4 lags on noise and biased the long-run pass-through to 0.867 against a
+  true 0.9; the unpaired 1-SE rule failed with an outlier common to all candidates. The paired rule recovers the truth
+  in both cases — see tests.)
+* Estimation: OLS; **HAC** (Newey-West, Bartlett, truncation ⌊4(n/100)^{2/9}⌋, dof n/(n−k)); condition number > 1e6 →
+  refused (collinear drivers).
+* **Validation**: out-of-sample RMSE vs a drift-only null; skill = 1 − RMSE/RMSE_null; Ljung-Box p on residuals;
+  ADF p on the price level; split-sample stability (max |z| of coefficient differences; `unstable` above 1.96).
+* Long-run effect Σβ with SE from the coefficient covariance; response lag = first lag with |z| ≥ 1.96; asymmetry =
+  separate regressors for positive and negative driver changes (≥ 8 of each).
+* Verified against statsmodels OLS (identical coefficients) and on simulated data with known β.
+
+## 2. Statistical services (`/api/v1/analysis/*`, `AnalyticResult`)
+
+Conventions: unknown `dataset_id` → 422 `unknown_dataset`; unknown `product_key` → 200 with `eligible=false` and the
+reason; per-product services take exactly one `product_key` (else 422); `reliability=all` means every realized deal
+except `rejected` ones.
+
+| Service | Method id | Summary |
+|---|---|---|
+| `detect_anomalies` | `robust_z_returns`, `iqr_returns`, `rolling_mad_returns` | Flags on period-median log changes (not levels): robust z (median, 1.4826·MAD), Tukey fences with c = (k − 0.6745)/1.349, or a trailing window that excludes the current point; materiality floor 0.05 log. |
+| `detect_structural_changes` | `pelt_piecewise_linear`, `cusum_returns` | PELT on log levels with piecewise-linear segments, BIC penalty 3σ̂² ln n, Hampel pre-filter, immaterial breaks pruned (< 1 %); CUSUM (k 0.5, h 5) on standardized changes. |
+| `market_shock_indicators` | `shock_breadth` | Per period, the share of active sellers (observed this and the previous period) whose posted start price moved ≥ `min_move_pct`: market-wide (≥ 60 % of ≥ 3), partial (≥ 2 sellers, < 60 %), single, mixed, none, insufficient. |
+| `data_contamination` | `contamination_sensitivity` | The same period statistics on eligible deals and on all realized deals (quarantined included, rejected never): median vs mean shift in %. |
+| `forecast_prices` | `forecast_benchmark_models` | Naive, drift and seasonal naive on the trailing gap-free run; rolling-origin backtest; lowest MAE wins (ties: simpler); 95 % interval ŷ ± 1.96·RMSE_h. Refused below `min_history`. |
+| `market_benchmarks` | `reference_benchmark` | Exchange medians vs class-compatible external series mapped by `ref.series.product_hint`; levels only with compatible units (t ↔ kg), changes always; context, never a control group. |
+| `economic_context` | `economic_context_drivers` | USD/UZS distributed lags (§1.3), month-dummy F-test (≥ 2 full years), shock breadth, reference correlations (Fisher z). Association, not causation. |
+| `analysis_limitations` | `analysis_limitations` | Prerequisites per topic (general, fiscal receipts, retail prices, ownership, regional retail, forecast, concentration), each met / partial / missing with counted evidence and the missing source. |
+| `detection_methods` | — | The method registry (this file's methods), stats and signals. |
+
+## 3. Market DNA (`modules/market_dna`, model `market_dna/1.0.0`)
+
+**Unit**: one entity × `product_key` × price type × window in one dataset, with the entity's verified owner (if any) and
+geography (`region_id`, `district`). `profile_type`: `aggregate` for market/city/district averages, else `retail` or
+`wholesale` by market type. Aggregate profiles describe the average, never an enterprise.
+
+**Parameter fields**: id, component, label, value, unit, method, source dataset, period, n, coverage, uncertainty,
+validation, model version, status. Status `observed` (a direct statistic of observations), `estimated` (model-based),
+`not_identifiable` (value null; the note says exactly why). `assumed_for_simulation` is never produced here. Profiles
+are partial when data are thin; no value is ever filled in. `missing_components` lists components with no identified
+parameter.
+
+**Versioning**: every estimate inserts a new profile; `ana.dna_parameters` is append-only (database trigger). Reads
+return the newest profile per dataset × entity × product × price type (`latest=false` returns history). Estimation runs
+as a job (`market_dna.estimate`) on the snapshot pinned at enqueue time.
+
+| Component | Parameter | Method | Prerequisite |
+|---|---|---|---|
+| price behaviour | `observation_coverage` | observed / grid periods | — |
+| | `price_change_frequency` | changes / valid consecutive intervals at the stated frequency, change = \|Δlog p\| > 1e-6; Wilson 95 % CI | ≥ 10 valid intervals |
+| | `median_positive_change`, `median_negative_change` | median observed Δlog, as 100(e^x − 1) | ≥ 1 change of that sign |
+| | `median_unchanged_duration` | median completed spell between two changes with no gap inside; censored spells counted in validation | ≥ 1 completed spell |
+| | `volatility` | 100 × sd of valid Δlog | ≥ 10 intervals |
+| | `upward_episodes` | maximal runs of ≥ 2 consecutive increases | ≥ 10 intervals |
+| | `structural_change_frequency` | PELT breaks (as `detect_structural_changes`) per 100 periods | ≥ 16 periods |
+| | `price_level_dispersion` | 100 × 1.4826 × MAD(log p) | ≥ 10 periods |
+| | `level_vs_benchmark` | median over periods of log(p / median of other independent units); moving-block bootstrap CI (block n^{1/3}, 499 draws, seeded) | ≥ 2 other units in ≥ 8 periods |
+| rigidity | `implied_price_duration` | −1 / ln(1 − f) in the series' own periods (Bils & Klenow 2004) | non-aggregate, posted price type, analysed at source frequency, 0 < f < 1 |
+| | `small_change_share` | share of changes with \|Δ\| < ln 1.01 | ≥ 5 changes |
+| | `round_price_share` | share of prices that are multiples of 10^{⌊lg p⌋−2} | as `implied_price_duration` |
+| sensitivity | `fx_long_run`, `fx_response_lag`, `fx_asymmetry` | §1.3 with USD/UZS of a compatible class | guards of §1.3 and out-of-sample skill > 0 |
+| pass-through | `wholesale_long_run`, `wholesale_response_lag`, `wholesale_asymmetry` | §1.3 with a wholesale index: per period, the median over sellers of one exchange/wholesale price type of the same `product_id` (priority executed > weighted_avg > avg_transaction > range_min > range_max > initial_offered) | retail series only; both levels observed |
+| competition | `independent_competitors` | other independent units observed (one verified owner = one unit) — coverage, not a market count | non-aggregate |
+| | `residual_similarity` | median pairwise correlation of Δlog minus the market median change | ≥ 2 competitors with ≥ 20 common intervals |
+| | `lead_lag` | lag (−3..3) of the strongest cross-correlation with the benchmark change; reported only if \|r\| ≥ 1.96/√n | ≥ 2 competitors |
+| | `dispersion_change` | median log-IQR across units, second half − first half of the window | ≥ 16 periods with ≥ 3 units |
+| chain | `same_owner_entities`, `branch_deviation`, `centralized_change_share` | other entities of the verified owner; median log gap to them; share of the entity's changes matched in sign and period by a sibling | verified owner only; unverified entities are assumed independent |
+| local | `local_competitors_observed`, `local_relative_position` | independent units in the same district (else region) and the median log gap to them | non-aggregate, geography known |
+
+**Guards**: aggregates are compared only with aggregates and get no rigidity, competition, chain or local parameters;
+transaction prices (executed, averages) are labelled "not a seller-posted price" and get no rigidity; a sensitivity
+whose in-sample estimate fails the out-of-sample test (skill ≤ 0) is `not_identifiable`, with the in-sample estimate
+and CI quoted in the note (in the test world the monthly city average showed an FX "elasticity" of 0.65 with CI
+excluding 0 while the truth is 0; the gate removes it).
+
+## 4. Price explanation (`modules/explanation/engine.py`, model `price_explanation/1.0.0`)
+
+Request: dataset, product key, entity (or none for the market median), price type (required when the series has more
+than one), event window, optional signal/episode ids, drivers (default USD/UZS, wholesale price, seasonality, common
+market shock).
+
+1. **Series and interval.** Frequency by §1.2 using data up to `event_end` only. Base = last observed period before the
+   event; end = last observed period inside it. Observed change m = log(P_end/P_base) over k grid steps.
+2. **Training** = all periods up to the base (nothing from the event or after it is used).
+3. **Macro drivers** (USD/UZS, CPI and fuel when such factors exist in a compatible class, the wholesale index for
+   retail series) jointly in one distributed-lag model (§1.3). A driver that fails the identification guards is
+   reported `insufficient_evidence` and left out. With no usable driver the model is drift-only.
+4. **Seasonality** on the macro residuals: centered calendar-month means and the month-dummy F-test (≥ 2 full years
+   of training periods); contribution = Σ of the event months' effects; variance Σ c_m² σ²/n_m.
+5. **Common market shock** (entity series only). Benchmark = per period the median Δlog over other independent units of
+   the same dataset, product and price type (§3 membership: the candidate and its verified owner's entities excluded,
+   aggregates only with aggregates, ≥ 2 units per period). The same macro specification is re-estimated on the
+   benchmark; its residuals (also deseasonalized) are the common shock. The candidate's loading γ comes from regressing
+   its residuals on the benchmark residuals in training (HAC SE). Contribution = γ × the benchmark's residual over the
+   event, SE = |shock| × SE(γ). When γ cannot be estimated (no model, < 24 overlapping rows, flat benchmark), a
+   direction-and-size cross-check is reported instead, without a contribution.
+6. **No double counting.** Order: macro drivers → seasonality (on their residuals) → common shock (the benchmark's
+   residual after the same drivers and seasonality). A benchmark that moved because wholesale moved contributes
+   nothing extra (test: week-90 shock). Retail benchmarks are not added again as a driver. Correlated macro drivers
+   share one regression, so each gets its partial effect.
+7. **Decomposition** (log points): m = trend (α·k) + Σ driver contributions + seasonal + common shock + residual.
+   Percent values are 100(e^x − 1) of each term and do not add up. `diagnostics.decomposition_check` = 0.
+8. **Uncertainty.** Var(expected) = k·σ²_innov + parameter variance of the macro sum (z′Σz, covariances included) +
+   seasonal and shock variances; σ_innov = in-sample sd of the final residual × max(1, out-of-sample RMSE / in-sample
+   σ of the macro model). The 95 % interval is reported for the expected change (`se` in log units, bounds in %);
+   `residual_z` = residual / sd.
+9. **Evidence states** (95 % interval [lo, hi] of a contribution c, aligned with the sign of m):
+   * `supported_by_available_data`: lo > 0 and c ≥ 10 % of |m|;
+   * `contradicted_by_available_data`: hi < 0, or hi < 10 % of |m| (the factor cannot explain the move);
+   * `consistent_with_available_data`: c > 0 but the interval includes 0;
+   * `insufficient_evidence`: otherwise, or the factor could not be modelled with these data;
+   * `not_evaluated`: not requested, or no source exists.
+   For an immaterial move (|m| < 0.01) a factor is contradicted when it alone predicts a material move.
+10. **Unavailable variables** are listed with the exact missing source: procurement costs, inventory, operating costs,
+    distribution costs, chain pricing policy (no source connected), promotions (`promo` empty), CPI and fuel (no
+    factor series), supply (`obs.supply_observations` empty), market structure (volumes and the full seller list).
+11. **Refusals** (422): `unknown_dataset`, `unknown_product_key`, `unknown_entity`, `unknown_price_type`,
+    `price_type_required`, `invalid_event_window`, `no_observations`, `no_pre_event_observation`,
+    `no_event_observation`. With fewer than 24 training changes the run is stored with
+    `decomposition_valid=false`, no expected value and no contributions (`status = insufficient_data`).
+
+Runs are stored in `ana.explanation_runs` (event, scope, model spec incl. lags and training end, benchmark membership,
+results, inputs and classes, snapshot) and `ana.explanation_factors` (append-only). `GET /price-explanations/{id}`
+returns the stored result unchanged.
+
+## 5. Local markets (`modules/explanation/local_markets.py`, district level only)
+
+No store coordinates exist: no PostGIS, H3, GeoPandas or MapLibre. A geographic market is an administrative district
+with observed prices; id = `<region-slug>.<district-slug>`.
+
+* `GET /geographic-markets`: districts with observed coverage (entities, aggregate entities, products, price types,
+  observations, first/last date, observed dates, frequency); filters `dataset_id` (picked automatically when exactly one
+  dataset has district observations, else 422 `dataset_required` / `no_district_data`), `product_key`, `region_id`.
+* `GET /geographic-markets/{id}/competitors`: without `product_key`, the products observed in the district; with it, per
+  period the district price (median over independent units, one verified owner = one unit), the median of the other
+  districts, the relative position in %, districts observed, units in the district, and log-IQR dispersion within the
+  district (≥ 3 units) and across districts (≥ 3 districts). One kind per comparison: aggregates only with aggregates.
+* Values are observed medians: the result keeps the dataset's own class.
+* Every result states: administrative boundaries are not economic market boundaries; no market shares are computed from
+  counts; catchments need store coordinates and customer flows, which do not exist.
+
+## 6. Real inputs and what they support
+
+| Source (data/reference) | Class | Supports | Does not support |
+|---|---|---|---|
+| uzex.uz sugar TS-2 daily min/max, 2 sellers (2024) | observed_public | change frequency (Angren minimum: 12 changes in 160 intervals), durations, rigidity at daily frequency | benchmarks or competition (needs ≥ 2 other independent units), FX sensitivity (3 CBU days) |
+| CBU USD/UZS (3 days) | observed_public | factor lineage | any slope (< 24 changes) |
+| SIAT 3780 monthly Tashkent averages | aggregated_observations | aggregate monthly behaviour (sugar: 58 months from 2022-01; earlier zero cells are missing values) | enterprise behaviour, rigidity; sugar pass-through (9 months overlap with the exchange series) |
+| narxtahlil weekly district prices (3 weeks) | aggregated_observations | district comparisons | any change-based parameter (2 intervals) |
+
+## 7. Tests
+
+`cd server && uv run pytest -q tests/market_dna tests/explanation tests/screening/stats`
+
+* Synthetic ground truth: the registry fixture (`warehouse/testing.py`: daily E1–E4 sugar with known changes, a gap and
+  a holiday; weekly sellers with a common shock, a single jump and group moves) and the DNA world
+  (`market_dna/testing.py`: wholesale → retail pass-through 0.6 + 0.3 lag, a chain of two branches with one price, an
+  unverified independent store, a district and a city aggregate, independent FX, an idiosyncratic +6 % move and a
+  common +8 % wholesale shock).
+* Real reference data: `market_dna/testing.build_reference_snapshot` loads the files of `data/reference` into the
+  observation layer with their own classes.
