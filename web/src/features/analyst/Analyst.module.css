@@ -3,6 +3,15 @@
   gap: var(--tz-space-4);
 }
 
+/* identifiers on workspace surfaces; the global code style belongs to the intro's dark theme */
+.page code {
+  padding: 0 var(--tz-space-1);
+  color: var(--tz-color-ink-2);
+  font-family: var(--tz-font-mono);
+  background: var(--tz-color-surface-sunken);
+  border-radius: var(--tz-radius-tag);
+}
+
 /* rail | canvas | inspector. The rail collapses to its toggle; below 1200 px the inspector moves under the canvas and
    below 760 px everything is one column. */
 .layout {
@@ -461,9 +470,11 @@
   grid-column: 2;
   overflow: hidden;
   text-overflow: ellipsis;
+  padding: 0;
   color: var(--tz-color-ink-3);
   font-family: var(--tz-font-mono);
   font-size: var(--tz-text-xs);
+  background: none;
 }
 
 .toolMeta {
@@ -489,7 +500,7 @@
   padding: var(--tz-space-2) var(--tz-space-3);
   background: var(--tz-color-surface);
   border: var(--tz-border-width) solid var(--tz-color-border);
-  border-radius: var(--tz-radius-panel);
+  border-radius: var(--tz-radius-composer);
   box-shadow: var(--tz-shadow-raised);
 }
 

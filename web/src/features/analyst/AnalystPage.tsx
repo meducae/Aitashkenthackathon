@@ -344,7 +344,7 @@ export default function AnalystPage() {
       ) : null}
       {status.data?.configured && status.data.missing?.includes('ANTHROPIC_API_KEY') ? (
         <Notice tone="info" live="off" title="Yozib olingan javoblar rejimi">
-          Model javoblari oldindan yozib olingan stsenariydan olinmoqda (ishlab chiqish tekshiruvi). Vositalar, natijalar va tekshiruvlar haqiqiy.
+          Model javoblari yozib olingan; vositalar, natijalar va tekshiruvlar haqiqiy.
         </Notice>
       ) : null}
       <div className={styles.layout} data-rail={railOpen ? 'open' : 'closed'}>
@@ -385,7 +385,7 @@ export default function AnalystPage() {
               <EmptyState
                 icon="agent"
                 title="Bozor bo‘yicha savol bering"
-                description="Tahlilchi mavjud to‘plamlardan vositalar orqali hisoblaydi va javobni grafik, jadval va manbalar bilan beradi."
+                description="Javob grafik, jadval va manbalar bilan beriladi."
                 headingLevel={2}
               />
               <Suggestions onAsk={(q) => void ask(q)} disabled={!canAsk} />
@@ -428,7 +428,7 @@ export default function AnalystPage() {
                 )}
               </div>
             </div>
-            {mode === 'deep' ? <p className={styles.muted}>Chuqur tahlil qamrov, nazorat guruhi, muqobil izohlar, sezgirlik va cheklovlarni bosqichma-bosqich tekshiradi; ko‘proq vaqt oladi.</p> : null}
+            {mode === 'deep' ? <p className={styles.muted}>Muqobil izohlar va sezgirlik ham tekshiriladi; ko‘proq vaqt oladi.</p> : null}
           </form>
         </main>
 

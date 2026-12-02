@@ -247,6 +247,5 @@ export function blockName(block: Block): string {
   return kind
 }
 
-export const NUMBER_CHECK_NOTE =
-  'Raqamlar tekshiruvi: matndagi har bir raqam keltirilgan natijalarda, yozilgan aniqlikda borligi tekshiriladi. Bu ' +
-  'moslik tekshiruvi, tasdiq emas: raqam qaysi sotuvchi yoki davrga tegishli ekanini dalillardan tekshiring.'
+/** One line (decision 56): what the server's number check establishes, and that it is not a verification. */
+export const NUMBER_CHECK_NOTE = 'Matndagi raqamlar keltirilgan natijalarda borligi tekshirilgan; bu tasdiq emas.'
