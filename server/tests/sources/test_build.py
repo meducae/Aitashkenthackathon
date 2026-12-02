@@ -68,7 +68,9 @@ def test_datasets_and_classes(built: Any) -> None:
     assert "uzex_registry_sample" not in datasets  # no registry directory in this build
     upload = next(d for d in datasets.values() if d["dataset_id"].startswith("csv_"))
     assert upload["class"] == "observed_authorized" and upload["rows"] == 5
-    assert upload["calendar_id"] == f"{upload['dataset_id']}:weekdays"  # a sample of sellers: weekday_rule (2.3.0)
+    assert (
+        upload["calendar_id"] == f"{upload['dataset_id']}:weekdays"
+    )  # a sample of sellers: weekday_rule (2.3.0)
     assert (
         datasets["uzex_monitoring"]["class"] == "observed_public"
         and datasets["uzex_monitoring"]["rows"] == 508
