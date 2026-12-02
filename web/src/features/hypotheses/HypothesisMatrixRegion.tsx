@@ -8,7 +8,7 @@ import { ChoiceChips, Notice, SegmentedControl, VisuallyHidden } from '../../des
 import { formatNumber } from '../../lib/format'
 import type { EvidenceRequest, HypothesisMatrix, MatrixRow } from './contract.draft'
 import { assessmentCounts, AVAILABILITY_UZ, filterRows, supportedTogether, type AssessmentFilter, type DataFilter } from './model'
-import { Region, StatusPair } from './parts'
+import { Region, RetrospectiveLabel, StatusPair } from './parts'
 import { EVIDENCE_ASSESSMENT, NO_ASSESSMENT } from './status'
 import styles from './HypothesesPage.module.css'
 
@@ -42,6 +42,7 @@ export function HypothesisMatrixRegion({
   return (
     <Region id="gipotezalar" no={3} title="Gipotezalar matritsasi">
       <p className={styles.note}>{matrix.note_uz}</p>
+      {matrix.run?.retrospective && <RetrospectiveLabel reasons={matrix.run.retrospective_reasons_uz} />}
       {together.length > 1 && (
         <Notice tone="info" title="Bir nechta tushuntirish bir vaqtda qo‘llab-quvvatlanadi">
           {together.join(', ')}: mavjud dalillar ularni bir-biridan ajratib bera olmaydi. Tizim bitta tushuntirishni majburlab
@@ -121,6 +122,7 @@ function MatrixLine({ row, request, selected, onSelect }: { row: MatrixRow; requ
           </span>
           <span className={styles.muted}>v{row.hypothesis_version}</span>
         </button>
+        {row.retrospective && <RetrospectiveLabel compact />}
       </th>
       <td>
         <span className={styles.clamp}>{row.mechanism_uz}</span>

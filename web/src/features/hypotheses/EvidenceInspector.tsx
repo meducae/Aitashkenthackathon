@@ -13,7 +13,7 @@ import { useEvaluation, useReviewEvaluation } from './api'
 import type { EvidenceGraph, EvidenceItem, EvidenceLink, HypothesisEvaluation } from './contract.draft'
 import { AVAILABILITY_UZ, EPISTEMIC_UZ, RELATIONSHIP_UZ, type Relationship } from './model'
 import { ObservationLineage } from './ObservationLineage'
-import { QueryBlock, Region, StatusBadge } from './parts'
+import { QueryBlock, Region, RetrospectiveLabel, StatusBadge } from './parts'
 import { assessmentOf, EVALUATION_STATUS } from './status'
 import styles from './HypothesesPage.module.css'
 
@@ -112,6 +112,7 @@ function EvaluationDetail({
           </dd>
         </div>
       </dl>
+      {ev.retrospective && <RetrospectiveLabel reasons={ev.retrospective_reasons_uz} />}
       <p className={styles.text}>{ev.status_reason_uz}</p>
       <p className={styles.note}>Qo‘llanilishi: {ev.applicability_reason_uz}</p>
       {(ev.gated_by ?? []).length > 0 && (
