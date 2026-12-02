@@ -13,16 +13,23 @@ import type { LineageOut } from '../shared/sourcesApi'
 
 export const NARXSTAT_KEY = 'sugar~0c1d2e3f'
 
+/**
+ * Shaped like the real `/observations/datasets?product_id=sugar` entry on snp_20261202T153817_b0302f: one dataset, two
+ * price types, the primary one the region level (average_market); the district rows are district_average.
+ */
 export const NARXSTAT: ObservationDatasetOut = {
   dataset_id: 'narxstat_weekly',
   label: 'narx.stat.uz: tumanlar bo‘yicha haftalik o‘rtacha narxlar',
   data_class: 'aggregated_observations',
   market_type: 'retail',
   entity_level: 'product',
-  geography: 'district',
+  geography: 'national',
   freq: 'week',
   product_keys: [{ product_key: NARXSTAT_KEY, label: 'Shakar · Shakar (kg)', spec_label: 'Shakar (kg)' }],
-  price_types: [{ price_type: 'district_average', label_uz: 'Tuman o‘rtacha narxi', primary: true }],
+  price_types: [
+    { price_type: 'average_market', label_uz: 'O‘rtacha bozor narxi', primary: true },
+    { price_type: 'district_average', label_uz: 'Tuman o‘rtacha narxi', primary: false },
+  ],
   price_unit_label: 'so‘m/t',
   coverage_start: '2026-10-05',
   coverage_end: '2026-11-23',
@@ -163,7 +170,8 @@ export const SOURCE_ROWS: SourceRow[] = [
 ]
 
 export function observationId(row: Pick<SourceRow, 'soato' | 'period'>): string {
-  return `narxstat:${row.soato}:174:${row.period}:district_average`
+  // The real id form (snapshot snp_20261202T153817_b0302f): `1726290:174:2026-11-23:district_average`.
+  return `${row.soato}:174:${row.period}:district_average`
 }
 
 /** Exact decimal subtraction of plain decimal texts, for fixture building only. */

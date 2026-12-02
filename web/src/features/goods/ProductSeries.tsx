@@ -14,7 +14,7 @@ import { useObservationSeries } from './api'
 import {
   ENTITY_LEVEL,
   FREQ,
-  GEOGRAPHY,
+  geographyLabel,
   MARKET_TYPE,
   primaryPriceType,
   seriesChart,
@@ -90,7 +90,7 @@ export function ProductSeries({ dataset }: { dataset: ObservationDatasetOut }) {
       <div className={styles.seriesHead}>
         <div>
           <p className={styles.eyebrow}>
-            {MARKET_TYPE[dataset.market_type]} · {GEOGRAPHY[dataset.geography]} · {FREQ[dataset.freq]}
+            {MARKET_TYPE[dataset.market_type]} · {geographyLabel(dataset.geography)} · {FREQ[dataset.freq]}
           </p>
           <h3 id={titleId} className={styles.cardTitle}>
             {dataset.label}

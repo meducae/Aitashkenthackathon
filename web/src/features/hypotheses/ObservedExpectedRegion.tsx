@@ -9,18 +9,17 @@ import { Notice, Select } from '../../design-system/components'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { buildMovementComparison, buildObservedSeries, type ObservedPoint } from './charts'
-import type { ExplanationOut } from '../../api/generated/contracts'
 import type { MarketEvent, ObservedExpected } from './contract.draft'
-import { eventMarkers, factorLabel, movementOf } from './model'
+import { eventMarkers, factorsOf, movementOf } from './model'
 import { ObservationLineage } from './ObservationLineage'
 import { Region } from './parts'
 import styles from './HypothesesPage.module.css'
 
 const NO_FACTOR = '__none'
 
-export function ObservedExpectedRegion({ event, oe, explanation }: { event: MarketEvent; oe: ObservedExpected; explanation: ExplanationOut | undefined }) {
+export function ObservedExpectedRegion({ event, oe }: { event: MarketEvent; oe: ObservedExpected }) {
   const [selected, setSelected] = useState<string | null>(null)
-  const factors = useMemo(() => [...new Set(oe.factor_timeline.map((f) => f.factor))], [oe.factor_timeline])
+  const factors = useMemo(() => factorsOf(oe), [oe])
   const [factor, setFactor] = useState<string>(NO_FACTOR)
   const observed: ObservedPoint[] = useMemo(() => oe.observed.map((p) => ({ date: p.date, value: p.value, observation_id: p.observation_id })), [oe.observed])
   const markers = useMemo(() => eventMarkers(oe), [oe])
@@ -28,10 +27,10 @@ export function ObservedExpectedRegion({ event, oe, explanation }: { event: Mark
     if (factor === NO_FACTOR) return null
     const points = oe.factor_timeline.filter((f) => f.factor === factor)
     if (!points.length) return null
-    return { label: factorLabel(factor), unit: points[0].unit, points: points.map((p) => ({ date: p.date, value: p.value })) }
+    return { label: points[0].label_uz, unit: points[0].unit, points: points.map((p) => ({ date: p.date, value: p.value })) }
   }, [factor, oe.factor_timeline])
   const factorClass = factor === NO_FACTOR ? null : (oe.factor_timeline.find((f) => f.factor === factor)?.data_class ?? null)
-  const movement = movementOf(oe, explanation)
+  const movement = movementOf(oe)
   const datasetId = event.source_dataset_ids[0] ?? null
   const window = { start: event.observation_start, end: event.observation_end }
   const e = oe.expected
@@ -46,7 +45,7 @@ export function ObservedExpectedRegion({ event, oe, explanation }: { event: Mark
       {factors.length > 0 && (
         <Select
           label="Iqtisodiy omil (alohida o‘qda)"
-          options={[{ id: NO_FACTOR, label: 'Ko‘rsatilmaydi' }, ...factors.map((f) => ({ id: f, label: factorLabel(f) }))]}
+          options={[{ id: NO_FACTOR, label: 'Ko‘rsatilmaydi' }, ...factors]}
           selectedKey={factor}
           onSelectionChange={(k) => setFactor(String(k))}
         />

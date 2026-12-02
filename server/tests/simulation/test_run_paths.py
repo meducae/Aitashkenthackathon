@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import uuid
 
+import numpy as np
 import pytest
 from sqlalchemy import select
 from test_runs_api import create, drain, runs_of, start
 
 from xray.core.errors import NotFound, UnprocessableData
 from xray.db.schema import sim
+from xray.modules.simulation.artifacts import open_artifact
 from xray.modules.simulation.results import ResultsQuery, run_paths, run_results, spec_sha256
 from xray.modules.simulation.runs import get_run_row
 
@@ -59,6 +61,31 @@ def test_run_paths_carry_the_stored_spec_pairing_and_artefact_paths(client, user
     )  # the route table rounds to 6 decimals; run_paths keeps full precision
     assert [p.price_wavg for p in week_a] == pytest.approx(route, abs=1e-6)
     assert back.freq == "week" and {p.product_key for p in back.paths} == {"a", "b"}
+
+    # the change band: per replicate against its own base (the spec's day 0), recomputed from the artefact
+    assert (
+        paths.base_period == paths.spec.start_date and back.base_period == paths.spec.start_date
+    )  # a Monday
+    first = paths.paths[0]
+    assert first.period == paths.spec.start_date
+    assert (first.change_pct, first.change_pct_lo, first.change_pct_hi) == (0.0, 0.0, 0.0)
+    with engine.connect() as conn:
+        art = conn.execute(select(sim.runs.c.artifact_key).where(sim.runs.c.id == scen["id"])).scalar_one()
+    con = open_artifact(art)
+    try:
+        rows = con.execute(
+            "SELECT replicate, day, price_wavg FROM sim.product_day WHERE product_key = 'a' AND day IN (0, 90)"
+        ).fetchall()
+    finally:
+        con.close()
+    price = {(rep, day): value for rep, day, value in rows}
+    changes = [100 * (price[(r, 90)] / price[(r, 0)] - 1) for r in (0, 1)]
+    day90 = paths.paths[90]
+    assert day90.change_replicates == 2
+    assert day90.change_pct == pytest.approx(sum(changes) / 2)
+    assert (day90.change_pct_lo, day90.change_pct_hi) == pytest.approx(
+        (float(np.percentile(changes, 2.5)), float(np.percentile(changes, 97.5)))
+    )
 
 
 def run_paths_week(engine, run_id: str):  # type: ignore[no-untyped-def]

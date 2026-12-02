@@ -4,13 +4,12 @@ import { isMarketId } from './marketId'
 import { assessmentCounts, decompositionOf, eventMarkers, eventSourceOf, filterRows, movementOf, scopeEventOf, supportedTogether } from './model'
 
 describe('observed against expected', () => {
-  it('compares the explanation’s observed change with its expected interval over the same window', () => {
-    expect(movementOf(oe(true), explanation(true))).toEqual({ observed_pct: 12, expected_pct: 2, low_pct: -1, high_pct: 5, level: 0.95, residual_pct: 9.8 })
+  it('compares the API’s observed change with its expected interval over the same window', () => {
+    expect(movementOf(oe(true))).toEqual({ observed_pct: 12, expected_pct: 2, low_pct: -1, high_pct: 5, level: 0.95, residual_pct: 9.8 })
   })
 
-  it('has nothing to compare without a fitted model, or before the explanation is known', () => {
-    expect(movementOf(oe(false), explanation(true))).toBeNull()
-    expect(movementOf(oe(true), undefined)).toBeNull()
+  it('has nothing to compare without a fitted model', () => {
+    expect(movementOf(oe(false))).toBeNull()
   })
 
   it('reads the API’s event markers', () => {
@@ -69,8 +68,15 @@ describe('case scope as an event', () => {
       observation_start: '2026-11-16',
       observation_end: '2026-11-23',
       entity_ids: ['narxstat:1726290'],
+      market_id: null,
       mode: 'observed',
     })
+  })
+
+  it('passes a well-formed market id from the case, never a malformed one', () => {
+    const district = { ...scoped, data_classes: ['aggregated_observations'], entity_ids: ['narxstat:1726290'] }
+    expect(scopeEventOf({ ...district, market_id: 'district:toshkent_shahri:1726290' })?.market_id).toBe('district:toshkent_shahri:1726290')
+    expect(scopeEventOf({ ...district, market_id: 'toshkent-shahri.yashnobod' })?.market_id).toBeNull()
   })
 
   it('keeps a synthetic case in evaluation mode, and needs a series and a period', () => {
@@ -87,8 +93,7 @@ describe('case scope as an event', () => {
 })
 
 describe('case signals as events', () => {
-  it('maps the producing engine to the event origin', () => {
-    expect(eventSourceOf({ signal_id: 's', engine: 'surveillance' } as never)).toEqual({ origin: 'surveillance_signal', signal_id: 's' })
-    expect(eventSourceOf({ signal_id: 's', engine: 'screening' } as never)).toEqual({ origin: 'screening_signal', signal_id: 's' })
+  it('sends the signal; the server records the producing engine', () => {
+    expect(eventSourceOf({ signal_id: 's', engine: 'surveillance' } as never)).toEqual({ origin: 'signal', signal_id: 's' })
   })
 })

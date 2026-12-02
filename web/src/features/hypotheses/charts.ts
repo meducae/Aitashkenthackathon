@@ -332,3 +332,91 @@ export function buildWaterfall(d: Decomposition, theme: ChartTheme, base: object
     ],
   }
 }
+
+/** One simulated path from the server's counterfactual comparison: (day, cumulative % change from day 0). */
+export interface SimPath {
+  id: string
+  label: string
+  role: 'baseline' | 'scenario'
+  points: readonly (readonly [number, number])[]
+  /** Replicate band (a simulation range, not a prediction interval), aligned with points. */
+  low?: readonly number[] | null
+  high?: readonly number[] | null
+}
+
+/**
+ * Simulated paths as the comparison returned them; the baseline dashed, a replicate band where the run has one. Every
+ * coordinate is the server's; nothing here is interpolated or derived from observed data.
+ */
+export function buildSimulatedPaths(paths: readonly SimPath[], theme: ChartTheme, base: object): object {
+  const scenarios = paths.filter((p) => p.role === 'scenario')
+  const colourOf = (p: SimPath) => (p.role === 'baseline' ? theme.roles.muted : theme.categorical[scenarios.indexOf(p) % theme.categorical.length])
+  const series: object[] = []
+  for (const p of paths) {
+    const colour = colourOf(p)
+    if (p.low && p.high && p.low.length === p.points.length && p.high.length === p.points.length) {
+      const lo = p.low
+      const hi = p.high
+      series.push(
+        {
+          id: `${p.id}:band-base`,
+          type: 'line',
+          stack: `${p.id}:band`,
+          stackStrategy: 'all',
+          silent: true,
+          symbol: 'none',
+          lineStyle: { opacity: 0 },
+          data: p.points.map(([day], i) => [day, lo[i]]),
+          tooltip: { show: false },
+        },
+        {
+          id: `${p.id}:band`,
+          type: 'line',
+          stack: `${p.id}:band`,
+          stackStrategy: 'all',
+          silent: true,
+          symbol: 'none',
+          lineStyle: { opacity: 0 },
+          areaStyle: { color: colour, opacity: 0.14 },
+          // Stacked on the lower bound: the band's height at each day, drawn from the server's two bounds.
+          data: p.points.map(([day], i) => [day, hi[i] - lo[i]]),
+          tooltip: { show: false },
+        },
+      )
+    }
+    series.push({
+      id: p.id,
+      name: p.label,
+      type: 'line',
+      symbol: 'none',
+      lineStyle: { color: colour, width: 2, type: p.role === 'baseline' ? 'dashed' : 'solid' },
+      itemStyle: { color: colour },
+      data: p.points.map(([day, pct]) => [day, pct]),
+    })
+  }
+  return {
+    ...base,
+    grid: { left: 56, right: 24, top: 36, bottom: 40 },
+    legend: { top: 0, textStyle: { color: theme.textMuted, fontSize: 12 }, data: paths.map((p) => p.label) },
+    tooltip: { ...(base as { tooltip: object }).tooltip, trigger: 'axis', valueFormatter: (v: unknown) => (typeof v === 'number' ? `${formatNumber(v, 1)} %` : '–') },
+    xAxis: {
+      id: 'x:day',
+      type: 'value',
+      name: 'kun',
+      nameTextStyle: { color: theme.textMuted, fontSize: 12 },
+      axisLabel: { color: theme.textMuted },
+      axisLine: { lineStyle: { color: theme.axis } },
+      splitLine: { show: false },
+    },
+    yAxis: {
+      id: 'y:pct',
+      type: 'value',
+      scale: true,
+      name: '% (0-kundan)',
+      nameTextStyle: { color: theme.textMuted, fontSize: 12 },
+      axisLabel: { color: theme.textMuted, formatter: (v: number) => formatNumber(v, 1) },
+      splitLine: { lineStyle: { color: theme.grid } },
+    },
+    series,
+  }
+}
