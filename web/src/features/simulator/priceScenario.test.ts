@@ -12,8 +12,9 @@ import {
   type ObservationDataset,
 } from './priceScenario'
 
-// GET /api/v1/observations/datasets on a throwaway database (snapshot snp_20261202T114503_511ede), recorded on
-// 2026-12-02. The uzex.uz monitoring entry is left out: its stored 2024 rows are quarantined (README decision 13).
+// GET /api/v1/observations/datasets on a throwaway database, open-window snapshot snp_20261202T124116_4caf53 (README
+// decision 13: uzex.uz monitoring has no rows outside the open 4-week window there, so it is not listed), recorded on
+// 2026-12-02. Unedited.
 const RECORDED = recordedDatasets as unknown as ObservationDataset[]
 
 /** A per-seller daily dataset of the given class, shaped like a recorded entry. */
