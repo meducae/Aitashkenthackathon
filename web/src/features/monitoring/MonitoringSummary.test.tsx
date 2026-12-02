@@ -72,7 +72,7 @@ describe('MonitoringSummary', () => {
     expect(within(region).getByText('Kuzatilgan · ochiq manba')).toBeTruthy()
     expect(within(region).getByRole('link', { name: 'Monitoring markaziga o‘tish' }).getAttribute('href')).toBe('/monitoring')
     // Only the observed dataset is queried; the synthetic sample never is.
-    const ids = calls.filter((u) => !u.pathname.endsWith('/datasets')).map((u) => u.searchParams.get('dataset_id'))
+    const ids = calls.filter((u) => u.pathname.includes('/surveillance/') && !u.pathname.endsWith('/datasets')).map((u) => u.searchParams.get('dataset_id'))
     expect(new Set(ids)).toEqual(new Set(['uzex_sugar']))
     expect(region.textContent).not.toMatch(/namuna|Sintetik/i)
   })

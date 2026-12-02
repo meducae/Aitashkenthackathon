@@ -12,6 +12,7 @@ import { useEffect, useEffectEvent, useRef, type CSSProperties } from 'react'
 import { MOTION_MS, prefersReducedMotion } from '../design-system/motion'
 import { echarts, REPLACE_MERGE, type ChartOption, type ECharts } from './echarts'
 import { baseOption, readTheme, type ChartTheme } from './theme'
+import styles from './Chart.module.css'
 
 export interface ChartEvents {
   click?: (params: unknown, chart: ECharts) => void
@@ -77,13 +78,11 @@ export function Chart({ build, height = 320, ariaLabel, events, notMerge = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notMerge, ...deps])
 
+  // The accessible name is the caller's (the descriptor's Uzbek title and summary). ECharts draws into an inner,
+  // aria-hidden element, so neither its canvas nor any aria text it writes reaches assistive technology.
   return (
-    <div
-      ref={el}
-      role="img"
-      aria-label={ariaLabel}
-      className={className}
-      style={{ width: '100%', height, ...style }}
-    />
+    <div role="img" aria-label={ariaLabel} className={className} style={{ width: '100%', height, ...style }}>
+      <div ref={el} aria-hidden="true" className={styles.surface} />
+    </div>
   )
 }

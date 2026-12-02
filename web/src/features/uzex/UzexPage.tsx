@@ -45,6 +45,8 @@ import { ActiveFilterChips, MatrixFiltersForm } from './MatrixFilters'
 import { alignCells, episodeSpans, legendMap } from './matrixModel'
 import type { MatrixRow } from './types'
 import { UploadPanel } from './UploadPanel'
+import { AsOf, StaleNotice } from '../shared/AsOf'
+import { freshnessOf, useFreshness } from '../shared/sourcesApi'
 import styles from './UzexPage.module.css'
 
 const VIEWS: { id: CellView; label: string }[] = [
@@ -67,6 +69,9 @@ export default function UzexPage() {
   const requested = filters.dataset ? datasetsQ.data?.find((d) => d.dataset_id === filters.dataset) : undefined
   const blocked = Boolean(requested && !eligible.includes(requested))
   const dataset = blocked ? undefined : (requested ?? eligible[0])
+  // The source's freshness (GET /sources/freshness): figures from a stale source are flagged with their date.
+  const freshnessQ = useFreshness()
+  const freshness = freshnessOf(freshnessQ.data, dataset?.dataset_id)
 
   const query = useMemo(
     () => (dataset ? toMatrixQuery({ ...filters, dataset: dataset.dataset_id }) : null),
@@ -159,6 +164,7 @@ export default function UzexPage() {
               {dataset.label} · {formatDate(dataset.coverage_start)} – {formatDate(dataset.coverage_end)} ·{' '}
               {formatNumber(dataset.series_count)} narx qatori
             </span>
+            <AsOf date={dataset.coverage_end} freshness={freshness} />
             <SourceLink url={dataset.source_url} />
           </span>
         ) : undefined
@@ -172,6 +178,7 @@ export default function UzexPage() {
       }
     />
   )
+  const staleNotice = dataset ? <StaleNotice freshness={freshness} label={dataset.label} /> : null
 
   let matrixBody: React.ReactNode
   if (datasetsQ.isPending) {
@@ -339,6 +346,7 @@ export default function UzexPage() {
   return (
     <div className={styles.page}>
       {header}
+      {staleNotice}
       <Tabs
         label="UZEX kuzatuvi bo‘limlari"
         selectedKey={tab}
