@@ -10,6 +10,7 @@ override the directive text where the two conflict.
 | `03-claude-ai-market-analyst.md` | The standalone Claude-powered AI Market Analyst (`/ai-analyst`). |
 | `04-strategic-pivot-surveillance-dna-digital-twin.md` | Strategic pivot: essential-goods and UZEX daily surveillance, Market DNA and price explanation, local markets, market digital twin. Supersedes 01–03 on product logic, priorities, navigation, monitored scope and simulation. |
 | `05-ui-critique-and-market-simulation-dashboard.md` | UI critique: landing page in the UZEX-final language, no frame around the emblem, UZEX-final radii, motion from 02. The market simulation is shown in the dashboard. Re-check 01–04 for ignored items. |
+| `06-narx-nazorati-visual-brief.md` | «Narx nazorati» visual brief: a Tashkent district map with dated values, region → evidence down to the source row, the UZEX episode jump, store DNA as a decision history, simulator controls and result together, MapLibre/PMTiles/Rive/SHARP evaluations, a 90-second demo and acceptance tests. Written against `~/Desktop/hackathonuzdec2` (read-only parity reference). |
 
 ## User decisions that override the directives
 
@@ -40,6 +41,51 @@ override the directive text where the two conflict.
    observed data.
 8. **Nothing from 01–05 is silently dropped.** `docs/directives/GAPS.md` lists every requirement area with its status
    (done, in progress, not started, or not possible and why) and its owner session.
+
+9. **Current, provable numbers; a real product (directive 05 item 7).** The hackathon framing is gone ("AI-11", demo,
+   sample and hackathon wording leave the UI; the organizer registry keeps its own label in evaluation mode only).
+   - Every headline percentage is computed over a window that ends at the series' latest observation and shows
+     "holati: dd.mm.yyyy". A series is stale when its latest observation is older than 2 × its expected cadence + 7
+     days at the snapshot build date; stale series are shown as stale with their date and are never a headline.
+   - Every headline has a stable `number_id` and evidence (source URLs with retrieval times, raw-file sha256, the exact
+     rows with lines, the formula, the method version), a downloadable evidence pack, and `xray verify <number-id>`,
+     which recomputes the number from the stored raw files. A test runs verify for every landing headline.
+   - Sources refresh daily through a scheduled job (refresh → build and promote → surveillance); freshness and
+     failures show on /manbalar.
+10. **Evidence states stay the five of directive 04.** A factor whose interval lies wholly on the side of the move but
+    explains only a small part of it is `consistent_with_available_data` with `details.minor_contribution`;
+    `contradicted_by_available_data` means only the other side.
+11. **Fiscal receipts are built for real (user context of 2026-12-02).** Session `fiscal` builds the canonical receipt
+    model, receipt integrity, the MXIK mapping and daily branch and SKU series, with two input paths: an authorized
+    export import (versioned schema, ready for the day access is granted, tested only on a fixture) and real receipts
+    entered by analysts from the official receipt page opened in their own browser. That page's data API is signed with
+    a key embedded in its code; calling it from our server or web client would get around an access control, so the
+    product never reads receipt pages. Each entered receipt keeps its link and an optional saved copy with its sha256;
+    its class is observed_public, an analyst-submitted sample, not a census. Receipts are never fabricated and no
+    integration is claimed before it exists.
+
+12. **Directive 06 applies to this product; hackathonuzdec2 is a read-only parity reference.** Nothing it computes may be
+    lost here (upload cleaning counts, adjacent-day change, consecutive rises and rise start, the one-month scenario
+    formula, the xlsx export without formulas). Its data is never copied: anything needed is re-fetched from the
+    original public source under these rules.
+    - **Map:** supervisor clarification 6 ("no MapLibre for now") is superseded. MapLibre GL JS with local GeoJSON
+      district boundaries, each contour checked for name, source, date, licence and geographic fit (OSM admin
+      boundaries or geoBoundaries ADM2, licences verified, never assumed); an optional local PMTiles extract with local
+      glyphs and sprites and visible attribution; no CDN. Without WebGL, a dated district table with the same
+      selection and evidence path. No store points without verified coordinates.
+    - **Libraries:** MapLibre and pmtiles join the table once their licences are verified. Rive only if `motion` cannot
+      do the date strip → evidence sheet transition, with the runtime licence and the CLI and agent terms recorded.
+      SHARP is an optional experiment off the demo path: licence checked, output labelled «AI rekonstruksiyasi»,
+      nothing derived from it.
+    - **Persona:** "Raqobat qo‘mitasi tahlilchisi" is the user persona, not branding: no committee or state identity
+      in the UI.
+13. **uzex.uz monitoring: only the open 4-week window (until the user decides otherwise).** uzex.uz states that the
+    last 4 weeks are open to all and older data is a paid subscription. Fetches never reach back further than 28 days;
+    a document retrieved on day D admits only observations from D − 28 days onward; older rows already stored
+    (including `data/reference/uzex-shakar-2024.csv`, fetched on 2026-12-02 for a 2024 window) are kept but
+    quarantined from every snapshot and surface. History accumulates forward from the open window, archived daily
+    with sha256 and fetch date. Directive 06 frame 3 («Birjada shakar · 8–10-iyul 2024») waits for the user's decision
+    on a subscription or permission.
 
 ## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
 
