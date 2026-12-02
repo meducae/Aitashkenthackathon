@@ -13,7 +13,9 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import Connection, and_, select, text, update
@@ -42,6 +44,8 @@ from xray.modules.regulatory.documents import (
 )
 from xray.modules.regulatory.reference import Reference, StoredPage, StoredRates, parse_rate_workbook
 from xray.modules.sources import products as catalog
+from xray.modules.sources.labels import transliterate, typeset_apostrophes
+from xray.settings import get_settings
 
 REQUIREMENT_CODE = "sharp_price_swing_30d"
 REQUIREMENT_CLAUSE = "716-son qaror bilan tasdiqlangan Nizomning 3-bandi"
@@ -556,21 +560,59 @@ def _version_status(conn: Connection) -> dict[UUID, str]:
     return {r.id: ("current" if r.id in current else "superseded") for r in rows}
 
 
-def list_documents(conn: Connection) -> list[DocumentOut]:
+def document_title(
+    official: str, latin_page_title: str | None
+) -> tuple[str, Literal["source", "transliteration"]]:
+    """The Uzbek Latin title of an act: lex.uz's own Latin page when one is stored, else the official title
+    transliterated."""
+    if latin_page_title and latin_page_title.strip():
+        return typeset_apostrophes(latin_page_title).strip(), "source"
+    return transliterate(typeset_apostrophes(official)).strip(), "transliteration"
+
+
+@lru_cache(maxsize=64)
+def _page_title(objects_dir: str, storage_key: str) -> str | None:
+    """The act's title on one stored page; content-addressed, so a key always gives the same title."""
+    try:
+        with LocalObjectStore(Path(objects_dir)).open(storage_key) as fh:
+            lines = lexuz.html_to_lines(fh.read().decode("utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return None
+    return lexuz.page_info(lines).title or None
+
+
+def list_documents(conn: Connection, store_dir: Path | None = None) -> list[DocumentOut]:
     status = _version_status(conn)
+    objects_dir = str(store_dir or get_settings().objects_dir)
     out = []
     for d in conn.execute(select(reg.documents).order_by(reg.documents.c.slug)).mappings():
-        versions = conn.execute(
-            select(reg.document_versions)
-            .where(reg.document_versions.c.document_id == d["id"])
-            .order_by(
-                reg.document_versions.c.edition_date.desc(), reg.document_versions.c.retrieved_at.desc()
-            )
-        ).mappings()
+        versions = list(
+            conn.execute(
+                select(reg.document_versions)
+                .where(reg.document_versions.c.document_id == d["id"])
+                .order_by(
+                    reg.document_versions.c.edition_date.desc(), reg.document_versions.c.retrieved_at.desc()
+                )
+            ).mappings()
+        )
+        latin = next(
+            (
+                v
+                for v in versions
+                if status.get(v["id"]) == "current"
+                and json.loads(v["notes"] or "{}").get("language") == "uz-Latn"
+            ),
+            None,
+        )
+        title, basis = document_title(
+            d["title"], _page_title(objects_dir, latin["storage_key"]) if latin else None
+        )
         out.append(
             DocumentOut(
                 slug=d["slug"],
-                title=d["title"],
+                title=title,
+                source_title=d["title"],
+                title_basis=basis,
                 doc_type=d["doc_type"],
                 number=d["number"],
                 adopted_on=d["adopted_on"],

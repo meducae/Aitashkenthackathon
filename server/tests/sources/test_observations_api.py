@@ -74,6 +74,15 @@ def test_datasets_for_a_product(client: Any, users: Any, snapshot: str) -> None:
     assert ds["narxstat_weekly"]["entity_level"] == "product"
     assert ds["narxstat_weekly"]["data_class"] == "aggregated_observations"
     assert ds["siat_3780"]["geography"] == "city" and ds["siat_3780"]["freq"] == "month"
+    # the real narx.stat.uz shape: sugar at region (viloyat) and district (tuman) level, never "national"
+    nx = ds["narxstat_weekly"]
+    assert nx["geography"] == "region"
+    assert {t["price_type"]: (t["geography"], t["primary"]) for t in nx["price_types"]} == {
+        "average_market": ("region", True), "district_average": ("district", False),
+    }  # fmt: skip
+    assert [t["geography"] for t in ds["siat_3780"]["price_types"]] == ["city"]
+    assert {t["geography"] for t in uzex["price_types"]} == {"national"}  # the exchange: one national market
+    assert {t["geography"] for t in every["uzex_weekly_quotes"]["price_types"]} == {"national"}
     only = client.get(
         f"{BASE}/datasets", params={"product_id": "sugar", "data_class": "observed_public"}
     ).json()
