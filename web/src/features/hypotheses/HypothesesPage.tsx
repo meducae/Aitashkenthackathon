@@ -156,10 +156,6 @@ function WorkspacePending({ caseId, error, onRetry }: { caseId: string; error: u
   return (
     <Region id="hodisa" no={1} title="Gipotezalar ish maydoni">
       <ServicePending what="Gipotezalar" error={error} onRetry={onRetry} />
-      <p className={styles.text}>
-        Bu ish maydoni tekshiruvning bozor hodisasini, kuzatilgan va kutilgan narxni, gipotezalar va ularning dalillarini ko‘rib chiqish
-        uchun. Tekshiruvning o‘zi bu xizmatsiz ham ishlaydi.
-      </p>
       <Link href={`/tekshiruvlar/${encodeURIComponent(caseId)}`}>Tekshiruv sahifasiga qaytish</Link>
     </Region>
   )
@@ -196,10 +192,7 @@ function NoEvent({ caseRef, canWrite }: { caseRef: CaseRef; canWrite: boolean })
       )}
       {caseRef.signals.length === 0 ? (
         !scope && (
-          <p className={styles.muted}>
-            Tekshiruvga signal bog‘lanmagan va uning doirasida mahsulot yoki davr yo‘q. Hodisa signal, epizod yoki tahlilchi tanlagan oraliqdan
-            tuziladi.
-          </p>
+          <p className={styles.muted}>Signal yoki doira yo‘q: hodisa signal, epizod yoki tanlangan oraliqdan tuziladi.</p>
         )
       ) : (
         <ul className={styles.plain}>

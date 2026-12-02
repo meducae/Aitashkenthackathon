@@ -77,8 +77,7 @@ function Lab({ row, mechanism, canRun }: { row: HypothesisMatrixRow; mechanism: 
     return (
       <div className={styles.form}>
         <p className={styles.text}>
-          {row.hypothesis_id} · {row.title_uz}: mexanizm <code className={styles.code}>{mechanism}</code>. Hodisa va baholash
-          parametrlaridan stsenariy tayyorlanadi; ishga tushirishdan oldin farazlarni ko‘rib, o‘zgartirasiz.
+          {row.hypothesis_id} · {row.title_uz}: mexanizm <code className={styles.code}>{mechanism}</code>. Farazlar ishga tushirishdan oldin ko‘rsatiladi.
         </p>
         {spec.error && (
           <ProblemNotice title="Stsenariy tayyorlanmadi" error={spec.error} />

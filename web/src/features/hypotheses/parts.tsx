@@ -138,7 +138,7 @@ export function RetrospectiveLabel({ reasons, compact = false }: { reasons?: rea
   }
   return (
     <Notice tone="info" title="Retrospektiv tahlil: real vaqt natijasi emas">
-      {text.map((r) => `retrospektiv: ${r}`).join('; ')}. Holat sanasidagi ma’lumot o‘sha kuni hali e’lon qilinmagan bo‘lishi mumkin.
+      {text.map((r) => `retrospektiv: ${r}`).join('; ')}: holat sanasida bu ma’lumot hali e’lon qilinmagan bo‘lishi mumkin.
     </Notice>
   )
 }

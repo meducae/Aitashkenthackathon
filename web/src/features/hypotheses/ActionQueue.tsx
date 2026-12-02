@@ -204,10 +204,7 @@ function RecalculateButton({ caseId, run }: { caseId: string; run: HypothesisRun
         )}
       >
         <div className={styles.form}>
-          <p className={styles.text}>
-            Yangi ishga tushirish yaratiladi; {formatDate(run.created_at)} dagi natija va uning dalillari o‘zgarmaydi. Qaysi gipotezalar qayta
-            hisoblanishini dvigatel qo‘shilgan yozuvlarga qarab aniqlaydi.
-          </p>
+          <p className={styles.text}>Yangi ishga tushirish yaratiladi; {formatDate(run.created_at)} dagi natija o‘zgarmaydi.</p>
           <TextArea label="Sabab" value={reason} onChange={setReason} rows={3} isRequired />
           {recalc.error && (
             <ProblemNotice title="Qayta hisoblanmadi" error={recalc.error} />
@@ -427,10 +424,7 @@ function AttachRecordButton({
         )}
       >
         <div className={styles.form}>
-          <p className={styles.note}>
-            Yozuv avvalgi natijani o‘zgartirmaydi: u nomlangan gipotezalarning keyingi hisobiga kiradi. Hujjat tekshiruv ilovasi sifatida saqlanadi;
-            uning sha256 qiymatini server hisoblaydi.
-          </p>
+          <p className={styles.note}>Yozuv avvalgi natijani o‘zgartirmaydi; u keyingi hisobga kiradi.</p>
           <Select
             label="So‘rovga javob (ixtiyoriy)"
             options={[{ id: '', label: '— so‘rovsiz —' }, ...requests.map((r) => ({ id: r.request_id, label: `${r.priority_rank}. ${r.requested_evidence_uz}` }))]}

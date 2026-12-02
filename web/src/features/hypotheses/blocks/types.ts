@@ -178,3 +178,63 @@ export interface FlowStep {
   /** The element id of the block that shows this step, when it is on the page. */
   target?: string | null
 }
+
+/**
+ * Market replay (decision 46) as xray-surveillance's GET /surveillance/replay returns it (ReplayOut); the generated
+ * type fits structurally. Values are sparse (only stored observations), prices are decimal strings, episodes and
+ * signals are as known on each day.
+ */
+export interface ReplayLike {
+  context: { dataset_id: string }
+  data_class: string
+  demo?: boolean
+  product_key: string
+  price_type: string
+  series: readonly ReplaySeriesLike[]
+  series_total: number
+  frames: readonly ReplayFrameLike[]
+  limitations: readonly string[]
+}
+
+export interface ReplaySeriesLike {
+  series_key: string
+  entity_id: string
+  entity_label: string
+  spec_label: string
+  region_id?: string | null
+  price_unit_label: string
+}
+
+export interface ReplayValueLike {
+  series_key: string
+  /** A decimal string, shown as given and parsed only to draw. */
+  price: string
+  observation_ids: readonly string[]
+}
+
+export interface ReplayEpisodeLike {
+  episode_key: string
+  series_key: string
+  start_date: string
+  before_price: string
+  last_price: string
+  increases: number
+  cumulative_pct: number
+  status: 'ongoing' | 'closed'
+}
+
+export interface ReplaySignalLike {
+  signal_key: string
+  kind: string
+  title: string
+  series_key: string
+  priority_tier: 'high' | 'medium' | 'low' | 'info'
+}
+
+export interface ReplayFrameLike {
+  date: string
+  trading_day: boolean
+  values: readonly ReplayValueLike[]
+  episodes: readonly ReplayEpisodeLike[]
+  signals: readonly ReplaySignalLike[]
+}
