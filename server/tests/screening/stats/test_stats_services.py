@@ -155,7 +155,7 @@ def test_weekly_forecast_has_intervals_and_a_backtest(ctx, wire_clean) -> None: 
     assert result.eligibility.eligible
     rows = result.table("forecast").rows
     assert len(rows) == 4 and [r[1] for r in rows] == [1, 2, 3, 4]
-    for _, _, point, lower, upper, model, n in rows:
+    for _, _, point, lower, upper, _model, n in rows:
         assert lower < point < upper and n >= 20
     widths = [r[4] - r[3] for r in rows]
     assert widths == sorted(widths)  # uncertainty grows with the horizon
