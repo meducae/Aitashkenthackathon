@@ -2,15 +2,21 @@
  * Surveillance API calls for /uzex (contracts/surveillance.py). Every figure on these screens comes from these
  * responses; the client formats, it never computes prices, changes or episodes.
  */
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQueries, useQuery } from '@tanstack/react-query'
 import { rawFetch } from '../../api/client'
 import { toQueryString } from './filters'
 import type {
   EnterpriseSeries,
+  Episode,
+  EpisodeQuery,
   MatrixRequest,
   MatrixResponse,
   MonitoringRule,
+  Page,
+  SignalQuery,
   SurveillanceDataset,
+  SurveillanceRunOut,
+  SurveillanceSignal,
   UploadVerification,
 } from './types'
 
@@ -21,6 +27,9 @@ export const surveillanceKeys = {
   rules: ['surveillance', 'rules'] as const,
   matrix: (q: MatrixRequest) => ['surveillance', 'matrix', q] as const,
   series: (entityId: string, q: SeriesQuery) => ['surveillance', 'series', entityId, q] as const,
+  episodes: (q: EpisodeQuery) => ['surveillance', 'episodes', q] as const,
+  signals: (q: SignalQuery) => ['surveillance', 'signals', q] as const,
+  runs: (datasetId: string) => ['surveillance', 'runs', datasetId] as const,
 }
 
 export function useDatasets() {
@@ -89,4 +98,35 @@ async function getJsonSignal<T>(path: string, query: object | undefined, signal:
   const qs = query ? toQueryString(query) : ''
   const response = await rawFetch(qs ? `${path}?${qs}` : path, { signal })
   return (await response.json()) as T
+}
+
+export function useEpisodes(query: EpisodeQuery | null) {
+  return useQuery({
+    queryKey: query ? surveillanceKeys.episodes(query) : ['surveillance', 'episodes', 'none'],
+    queryFn: ({ signal }) => getJsonSignal<Page<Episode>>(`${BASE}/price-episodes`, query!, signal),
+    enabled: query !== null,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Signals need `signals.read`; pass null to skip the call without that permission. */
+export function useSignals(query: SignalQuery | null) {
+  return useQuery({
+    queryKey: query ? surveillanceKeys.signals(query) : ['surveillance', 'signals', 'none'],
+    queryFn: ({ signal }) => getJsonSignal<Page<SurveillanceSignal>>(`${BASE}/signals`, query!, signal),
+    enabled: query !== null,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Surveillance runs per dataset, newest first: when each dataset's episodes and signals were last computed. */
+export function useRunsByDataset(datasetIds: readonly string[]) {
+  return useQueries({
+    queries: datasetIds.map((id) => ({
+      queryKey: surveillanceKeys.runs(id),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        getJsonSignal<SurveillanceRunOut[]>(`${BASE}/runs`, { dataset_id: id }, signal),
+      staleTime: 60_000,
+    })),
+  })
 }

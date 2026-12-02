@@ -5,6 +5,7 @@ export type {
   DataContext,
   EnterpriseSeries,
   Episode,
+  EpisodeQuery,
   EpisodeSummary,
   LegendItem,
   MatrixCell,
@@ -13,6 +14,7 @@ export type {
   MatrixRow,
   MonitoringRule,
   RejectedRow,
+  SignalQuery,
   SurveillanceDataset,
   SurveillanceRunOut,
   SurveillanceSignal,
@@ -23,9 +25,11 @@ export type CellStatus = MatrixCell['status']
 export type CellFlag = NonNullable<MatrixCell['flags']>[number]
 export type EpisodeMode = NonNullable<MatrixRequest['mode']>
 
+/** core/schemas.py Page: `total` is null when the server does not count. */
 export interface Page<T> {
   items: T[]
-  total: number
+  total?: number | null
   limit: number
-  offset: number
+  offset?: number
+  next_cursor?: string | null
 }
