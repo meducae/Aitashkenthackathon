@@ -113,7 +113,9 @@ describe('intentOfKind', () => {
   it('maps result domains to intents and leaves unknown kinds open', () => {
     expect(intentOfKind('surveillance.signals')).toBe('investigation')
     expect(intentOfKind('surveillance.episodes')).toBe('price')
-    expect(intentOfKind('explanation.local_markets')).toBe('regional')
+    // the kinds the district services return (explanation/local_markets.py KIND_*)
+    for (const kind of ['local_markets.districts', 'local_markets.district_comparison', 'local_markets.district_observations'])
+      expect(intentOfKind(kind)).toBe('regional')
     expect(intentOfKind('simulation.consumer_impact')).toBe('simulation')
     expect(intentOfKind('analyst.dataset_catalog')).toBeNull()
     expect(intentOfKind(undefined)).toBeNull()

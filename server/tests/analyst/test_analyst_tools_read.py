@@ -1,0 +1,229 @@
+"""Read-only analyst tools over existing services (directive 09 §14), on the run's pinned snapshot:
+
+* local markets: the district services of explanation.local_markets, offered only when the snapshot has district
+  observations and the caller has market.read;
+* the conditional price scenario of simulation.price_scenario, offered only with per-seller observed prices; it runs
+  in a read-only transaction, so it can store nothing.
+Each tool returns the service's own result, so the analyst shows exactly what the service's screen shows."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import duckdb
+import pytest
+from pydantic import ValidationError
+
+from xray.contracts.dna import DistrictObservationsQuery, MarketsQuery
+from xray.contracts.results import AnalyticResult
+from xray.contracts.tools import ToolContext, ToolSpec
+from xray.core.errors import NotFound
+from xray.core.schemas import Provenance
+from xray.modules.analyst.tools import ToolEnv, all_tools, build_registry
+from xray.modules.explanation.local_markets import (
+    KIND_COMPETITORS,
+    KIND_LIST,
+    KIND_OBSERVATIONS,
+    district_observations,
+    geographic_markets,
+    market_id,
+)
+from xray.modules.market_dna.testing import NARX, build_dna_world, build_reference_snapshot
+from xray.modules.market_dna.testing import TRUTH as WORLD
+from xray.modules.simulation.price_scenario import KIND as SCENARIO_KIND
+from xray.modules.simulation.price_scenario import PriceScenarioRequest, price_scenario
+from xray.warehouse.testing import build_fixture_snapshot
+
+REFERENCE_DIR = Path(__file__).resolve().parents[3] / "data" / "reference"
+LOCAL = ("list_geographic_markets", "compare_district_prices", "get_district_price_observations")
+MIROBOD = market_id("toshkent_shahri", "Mirobod")
+
+
+@pytest.fixture(scope="module")
+def snapshots(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    base = tmp_path_factory.mktemp("analyst_local_markets")
+    paths = {
+        "world": base / "world.duckdb",
+        "reference": base / "reference.duckdb",
+        "plain": base / "plain.duckdb",
+        "no_base": base / "no_base.duckdb",
+    }
+    build_dna_world(paths["world"])
+    build_reference_snapshot(paths["reference"], REFERENCE_DIR)
+    build_fixture_snapshot(paths["plain"])  # no district observations; per-seller exchange bounds
+    build_fixture_snapshot(paths["no_base"])
+    con = duckdb.connect(str(paths["no_base"]))
+    con.execute(
+        "DELETE FROM obs.price_observations WHERE price_type IN ('range_min', 'range_max', 'retail_shelf')"
+    )
+    con.close()
+    return paths
+
+
+@pytest.fixture()
+def tool_context(engine, snapshots: dict[str, Path]) -> Iterator[Any]:  # type: ignore[no-untyped-def]
+    envs: list[ToolEnv] = []
+
+    def make(name: str, permissions: tuple[str, ...] = ("market.read",)) -> ToolContext:
+        env = ToolEnv(f"snp_analyst_lm_{name}", str(snapshots[name]), engine)
+        envs.append(env)
+        return ToolContext(
+            user_id=str(uuid4()),
+            permissions=frozenset(permissions),
+            snapshot_id=env.snapshot_id,
+            session_state={},
+            extras={"env": env},
+        )
+
+    yield make
+    for env in envs:
+        env.close()
+
+
+def spec(name: str) -> ToolSpec[Any]:
+    return next(s for s, _ in all_tools() if s.name == name)
+
+
+def run(ctx: ToolContext, name: str, **args: Any) -> AnalyticResult:
+    tool = spec(name)
+    return tool.run(ctx, tool.input_model.model_validate(args))
+
+
+def rows(result: AnalyticResult, table: str) -> list[dict[str, Any]]:
+    found = next(t for t in result.tables if t.name == table)
+    names = [c.name for c in found.columns]
+    return [dict(zip(names, r, strict=True)) for r in found.rows]
+
+
+def test_offered_only_with_district_observations_and_market_read(tool_context: Any) -> None:
+    offered = {s.name for s in build_registry(tool_context("world"))}
+    assert set(LOCAL) <= offered
+    assert not set(LOCAL) & {s.name for s in build_registry(tool_context("plain"))}
+    assert not set(LOCAL) & {s.name for s in build_registry(tool_context("world", ("analyst.use",)))}
+    for name in LOCAL:
+        assert spec(name).permission == "market.read"
+
+
+def test_the_markets_tool_returns_the_service_result(tool_context: Any) -> None:
+    ctx = tool_context("world")
+    result = run(ctx, "list_geographic_markets", dataset_id=WORLD.dataset_id)
+    expected = geographic_markets(ctx.extras["env"].analytics(ctx), MarketsQuery(dataset_id=WORLD.dataset_id))
+    assert result.kind == KIND_LIST
+    assert result.context.provenance == Provenance.synthetic_evaluation
+    assert rows(result, "markets") == rows(expected, "markets")
+    assert {r["district"] for r in rows(result, "markets")} == {"Mirobod", "Chilonzor", "Yashnobod"}
+    assert result.quality.limitations == expected.quality.limitations
+
+
+def test_district_comparison_takes_a_market_id_from_the_listing(tool_context: Any) -> None:
+    ctx = tool_context("reference")
+    listed = {r["market_id"] for r in rows(run(ctx, "list_geographic_markets"), "markets")}
+    assert MIROBOD in listed
+    rice = (
+        ctx.extras["env"]
+        .duck()
+        .execute(
+            "SELECT product_key FROM obs.price_observations WHERE dataset_id = ? AND product_id = 'rice' LIMIT 1",
+            [NARX],
+        )
+        .fetchone()
+    )
+    assert rice is not None
+    result = run(ctx, "compare_district_prices", market_id=MIROBOD, product_key=rice[0])
+    assert result.kind == KIND_COMPETITORS
+    assert (
+        result.context.provenance == Provenance.aggregated_observations
+    )  # district averages, never a seller
+    assert all(p["districts_observed"] == 3 for p in rows(result, "periods"))
+    with pytest.raises(NotFound):  # reported to the model as a failed call with the service's own message
+        run(ctx, "compare_district_prices", market_id="toshkent_shahri.yoq-tuman", product_key=rice[0])
+
+
+def test_district_observations_match_the_service_on_real_reference_data(tool_context: Any) -> None:
+    ctx = tool_context("reference")
+    sugar = (
+        ctx.extras["env"]
+        .duck()
+        .execute(
+            "SELECT DISTINCT product_key FROM obs.price_observations WHERE product_id = 'sugar' AND dataset_id = ?",
+            [NARX],
+        )
+        .fetchone()
+    )
+    assert sugar is not None
+    result = run(ctx, "get_district_price_observations", product_key=sugar[0])
+    expected = district_observations(
+        ctx.extras["env"].analytics(ctx), DistrictObservationsQuery(product_key=sugar[0])
+    )
+    assert result.kind == KIND_OBSERVATIONS
+    assert rows(result, "observations") == rows(expected, "observations") != []
+
+
+@pytest.mark.parametrize(
+    ("name", "args"),
+    [
+        ("compare_district_prices", {"market_id": "x" * 161}),
+        ("compare_district_prices", {"market_id": MIROBOD, "district": "Mirobod"}),  # unknown field
+        ("get_district_price_observations", {}),  # product_key is required
+        ("list_geographic_markets", {"region_id": "r" * 81}),
+    ],
+)
+def test_inputs_are_strict_and_bounded(name: str, args: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        spec(name).input_model.model_validate(args)
+
+
+# ------------------------------------------------------------------------------------------------ price scenario
+
+
+def test_the_scenario_is_offered_only_with_per_seller_prices(tool_context: Any) -> None:
+    assert "simulate_price_scenario" in {s.name for s in build_registry(tool_context("plain"))}
+    assert "simulate_price_scenario" not in {s.name for s in build_registry(tool_context("no_base"))}
+    assert (
+        spec("simulate_price_scenario").input_model is PriceScenarioRequest
+    )  # the service's own strict contract
+
+
+def test_the_scenario_tool_returns_the_service_result(tool_context: Any) -> None:
+    ctx = tool_context("plain")
+    env = ctx.extras["env"]
+    found = (
+        env.duck()
+        .execute(
+            "SELECT dataset_id, product_key FROM obs.price_observations WHERE price_type = 'range_min'"
+            " AND entity_id IS NOT NULL GROUP BY 1, 2 ORDER BY count(DISTINCT entity_id) DESC LIMIT 1"
+        )
+        .fetchone()
+    )
+    assert found is not None
+    args = {
+        "dataset_id": found[0],
+        "product_key": found[1],
+        "price_type": "range_min",
+        "fx_pct": 10.0,
+        "local_cost_pct": 2.0,
+        "import_share_pct": 40.0,
+    }
+    result = run(ctx, "simulate_price_scenario", **args)
+    with env.pg() as conn:
+        expected = price_scenario(env.analytics(ctx), conn, PriceScenarioRequest.model_validate(args))
+    assert result.kind == SCENARIO_KIND
+    assert result.context.provenance == Provenance.synthetic_evaluation  # the base dataset's class is carried
+    assert [t.name for t in result.tables] == [t.name for t in expected.tables]
+    for table in result.tables:
+        assert rows(result, table.name) == rows(expected, table.name)
+    assert result.facts == expected.facts
+
+
+def test_the_scenario_keeps_its_contract_rules() -> None:
+    model = spec("simulate_price_scenario").input_model
+    base = {"dataset_id": "d", "product_key": "p", "price_type": "range_min"}
+    with pytest.raises(ValidationError):
+        model.model_validate({**base, "internal_pct": 5.0})  # a seller's own change needs the chosen seller
+    with pytest.raises(ValidationError):
+        model.model_validate({**base, "fx_pct": 900.0})
+    with pytest.raises(ValidationError):
+        model.model_validate({**base, "price_type": "exchange_quote"})

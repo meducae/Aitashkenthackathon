@@ -240,6 +240,28 @@ class ConsumerImpactInput(StrictModel):
     group_by: Literal["product", "region", "month", "product_region", "total"] = "product"
 
 
+class MarketsInput(StrictModel):
+    dataset_id: str | None = Field(default=None, max_length=80)  # None: the only dataset with districts
+    product_key: str | None = Field(default=None, max_length=120)
+    region_id: str | None = Field(default=None, max_length=80)
+
+
+class DistrictCompareInput(StrictModel):
+    market_id: str = Field(max_length=160)  # from list_geographic_markets
+    dataset_id: str | None = Field(default=None, max_length=80)
+    product_key: str | None = Field(default=None, max_length=120)
+    price_type: str | None = Field(default=None, max_length=40)
+
+
+class DistrictObservationsInput(StrictModel):
+    product_key: str = Field(max_length=120)
+    dataset_id: str | None = Field(default=None, max_length=80)
+    price_type: str | None = Field(default=None, max_length=40)
+    region_id: str | None = Field(default=None, max_length=80)
+    date_from: date | None = None
+    date_to: date | None = None
+
+
 # ---------------------------------------------------------------------------------------------- catalogue
 
 
@@ -910,6 +932,53 @@ def _screening(name: str) -> Callable[[ToolContext, Any], AnalyticResult]:
     return run
 
 
+# ------------------------------------------------------------------------------------------- local markets
+# The district services of explanation.local_markets, read-only over the run's snapshot: what each returns is the
+# service's own result (kinds local_markets.*), so the analyst shows exactly what /explanation shows.
+
+
+def _has_districts(ctx: ToolContext) -> bool:
+    try:
+        con = env_of(ctx).duck()
+        found = con.execute(
+            "SELECT count(*) FROM obs.price_observations WHERE district IS NOT NULL AND eligible"
+        ).fetchone()
+        return bool(found and found[0])
+    except Exception:  # noqa: BLE001 - no snapshot, no table: the tool is not offered
+        return False
+
+
+def _markets(ctx: ToolContext, req: MarketsInput) -> AnalyticResult:
+    from xray.contracts.dna import MarketsQuery
+    from xray.modules.explanation.local_markets import geographic_markets
+
+    return geographic_markets(env_of(ctx).analytics(ctx), MarketsQuery.model_validate(req.model_dump()))
+
+
+def _district_compare(ctx: ToolContext, req: DistrictCompareInput) -> AnalyticResult:
+    from xray.contracts.dna import CompetitorsQuery
+    from xray.modules.explanation.local_markets import district_competitors
+
+    query = CompetitorsQuery.model_validate(req.model_dump(exclude={"market_id"}))
+    return district_competitors(env_of(ctx).analytics(ctx), req.market_id, query)
+
+
+def _district_observations(ctx: ToolContext, req: DistrictObservationsInput) -> AnalyticResult:
+    from xray.contracts.dna import DistrictObservationsQuery
+    from xray.modules.explanation.local_markets import district_observations
+
+    return district_observations(
+        env_of(ctx).analytics(ctx), DistrictObservationsQuery.model_validate(req.model_dump())
+    )
+
+
+def _local_markets_resolve() -> bool:
+    return all(
+        _module_function("explanation.local_markets", name) is not None
+        for name in ("geographic_markets", "district_competitors", "district_observations")
+    )
+
+
 # ---------------------------------------------------------------------------------------------- simulation
 
 
@@ -1011,6 +1080,27 @@ def _sim_compare(ctx: ToolContext, req: SimCompareInput) -> AnalyticResult:
     return compare_runs(base, scen, CompareRequest.model_validate(req.model_dump()))
 
 
+def _has_scenario_base(ctx: ToolContext) -> bool:
+    """Per-seller observed prices of a type the conditional price scenario takes."""
+    try:
+        con = env_of(ctx).duck()
+        found = con.execute(
+            "SELECT count(*) FROM obs.price_observations WHERE eligible AND entity_id IS NOT NULL"
+            " AND price_type IN ('range_min', 'range_max', 'retail_shelf')"
+        ).fetchone()
+        return bool(found and found[0])
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _price_scenario(ctx: ToolContext, req: Any) -> AnalyticResult:
+    from xray.modules.simulation.price_scenario import price_scenario
+
+    env = env_of(ctx)
+    with env.pg() as conn:  # the active parameter set (import share) is read, nothing is written
+        return price_scenario(env.analytics(ctx), conn, req)
+
+
 def _consumer_impact(ctx: ToolContext, req: ConsumerImpactInput) -> AnalyticResult:
     from xray.modules.simulation import runs
     from xray.modules.simulation.impact import ImpactQuery, consumer_impact
@@ -1062,6 +1152,12 @@ SYNTHETIC_NOTE = (
     "It reads the organizer's sample registry (data class synthetic_evaluation: every deal is invented). Its prices "
     "are never market or retail prices; say so whenever you use it."
 )
+
+
+def _price_scenario_input() -> type[StrictModel]:
+    from xray.modules.simulation.price_scenario import PriceScenarioRequest
+
+    return PriceScenarioRequest
 
 
 def all_tools() -> list[tuple[ToolSpec[Any], Callable[[], bool]]]:
@@ -1250,6 +1346,58 @@ def all_tools() -> list[tuple[ToolSpec[Any], Callable[[], bool]]]:
             available=_sim_available,
             deep_stage="primary_calculation",
             resolves=lambda: _module_function("simulation.impact", "consumer_impact") is not None,
+        ),
+        _spec(
+            "list_geographic_markets",
+            "Districts (local markets) with observed prices, with units, observations and periods per district. Use "
+            "it first for a regional or district question: it gives the market_id the district tools take. Districts "
+            "are administrative areas, not catchments, and there are no market shares.",
+            "Hududiy bozorlar aniqlanmoqda",
+            MarketsInput,
+            _markets,
+            "market.read",
+            available=_has_districts,
+            deep_stage="scope_coverage",
+            resolves=_local_markets_resolve,
+        ),
+        _spec(
+            "compare_district_prices",
+            "One district's prices over time beside the other districts of its region, period by period, in observed "
+            "units only (never averaged across units; aggregates compared only with aggregates). Takes a market_id "
+            "from list_geographic_markets.",
+            "Tumanlar narxlari solishtirilmoqda",
+            DistrictCompareInput,
+            _district_compare,
+            "market.read",
+            available=_has_districts,
+            deep_stage="benchmark_control",
+            resolves=_local_markets_resolve,
+        ),
+        _spec(
+            "get_district_price_observations",
+            "For one product, per district and period: the value, the previous period's value and the exact change, "
+            "with the source row. Use it to show or check a district's published price change.",
+            "Tuman kuzatuvlari olinmoqda",
+            DistrictObservationsInput,
+            _district_observations,
+            "market.read",
+            available=_has_districts,
+            deep_stage="primary_calculation",
+            resolves=_local_markets_resolve,
+        ),
+        _spec(
+            "simulate_price_scenario",
+            "A deterministic one-month what-if per observed seller: each seller's observed base-day price moved by a "
+            "change of FX-exposed costs, of local costs and optionally one chosen seller's own change (percent). "
+            "Simulation output beside the observed base, never a forecast; observations never change and nothing is "
+            "stored. Exchange bounds stay wholesale prices.",
+            "Shartli narx ssenariysi hisoblanmoqda",
+            _price_scenario_input(),
+            _price_scenario,
+            "market.read",
+            available=_has_scenario_base,
+            deep_stage="sensitivity",
+            resolves=lambda: _module_function("simulation.price_scenario", "price_scenario") is not None,
         ),
     ]
 
