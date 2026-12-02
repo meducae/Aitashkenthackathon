@@ -140,6 +140,11 @@ def _product_day(key: str, products: list[str]) -> tuple[pd.DataFrame, dict[str,
         factors = con.execute(
             "SELECT f.*, CAST(d.obs_date AS DATE) AS obs_date FROM sim.factor_day f JOIN sim.dates d ON d.day = f.day"
         ).df()
+        regions = con.execute(
+            f"SELECT p.replicate, p.product_key, p.region_id, p.price_mean, p.n_active, p.sales, "
+            f"CAST(d.obs_date AS DATE) AS obs_date FROM sim.region_day p JOIN sim.dates d ON d.day = p.day {where}",
+            params,
+        ).df()
         checks = con.execute(
             "SELECT name, min(value) AS lo, max(value) AS hi, avg(value) AS mean FROM sim.checks "
             "GROUP BY name"
@@ -148,6 +153,7 @@ def _product_day(key: str, products: list[str]) -> tuple[pd.DataFrame, dict[str,
     finally:
         con.close()
     meta["factors"] = factors
+    meta["regions"] = regions
     meta["checks"] = checks
     return frame, meta
 
@@ -239,6 +245,40 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
         ),
         col("fuel_index", ColumnType.number, ColumnRole.measure, "Yoqilg‘i va transport indeksi", "indeks"),
     ]
+    regions = _period(meta["regions"], q.freq)
+    rrows = []
+    if not regions.empty:
+        per_region = (
+            regions.groupby(["product_key", "region_id", "period", "replicate"])
+            .agg(price_mean=("price_mean", "mean"), n_active=("n_active", "mean"), sales=("sales", "sum"))
+            .reset_index()
+        )
+        for (product, region, period), part in per_region.groupby(
+            ["product_key", "region_id", "period"], sort=True
+        ):
+            mean, lo, hi = _interval(part["price_mean"])
+            rrows.append(
+                [
+                    product,
+                    region,
+                    period,
+                    mean,
+                    lo,
+                    hi,
+                    float(part["n_active"].mean()),
+                    float(part["sales"].mean()),
+                ]
+            )
+    rcols = [
+        col("product_key", ColumnType.string, ColumnRole.identifier, "Mahsulot"),
+        col("region_id", ColumnType.string, ColumnRole.dimension, "Hudud (virtual)"),
+        col("period", ColumnType.date, ColumnRole.dimension, "Hafta" if q.freq == "week" else "Kun"),
+        col("price_mean", ColumnType.number, ColumnRole.measure, "Hudud o‘rtacha narxi", unit),
+        col("price_mean_lo", ColumnType.number, ColumnRole.measure, "Hudud narxi — 2,5%", unit),
+        col("price_mean_hi", ColumnType.number, ColumnRole.measure, "Hudud narxi — 97,5%", unit),
+        col("n_active", ColumnType.number, ColumnRole.measure, "Faol agentlar", "agent"),
+        col("sales", ColumnType.number, ColumnRole.measure, "Simulyatsiya savdosi", "birlik"),
+    ]
     checks = {r["name"]: r for r in meta["checks"].to_dict("records")}
     facts = [
         Fact(name="replicates", label_uz="Replikatsiyalar", value=int(meta["replicates"]), unit="ta"),
@@ -278,6 +318,7 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
         tables=[
             table("price_paths", "Narx yo‘llari va oraliqlari", columns, rows),
             table("factors", "Tashqi omillar yo‘li", fcols, frows),
+            table("region_paths", "Hududlar bo‘yicha narx tarqalishi", rcols, rrows),
         ],
         facts=facts,
         quality=QualityReport(

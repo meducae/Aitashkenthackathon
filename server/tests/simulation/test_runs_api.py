@@ -108,6 +108,9 @@ def test_full_run_lifecycle(analyst, engine) -> None:  # type: ignore[no-untyped
     assert results["context"]["dataset_id"] == f"sim:{scen['id']}"
     paths = next(t for t in results["tables"] if t["name"] == "price_paths")
     assert paths["rows"] and all(r[3] <= r[2] <= r[4] for r in paths["rows"])  # lo <= mean <= hi
+    regions = next(t for t in results["tables"] if t["name"] == "region_paths")
+    assert regions["rows"] and all(r[4] <= r[3] <= r[5] for r in regions["rows"])
+    assert {r[1] for r in regions["rows"]} == {"r1", "r2"}
     facts = {f["name"]: f for f in results["facts"]}
     assert facts["min_price"]["value"] > 0 and facts["price_change_frequency"]["note"]
 
