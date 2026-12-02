@@ -120,14 +120,14 @@ def test_organizer_sample_always_carries_its_honesty_label(tmp_path: Path) -> No
     con = duckdb.connect(str(path))
     create_contract_tables(con)
     con.execute(
-        "INSERT INTO meta.datasets VALUES (?, 'uzex', 'Some other label', 'organizer_fictional',"
-        " 'executed_transactions', NULL, NULL, 0, '[]')",
+        "INSERT INTO meta.datasets VALUES (?, 'uzex', 'Some other label', 'synthetic_evaluation',"
+        " 'executed_transactions', NULL, NULL, 0, '[]', NULL)",
         [REGISTRY_SAMPLE],
     )
     con.close()
     context = data_context(fixture_context(str(path), snapshot_id="snp_x"), REGISTRY_SAMPLE)
     assert context.dataset_label == REGISTRY_SAMPLE_LABEL
-    assert context.provenance == Provenance.organizer_fictional
+    assert context.provenance == Provenance.synthetic_evaluation
 
 
 # ------------------------------------------------------------------------- robustness to threshold changes

@@ -31,7 +31,7 @@ from xray.core.errors import NotFound, UnprocessableData
 from xray.core.schemas import DataContext, Provenance
 
 REGISTRY_SAMPLE = "uzex_registry_sample"
-REGISTRY_SAMPLE_LABEL = "Tashkilotchi namunasi — fiktiv ma’lumot"
+REGISTRY_SAMPLE_LABEL = "Sintetik baholash — tashkilotchi namunasi"
 
 PERIOD_COLUMN: dict[Freq, str] = {
     Freq.day: "deal_date",
@@ -350,7 +350,7 @@ def exchange_limitations(context: DataContext) -> list[str]:
         "Statistik belgilar skrining uchun ishora: ular til biriktirish yoki qoidabuzarlik isboti emas.",
         "Narxlar tovar-xomashyo birjasi (ulgurji) bitimlari narxi; ular chakana narx emas.",
     ]
-    if context.provenance == Provenance.organizer_fictional:
+    if context.dataset_id == "uzex_registry_sample":
         out.append(
             f"«{context.dataset_label}»: reyestrdagi barcha kompaniyalar, bitimlar va narxlar o‘ylab topilgan; "
             "natija usulni namoyish qiladi, real bozor haqida xulosa emas."
