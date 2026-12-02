@@ -842,6 +842,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/surveillance/upload-sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Namuna CSV v1 fayli (uzex.uz shakar, 508 qator, observed_public)
+         * @description The reference file as stored (data/reference/SOURCES.md gives its source and checksum); upload it as-is with
+         *     data_class observed_public.
+         */
+        get: operations["get_upload_sample_api_v1_surveillance_upload_sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analysis/anomalies": {
         parameters: {
             query?: never;
@@ -2678,6 +2699,13 @@ export interface components {
         /** MatrixResponse */
         MatrixResponse: {
             context: components["schemas"]["DataContext"];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "strict" | "non_decreasing" | "flat_interrupted";
+            /** Min Move Pct */
+            min_move_pct: number;
             /** Dates */
             dates: string[];
             /** Calendar */
@@ -2719,6 +2747,10 @@ export interface components {
             price_type: string;
             /** Price Unit Label */
             price_unit_label: string;
+            /** Region Id */
+            region_id: string | null;
+            /** Region Label */
+            region_label: string | null;
             /** Cells */
             cells: components["schemas"]["MatrixCell"][];
             /** Last Price */
@@ -3917,7 +3949,7 @@ export interface components {
         /** SurveillanceRunRequest */
         SurveillanceRunRequest: {
             /** Dataset Id */
-            dataset_id: string;
+            dataset_id?: string | null;
         };
         /** SurveillanceSignal */
         SurveillanceSignal: {
@@ -4046,6 +4078,8 @@ export interface components {
         /** UploadVerification */
         UploadVerification: {
             data_class: components["schemas"]["Provenance"];
+            /** Data Class Label */
+            data_class_label: string;
             /** File Sha256 */
             file_sha256: string;
             /** Rows Read */
@@ -4054,14 +4088,22 @@ export interface components {
             rows_accepted: number;
             /** Rejected */
             rejected: components["schemas"]["RejectedRow"][];
+            /** Rejected Total */
+            rejected_total: number;
             /** Series */
             series: number;
             /** Episodes */
             episodes: components["schemas"]["Episode"][];
+            /** Episodes Total */
+            episodes_total: number;
             /** Signals */
             signals: components["schemas"]["SurveillanceSignal"][];
+            /** Signals Total */
+            signals_total: number;
             /** Rules */
             rules: components["schemas"]["MonitoringRule"][];
+            /** Limitations */
+            limitations: string[];
         };
         /** UserOut */
         UserOut: {
@@ -5575,7 +5617,7 @@ export interface operations {
                 date_from?: string | null;
                 date_to?: string | null;
                 mode?: "strict" | "non_decreasing" | "flat_interrupted";
-                min_move_pct?: number;
+                min_move_pct?: number | null;
                 sort?: "cumulative_desc" | "consecutive_desc" | "last_change_desc" | "entity";
                 limit?: number;
                 offset?: number;
@@ -5617,7 +5659,7 @@ export interface operations {
                 date_from?: string | null;
                 date_to?: string | null;
                 mode?: "strict" | "non_decreasing" | "flat_interrupted";
-                min_move_pct?: number;
+                min_move_pct?: number | null;
                 sort?: "cumulative_desc" | "consecutive_desc" | "last_change_desc" | "entity";
                 limit?: number;
                 offset?: number;
@@ -5905,6 +5947,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_upload_sample_api_v1_surveillance_upload_sample_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
                 };
             };
         };

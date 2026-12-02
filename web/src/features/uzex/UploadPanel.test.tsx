@@ -14,6 +14,11 @@ afterEach(() => vi.unstubAllGlobals())
 
 const RESULT: UploadVerification = {
   data_class: 'observed_public',
+  data_class_label: 'Kuzatilgan · ochiq manba (yuklovchi e’lon qilgan)',
+  rejected_total: 1,
+  episodes_total: 1,
+  signals_total: 1,
+  limitations: [],
   file_sha256: 'a'.repeat(64),
   rows_read: 12,
   rows_accepted: 11,

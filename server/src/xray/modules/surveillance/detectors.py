@@ -23,11 +23,12 @@ from xray.modules.surveillance.engine import (
     DayPoint,
     EpisodeSpan,
     Series,
+    SeriesKey,
     SwingPoint,
     TradingCalendar,
     pct_change,
 )
-from xray.modules.surveillance.rules import APPLICATION_716_UZ, LEGAL_BASIS_716, RuleSet
+from xray.modules.surveillance.rules import APPLICATION_716_UZ, LEGAL_BASIS_716, RuleSet, persistent_condition
 
 MAX_EVIDENCE = 500
 LEAD_NOTE_UZ = "Signal — tahlil uchun yo‘nalish, qoidabuzarlik isboti emas."
@@ -80,11 +81,20 @@ class SignalDraft:
     product_key: str | None = None
     direction: str | None = None
     extra_entities: list[dict[str, str]] = field(default_factory=list)
+    subject_key: str | None = (
+        None  # what the signal is about when it is not one price series (supply, premium)
+    )
 
     @property
     def signal_key(self) -> str:
-        """Stable across runs: kind + dataset + subject (series or product group) + start date."""
-        subject = self.series_key or f"{self.product_key}|{self.price_type}"
+        """Stable across runs and unique within one: kind + dataset + subject + start date. The subject is the
+        series, the builder's own subject (entity x product x unit x market for supply, entity x product x ISO week for
+        the premium), or the product group with its entity."""
+        subject = (
+            self.subject_key
+            or self.series_key
+            or f"{self.product_key}|{self.price_type}|{self.entity_id or '-'}"
+        )
         return stable_key("surveillance", self.kind, self.dataset_id, subject, self.start_date.isoformat())
 
 
@@ -116,18 +126,25 @@ class BenchmarkResult:
     required: int
 
 
+def _group(k: SeriesKey) -> tuple[str, str, str, str, str | None, str | None]:
+    region = None if k.market_type == "exchange" else k.region_id
+    return (k.product_key, k.price_type, k.unit, k.market_type, k.contract_type, region)
+
+
 class Benchmark:
-    """Comparable series of one dataset: same product_key, price type, unit, market and contract type. The subject
-    entity is excluded, and so is every series of the same owner when both owners are verified."""
+    """Comparable series of one dataset: same product_key, price type, unit, market and contract type; outside the
+    exchange also the same region (a regional retail price is compared with its own region, while the exchange is one
+    national market whose region field is the seller's location). The subject entity is excluded, and so is every
+    series of the same owner when both owners are verified."""
 
     def __init__(self, series: list[Series], calendar: TradingCalendar, max_gap: int, required: int) -> None:
         self.calendar = calendar
         self.max_gap = max_gap
         self.required = required
-        self.groups: dict[tuple[str, str, str, str, str | None], list[Series]] = defaultdict(list)
+        self.groups: dict[tuple[str, str, str, str, str | None, str | None], list[Series]] = defaultdict(list)
         for s in series:
             k = s.key
-            self.groups[(k.product_key, k.price_type, k.unit, k.market_type, k.contract_type)].append(s)
+            self.groups[_group(k)].append(s)
         self.dates = {s.key.key: [p.obs_date for p in s.points] for s in series}
 
     def _price_at(self, s: Series, d: date) -> Decimal | None:
@@ -141,7 +158,7 @@ class Benchmark:
 
     def change(self, subject: Series, start: date, end: date) -> BenchmarkResult:
         k = subject.key
-        peers = self.groups.get((k.product_key, k.price_type, k.unit, k.market_type, k.contract_type), [])
+        peers = self.groups.get(_group(k), [])
         values: list[float] = []
         keys: list[str] = []
         for s in peers:
@@ -206,8 +223,9 @@ def _price_alternatives(
         },
         {
             "explanation": "Ma’lumot xatosi",
-            "status": "tested",
-            "detail": "Dalil qatorlari sifat tekshiruvidan o‘tgan (eligible); xom qatorni manbada solishtiring.",
+            "status": "unresolved",
+            "detail": "Dalil qatorlari sifat tekshiruvidan o‘tgan (eligible), lekin bu xatoni istisno qilmaydi; xom "
+            "qatorni manbada solishtiring.",
         },
         {
             "explanation": "Mahsulot spetsifikatsiyasi yoki sifati o‘zgargan",
@@ -354,7 +372,7 @@ def persistent_signals(
     qualifying = [
         (e, b)
         for e, b in zip(episodes, benches, strict=True)
-        if e.increases >= min_inc and e.cumulative_pct >= min_cum
+        if persistent_condition(rules, e.increases, e.cumulative_pct)
     ]
     out: list[SignalDraft] = []
     for number, (e, bench) in enumerate(qualifying, start=1):
@@ -395,7 +413,9 @@ def persistent_signals(
                     "benchmark_series": bench.members if bench else 0,
                 },
                 method="Epizod: oxirgi o‘smagan kundan keyingi birinchi o‘sishdan oxirgi o‘sishgacha "
-                f"(rejim {mode}); R = 100 × (P_oxirgi / P_oldin − 1), kunlik foizlar yig‘indisi emas.",
+                f"(rejim {mode}); R = 100 × (P_oxirgi / P_oldin − 1), kunlik foizlar yig‘indisi emas. Ma’lum cheklov: "
+                "uzun bo‘shliqdan keyingi o‘sish yangi epizodni boshlashi mumkin; bo‘shliq missing_trading_days da "
+                "ko‘rsatiladi.",
                 data_quality=_quality(
                     series,
                     calendar,
@@ -512,11 +532,9 @@ def swing_signals(
         peak = max(run, key=lambda s: s.rise_pct)
         first, last = run[0], run[-1]
         bench = benchmark.change(series, peak.ref_date, peak.obs_date) if benchmark else None
-        ids = _ids(series.points, first.ref_index, first.ref_index)
-        for s in run:
-            ids.extend(series.points[s.index].observation_ids)
-        if peak.ref_index != first.ref_index:
-            ids.extend(series.points[peak.ref_index].observation_ids)
+        # every row the decision used: each flagged day and its own reference observation, in date order
+        used = sorted({i for s in run for i in (s.ref_index, s.index)})
+        ids = [oid for i in used for oid in series.points[i].observation_ids]
         out.append(
             SignalDraft(
                 kind="sharp_price_swing",
@@ -554,11 +572,13 @@ def swing_signals(
                     "benchmark_median_pct": _r(bench.median_pct) if bench else None,
                     "benchmark_series": bench.members if bench else 0,
                 },
-                method=f"30 kunlik o‘sish = 100 × (P_t / P_(t−{window} kun) − 1) ≥ shu kuni amalda bo‘lgan Markaziy "
-                f"bank asosiy stavkasi ({basis}). {APPLICATION_716_UZ}",
+                method=f"{window} kunlik o‘sish = 100 × (P_t / P_(t−{window} kun) − 1) ≥ shu kuni amalda bo‘lgan "
+                f"Markaziy bank asosiy stavkasi ({basis}). {APPLICATION_716_UZ} Ma’lum cheklov: oyna uzunligi "
+                "reg.monitoring_requirements dan olinadi va u o‘zgarganda qoida versiyasi o‘zgarmaydi; har bir hisob "
+                "qo‘llangan parametrlarni saqlaydi.",
                 data_quality=_quality(series, calendar, first.ref_date, last.obs_date),
                 alternatives=_price_alternatives(series, bench, peak.rise_pct, dev_pp),
-                recommendation_uz="30 kunlik o‘sish asosiy stavkadan oshgan: vakolatli organ tahlili uchun manba "
+                recommendation_uz=f"{window} kunlik o‘sish asosiy stavkadan oshgan: vakolatli organ tahlili uchun manba "
                 "qatorlari, boshqa sotuvchilar dinamikasi va ta’minot ma’lumotlarini tayyorlang. Bu mezonni tahliliy "
                 "qo‘llash; qoidabuzarlik xulosasi emas.",
                 evidence_ids=list(dict.fromkeys(ids))[:MAX_EVIDENCE],
@@ -820,6 +840,7 @@ def supply_signals(
                     rule_version=rules.version(rid),
                     dataset_id=dataset_id,
                     data_class=data_class,
+                    subject_key=f"{entity_id}|{product_key}|{unit}|{market}",
                     entity_id=entity_id,
                     entity_label=label,
                     product_key=product_key,
@@ -918,7 +939,7 @@ def premium_signals(
             if p >= min_premium and z >= zmin:
                 iso = d.obs_date.isocalendar()
                 groups[(d.entity_id, iso.year, iso.week)].append((d, p, z))
-        for (entity_id, _, _), flagged in sorted(groups.items()):
+        for (entity_id, iso_year, iso_week), flagged in sorted(groups.items()):
             top = max(flagged, key=lambda x: x[1])
             label = labels.get(entity_id, entity_id)
             dates = [d.obs_date for d, _, _ in flagged]
@@ -929,6 +950,7 @@ def premium_signals(
                     rule_version=rules.version(rid),
                     dataset_id=dataset_id,
                     data_class=data_class,
+                    subject_key=f"{entity_id}|{product_key}|{iso_year}-W{iso_week:02d}",
                     entity_id=entity_id,
                     entity_label=label,
                     product_key=product_key,

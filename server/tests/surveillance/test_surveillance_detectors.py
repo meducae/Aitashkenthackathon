@@ -111,3 +111,20 @@ def test_insufficient_series_grouped_per_product_and_price_type() -> None:
     assert (s.observed["series_insufficient"], s.observed["series_total"]) == (2, 3)
     assert s.observed["entities"] == "B;C" and s.observed["min_observed_days"] == 5
     assert s.observed["max_missing_share"] == pytest.approx(26 / 40, abs=1e-4)
+
+
+def test_supply_and_premium_keys_are_unique_per_entity() -> None:
+    """Review M4: two sellers with the same supply cut, or the same premium in the same week, get distinct keys."""
+    cut = [SupplyPoint(day(n), 100.0 if n <= 28 else 50.0, (f"s{n}",)) for n in range(1, 57)]
+    rules = default_rules()
+    supply = supply_signals(
+        "ds", "synthetic_evaluation", {("A", "p", "t", "x"): cut, ("B", "p", "t", "x"): cut}, {}, rules
+    )
+    assert len(supply) == 2 and len({s.signal_key for s in supply}) == 2
+    deals = [
+        *_deals(30),
+        AuctionDeal("E8", "p~1", day(40), 100.0, 120.0, ("a", "b")),
+        AuctionDeal("E9", "p~1", day(40), 100.0, 120.0, ("c", "d")),
+    ]
+    premium = premium_signals("ds", "synthetic_evaluation", deals, {}, rules)
+    assert len(premium) == 2 and len({s.signal_key for s in premium}) == 2

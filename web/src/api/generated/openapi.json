@@ -2342,10 +2342,16 @@
       "in": "query",
       "required": false,
       "schema": {
-       "type": "number",
-       "maximum": 50.0,
-       "minimum": 0.0,
-       "default": 0.0,
+       "anyOf": [
+        {
+         "type": "number",
+         "maximum": 50.0,
+         "minimum": 0.0
+        },
+        {
+         "type": "null"
+        }
+       ],
        "title": "Min Move Pct"
       }
      },
@@ -2546,10 +2552,16 @@
       "in": "query",
       "required": false,
       "schema": {
-       "type": "number",
-       "maximum": 50.0,
-       "minimum": 0.0,
-       "default": 0.0,
+       "anyOf": [
+        {
+         "type": "number",
+         "maximum": 50.0,
+         "minimum": 0.0
+        },
+        {
+         "type": "null"
+        }
+       ],
        "title": "Min Move Pct"
       }
      },
@@ -3209,6 +3221,24 @@
          "$ref": "#/components/schemas/HTTPValidationError"
         }
        }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/upload-sample": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Namuna CSV v1 fayli (uzex.uz shakar, 508 qator, observed_public)",
+    "description": "The reference file as stored (data/reference/SOURCES.md gives its source and checksum); upload it as-is with\ndata_class observed_public.",
+    "operationId": "get_upload_sample_api_v1_surveillance_upload_sample_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "text/csv": {}
       }
      }
     }
@@ -10066,6 +10096,19 @@
      "context": {
       "$ref": "#/components/schemas/DataContext"
      },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "strict",
+       "non_decreasing",
+       "flat_interrupted"
+      ],
+      "title": "Mode"
+     },
+     "min_move_pct": {
+      "type": "number",
+      "title": "Min Move Pct"
+     },
      "dates": {
       "items": {
        "type": "string",
@@ -10125,6 +10168,8 @@
     "type": "object",
     "required": [
      "context",
+     "mode",
+     "min_move_pct",
      "dates",
      "calendar",
      "rows",
@@ -10181,6 +10226,28 @@
      "price_unit_label": {
       "type": "string",
       "title": "Price Unit Label"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "region_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Label"
      },
      "cells": {
       "items": {
@@ -10252,6 +10319,8 @@
      "spec_label",
      "price_type",
      "price_unit_label",
+     "region_id",
+     "region_label",
      "cells",
      "last_price",
      "last_change_pct",
@@ -13683,15 +13752,19 @@
    "SurveillanceRunRequest": {
     "properties": {
      "dataset_id": {
-      "type": "string",
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Dataset Id"
      }
     },
     "additionalProperties": false,
     "type": "object",
-    "required": [
-     "dataset_id"
-    ],
     "title": "SurveillanceRunRequest"
    },
    "SurveillanceSignal": {
@@ -14135,6 +14208,10 @@
      "data_class": {
       "$ref": "#/components/schemas/Provenance"
      },
+     "data_class_label": {
+      "type": "string",
+      "title": "Data Class Label"
+     },
      "file_sha256": {
       "type": "string",
       "title": "File Sha256"
@@ -14154,6 +14231,10 @@
       "type": "array",
       "title": "Rejected"
      },
+     "rejected_total": {
+      "type": "integer",
+      "title": "Rejected Total"
+     },
      "series": {
       "type": "integer",
       "title": "Series"
@@ -14165,6 +14246,10 @@
       "type": "array",
       "title": "Episodes"
      },
+     "episodes_total": {
+      "type": "integer",
+      "title": "Episodes Total"
+     },
      "signals": {
       "items": {
        "$ref": "#/components/schemas/SurveillanceSignal"
@@ -14172,25 +14257,41 @@
       "type": "array",
       "title": "Signals"
      },
+     "signals_total": {
+      "type": "integer",
+      "title": "Signals Total"
+     },
      "rules": {
       "items": {
        "$ref": "#/components/schemas/MonitoringRule"
       },
       "type": "array",
       "title": "Rules"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
      }
     },
     "type": "object",
     "required": [
      "data_class",
+     "data_class_label",
      "file_sha256",
      "rows_read",
      "rows_accepted",
      "rejected",
+     "rejected_total",
      "series",
      "episodes",
+     "episodes_total",
      "signals",
-     "rules"
+     "signals_total",
+     "rules",
+     "limitations"
     ],
     "title": "UploadVerification"
    },
