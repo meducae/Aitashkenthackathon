@@ -1,5 +1,6 @@
 """Test helper: a contract-shaped snapshot holding the committed real reference series (data/reference, see
-SOURCES.md) in obs.*, plus an optional poisoned synthetic copy that calibration must ignore. Test-only loading: the
+SOURCES.md) in obs.*, except the quarantined 2024 uzex.uz rows, plus an optional poisoned synthetic copy that
+calibration must ignore. Test-only loading: the
 product reads snapshots built by the data session's builder."""
 
 from __future__ import annotations
@@ -116,46 +117,8 @@ def load(con: duckdb.DuckDBPyConnection, *, poison: bool = False) -> None:
                             line,
                         )
                     )
-    with (REF / "uzex-shakar-2024.csv").open(encoding="utf-8") as fh:
-        for line, rec in enumerate(csv.DictReader(fh), start=2):
-            kind = "range_min" if rec["narx_turi"] == "Minimum" else "range_max"
-            value = float(rec["narx"])
-            rows.append(
-                (
-                    "uzex_sugar_2024",
-                    "observed_public",
-                    "uzex.uz",
-                    f"{line}",
-                    date.fromisoformat(rec["sana"]),
-                    None,
-                    "day",
-                    rec["sotuvchi"],
-                    None,
-                    None,
-                    "sugar",
-                    "uzex:shakar:ts2",
-                    rec["nav_qadoq"],
-                    "exchange",
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                    kind,
-                    value,
-                    value,
-                    "UZS",
-                    "t",
-                    "so‘m/t",
-                    None,
-                    None,
-                    None,
-                    "accepted",
-                    True,
-                    "uzex-shakar-2024.csv",
-                    line,
-                )
-            )
+    # data/reference/uzex-shakar-2024.csv is quarantined (README decision 13: only the open 4-week uzex.uz window is
+    # used) and never loaded; the exchange target is tested on constructed rows (test_calibration._range_db)
     with (REF / "tuman-kuzatuv.csv").open(encoding="utf-8") as fh:
         for line, rec in enumerate(csv.DictReader(fh), start=2):
             value = float(rec["qiymat"])

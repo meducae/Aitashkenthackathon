@@ -1,0 +1,21 @@
+{
+ "version": "0.1.0",
+ "database": true,
+ "current_snapshot": "snp_20261202T091450_8f95ab",
+ "snapshots_ready": 1,
+ "jobs_by_status": {
+  "succeeded": 4
+ },
+ "job_kinds": [
+  "market_dna.estimate",
+  "regulatory.refresh",
+  "screening.run",
+  "simulation.calibration",
+  "simulation.detector_evaluation",
+  "simulation.run",
+  "snapshot.build",
+  "source.ingest_file",
+  "source.refresh",
+  "surveillance.run"
+ ]
+}
