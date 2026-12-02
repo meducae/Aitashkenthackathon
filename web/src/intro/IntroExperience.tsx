@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Icon } from '../design-system/icons/Icon'
+import { SkipGlyph } from './SkipGlyph'
 import type { IntroEngine, Quality } from './engine/IntroEngine'
 import { decideIntro, isIntroConsumed, markIntroConsumed, readIntroEnvironment, type IntroDecision } from './introPolicy'
 import { DURATION, REVEAL_ITEMS, type IntroFrame } from './timeline'
@@ -242,7 +242,7 @@ export function IntroExperience({ host, slot }: Props) {
       {phase !== 'done' && decision.mode !== 'debug' && (
         // Icon only, without a frame (decision 49); the name is the label, Esc and any interaction still skip.
         <button type="button" className="intro-skip" onClick={skip} aria-label="O‘tkazib yuborish" title="O‘tkazib yuborish (Esc)">
-          <Icon name="arrow-right" size={24} />
+          <SkipGlyph />
         </button>
       )}
       {/* The live region exists before its text, so screen readers announce the change. */}
