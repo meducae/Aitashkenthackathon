@@ -3,8 +3,6 @@ forecast, reference benchmarks, economic context, limitations and the method reg
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from xray.contracts.analytics import (
@@ -299,19 +297,21 @@ def test_limitations_name_the_missing_fiscal_source(ctx) -> None:  # type: ignor
     assert forecast.table("prerequisites").rows[0][2] == "partial"  # 17 of 24 months
 
 
-def test_method_registry_merges_stats_and_signals(ctx) -> None:  # type: ignore[no-untyped-def]
-    result = detection_methods(ctx, MethodsRequest())
-    ids = [row[0] for row in result.table("methods").rows]
+def test_method_registry_merges_stats_and_signals() -> None:
+    methods = detection_methods(None, MethodsRequest())
+    ids = [m.method_id for m in methods]
     assert {
         "rolling_mad_returns",
         "shock_breadth",
         "market_dna",
         "price_explanation",
+        "district_price_comparison",
         "exchange_weekly_sync",
     } <= set(ids)
     assert len(ids) == len(set(ids))
-    one = detection_methods(ctx, MethodsRequest(method_id="shock_breadth"))
-    assert [row[0] for row in one.table("methods").rows] == ["shock_breadth"]
-    assert json.loads(one.table("methods").rows[0][5])["market_wide_share"] == 0.6
-    unknown = detection_methods(ctx, MethodsRequest(method_id="nope"))
-    assert not unknown.eligibility.eligible and "shock_breadth" in unknown.eligibility.reasons[0]
+    assert {m.owner for m in methods} == {"stats", "signals"}
+    (one,) = detection_methods(None, MethodsRequest(method_id="shock_breadth"))
+    assert one.thresholds["market_wide_share"] == 0.6 and one.version and one.description_uz
+    with pytest.raises(UnprocessableData) as refused:
+        detection_methods(None, MethodsRequest(method_id="nope"))
+    assert refused.value.code == "unknown_method" and "shock_breadth" in str(refused.value.extra)

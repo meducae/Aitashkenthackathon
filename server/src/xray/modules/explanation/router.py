@@ -8,13 +8,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import Connection
 
-from xray.contracts.dna import ExplanationOut, ExplanationRequest
+from xray.contracts.dna import CompetitorsQuery, ExplanationOut, ExplanationRequest, MarketsQuery
 from xray.contracts.results import AnalyticResult
 from xray.core.db import DB
 from xray.modules.explanation import service
 from xray.modules.explanation.local_markets import (
-    CompetitorsQuery,
-    MarketsQuery,
     district_competitors,
     geographic_markets,
 )

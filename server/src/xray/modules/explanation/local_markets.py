@@ -20,7 +20,8 @@ from typing import Any
 import duckdb
 import numpy as np
 
-from xray.contracts.analytics import AnalyticsContext, StrictModel
+from xray.contracts.analytics import AnalyticsContext
+from xray.contracts.dna import CompetitorsQuery, MarketsQuery
 from xray.contracts.results import AnalyticResult, QualityReport
 from xray.contracts.results import ColumnRole as Role
 from xray.contracts.results import ColumnType as Type
@@ -52,18 +53,6 @@ PERIOD_SQL = {
     "week": "date_trunc('week', obs_date)::DATE",
     "month": "date_trunc('month', obs_date)::DATE",
 }
-
-
-class MarketsQuery(StrictModel):
-    dataset_id: str | None = None
-    product_key: str | None = None
-    region_id: str | None = None
-
-
-class CompetitorsQuery(StrictModel):
-    dataset_id: str | None = None
-    product_key: str | None = None
-    price_type: str | None = None
 
 
 def slug(text: str) -> str:
@@ -524,4 +513,4 @@ def _product_overview(
     )
 
 
-__all__ = ["CompetitorsQuery", "MarketsQuery", "district_competitors", "geographic_markets", "market_id"]
+__all__ = ["district_competitors", "geographic_markets", "market_id"]

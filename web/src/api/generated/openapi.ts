@@ -2782,6 +2782,33 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * MethodOut
+         * @description One entry of GET /analysis/methods. The registry is metadata from code, not data: no dataset, data class or
+         *     snapshot (lead decision: no DataContext).
+         */
+        MethodOut: {
+            /** Method Id */
+            method_id: string;
+            /** Version */
+            version: string;
+            /** Owner */
+            owner: string;
+            /** Name Uz */
+            name_uz: string;
+            /** Description Uz */
+            description_uz: string;
+            /** Thresholds */
+            thresholds?: {
+                [key: string]: unknown;
+            };
+            /** Prerequisites */
+            prerequisites?: {
+                [key: string]: string;
+            };
+            /** References */
+            references?: string[];
+        };
         /** MonitoringRule */
         MonitoringRule: {
             /** Rule Id */
@@ -4249,6 +4276,7 @@ export type MatrixCell = components['schemas']['MatrixCell'];
 export type MatrixResponse = components['schemas']['MatrixResponse'];
 export type MatrixRow = components['schemas']['MatrixRow'];
 export type MethodInfo = components['schemas']['MethodInfo'];
+export type MethodOut = components['schemas']['MethodOut'];
 export type MonitoringRule = components['schemas']['MonitoringRule'];
 export type ObservationDatasetOut = components['schemas']['ObservationDatasetOut'];
 export type ObservationPage = components['schemas']['ObservationPage'];
@@ -6298,7 +6326,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AnalyticResult"];
+                    "application/json": components["schemas"]["MethodOut"][];
                 };
             };
             /** @description Validation Error */

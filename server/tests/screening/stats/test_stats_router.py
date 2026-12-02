@@ -157,11 +157,20 @@ def test_context_services_refuse_unknown_datasets_and_missing_permission(
     assert client.get(path, params={"dataset_id": TRUTH.dataset_id, **extra}).status_code == 403
 
 
-def test_method_registry_endpoint(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+def test_method_registry_endpoint(client, users) -> None:  # type: ignore[no-untyped-def]
+    """A plain typed list (metadata, not data): no DataContext, no data class, no snapshot needed."""
     users.login(client, ["analyst"])
     resp = client.get("/api/v1/analysis/methods", params={"method_id": "shock_breadth"})
     assert resp.status_code == 200, resp.text
-    assert [row[0] for row in resp.json()["tables"][0]["rows"]] == ["shock_breadth"]
+    body = resp.json()
+    assert isinstance(body, list) and [m["method_id"] for m in body] == ["shock_breadth"]
+    assert "context" not in body[0] and body[0]["thresholds"]["market_wide_share"] == 0.6
+    everything = client.get("/api/v1/analysis/methods").json()
+    assert len(everything) >= 15 and all(m["version"] for m in everything)
+    refused = client.get("/api/v1/analysis/methods", params={"method_id": "nope"})
+    assert refused.status_code == 422 and refused.json()["code"] == "unknown_method"
+    users.login(client, [])
+    assert client.get("/api/v1/analysis/methods").status_code == 403
 
 
 @pytest.mark.parametrize(

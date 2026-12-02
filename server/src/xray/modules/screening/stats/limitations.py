@@ -6,16 +6,16 @@ detection_methods: the definitions, thresholds, prerequisites and versions of ev
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from xray.contracts.analytics import AnalyticsContext, LimitationsRequest, MethodsRequest
-from xray.contracts.results import AnalyticResult, MethodInfo, QualityReport
+from xray.contracts.results import AnalyticResult, QualityReport
 from xray.contracts.results import ColumnRole as Role
 from xray.contracts.results import ColumnType as Type
+from xray.core.errors import UnprocessableData
 from xray.core.schemas import OBSERVED_FAMILY, DataContext, Eligibility, Provenance
 from xray.modules.screening.stats.common import column, data_context, duck, fact, now_utc, table
-from xray.modules.screening.stats.methods import LIMITATIONS, METHODS
+from xray.modules.screening.stats.methods import LIMITATIONS, METHODS, MethodOut
 
 KIND = "screening.limitations"
 TITLE = "Tahlil cheklovlari"
@@ -302,63 +302,49 @@ def analysis_limitations(ctx: AnalyticsContext, req: LimitationsRequest) -> Anal
     )
 
 
-def _all_methods() -> list[tuple[str, MethodInfo, str, list[str]]]:
-    """(owner, info, name, references) of every method: stats specs, then signals methods when present."""
-    out = [(m.owner, m.info(dict(m.thresholds)), m.name_uz, list(m.references)) for m in METHODS]
+def _all_methods() -> list[MethodOut]:
+    """Every method: stats specs, then signals methods when that sub-package is present."""
+    out = [
+        MethodOut(
+            method_id=m.method_id,
+            version=m.version,
+            owner=m.owner,
+            name_uz=m.name_uz,
+            description_uz=m.description_uz,
+            thresholds=dict(m.thresholds),
+            prerequisites=dict(m.prerequisites),
+            references=list(m.references),
+        )
+        for m in METHODS
+    ]
     try:
         from xray.modules.screening.signals.methods import METHODS as SIGNAL_METHODS
     except ModuleNotFoundError:  # pragma: no cover - signals is a separate sub-package
         SIGNAL_METHODS = []
-    out.extend(("signals", m, m.method_id, []) for m in SIGNAL_METHODS)
+    out.extend(
+        MethodOut(
+            method_id=m.method_id,
+            version=m.version,
+            owner="signals",
+            name_uz=m.method_id,
+            description_uz=m.description_uz,
+            thresholds=dict(m.parameters),
+            prerequisites=dict(m.requirements),
+        )
+        for m in SIGNAL_METHODS
+    )
     return out
 
 
-def detection_methods(ctx: AnalyticsContext, req: MethodsRequest) -> AnalyticResult:
+def detection_methods(_ctx: AnalyticsContext | None, req: MethodsRequest) -> list[MethodOut]:
+    """The method registry as a plain typed list (metadata, not data: no snapshot is read). The (ctx, req) shape is
+    kept so the contract's service registry resolves it like every other service."""
     methods = _all_methods()
-    selected = [m for m in methods if req.method_id in (None, m[1].method_id)]
-    rows = [
-        [
-            info.method_id,
-            info.version,
-            owner,
-            name,
-            info.description_uz,
-            json.dumps(info.parameters, ensure_ascii=False, default=str),
-            json.dumps(info.requirements, ensure_ascii=False),
-            " | ".join(references),
-        ]
-        for owner, info, name, references in selected
-    ]
-    cols = [
-        column("method_id", Type.string, Role.identifier, "Usul"),
-        column("version", Type.string, Role.annotation, "Versiya"),
-        column("owner", Type.string, Role.annotation, "Modul"),
-        column("name", Type.string, Role.dimension, "Nomi"),
-        column("description", Type.string, Role.annotation, "Ta’rif"),
-        column("thresholds", Type.string, Role.annotation, "Chegaralar (JSON)"),
-        column("prerequisites", Type.string, Role.annotation, "Shartlar (JSON)"),
-        column("references", Type.string, Role.annotation, "Manbalar"),
-    ]
-    reasons = []
+    selected = [m for m in methods if req.method_id in (None, m.method_id)]
     if not selected:
-        reasons.append(
-            f"«{req.method_id}» usuli ro‘yxatda yo‘q. Mavjud: {', '.join(m[1].method_id for m in methods)}."
+        raise UnprocessableData(
+            f"«{req.method_id}» usuli ro‘yxatda yo‘q.",
+            code="unknown_method",
+            extra={"known": ", ".join(m.method_id for m in methods)},
         )
-    context = DataContext(
-        dataset_id="method_registry",
-        dataset_label="Usullar reyestri (kod)",
-        provenance=Provenance.estimated_parameters,
-        snapshot_id=ctx.snapshot_id,
-        notes=["Usul ta’riflari koddan olinadi; ma’lumot emas."],
-    )
-    return AnalyticResult(
-        kind="screening.methods",
-        title_uz="Usullar ta’rifi",
-        context=context,
-        params=req.model_dump(mode="json"),
-        eligibility=Eligibility(eligible=bool(selected), reasons=reasons),
-        tables=[table("methods", "Usullar", cols, rows)],
-        facts=[fact("methods", "Usullar", len(rows), "ta")],
-        method=MethodInfo(method_id="method_registry", version="1.0.0", description_uz="Usullar reyestri."),
-        computed_at=now_utc(),
-    )
+    return selected

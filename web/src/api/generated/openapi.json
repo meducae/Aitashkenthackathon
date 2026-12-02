@@ -4419,7 +4419,11 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/AnalyticResult"
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MethodOut"
+         },
+         "title": "Response Detection Methods Api V1 Analysis Methods Get"
         }
        }
       }
@@ -10365,6 +10369,59 @@
      "description_uz"
     ],
     "title": "MethodInfo"
+   },
+   "MethodOut": {
+    "properties": {
+     "method_id": {
+      "type": "string",
+      "title": "Method Id"
+     },
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "owner": {
+      "type": "string",
+      "title": "Owner"
+     },
+     "name_uz": {
+      "type": "string",
+      "title": "Name Uz"
+     },
+     "description_uz": {
+      "type": "string",
+      "title": "Description Uz"
+     },
+     "thresholds": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Thresholds"
+     },
+     "prerequisites": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Prerequisites"
+     },
+     "references": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "References"
+     }
+    },
+    "type": "object",
+    "required": [
+     "method_id",
+     "version",
+     "owner",
+     "name_uz",
+     "description_uz"
+    ],
+    "title": "MethodOut",
+    "description": "One entry of GET /analysis/methods. The registry is metadata from code, not data: no dataset, data class or\nsnapshot (lead decision: no DataContext)."
    },
    "MonitoringRule": {
     "properties": {

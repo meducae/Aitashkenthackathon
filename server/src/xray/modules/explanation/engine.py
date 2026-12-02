@@ -649,6 +649,9 @@ class Explainer:
             )
         else:
             diagnostics["reason"] = reason
+            # Lead decision: a run that cannot be decomposed is a 200 with decomposition_valid=false and the reason
+            # stated first among the limitations.
+            self.limitations.append(f"Narx o‘zgarishi tarkibiy qismlarga ajratilmadi: {reason}.")
 
         self.limitations.extend(
             [

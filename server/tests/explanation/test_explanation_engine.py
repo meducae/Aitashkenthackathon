@@ -187,6 +187,10 @@ def test_short_history_gives_no_decomposition(fixture: AnalyticsContextImpl) -> 
         and out.prediction_interval is None
     )
     assert "24" in str(out.diagnostics["reason"])
+    assert out.limitations[0].startswith(
+        "Narx o‘zgarishi tarkibiy qismlarga ajratilmadi"
+    )  # reason stated first
+    assert "24" in out.limitations[0]
     assert all(f.contribution_log is None for f in out.factors)
     assert factor(out, "common_market_shock").details["reason"].startswith("bozor qatori")
 

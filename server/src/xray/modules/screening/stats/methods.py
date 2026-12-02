@@ -9,7 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from pydantic import Field
+
 from xray.contracts.results import MethodInfo
+from xray.core.schemas import ApiModel
 from xray.modules.screening.stats import robust
 
 OECD_2022 = (
@@ -38,6 +41,20 @@ class MethodSpec:
             parameters=parameters,
             requirements=dict(self.prerequisites),
         )
+
+
+class MethodOut(ApiModel):
+    """One entry of GET /analysis/methods. The registry is metadata from code, not data: no dataset, data class or
+    snapshot (lead decision: no DataContext)."""
+
+    method_id: str
+    version: str
+    owner: str  # stats | signals
+    name_uz: str
+    description_uz: str
+    thresholds: dict[str, Any] = Field(default_factory=dict)
+    prerequisites: dict[str, str] = Field(default_factory=dict)  # prerequisite -> Uzbek explanation
+    references: list[str] = Field(default_factory=list)
 
 
 _RETURNS_NOTE = (
