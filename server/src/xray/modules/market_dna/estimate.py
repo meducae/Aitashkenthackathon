@@ -235,6 +235,76 @@ class Peers:
         return out
 
 
+def independent_units(
+    con: duckdb.DuckDBPyConnection,
+    dataset: DatasetInfo,
+    known: dict[str, EntityInfo],
+    key: SeriesKey,
+    freq: str,
+    entity: EntityInfo,
+    start: date | None,
+    end: date | None,
+) -> Peers:
+    """The benchmark membership rule shared by Market DNA and price explanation: other independent units of the same
+    dataset, product_key and price type. The entity itself and entities of its verified owner are never members;
+    aggregates are compared only with aggregates, enterprises only with enterprises."""
+    all_series = load_entity_series(con, dataset, key, freq, None, start, end)
+    units: dict[str, list[ObsSeries]] = {}
+    siblings: list[ObsSeries] = []
+    for other_id, series in all_series.items():
+        other = known.get(other_id)
+        if other is None or other_id == entity.entity_id or not len(series):
+            continue
+        if other.is_aggregate != entity.is_aggregate:
+            continue
+        if other.competitor_unit == entity.competitor_unit:
+            siblings.append(series)  # same verified owner: never a competitor or a benchmark member
+            continue
+        units.setdefault(other.competitor_unit, []).append(series)
+    return Peers(units, siblings)
+
+
+_PERIOD_SQL = {
+    "day": "obs_date",
+    "week": "date_trunc('week', obs_date)::DATE",
+    "month": "date_trunc('month', obs_date)::DATE",
+}
+
+
+def wholesale_levels(
+    con: duckdb.DuckDBPyConnection, dataset: DatasetInfo, product_key: str, freq: str
+) -> tuple[dict[date, float], str, list[tuple[str, str]]] | str:
+    """Wholesale index for a retail series: per period, the median over sellers of ONE exchange/wholesale price type
+    of the same product_id (priority WHOLESALE_PRIORITY), from datasets of a compatible class. Minimum and maximum
+    prices are never averaged together. Returns (levels by period start, price type, [(dataset, class)]) or the
+    reason (Uzbek) there is none."""
+    product_id = con.execute(
+        "SELECT any_value(product_id) FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?",
+        [dataset.dataset_id, product_key],
+    ).fetchone()
+    if not product_id or product_id[0] is None:
+        return "mahsulot identifikatori topilmadi"
+    where, params = price_scope(dataset)
+    rows = con.execute(
+        f"SELECT p.price_type, p.dataset_id, p.data_class, count(*) FROM obs.price_observations p"
+        f" WHERE {where} AND p.product_id = ? AND p.market_type IN ('exchange', 'wholesale') AND p.eligible"
+        " GROUP BY 1, 2, 3",
+        [*params, product_id[0]],
+    ).fetchall()
+    available = {str(r[0]) for r in rows}
+    chosen = next((t for t in WHOLESALE_PRIORITY if t in available), None)
+    if chosen is None:
+        return f"«{product_id[0]}» uchun mos sinfdagi ulgurji yoki birja narxi yo‘q"
+    levels = con.execute(
+        f"SELECT {_PERIOD_SQL[freq]}, median(price_value) FROM obs.price_observations p WHERE {where}"
+        " AND p.product_id = ? AND p.market_type IN ('exchange', 'wholesale') AND p.eligible AND p.price_type = ?"
+        " AND price_value > 0 GROUP BY 1 ORDER BY 1",
+        [*params, product_id[0], chosen],
+    ).fetchall()
+    datasets = sorted({(str(r[1]), str(r[2])) for r in rows if str(r[0]) == chosen})
+    return {r[0]: float(r[1]) for r in levels}, chosen, datasets
+
+
 class Estimator:
     def __init__(
         self,
@@ -303,7 +373,9 @@ class Estimator:
             input_datasets=inputs,
             data_class=Provenance.estimated_parameters,
         )
-        peers = self._peers(key, choice.freq, entity, window_start, window_end)
+        peers = independent_units(
+            self.con, self.dataset, self.entities, key, choice.freq, entity, window_start, window_end
+        )
         self.ctx = _Ctx(draft, s, choice.reason_uz, peers)
         self._price_behavior()
         self._rigidity()
@@ -322,24 +394,6 @@ class Estimator:
             [key.dataset_id, key.product_key, key.price_type, entity_id],
         ).fetchone()
         return str(row[0]) if row else "exchange"
-
-    def _peers(
-        self, key: SeriesKey, freq: str, entity: EntityInfo, start: date | None, end: date | None
-    ) -> Peers:
-        all_series = load_entity_series(self.con, self.dataset, key, freq, None, start, end)
-        units: dict[str, list[ObsSeries]] = {}
-        siblings: list[ObsSeries] = []
-        for other_id, series in all_series.items():
-            other = self.entities.get(other_id)
-            if other is None or other_id == entity.entity_id or not len(series):
-                continue
-            if other.is_aggregate != entity.is_aggregate:
-                continue  # aggregates are compared only with aggregates, enterprises with enterprises
-            if other.competitor_unit == entity.competitor_unit:
-                siblings.append(series)  # same verified owner: never a competitor or a benchmark member
-                continue
-            units.setdefault(other.competitor_unit, []).append(series)
-        return Peers(units, siblings)
 
     # ------------------------------------------------------------------------------------------ helpers
 
@@ -897,42 +951,6 @@ class Estimator:
             "sensitivity", "fx", label, "usd_uzs", y, x, model, f"Kurs manbasi: {sources}.", sources
         )
 
-    def _wholesale_levels(self) -> tuple[dict[date, float], str, list[tuple[str, str]]] | str:
-        s = self.ctx.series
-        product_id = self.con.execute(
-            "SELECT any_value(product_id) FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?",
-            [s.dataset_id, s.product_key],
-        ).fetchone()
-        if not product_id or product_id[0] is None:
-            return "mahsulot identifikatori topilmadi"
-        where, params = price_scope(self.dataset)
-        rows = self.con.execute(
-            f"SELECT p.price_type, p.dataset_id, p.data_class, count(*) FROM obs.price_observations p"
-            f" WHERE {where} AND p.product_id = ? AND p.market_type IN ('exchange', 'wholesale') AND p.eligible"
-            " GROUP BY 1, 2, 3",
-            [*params, product_id[0]],
-        ).fetchall()
-        available = {str(r[0]) for r in rows}
-        chosen = next((t for t in WHOLESALE_PRIORITY if t in available), None)
-        if chosen is None:
-            return (
-                f"«{product_id[0]}» uchun mos sinfdagi ulgurji yoki birja narxi yo‘q: chakana → ulgurji uzatish "
-                "baholanmaydi"
-            )
-        period = {
-            "day": "obs_date",
-            "week": "date_trunc('week', obs_date)::DATE",
-            "month": "date_trunc('month', obs_date)::DATE",
-        }[s.freq]
-        levels = self.con.execute(
-            f"SELECT {period}, median(price_value) FROM obs.price_observations p WHERE {where} AND p.product_id = ?"
-            " AND p.market_type IN ('exchange', 'wholesale') AND p.eligible AND p.price_type = ? AND price_value > 0"
-            " GROUP BY 1 ORDER BY 1",
-            [*params, product_id[0], chosen],
-        ).fetchall()
-        datasets = sorted({(str(r[1]), str(r[2])) for r in rows if str(r[0]) == chosen})
-        return {r[0]: float(r[1]) for r in levels}, chosen, datasets
-
     def _pass_through(self, inputs: list[dict[str, Any]]) -> None:
         c = self.ctx
         label = "Ulgurji narx"
@@ -954,7 +972,8 @@ class Estimator:
                     "kerak",
                 )
             return
-        found = self._wholesale_levels()
+        s = c.series
+        found = wholesale_levels(self.con, self.dataset, s.product_key, s.freq)
         if isinstance(found, str):
             for pid, lbl, unit in ids:
                 self._not(pid, "pass_through", lbl, unit, "—", found)

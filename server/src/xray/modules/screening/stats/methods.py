@@ -334,6 +334,25 @@ EXPLANATION = MethodSpec(
     },
 )
 
+LOCAL_MARKETS = MethodSpec(
+    method_id="district_price_comparison",
+    version="1.0.0",
+    name_uz="Tuman bozorlari taqqoslovi",
+    description_uz=(
+        "Faqat tuman darajasi (do‘kon koordinatalari yo‘q). Har davrda tuman narxi — tumandagi mustaqil birliklar "
+        "(bir egaga tegishli do‘konlar bitta) narxlari medianasi; boshqa tumanlar medianasiga nisbatan foizdagi "
+        "o‘rni, tumanlar orasidagi tarqoqlik (log IQR) va tuman ichidagi tarqoqlik. Agregat va alohida birliklar bitta "
+        "taqqoslovda aralashtirilmaydi. Bozor ulushi kuzatuvlar sonidan hisoblanmaydi; ma’muriy chegara iqtisodiy "
+        "bozor chegarasi emas; xaridorlar oqimi (catchment) ma’lumoti talab qilinadi va mavjud emas."
+    ),
+    thresholds={"min_districts": 2, "min_units_for_dispersion": 3},
+    prerequisites={
+        "district": "Kuzatuvda tuman ko‘rsatilgan bo‘lishi kerak.",
+        "comparison": "Kamida 2 tuman bir davrda kuzatilgan.",
+        "catchments": "Do‘kon koordinatalari va xaridorlar oqimi — mavjud emas (hisoblanmaydi).",
+    },
+)
+
 METHODS: tuple[MethodSpec, ...] = (
     ROBUST_Z,
     IQR,
@@ -348,5 +367,6 @@ METHODS: tuple[MethodSpec, ...] = (
     LIMITATIONS,
     DNA,
     EXPLANATION,
+    LOCAL_MARKETS,
 )
 METHODS_BY_ID: dict[str, MethodSpec] = {m.method_id: m for m in METHODS}
