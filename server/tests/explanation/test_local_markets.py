@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import pytest
 
+from xray.contracts.dna import CompetitorsQuery, MarketsQuery
 from xray.core.errors import NotFound, UnprocessableData
 from xray.core.schemas import Provenance
 from xray.modules.explanation.local_markets import (
     BOUNDARY_NOTE,
     CATCHMENT_NOTE,
     NO_SHARES_NOTE,
-    CompetitorsQuery,
-    MarketsQuery,
     district_competitors,
     geographic_markets,
     market_id,
