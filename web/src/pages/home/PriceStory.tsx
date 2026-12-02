@@ -12,10 +12,11 @@ const StoryChart = lazy(() => import('./StoryChart'))
 /**
  * The one scroll-driven chart story (directive 02 §2): the published daily price range of the uzex.uz series, with
  * the chart held in place while its beats scroll past it. Each beat is a day of the series: the first day, the
- * headline's comparison days (chosen by the API: the same sellers at both ends) and the last day of the period.
+ * series' own comparison days (chosen by the API: the same sellers at both ends) and the last day of the period.
+ * The API serves the series only inside the source's open window; a stale one is labelled as history with its date.
  */
-export function PriceStory({ item, headline }: { item: PublicHighlight; headline?: PublicHighlight }) {
-  const compare = useMemo(() => comparisonOf(headline), [headline])
+export function PriceStory({ item }: { item: PublicHighlight }) {
+  const compare = useMemo(() => comparisonOf(item), [item])
   const steps = useMemo(() => storySteps(item.result, compare), [item.result, compare])
   const [active, setActive] = useState(0)
   const [sectionRef, near] = useInViewOnce<HTMLElement>('800px 0px')
@@ -44,7 +45,7 @@ export function PriceStory({ item, headline }: { item: PublicHighlight; headline
   const observations = factValue(item.result, 'observations')
 
   return (
-    <section ref={sectionRef} id="kuzatuv" className="lp-section lp-story" aria-labelledby="story-title">
+    <section ref={sectionRef} id="tarix" className="lp-section lp-story" aria-labelledby="story-title">
       <header className="lp-section__head">
         <p className="eyebrow">{landing.story.eyebrow}</p>
         <RevealLines id="story-title" className="lp-h2" lines={[landing.story.title]} />
@@ -54,6 +55,12 @@ export function PriceStory({ item, headline }: { item: PublicHighlight; headline
             <Icon name="eye" size={12} />
             {item.data_class_label}
           </span>
+          {item.stale && (
+            <span className="lp-chip lp-chip--stale">
+              <Icon name="history" size={12} />
+              Tarixiy ma’lumot · holati: {formatDate(item.as_of ?? item.period_end)}
+            </span>
+          )}
           <span>{product}</span>
           <span>
             {formatDate(item.period_start)} – {formatDate(item.period_end)}

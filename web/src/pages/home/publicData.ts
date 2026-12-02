@@ -1,14 +1,24 @@
 /**
- * The landing's data: the three public endpoints (server module `public`, contract server/src/xray/contracts/public.py)
- * and pure readers over their AnalyticResult tables. Nothing here invents a value: a reader returns null or an empty
- * list when the result does not carry what a section needs, and the section is then not rendered.
+ * The landing's data: the public endpoints (server module `public`, contract server/src/xray/contracts/public.py) and
+ * pure readers over their AnalyticResult tables. Nothing here invents or formats a shown number: a figure with a
+ * `number_id` is printed as the API's `shown` string, and its evidence comes from GET /public/evidence/{number_id}.
+ * A reader returns null or an empty list when the result does not carry what a section needs, and the section is then
+ * not rendered.
  */
 import { useContext } from 'react'
 import { QueryClientContext, useQuery } from '@tanstack/react-query'
 import { getJson, rawFetch } from '../../api/client'
-import type { AnalyticResult, PublicHighlight, PublicHighlights, PublicRegistryCoverage, PublicSimulationTeaser } from '../../api/generated/openapi'
+import { formatDate } from '../../lib/format'
+import type {
+  AnalyticResult,
+  PublicEvidence,
+  PublicHighlight,
+  PublicHighlights,
+  PublicRegistryCoverage,
+  PublicSimulationTeaser,
+} from '../../api/generated/openapi'
 
-export type { PublicHighlight, PublicHighlights, PublicRegistryCoverage, PublicSimulationTeaser }
+export type { PublicEvidence, PublicHighlight, PublicHighlights, PublicRegistryCoverage, PublicSimulationTeaser }
 
 const STALE = 5 * 60_000
 
@@ -43,6 +53,53 @@ export function useSimulationTeaser() {
       return response.status === 204 ? null : ((await response.json()) as PublicSimulationTeaser)
     },
   })
+}
+
+const evidencePath = (numberId: string) => `/api/v1/public/evidence/${encodeURIComponent(numberId)}`
+
+/** The evidence of one shown number: source files, the exact rows with their line numbers, formula and method. */
+export function useEvidence(numberId: string | null) {
+  return useQuery({
+    queryKey: ['public', 'evidence', numberId],
+    staleTime: STALE,
+    enabled: numberId !== null,
+    queryFn: () => getJson<PublicEvidence>(evidencePath(numberId as string)),
+  })
+}
+
+/** The downloadable evidence pack (zip: rows.csv, sources.csv, method.json, README.txt). */
+export const evidencePackUrl = (numberId: string) => `${evidencePath(numberId)}/pack`
+
+/** The page anchor that opens a number's evidence in the evidence section (see EvidenceSection). */
+export const EVIDENCE_HASH = '#isbot:'
+export const evidenceHref = (numberId: string) => `${EVIDENCE_HASH}${numberId}`
+
+/** A shown number: an item with its id and the API's display string. */
+export function isNumber(item: PublicHighlight): item is PublicHighlight & { number_id: string; shown: string } {
+  return typeof item.number_id === 'string' && typeof item.shown === 'string'
+}
+
+/**
+ * The numbers the landing shows: current ones, and stale exchange quotes labelled as such. A stale headline or a stale
+ * official rate is not shown (an old rate would read as today's).
+ */
+export function shownNumbers(h: PublicHighlights | undefined): (PublicHighlight & { number_id: string; shown: string })[] {
+  return (h?.items ?? []).filter(isNumber).filter((i) => !i.stale || i.kind === 'exchange_quote')
+}
+
+/** The subject of an item: its title up to the first colon. */
+export const subjectOf = (item: { title_uz: string }) => item.title_uz.split(':')[0]
+
+export function limitationsOf(item: PublicHighlight): string[] {
+  return item.result.quality?.limitations ?? []
+}
+
+/** "26.10–16.11.2026" within one year, else both dates in full. */
+export function formatSpan(start: string, end: string): string {
+  const a = formatDate(start)
+  const b = formatDate(end)
+  if (a === b) return b
+  return a.slice(6) === b.slice(6) ? `${a.slice(0, 5)}–${b}` : `${a} – ${b}`
 }
 
 export function itemOf(h: PublicHighlights | undefined, kind: PublicHighlight['kind']): PublicHighlight | undefined {
@@ -89,7 +146,7 @@ export interface StoryStep {
   kind: 'start' | 'compare_start' | 'compare_end' | 'end'
 }
 
-/** The headline's comparison (the API chose the days: the same seller set at both ends), from its facts. */
+/** A history series' comparison (the API chose the days: the same seller set at both ends), from its own facts. */
 export interface Comparison {
   start: string
   end: string
@@ -97,18 +154,18 @@ export interface Comparison {
   changePct: number | null
 }
 
-export function comparisonOf(headline: PublicHighlight | undefined): Comparison | null {
-  if (!headline) return null
-  const start = factValue(headline.result, 'start_date')
-  const end = factValue(headline.result, 'end_date')
-  const sellers = factValue(headline.result, 'sellers')
-  const change = factValue(headline.result, 'change_pct')
+export function comparisonOf(item: PublicHighlight | undefined): Comparison | null {
+  if (!item) return null
+  const start = factValue(item.result, 'start_date')
+  const end = factValue(item.result, 'end_date')
+  const sellers = factValue(item.result, 'sellers')
+  const change = factValue(item.result, 'change_pct')
   if (typeof start !== 'string' || typeof end !== 'string' || typeof sellers !== 'number') return null
   return { start, end, sellers, changePct: typeof change === 'number' ? change : null }
 }
 
 /**
- * The beats of the price story, read from the series: its first day, the headline's comparison days when the API
+ * The beats of the price story, read from the series: its first day, the series' comparison days when the API
  * gave them (start, if later than the first day, and end), and the series' last day when it is not the comparison end.
  */
 export function storySteps(result: AnalyticResult, compare: Comparison | null = null): StoryStep[] {

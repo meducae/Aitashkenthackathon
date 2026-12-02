@@ -2,36 +2,37 @@ import { useEffect, useRef } from 'react'
 import { landing } from '../../content'
 import { formatDate } from '../../lib/format'
 import { EnginesSection } from './EnginesSection'
+import { EvidenceSection } from './EvidenceSection'
 import { PriceStory } from './PriceStory'
 import { RegistrySection } from './RegistrySection'
 import { TeaserSection } from './TeaserSection'
 import { Ticker } from './Ticker'
-import { hostOf, itemOf, itemsOf, useHighlights, useRegistryCoverage, useSimulationTeaser } from './publicData'
+import { hostOf, itemsOf, shownNumbers, useHighlights, useRegistryCoverage, useSimulationTeaser } from './publicData'
 
 /**
  * Everything below the hero, as one lazily loaded chunk. Every number comes from GET /api/v1/public/*; a section
- * whose data is missing or empty is not rendered. Observed sections come first; the simulation teaser has its own
- * section after them, never beside an observed figure.
+ * whose data is missing or empty is not rendered. The current numbers come first, then their evidence, then observed
+ * history (only inside its source's open window); the simulation teaser has its own section after them, never beside
+ * an observed figure.
  */
 export default function LandingSections() {
   const highlights = useHighlights()
   const coverage = useRegistryCoverage()
   const teaser = useSimulationTeaser()
 
-  const items = highlights.data?.items ?? []
-  const ticker = items.filter((i) => i.kind !== 'headline')
+  const numbers = shownNumbers(highlights.data)
+  const ticker = numbers.filter((i) => i.kind !== 'headline')
   const story = itemsOf(highlights.data, 'sugar_daily_range')[0]
-  const headline = itemOf(highlights.data, 'headline')
 
   useScrollToHashWhenReady(highlights.isSuccess && coverage.isFetched)
 
-  // One line per source and subject; the full-period series wins over the headline drawn from it.
+  // One line per source and subject.
   const sources = [
-    ...[...ticker, ...(headline ? [headline] : [])].map((i) => ({
+    ...[...numbers, ...(story ? [story] : [])].map((i) => ({
       url: i.source_url,
-      what: i.title_uz.split(':')[0],
+      what: i.kind === 'exchange_quote' ? i.title_uz : i.title_uz.split(':')[0],
       from: i.period_start as string | null,
-      to: i.period_end as string | null,
+      to: (i.as_of ?? i.period_end) as string | null,
     })),
     ...(coverage.data?.source_url && coverage.data.items.length > 0
       ? [{ url: coverage.data.source_url, what: coverage.data.title_uz, from: null, to: null }]
@@ -40,8 +41,9 @@ export default function LandingSections() {
 
   return (
     <div className="lp-sections">
-      {ticker.length > 0 && <Ticker items={ticker} />}
-      {story && <PriceStory item={story} headline={headline} />}
+      {ticker.length > 0 && <Ticker items={ticker} freshness={highlights.data?.freshness_date} />}
+      {numbers.length > 0 && <EvidenceSection items={numbers} />}
+      {story && <PriceStory item={story} />}
       {coverage.data && <RegistrySection coverage={coverage.data} />}
       <EnginesSection />
       {teaser.data && <TeaserSection teaser={teaser.data} />}
@@ -73,7 +75,8 @@ export default function LandingSections() {
   )
 }
 
-/** A deep link to a data section (/#kuzatuv) can only scroll once the section exists, after its data arrived. */
+/** A deep link to a data section (/#kuzatuv) can only scroll once the section exists, after its data arrived.
+ * Evidence links (#isbot:<number_id>) are handled by the evidence section itself. */
 function useScrollToHashWhenReady(ready: boolean) {
   const done = useRef(false)
   useEffect(() => {
