@@ -1,0 +1,329 @@
+{
+ "version": 1,
+ "description": "Curated match definitions: stat.gov.kz T-15-03-M items -> catalogue products and SIAT 3780 series. Reviewed by xray-intl on 2026-12-03; analysts decide further through POST /intl/matches/{id}/decisions.",
+ "matches": [
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Сахар-песок",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "sugar",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Shakar",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "Ikki manba bir xil tovarni nomlaydi: stat.gov.kz «Сахар-песок», SIAT 3780 «Сахар песок» (ruscha nomi); ikkalasi ham chakana o‘rtacha narx. Birlik: 1 kg.",
+   "spec_notes": [
+    "Qadoqlangan yoki tortib sotilishi ikki manbada ham ko‘rsatilmagan."
+   ],
+   "decision": "approved",
+   "decision_reason_uz": "Ta’rif va birlik mos (moslashtirish fayli, xray-intl, 2026-12-03); tahlilchi rad etishi mumkin."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Мука пшеничная высшего сорта",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "flour",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Oliy navli bug'doy uni",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "Ikki manba bir xil tovarni nomlaydi: stat.gov.kz «Мука пшеничная высшего сорта», SIAT 3780 «Мука пшеничная высшего сорта» (ruscha nomi); ikkalasi ham chakana o‘rtacha narx. Nav bir xil (oliy nav), birlik 1 kg.",
+   "spec_notes": [
+    "Ishlab chiqaruvchi va qadoq hajmi ikki manbada ham ko‘rsatilmagan."
+   ],
+   "decision": "approved",
+   "decision_reason_uz": "Ta’rif va birlik mos (moslashtirish fayli, xray-intl, 2026-12-03); tahlilchi rad etishi mumkin."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Масло подсолнечное, литр",
+   "foreign_unit": "литр",
+   "product_id": "sunflower_oil",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Kungaboqar yog'i (1 litr)",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "l",
+   "basis_uz": "Ikki manba bir xil tovarni nomlaydi: stat.gov.kz «Масло подсолнечное, литр», SIAT 3780 «Масло подсолнечное (1 литр)» (ruscha nomi); ikkalasi ham chakana o‘rtacha narx. Birlik: 1 litr.",
+   "spec_notes": [
+    "Tozalangan yoki tozalanmaganligi ikki manbada ham ko‘rsatilmagan."
+   ],
+   "decision": "approved",
+   "decision_reason_uz": "Ta’rif va birlik mos (moslashtirish fayli, xray-intl, 2026-12-03); tahlilchi rad etishi mumkin."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Масло сливочное",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "butter",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Sariyog'",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "Ikki manba bir xil tovarni nomlaydi: stat.gov.kz «Масло сливочное», SIAT 3780 «Масло сливочное» (ruscha nomi); ikkalasi ham chakana o‘rtacha narx. Birlik: 1 kg.",
+   "spec_notes": [
+    "Yog‘lilik darajasi ikki manbada ham ko‘rsatilmagan."
+   ],
+   "decision": "approved",
+   "decision_reason_uz": "Ta’rif va birlik mos (moslashtirish fayli, xray-intl, 2026-12-03); tahlilchi rad etishi mumkin."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Лук репчатый",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "onions",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Piyoz",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "Ikki manba bir xil tovarni nomlaydi: stat.gov.kz «Лук репчатый», SIAT 3780 «Лук репчатый» (ruscha nomi); ikkalasi ham chakana o‘rtacha narx. Birlik: 1 kg.",
+   "spec_notes": [
+    "Yangi meva-sabzavot: narx mavsumga bog‘liq; ikki tomon bir oy uchun taqqoslanadi, navi va yetishtirish usuli (issiqxona yoki ochiq yer) ikki manbada ham ko‘rsatilmagan."
+   ],
+   "decision": "approved",
+   "decision_reason_uz": "Ta’rif va birlik mos (moslashtirish fayli, xray-intl, 2026-12-03); tahlilchi rad etishi mumkin."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Морковь",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "carrots",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Sabzi",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "Ikki manba bir xil tovarni nomlaydi: stat.gov.kz «Морковь», SIAT 3780 «Морковь» (ruscha nomi); ikkalasi ham chakana o‘rtacha narx. Birlik: 1 kg.",
+   "spec_notes": [
+    "Yangi meva-sabzavot: narx mavsumga bog‘liq; ikki tomon bir oy uchun taqqoslanadi, navi va yetishtirish usuli (issiqxona yoki ochiq yer) ikki manbada ham ko‘rsatilmagan."
+   ],
+   "decision": "approved",
+   "decision_reason_uz": "Ta’rif va birlik mos (moslashtirish fayli, xray-intl, 2026-12-03); tahlilchi rad etishi mumkin."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Картофель",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "potatoes",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Kartoshka",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "Ikki manba bir xil tovarni nomlaydi: stat.gov.kz «Картофель», SIAT 3780 «Картофель» (ruscha nomi); ikkalasi ham chakana o‘rtacha narx. Birlik: 1 kg.",
+   "spec_notes": [
+    "Yangi meva-sabzavot: narx mavsumga bog‘liq; ikki tomon bir oy uchun taqqoslanadi, navi va yetishtirish usuli (issiqxona yoki ochiq yer) ikki manbada ham ko‘rsatilmagan."
+   ],
+   "decision": "approved",
+   "decision_reason_uz": "Ta’rif va birlik mos (moslashtirish fayli, xray-intl, 2026-12-03); tahlilchi rad etishi mumkin."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Огурцы",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "cucumbers",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Bodring",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "Ikki manba bir xil tovarni nomlaydi: stat.gov.kz «Огурцы», SIAT 3780 «Огурцы» (ruscha nomi); ikkalasi ham chakana o‘rtacha narx. Birlik: 1 kg.",
+   "spec_notes": [
+    "Yangi meva-sabzavot: narx mavsumga bog‘liq; ikki tomon bir oy uchun taqqoslanadi, navi va yetishtirish usuli (issiqxona yoki ochiq yer) ikki manbada ham ko‘rsatilmagan."
+   ],
+   "decision": "approved",
+   "decision_reason_uz": "Ta’rif va birlik mos (moslashtirish fayli, xray-intl, 2026-12-03); tahlilchi rad etishi mumkin."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Помидоры",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "tomatoes",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Pomidor",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "Ikki manba bir xil tovarni nomlaydi: stat.gov.kz «Помидоры», SIAT 3780 «Помидоры» (ruscha nomi); ikkalasi ham chakana o‘rtacha narx. Birlik: 1 kg.",
+   "spec_notes": [
+    "Yangi meva-sabzavot: narx mavsumga bog‘liq; ikki tomon bir oy uchun taqqoslanadi, navi va yetishtirish usuli (issiqxona yoki ochiq yer) ikki manbada ham ko‘rsatilmagan."
+   ],
+   "decision": "approved",
+   "decision_reason_uz": "Ta’rif va birlik mos (moslashtirish fayli, xray-intl, 2026-12-03); tahlilchi rad etishi mumkin."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Яблоки",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "apples",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Olma",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "Ikki manba bir xil tovarni nomlaydi: stat.gov.kz «Яблоки», SIAT 3780 «Яблоки» (ruscha nomi); ikkalasi ham chakana o‘rtacha narx. Birlik: 1 kg.",
+   "spec_notes": [
+    "Yangi meva-sabzavot: narx mavsumga bog‘liq; ikki tomon bir oy uchun taqqoslanadi, navi va yetishtirish usuli (issiqxona yoki ochiq yer) ikki manbada ham ko‘rsatilmagan."
+   ],
+   "decision": "approved",
+   "decision_reason_uz": "Ta’rif va birlik mos (moslashtirish fayli, xray-intl, 2026-12-03); tahlilchi rad etishi mumkin."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Лимоны",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "lemons",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Limon",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "Ikki manba bir xil tovarni nomlaydi: stat.gov.kz «Лимоны», SIAT 3780 «Лимоны» (ruscha nomi); ikkalasi ham chakana o‘rtacha narx. Birlik: 1 kg.",
+   "spec_notes": [
+    "Ikki mamlakatda ham asosan import: yetkazish masofasi va yo‘li farq qiladi."
+   ],
+   "decision": "approved",
+   "decision_reason_uz": "Ta’rif va birlik mos (moslashtirish fayli, xray-intl, 2026-12-03); tahlilchi rad etishi mumkin."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Яйца 1 категория, десяток",
+   "foreign_unit": "десяток",
+   "product_id": "eggs",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Tuxum (10 dona)",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "pcs",
+   "basis_uz": "stat.gov.kz «Яйца 1 категория, десяток» va SIAT 3780 «Яйца (10 штук)»: birlik mos (10 dona), lekin SIAT tuxum toifasini (vazn sinfini) ko‘rsatmaydi.",
+   "spec_notes": [
+    "Tuxum toifasi (vazn sinfi) faqat Qozog‘iston tomonida ko‘rsatilgan."
+   ],
+   "decision": "needs_review",
+   "decision_reason_uz": "Ko‘rib chiqish kerak: SIAT tuxum toifasini ko‘rsatmaydi, 1-toifa bilan tenglik isbotlanmagan."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Рис шлифованный, полированный",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "rice",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Guruch",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "stat.gov.kz «Рис шлифованный, полированный» va SIAT 3780 «Рис»: SIAT guruch navini va ishlov berilishini ko‘rsatmaydi.",
+   "spec_notes": [
+    "O‘zbekiston bozorida guruch navlari (devzira, lazer va boshqalar) narxi keskin farq qiladi."
+   ],
+   "decision": "needs_review",
+   "decision_reason_uz": "Ko‘rib chiqish kerak: nav va ishlov berilishi bo‘yicha tenglik isbotlanmagan."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Говядина с костями",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "beef",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Mol go'shti",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "stat.gov.kz «Говядина с костями» va SIAT 3780 «Говядина»: SIAT suyakli yoki suyaksizligini ko‘rsatmaydi.",
+   "spec_notes": [
+    "Suyakli va suyaksiz go‘sht narxi sezilarli farq qiladi."
+   ],
+   "decision": "needs_review",
+   "decision_reason_uz": "Ko‘rib chiqish kerak: SIAT go‘shtning suyakli-suyaksizligini ko‘rsatmaydi."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Баранина, включая бескостную",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "mutton",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Qo'y go'shti",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "stat.gov.kz «Баранина, включая бескостную» va SIAT 3780 «Баранина»: Qozog‘iston qatori suyaksiz go‘shtni ham qamraydi, SIAT ko‘rsatmaydi.",
+   "spec_notes": [
+    "Qamrov (suyakli va suyaksiz) faqat Qozog‘iston tomonida ko‘rsatilgan."
+   ],
+   "decision": "needs_review",
+   "decision_reason_uz": "Ko‘rib chiqish kerak: qamrov bir xilligi isbotlanmagan."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Куры",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "poultry",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Tovuq go'shti",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "stat.gov.kz «Куры» (butun tovuq) va SIAT 3780 «Мясо птицы» (parranda go‘shti): mahsulot shakli farq qilishi mumkin.",
+   "spec_notes": [
+    "Butun tovuq va bo‘lak go‘sht narxi farq qiladi."
+   ],
+   "decision": "needs_review",
+   "decision_reason_uz": "Ko‘rib chiqish kerak: butun tovuq va parranda go‘shti tengligi isbotlanmagan."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Капуста белокочанная",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "cabbage",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Karam",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "stat.gov.kz «Капуста белокочанная» va SIAT 3780 «Капуста»: SIAT karam turini ko‘rsatmaydi.",
+   "spec_notes": [
+    "Yangi meva-sabzavot: narx mavsumga bog‘liq; ikki tomon bir oy uchun taqqoslanadi, navi va yetishtirish usuli (issiqxona yoki ochiq yer) ikki manbada ham ko‘rsatilmagan."
+   ],
+   "decision": "needs_review",
+   "decision_reason_uz": "Ko‘rib chiqish kerak: SIAT oq boshli karam ekanini ko‘rsatmaydi."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Хлеб пшеничный из муки первого сорта",
+   "foreign_unit": "в теңге за килограмм",
+   "product_id": "bread",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "1-nav bug'doy unidan non",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "kg",
+   "basis_uz": "stat.gov.kz «Хлеб пшеничный из муки первого сорта» va SIAT 3780 «Хлеб пшеничный из муки 1-го сорта»: ta’rif bir xil, lekin non shakli va retsepti (buxanka va o‘zbek noni) farq qilishi mumkin.",
+   "spec_notes": [
+    "Non shakli, og‘irligi va retsepti mamlakatlar orasida farq qiladi."
+   ],
+   "decision": "needs_review",
+   "decision_reason_uz": "Ko‘rib chiqish kerak: nomlar mos, mahsulot shakli bo‘yicha tenglik isbotlanmagan."
+  },
+  {
+   "source_id": "kz_stat_retail",
+   "country": "KZ",
+   "foreign_item": "Молоко 2,2-2,5% жирности, литр",
+   "foreign_unit": "литр",
+   "product_id": "milk_fresh",
+   "domestic_dataset_id": "siat_3780",
+   "domestic_spec_label": "Yangi sog'ilgan sut (1 litr)",
+   "domestic_price_type": "average_market",
+   "comparison_unit": "l",
+   "basis_uz": "stat.gov.kz «Молоко 2,2-2,5% жирности, литр» (qadoqlangan, standartlangan sut) va SIAT 3780 «Молоко свежее (1 литр)» (bozordagi yangi sog‘ilgan sut).",
+   "spec_notes": [
+    "Qayta ishlangan qadoqlangan sut va yangi sog‘ilgan sut boshqa mahsulotlar."
+   ],
+   "decision": "rejected",
+   "decision_reason_uz": "Rad etilgan: qayta ishlangan qadoqlangan sut yangi sog‘ilgan sut bilan taqqoslanmaydi."
+  }
+ ]
+}
