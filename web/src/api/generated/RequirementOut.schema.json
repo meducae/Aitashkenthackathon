@@ -1,0 +1,55 @@
+{
+ "properties": {
+  "code": {
+   "title": "Code",
+   "type": "string"
+  },
+  "clause": {
+   "title": "Clause",
+   "type": "string"
+  },
+  "description_uz": {
+   "title": "Description Uz",
+   "type": "string"
+  },
+  "parameters": {
+   "additionalProperties": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "integer"
+     },
+     {
+      "type": "number"
+     }
+    ]
+   },
+   "title": "Parameters",
+   "type": "object"
+  },
+  "status": {
+   "enum": [
+    "verified_from_source",
+    "interpretation_needs_review"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "document_slug": {
+   "title": "Document Slug",
+   "type": "string"
+  }
+ },
+ "required": [
+  "code",
+  "clause",
+  "description_uz",
+  "parameters",
+  "status",
+  "document_slug"
+ ],
+ "title": "RequirementOut",
+ "type": "object"
+}

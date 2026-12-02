@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { I18nProvider } from 'react-aria-components'
 import { RouterProvider } from 'react-router'
 import '@fontsource/ibm-plex-sans/300.css'
 import '@fontsource/ibm-plex-sans/400.css'
@@ -16,7 +15,6 @@ import './workspace/workspace.css'
 import { ApiProblem } from './api/client'
 import { AuthProvider } from './app/auth'
 import { createAppRouter } from './app/router'
-import { ToastProvider } from './design-system/components'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -37,12 +35,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <MotionConfig reducedMotion="user">
-          {/* ru-UZ number and date parsing matches Uzbek conventions (1 250,5; dd.mm.yyyy). */}
-          <I18nProvider locale="ru-UZ">
-            <ToastProvider>
-              <RouterProvider router={router} />
-            </ToastProvider>
-          </I18nProvider>
+          <RouterProvider router={router} />
         </MotionConfig>
       </AuthProvider>
     </QueryClientProvider>

@@ -12,6 +12,7 @@ Endpoints (/api/v1), permission market.read unless stated:
   GET  /regulatory/products?registry_id=&as_of=     list[EntryOut] in force on `as_of` (default today)
   GET  /regulatory/documents                        list[DocumentOut] with versions (URL, retrieved, sha256, edition)
   GET  /regulatory/requirements                     list[RequirementOut] (e.g. sharp_price_swing_30d)
+  GET  /regulatory/reference-rates?rate_id=         list[ReferenceRateOut] (e.g. the CBU base rate history)
   POST /regulatory/documents/{slug}/refresh         -> JobRef (regulatory.manage; network must be allowed)
   POST /regulatory/entries/{id}/products            map an entry to analytical products (regulatory.manage)"""
 
@@ -20,7 +21,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
-from xray.core.schemas import ApiModel
+from xray.core.schemas import ApiModel, DecimalStr, Provenance
 
 
 class DocumentVersionOut(ApiModel):
@@ -44,6 +45,12 @@ class DocumentOut(ApiModel):
     versions: list[DocumentVersionOut]
 
 
+class EntryCoverage(ApiModel):
+    dataset_id: str
+    data_class: Provenance
+    label: str
+
+
 class EntryOut(ApiModel):
     id: str
     registry_id: Literal["exchange_listed", "essential_goods"]
@@ -62,7 +69,9 @@ class EntryOut(ApiModel):
     document_slug: str
     edition_date: date | None
     product_ids: list[str]  # mapped analytical products (confirmed mappings only)
-    observed_datasets: list[str]  # datasets in the current snapshot that cover this entry
+    # Datasets in the current snapshot that cover this entry, one item per (dataset, data class). The web shows
+    # observed-family classes as coverage and synthetic_evaluation only in synthetic evaluation mode, with its label.
+    coverage: list[EntryCoverage]
 
 
 class RegistryOut(ApiModel):
@@ -71,6 +80,16 @@ class RegistryOut(ApiModel):
     description_uz: str
     document_slug: str
     entries_in_force: int  # counted from the stored text, never hard-coded
+
+
+class ReferenceRateOut(ApiModel):
+    rate_id: str  # cbu_base_rate
+    value: DecimalStr  # percent per year
+    effective_from: date
+    effective_to: date | None
+    source_url: str
+    retrieved_at: datetime
+    sha256: str | None
 
 
 class RequirementOut(ApiModel):

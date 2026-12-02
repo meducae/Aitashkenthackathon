@@ -19,11 +19,10 @@ import { sourcesRoutes } from '../features/sources/routes'
 import { uzexRoutes } from '../features/uzex/routes'
 import { DesignPageLazy } from '../pages/DesignPageLazy'
 import { HomePage } from '../pages/HomePage'
-import { LoginPage } from '../pages/LoginPage'
 import { MethodPage } from '../pages/MethodPage'
 import { WorkspaceHome } from '../workspace/WorkspaceHome'
-import { WorkspaceLayout } from '../workspace/WorkspaceLayout'
-import { RequireAuth } from './auth'
+import { LoginPageLazy, WorkspaceRootLazy } from './lazyRoots'
+
 
 export const routes: RouteObject[] = [
   {
@@ -35,13 +34,12 @@ export const routes: RouteObject[] = [
       { path: 'dizayn', element: <DesignPageLazy /> },
     ],
   },
-  { path: '/kirish', element: <LoginPage /> },
   {
-    element: (
-      <RequireAuth>
-        <WorkspaceLayout />
-      </RequireAuth>
-    ),
+    path: '/kirish',
+    element: <LoginPageLazy />,
+  },
+  {
+    element: <WorkspaceRootLazy />,
     children: [
       { path: '/ish', element: <WorkspaceHome /> },
       ...monitoringRoutes,

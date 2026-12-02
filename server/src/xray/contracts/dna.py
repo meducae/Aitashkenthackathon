@@ -80,7 +80,9 @@ class DnaProfileOut(ApiModel):
     entity_label: str
     owner_id: str | None
     product_key: str
+    price_type: str  # one profile describes one price series
     market_type: str
+    geography: dict[str, str | None]  # region_id, district
     profile_type: Literal["wholesale", "retail", "aggregate"]
     observation_freq: Literal["day", "week", "month"]
     window_start: date

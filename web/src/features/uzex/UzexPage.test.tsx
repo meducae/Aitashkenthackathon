@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import '../../design-system/testing/render'
+import { ToastProvider } from '../../design-system/components'
+import { DATASETS, enterpriseSeries, matrix, row } from './fixtures.test-helpers'
+import SeriesPage from './SeriesPage'
+import { installLayoutStubs } from './testEnv.test-helpers'
+import UzexPage from './UzexPage'
+
+vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: () => true }) }))
+// jsdom has no canvas; the chart host is covered by its own tests, so it renders its accessible name only.
+vi.mock('../../charts/Chart', () => ({
+  Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
+}))
+
+beforeAll(() => installLayoutStubs())
+afterEach(() => vi.unstubAllGlobals())
+
+type Handler = (url: URL) => { status?: number; body: unknown }
+
+function stubApi(handler: Handler) {
+  const calls: URL[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const url = new URL(input, 'http://localhost')
+      calls.push(url)
+      const { status = 200, body } = handler(url)
+      return new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' },
+      })
+    }),
+  )
+  return calls
+}
+
+function Where() {
+  const location = useLocation()
+  return <p data-testid="where">{location.pathname + location.search}</p>
+}
+
+function renderAt(path: string, extra?: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/uzex" element={<UzexPage />} />
+            <Route path="/uzex/:entityId" element={<SeriesPage />} />
+          </Routes>
+          <Where />
+          {extra}
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
+  )
+}
+
+const routes: Handler = (url) => {
+  if (url.pathname.endsWith('/surveillance/datasets')) return { body: DATASETS }
+  if (url.pathname.endsWith('/surveillance/uzex/matrix')) return { body: matrix() }
+  if (url.pathname.endsWith('/surveillance/rules')) return { body: matrix().rules }
+  if (url.pathname.includes('/surveillance/uzex/enterprises/')) return { body: enterpriseSeries() }
+  return { status: 404, body: { title: 'Not found', status: 404, detail: 'yo‘q', code: 'not_found' } }
+}
+
+describe('UzexPage', () => {
+  it('loads the first observed dataset and requests the matrix with the URL filters', async () => {
+    const calls = stubApi(routes)
+    renderAt('/uzex?mode=non_decreasing&min_move=0.5&product=sugar')
+    expect(await screen.findByRole('grid', { name: /Narx matritsasi/ })).toBeTruthy()
+    const matrixCall = calls.find((u) => u.pathname.endsWith('/uzex/matrix'))!
+    expect(matrixCall.searchParams.get('dataset_id')).toBe('uzex_sugar')
+    expect(matrixCall.searchParams.get('mode')).toBe('non_decreasing')
+    expect(matrixCall.searchParams.get('min_move_pct')).toBe('0.5')
+    expect(matrixCall.searchParams.getAll('product_key')).toEqual(['sugar'])
+    // Observed data: no synthetic label, and the source attribution links to uzex.uz.
+    expect(screen.queryByText('Sintetik baholash — tashkilotchi namunasi')).toBeNull()
+    expect(screen.getAllByRole('link', { name: /www\.uzex\.uz/ }).length).toBeGreaterThan(0)
+  })
+
+  it('shows the synthetic registry only in synthetic evaluation mode, with its persistent label', async () => {
+    const calls = stubApi(routes)
+    renderAt('/uzex?eval=1')
+    expect(await screen.findByText('Sintetik baholash — tashkilotchi namunasi')).toBeTruthy()
+    await waitFor(() => expect(calls.some((u) => u.searchParams.get('dataset_id') === 'uzex_registry_sample')).toBe(true))
+  })
+
+  it('refuses a synthetic dataset named in the URL outside synthetic mode', async () => {
+    const calls = stubApi(routes)
+    renderAt('/uzex?dataset=uzex_registry_sample')
+    expect(await screen.findByText('Bu to‘plam boshqa rejimda ochiladi')).toBeTruthy()
+    expect(calls.some((u) => u.pathname.endsWith('/uzex/matrix'))).toBe(false)
+  })
+
+  it('shows an empty state with a way back when no row matches', async () => {
+    stubApi((url) => (url.pathname.endsWith('/uzex/matrix') ? { body: matrix([]) } : routes(url)))
+    renderAt('/uzex?product=sugar')
+    expect(await screen.findByText('Filtrlarga mos qator yo‘q')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrlarni tozalash' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/uzex'))
+  })
+
+  it('shows the API problem and a retry when the matrix fails', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/uzex/matrix')
+        ? { status: 500, body: { title: 'Xato', status: 500, detail: 'Snapshot topilmadi', code: 'snapshot_missing', request_id: 'abcdef123456' } }
+        : routes(url),
+    )
+    renderAt('/uzex')
+    expect(await screen.findByText('Matritsa yuklanmadi')).toBeTruthy()
+    expect(screen.getByText(/Snapshot topilmadi \(so‘rov: abcdef12\)/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Qayta urinish|qayta/i })).toBeTruthy()
+  })
+
+  it('opens the episode analysis page from the inspector', async () => {
+    stubApi(routes)
+    renderAt('/uzex')
+    const grid = await screen.findByRole('grid')
+    fireEvent.focus(grid)
+    fireEvent.keyDown(grid, { key: 'ArrowLeft' })
+    fireEvent.keyDown(grid, { key: 'ArrowLeft' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Epizod tahlili' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('where').textContent).toBe('/uzex/E1?dataset=uzex_sugar&product=sugar&price_type=range_min&date=2024-01-05'),
+    )
+    expect(await screen.findByRole('heading', { level: 1, name: 'Korxona E1' })).toBeTruthy()
+    // The analysis shows API values: R and the formula with the recorded before and end prices.
+    expect(screen.getByText(/Kunlik foizlar yig‘indisi emas/)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /Dalil qatorlari \(4\)/ })).toBeTruthy()
+    expect(screen.getAllByText('Keskin kunlik o‘sish').length).toBeGreaterThan(0)
+  })
+
+  it('keeps rows from a second page addressable by their absolute index', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/uzex/matrix')
+        ? { body: matrix([row()], { total_rows: 150, offset: 100 }) }
+        : routes(url),
+    )
+    renderAt('/uzex?page=1')
+    const grid = await screen.findByRole('grid')
+    expect(grid.getAttribute('aria-rowcount')).toBe('151')
+    expect(screen.getAllByRole('row')[1].getAttribute('aria-rowindex')).toBe('102')
+  })
+})

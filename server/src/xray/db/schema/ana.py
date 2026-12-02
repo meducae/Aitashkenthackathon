@@ -235,6 +235,7 @@ dna_profiles = Table(
     Column("entity_id", Text, nullable=False),
     Column("owner_id", Text),
     Column("product_key", Text, nullable=False),
+    Column("price_type", Text, nullable=False),  # one profile = one price series; types are never mixed
     Column("market_type", Text, nullable=False),  # exchange | wholesale | retail
     Column("geography", JSONB, nullable=False),
     Column("window_start", Date, nullable=False),
@@ -244,13 +245,15 @@ dna_profiles = Table(
         "observation_freq", Text, nullable=False
     ),  # day | week | month: never infer daily rigidity from monthly
     Column("input_datasets", JSONB, nullable=False),  # [{dataset_id, data_class, snapshot_id}]
+    # estimated_parameters when every input is observed-family; a synthetic_evaluation or simulation_output input
+    # keeps that class, so a profile of synthetic data never loses its label.
     Column("data_class", Text, nullable=False, server_default=text("'estimated_parameters'")),
     Column("model_version", Text, nullable=False),
     Column("snapshot_id", Text),
     Column("job_id", UUID(as_uuid=True)),
     Column("created_by", UUID(as_uuid=True)),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    Index("ix_dna_profiles_entity", "entity_type", "entity_id", "product_key"),
+    Index("ix_dna_profiles_entity", "entity_type", "entity_id", "product_key", "price_type"),
     schema="ana",
 )
 
