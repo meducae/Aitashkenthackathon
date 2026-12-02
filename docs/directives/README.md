@@ -13,6 +13,7 @@ override the directive text where the two conflict.
 | `06-narx-nazorati-visual-brief.md` | «Narx nazorati» visual brief: a Tashkent district map with dated values, region → evidence down to the source row, the UZEX episode jump, store DNA as a decision history, simulator controls and result together, MapLibre/PMTiles/Rive/SHARP evaluations, a 90-second demo and acceptance tests. Written against `~/Desktop/hackathonuzdec2` (read-only parity reference). |
 | `07-investigation-hypothesis-engine.md` | Investigation Hypothesis Engine: market events, a versioned registry of 14 economic hypotheses evaluated against evidence (supported / contradicted / unresolved / insufficient, never probabilities), an evidence graph, an action engine, DNA, twin, NarxStat and Claude integration, a 7-region workspace, 15 validation scenarios. |
 | `08-ui-ux-repositioning.md` | UI/UX repositioning of the whole workspace: a visual system with content-aware layouts, compact shapes and a palette derived from the FairTech site; the Monitoring Center as a command center; the AI Analyst as a generative research canvas with a typed block registry; a redesigned 3D mascot; ten screens each with its own composition; verification with screenshots. |
+| `09-master-optimization.md` | Master optimization: one connected Observe → Explain → Investigate → Simulate → Evaluate system; reference audit; implementation matrix from execution; canonical data foundation; a retail intelligence engine (collection, product identity, availability, promotion, substitution, international benchmark); UZEX, Market DNA, hypotheses, explanation, local market and digital twin optimization; a unified investigation canvas with market replay; the adaptive analyst workspace; measured performance; security; consolidation; acceptance workflows A-G; a final report. Carries the user's answers: hide the intro's NAMUNA panel; the mascot is Mezon. |
 
 ## User decisions that override the directives
 
@@ -156,6 +157,50 @@ override the directive text where the two conflict.
     Shared files change only through their owner; the gate and merge rules are unchanged. Sessions verify on their own
     stacks; the lead and the supervisor check the shared stack. Creating logins for sessions on the shared development
     database is blocked by the permission system and is not worked around.
+
+37. **Directive 09 extends 08.** The redesign of 08 continues on the current contracts. Section 20's order governs the
+    new data work: audit, inventory and baselines first; then the canonical data and the retail engine; then their
+    connection to surveillance, DNA, explanation and hypotheses; then local market, digital twin and consumer impact;
+    then the investigation canvas and the analyst workspace; then the frontend and mascot; then full verification.
+38. **User's answers of 2026-12-03.** The mascot is named **Mezon** (decision 30 confirmed). For the intro, the user
+    chose option A, verbatim: "(A) Telefon/planshet joylashuvini tuzatish va namuna yozuvi bilan sotuvchi raqamlarini
+    birga yashirish (tavsiya etiladi)." The illustrative sample panels, the HUD caption "SINXRON SIGNAL · 3 MUSTAQIL EGA
+    · NAMUNA", the "SOTUVCHI A/B/C" labels with their invented figures and the "NAMUNA" tag are hidden together through
+    `timeline.ts` flags, and the phone and tablet layout (390 and 768 px) is fixed by one guard in the intro engine's
+    layout choice, which the user's choice approves. Nothing else in the intro changes, and the intro tests stay green.
+    The words "namuna" and "sintetik" in the registry sample's labels on workspace surfaces stay (CLAUDE.md).
+39. **FairTech palette source.** https://hackaton.fairtech.uz/ (a single-page application, dark by default). Values are
+    read from computed styles in a real browser in both themes and recorded with the URL and retrieval date; nothing is
+    guessed (refines decision 29).
+40. **Retail intelligence (section 6) belongs to session fiscal**, renamed retail and fiscal intelligence, in
+    `modules/retail`. There is one product catalogue (session data's); retail adds source SKU and GTIN identities and
+    the five relationship types that reference it. Collection rules: evidence of robots.txt, terms and permission is
+    recorded in `data/reference/SOURCES.md` before any adapter is written; documented APIs and feeds come first; no
+    login, captcha or paywall is bypassed; a generic User-Agent, at most one request per second, backoff. A recurring
+    collector is enabled only after the user confirms its source, frequency and permission evidence. A catalogue
+    collected today is not history: history begins at the first successful collection, and no past price is filled in.
+41. **One canonical reader.** Session data adds one reader of `obs.*` in `modules/observations` (eligible rows, stated
+    units, the as-of cutoff, evidence and labels). It becomes the required path: each owner switches module by module
+    with a parity test showing equal numbers before and after; no module keeps its own interpretation.
+42. **Shared Market DNA.** `GET /market-dna/parameters` (entity, product, as-of) serves stored parameter sets with
+    the states OBSERVED, ESTIMATED, ASSUMED_FOR_SIMULATION and NOT_IDENTIFIABLE. Explanation, simulation and the hypothesis
+    engine reuse them by id and record which set they used.
+43. **Fiscal data and the model provider.** An analyst tool over receipts returns aggregates only. Receipt lines, tax
+    numbers and personal data never go to the model provider; a test scans every provider payload.
+44. **Baselines before change.** Performance numbers and screenshots of every screen are captured before the visual
+    system of 08 merges: the lead captures the parts that need a login on the shared stack, the review session the rest.
+    The "after" numbers come from the same commands; no improvement is claimed without both.
+45. **One implementation matrix.** `docs/architecture/IMPLEMENTATION_STATE.md` (lead) lists each capability and
+    workspace route as VERIFIED_WORKING, PARTIALLY_IMPLEMENTED, BROKEN, MISSING or EXTERNAL_PREREQUISITE, each with the
+    command or request that proved it. Documentation never counts as proof.
+46. **Market Replay** replays stored observations only, with missing days left empty, and is labelled as historical
+    replay ("Tarixiy takrorlash — saqlangan kuzatuvlar"), visually distinct from the simulator.
+47. **Workflow B needs real daily exchange data.** Under decision 13, uzex.uz daily data accrues from the open window
+    onward. Until a daily series exists for a Registry A contract, Workflow B is recorded as EXTERNAL_PREREQUISITE (time)
+    and is never run on the synthetic registry as if it were real.
+48. **International benchmarks** appear only with verified, accessible data and defensible product matching; otherwise
+    the capability is documented as unavailable. A domestic price is never called excessive because a foreign price is
+    lower.
 
 ## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
 

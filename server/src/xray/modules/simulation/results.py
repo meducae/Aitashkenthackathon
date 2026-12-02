@@ -678,9 +678,16 @@ class PathPoint(ApiModel):
     price_wavg: float | None  # mean across replicates of the period's sales-weighted price
     price_wavg_lo: float | None  # 2.5th percentile across replicates
     price_wavg_hi: float | None  # 97.5th percentile across replicates
-    price_p10: float | None  # agents' 10th percentile, mean across replicates
+    price_p10: float | None  # agents' 10th percentile, mean across replicates (dispersion, not an interval)
     price_p90: float | None
     replicates: int
+    # cumulative change from the base period, per replicate against its own base: 100 x (P_t,r / P_0,r - 1); then
+    # the mean and the 2.5/97.5th percentiles across replicates. 0 in the base period; None where no replicate has a
+    # base (no sales in the base period) -- never re-based on a later period
+    change_pct: float | None
+    change_pct_lo: float | None
+    change_pct_hi: float | None
+    change_replicates: int  # replicates with a base, i.e. in the change band
 
 
 class RunPaths(ApiModel):
@@ -700,6 +707,7 @@ class RunPaths(ApiModel):
     replicates: int
     artifact_sha256: str | None
     freq: Literal["day", "week"]
+    base_period: date  # the period holding the spec's day 0 (start_date); for weeks its Monday, possibly a partial week
     unit: str
     interval_label: str
     data_class: Literal["simulation_output"] = "simulation_output"
@@ -732,9 +740,21 @@ def run_paths(
         paired = partner["id"] if partner else None
     frame, meta = _product_day(key, list(product_keys or []))
     per_rep = _per_replicate(_period(frame, freq))
+    base_period = _period(pd.DataFrame({"obs_date": [spec.start_date]}), freq)["period"].iloc[0]
+    base = per_rep.loc[per_rep["period"] == base_period, ["product_key", "replicate", "price_wavg"]].rename(
+        columns={"price_wavg": "base_wavg"}
+    )
+    per_rep = per_rep.merge(base, on=["product_key", "replicate"], how="left")
+    ok = np.isfinite(per_rep["base_wavg"].to_numpy(float)) & (per_rep["base_wavg"].to_numpy(float) > 0)
+    per_rep["change_pct"] = np.where(
+        ok,
+        100.0 * (per_rep["price_wavg"].to_numpy(float) / per_rep["base_wavg"].to_numpy(float) - 1.0),
+        np.nan,
+    )
     points = []
     for (product, period), part in per_rep.groupby(["product_key", "period"], sort=True):
         mean, lo, hi = _interval(part["price_wavg"])
+        change, change_lo, change_hi = _interval(part["change_pct"])
         points.append(
             PathPoint(
                 product_key=str(product),
@@ -745,6 +765,10 @@ def run_paths(
                 price_p10=float(part["price_p10"].mean()),
                 price_p90=float(part["price_p90"].mean()),
                 replicates=int(part["replicate"].nunique()),
+                change_pct=change,
+                change_pct_lo=change_lo,
+                change_pct_hi=change_hi,
+                change_replicates=int(np.isfinite(part["change_pct"].to_numpy(float)).sum()),
             )
         )
     replicates = int(meta["replicates"])  # from the artefact, as run_results reads it
@@ -762,6 +786,7 @@ def run_paths(
         replicates=replicates,
         artifact_sha256=row["artifact_sha256"],
         freq=freq,
+        base_period=base_period,
         unit="so‘m/birlik",
         interval_label=interval_label(replicates),
         notes=[NOTE_VIRTUAL, NOTE_NOT_FORECAST, NOTE_MONTE_CARLO],

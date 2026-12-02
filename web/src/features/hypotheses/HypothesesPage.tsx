@@ -239,9 +239,9 @@ function EventWorkspace({ caseRef, event, canWrite }: { caseRef: CaseRef; event:
       <EventSummary event={event} caseRef={caseRef} run={run} />
       <div className={styles.pair}>
         <QueryBlock q={oeQ} label="Narx qatori" height="20rem">
-          {(oe) => <ObservedExpectedRegion event={event} oe={oe} explanation={explanationQ.data} />}
+          {(oe) => <ObservedExpectedRegion event={event} oe={oe} />}
         </QueryBlock>
-        <FactorRegion explanationId={explanationId} q={explanationQ} />
+        <FactorRegion explanationId={explanationId} q={explanationQ} retrospective={run?.retrospective ? (run.retrospective_reasons_uz ?? []) : null} />
       </div>
       <QueryBlock q={matrixQ} label="Gipotezalar matritsasi" height="20rem">
         {(matrix) =>
@@ -272,7 +272,7 @@ function EventWorkspace({ caseRef, event, canWrite }: { caseRef: CaseRef; event:
         }
       </QueryBlock>
       <CounterfactualLab row={selectedRow} canRun={can('simulation.run')} />
-      <ActionQueue caseId={caseRef.id} event={event} run={run} q={actionsQ} canWrite={canWrite} onSelectHypothesis={select} />
+      <ActionQueue caseId={caseRef.id} event={event} run={run} q={actionsQ} canWrite={canWrite} onSelectHypothesis={select} attachments={caseRef.evidence ?? []} />
       <VisuallyHidden as="p" role="status" aria-live="polite">
         {announce}
       </VisuallyHidden>

@@ -24,7 +24,7 @@ from xray.modules.sources.adapters.common import (
     parse_decimal,
     price_per_normalized_unit,
     product_for_name,
-    spec_text,
+    spec_key_text,
     split_seller,
 )
 from xray.modules.sources.adapters.html import find_table, read_tables
@@ -72,7 +72,7 @@ def _monitoring_record(
         product_id=product_id,
         product_name=product_name,
         spec_label=spec_label,
-        spec_key=spec_text(spec_label),
+        spec_key=spec_key_text(spec_label),
         unit=unit,
         price_type=price_type,
         price=price,
@@ -363,17 +363,17 @@ def parse_weekly_quotes_html(data: bytes, url: str | None) -> Parsed:
                 product_id=product_for_name(name),
                 product_name=name,
                 spec_label=name,
-                spec_key=spec_text(name),
+                spec_key=spec_key_text(name),
                 unit=unit,
                 price_type="exchange_quote",
                 price=price,
                 raw_value=row[2],
                 published_unit=published or "ko‘rsatilmagan",
                 market_type="exchange",
-                series_id=f"uzex_weekly:{segment}:{spec_text(name)}",
+                series_id=f"uzex_weekly:{segment}:{spec_key_text(name)}",
                 segment=segment,
                 source_url=url,
-                key=(segment, spec_text(name), monday.isoformat()),
+                key=(segment, spec_key_text(name), monday.isoformat()),
                 notes={"quote_start": row[5], "quote_end": row[6], "change": row[3], "change_pct": row[4]},
             )
         )

@@ -219,6 +219,12 @@ def test_regulatory_api(client, users, engine, reference) -> None:  # type: igno
     current = [v for v in vmq["versions"] if v["status"] == "current"]
     assert {v["edition_date"] for v in current} == {"2025-12-16"}
     pq = next(d for d in docs if d["slug"] == "pq-3386")
+    # Latin titles come from lex.uz's own Latin page; the official Cyrillic title stays verbatim beside them
+    assert vmq["title"].startswith("Ijtimoiy ahamiyatga ega mahsulotlar narxlari barqarorligini ta’minlash")
+    assert vmq["title"].endswith("chora-tadbirlari to‘g‘risida") and vmq["title_basis"] == "source"
+    assert vmq["source_title"].startswith("Ижтимоий аҳамиятга эга маҳсулотлар")
+    assert pq["title"].startswith("Yoqilg‘i-energetika resurslari") and pq["title_basis"] == "source"
+    assert pq["source_title"].startswith("Ёқилғи-энергетика ресурслари")
     assert any(v["status"] == "superseded" and v["edition_date"] == "2024-09-11" for v in pq["versions"])
     reqs = client.get("/api/v1/regulatory/requirements").json()
     assert reqs[0]["parameters"]["window_days"] == 30
@@ -243,3 +249,11 @@ def test_regulatory_api(client, users, engine, reference) -> None:  # type: igno
     assert bad.status_code == 422
     refresh = client.post("/api/v1/regulatory/documents/pq-3386/refresh")
     assert refresh.status_code == 409 and refresh.json()["code"] == "network_disabled"
+
+
+def test_document_title_without_a_latin_page_is_transliterated() -> None:
+    assert service.document_title("Ижтимоий аҳамиятга эга маҳсулотлар тўғрисида", None) == (
+        "Ijtimoiy ahamiyatga ega mahsulotlar to‘g‘risida",
+        "transliteration",
+    )
+    assert service.document_title("x", "Narxlar toʻgʻrisida") == ("Narxlar to‘g‘risida", "source")

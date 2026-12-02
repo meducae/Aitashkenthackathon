@@ -1,0 +1,27 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "kind": {
+   "enum": [
+    "note",
+    "accepted_for_case",
+    "disputed",
+    "needs_rerun"
+   ],
+   "title": "Kind",
+   "type": "string"
+  },
+  "note": {
+   "maxLength": 20000,
+   "minLength": 1,
+   "title": "Note",
+   "type": "string"
+  }
+ },
+ "required": [
+  "kind",
+  "note"
+ ],
+ "title": "EvaluationReview",
+ "type": "object"
+}

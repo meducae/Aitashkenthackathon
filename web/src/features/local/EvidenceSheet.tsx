@@ -11,7 +11,10 @@ import { Notice, Skeleton } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
 import { Swap } from '../../design-system/motionPrimitives'
 import { formatDate } from '../../lib/format'
+import { HypothesisEntry, type CaseScope } from '../hypotheses/entry'
+import { MAP_REGION_ID } from './api'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
+import { isDataClass } from '../shared/dataClass'
 import { useLineages, type LineageOut } from '../shared/sourcesApi'
 import { decimalToNumber, decimalsEqual, subtractDecimal } from './decimal'
 import type { DistrictKey } from './districts'
@@ -24,6 +27,8 @@ export interface EvidenceSheetProps {
   datasetLabel: string
   dataClass: string
   productLabel: string
+  /** The selected product key (the case scope of the hypotheses entry). */
+  productKey: string | null
   district: DistrictKey | null
   /** The district's row in the selected period (null: not observed then). */
   row: DistrictObservation | null
@@ -211,7 +216,52 @@ function SeriesChart({ series, published, period, unit, label }: SeriesChartProp
   )
 }
 
-export function EvidenceSheet({ datasetId, datasetLabel, dataClass, productLabel, district, row, series, period, sourceUrl }: EvidenceSheetProps) {
+/**
+ * The scope of a case opened from this sheet (README decision 16): one dataset, one district, the two observed periods
+ * behind the shown change. The district is the stat agency's aggregate (`narxstat:<SOATO>`) over the area
+ * `district:<region>:<SOATO>` (hypotheses/marketId.ts), and is also named in the title and summary.
+ */
+function caseScope({
+  datasetId,
+  datasetLabel,
+  dataClass,
+  productLabel,
+  productKey,
+  district,
+  row,
+  change,
+}: {
+  datasetId: string
+  datasetLabel: string
+  dataClass: string
+  productLabel: string
+  productKey: string | null
+  district: DistrictKey
+  row: DistrictObservation
+  change: DisplayChange
+}): CaseScope {
+  const previous = change.basis === 'published' ? row.previousPublishedValue : row.previousValue
+  const current = change.basis === 'published' ? row.publishedValue : row.value
+  const from = formatDayUz(row.previousSourceDate ?? row.previousPeriod)
+  const to = formatDayUz(row.sourceDate ?? row.period)
+  const values = previous && current ? `${formatPrice(previous)} → ${formatPrice(current)} ${change.unit}, ` : ''
+  return {
+    title: `${district.label} · ${productLabel}: mahalliy narx`,
+    summary:
+      `${row.district ?? district.label}, ${productLabel}: ${values}${from} → ${to}; ` +
+      `farq ${formatChange(change.value)} ${change.unit} (aniq ${exactText(change.value)}). Manba: ${datasetLabel}.`,
+    dataset_id: datasetId,
+    product_key: productKey,
+    region_id: MAP_REGION_ID,
+    entity_ids: [`narxstat:${district.soato}`],
+    market_id: `district:${MAP_REGION_ID}:${district.soato}`,
+    period_start: row.previousPeriod,
+    period_end: row.period,
+    data_class: isDataClass(dataClass) ? dataClass : null,
+  }
+}
+
+export function EvidenceSheet({ datasetId, datasetLabel, dataClass, productLabel, productKey, district, row, series, period, sourceUrl }: EvidenceSheetProps) {
   // Both rows behind the change (shared lineage cache with the other evidence screens).
   const ids = row?.observationId ? [row.observationId, ...(row.previousObservationId ? [row.previousObservationId] : [])] : []
   const [lineage, previousLineage] = useLineages(datasetId, ids) as [UseQueryResult<LineageOut>?, UseQueryResult<LineageOut>?]
@@ -273,6 +323,7 @@ export function EvidenceSheet({ datasetId, datasetLabel, dataClass, productLabel
                     Snapshot birligida: <span className={styles.mono}>{exactText(row.change)}</span> {row.unit}
                   </p>
                 ) : null}
+                <HypothesisEntry scope={caseScope({ datasetId, datasetLabel, dataClass, productLabel, productKey, district, row, change })} />
               </div>
             ) : (
               <p className={styles.caption}>Bu tumanning birinchi kuzatilgan davri: oldingi qiymat yo‘q.</p>

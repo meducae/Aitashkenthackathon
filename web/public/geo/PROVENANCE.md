@@ -66,6 +66,59 @@ keeps both names.
 - Tested: `web/src/features/local/districts.test.ts` checks that the file's sha256 matches, that its 12 relations are
   exactly the key table's, and that each label point lies inside its own district.
 
+## `uzbekiston-viloyatlari.osm.geojson`
+
+The 14 first-level units of Uzbekistan (12 regions, Toshkent shahri, Qoraqalpog‘iston Respublikasi) for the national
+heat view.
+
+| Field | Value |
+|---|---|
+| Source | OpenStreetMap: the 14 `subarea` members of the country relation 196240 «Oʻzbekiston» (version 495, 2026-11-29T04:13:36Z). Qoraqalpog‘iston is tagged `admin_level=3`; the other 13 are `admin_level=4`. |
+| Retrieved | 2026-12-02T16:00:15Z, Nominatim lookup API (`/lookup?osm_ids=R…&format=geojson&polygon_geojson=1&extratags=1&namedetails=1`). Raw response: 1,024,055 bytes, sha256 `8827daf893f5d420ac06ea5ed8a3eb54d66e2a606e605056bc1e218ae6af864b`, 41,043 points. Not committed; this file is derived from it. |
+| Derivation | `web/scripts/geo/simplify_regions.py <raw> <keys> <out> 0.004 4`: topology-preserving Douglas–Peucker. Borders are split into arcs at junctions, and each shared arc is simplified once, so neighbours keep identical edges. Tolerance 0.004° (about 340 m east–west, 440 m north–south: under one pixel for the whole country on a 1440 px map). Coordinates rounded to 4 decimals. Deterministic: a rerun gives the same bytes. Properties: `soato`, `osm_id` only. |
+| sha256 | `4a9669bd914d84d135b25e271af9f4a571e1595f6cc92a631f97c5de34146697` |
+| Size | 65,026 bytes (19.4 kB gzip), 14 features (11 Polygon, 3 MultiPolygon), 21 rings, 3,564 points |
+| Licence | ODbL 1.0, as above: «© OpenStreetMap contributors» on every map view. The derived file stays under ODbL. |
+
+| SOATO | narx.stat.uz `hudud` (line) | Relation | Version | Last edit (UTC) | ISO 3166-2 | Wikidata |
+|---|---|---|---|---|---|---|
+| 1703 | Andijon viloyati (2) | 178016 | 60 | 2026-08-03T06:02:15Z | UZ-AN | Q487384 |
+| 1706 | Buxoro viloyati (19) | 1670973 | 57 | 2026-09-16T14:18:21Z | UZ-BU | Q487372 |
+| 1708 | Jizzax viloyati (33) | 196254 | 106 | 2026-06-28T04:17:59Z | UZ-JI | Q488811 |
+| 1710 | Qashqadaryo viloyati (44) | 1670974 | 62 | 2026-03-14T20:00:53Z | UZ-QA | Q487577 |
+| 1712 | Navoiy viloyati (60) | 196246 | 66 | 2026-01-11T21:07:43Z | UZ-NW | Q487570 |
+| 1714 | Namangan viloyati (71) | 178017 | 83 | 2026-06-18T09:54:39Z | UZ-NG | Q474876 |
+| 1718 | Samarqand viloyati (84) | 196249 | 65 | 2026-01-11T21:07:13Z | UZ-SA | Q487532 |
+| 1722 | Surxondaryo viloyati (101) | 196248 | 72 | 2026-03-13T17:43:27Z | UZ-SU | Q487537 |
+| 1724 | Sirdaryo viloyati (117) | 196253 | 78 | 2026-08-18T21:43:46Z | UZ-SI | Q487547 |
+| 1726 | Toshkent shahri (124) | 2216724 | 121 | 2026-09-23T12:30:07Z | UZ-TK | Q269 |
+| 1727 | Toshkent viloyati (136) | 196251 | 239 | 2026-08-18T21:43:46Z | UZ-TO | Q487585 |
+| 1730 | Farg‘ona viloyati (153) | 178018 | 83 | 2026-11-09T03:33:43Z | UZ-FA | Q487089 |
+| 1733 | Xorazm viloyati (173) | 196242 | 60 | 2026-12-01T20:47:10Z | UZ-XO | Q487561 |
+| 1735 | Qoraqalpog‘iston Respublikasi (185) | 196241 | 100 | 2026-12-01T20:47:10Z | UZ-QR | Q484245 |
+
+- **Codes.** Column `saoto` of the rows with `daraja` = viloyat in `narxtahlil-2026-11-25.csv` (sha256 `6da1e844…`, as
+  above), at the first line of each region (the line in brackets). Re-read on 2026-12-02. Never inferred.
+- **Pairing.** By name: the stat spelling against the relation's `name:uz` or `name`, with apostrophes and the words
+  viloyati/respublikasi/shahri removed. It must come out one to one, or the pairing stops. Toshkent shahri and
+  Toshkent viloyati share the stem, so they are told apart by ISO 3166-2 (UZ-TK city, UZ-TO region). Versions and edit
+  times come from the OSM API (`/api/0.6/relations.json?relations=…`) on the same day.
+- **Checks** (`web/scripts/geo/check_regions.py`, on the raw and the simplified file, 2026-12-02):
+  - Fit: each region's Wikidata coordinate (P625) lies inside its own polygon: 14 of 14. Each region's capital (P36,
+    its P625) lies inside the region: 12 of 12. Toshkent shahri has no P36, and Toshkent viloyati's P36 is Q269 (the
+    city itself, a separate unit), so neither is checked.
+  - Area (sinusoidal equal-area) against Wikidata P2046: within ±4% for 12 units, Namangan −7.3%. Toshkent shahri
+    is 634 km² against Wikidata's 334.8 km², which matches the city's growth since 2020 (see the Yashnobod note above).
+  - Simplification changes no area by more than 0.6% (Toshkent shahri −0.56%).
+  - Overlap: on a 280 × 140 grid over the country, no point lies in two regions, in either file. 11 of 13,136 points
+    change region after simplification (0.08%), all on borders.
+  - No proper crossing between any two segments of the simplified file (3,543 segments).
+  - The city and its districts agree: of 587 sampled district vertices (every tenth), the 26 that a point-in-polygon
+    test puts outside the raw city polygon lie exactly on its border (0 m). After simplification 64 fall outside, at
+    most 312 m from the border (median 113 m), within the tolerance. The district map uses its own file.
+- **Tested:** `web/src/features/local/regions.test.ts` checks the file's sha256, that its 14 features are exactly the
+  key table's codes and relations, and that each label point lies inside its own region.
+
 ## Not yet present
 
 - No store or branch points: no verified coordinates exist.

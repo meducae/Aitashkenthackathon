@@ -173,6 +173,17 @@ def spec_text(text: str) -> str:
     return re.sub(r"[^0-9a-z']+", " ", folded).strip()
 
 
+_DECIMAL = re.compile(r"(?<=\d)[.,](?=\d)")
+
+
+def spec_key_text(text: str) -> str:
+    """Identity form of a free-text specification (it goes into product keys, series ids and row keys): spec_text
+    with every space and punctuation mark removed, so a cosmetic respacing at the source keeps one key. uzex.uz wrote
+    "Bug‘doy uni 2 nаv" until 26.10 and "Bug‘doy uni2 nаv" from 02.11; both give "bug'doyuni2nav". A decimal
+    separator between digits stays as ".", so "2,5" never becomes "25". Labels keep the verbatim text."""
+    return ".".join(spec_text(part).replace(" ", "") for part in _DECIMAL.split(text))
+
+
 _LEGAL_FORMS = r"ООО с УИК|ООО|ОАО|АО|АЖ|МЧЖ|ЧП|УП|ИП|СП|ХК|ҚК|MChJ|MCHJ|OOO|AJ|QK|XK|AO|JSC|LLC"
 _SELLER_TAIL = re.compile(rf"(?:,\s*|\s)((?:{_LEGAL_FORMS})\b.*)$")
 

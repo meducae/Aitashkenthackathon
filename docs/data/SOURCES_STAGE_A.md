@@ -123,7 +123,11 @@ Each item below was read from the live page or from a copy saved during the chec
     `(kg)`); every other row is stored as "birlik ko‘rsatilmagan" and is never converted. The sample page gave 10 rows,
     some in litres, the rest without a unit;
   - stored as price type `exchange_quote`, product level, never mixed with seller ranges. Adapter
-    `parse_weekly_quotes_html`.
+    `parse_weekly_quotes_html`;
+  - **name key:** a quoted name is keyed without spaces or punctuation (`spec_key_text`; a decimal separator between
+    digits stays `.`), so a cosmetic respacing keeps one series. From 02.11.2026 uzex.uz wrote "Bug‘doy uni2 nаv" for
+    "Bug‘doy uni 2 nаv" and "univitaminli" for "uni vitaminli" (1 nav, 1 nav Forvard, 2 nav). The label stays the
+    verbatim name of each week.
 - **spot.uzex.uz:** the home page and robots.txt both answered `502 Bad Gateway` (nginx) on two attempts, and robots.txt
   again at 15:33 (third check). No adapter is
   written; sugar and the other goods that moved there have no observed seller-level series after the move (contract

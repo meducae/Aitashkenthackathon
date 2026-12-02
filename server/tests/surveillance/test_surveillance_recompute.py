@@ -12,12 +12,13 @@ from decimal import Decimal
 import pytest
 from surveillance_helpers import NO_RATES, synthetic_fixture_bytes
 
-from xray.contracts.surveillance import MatrixRequest
+from xray.contracts.surveillance import MatrixRequest, UploadVerification
 from xray.core.schemas import Provenance
 from xray.modules.surveillance import service
 from xray.modules.surveillance.rules import default_rules
-from xray.modules.surveillance.upload import UPLOAD_DATASET, load_into_duckdb, parse_csv, verify_upload
+from xray.modules.surveillance.upload import load_into_duckdb, parse_upload, verify_upload
 
+RECEIVED = date(2026, 12, 2)  # the day the file is received (rows may not be dated after it)
 HOLIDAY = date(2025, 3, 21)  # a Friday with no rows from anyone
 SATURDAY = date(2025, 3, 15)  # rows from SINOV-A only
 
@@ -44,7 +45,9 @@ def converted() -> tuple[bytes, dict[int, dict[str, str]]]:
     raw = synthetic_fixture_bytes()
     lines = {
         n: {"date": r["date"], "entity": r["entity"], "price_type": r["price_type"], "price": r["price"]}
-        for n, r in enumerate(csv.DictReader(io.StringIO(raw.decode())), 1)
+        for n, r in enumerate(
+            csv.DictReader(io.StringIO(raw.decode())), 2
+        )  # file lines: the header is line 1
     }
     return raw, lines
 
@@ -55,13 +58,17 @@ def _line(lines: dict[int, dict[str, str]], obs_id: str) -> dict[str, str]:
     return lines[int(n)]
 
 
+def _verify(raw: bytes) -> UploadVerification:
+    return verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES, received_on=RECEIVED)
+
+
 def _md(d: date) -> str:
     return d.isoformat()[5:]
 
 
 def test_fixture_is_accepted_whole_with_the_hand_computed_episodes(converted) -> None:  # type: ignore[no-untyped-def]
     raw, lines = converted
-    out = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    out = _verify(raw)
     assert (out.rows_read, out.rows_accepted, out.rejected, out.series) == (68, 68, [], 4)
     got = {
         (
@@ -89,7 +96,7 @@ def test_fixture_is_accepted_whole_with_the_hand_computed_episodes(converted) ->
 
 def test_hand_computed_signals(converted) -> None:  # type: ignore[no-untyped-def]
     raw, _ = converted
-    out = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    out = _verify(raw)
     sudden = [
         (s.entity_label, s.price_type, s.start_date) for s in out.signals if s.kind == "sudden_price_increase"
     ]
@@ -106,7 +113,7 @@ def test_hand_computed_signals(converted) -> None:  # type: ignore[no-untyped-de
 
 def test_every_episode_is_recomputable_from_its_lines(converted) -> None:  # type: ignore[no-untyped-def]
     raw, lines = converted
-    out = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    out = _verify(raw)
     assert out.episodes
     for ep in out.episodes:
         cited = [_line(lines, i) for i in ep.observation_ids]
@@ -128,7 +135,7 @@ def test_every_episode_is_recomputable_from_its_lines(converted) -> None:  # typ
 
 def test_sudden_increases_are_recomputable_from_their_lines(converted) -> None:  # type: ignore[no-untyped-def]
     raw, lines = converted
-    out = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    out = _verify(raw)
     sudden = [s for s in out.signals if s.kind == "sudden_price_increase"]
     assert sudden
     for s in sudden:
@@ -140,13 +147,13 @@ def test_sudden_increases_are_recomputable_from_their_lines(converted) -> None: 
 
 def _seller_a_max_matrix(converted, min_move_pct: float):  # type: ignore[no-untyped-def]
     raw, _ = converted
-    rows, rejected, _ = parse_csv(raw)
-    assert rejected == []
-    con = load_into_duckdb(rows, Provenance.observed_public)
+    up = parse_upload(raw, Provenance.observed_public, RECEIVED)
+    assert up.rejected == []
+    con = load_into_duckdb(up)
     try:
         service.clear_cache()
         req = MatrixRequest(
-            dataset_id=UPLOAD_DATASET,
+            dataset_id=up.dataset.dataset_id,
             entity_id=["SINOV-A"],
             price_type="range_max",
             date_from=date(2025, 3, 3),
@@ -205,7 +212,7 @@ def test_no_weekday_is_non_trading_and_missing_days_recompute(converted) -> None
     missing = sorted(_md(c.date) for c in resp.rows[0].cells if c.status == "missing")
     assert missing == ["03-18", "03-19", "03-21"]
     file_days = {date.fromisoformat(r["date"]) for r in lines.values()}
-    out = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    out = _verify(raw)
     by_series: dict[tuple[str, str], set[date]] = {}
     for r in lines.values():
         by_series.setdefault((r["entity"], r["price_type"]), set()).add(date.fromisoformat(r["date"]))
