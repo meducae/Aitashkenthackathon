@@ -1,6 +1,7 @@
 """Market DNA endpoints (contracts/dna.py). Reads need market.read; estimation runs as a job (screening.run).
 
-Route order matters: /market-dna/profiles and /market-dna/profiles/{id} are declared before /market-dna/{entity_id}."""
+Route order matters: /market-dna/profiles, /market-dna/profiles/{id} and /market-dna/decision-history are declared
+before /market-dna/{entity_id}."""
 
 from __future__ import annotations
 
@@ -12,12 +13,18 @@ from pydantic import Field
 from sqlalchemy import Connection
 
 from xray.contracts.analytics import StrictModel
-from xray.contracts.dna import DnaEstimateRequest, DnaProfileOut
+from xray.contracts.dna import (
+    DecisionHistoryOut,
+    DecisionHistoryQuery,
+    DnaEstimateRequest,
+    DnaProfileOut,
+)
 from xray.core.db import DB
 from xray.core.schemas import JobRef, Page
 from xray.modules.iam.deps import require
 from xray.modules.iam.service import Principal
 from xray.modules.market_dna import service
+from xray.modules.market_dna.history import decision_history
 from xray.modules.market_dna.jobs import KIND
 from xray.modules.ops import jobs
 from xray.warehouse.access import AnalyticsContextImpl, analytics_context
@@ -66,6 +73,19 @@ def get_profile(
     conn: Connection = DB,
 ) -> DnaProfileOut:
     return service.get_profile(conn, profile_id)
+
+
+@router.get(
+    "/decision-history",
+    response_model=DecisionHistoryOut,
+    summary="A unit's price decisions on the current snapshot (frame 4): changes with their rows, events, parallel moves",
+)
+def get_decision_history(
+    q: Annotated[DecisionHistoryQuery, Query()],
+    _: Principal = Depends(require("market.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> DecisionHistoryOut:
+    return decision_history(ctx, q)
 
 
 @router.post("/estimate", status_code=202, response_model=JobRef, summary="Estimate profiles as a job")

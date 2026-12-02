@@ -128,6 +128,58 @@ whose in-sample estimate fails the out-of-sample test (skill ≤ 0) is `not_iden
 and CI quoted in the note (in the test world the monthly city average showed an FX "elasticity" of 0.65 with CI
 excluding 0 while the truth is 0; the gate removes it).
 
+### 3.1 Decision history (`market_dna/history.py`, directive 06 frame 4)
+
+`GET /market-dna/decision-history?dataset_id&entity_id&product_key&price_type` (market.read) computes one unit's
+price decisions on the current snapshot. Nothing is stored, so the history always matches the snapshot it cites.
+
+* **Series**: one dataset × entity × product × price type at the source frequency on the dataset's grid (the entity's
+  own rows decide the frequency; mixed resolves to the coarsest). Several rows in a period → the period median, with
+  every row kept and the conflict counted in `limitations`. Rows on non-trading days are left out and counted: on a
+  dataset without a trading calendar the daily grid is Mon–Fri and a weekend date is off the grid, never merged
+  into Monday. Non-positive prices are not read.
+* **Decision**: a change between two *adjacent* grid periods (|Δlog p| > `CHANGE_TOL`), never across a gap. Each
+  carries both original rows (dataset, observation id, date, exact price, file, line). Parity with hackathonuzdec2
+  `movements()`: the adjacent change, `consecutive_rises` (1, 2, … over adjacent rises; any non-rise resets it) and
+  `rise_started`.
+* **Counts**: valid intervals, changes, ups, downs and unchanged. Up and down frequencies have Wilson 95 % intervals
+  (≥ `MIN_INTERVALS` valid intervals). The typical step (median absolute move in % and in price units) and the median
+  up and down moves need ≥ 3 moves.
+* **Series kind and origin**: `posted` (initial_offered, listed, retail_shelf) is the store's own pricing.
+  * `published_bound` (range_min, range_max) is labelled «e’lon qilingan chegara … do‘konning o‘z narx siyosati
+    emas» and carries the bound's note.
+  * `published_quote` and `transaction` say they are not a seller-posted price.
+  * District and city averages, and aggregate entities, are refused (422 `aggregate_not_a_store`): a store's policy is
+    never built from averages.
+  * The origin is `uploaded` (source `price_observation_csv`), `public_source`, `authorized_source`, `synthetic_test`
+    or `computed_scenario`, each with an Uzbek label. The context keeps the dataset's own class.
+* **Empty history**: 0 observations and «Bu do‘kon uchun kuzatuv yuklanmagan.» first in `limitations` (the screen
+  offers the upload). A unit with no rows of a product that has several price types gets the empty history with
+  `series_kind` and `price_type` null rather than a request to choose a type.
+* **Documented events**:
+  * The promo column reads yes / no / unknown (or the promotion's own text), with apostrophes normalised
+    (yo‘q = yo'q) and a zero discount ("0%") read as no. Only a known no → yes or yes → no between adjacent periods
+    is an event (`promo_started`, `promo_ended`); unknown never is.
+  * With the event columns of contract 2.4.0 (`event_type`, `event_note`, `event_source`, from CSV v1.1), each
+    documented event is listed with its rows. Until then a limitation says only promo is read.
+* **USD/UZS context**: the factor row of the decision's date (same class family) and its change against the previous
+  factor observation, with file and line. It is context, never a cause.
+* **Parallel moves** (a checkable question, never a finding):
+  * For each own decision, the other independent units that moved the same way in the same period are counted, with
+    a verified owner as one unit.
+  * Each unit's chance of that move is its own up (or down) rate over its valid intervals, 1 − Π(1 − p) over the
+    unit's entities.
+  * The period is reported when the Poisson-binomial P(at least the observed count) is below 0.05 / the number of
+    decisions (Bonferroni). It carries `expected_same_way`, `p_value` (6 significant digits), the peers with their two
+    rows (at most 20 listed, `peers_total` counted) and an Uzbek question.
+  * The same owner's other units are listed with `same_owner` but never counted, and the question names them as a
+    possible central decision.
+  * In the test world, where every store moves almost every week, three independent peers moving together is chance
+    and nothing is reported.
+* **Staleness** (directive 05 item 7): `as_of` is the last observation. `stale` when it is older than 2 × cadence
+  + 7 days (day 1, week 7, month 31) at the snapshot's build date, with the reason in Uzbek. Without a build date a
+  limitation says staleness was not assessed.
+
 ## 4. Price explanation (`modules/explanation/engine.py`, model `price_explanation/1.1.0`)
 
 Request: dataset, product key, entity (or none for the market median), price type (required when the series has more
@@ -222,8 +274,15 @@ with observed prices; id = `<region-slug>.<district-slug>`. A district is always
   * `observation_id`, `previous_observation_id`, `source_file_id`, `source_line` (header = 1), and `source_column`,
     `source_sheet`, `source_url` and `soato` when the snapshot carries them (contract 2.4.0; otherwise null and a
     limitation pointing to `/sources/lineage`).
-  Values are never averaged: two units in one district and period are refused (422 `several_units_per_district`;
-  `/competitors` compares units). A window keeps each row's previous period even when it lies before `date_from`.
+  Values are never averaged or picked. Two units in one district and period (422 `several_units_per_district`;
+  `/competitors` compares units) or two observations of one unit (422 `several_observations_per_period`) are refused
+  when the request shows or pairs with that period.
+  The window selects periods: a date inside a period selects it (25 November selects the week of 23 November). Each
+  row keeps its previous period even when that period lies before `date_from`.
+  The published text, date and unit come from `ref.observations` only when exactly one ref row shares the price row's
+  file and line; a wide source line leaves them null and is counted.
+  District ids transliterate Uzbek and Russian Cyrillic (Яшнобод → `yashnobod`), and two districts with one id are
+  refused (422 `market_id_collision`).
   Facts: districts, periods, latest period, unit and published unit (null when the rows differ).
   Acceptance: Yashnobod sugar 13 000 → 12 917 (narxtahlil, 18 and 25 November 2026) gives `change` −83 and
   `published_change` −83.

@@ -176,7 +176,9 @@ class DistrictObservationsQuery(StrictModel):
     product_key: str
     price_type: str | None = None  # required when the product has more than one price type
     region_id: str | None = None
-    date_from: date | None = None  # periods (ISO Monday for weekly rows), inclusive
+    date_from: date | None = (
+        None  # selects the periods that contain or follow it (a weekly period starts on Monday)
+    )
     date_to: date | None = None
 
 
@@ -274,13 +276,13 @@ class DecisionHistoryOut(ApiModel):
     context: DataContext
     origin: DecisionOrigin
     origin_label_uz: str
-    series_kind: SeriesKind
+    series_kind: SeriesKind | None  # None only for an empty history of a product with several price types
     series_kind_label_uz: str
     entity_id: str
     entity_label: str
     owner_id: str | None  # verified owners only
     product_key: str
-    price_type: str
+    price_type: str | None  # None only with series_kind None
     unit_label: str | None
     freq: Literal["day", "week", "month"]
     first_date: date | None
