@@ -4133,6 +4133,42 @@ export interface components {
             model_version: string;
             /** Limitations */
             limitations: string[];
+            /**
+             * Path
+             * @default []
+             */
+            path: components["schemas"]["ExplanationPathStep"][];
+            /** Base Price */
+            base_price?: number | null;
+            /** Unit Label */
+            unit_label?: string | null;
+        };
+        /**
+         * ExplanationPathStep
+         * @description One grid period from the base to the end period, every value cumulative from the base (price ≈
+         *     P_base · exp(value)). A missing period keeps observed_log null, never filled; expected values are null when the
+         *     decomposition is not valid.
+         */
+        ExplanationPathStep: {
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Observed Log */
+            observed_log: number | null;
+            /** Expected Log */
+            expected_log: number | null;
+            /** Expected Low Log */
+            expected_low_log: number | null;
+            /** Expected High Log */
+            expected_high_log: number | null;
+            /** Contributions */
+            contributions: components["schemas"]["PathContribution"][];
+            /** Residual Log */
+            residual_log: number | null;
+            /** N Obs */
+            n_obs: number;
         };
         /** ExplanationRequest */
         ExplanationRequest: {
@@ -5586,6 +5622,15 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+        };
+        /** PathContribution */
+        PathContribution: {
+            /** Factor */
+            factor: string;
+            /** Log */
+            log: number;
+            /** Se */
+            se: number | null;
         };
         /** PermissionOut */
         PermissionOut: {
@@ -7889,6 +7934,7 @@ export type EvidenceCreate = components['schemas']['EvidenceCreate'];
 export type EvidenceDetail = components['schemas']['EvidenceDetail'];
 export type EvidenceOut = components['schemas']['EvidenceOut'];
 export type ExplanationOut = components['schemas']['ExplanationOut'];
+export type ExplanationPathStep = components['schemas']['ExplanationPathStep'];
 export type ExplanationRequest = components['schemas']['ExplanationRequest'];
 export type ExportConfig = components['schemas']['ExportConfig'];
 export type Fact = components['schemas']['Fact'];
@@ -7964,6 +8010,7 @@ export type ParallelMove = components['schemas']['ParallelMove'];
 export type ParallelPeer = components['schemas']['ParallelPeer'];
 export type ParameterSetOut = components['schemas']['ParameterSetOut'];
 export type PasswordChangeIn = components['schemas']['PasswordChangeIn'];
+export type PathContribution = components['schemas']['PathContribution'];
 export type PermissionOut = components['schemas']['PermissionOut'];
 export type PopulationSpec = components['schemas']['PopulationSpec'];
 export type PriceDecision = components['schemas']['PriceDecision'];

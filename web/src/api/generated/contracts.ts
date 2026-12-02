@@ -1113,6 +1113,9 @@ export interface ExplanationOut {
   };
   model_version: string;
   limitations: string[];
+  path?: ExplanationPathStep[];
+  base_price?: number | null;
+  unit_label?: string | null;
 }
 export interface FactorOut {
   factor: string;
@@ -1129,6 +1132,26 @@ export interface FactorOut {
   details: {
     [k: string]: number | string | null;
   };
+}
+/**
+ * One grid period from the base to the end period, every value cumulative from the base (price ≈
+ * P_base · exp(value)). A missing period keeps observed_log null, never filled; expected values are null when the
+ * decomposition is not valid.
+ */
+export interface ExplanationPathStep {
+  period: string;
+  observed_log: number | null;
+  expected_log: number | null;
+  expected_low_log: number | null;
+  expected_high_log: number | null;
+  contributions: PathContribution[];
+  residual_log: number | null;
+  n_obs: number;
+}
+export interface PathContribution {
+  factor: string;
+  log: number;
+  se: number | null;
 }
 
 /**
