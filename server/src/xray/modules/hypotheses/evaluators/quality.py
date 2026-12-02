@@ -23,8 +23,8 @@ from xray.modules.hypotheses.evaluators.base import (
 from xray.modules.screening.stats.obs_series import AVERAGE_PRICE_TYPES
 
 COMPOSITION_TOLERANCE_PP = 1.0  # matched-entity change vs the event change
-METHOD_VERSION_H07 = "1.0.0"
-METHOD_VERSION_H14 = "1.0.0"
+# Code version of every method this module implements; seeding refuses a registry version whose method_version differs.
+METHODS = {"comparability.product_identity": "1.0.0", "integrity.lineage_checks": "1.0.0"}
 
 
 def _period(ctx: EvalContext) -> DateRange:

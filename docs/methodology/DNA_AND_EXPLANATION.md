@@ -160,8 +160,10 @@ price decisions on the current snapshot. Nothing is stored, so the history alway
   * The promo column reads yes / no / unknown (or the promotion's own text), with apostrophes normalised
     (yo‘q = yo'q) and a zero discount ("0%") read as no. Only a known no → yes or yes → no between adjacent periods
     is an event (`promo_started`, `promo_ended`); unknown never is.
-  * With the event columns of contract 2.4.0 (`event_type`, `event_note`, `event_source`, from CSV v1.1), each
-    documented event is listed with its rows. Until then a limitation says only promo is read.
+  * With `obs.observation_evidence` (contract 2.4.0, option B: `event_type`, `event_note`, `event_source` from CSV
+    v1.1, at most one row per observation, joined by dataset and observation id), each documented event is listed
+    with its rows; an observation without an evidence row states no event. A snapshot without the table gets a
+    limitation saying only promo is read.
 * **USD/UZS context**: the factor row of the decision's date (same class family) and its change against the previous
   factor observation, with file and line. It is context, never a cause.
 * **Parallel moves** (a checkable question, never a finding):
@@ -246,6 +248,12 @@ market shock).
     `no_event_observation`. With fewer than 24 training changes the run returns 200 and is stored with
     `decomposition_valid=false`, no expected value and no contributions (`status = insufficient_data`); the reason is
     the first entry of `limitations` (and `diagnostics.reason`).
+12. **Per-step path** (`path`, with `base_price` and `unit_label`): every grid period from the base to the end period,
+    cumulative from the base (price ≈ `base_price` · e^value). Each step applies the end point's own formulas to the
+    steps so far: `expected_log` = trend + drivers + seasonality + common shock, the 95 % band from k·σ² plus each
+    term's parameter variance, `contributions` per factor with their se, `residual_log`, `n_obs`. The base step is zero
+    and the last step is the end-point decomposition exactly. A missing period keeps `observed_log` null (never
+    filled); without a valid decomposition the path carries only the observed steps.
 
 Runs are stored in `ana.explanation_runs` (event, scope, model spec incl. lags and training end, benchmark membership,
 results, inputs and classes, snapshot) and `ana.explanation_factors` (append-only; `position` keeps the order of the
@@ -268,7 +276,11 @@ with observed prices; id = `<region-slug>.<district-slug>`. A district is always
   One frequency per comparison: the coarsest observed for that product and price type (finer rows are summarised as
   each unit's period median, never dropped).
 * `GET /geographic-markets/observations` (`dataset_id`, `product_key`, `price_type`, `region_id`, `date_from`,
-  `date_to`): the evidence path of directive 06. One row per (district, period), ordered by district then period:
+  `date_to`): the evidence path of directive 06. `price_type` is optional: the only type with district rows is used
+  (narxstat_weekly: `district_average`; its `average_market` rows are the region level, without a district), several
+  give 422 `price_type_required` with `known`, and a type without district rows 422 `unknown_price_type` naming the
+  district types. The type used is stated (fact `price_type`, its label as the note, and `params`). One row per
+  (district, period), ordered by district then period:
   * `period` (series period start, the ISO Monday for weekly rows) and `source_date` (the date the source publishes:
     narxtahlil `sana`, the narx.stat.uz file date), joined from `ref.observations` by file and line;
   * `value` in the snapshot's normalized unit and `published_value` as the source's own text
@@ -281,8 +293,9 @@ with observed prices; id = `<region-slug>.<district-slug>`. A district is always
     both parse as plain numbers in the same published unit; labelled «manba qatorlaridan qayta hisoblangan») and
     `change_pct`;
   * `observation_id`, `previous_observation_id`, `source_file_id`, `source_line` (header = 1), and `source_column`,
-    `source_sheet`, `source_url` and `soato` when the snapshot carries them (contract 2.4.0; otherwise null and a
-    limitation pointing to `/sources/lineage`).
+    `source_sheet`, `source_url` and `soato` from `obs.observation_evidence` (contract 2.4.0, joined by dataset and
+    observation id; null for a row without evidence, and a limitation pointing to `/sources/lineage` when the snapshot
+    has no such table).
   Values are never averaged or picked. Two units in one district and period (422 `several_units_per_district`;
   `/competitors` compares units) or two observations of one unit (422 `several_observations_per_period`) are refused
   when the request shows or pairs with that period.

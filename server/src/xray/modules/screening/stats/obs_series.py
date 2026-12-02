@@ -194,6 +194,16 @@ class EntityInfo:
         return f"entity:{self.entity_id}"
 
 
+def has_evidence(con: duckdb.DuckDBPyConnection) -> bool:
+    """Whether the snapshot carries obs.observation_evidence (contract 2.4.0): per-row source column, sheet, URL, SOATO
+    and documented event, at most one row per (dataset_id, observation_id); a missing row means "not stated"."""
+    found = con.execute(
+        "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'obs'"
+        " AND table_name = 'observation_evidence'"
+    ).fetchone()
+    return bool(found and found[0])
+
+
 def entities(con: duckdb.DuckDBPyConnection, dataset_id: str) -> dict[str, EntityInfo]:
     rows = con.execute(
         "SELECT dataset_id, entity_id, entity_type, display_label, owner_id, owner_verified, region_id, district,"

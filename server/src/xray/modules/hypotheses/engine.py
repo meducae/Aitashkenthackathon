@@ -77,6 +77,27 @@ EVALUATORS: dict[str, Evaluator] = {
     "H13": market.auction_premium,
     "H14": quality.integrity,
 }
+CODE_METHODS: dict[str, str] = {
+    **explained.METHODS,
+    **market.METHODS,
+    **quality.METHODS,
+    **records.METHODS,
+    **structure.METHODS,
+}
+
+
+def method_mismatches(registry: Registry) -> list[str]:
+    """Registry versions in use (active) whose method has no code here or another code version than the registry's
+    method_version: seeding refuses them (contract: the evaluator's code version equals the registry's)."""
+    out = []
+    for hid in registry.ids():
+        v = registry.active(hid)
+        code = CODE_METHODS.get(v.method_id)
+        if code != v.method_version:
+            out.append(f"{hid} {v.version}: {v.method_id} registry {v.method_version}, code {code or 'none'}")
+    return out
+
+
 METHOD_VERSIONS = {
     "engine": ENGINE_VERSION,
     "explanation": explained.MODEL_VERSION,
@@ -263,11 +284,20 @@ def evaluate(
         if r.entered_on is not None and r.entered_on > ctx.as_of
     }
 
+    event_files = {str(f) for f in ctx.rows["file_id"]} if "file_id" in ctx.rows else set()
+
     def reasons_for(hid: str) -> list[str]:
+        """Retrospective reasons of one evaluation: availability decided by the period-end fallback or a lower bound,
+        or a file received after as_of, for what it read (the event's own rows included), and analyst records
+        entered after as_of."""
+        out = outcomes[hid][0]
+        read = ctx.view.retrospective_reasons(
+            {*out.datasets_read, *e.source_dataset_ids}, {*out.files_read, *event_files}
+        )
         late = [
             f"{rid}: {RECORD_LATER_REASON_UZ}" for rid, hids in sorted(late_records.items()) if hid in hids
         ]
-        return sorted({*(retrospective_reasons_uz or []), *late})
+        return sorted({*(retrospective_reasons_uz or []), *read, *late})
 
     def evidence_id(key: str) -> str:
         if key.startswith("record:") and key[7:] in record_ids:
@@ -331,7 +361,7 @@ def evaluate(
         "DERIVED_FROM",
         None,
     )
-    requests = plan_requests(ctx, chosen, versions, {h: o for h, (o, _) in outcomes.items()}, run_id)
+    requests = plan_requests(ctx, chosen, versions, {h: o for h, (o, _) in outcomes.items()})
     request_ids: dict[str, list[str]] = {}
     for r in requests:
         for hid in r.hypothesis_ids:
@@ -439,6 +469,8 @@ def evaluate(
                 )
             )
         assessment = out.assessment if out.status == "EVALUATED" else None
+        reasons = reasons_for(hid)
+        is_retrospective = bool(reasons) or retrospective
         body = normalize(
             {
                 "hypothesis": hid,
@@ -465,7 +497,8 @@ def evaluate(
                 "benchmark": out.benchmark,
                 "model": None if out.model is None else out.model.model_dump(mode="json", exclude={"id"}),
                 "limitations": out.limitations_uz,
-                "retrospective": bool(reasons_for(hid)) or retrospective,
+                "retrospective": is_retrospective,
+                "retrospective_reasons": reasons,
             }
         )
         method_id = version.method_id
@@ -512,8 +545,8 @@ def evaluate(
                 mode=e.mode,
                 as_of=ctx.as_of,
                 snapshot_id=ctx.view.snapshot_id,
-                retrospective=bool(reasons_for(hid)) or retrospective,
-                retrospective_reasons_uz=reasons_for(hid),
+                retrospective=is_retrospective,
+                retrospective_reasons_uz=reasons,
                 execution_timestamp=now,
                 result_sha256=sha256_of(body),
             )

@@ -161,7 +161,7 @@ def test_a_record_entered_after_as_of_is_retrospective(world: Path, evaluate: Ev
     second = evaluate(
         world, spec, as_of=as_of, records=(record(as_of + timedelta(1)),), hypothesis_ids=("H09",)
     )
-    assert not first.retrospective and first.retrospective_reasons_uz == []
+    assert not any(r.startswith("rec-loc:") for r in first.retrospective_reasons_uz)
     h09 = second.get("H09")
     assert h09.evaluation_status == first.evaluation_status == "EVALUATED"
     assert h09.retrospective

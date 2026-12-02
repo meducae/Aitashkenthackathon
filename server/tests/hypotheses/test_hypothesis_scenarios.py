@@ -8,6 +8,7 @@ from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import duckdb
 import pytest
@@ -15,6 +16,7 @@ import pytest
 from xray.contracts.hypotheses import LocationRecord
 from xray.core.errors import ApiError
 from xray.core.schemas import Provenance
+from xray.modules.hypotheses import canonical
 from xray.modules.hypotheses.evaluators.base import RecordIn
 from xray.modules.hypotheses.testing import EVENTS, EventSpec, location_rows
 
@@ -237,3 +239,14 @@ def test_evaluations_serialize_to_json(world: Path, evaluate: Evaluate) -> None:
     for evaluation in run.result.evaluations:
         assert not dataclasses.is_dataclass(evaluation)
         evaluation.model_dump(mode="json")
+
+
+def test_a_request_keeps_its_id_in_every_run_of_the_event(world: Path, evaluate: Evaluate) -> None:
+    """The id an evaluation names (and hashes) is the stored hyp.evidence_requests id: one per event and template."""
+    first = evaluate(world, EVENTS["idiosyncratic"], run_id="run-a")
+    second = evaluate(world, EVENTS["idiosyncratic"], run_id="run-b")
+    ids = [(r.request_key, r.request_id) for r in first.result.requests]
+    assert ids and ids == [(r.request_key, r.request_id) for r in second.result.requests]
+    assert all(rid == canonical.request_uuid(key) and str(UUID(rid)) == rid for key, rid in ids)
+    named = {i for e in first.result.evaluations for i in e.recommended_evidence_requests}
+    assert named and named <= {rid for _, rid in ids}

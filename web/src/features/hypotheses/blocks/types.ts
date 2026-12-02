@@ -1,0 +1,145 @@
+/**
+ * Plain-data props of the shared analytical blocks (directive 08; lead's decision: one implementation for the
+ * hypotheses workspace, /narx-izohi and the analyst's canvas). No block fetches its data; adapters.ts maps API
+ * objects onto these shapes. Every number a block draws is a value it was given, or an exact unit conversion of one.
+ */
+import type { EvaluationStatus, EvidenceAssessment } from '../status'
+
+export type HeadingLevel = 2 | 3
+
+export type Scalar = number | string | boolean | null
+
+/** The two status dimensions (status.ts carries their labels, icons and decision-17 colours). */
+export type { EvaluationStatus, EvidenceAssessment }
+
+export interface SeriesPoint {
+  date: string
+  /** Null for a period without an observation: a gap, never interpolated. */
+  value: number | null
+  /** The stored observation behind the value, when there is one (opens its source row). */
+  ref?: string | null
+}
+
+export interface ExpectedPathStep {
+  date: string
+  value: number | null
+  low: number | null
+  high: number | null
+}
+
+/** The model's end point over its window, in percent, for the labels and the interval comparison. */
+export interface ExpectedEndPoint {
+  observedPct: number
+  expectedPct: number
+  /** The prediction interval; null bounds when the run reports none (the comparison chart is then not drawn). */
+  lowPct: number | null
+  highPct: number | null
+  /** Nominal interval level as a fraction (0.95): a property of the interval, never of a finding. */
+  level: number | null
+  residualPct: number | null
+  residualZ?: number | null
+  baseDate?: string | null
+  endDate?: string | null
+  /** The model's name and version, as the engine reports it. */
+  model?: string | null
+  /** The window the model was fitted on. */
+  fitWindow?: { start: string; end: string } | null
+}
+
+export interface FactorSeries {
+  label: string
+  unit: string
+  dataClass: string
+  points: readonly { date: string; value: number }[]
+}
+
+export interface MatrixRowView {
+  id: string
+  title: string
+  version?: string | null
+  mechanism: string
+  status: EvaluationStatus
+  /** Only meaningful when the status is EVALUATED; shown as "Baho yo‘q" otherwise. */
+  assessment: EvidenceAssessment | null
+  supporting: readonly string[]
+  contradicting: readonly string[]
+  /** Evidence also counted for other hypotheses: one source, never an independent confirmation. */
+  shared: readonly string[]
+  missing: readonly { id: string; label: string; met: boolean; availability?: string | null }[]
+  method?: string | null
+  nextStep?: string | null
+  retrospective?: boolean
+  gatedBy?: readonly string[]
+}
+
+export type Relationship = 'SUPPORTS' | 'CONTRADICTS' | 'CONSISTENT' | 'UNRESOLVED'
+
+export interface EvidenceView {
+  id: string
+  /** The group it is listed in; `relationLabel` names the precise relationship when it is narrower. */
+  relationship: Relationship
+  relationLabel?: string | null
+  /** Null when the item is not in the run's evidence graph. */
+  title: string | null
+  epistemic?: string | null
+  dataClass?: string | null
+  independent: boolean
+  sharedWith: readonly string[]
+  values: Readonly<Record<string, Scalar>>
+  units?: Readonly<Record<string, string>>
+  datasetId?: string | null
+  snapshotId?: string | null
+  period?: { start: string; end: string } | null
+  method?: string | null
+  model?: string | null
+  sha256?: string | null
+  limitations: readonly string[]
+  /** The original rows behind the item (opened through /sources/lineage by default). */
+  source?: { datasetId: string; observationIds: readonly string[]; total: number } | null
+  /** What the original is when it is not source rows (a stored analysis, or a computation). */
+  originNote?: string | null
+}
+
+export interface InspectorView {
+  id: string
+  title: string
+  version?: string | null
+  mechanism?: string | null
+  status: EvaluationStatus
+  assessment: EvidenceAssessment | null
+  reason: string
+  /** The evaluation's provenance class; one class per analysis, never mixed. */
+  dataClass?: string | null
+  applicability?: string | null
+  /** Non-null when the result is a retrospective reconstruction (empty: no reason given). */
+  retrospectiveReasons?: readonly string[] | null
+  gatedBy?: readonly string[]
+  provenance?: { method?: string | null; methodology?: string | null; asOf?: string | null; observations?: number | null; sha256?: string | null }
+  tests: readonly { id: string; label: string; method?: string | null; outcome: string; reason: string; statistics?: Readonly<Record<string, Scalar>> }[]
+  metrics?: readonly { id: string; label: string; evidenceId?: string | null; value: Scalar; unit?: string | null; interval?: { low: number; high: number; level: number | null } | null }[]
+  evidence: readonly EvidenceView[]
+  missing: readonly { id: string; label: string; availability?: string | null; detail?: string | null }[]
+  uncertainty?: readonly { label: string; low?: number | null; high?: number | null; unit?: string | null; level?: number | null; note?: string | null }[]
+  competing?: readonly string[]
+  confounders?: readonly string[]
+  limitations: readonly string[]
+}
+
+export type { ReviewStatus } from '../model'
+import type { ReviewStatus } from '../model'
+
+export interface RequestView {
+  id: string
+  rank: number
+  evidence: string
+  reason: string
+  expectedValue?: string | null
+  priorityReason?: string | null
+  hypotheses: readonly string[]
+  distinguishes: readonly string[]
+  period: { start: string; end: string }
+  /** The availability label (already in Uzbek). */
+  availability: string
+  status: ReviewStatus
+  history: readonly { at: string; actor: string | null; from: ReviewStatus | null; to: ReviewStatus; note?: string | null; evidenceId?: string | null }[]
+}

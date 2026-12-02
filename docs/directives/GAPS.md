@@ -34,6 +34,14 @@ table on 2026-12-02 (read-only) and checked the evidence it cites. Update a row 
 | 05.7 | Current percentages from current data, provable; a real product (item 7) | in progress. Done: open-window snapshot with current weekly quotes and base rate; CBU USD/UZS backfilled to 02.12.2026; landing numbers with stable `number_id`, `GET /public/evidence/{id}`, deterministic packs and `xray verify` (all three landing numbers confirmed from stored raw pages on snp_20261202T122955_35ed57); "holati" dates, stale flags and `#dalil` evidence on /monitoring and /uzex; hackathon wording removed. Open: the user's narx.stat.uz files in the shared snapshot, the scheduled daily refresh, Registry A exchange coverage | xray-landing, xray-web, xray-data, lead | 42ea6b0 (landing ce27b3b, a860bd4); 00f6304 (web 0cd7373); ac98fe0, dfb0172 (data) |
 | 05.8 | Fiscal receipts as the production retail-price input (user context) | in progress: connector merged (canonical receipt and item model, integrity rules and reliability states, MXIK mapping with receipt evidence, authorized export import ready for access, manual receipt entry with link evidence) and `/cheklar` (ready=false); open: the snapshot hook and catalog row (data), real receipts entered by the user for the browser check | xray-fiscal | e15a8c9, a1c4cd1; `docs/data/FISCAL_RECEIPTS.md`; `server/tests/fiscal` |
 
+## User orders of 2026-12-03
+
+| # | Requirement | Status | Owner | Evidence |
+|---|---|---|---|---|
+| U.49 | Intro skip control as an icon without a frame | in progress | xray-landing | README decision 49 |
+| U.50 | Landing page removed; intro, sign-in, workspace; proof moved into the command center | in progress | xray-landing, xray-web | README decision 50 |
+| U.51 | Judge logins: one fictional one-click account per role behind a flag, isolated, with reset and an end-to-end test | not started: designed; enabled when the system is finished | lead (IAM backend), xray-landing (sign-in cards) | README decision 51 |
+
 ## 09: master optimization
 
 | # | Requirement | Status | Owner | Evidence |

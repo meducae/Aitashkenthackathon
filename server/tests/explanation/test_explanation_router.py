@@ -75,6 +75,7 @@ def test_explanation_is_stored_and_read_back(client, users, engine, world_snapsh
     assert created["context"]["provenance"] == "synthetic_evaluation"
     assert created["decomposition_valid"] is True
     assert created["entity_label"] == "Do‘kon R5"
+    assert created["path"] and created["base_price"] > 0  # the per-step path is stored with the run
     again = client.get(f"{EXPLAIN}/{created['id']}")
     assert again.status_code == 200
     assert again.json() == created

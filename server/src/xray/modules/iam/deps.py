@@ -25,25 +25,50 @@ def client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
-def _record_denial(
-    principal: Principal | None, request: Request, reason: str, permission: str | None = None
+def record_denial(
+    *,
+    actor_id: str | None,
+    actor_username: str | None,
+    resource_type: str,
+    resource_id: str,
+    reason: str = "missing_permission",
+    permission: str | None = None,
+    ip: str | None = None,
 ) -> None:
-    """Denials are audited in their own transaction: the request's transaction rolls back with the 403."""
+    """Record an authorization denial as `authz.denied` in the audit trail.
+
+    For permission checks made inside a handler or a service function (the route dependencies below record their own):
+    call it right before raising the 403. Denials are audited in their own transaction, because the request's
+    transaction rolls back with the 403; a failure to audit is logged and never masks the denial itself."""
     try:
         with get_engine().begin() as conn:
             audit.record(
                 conn,
                 action="authz.denied",
                 outcome="denied",
-                actor_id=str(principal.user_id) if principal else None,
-                actor_username=principal.username if principal else None,
-                ip=client_ip(request),
-                resource_type="route",
-                resource_id=f"{request.method} {request.url.path}",
+                actor_id=actor_id,
+                actor_username=actor_username,
+                ip=ip,
+                resource_type=resource_type,
+                resource_id=resource_id,
                 details={"reason": reason, "permission": permission},
             )
     except Exception:  # pragma: no cover - auditing must not mask the denial itself
         log.exception("could not audit a denial")
+
+
+def _record_denial(
+    principal: Principal | None, request: Request, reason: str, permission: str | None = None
+) -> None:
+    record_denial(
+        actor_id=str(principal.user_id) if principal else None,
+        actor_username=principal.username if principal else None,
+        resource_type="route",
+        resource_id=f"{request.method} {request.url.path}",
+        reason=reason,
+        permission=permission,
+        ip=client_ip(request),
+    )
 
 
 def current_principal(request: Request, conn: Connection = DB) -> Principal:

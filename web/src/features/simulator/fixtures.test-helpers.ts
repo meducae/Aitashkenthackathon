@@ -1,14 +1,16 @@
 /**
  * Recorded API responses for the simulator tests: the calibrated sugar-market showcase run
- * (modules/simulation/showcase.py --activate, platform/v1 c9f71f5 with session/simulation 516ad0f) on a throwaway
- * database, open-window snapshot snp_20261202T124116_4caf53 (README decision 13: no uzex.uz rows outside the open
- * 4-week window, so the exchange targets are insufficient and the stress is the labelled 10% assumption), calibrated from
- * the registry defaults (no earlier active set carried over), recorded on 2026-12-02 through the real API
- * (GET/POST /api/v1/simulation/*, /calibration/runs, /detector-evaluations, /observations/datasets). Lists keep only
- * the items created in this recording (the showcase pair, one manual run pair of the evaluation scenario and its
- * detector evaluation). Trimmed only: result tables keep a few stored periods (the first days, the days around the
- * day-90 shock, the last), the calibration's simulated-moments grid three points, the agent page six agents. No value
- * was edited.
+ * (modules/simulation/showcase.py --activate, platform/v1 21b9806 with session/simulation 61dd2f5 and ebdb5c8) on a
+ * throwaway database, open-window snapshot snp_20261202T201452_f6d837 (README decision 13: no uzex.uz rows outside the
+ * open 4-week window, so the exchange targets are insufficient and the stress is the labelled 10% assumption; the
+ * district file tuman-kuzatuv.csv is quarantined by xray-data 426bc2d, so the district dispersion target is
+ * insufficient too). Calibrated from the active set as it stood, with no manual change: every carried-over record
+ * shows its origin (61dd2f5), here 25 registry defaults and 4 re-estimated from siat_3780. Recorded on 2026-12-02
+ * through the real API (GET/POST /api/v1/simulation/*, /calibration/runs, /detector-evaluations,
+ * /observations/datasets). Lists keep the items created since this recording series began (2026-12-02 12:44 UTC):
+ * this showcase pair, the earlier showcase pair it supersedes, one manual run pair of the evaluation scenario and its
+ * detector evaluations. Trimmed only: result tables keep a few stored periods (the first days, the days around the
+ * day-90 shock, the last), calibration grids three points, the agent page six agents. No value was edited.
  */
 import { vi } from 'vitest'
 import agents from './fixtures/agents.json'
@@ -43,10 +45,10 @@ import type {
   Scenario,
 } from './types'
 
-export const SCENARIO_RUN = '01a236c8-9530-7f33-8e71-2dba914d3d7a'
-export const BASELINE_RUN = '01a236c8-9530-7001-96a5-90245f5dace5'
-export const SCENARIO_ID = '01a236c8-952b-7c03-840d-831a2d17e346'
-export const CALIBRATION_ID = '01a236c8-9279-7a1f-9bad-058457a353b3'
+export const SCENARIO_RUN = '01a23865-d2ee-731a-a3a1-5ed301b7a617'
+export const BASELINE_RUN = '01a23865-d2ee-736b-af96-de5df582c590'
+export const SCENARIO_ID = '01a23865-d2cd-7c23-bd24-2c7c555dec0d'
+export const CALIBRATION_ID = '01a23865-cfb7-7e06-9510-c41a4325462f'
 
 const as = <T>(value: unknown) => value as T
 

@@ -14,9 +14,18 @@ import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 
 export interface ObservedPoint {
   date: string
-  value: number
+  /** Null for a period without an observation: drawn as a gap, never interpolated. */
+  value: number | null
   /** The stored observation behind the value; a click opens its lineage. None for a computed point. */
   observation_id: string | null
+}
+
+/** One step of an expected path from a model run, in the observed series' unit; nulls are not drawn. */
+export interface ExpectedStep {
+  date: string
+  value: number | null
+  low: number | null
+  high: number | null
 }
 
 export interface EventMarker {
@@ -39,6 +48,10 @@ export interface ObservedSeriesInput {
   unit: string
   /** One economic factor shown under the prices on its own axis, or none. */
   factor: FactorLine | null
+  /** The model's expected path with its band (same run and unit as the observed values), or none. */
+  expectedPath?: readonly ExpectedStep[] | null
+  /** Legend names; the defaults suit a price series. */
+  names?: { observed: string; expected: string; band: string }
 }
 
 const day = (iso: string) => formatDate(iso)
@@ -52,6 +65,10 @@ export const timeLabel = (v: number) => {
 
 export function buildObservedSeries(input: ObservedSeriesInput, theme: ChartTheme, base: object): object {
   const { observed, markers, window, unit, factor } = input
+  const names = input.names ?? { observed: 'Kuzatilgan narx', expected: 'Kutilgan', band: 'Kutilgan oraliq' }
+  const expectedPath = input.expectedPath ?? []
+  const withExpected = expectedPath.some((s) => s.value !== null)
+  const withBand = expectedPath.some((s) => s.low !== null && s.high !== null)
   const withFactor = factor !== null && factor.points.length > 0
   const grids = withFactor
     ? [
@@ -67,11 +84,61 @@ export function buildObservedSeries(input: ObservedSeriesInput, theme: ChartThem
     axisLabel: { show: showLabels, color: theme.textMuted, hideOverlap: true, formatter: timeLabel },
     splitLine: { show: false },
   })
-  const series: object[] = [
+  const bandOf = (s: ExpectedStep) => (s.low !== null && s.high !== null ? s : null)
+  const series: object[] = []
+  if (withBand) {
+    // The band as a floating area: an invisible line at the lower bound, then the band's height stacked on it.
+    series.push(
+      {
+        id: 'expected-band-base',
+        type: 'line',
+        stack: 'expected-band',
+        stackStrategy: 'all',
+        silent: true,
+        symbol: 'none',
+        connectNulls: false,
+        lineStyle: { opacity: 0 },
+        tooltip: { show: false },
+        data: expectedPath.map((s) => [s.date, bandOf(s)?.low ?? null]),
+      },
+      {
+        id: 'expected-band',
+        type: 'line',
+        name: names.band,
+        stack: 'expected-band',
+        stackStrategy: 'all',
+        silent: true,
+        symbol: 'none',
+        connectNulls: false,
+        lineStyle: { opacity: 0 },
+        itemStyle: { color: theme.roles.benchmark },
+        areaStyle: { color: theme.roles.benchmark, opacity: 0.18 },
+        tooltip: { show: false },
+        data: expectedPath.map((s) => {
+          const b = bandOf(s)
+          return [s.date, b ? (b.high as number) - (b.low as number) : null]
+        }),
+      },
+    )
+  }
+  if (withExpected) {
+    series.push({
+      id: 'expected',
+      type: 'line',
+      name: names.expected,
+      connectNulls: false,
+      showSymbol: false,
+      lineStyle: { color: theme.roles.benchmark, width: 2, type: 'dashed' },
+      itemStyle: { color: theme.roles.benchmark },
+      data: expectedPath.map((s) => [s.date, s.value]),
+    })
+  }
+  series.push(
     {
       id: 'observed',
       type: 'line',
-      name: 'Kuzatilgan narx',
+      name: names.observed,
+      connectNulls: false,
       data: observed.map((p) => [p.date, p.value]),
       showSymbol: observed.length <= 120,
       symbolSize: 6,
@@ -97,7 +164,7 @@ export function buildObservedSeries(input: ObservedSeriesInput, theme: ChartThem
         data: markers.map((m) => ({ name: m.label, xAxis: m.date })),
       },
     },
-  ]
+  )
   if (withFactor) {
     series.push({
       id: 'factor',
@@ -118,7 +185,7 @@ export function buildObservedSeries(input: ObservedSeriesInput, theme: ChartThem
       top: 0,
       left: 72,
       textStyle: { color: theme.textMuted, fontSize: 12 },
-      data: ['Kuzatilgan narx', ...(withFactor ? [factor.label] : [])],
+      data: [names.observed, ...(withExpected ? [names.expected] : []), ...(withBand ? [names.band] : []), ...(withFactor ? [factor.label] : [])],
     },
     tooltip: {
       ...(base as { tooltip: object }).tooltip,
@@ -165,7 +232,7 @@ export interface MovementComparison {
   high_pct: number
   /** Nominal interval level as a fraction (0.95); a property of the interval, not of any finding. */
   level: number
-  residual_pct: number
+  residual_pct: number | null
 }
 
 /**

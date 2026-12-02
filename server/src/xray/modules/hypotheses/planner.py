@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from xray.contracts.hypotheses import DateRange, EvidenceRequestTemplate, HypothesisVersionOut
-from xray.modules.hypotheses.canonical import short_id
+from xray.modules.hypotheses.canonical import request_uuid, short_id
 from xray.modules.hypotheses.evaluators.base import EvalContext, Outcome
 
 OPEN_ASSESSMENTS = {"INCONCLUSIVE", "MIXED_EVIDENCE", "CONSISTENT_WITH_AVAILABLE_DATA"}
@@ -40,7 +40,6 @@ def plan_requests(
     chosen: list[str],
     versions: dict[str, HypothesisVersionOut],
     outcomes: dict[str, Outcome],
-    run_id: str,
 ) -> list[RequestDraft]:
     e = ctx.event
     open_ids = {h for h in chosen if _open(outcomes[h])}
@@ -102,7 +101,7 @@ def plan_requests(
         }
         drafts.append(
             RequestDraft(
-                request_id=short_id("rq", run_id, template.template_id),
+                request_id=request_uuid(short_id("rk", e.event_id, template.template_id)),
                 request_key=short_id("rk", e.event_id, template.template_id),
                 template=template,
                 hypothesis_ids=hids,
