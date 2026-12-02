@@ -1,0 +1,183 @@
+{
+ "name": "sugar_standard",
+ "match": "shakar narxi",
+ "mode": "standard",
+ "responses": [
+  {
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2900,
+    "output_tokens": 180,
+    "cache_read": 0,
+    "cache_write": 2600
+   },
+   "content": [
+    {
+     "type": "thinking",
+     "signature": "EqQBCkYIBxgCKkBrecorded"
+    },
+    {
+     "type": "text",
+     "text": "Avval mavjud to‘plamlarni aniqlayman."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_01",
+     "name": "list_available_datasets",
+     "input": {
+      "query": "sugar"
+     }
+    }
+   ]
+  },
+  {
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 900,
+    "output_tokens": 140,
+    "cache_read": 2600,
+    "cache_write": 700
+   },
+   "content": [
+    {
+     "type": "thinking",
+     "signature": "EqQBCkYIBxgCKkBrecorded"
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_02",
+     "name": "get_observed_price_series",
+     "input": {
+      "dataset_id": "fixture_uzex_daily",
+      "product_key": "sugar~fx000003",
+      "price_type": "range",
+      "freq": "week"
+     }
+    }
+   ]
+  },
+  {
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1400,
+    "output_tokens": 900,
+    "cache_read": 3300,
+    "cache_write": 1100
+   },
+   "content": [
+    {
+     "type": "tool_use",
+     "id": "toolu_03",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "summary",
+       "text": "Sinov to‘plamida shakar narxi oralig‘i 25 hafta bo‘yicha 950 ta kuzatuvdan olindi; minimal va maksimal narx alohida ko‘rsatilgan.",
+       "refs": [
+        {
+         "result_id": "{{result:-1}}",
+         "path": "facts.observations"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_04",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "key_metric",
+       "label": "Oxirgi haftadagi maksimal narx",
+       "ref": {
+        "result_id": "{{result:-1}}",
+        "path": "column.value_max.last"
+       },
+       "comparison": {
+        "result_id": "{{result:-1}}",
+        "path": "column.value_max.first"
+       },
+       "comparison_label": "Birinchi hafta",
+       "format": "money",
+       "value": 1
+      }
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_05",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "chart",
+       "chart": {
+        "chart_type": "line",
+        "title": "Shakar narxi oralig‘i, haftalik",
+        "description": "Har hafta minimal va maksimal narx (sinov to‘plami).",
+        "query_result_id": "{{result:-1}}",
+        "x_axis": {
+         "column": "period",
+         "scale": "time"
+        },
+        "y_axes": [
+         {
+          "column": "value_max"
+         }
+        ],
+        "series": [
+         {
+          "y_column": "value_min",
+          "label": "Minimal"
+         },
+         {
+          "y_column": "value_max",
+          "label": "Maksimal"
+         }
+        ],
+        "annotations": [
+         {
+          "kind": "vline",
+          "x": "2025-03-24",
+          "label": "Kuzatuv oynasi boshlanishi"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_06",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "evidence",
+       "title": "Manba",
+       "refs": [
+        {
+         "result_id": "{{result:-1}}"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 600,
+    "output_tokens": 40,
+    "cache_read": 4400,
+    "cache_write": 300
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "Javob tayyor."
+    }
+   ]
+  }
+ ]
+}
