@@ -62,8 +62,8 @@ QUARANTINED: dict[str, str] = {
         "taqiqlaydi va faylni inson yuklab olgani qayd etilmagan. O‘rniga narx.stat.uz fayllari (narxstat_weekly)."
     ),
 }
-# The entitlement rules above (quarantine, open window) apply wherever a stored file is parsed. Only tests that keep
-# the quarantined 2024 rows as a fixture switch this off, with monkeypatch; no setting or caller in the product does.
+# The entitlement rules above (quarantine, open window) apply wherever a stored file is parsed. Only a test of the rules
+# switches this off, with monkeypatch, to compare; no setting or caller in the product does.
 ENFORCE_ENTITLEMENT = True
 
 

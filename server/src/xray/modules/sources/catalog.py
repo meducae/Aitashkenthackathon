@@ -454,7 +454,15 @@ SOURCES: tuple[SourceSpec, ...] = (
         expected_cadence="static",
         homepage_url=None,
         license=None,
-        file_kinds=(FileKind("price_observation_csv_v1", "csv", PRICE_CSV_V1, name_pattern=r".*\.csv$"),),
+        file_kinds=(
+            FileKind(
+                "price_observation_csv_v1",
+                "csv",
+                PRICE_CSV_V1,
+                column_patterns=(r"^omil_(turi|izohi|manbasi)$",),  # v1.1: an optional documented event
+                name_pattern=r".*\.csv$",
+            ),
+        ),
         datasets=(),
     ),
     SourceSpec(
