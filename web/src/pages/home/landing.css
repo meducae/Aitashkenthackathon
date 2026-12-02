@@ -196,6 +196,16 @@ html[data-intro] .hero-stat .lp-sliding__char {
   color: color-mix(in srgb, var(--tz-color-primary) var(--pl-mix, 100%), var(--ink));
 }
 
+/* Old data: an icon and the words "Eskirgan" / "Tarixiy" with the date carry the state, the colour only repeats it. */
+.lp-chip--stale {
+  background: var(--tz-color-warning-soft);
+  color: var(--tz-color-ink);
+}
+
+.lp-tick[data-stale] .lp-tick__value {
+  color: var(--tz-color-ink-3);
+}
+
 /* ------------------------------------------------------------------ motion primitives */
 .lp-mask {
   display: block;
@@ -343,6 +353,65 @@ html[data-reduced-motion='true'] .lp-step {
   background: var(--tz-color-surface);
   border-bottom: 1px solid var(--tz-color-border);
   padding: 20px var(--lp-inline);
+  scroll-margin-top: 72px;
+}
+
+.lp-ticker__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-bottom: 14px;
+}
+
+.lp-ticker__lede {
+  font: var(--tz-type-caption);
+  color: var(--tz-color-ink-3);
+  max-width: 60em;
+}
+
+.lp-tick__rule {
+  grid-area: rule;
+  font: var(--tz-type-caption);
+  color: var(--tz-color-ink-2);
+}
+
+.lp-tick__limits {
+  grid-area: limits;
+}
+
+.lp-tick__limits,
+.hero-stat__limits {
+  font: var(--tz-type-caption);
+  color: var(--tz-color-ink-3);
+}
+
+.lp-tick__limits summary,
+.hero-stat__limits summary {
+  cursor: pointer;
+  color: var(--tz-color-ink-2);
+}
+
+.lp-tick__limits ul,
+.hero-stat__limits ul {
+  margin: 6px 0 0;
+  padding-left: 1.1em;
+  display: grid;
+  gap: 4px;
+}
+
+.lp-tick__limits blockquote {
+  margin: 6px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--tz-color-border-strong);
+}
+
+.hero-stat__limits {
+  color: var(--pl-ink-3);
+}
+
+.hero-stat__limits summary {
+  color: var(--pl-ink-2);
 }
 
 .lp-ticker__list {
@@ -367,7 +436,10 @@ html[data-reduced-motion='true'] .lp-step {
     'name spark'
     'value spark'
     'note note'
-    'source source';
+    'rule rule'
+    'source source'
+    'limits limits';
+  align-content: start;
   gap: 4px 16px;
   padding: 16px 20px;
   border: 1px solid var(--tz-color-border);
@@ -874,4 +946,193 @@ html[data-reduced-motion='true'] .lp-step {
   margin-top: 16px;
   font: var(--tz-type-caption);
   color: var(--tz-color-ink-3);
+}
+
+/* ------------------------------------------------------------------ evidence */
+.lp-proof {
+  border-top: 1px solid var(--tz-color-border);
+  scroll-margin-top: 48px;
+}
+
+.lp-proof__picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.lp-proof__pick {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--tz-color-border);
+  border-radius: var(--tz-radius-button);
+  background: var(--tz-color-surface);
+  font: var(--tz-type-button);
+  color: var(--tz-color-ink-2);
+  cursor: pointer;
+}
+
+.lp-proof__pick:hover {
+  border-color: var(--tz-color-border-hover);
+}
+
+.lp-proof__pick[aria-pressed='true'] {
+  border-color: var(--tz-color-primary);
+  background: var(--tz-color-primary-soft);
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-bold);
+}
+
+.lp-proof__pick:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.lp-proof__status {
+  font: var(--tz-type-body);
+  color: var(--tz-color-ink-3);
+}
+
+.lp-proof__card {
+  display: grid;
+  gap: 14px;
+  padding: clamp(16px, 2.4vw, 32px);
+  border: 1px solid var(--tz-color-border);
+  border-radius: var(--tz-radius-card);
+  background: var(--tz-color-surface);
+  min-width: 0;
+}
+
+.lp-proof__top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px 24px;
+}
+
+.lp-proof__title {
+  font: var(--tz-type-h3);
+  color: var(--tz-color-ink-2);
+}
+
+.lp-proof__value {
+  font: var(--tz-weight-bold) clamp(28px, 2.6vw, 40px) / 1.1 var(--tz-font-sans);
+  letter-spacing: -0.02em;
+  color: var(--tz-color-ink);
+}
+
+.lp-proof__method {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.lp-proof__method dt {
+  font: var(--tz-type-label);
+  color: var(--tz-color-ink-3);
+}
+
+.lp-proof__method dd {
+  margin: 2px 0 0;
+  font: var(--tz-type-body);
+  color: var(--tz-color-ink);
+  overflow-wrap: anywhere;
+}
+
+.lp-proof__h {
+  margin-top: 8px;
+  font: var(--tz-type-label);
+  letter-spacing: var(--tz-tracking-caps);
+  text-transform: uppercase;
+  color: var(--tz-color-ink-3);
+}
+
+.lp-proof__scroll {
+  overflow-x: auto;
+  border: 1px solid var(--tz-color-border-subtle);
+  border-radius: var(--tz-radius-md);
+}
+
+.lp-proof__table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--tz-type-table);
+  color: var(--tz-color-ink);
+}
+
+.lp-proof__table th {
+  font: var(--tz-type-table-head);
+  color: var(--tz-color-ink-3);
+  text-align: left;
+  white-space: nowrap;
+  background: var(--tz-color-surface-sunken);
+}
+
+.lp-proof__table th,
+.lp-proof__table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--tz-color-border-subtle);
+}
+
+.lp-proof__table tr:last-child td {
+  border-bottom: 0;
+}
+
+.lp-proof__table tr[data-role='context'] td {
+  color: var(--tz-color-ink-3);
+}
+
+.lp-proof__table .lp-num-col {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.lp-proof__table a,
+.lp-proof__files a {
+  color: var(--tz-color-primary);
+  text-underline-offset: 3px;
+}
+
+.lp-proof__hint {
+  font: var(--tz-type-caption);
+  color: var(--tz-color-ink-3);
+}
+
+.lp-proof__files,
+.lp-proof__limits {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 10px;
+  font: var(--tz-type-body);
+  color: var(--tz-color-ink-2);
+}
+
+.lp-proof__url,
+.lp-proof__hash {
+  overflow-wrap: anywhere;
+}
+
+.lp-proof__hash,
+.lp-proof__hint code {
+  font-family: var(--tz-font-mono);
+  font-size: 0.92em;
+  color: var(--tz-color-ink);
+}
+
+.lp-proof__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 6px;
+}
+
+.lp-proof__actions .lp-proof__hint {
+  flex: 1 1 280px;
 }

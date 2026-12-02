@@ -283,7 +283,8 @@ def test_highlights_carry_observed_data_only(anonymous, engine, snapshots) -> No
     assert body["freshness_date"] == "2026-12-02"
     kinds = [i["kind"] for i in body["items"]]
     # uzex.uz monitoring of 2024 lies outside the source's open 4-week window: held back, on no public item.
-    assert kinds == ["headline", "exchange_quote", "cbu_base_rate", "usd_uzs"]
+    # The fixture's USD/UZS rate (July 2024) is stale: an old official rate is not served at all.
+    assert kinds == ["headline", "exchange_quote", "cbu_base_rate"]
     items = {i["kind"]: i for i in body["items"]}
     for item in body["items"]:
         assert item["data_class"] == "observed_public" == item["result"]["context"]["provenance"]
@@ -335,15 +336,6 @@ def test_highlights_carry_observed_data_only(anonymous, engine, snapshots) -> No
     assert rate_facts["swing_window_days"] == 30 and rate_facts["swing_comparison"] == ">="
     assert "asosiy stavkasiga teng yoki undan yuqori" in rate_facts["swing_definition"]
     assert rate["source_url"].startswith("https://cbu.uz/")
-
-    # Old data is history: stale, never a headline.
-    fx = items["usd_uzs"]
-    assert (fx["stale"], fx["shown"], fx["as_of"]) == (
-        True,
-        "12 609,00 so‘m".replace(" ", "\u00a0"),
-        DAYS[-1].isoformat(),
-    )
-    assert fx["source_url"].startswith("https://cbu.uz/")
 
     assert OBSERVED_DATASET not in text and "shakar min/maks" not in text
 
