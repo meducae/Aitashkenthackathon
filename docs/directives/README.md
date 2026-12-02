@@ -11,6 +11,7 @@ override the directive text where the two conflict.
 | `04-strategic-pivot-surveillance-dna-digital-twin.md` | Strategic pivot: essential-goods and UZEX daily surveillance, Market DNA and price explanation, local markets, market digital twin. Supersedes 01–03 on product logic, priorities, navigation, monitored scope and simulation. |
 | `05-ui-critique-and-market-simulation-dashboard.md` | UI critique: landing page in the UZEX-final language, no frame around the emblem, UZEX-final radii, motion from 02. The market simulation is shown in the dashboard. Re-check 01–04 for ignored items. |
 | `06-narx-nazorati-visual-brief.md` | «Narx nazorati» visual brief: a Tashkent district map with dated values, region → evidence down to the source row, the UZEX episode jump, store DNA as a decision history, simulator controls and result together, MapLibre/PMTiles/Rive/SHARP evaluations, a 90-second demo and acceptance tests. Written against `~/Desktop/hackathonuzdec2` (read-only parity reference). |
+| `07-investigation-hypothesis-engine.md` | Investigation Hypothesis Engine: market events, a versioned registry of 14 economic hypotheses evaluated against evidence (supported / contradicted / unresolved / insufficient, never probabilities), an evidence graph, an action engine, DNA, twin, NarxStat and Claude integration, a 7-region workspace, 15 validation scenarios. |
 
 ## User decisions that override the directives
 
@@ -79,13 +80,47 @@ override the directive text where the two conflict.
       nothing derived from it.
     - **Persona:** "Raqobat qo‘mitasi tahlilchisi" is the user persona, not branding: no committee or state identity
       in the UI.
-13. **uzex.uz monitoring: only the open 4-week window (until the user decides otherwise).** uzex.uz states that the
+13. **uzex.uz monitoring: only the open 4-week window (final: the user's decision of 2026-12-02 ~16:18, verbatim: "ochiq
+    4 haftalik ma'lumot bilan davom eting yana malumotlarni topla imkoni bolsa yoki nimadir qil").** uzex.uz states that the
     last 4 weeks are open to all and older data is a paid subscription. Fetches never reach back further than 28 days;
     a document retrieved on day D admits only observations from D − 28 days onward; older rows already stored
-    (including `data/reference/uzex-shakar-2024.csv`, fetched on 2026-12-02 for a 2024 window) are kept but
-    quarantined from every snapshot and surface. History accumulates forward from the open window, archived daily
-    with sha256 and fetch date. Directive 06 frame 3 («Birjada shakar · 8–10-iyul 2024») waits for the user's decision
-    on a subscription or permission.
+    (including `data/reference/uzex-shakar-2024.csv`, fetched on 2026-12-02 for a 2024 window) are
+    excluded from every snapshot and surface; the 2024 file and its derivative leave the repository (removal recorded in
+    `data/reference/SOURCES.md`; history is not rewritten). There is no subscription. History accumulates forward from
+    the open window, archived daily with sha256 and fetch date, and more open sources are collected (data's queue).
+    Directive 06 frame 3 uses the most recent open-window episode, or says that none exists.
+
+14. **Directive 07 radii.** Its "compact 4–8 px where appropriate" is met by the UZEX-final 6 and 8 px steps for the
+    workspace's tables, controls and panels (decision 5); no new radius override and no oversized cards.
+15. **Directive 07 persona.** The Competition Committee analyst is the user persona only (decision 12): no committee or
+    state identity in the UI; the product is not a UZEX or state service.
+16. **Directive 07 routes.** `/investigations/:id/hypotheses` is adapted to the Uzbek workspace and the existing cases
+    (`contracts/investigations.py`), e.g. `/tekshiruvlar/:id/gipotezalar`, entered from signals and alerts, episodes,
+    essential goods, DNA, local markets and existing cases.
+17. **Directive 07 colour.** Green is supporting evidence, never innocence; amber is unresolved; red only for a
+    validation failure or a documented rule deviation, always with an icon and text; neutral is untested or unavailable.
+18. **UZEX history in hypotheses.** Decision 13 holds: UZEX hypotheses (H04, H10, H13) use only the open 4-week window
+    and the forward daily archive; anything needing a longer history returns INSUFFICIENT_DATA naming the window.
+19. **H03 inflation.** INSUFFICIENT_DATA until an official CPI series is ingested with URL, date and sha256, with the
+    circularity disclosed (the product is in the index). Session data checks whether stat.uz or SIAT CPI is openly
+    downloadable under robots and terms; if a person must download it, the exact file list goes to the user.
+20. **Fiscal in hypotheses.** Manual receipts (fiscal path b) may feed H06 and H14 only where present; there is no bulk
+    receipt access, so scenario 11 returns INSUFFICIENT_DATA and no receipts are invented.
+21. **NarxStat.** The weekly CSV export is under the robots-disallowed `/api/`, so a person downloads it; the user's 9
+    files are `narxstat_weekly`, regional and district aggregates, not enterprises. Integration status: "file import; no
+    live API".
+22. **Geography in hypotheses.** No store coordinates exist, so H09 catchments on real data are INSUFFICIENT_DATA;
+    scenario 8 runs on synthetic fixtures with coordinates. A district is not a market.
+23. **Synthetic data in hypotheses.** The organizer registry only in synthetic evaluation mode; scenarios 3, 4 and 12 use
+    isolated synthetic fixtures (tests) or labelled simulation output, never real enterprise names.
+24. **Claude in hypotheses.** The engine runs fully without the API key; analyst tools are registered only once their
+    service exists; Claude never changes an assessment state; no probabilities or confidence percentages.
+25. **No new dependencies for directive 07.** numpy, scipy, pandas, scikit-learn, ruptures and statsmodels are already
+    there; the evidence graph is relational in PostgreSQL (no graph database).
+26. **Directive 07 contracts first.** `MarketEvent`, `HypothesisDefinition` and `HypothesisVersion`,
+    `HypothesisEvaluation` (two separate status dimensions), `EvidenceItem` and `EvidenceRelationship`, `EvidenceRequest`
+    are written first in `contracts/` and `docs/architecture/CONTRACTS.md` and generated for the web. The registry is
+    versioned data with a methodology version, not code branches or hard-coded text.
 
 ## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
 
