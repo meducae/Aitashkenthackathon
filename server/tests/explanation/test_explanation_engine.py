@@ -95,6 +95,46 @@ def test_common_shock_is_explained_once(world: AnalyticsContextImpl) -> None:
     assert factor(out, "retail_benchmark").evidence_state == "not_evaluated"
 
 
+def test_expected_path_reproduces_the_end_point(world: AnalyticsContextImpl) -> None:
+    """Every grid period from the base to the end, cumulative from the base: the base is zero, the last step is the
+    end-point decomposition (expected, 95 % band, each factor's log contribution) and the observed change."""
+    out = world_event(world, "R1", WORLD.common_shock_week, days=13)
+    assert_arithmetic(out)
+    path = out.path
+    assert len(path) == int(out.diagnostics["event_steps"]) + 1  # type: ignore[arg-type]
+    assert [s.period for s in path] == sorted({s.period for s in path})
+    assert path[0].period.isoformat() == out.diagnostics["base_period"]
+    assert path[-1].period.isoformat() == out.diagnostics["end_period"]
+    base = path[0]
+    assert base.observed_log == 0 and base.expected_log == 0 and base.residual_log == 0
+    assert base.expected_low_log == base.expected_high_log == 0 and all(
+        c.log == 0 for c in base.contributions
+    )
+    last = path[-1]
+    assert last.observed_log == pytest.approx(math.log1p(out.observed_change_pct / 100), abs=2e-6)
+    assert last.expected_log == pytest.approx(math.log1p((out.expected_change_pct or 0) / 100), abs=2e-6)
+    assert last.residual_log == pytest.approx(math.log1p((out.residual_change_pct or 0) / 100), abs=2e-6)
+    pi = out.prediction_interval
+    assert pi is not None and pi.se is not None and last.expected_low_log is not None
+    assert last.expected_high_log is not None
+    assert last.expected_high_log - last.expected_low_log == pytest.approx(
+        2 * 1.959963984540054 * pi.se, rel=1e-5
+    )
+    contributions = {c.factor: c.log for c in last.contributions}
+    for f in out.factors:
+        if f.contribution_log is not None:
+            assert contributions[f.factor] == pytest.approx(f.contribution_log, abs=2e-6)
+    for step in path:  # every step adds up: Σ contributions = expected
+        assert sum(c.log for c in step.contributions) == pytest.approx(step.expected_log, abs=1e-6)
+    assert out.base_price is not None and out.base_price > 0 and out.unit_label
+
+
+def test_unit_label_is_stated_only_when_the_rows_carry_one(world_two_units: AnalyticsContextImpl) -> None:
+    out = world_event(world_two_units, "R1", WORLD.common_shock_week, days=13)
+    assert out.unit_label is None  # two units in the series: none is picked
+    assert out.base_price is not None
+
+
 def test_benchmark_excludes_the_candidate_its_owner_and_aggregates(world: AnalyticsContextImpl) -> None:
     out = world_event(world, "R1", WORLD.idiosyncratic_week)
     units = {m["unit"] for m in out.benchmark["members"]}  # type: ignore[union-attr]
@@ -195,6 +235,11 @@ def test_short_history_gives_no_decomposition(fixture: AnalyticsContextImpl) -> 
     assert "24" in out.limitations[0]
     assert all(f.contribution_log is None for f in out.factors)
     assert factor(out, "common_market_shock").details["reason"].startswith("bozor qatori")
+    # The path still carries the observed steps; nothing expected is drawn without a decomposition.
+    assert out.path and out.path[0].observed_log == 0
+    assert all(
+        s.expected_log is None and s.expected_low_log is None and not s.contributions for s in out.path
+    )
 
 
 def test_real_exchange_series(reference: AnalyticsContextImpl) -> None:

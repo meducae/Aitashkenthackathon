@@ -9,8 +9,14 @@ import EnterprisesPage from './EnterprisesPage'
 import EntityPage from './EntityPage'
 import { DATASETS, dataset, history, lineage, unitsResult } from './fixtures.test-helpers'
 
+const permissions = new Set<string>()
+vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
+
 beforeAll(() => installLayoutStubs())
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  permissions.clear()
+})
 
 type Handler = (url: URL) => { status?: number; body: unknown }
 
@@ -148,6 +154,22 @@ describe('EntityPage', () => {
     expect(await within(panel).findByText(/dokon\.csv/)).toBeTruthy()
     const traced = calls.filter((u) => u.pathname.endsWith('/sources/lineage')).map((u) => u.searchParams.get('observation_id'))
     expect(traced.sort()).toEqual(['E1:2025-03-31', 'E1:2025-04-01'])
+  })
+
+  it('offers a hypotheses case for this seller only with the permission, and links back to a case it came from', async () => {
+    stubApi(routes)
+    const first = renderAt(path)
+    await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })
+    expect(screen.queryByRole('button', { name: /Tekshiruv ochish/ })).toBeNull() // no cases.create
+    first.unmount()
+    permissions.add('cases.create')
+    const second = renderAt(path)
+    expect(await screen.findByRole('button', { name: /Tekshiruv ochish/ })).toBeTruthy()
+    second.unmount()
+    permissions.add('cases.read')
+    renderAt(`${path}&case=C-7`)
+    const back = await screen.findByRole('link', { name: 'Gipotezalar' })
+    expect(back.getAttribute('href')).toBe('/tekshiruvlar/C-7/gipotezalar')
   })
 
   it('shows the empty history of a store without rows', async () => {

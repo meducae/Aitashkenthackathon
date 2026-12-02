@@ -1,0 +1,48 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "to": {
+   "enum": [
+    "proposed",
+    "requested",
+    "received",
+    "under_review",
+    "accepted",
+    "rejected",
+    "not_needed"
+   ],
+   "title": "To",
+   "type": "string"
+  },
+  "note": {
+   "anyOf": [
+    {
+     "maxLength": 4000,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Note"
+  },
+  "evidence_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Evidence Id"
+  }
+ },
+ "required": [
+  "to"
+ ],
+ "title": "EvidenceRequestReview",
+ "type": "object"
+}

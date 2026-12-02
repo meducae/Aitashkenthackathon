@@ -1,0 +1,1838 @@
+{
+ "$defs": {
+  "BaselinePeriod": {
+   "properties": {
+    "start": {
+     "format": "date",
+     "title": "Start",
+     "type": "string"
+    },
+    "end": {
+     "format": "date",
+     "title": "End",
+     "type": "string"
+    },
+    "definition_uz": {
+     "title": "Definition Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "start",
+    "end",
+    "definition_uz"
+   ],
+   "title": "BaselinePeriod",
+   "type": "object"
+  },
+  "DataRequirementState": {
+   "properties": {
+    "requirement_id": {
+     "title": "Requirement Id",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "met": {
+     "title": "Met",
+     "type": "boolean"
+    },
+    "detail_uz": {
+     "title": "Detail Uz",
+     "type": "string"
+    },
+    "availability": {
+     "enum": [
+      "available_in_snapshot",
+      "public_source_not_ingested",
+      "requires_authorization",
+      "analyst_can_provide",
+      "not_in_platform"
+     ],
+     "title": "Availability",
+     "type": "string"
+    }
+   },
+   "required": [
+    "requirement_id",
+    "label_uz",
+    "met",
+    "detail_uz",
+    "availability"
+   ],
+   "title": "DataRequirementState",
+   "type": "object"
+  },
+  "DatasetVersion": {
+   "properties": {
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "snapshot_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Snapshot Id"
+    },
+    "source_files": {
+     "items": {
+      "$ref": "#/$defs/EventSourceFile"
+     },
+     "title": "Source Files",
+     "type": "array"
+    },
+    "publication_lag_days": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Publication Lag Days"
+    },
+    "publication_basis": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Publication Basis"
+    }
+   },
+   "required": [
+    "dataset_id",
+    "data_class",
+    "snapshot_id"
+   ],
+   "title": "DatasetVersion",
+   "type": "object"
+  },
+  "DateRange": {
+   "properties": {
+    "start": {
+     "format": "date",
+     "title": "Start",
+     "type": "string"
+    },
+    "end": {
+     "format": "date",
+     "title": "End",
+     "type": "string"
+    }
+   },
+   "required": [
+    "start",
+    "end"
+   ],
+   "title": "DateRange",
+   "type": "object"
+  },
+  "EventOriginRef": {
+   "properties": {
+    "origin": {
+     "enum": [
+      "signal",
+      "surveillance_episode",
+      "analyst_interval",
+      "simulation_run"
+     ],
+     "title": "Origin",
+     "type": "string"
+    },
+    "engine": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Engine"
+    },
+    "signal_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Signal Id"
+    },
+    "signal_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Signal Key"
+    },
+    "episode_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Episode Id"
+    },
+    "episode_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Episode Key"
+    },
+    "screening_run_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Screening Run Id"
+    },
+    "simulation_run_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Simulation Run Id"
+    },
+    "rule_version": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Rule Version"
+    }
+   },
+   "required": [
+    "origin"
+   ],
+   "title": "EventOriginRef",
+   "type": "object"
+  },
+  "EventSourceFile": {
+   "properties": {
+    "file_id": {
+     "title": "File Id",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Sha256",
+     "type": "string"
+    },
+    "retrieved_at": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Retrieved At"
+    }
+   },
+   "required": [
+    "file_id",
+    "name",
+    "sha256"
+   ],
+   "title": "EventSourceFile",
+   "type": "object"
+  },
+  "EvidenceItem": {
+   "properties": {
+    "evidence_id": {
+     "title": "Evidence Id",
+     "type": "string"
+    },
+    "run_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Run Id"
+    },
+    "case_id": {
+     "title": "Case Id",
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "source_observations",
+      "analytic_result",
+      "model_estimate",
+      "quality_check",
+      "analyst_record",
+      "assumption",
+      "simulation_comparison"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "epistemic_type": {
+     "enum": [
+      "observed",
+      "model_estimate",
+      "assumption",
+      "synthetic_evaluation",
+      "simulation"
+     ],
+     "title": "Epistemic Type",
+     "type": "string"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "title_uz": {
+     "title": "Title Uz",
+     "type": "string"
+    },
+    "values": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Values",
+     "type": "object"
+    },
+    "units": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "title": "Units",
+     "type": "object"
+    },
+    "dataset_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Dataset Id"
+    },
+    "dataset_version": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/DatasetVersion"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "observation_ids": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 500,
+     "title": "Observation Ids",
+     "type": "array"
+    },
+    "observation_count": {
+     "default": 0,
+     "title": "Observation Count",
+     "type": "integer"
+    },
+    "observation_period": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/DateRange"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "method_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Method Id"
+    },
+    "method_version": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Method Version"
+    },
+    "model_version": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Model Version"
+    },
+    "parameters": {
+     "additionalProperties": true,
+     "title": "Parameters",
+     "type": "object"
+    },
+    "limitations_uz": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Limitations Uz",
+     "type": "array"
+    },
+    "shared_key": {
+     "title": "Shared Key",
+     "type": "string"
+    },
+    "derived_from": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Derived From",
+     "type": "array"
+    },
+    "used_by": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Used By",
+     "type": "array"
+    },
+    "open_ref": {
+     "$ref": "#/$defs/OpenRef"
+    },
+    "content_sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Content Sha256",
+     "type": "string"
+    },
+    "created_by": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/UserRef"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "created_at": {
+     "anyOf": [
+      {
+       "format": "date-time",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Created At"
+    }
+   },
+   "required": [
+    "evidence_id",
+    "run_id",
+    "case_id",
+    "kind",
+    "epistemic_type",
+    "data_class",
+    "title_uz",
+    "values",
+    "dataset_id",
+    "dataset_version",
+    "observation_period",
+    "method_id",
+    "method_version",
+    "model_version",
+    "shared_key",
+    "used_by",
+    "open_ref",
+    "content_sha256"
+   ],
+   "title": "EvidenceItem",
+   "type": "object"
+  },
+  "EvidenceRequest": {
+   "description": "One request as the given run derived it (an append-only per-run snapshot: rank, reason, availability), with\nthe request's current review status and history (the only mutable part).",
+   "properties": {
+    "request_id": {
+     "title": "Request Id",
+     "type": "string"
+    },
+    "request_key": {
+     "title": "Request Key",
+     "type": "string"
+    },
+    "case_id": {
+     "title": "Case Id",
+     "type": "string"
+    },
+    "run_id": {
+     "title": "Run Id",
+     "type": "string"
+    },
+    "event_id": {
+     "title": "Event Id",
+     "type": "string"
+    },
+    "template_id": {
+     "title": "Template Id",
+     "type": "string"
+    },
+    "requested_evidence_uz": {
+     "title": "Requested Evidence Uz",
+     "type": "string"
+    },
+    "reason_uz": {
+     "title": "Reason Uz",
+     "type": "string"
+    },
+    "hypothesis_ids": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Hypothesis Ids",
+     "type": "array"
+    },
+    "requirement_id": {
+     "title": "Requirement Id",
+     "type": "string"
+    },
+    "test_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Test Id"
+    },
+    "expected_value_uz": {
+     "title": "Expected Value Uz",
+     "type": "string"
+    },
+    "distinguishes": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Distinguishes",
+     "type": "array"
+    },
+    "required_period": {
+     "$ref": "#/$defs/DateRange"
+    },
+    "required_product_specification": {
+     "additionalProperties": true,
+     "title": "Required Product Specification",
+     "type": "object"
+    },
+    "relevant_enterprise_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Relevant Enterprise Ids",
+     "type": "array"
+    },
+    "current_availability": {
+     "enum": [
+      "available_in_snapshot",
+      "public_source_not_ingested",
+      "requires_authorization",
+      "analyst_can_provide",
+      "not_in_platform"
+     ],
+     "title": "Current Availability",
+     "type": "string"
+    },
+    "review_status": {
+     "enum": [
+      "proposed",
+      "requested",
+      "received",
+      "under_review",
+      "accepted",
+      "rejected",
+      "not_needed"
+     ],
+     "title": "Review Status",
+     "type": "string"
+    },
+    "priority_rank": {
+     "title": "Priority Rank",
+     "type": "integer"
+    },
+    "priority_reason_uz": {
+     "title": "Priority Reason Uz",
+     "type": "string"
+    },
+    "priority_components": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "title": "Priority Components",
+     "type": "object"
+    },
+    "history": {
+     "items": {
+      "$ref": "#/$defs/RequestEventOut"
+     },
+     "title": "History",
+     "type": "array"
+    },
+    "created_at": {
+     "format": "date-time",
+     "title": "Created At",
+     "type": "string"
+    },
+    "updated_at": {
+     "format": "date-time",
+     "title": "Updated At",
+     "type": "string"
+    }
+   },
+   "required": [
+    "request_id",
+    "request_key",
+    "case_id",
+    "run_id",
+    "event_id",
+    "template_id",
+    "requested_evidence_uz",
+    "reason_uz",
+    "hypothesis_ids",
+    "requirement_id",
+    "test_id",
+    "expected_value_uz",
+    "distinguishes",
+    "required_period",
+    "required_product_specification",
+    "relevant_enterprise_ids",
+    "current_availability",
+    "review_status",
+    "priority_rank",
+    "priority_reason_uz",
+    "priority_components",
+    "history",
+    "created_at",
+    "updated_at"
+   ],
+   "title": "EvidenceRequest",
+   "type": "object"
+  },
+  "GeographicMarket": {
+   "description": "Decision 22: a district is not a market. The definition says what the id is and what it is not.",
+   "properties": {
+    "market_id": {
+     "anyOf": [
+      {
+       "pattern": "^(exchange:[a-z0-9_]+|district:[a-z_]+:[0-9]{7}|region:[a-z_]+:[0-9]{4})$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Market Id"
+    },
+    "region_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Region Id"
+    },
+    "district": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "District"
+    },
+    "definition_uz": {
+     "title": "Definition Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "market_id",
+    "region_id",
+    "district",
+    "definition_uz"
+   ],
+   "title": "GeographicMarket",
+   "type": "object"
+  },
+  "HypothesisMatrixRow": {
+   "properties": {
+    "evaluation_id": {
+     "title": "Evaluation Id",
+     "type": "string"
+    },
+    "hypothesis_id": {
+     "pattern": "^H[0-9]{2}$",
+     "title": "Hypothesis Id",
+     "type": "string"
+    },
+    "hypothesis_version": {
+     "title": "Hypothesis Version",
+     "type": "string"
+    },
+    "title_uz": {
+     "title": "Title Uz",
+     "type": "string"
+    },
+    "mechanism_uz": {
+     "title": "Mechanism Uz",
+     "type": "string"
+    },
+    "family": {
+     "title": "Family",
+     "type": "string"
+    },
+    "evaluation_status": {
+     "enum": [
+      "NOT_APPLICABLE",
+      "NOT_EVALUATED",
+      "INSUFFICIENT_DATA",
+      "EVALUATED",
+      "FAILED"
+     ],
+     "title": "Evaluation Status",
+     "type": "string"
+    },
+    "evidence_assessment": {
+     "anyOf": [
+      {
+       "enum": [
+        "SUPPORTING_EVIDENCE",
+        "CONSISTENT_WITH_AVAILABLE_DATA",
+        "MIXED_EVIDENCE",
+        "CONTRADICTING_EVIDENCE",
+        "INCONCLUSIVE"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Evidence Assessment"
+    },
+    "status_reason_uz": {
+     "title": "Status Reason Uz",
+     "type": "string"
+    },
+    "supporting_evidence_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Supporting Evidence Ids",
+     "type": "array"
+    },
+    "contradicting_evidence_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Contradicting Evidence Ids",
+     "type": "array"
+    },
+    "shared_evidence_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Shared Evidence Ids",
+     "type": "array"
+    },
+    "missing_data": {
+     "items": {
+      "$ref": "#/$defs/DataRequirementState"
+     },
+     "title": "Missing Data",
+     "type": "array"
+    },
+    "method_id": {
+     "title": "Method Id",
+     "type": "string"
+    },
+    "method_version": {
+     "title": "Method Version",
+     "type": "string"
+    },
+    "competing_hypothesis_ids": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Competing Hypothesis Ids",
+     "type": "array"
+    },
+    "gated_by": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Gated By",
+     "type": "array"
+    },
+    "next_request_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Next Request Id"
+    },
+    "data_origin": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "retrospective": {
+     "title": "Retrospective",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "evaluation_id",
+    "hypothesis_id",
+    "hypothesis_version",
+    "title_uz",
+    "mechanism_uz",
+    "family",
+    "evaluation_status",
+    "evidence_assessment",
+    "status_reason_uz",
+    "supporting_evidence_ids",
+    "contradicting_evidence_ids",
+    "shared_evidence_ids",
+    "missing_data",
+    "method_id",
+    "method_version",
+    "competing_hypothesis_ids",
+    "gated_by",
+    "next_request_id",
+    "data_origin",
+    "retrospective"
+   ],
+   "title": "HypothesisMatrixRow",
+   "type": "object"
+  },
+  "HypothesisRunSummary": {
+   "properties": {
+    "run_id": {
+     "title": "Run Id",
+     "type": "string"
+    },
+    "case_id": {
+     "title": "Case Id",
+     "type": "string"
+    },
+    "event_id": {
+     "title": "Event Id",
+     "type": "string"
+    },
+    "parent_run_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Parent Run Id"
+    },
+    "trigger": {
+     "enum": [
+      "initial",
+      "recalculate",
+      "evidence_update",
+      "snapshot_update",
+      "registry_update"
+     ],
+     "title": "Trigger",
+     "type": "string"
+    },
+    "mode": {
+     "enum": [
+      "observed",
+      "synthetic_evaluation",
+      "simulation"
+     ],
+     "title": "Mode",
+     "type": "string"
+    },
+    "snapshot_id": {
+     "title": "Snapshot Id",
+     "type": "string"
+    },
+    "as_of": {
+     "format": "date",
+     "title": "As Of",
+     "type": "string"
+    },
+    "retrospective": {
+     "title": "Retrospective",
+     "type": "boolean"
+    },
+    "retrospective_reasons_uz": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Retrospective Reasons Uz",
+     "type": "array"
+    },
+    "source_dataset_versions": {
+     "items": {
+      "$ref": "#/$defs/DatasetVersion"
+     },
+     "title": "Source Dataset Versions",
+     "type": "array"
+    },
+    "registry_versions": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "title": "Registry Versions",
+     "type": "object"
+    },
+    "methodology_version": {
+     "title": "Methodology Version",
+     "type": "string"
+    },
+    "code_version": {
+     "title": "Code Version",
+     "type": "string"
+    },
+    "method_versions": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "title": "Method Versions",
+     "type": "object"
+    },
+    "analyst_evidence_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Analyst Evidence Ids",
+     "type": "array"
+    },
+    "inherited_from": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "title": "Inherited From",
+     "type": "object"
+    },
+    "status": {
+     "enum": [
+      "succeeded",
+      "partial"
+     ],
+     "title": "Status",
+     "type": "string"
+    },
+    "stale": {
+     "title": "Stale",
+     "type": "boolean"
+    },
+    "stale_reasons_uz": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Stale Reasons Uz",
+     "type": "array"
+    },
+    "created_by": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/UserRef"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "created_at": {
+     "format": "date-time",
+     "title": "Created At",
+     "type": "string"
+    }
+   },
+   "required": [
+    "run_id",
+    "case_id",
+    "event_id",
+    "parent_run_id",
+    "trigger",
+    "mode",
+    "snapshot_id",
+    "as_of",
+    "retrospective",
+    "source_dataset_versions",
+    "registry_versions",
+    "methodology_version",
+    "code_version",
+    "method_versions",
+    "analyst_evidence_ids",
+    "status",
+    "stale",
+    "stale_reasons_uz",
+    "created_by",
+    "created_at"
+   ],
+   "title": "HypothesisRunSummary",
+   "type": "object"
+  },
+  "MarketEvent": {
+   "properties": {
+    "event_id": {
+     "title": "Event Id",
+     "type": "string"
+    },
+    "contract_version": {
+     "default": "hypotheses.v1",
+     "title": "Contract Version",
+     "type": "string"
+    },
+    "case_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Case Id"
+    },
+    "event_type": {
+     "enum": [
+      "sudden_price_increase",
+      "persistent_price_increase",
+      "structural_change_point",
+      "repeated_parallel_movement",
+      "sharp_price_swing",
+      "abnormal_benchmark_deviation",
+      "offered_supply_reduction",
+      "unusual_auction_premium",
+      "regional_price_divergence",
+      "wholesale_retail_divergence",
+      "unusual_price_decrease",
+      "data_integrity_anomaly",
+      "analyst_interval",
+      "simulated_scenario"
+     ],
+     "title": "Event Type",
+     "type": "string"
+    },
+    "source": {
+     "$ref": "#/$defs/EventOriginRef"
+    },
+    "mode": {
+     "enum": [
+      "observed",
+      "synthetic_evaluation",
+      "simulation"
+     ],
+     "title": "Mode",
+     "type": "string"
+    },
+    "product_id": {
+     "title": "Product Id",
+     "type": "string"
+    },
+    "product_key": {
+     "title": "Product Key",
+     "type": "string"
+    },
+    "product_label": {
+     "title": "Product Label",
+     "type": "string"
+    },
+    "product_specification": {
+     "additionalProperties": true,
+     "title": "Product Specification",
+     "type": "object"
+    },
+    "regulatory_entries": {
+     "items": {
+      "$ref": "#/$defs/RegistryEntryRef"
+     },
+     "title": "Regulatory Entries",
+     "type": "array"
+    },
+    "market_type": {
+     "enum": [
+      "exchange",
+      "wholesale",
+      "retail"
+     ],
+     "title": "Market Type",
+     "type": "string"
+    },
+    "price_type": {
+     "title": "Price Type",
+     "type": "string"
+    },
+    "price_class": {
+     "enum": [
+      "transaction",
+      "quotation",
+      "initial_auction",
+      "range_bound",
+      "retail",
+      "aggregate",
+      "simulated"
+     ],
+     "title": "Price Class",
+     "type": "string"
+    },
+    "currency": {
+     "title": "Currency",
+     "type": "string"
+    },
+    "unit": {
+     "title": "Unit",
+     "type": "string"
+    },
+    "price_unit_label": {
+     "title": "Price Unit Label",
+     "type": "string"
+    },
+    "enterprise_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Enterprise Ids",
+     "type": "array"
+    },
+    "enterprise_labels": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Enterprise Labels",
+     "type": "array"
+    },
+    "independent_owner_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Independent Owner Ids",
+     "type": "array"
+    },
+    "owner_verification": {
+     "enum": [
+      "verified",
+      "partly_verified",
+      "not_verified",
+      "aggregate"
+     ],
+     "title": "Owner Verification",
+     "type": "string"
+    },
+    "geographic_market": {
+     "$ref": "#/$defs/GeographicMarket"
+    },
+    "observation_start": {
+     "format": "date",
+     "title": "Observation Start",
+     "type": "string"
+    },
+    "observation_end": {
+     "format": "date",
+     "title": "Observation End",
+     "type": "string"
+    },
+    "duration_days": {
+     "title": "Duration Days",
+     "type": "integer"
+    },
+    "baseline_period": {
+     "$ref": "#/$defs/BaselinePeriod"
+    },
+    "observation_frequency": {
+     "enum": [
+      "day",
+      "week",
+      "month"
+     ],
+     "title": "Observation Frequency",
+     "type": "string"
+    },
+    "price_before": {
+     "title": "Price Before",
+     "type": "string"
+    },
+    "price_after": {
+     "title": "Price After",
+     "type": "string"
+    },
+    "absolute_change": {
+     "title": "Absolute Change",
+     "type": "string"
+    },
+    "percentage_change": {
+     "title": "Percentage Change",
+     "type": "number"
+    },
+    "source_dataset_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Source Dataset Ids",
+     "type": "array"
+    },
+    "source_dataset_versions": {
+     "items": {
+      "$ref": "#/$defs/DatasetVersion"
+     },
+     "title": "Source Dataset Versions",
+     "type": "array"
+    },
+    "source_observation_ids": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 500,
+     "title": "Source Observation Ids",
+     "type": "array"
+    },
+    "source_observation_count": {
+     "title": "Source Observation Count",
+     "type": "integer"
+    },
+    "source_observation_set_sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Source Observation Set Sha256",
+     "type": "string"
+    },
+    "data_origin": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "data_quality_status": {
+     "enum": [
+      "passed",
+      "passed_with_limitations",
+      "failed",
+      "not_checked"
+     ],
+     "title": "Data Quality Status",
+     "type": "string"
+    },
+    "data_quality_notes": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Data Quality Notes",
+     "type": "array"
+    },
+    "observation_coverage": {
+     "$ref": "#/$defs/ObservationCoverage"
+    },
+    "detector_version": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Detector Version"
+    },
+    "detection_configuration": {
+     "additionalProperties": true,
+     "title": "Detection Configuration",
+     "type": "object"
+    },
+    "snapshot_id": {
+     "title": "Snapshot Id",
+     "type": "string"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    },
+    "created_by": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/UserRef"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "created_at": {
+     "anyOf": [
+      {
+       "format": "date-time",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Created At"
+    }
+   },
+   "required": [
+    "event_id",
+    "case_id",
+    "event_type",
+    "source",
+    "mode",
+    "product_id",
+    "product_key",
+    "product_label",
+    "product_specification",
+    "regulatory_entries",
+    "market_type",
+    "price_type",
+    "price_class",
+    "currency",
+    "unit",
+    "price_unit_label",
+    "enterprise_ids",
+    "enterprise_labels",
+    "independent_owner_ids",
+    "owner_verification",
+    "geographic_market",
+    "observation_start",
+    "observation_end",
+    "duration_days",
+    "baseline_period",
+    "observation_frequency",
+    "price_before",
+    "price_after",
+    "absolute_change",
+    "percentage_change",
+    "source_dataset_ids",
+    "source_dataset_versions",
+    "source_observation_count",
+    "source_observation_set_sha256",
+    "data_origin",
+    "data_quality_status",
+    "data_quality_notes",
+    "observation_coverage",
+    "detector_version",
+    "detection_configuration",
+    "snapshot_id"
+   ],
+   "title": "MarketEvent",
+   "type": "object"
+  },
+  "ObservationCoverage": {
+   "properties": {
+    "observed": {
+     "title": "Observed",
+     "type": "integer"
+    },
+    "expected": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Expected"
+    },
+    "missing": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Missing"
+    },
+    "calendar_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Calendar Id"
+    },
+    "calendar_basis": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Calendar Basis"
+    },
+    "gaps": {
+     "items": {
+      "$ref": "#/$defs/DateRange"
+     },
+     "title": "Gaps",
+     "type": "array"
+    }
+   },
+   "required": [
+    "observed",
+    "expected",
+    "missing",
+    "calendar_id",
+    "calendar_basis"
+   ],
+   "title": "ObservationCoverage",
+   "type": "object"
+  },
+  "OpenRef": {
+   "description": "How the workspace opens the original: lineage of observations, a stored analysis or a case record.",
+   "properties": {
+    "kind": {
+     "enum": [
+      "lineage",
+      "price_explanation",
+      "dna_profile",
+      "signal",
+      "episode",
+      "case_evidence",
+      "simulation_run",
+      "none"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Id"
+    },
+    "dataset_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Dataset Id"
+    },
+    "observation_ids": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 500,
+     "title": "Observation Ids",
+     "type": "array"
+    }
+   },
+   "required": [
+    "kind"
+   ],
+   "title": "OpenRef",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  },
+  "RegistryEntryRef": {
+   "description": "The regulatory registry position the product belongs to (obs.monitored_products), with its legal source.",
+   "properties": {
+    "registry_id": {
+     "title": "Registry Id",
+     "type": "string"
+    },
+    "entry_id": {
+     "title": "Entry Id",
+     "type": "string"
+    },
+    "position": {
+     "title": "Position",
+     "type": "string"
+    },
+    "official_name": {
+     "title": "Official Name",
+     "type": "string"
+    },
+    "entry_status": {
+     "title": "Entry Status",
+     "type": "string"
+    },
+    "document_version_id": {
+     "title": "Document Version Id",
+     "type": "string"
+    }
+   },
+   "required": [
+    "registry_id",
+    "entry_id",
+    "position",
+    "official_name",
+    "entry_status",
+    "document_version_id"
+   ],
+   "title": "RegistryEntryRef",
+   "type": "object"
+  },
+  "RequestEventOut": {
+   "properties": {
+    "at": {
+     "format": "date-time",
+     "title": "At",
+     "type": "string"
+    },
+    "actor": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/UserRef"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "from_status": {
+     "anyOf": [
+      {
+       "enum": [
+        "proposed",
+        "requested",
+        "received",
+        "under_review",
+        "accepted",
+        "rejected",
+        "not_needed"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "From Status"
+    },
+    "to_status": {
+     "enum": [
+      "proposed",
+      "requested",
+      "received",
+      "under_review",
+      "accepted",
+      "rejected",
+      "not_needed"
+     ],
+     "title": "To Status",
+     "type": "string"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Note"
+    },
+    "evidence_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Evidence Id"
+    }
+   },
+   "required": [
+    "at",
+    "actor",
+    "from_status",
+    "to_status",
+    "note",
+    "evidence_id"
+   ],
+   "title": "RequestEventOut",
+   "type": "object"
+  },
+  "SharedEvidence": {
+   "properties": {
+    "evidence_id": {
+     "title": "Evidence Id",
+     "type": "string"
+    },
+    "hypothesis_ids": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Hypothesis Ids",
+     "type": "array"
+    },
+    "linked_evidence_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Linked Evidence Ids",
+     "type": "array"
+    },
+    "note_uz": {
+     "title": "Note Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "evidence_id",
+    "hypothesis_ids",
+    "linked_evidence_ids",
+    "note_uz"
+   ],
+   "title": "SharedEvidence",
+   "type": "object"
+  },
+  "UserRef": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "username": {
+     "title": "Username",
+     "type": "string"
+    },
+    "display_name": {
+     "title": "Display Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "username",
+    "display_name"
+   ],
+   "title": "UserRef",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "case_id": {
+   "title": "Case Id",
+   "type": "string"
+  },
+  "run": {
+   "$ref": "#/$defs/HypothesisRunSummary"
+  },
+  "event": {
+   "$ref": "#/$defs/MarketEvent"
+  },
+  "matrix": {
+   "items": {
+    "$ref": "#/$defs/HypothesisMatrixRow"
+   },
+   "title": "Matrix",
+   "type": "array"
+  },
+  "evidence": {
+   "items": {
+    "$ref": "#/$defs/EvidenceItem"
+   },
+   "title": "Evidence",
+   "type": "array"
+  },
+  "shared_evidence": {
+   "items": {
+    "$ref": "#/$defs/SharedEvidence"
+   },
+   "title": "Shared Evidence",
+   "type": "array"
+  },
+  "evidence_requests": {
+   "items": {
+    "$ref": "#/$defs/EvidenceRequest"
+   },
+   "title": "Evidence Requests",
+   "type": "array"
+  },
+  "data_classes": {
+   "items": {
+    "$ref": "#/$defs/Provenance"
+   },
+   "title": "Data Classes",
+   "type": "array"
+  },
+  "limitations_uz": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Limitations Uz",
+   "type": "array"
+  },
+  "disclaimer_uz": {
+   "title": "Disclaimer Uz",
+   "type": "string"
+  },
+  "generated_at": {
+   "format": "date-time",
+   "title": "Generated At",
+   "type": "string"
+  }
+ },
+ "required": [
+  "case_id",
+  "run",
+  "event",
+  "matrix",
+  "evidence",
+  "shared_evidence",
+  "evidence_requests",
+  "data_classes",
+  "limitations_uz",
+  "disclaimer_uz",
+  "generated_at"
+ ],
+ "title": "HypothesisReport",
+ "type": "object"
+}

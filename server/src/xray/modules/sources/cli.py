@@ -101,6 +101,40 @@ def _refresh(args: argparse.Namespace) -> int:
     return 0
 
 
+def _daily(args: argparse.Namespace) -> int:
+    from xray.core.db import get_engine, transaction
+    from xray.core.timeutil import tashkent_today
+    from xray.modules.ops import jobs
+    from xray.modules.sources import fetch
+    from xray.settings import get_settings
+
+    if not get_settings().allow_network_sources:
+        print("network_disabled: XRAY_ALLOW_NETWORK_SOURCES=false")
+        return 2
+    if args.wait:
+        print(json.dumps(fetch.daily(get_engine()), ensure_ascii=False, indent=2, default=str))
+        return 0
+    from sqlalchemy import select, text
+
+    from xray.db.schema import ops
+
+    with (
+        transaction() as conn
+    ):  # one collector queued or running at a time; a failed or cancelled one can be re-queued
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('xray.source.daily'))"))
+        active = conn.execute(
+            select(ops.jobs.c.id, ops.jobs.c.status).where(
+                ops.jobs.c.kind == "source.daily", ops.jobs.c.status.in_(("queued", "running"))
+            )
+        ).first()
+        if active is not None:
+            print(f"source.daily {active.id} is already {active.status}")
+            return 0
+        job_id = jobs.enqueue(conn, "source.daily", {"queued_on": tashkent_today().isoformat()})
+    print(f"queued source.daily {job_id} (run `xray worker` to process it)")
+    return 0
+
+
 def _ingest(args: argparse.Namespace) -> int:
     from xray.core.db import transaction
     from xray.modules.sources import ingest
@@ -205,6 +239,13 @@ def register(sub: Any) -> None:
     p.add_argument("source_id")
     p.add_argument("--wait", action="store_true", help="fetch in this process and print the run")
     p.set_defaults(fn=_refresh)
+    p = s.add_parser(
+        "daily",
+        help="daily collector: CBU, uzex.uz listing/register by cadence, monitoring, weekly quotes "
+        "(needs XRAY_ALLOW_NETWORK_SOURCES=true; not scheduled by the application)",
+    )
+    p.add_argument("--wait", action="store_true", help="collect in this process and print the result")
+    p.set_defaults(fn=_daily)
     p = s.add_parser("ingest")
     p.add_argument("path")
     p.add_argument("--source", required=True)

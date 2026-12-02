@@ -53,8 +53,10 @@ _SUGAR_2024 = (
     "oynasidan eski (undan eskisi pulli obuna). Foydalanuvchi qarorigacha snapshotga kiritilmaydi (13-qaror)."
 )
 QUARANTINED: dict[str, str] = {
-    "c340f7757b1fbc811951bd6490add90a130248954a142c779d31355b5585e3ba": _SUGAR_2024,  # uzex-shakar-2024.csv
-    "1e4d2287e0e4597552d9b4a624080d757661e13823f6b7e7dbda8def83c4253b": _SUGAR_2024,  # its .v1.csv derivative
+    # uzex-shakar-2024.csv and its .v1.csv derivative, removed from the repository on 2026-12-03 (decision 13); the
+    # hashes stay so that a re-delivered copy is still held back.
+    "c340f7757b1fbc811951bd6490add90a130248954a142c779d31355b5585e3ba": _SUGAR_2024,
+    "1e4d2287e0e4597552d9b4a624080d757661e13823f6b7e7dbda8def83c4253b": _SUGAR_2024,
     # tuman-kuzatuv.csv: every row cites narxtahlil.uz/api/weekly-price-excel/, a path robots.txt closes to bots, and
     # no record shows a person downloaded it. The user's narx.stat.uz files (narxstat_weekly) replace it.
     "4d1191576368e2e48ee4e17194a19f9272fe8c07e0cdf1124beb311a5d5f1532": (

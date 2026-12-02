@@ -1,67 +1,55 @@
-"""POST /surveillance/verify-upload: the same engine on an uploaded price observation CSV v1, with line lineage.
+"""POST /surveillance/verify-upload: the same engine on an uploaded price observation file, keyed exactly as ingest and
+the snapshot build key it.
 
-CSV v1 header (exactly these columns, any order): date,entity,owner,product,spec,unit,price_type,price,quantity,region,
-source_row. UTF-8 (a BOM is accepted), comma-separated, ISO dates. The file carries one declared data class.
+The file is CSV v1 (docs/data/PRICE_OBSERVATION_CSV.md: the header exactly date,entity,owner,product,spec,unit,
+price_type,price,quantity,region,source_row; UTF-8, a BOM accepted) or an Excel workbook whose first worksheet holds
+the same table (sources.files.xlsx_to_csv); the type is sniffed from the bytes. It is parsed by the shared parser
+(sources.adapters.price_csv.parse_price_csv, the one ingest uses): the header is line 1, products come from the
+catalogue, and the file carries one declared data class. Rejected rows are reported with their line and reason.
 
-Each accepted row becomes one observation with id `line:<n>` (n = 1-based data line, header excluded) in an in-memory
-DuckDB that has the snapshot contract's tables, so the computation is exactly the one a run performs. The file has no
-official schedule, so its calendar is Monday to Friday plus every day with a row (weekday_rule): a weekday on which
-a series has no row is missing for that series, never a non-trading day. The benchmark is the file's other series.
-Supply and auction-premium rules need data CSV v1 does not carry and are not evaluated."""
+The accepted records are written into an in-memory DuckDB with the snapshot contract's tables by the build's own
+writers (warehouse.build.observed: upload_dataset, write_prices, write_calendar with the weekday rule), so the dataset
+id (csv_<sha256[:8]>), product keys, series, entity ids and codes are the ones the file gets once ingested and built.
+One deliberate difference: an observation id here is the row's file line (`line:<n>`, the header is line 1, as in the
+rejected rows), the lineage a reviewer checks in their own file; the build keys the same row by its record key and
+keeps the line in _line. The calendar is Monday to Friday plus every day with a row: a weekday on which a series has no row is missing,
+never a non-trading day. Registry B membership comes from the confirmed registry mappings
+(regulatory.monitored_products), as the next build copies them. The benchmark is the file's other series. Supply and
+auction-premium rules need data CSV v1 does not carry and are not evaluated."""
 
 from __future__ import annotations
 
-import csv
 import hashlib
-import io
 import json
-import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from typing import Any
 
 import duckdb
-import pandas as pd
 
 from xray.contracts.surveillance import RejectedRow, UploadVerification
 from xray.core.errors import UnprocessableData
-from xray.core.schemas import DATA_CLASS_LABELS_UZ, OBSERVED_FAMILY, Provenance
+from xray.core.schemas import DATA_CLASS_LABELS_UZ, Provenance
+from xray.modules.sources import products as catalog
+from xray.modules.sources.adapters.common import PriceRecord
+from xray.modules.sources.adapters.price_csv import parse_price_csv
+from xray.modules.sources.catalog import PRICE_CSV_V1
+from xray.modules.sources.files import sniff, xlsx_to_csv
 from xray.modules.surveillance import data
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import RuleSet
 from xray.modules.surveillance.service import compute_dataset, signal_model
+from xray.warehouse.build.observed import (
+    DatasetOut,
+    SourceFile,
+    record_product_key,
+    upload_dataset,
+    write_calendar,
+    write_prices,
+)
 from xray.warehouse.contract import create_contract_tables
 
-CSV_COLUMNS = (
-    "date",
-    "entity",
-    "owner",
-    "product",
-    "spec",
-    "unit",
-    "price_type",
-    "price",
-    "quantity",
-    "region",
-    "source_row",
-)
-REQUIRED = ("date", "entity", "product", "unit", "price_type", "price")
-PRICE_TYPES = frozenset(
-    {
-        "initial_offered",
-        "listed",
-        "range_min",
-        "range_max",
-        "avg_transaction",
-        "executed",
-        "weighted_avg",
-        "average_market",
-        "district_average",
-        "retail_shelf",
-        "receipt_line",
-        "simulated",
-    }
-)
 MAX_BYTES = 10 * 1024 * 1024
 MAX_ROWS = 100_000
 MAX_REJECTED_SHOWN = 1000
@@ -71,250 +59,111 @@ MAX_SERIES = (
 MAX_EPISODES_SHOWN = 1000  # the lists are capped; the *_total fields count everything
 MAX_SIGNALS_SHOWN = 1000
 RATE_LIMIT_PER_MINUTE = 6  # successful verifications per user (router)
-MAX_TEXT = 300
-UPLOAD_DATASET = "upload"
-_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_MAX_PRICE = Decimal("99999999999999.9999")  # DECIMAL(18,4)
+UPLOAD_FILE_ID = "upload"  # the source file id of every row (the build uses the stored file's id)
+UPLOAD_FILE_NAME = "tekshiruv fayli"
 
 
-@dataclass(frozen=True)
-class Row:
-    line: int
-    obs_date: date
-    entity: str
-    owner: str | None
-    product: str
-    spec: str | None
-    unit: str
-    price_type: str
-    price: Decimal
-    quantity: Decimal | None
-    region: str | None
-    source_row: str | None
+@dataclass
+class Upload:
+    """A parsed upload: what the build would store for this file."""
+
+    sha256: str
+    data_class: Provenance
+    dataset: DatasetOut
+    records: list[tuple[PriceRecord, str]]  # in the build's order (by record key)
+    rejected: list[RejectedRow]
+    rows_read: int
 
 
-def _decimal(text: str) -> Decimal | None:
-    try:
-        value = Decimal(text.replace(" ", ""))
-    except InvalidOperation:
-        return None
-    return value if value.is_finite() else None
-
-
-def _check(fields: dict[str, str], line: int) -> tuple[Row | None, RejectedRow | None]:
-    def reject(reason: str, column: str | None = None) -> tuple[None, RejectedRow]:
-        return None, RejectedRow(line=line, reason=reason, column=column)
-
-    for name in REQUIRED:
-        if not fields[name]:
-            return reject("Majburiy qiymat bo‘sh.", name)
-    for name, value in fields.items():
-        if len(value) > MAX_TEXT:
-            return reject(f"Qiymat juda uzun (ko‘pi bilan {MAX_TEXT} belgi).", name)
-    if not _ISO_DATE.match(fields["date"]):
-        return reject("Sana YYYY-MM-DD ko‘rinishida bo‘lishi kerak.", "date")
-    try:
-        obs_date = date.fromisoformat(fields["date"])
-    except ValueError:
-        return reject("Bunday sana yo‘q.", "date")
-    if fields["price_type"] not in PRICE_TYPES:
-        return reject(
-            f"Narx turi noma’lum: {fields['price_type']}. Ruxsat etilgan: {', '.join(sorted(PRICE_TYPES))}.",
-            "price_type",
-        )
-    price = _decimal(fields["price"])
-    if price is None:
-        return reject("Narx son emas.", "price")
-    if price <= 0:
-        return reject("Narx musbat bo‘lishi kerak.", "price")
-    if price > _MAX_PRICE or -price.as_tuple().exponent > 4:  # type: ignore[operator]
-        return reject("Narx ko‘pi bilan 14 butun va 4 kasr raqamli bo‘lishi kerak.", "price")
-    quantity: Decimal | None = None
-    if fields["quantity"]:
-        quantity = _decimal(fields["quantity"])
-        if quantity is None or quantity < 0:
-            return reject("Miqdor manfiy bo‘lmagan son bo‘lishi kerak.", "quantity")
-    return (
-        Row(
-            line=line,
-            obs_date=obs_date,
-            entity=fields["entity"],
-            owner=fields["owner"] or None,
-            product=fields["product"],
-            spec=fields["spec"] or None,
-            unit=fields["unit"],
-            price_type=fields["price_type"],
-            price=price,
-            quantity=quantity,
-            region=fields["region"] or None,
-            source_row=fields["source_row"] or None,
-        ),
-        None,
-    )
-
-
-def parse_csv(raw: bytes) -> tuple[list[Row], list[RejectedRow], int]:
-    """(accepted rows, rejected rows, data rows read). File-level problems raise 422."""
+def _csv_bytes(raw: bytes) -> bytes:
     if len(raw) > MAX_BYTES:
         raise UnprocessableData(
             f"Fayl juda katta (ko‘pi bilan {MAX_BYTES // (1024 * 1024)} MB).", code="csv_too_large"
         )
-    if b"\x00" in raw:
+    if not raw.strip():
+        raise UnprocessableData("Fayl bo‘sh.", code="csv_empty")
+    kind = sniff(raw)
+    if kind == "xlsx":
+        return xlsx_to_csv(raw)
+    if kind == "csv":
+        return raw
+    if b"\x00" in raw[:65536]:
         raise UnprocessableData("Fayl matnli CSV emas.", code="csv_not_text")
     try:
-        text = raw.decode("utf-8-sig")
+        raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise UnprocessableData("Fayl UTF-8 kodlashda bo‘lishi kerak.", code="csv_encoding") from exc
-    reader = csv.reader(io.StringIO(text, newline=""), strict=True)
-    try:
-        header = next(reader)
-    except StopIteration as exc:
-        raise UnprocessableData("Fayl bo‘sh.", code="csv_empty") from exc
-    except csv.Error as exc:
-        raise UnprocessableData(f"CSV o‘qib bo‘lmadi: {exc}", code="csv_malformed") from exc
-    names = [h.strip().lower() for h in header]
-    missing = [c for c in CSV_COLUMNS if c not in names]
-    extra = [c for c in names if c not in CSV_COLUMNS]
-    if missing or extra or len(set(names)) != len(names):
-        raise UnprocessableData(
-            "CSV v1 sarlavhasi mos emas. Kerakli ustunlar: "
-            + ",".join(CSV_COLUMNS)
-            + (f". Yo‘q: {', '.join(missing)}" if missing else "")
-            + (f". Ortiqcha: {', '.join(extra)}" if extra else ""),
-            code="csv_header",
-        )
-    rows: list[Row] = []
-    rejected: list[RejectedRow] = []
-    seen: dict[tuple[object, ...], int] = {}
-    read = 0
-    line = 0
-    try:
-        for record in reader:
-            line += 1
-            if not record or all(not v.strip() for v in record):
-                continue
-            read += 1
-            if read > MAX_ROWS:
-                raise UnprocessableData(
-                    f"Qatorlar juda ko‘p (ko‘pi bilan {MAX_ROWS}).", code="csv_too_many_rows"
-                )
-            if len(record) != len(names):
-                rejected.append(
-                    RejectedRow(
-                        line=line, reason=f"Ustunlar soni {len(record)}, {len(names)} bo‘lishi kerak."
-                    )
-                )
-                continue
-            fields = {n: v.strip() for n, v in zip(names, record, strict=True)}
-            row, problem = _check(fields, line)
-            if problem is not None:
-                rejected.append(problem)
-                continue
-            assert row is not None
-            identity = (
-                row.obs_date,
-                row.entity,
-                row.owner,
-                row.product,
-                row.spec,
-                row.unit,
-                row.price_type,
-                row.price,
-                row.quantity,
-                row.region,
+    raise UnprocessableData(
+        "Fayl CSV v1 jadvali yoki uning Excel (xlsx) ko‘rinishi bo‘lishi kerak.", code="upload_type"
+    )
+
+
+def _column(code: str) -> str | None:
+    name = code.removeprefix("invalid_")
+    return name if name in PRICE_CSV_V1 else None
+
+
+def parse_upload(raw: bytes, data_class: Provenance, received_on: date) -> Upload:
+    """Parse as ingest does; file-level problems (encoding, header, size, row count) raise 422."""
+    parsed = parse_price_csv(_csv_bytes(raw), data_class.value, received_on)
+    for error in parsed.errors:
+        if error.code == "encoding":
+            raise UnprocessableData("Fayl UTF-8 kodlashda bo‘lishi kerak.", code="csv_encoding")
+        if error.code == "header":
+            raise UnprocessableData(
+                "CSV v1 sarlavhasi mos emas. Sarlavha aynan shunday bo‘lishi kerak: "
+                + ",".join(PRICE_CSV_V1),
+                code="csv_header",
             )
-            if identity in seen:
-                rejected.append(
-                    RejectedRow(line=line, reason=f"Takroriy qator ({seen[identity]}-qator bilan bir xil).")
-                )
-                continue
-            seen[identity] = line
-            rows.append(row)
-    except csv.Error as exc:
-        raise UnprocessableData(
-            f"CSV o‘qib bo‘lmadi ({line + 1}-qator atrofida): {exc}", code="csv_malformed"
-        ) from exc
-    return rows, rejected, read
+    if parsed.rows > MAX_ROWS:
+        raise UnprocessableData(f"Qatorlar juda ko‘p (ko‘pi bilan {MAX_ROWS}).", code="csv_too_many_rows")
+    sha = hashlib.sha256(raw).hexdigest()
+    file = SourceFile(UPLOAD_FILE_ID, UPLOAD_FILE_NAME, parsed, data_class.value, sha)
+    return Upload(
+        sha256=sha,
+        data_class=data_class,
+        dataset=upload_dataset(file),
+        records=sorted(((r, UPLOAD_FILE_ID) for r in parsed.prices), key=lambda x: x[0].key),
+        rejected=[
+            RejectedRow(line=e.line or 1, reason=e.message, column=_column(e.code)) for e in parsed.errors
+        ],
+        rows_read=parsed.rows,
+    )
 
 
-def _product_key(row: Row) -> str:
-    digest = hashlib.sha256(f"{row.product}\x1f{row.spec or ''}\x1f{row.unit}".encode()).hexdigest()[:8]
-    return f"{row.product}~{digest}"
-
-
-def entity_label(entity: str, data_class: Provenance) -> str:
-    """Observed sources show the name as published; synthetic and simulated entities get codes."""
-    if data_class.value in OBSERVED_FAMILY:
-        return entity
-    prefix = "V-" if data_class == Provenance.simulation_output else "S-"
-    return prefix + hashlib.sha256(entity.encode()).hexdigest()[:6]
-
-
-def _ident(name: str | None, data_class: Provenance) -> str | None:
-    """The id stored for an entity or owner: the published name for observed classes, otherwise the same code as the
-    label, so a synthetic or simulated name never appears in ids, series keys or evidence."""
-    return None if name is None else entity_label(name, data_class)
-
-
-def load_into_duckdb(rows: list[Row], data_class: Provenance) -> duckdb.DuckDBPyConnection:
+def load_into_duckdb(up: Upload, monitored: Iterable[Sequence[Any]] = ()) -> duckdb.DuckDBPyConnection:
+    """The upload as the build stores it: obs.price_observations, obs.entities, norm.product_keys, the weekday-rule
+    calendar, meta.datasets and Registry B membership (obs.monitored_products)."""
     con = duckdb.connect(":memory:")
     create_contract_tables(con)
-    start = min((r.obs_date for r in rows), default=None)
-    end = max((r.obs_date for r in rows), default=None)
-    con.execute(
-        "INSERT INTO meta.datasets VALUES (?, 'upload', 'Yuklangan fayl', ?, 'uploaded_price_observations', ?, ?, ?, ?, NULL)",
-        [UPLOAD_DATASET, data_class.value, start, end, len(rows), json.dumps(["price observation CSV v1"])],
+    d = up.dataset
+    write_prices(con, d, up.records, write_ref=False)
+    con.execute(  # the file line as the observation id (module docstring)
+        "UPDATE obs.price_observations SET observation_id = 'line:' || CAST(_line AS VARCHAR) WHERE dataset_id = ?",
+        [d.dataset_id],
     )
-    owners: dict[str, str | None] = {}
-    for r in rows:
-        owners.setdefault(r.entity, r.owner)
-    for entity, owner in owners.items():
-        code = _ident(entity, data_class)
-        con.execute(
-            "INSERT INTO obs.entities VALUES (?, ?, 'enterprise', ?, ?, false, NULL, NULL, false)",
-            [UPLOAD_DATASET, code, code, _ident(owner, data_class)],
+    write_calendar(con, d, weekdays=True)
+    rows = [tuple(r) for r in monitored]
+    if rows:
+        con.executemany(
+            "INSERT INTO obs.monitored_products VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [(r[0], str(r[1]), str(r[2]), r[3], r[4], r[5], str(r[6]), r[7], r[8]) for r in rows],
         )
-    frame = pd.DataFrame(
-        {
-            "observation_id": [f"line:{r.line}" for r in rows],
-            "obs_date": [r.obs_date for r in rows],
-            "entity_id": [_ident(r.entity, data_class) for r in rows],
-            "owner_id": [_ident(r.owner, data_class) for r in rows],
-            "product_id": [r.product for r in rows],
-            "product_key": [_product_key(r) for r in rows],
-            "spec_label": [r.spec or r.product for r in rows],
-            "region_id": [r.region for r in rows],
-            "price_type": [r.price_type for r in rows],
-            "price": [format(r.price, "f") for r in rows],
-            "unit": [r.unit for r in rows],
-            "quantity": [format(r.quantity, "f") if r.quantity is not None else None for r in rows],
-            "line": [r.line for r in rows],
-        }
-    )
-    con.register("upload_rows", frame)
+    span = con.execute(
+        "SELECT min(obs_date), max(obs_date) FROM obs.price_observations WHERE dataset_id = ?", [d.dataset_id]
+    ).fetchone()
+    assert span is not None
     con.execute(
-        f"""
-        INSERT INTO obs.price_observations
-        SELECT '{UPLOAD_DATASET}', ?, 'upload', observation_id, CAST(obs_date AS DATE), NULL, 'day', entity_id, owner_id,
-               NULL, product_id, product_key, spec_label, 'unspecified', NULL, NULL, NULL, region_id, NULL, price_type,
-               CAST(price AS DECIMAL(18,4)), CAST(price AS DOUBLE), 'unspecified', unit, unit,
-               CAST(quantity AS DECIMAL(24,6)), CASE WHEN quantity IS NULL THEN NULL ELSE unit END, NULL, 'accepted',
-               true, 'upload', line
-        FROM upload_rows
-        """,
-        [data_class.value],
-    )
-    con.unregister("upload_rows")
+        "INSERT INTO meta.datasets VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [d.dataset_id, d.source_id, d.label, d.data_class, d.observation_kind, span[0], span[1], d.rows,
+         json.dumps(d.notes, ensure_ascii=False), d.calendar_id],
+    )  # fmt: skip
     return con
 
 
 LIMIT_DECLARED = (
-    "Ma’lumot sinfini fayl yuklovchi e’lon qilgan; tizim uni tekshirmaydi. Sintetik yoki modellashtirilgan sinfda "
+    "Ma’lumot sinfini fayl yuklovchi e’lon qilgan; tizim uni tekshirmaydi. Kuzatilgan bo‘lmagan sinflarda "
     "sotuvchi va egasi nomlari kod bilan almashtiriladi."
-)
-LIMIT_UPLOAD_716 = (
-    "Keskin narx tebranishi mezoni (716) yuklangan fayl uchun baholanmadi: faylda tovarning B reyestriga "
-    "(716-son qaror, 1-ilova) tegishliligi aniqlanmaydi."
 )
 LIMIT_UPLOAD_SUPPLY = (
     "Taklif hajmi qisqarishi va auksion ustamasi mezonlari baholanmadi: CSV v1 da bu ma’lumotlar yo‘q."
@@ -331,28 +180,57 @@ def _capped(name: str, total: int, shown: int) -> str | None:
     return f"{name}: jami {total} ta, javobda birinchi {shown} tasi ko‘rsatildi."
 
 
-def series_count(rows: list[Row]) -> int:
-    """Distinct series as load_into_duckdb keys them (market, contract and district are fixed for an upload)."""
-    return len({(r.entity, _product_key(r), r.price_type, r.unit, r.region) for r in rows})
+def series_count(up: Upload) -> int:
+    """Distinct series as the build keys them (market, contract and district are fixed for an upload)."""
+    ds = up.dataset.dataset_id
+    return len(
+        {(r.entity_id, record_product_key(ds, r), r.price_type, r.unit, r.region_id) for r, _ in up.records}
+    )
 
 
-def verify_upload(raw: bytes, data_class: Provenance, rules: RuleSet, rates: RateTable) -> UploadVerification:
-    rows, rejected, read = parse_csv(raw)
-    n_series = series_count(rows)
+def outside_basket(con: duckdb.DuckDBPyConnection, up: Upload) -> str | None:
+    """'716 savati tashqarisida': the file's products that are not in Registry B (essential_goods, confirmed from the
+    legal source) for observed classes. Their rows are kept and every other rule applies to them."""
+    if up.data_class.value not in data.OBSERVED_FAMILY or not up.records:
+        return None
+    inside = set(data.load_essential_periods(con, up.dataset.dataset_id))
+    ds = up.dataset.dataset_id
+    outside = sorted(
+        {r.product_id for r, _ in up.records if record_product_key(ds, r) not in inside and r.product_id}
+    )
+    if not outside:
+        return None
+    names = ", ".join(catalog.BY_ID[p].uz if p in catalog.BY_ID else p for p in outside)
+    return (
+        f"716 savati tashqarisida: {names}. Keskin narx tebranishi mezoni (716-son qaror Nizomi) faqat B reyestri "
+        "tovarlariga qo‘llanadi; bu tovarlar qatorlari rad etilmadi, boshqa mezonlar baholandi."
+    )
+
+
+def verify_upload(
+    raw: bytes,
+    data_class: Provenance,
+    rules: RuleSet,
+    rates: RateTable,
+    *,
+    received_on: date,
+    monitored: Iterable[Sequence[Any]] = (),
+) -> UploadVerification:
+    up = parse_upload(raw, data_class, received_on)
+    n_series = series_count(up)
     if n_series > MAX_SERIES:
         raise UnprocessableData(
             f"Faylda {n_series} ta narx qatori bor; bir tekshiruvda ko‘pi bilan {MAX_SERIES} ta. Faylni bo‘ling.",
             code="upload_too_many_series",
             extra={"max_series": MAX_SERIES, "series": n_series},
         )
-    sha = hashlib.sha256(raw).hexdigest()
-    base_limits = [LIMIT_DECLARED, LIMIT_UPLOAD_716, LIMIT_UPLOAD_SUPPLY]
-    if not rows:
+    rejected = up.rejected
+    if not up.records:
         return UploadVerification(
             data_class=data_class,
             data_class_label=_class_label(data_class),
-            file_sha256=sha,
-            rows_read=read,
+            file_sha256=up.sha256,
+            rows_read=up.rows_read,
             rows_accepted=0,
             rejected=rejected[:MAX_REJECTED_SHOWN],
             rejected_total=len(rejected),
@@ -363,14 +241,16 @@ def verify_upload(raw: bytes, data_class: Provenance, rules: RuleSet, rates: Rat
             signals_total=0,
             rules=rules.as_list(),
             limitations=[
-                *base_limits,
+                LIMIT_DECLARED,
+                LIMIT_UPLOAD_SUPPLY,
                 *filter(None, [_capped("Rad etilgan qatorlar", len(rejected), MAX_REJECTED_SHOWN)]),
             ],
         )
-    con = load_into_duckdb(rows, data_class)
+    con = load_into_duckdb(up, monitored)
     try:
-        meta = data.require_dataset(con, UPLOAD_DATASET)
+        meta = data.require_dataset(con, up.dataset.dataset_id)
         comp = compute_dataset(con, meta, rules, rates, market_signals=False)
+        basket = outside_basket(con, up)
     finally:
         con.close()
     episodes = comp.episodes()
@@ -379,12 +259,17 @@ def verify_upload(raw: bytes, data_class: Provenance, rules: RuleSet, rates: Rat
         _capped("Epizodlar", len(episodes), MAX_EPISODES_SHOWN),
         _capped("Signallar", len(comp.signals), MAX_SIGNALS_SHOWN),
     ]
+    engine_limits = list(comp.limitations)
+    if (
+        basket is not None
+    ):  # the upload's own wording replaces the engine's count of series outside the basket
+        engine_limits = [x for x in engine_limits if "(716)" not in x]
     return UploadVerification(
         data_class=data_class,
         data_class_label=_class_label(data_class),
-        file_sha256=sha,
-        rows_read=read,
-        rows_accepted=len(rows),
+        file_sha256=up.sha256,
+        rows_read=up.rows_read,
+        rows_accepted=len(up.records),
         rejected=rejected[:MAX_REJECTED_SHOWN],
         rejected_total=len(rejected),
         series=len(comp.results),
@@ -396,8 +281,10 @@ def verify_upload(raw: bytes, data_class: Provenance, rules: RuleSet, rates: Rat
         signals_total=len(comp.signals),
         rules=rules.as_list(),
         limitations=[
-            *(x for x in comp.limitations if "(716)" not in x),  # replaced by the upload-specific reason
-            *base_limits,
+            *engine_limits,
+            *filter(None, [basket]),
+            LIMIT_DECLARED,
+            LIMIT_UPLOAD_SUPPLY,
             *filter(None, caps),
         ],
     )

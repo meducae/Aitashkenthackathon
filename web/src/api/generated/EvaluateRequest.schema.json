@@ -1,0 +1,53 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "event_id": {
+   "title": "Event Id",
+   "type": "string"
+  },
+  "hypothesis_ids": {
+   "items": {
+    "pattern": "^H[0-9]{2}$",
+    "type": "string"
+   },
+   "maxItems": 14,
+   "title": "Hypothesis Ids",
+   "type": "array"
+  },
+  "as_of": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "As Of"
+  },
+  "snapshot_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Snapshot Id"
+  },
+  "background": {
+   "default": false,
+   "title": "Background",
+   "type": "boolean"
+  }
+ },
+ "required": [
+  "event_id"
+ ],
+ "title": "EvaluateRequest",
+ "type": "object"
+}

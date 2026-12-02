@@ -9,13 +9,20 @@ import EntryPage from './EntryPage'
 import { DOCUMENTS, ENTRIES, RATES, REGISTRIES, REQUIREMENTS, dataset, entry, seriesResult } from './fixtures.test-helpers'
 import GoodsPage from './GoodsPage'
 
+// Permissions for the investigation entry on each series card: none by default (the entry hides itself).
+const auth = vi.hoisted(() => ({ perms: new Set<string>() }))
+vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => auth.perms.has(p) }) }))
+
 // jsdom has no canvas; the chart host renders its accessible name only.
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
 
 beforeAll(() => installLayoutStubs())
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  auth.perms.clear()
+})
 
 type Handler = (url: URL) => { status?: number; body: unknown }
 
@@ -153,6 +160,15 @@ describe('GoodsPage', () => {
 })
 
 describe('EntryPage', () => {
+  it('offers an investigation on each series card to those who may open one', async () => {
+    auth.perms.add('cases.create')
+    stubApi(routes)
+    renderAt('/tovarlar/el-2')
+    const wholesale = await screen.findByRole('region', { name: 'Ulgurji va birja' })
+    const card = within(wholesale).getByRole('article')
+    expect(await within(card).findByRole('button', { name: /Tekshiruv ochish/ })).toBeTruthy()
+  })
+
   it('shows the entry, its coverage and wholesale and retail series side by side, one chart per series', async () => {
     const calls = stubApi(routes)
     renderAt('/tovarlar/el-2')

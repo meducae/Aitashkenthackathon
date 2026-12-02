@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -99,6 +99,9 @@ class CalibrationRequest(StrictModel):
     agents_per_district: int = Field(
         default=10, ge=3, le=100
     )  # scenario assumption for the dispersion moment
+    # the region whose districts define the dispersion target (e.g. toshkent_shahri); None: the region with the most
+    # districts in the window. Districts of different regions are never pooled.
+    dispersion_region_id: str | None = Field(default=None, min_length=1, max_length=64)
     seed: int = Field(default=20261202, ge=0)
     activate: bool = False
 
@@ -126,7 +129,7 @@ class CalibrationRunOut(ApiModel):
     windows: dict[str, Any]
     targets: dict[str, Any]
     results: dict[str, Any]
-    created_at: Any
+    created_at: datetime
     data_class: Literal["estimated_parameters"] = "estimated_parameters"
 
 
@@ -608,8 +611,18 @@ def execute_calibration(
         val_over: dict[str, Window] = {
             str(k): v.validation_window.window() for k, v in req.target_windows.items()
         }
-        cal = {x.name: x for x in all_targets(con, req.calibration_window.window(), cal_over)}
-        val = {x.name: x for x in all_targets(con, req.validation_window.window(), val_over)}
+        cal = {
+            x.name: x
+            for x in all_targets(
+                con, req.calibration_window.window(), cal_over, dispersion_region_id=req.dispersion_region_id
+            )
+        }
+        # the validation window uses the region the calibration window chose, never another one
+        region = cal["district_dispersion"].extra.get("region_id") or req.dispersion_region_id
+        val = {
+            x.name: x
+            for x in all_targets(con, req.validation_window.window(), val_over, dispersion_region_id=region)
+        }
         level_window = Window(
             min(req.calibration_window.start, req.validation_window.start),
             max(req.calibration_window.end, req.validation_window.end),
@@ -629,14 +642,17 @@ def execute_calibration(
     grid: list[msm.GridPoint] = []
     chosen: list[msm.GridPoint] = []
     msm_note = None
+    regions, agents_per_region = 0, 0
     if dispersion.status == "ok" and dispersion.value is not None and dispersion.se:
-        regions = max(3, int(dispersion.extra.get("districts", 3)))
+        regions, agents_per_region = msm.population_size(
+            int(dispersion.extra.get("districts", msm.MIN_REGIONS)), req.agents_per_district
+        )
         grid = msm.grid_search(
             base,
             dispersion.value,
             dispersion.se,
             regions=regions,
-            agents_per_region=req.agents_per_district,
+            agents_per_region=agents_per_region,
             seed=req.seed,
             check=check_cancelled,
         )
@@ -745,6 +761,10 @@ def execute_calibration(
             "simulated_moments": {
                 "target": dispersion.record(),
                 "agents_per_district_assumption": req.agents_per_district,
+                "region_id": dispersion.extra.get("region_id"),
+                "observed_districts": dispersion.extra.get("districts"),
+                "virtual_regions": regions if grid else None,
+                "agents_per_virtual_region": agents_per_region if grid else None,
                 **(msm.summary(grid) if grid else {}),
                 "note_uz": msm_note,
             },

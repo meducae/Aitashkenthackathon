@@ -53,6 +53,7 @@ from xray.modules.screening.stats.obs_series import (
     entities,
     factor_scope,
     grid_for,
+    has_evidence,
     period_of,
     require_dataset,
 )
@@ -62,11 +63,6 @@ FACTOR = "usd_uzs"
 MIN_STEP_MOVES = 3
 MAX_PEERS = 20
 CADENCE_DAYS = {"day": 1, "week": 7, "month": 31}
-EVENT_COLUMNS = (
-    "event_type",
-    "event_note",
-    "event_source",
-)  # snapshot contract 2.4.0 (CSV v1.1 omil_* columns)
 
 EMPTY_HISTORY_UZ = "Bu do‘kon uchun kuzatuv yuklanmagan."
 # The promo column: yes | no | unknown as in retail.observations, or the promotion's own text (e.g. "-10%"). Only a
@@ -293,14 +289,6 @@ def _freq(con: duckdb.DuckDBPyConnection, req: DecisionHistoryQuery, price_type:
     return "day"
 
 
-def _event_columns(con: duckdb.DuckDBPyConnection) -> bool:
-    found = con.execute(
-        "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'obs'"
-        " AND table_name = 'price_observations' AND column_name IN ('event_type', 'event_note', 'event_source')"
-    ).fetchone()
-    return bool(found and found[0] == len(EVENT_COLUMNS))
-
-
 def _periods(
     con: duckdb.DuckDBPyConnection,
     grid: Grid,
@@ -310,10 +298,13 @@ def _periods(
     with_events: bool,
 ) -> tuple[dict[str, list[_Period]], int]:
     """Per entity, its periods on the grid (ascending), and the count of rows on non-trading days (left out)."""
-    events = ", event_type, event_note, event_source" if with_events else ""
+    # Documented events (CSV v1.1 omil_* columns) from obs.observation_evidence, snapshot contract 2.4.0; USING keeps
+    # the unqualified scope columns unambiguous.
+    events = ", e.event_type, e.event_note, e.event_source" if with_events else ""
+    join = " LEFT JOIN obs.observation_evidence e USING (dataset_id, observation_id)" if with_events else ""
     rows = con.execute(
         "SELECT entity_id, obs_date, observation_id, CAST(price AS VARCHAR), price_value, _file_id, _line,"
-        f" coalesce(CAST(promo AS VARCHAR), ''){events} FROM obs.price_observations WHERE {where} AND eligible"
+        f" coalesce(CAST(promo AS VARCHAR), ''){events} FROM obs.price_observations{join} WHERE {where} AND eligible"
         " AND price_value > 0"
         " ORDER BY entity_id, obs_date, observation_id",
         params,
@@ -455,7 +446,7 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
     kind = _series_kind(price_type)
     freq = _freq(con, req, price_type)
     grid = grid_for(con, info, freq)
-    with_events = _event_columns(con)
+    with_events = has_evidence(con)
     f = FREQ_LABEL_UZ[freq]
     limitations: list[str] = []
     if kind != "posted":
@@ -575,8 +566,8 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
     events.sort(key=lambda e: e.obs_date)
     if not with_events:
         limitations.append(
-            "Hujjatlangan hodisalar (omil turi, izohi, manbasi) uchun ustunlar snapshotda hali yo‘q (CSV v1.1, "
-            "snapshot shartnomasi 2.4.0): faqat chegirma (promo) ustuni o‘qiladi."
+            "Hujjatlangan hodisalar (omil turi, izohi, manbasi) uchun obs.observation_evidence jadvali snapshotda "
+            "hali yo‘q (CSV v1.1, snapshot shartnomasi 2.4.0): faqat chegirma (promo) ustuni o‘qiladi."
         )
 
     parallel = _parallel_moves(con, grid, freq, req, price_type, entity, known, decisions, change_at, periods)

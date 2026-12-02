@@ -57,13 +57,24 @@ describe('SimulationPanel (recorded calibrated sugar-market run)', () => {
     const basket = factOf(REC.impactTotal, 'fixed_basket_diff')!
     expect(await within(panel).findByText(basket.label_uz)).toBeTruthy()
     expect(within(panel).getByText(basket.note!)).toBeTruthy()
+    // The server writes the interval in Uzbek number format (ebdb5c8): no decimal point beside "2,08%".
+    expect(basket.note).toMatch(/^20 replikatsiya oralig‘i: [0-9 ]+ … [0-9 ]+$/)
+    expect(within(panel).getByText('20 replikatsiya oralig‘i: 494,54 … 593,39')).toBeTruthy()
 
-    // Calibration targets with their observed sources; an insufficient target says why; a failed check is shown.
+    // Calibration targets with their observed sources; an insufficient target says why (the exchange range has no
+    // rows outside the open uzex.uz window, README decision 13); no estimate failed its check in this run.
     const targets = await within(panel).findByRole('list', { name: /Kalibrlash maqsadlari/ })
     expect(within(targets).getByText('Oylik narx o‘sishi')).toBeTruthy()
     expect(within(targets).getAllByText('siat_3780').length).toBeGreaterThan(0)
     expect(within(targets).getByText('1 ta kurs o‘zgarishi (kamida 60 kerak)')).toBeTruthy()
-    expect(within(panel).getByText(/mos kelmadi: Ulgurji narx o‘zgarishi ehtimoli, kunlik/)).toBeTruthy()
+    expect(within(targets).getByText('Birjaning kunlik narx oralig‘i (uzex.uz) oynada yo‘q')).toBeTruthy()
+    expect(within(panel).queryByText(/mos kelmadi/)).toBeNull()
+
+    // No observed exchange stress: the shock is the scenario's labelled assumption, read from the stored scenario.
+    expect(
+      await within(panel).findByText(/Ssenariy: ulgurji narx zarbasi \+10(,00)?%, 90-kundan\. Hajmi kuzatilmagan: ssenariy farazi \(Birja ma’lumoti yo‘q: 10% — ssenariy farazi\)\./),
+    ).toBeTruthy()
+    expect(within(panel).queryByText(/Hajmi kuzatilgan/)).toBeNull()
 
     expect(within(panel).getByRole('link', { name: /Simulyatorda ochish/ }).getAttribute('href')).toBe(`/simulyator/${SCENARIO_RUN}`)
   })
@@ -126,17 +137,20 @@ describe('SimulationPanel (recorded calibrated sugar-market run)', () => {
     expect(await screen.findByText(/mos kelmadi: .*Mavsumiy amplituda, %/)).toBeTruthy()
   })
 
-  it('describes the stress by its published price bound when the server reports one (9d001e8)', async () => {
+  it('describes an observed stress by its published price bound when the server reports one (shape of 9d001e8)', async () => {
+    // The recorded run has no observed stress (open window only); this stress object is an illustrative test input
+    // in the server's shape, dated inside an open four-week window.
+    const stress = { pct: 3.5, from: '2026-11-03', to: '2026-12-01', trading_days: 20, bound: 'range_max', dataset_id: 'test_exchange_range' }
     const runs = {
       ...REC.runsCalibrated,
-      items: REC.runsCalibrated.items.map((r) =>
-        r.id === SCENARIO_RUN
-          ? { ...r, summary: { ...r.summary, stress: { ...(r.summary?.stress as object), bound: 'range_max', dataset_id: 'sugar~99742f62' } } }
-          : r,
-      ),
+      items: REC.runsCalibrated.items.map((r) => (r.id === SCENARIO_RUN ? { ...r, summary: { ...r.summary, stress } } : r)),
     }
-    stubApi((call) => (call.url.pathname.endsWith('/simulation/runs') ? { body: runs } : recorded(call)))
+    const calls = stubApi((call) => (call.url.pathname.endsWith('/simulation/runs') ? { body: runs } : recorded(call)))
     renderPanel()
-    expect(await screen.findByText(/e’lon qilingan maksimal narxi bo‘yicha .* savdo kunidagi eng katta o‘sish .*manba sugar~99742f62/)).toBeTruthy()
+    expect(
+      await screen.findByText(/\+3,50%\. Hajmi kuzatilgan: uzex\.uz shakar sotuvchisining e’lon qilingan maksimal narxi bo‘yicha 20 savdo kunidagi eng katta o‘sish .*manba test_exchange_range/),
+    ).toBeTruthy()
+    expect(screen.queryByText(/ssenariy farazi/)).toBeNull()
+    expect(calls.some((c) => /\/simulation\/scenarios\/[^/]+$/.test(c.url.pathname))).toBe(false)
   })
 })

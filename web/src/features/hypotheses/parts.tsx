@@ -79,3 +79,26 @@ export function QueryBlock<T>({
   }
   return <>{children(q.data)}</>
 }
+
+/** The default reason when the engine labels a result retrospective without saying why. */
+const RETRO_DEFAULT = 'e’lon sanasi noma’lum'
+
+/**
+ * A retrospective result (directive 07): its availability was reconstructed after the fact, so its as-of date is not a
+ * real-time figure. Short form for table rows; the full form names the engine's reasons.
+ */
+export function RetrospectiveLabel({ reasons, compact = false }: { reasons?: readonly string[]; compact?: boolean }) {
+  const text = reasons && reasons.length > 0 ? reasons : [RETRO_DEFAULT]
+  if (compact) {
+    return (
+      <Badge size="sm" tone="neutral" icon="history">
+        retrospektiv
+      </Badge>
+    )
+  }
+  return (
+    <Notice tone="info" title="Retrospektiv tahlil: real vaqt natijasi emas">
+      {text.map((r) => `retrospektiv: ${r}`).join('; ')}. Holat sanasidagi ma’lumot o‘sha kuni hali e’lon qilinmagan bo‘lishi mumkin.
+    </Notice>
+  )
+}

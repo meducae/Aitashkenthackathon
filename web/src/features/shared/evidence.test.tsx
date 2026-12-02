@@ -8,7 +8,7 @@ import { checkRow, checkValue, episodeEvidence } from './evidence'
 import { EvidencePanel } from './EvidencePanel'
 import type { FreshnessOut, LineageOut } from './sourcesApi'
 
-const FILE = { file_id: 'f1', name: 'uzex-shakar-2024.csv', sha256: 'c340f775'.padEnd(64, '0'), bytes: 94630, rows: 508, origin_ref: null }
+const FILE = { file_id: 'f1', name: 'synthetic-series-v1.csv', sha256: '5e1f0001'.padEnd(64, '0'), bytes: 2048, rows: 40, origin_ref: null }
 
 function lineage(date: string, value: string, rawPrice: string, line: number, finished = '2026-12-02T08:35:00Z'): LineageOut {
   return {
@@ -61,10 +61,10 @@ describe('evidence', () => {
     )
     expect(ev.sources).toEqual([
       {
-        file_name: 'uzex-shakar-2024.csv',
+        file_name: 'synthetic-series-v1.csv',
         sha256: FILE.sha256,
-        bytes: 94630,
-        rows: 508,
+        bytes: 2048,
+        rows: 40,
         url: 'https://uzex.uz/home/monitoring?contractid=2374',
         retrieved_at: '2026-12-02T08:35:00Z',
       },
@@ -90,7 +90,7 @@ describe('evidence', () => {
       </MemoryRouter>,
     )
     const panel = screen.getByRole('region', { name: 'Manba dalillari' })
-    expect(within(panel).getByText(/uzex-shakar-2024\.csv · 508 qator/)).toBeTruthy()
+    expect(within(panel).getByText(/synthetic-series-v1\.csv · 40 qator/)).toBeTruthy()
     expect(within(panel).getByText(FILE.sha256)).toBeTruthy()
     expect(within(panel).getByRole('link', { name: /Manba sahifasi/ }).getAttribute('href')).toBe('https://uzex.uz/home/monitoring?contractid=2374')
     expect(within(panel).getByText('Manba qatori mos kelmaydi')).toBeTruthy()
