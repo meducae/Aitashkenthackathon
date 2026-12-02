@@ -7,6 +7,7 @@ import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import { ACTIONS, CASE, EVALUATION, EVENT, explanation, GRAPH, MATRIX, oe, row, RUN } from './fixtures.test-helpers'
 import HypothesesPage from './HypothesesPage'
+import { HypothesisSummary } from './summary'
 
 const permissions = new Set<string>()
 vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
@@ -129,6 +130,33 @@ describe('HypothesesPage', () => {
     await waitFor(() => expect(calls.some((c) => c.url.pathname === '/api/v1/sources/lineage' && c.url.searchParams.get('dataset_id') === 'test_dataset')).toBe(true))
   })
 
+  it('does not carry a cancelled review note over to the next review', async () => {
+    stubApi(BASE)
+    renderPage()
+    const queue = await screen.findByRole('list', { name: 'Dalil so‘rovlari' }, WAIT)
+    const first = queue.children[0] as HTMLElement
+    fireEvent.click(within(first).getByRole('button', { name: 'So‘ralgan' }))
+    let dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Izoh' }), { target: { value: 'qoralama' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(within(first).getByRole('button', { name: 'So‘ralgan' }))
+    dialog = await screen.findByRole('dialog')
+    expect((within(dialog).getByRole('textbox', { name: 'Izoh' }) as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('opens the counterfactual laboratory from the inspector as a separate drawer labelled as simulation', async () => {
+    stubApi(BASE)
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /H01 Umumiy ulgurji xarajat shoki: batafsil/ }, WAIT))
+    const inspector = await screen.findByRole('region', { name: /Dalillar inspektori/ })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(await within(inspector).findByRole('button', { name: 'Kontrfaktual laboratoriya' }, WAIT))
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByText(/simulyatsiya/)).toBeTruthy()
+    expect(await within(drawer).findByText(/simulyator bu mexanizmni takrorlay olmaydi/, undefined, WAIT)).toBeTruthy()
+  })
+
   it('draws the expected interval and the waterfall only when the model supports them', async () => {
     stubApi(BASE)
     renderPage()
@@ -159,10 +187,10 @@ describe('HypothesesPage', () => {
   it('shows evidence requests in rank order with their review state', async () => {
     stubApi(BASE)
     renderPage()
-    const queue = await screen.findByRole('region', { name: 'Dalil so‘rovlari' }, WAIT)
-    const rows = within(queue).getAllByRole('row').slice(1)
-    expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['1', '2'])
-    expect(within(rows[1]).getByText('So‘ralgan')).toBeTruthy()
+    const queue = await screen.findByRole('list', { name: 'Dalil so‘rovlari' }, WAIT)
+    const items = [...queue.children] as HTMLElement[]
+    expect(items.map((li) => li.firstElementChild?.textContent)).toEqual(['Navbat 1', 'Navbat 2'])
+    expect(within(items[1]).getByText('So‘ralgan')).toBeTruthy()
   })
 
   it('records a review step with a note through the API', async () => {
@@ -171,8 +199,8 @@ describe('HypothesesPage', () => {
       'POST /api/v1/evidence-requests/req-1/review': (_u, init) => ({ body: { ...ACTIONS.evidence_requests[1], review_status: JSON.parse(String(init?.body)).to } }),
     })
     renderPage()
-    const queue = await screen.findByRole('region', { name: 'Dalil so‘rovlari' }, WAIT)
-    const first = within(queue).getAllByRole('row')[1]
+    const queue = await screen.findByRole('list', { name: 'Dalil so‘rovlari' }, WAIT)
+    const first = queue.children[0] as HTMLElement
     fireEvent.click(within(first).getByRole('button', { name: 'So‘ralgan' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Izoh' }), { target: { value: 'Rasmiy so‘rov yuborildi' } })
@@ -270,7 +298,8 @@ describe('HypothesesPage', () => {
     stubApi({ ...BASE, 'GET /api/v1/cases/case-1': { body: { ...CASE, status: 'closed_no_action' } } })
     renderPage()
     expect(await screen.findByText('Tekshiruv yopilgan')).toBeTruthy()
-    await screen.findByRole('region', { name: 'Dalil so‘rovlari' }, WAIT)
+    const queue = await screen.findByRole('list', { name: 'Dalil so‘rovlari' }, WAIT)
+    expect(within(queue).queryAllByRole('button', { name: 'So‘ralgan' })).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Qayta hisoblash' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Dalil biriktirish' })).toBeNull()
   })
@@ -317,5 +346,35 @@ describe('HypothesesPage', () => {
     stubApi({ ...BASE, 'GET /api/v1/cases/case-1': { status: 404, body: { title: 'Topilmadi', status: 404, detail: 'case', code: 'case_not_found' } } })
     renderPage()
     expect(await screen.findByText('Tekshiruv topilmadi')).toBeTruthy()
+  })
+})
+
+describe('HypothesisSummary for the case page', () => {
+  function renderSummary() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <HypothesisSummary caseId="case-1" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('shows the states of the latest run and the open evidence requests, with a link into the workspace', async () => {
+    stubApi(BASE)
+    renderSummary()
+    const states = await screen.findByRole('list', { name: 'Gipotezalar holati' }, WAIT)
+    expect(within(states).getAllByRole('listitem').length).toBeGreaterThan(0)
+    expect(states.textContent).toContain('H01')
+    expect(await screen.findByText(/Ochiq dalil so‘rovlari: /, undefined, WAIT)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Gipotezalar ish maydonini ochish' }).getAttribute('href')).toBe('/tekshiruvlar/case-1/gipotezalar')
+  })
+
+  it('draws nothing while the case has no market event', async () => {
+    const calls = stubApi({ ...BASE, 'GET /api/v1/cases/case-1/market-events': { body: page([]) } })
+    const { container } = renderSummary()
+    await waitFor(() => expect(calls.some((c) => c.url.pathname.endsWith('/market-events'))).toBe(true))
+    expect(container.textContent).toBe('')
   })
 })

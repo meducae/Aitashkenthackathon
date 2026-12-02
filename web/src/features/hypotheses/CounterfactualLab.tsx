@@ -1,5 +1,5 @@
 /**
- * Region 6, counterfactual laboratory: "Bozor simulyatorida sinash" asks the engine for a scenario prefilled from the
+ * Region 6, counterfactual laboratory (a drawer opened from the evidence inspector): "Bozor simulyatorida sinash" asks the engine for a scenario prefilled from the
  * event and the evaluation's estimates, shows which values are observed, estimated or assumed, and opens the
  * simulator's own editor so the analyst can change assumptions before anything runs (the server validates the spec).
  * Every output is labelled Simulyatsiya; a reproduced path shows plausibility under assumptions, never the cause.
@@ -9,7 +9,8 @@
 import { useState } from 'react'
 import { ApiProblem, problemMessage } from '../../api/client'
 import { Chart } from '../../charts/Chart'
-import { Badge, Button, Link, Notice } from '../../design-system/components'
+import { Badge, Button, Drawer, Link, Notice } from '../../design-system/components'
+import { Icon } from '../../design-system/icons/Icon'
 import { formatDateTime, formatNumber } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { SimLabel } from '../simulator/parts'
@@ -18,7 +19,7 @@ import type { ScenarioSpecIn } from '../simulator/types'
 import { useCounterfactualCompare, useCounterfactualSpec, useRegistry } from './api'
 import { buildSimulatedPaths, type SimPath } from './charts'
 import type { AssumptionOut, CounterfactualComparison, MatrixRow } from './contract.draft'
-import { QueryBlock, Region } from './parts'
+import { QueryBlock } from './parts'
 import styles from './HypothesesPage.module.css'
 
 const SOURCE_UZ: Record<AssumptionOut['source'], { label: string; tone: 'neutral' | 'info' | 'warning' }> = {
@@ -27,32 +28,48 @@ const SOURCE_UZ: Record<AssumptionOut['source'], { label: string; tone: 'neutral
   assumption: { label: 'Faraz', tone: 'warning' },
 }
 
-export function CounterfactualLab({ row, canRun }: { row: MatrixRow | undefined; canRun: boolean }) {
+/**
+ * The laboratory as a separate drawer opened from the evidence inspector: the simulation is kept apart from the
+ * observed evidence, and everything inside is labelled Simulyatsiya.
+ */
+export function CounterfactualDrawer({ row, canRun }: { row: MatrixRow; canRun: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <div className={styles.actions}>
+        <Button size="sm" variant="secondary" iconStart="flask" onPress={() => setOpen(true)} aria-haspopup="dialog">
+          Kontrfaktual laboratoriya
+        </Button>
+      </div>
+      <Drawer title="Kontrfaktual laboratoriya · simulyatsiya" isOpen={open} onOpenChange={setOpen} size="lg" icon={<Icon name="flask" />}>
+        {open && <CounterfactualLab row={row} canRun={canRun} />}
+      </Drawer>
+    </>
+  )
+}
+
+export function CounterfactualLab({ row, canRun }: { row: MatrixRow; canRun: boolean }) {
   const registry = useRegistry()
   return (
-    <Region id="simulyator" no={6} title="Kontrfaktual laboratoriya">
+    <section id="simulyator" aria-label="Kontrfaktual laboratoriya" className={styles.form}>
       <SimLabel />
-      {!row ? (
-        <p className={styles.muted}>Matritsadan gipotezani tanlang: uning mexanizmini bozor simulyatorida sinash mumkinmi, shu yerda ko‘rinadi.</p>
-      ) : (
-        <QueryBlock q={registry} label="Gipotezalar reyestri" height="4rem">
-          {(defs) => {
-            const def = defs.find((d) => d.hypothesis_id === row.hypothesis_id)
-            const version = def?.versions.find((v) => v.version === row.hypothesis_version) ?? def?.versions[0]
-            const mechanism = version?.counterfactual_mechanism ?? null
-            if (!mechanism) {
-              return (
-                <p className={styles.text}>
-                  {row.hypothesis_id} · {row.title_uz}: simulyator bu mexanizmni takrorlay olmaydi (reyestrda kontrfaktual mexanizm
-                  belgilanmagan).
-                </p>
-              )
-            }
-            return <Lab key={row.evaluation_id} row={row} mechanism={mechanism} canRun={canRun} />
-          }}
-        </QueryBlock>
-      )}
-    </Region>
+      <QueryBlock q={registry} label="Gipotezalar reyestri" height="4rem">
+        {(defs) => {
+          const def = defs.find((d) => d.hypothesis_id === row.hypothesis_id)
+          const version = def?.versions.find((v) => v.version === row.hypothesis_version) ?? def?.versions[0]
+          const mechanism = version?.counterfactual_mechanism ?? null
+          if (!mechanism) {
+            return (
+              <p className={styles.text}>
+                {row.hypothesis_id} · {row.title_uz}: simulyator bu mexanizmni takrorlay olmaydi (reyestrda kontrfaktual mexanizm
+                belgilanmagan).
+              </p>
+            )
+          }
+          return <Lab key={row.evaluation_id} row={row} mechanism={mechanism} canRun={canRun} />
+        }}
+      </QueryBlock>
+    </section>
   )
 }
 
