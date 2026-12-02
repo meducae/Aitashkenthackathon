@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from 'react'
-import { Skeleton } from '../../design-system/components'
+import { Skeleton } from '../../design-system/components/Skeleton'
 
 /** Suspense boundary for a lazily loaded workspace page: a skeleton in the page's geometry while its code loads. */
 export function LazyPage({ children }: { children: ReactNode }) {
