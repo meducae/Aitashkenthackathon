@@ -122,6 +122,7 @@ def _openapi(args: argparse.Namespace) -> int:
         "Episode": surveillance.Episode,
         "SurveillanceSignal": surveillance.SurveillanceSignal,
         "UploadVerification": surveillance.UploadVerification,
+        "SurveillanceDataset": surveillance.SurveillanceDataset,
         "ScenarioSpecV1": simulation.ScenarioSpecV1,
         "ValidationReport": simulation.ValidationReport,
         "RunOut": simulation.RunOut,

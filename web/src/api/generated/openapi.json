@@ -750,6 +750,200 @@
      }
     }
    }
+  },
+  "/api/v1/analysis/synchronization": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Same-period, same-direction moves by groups of independent sellers versus an independent control.",
+    "operationId": "get_price_synchronization_api_v1_analysis_synchronization_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "uzex_registry_sample",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 10,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 14,
+       "title": "Region Id"
+      }
+     },
+     {
+      "name": "seller_inn",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 50,
+       "title": "Seller Inn"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "reliability",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Reliability",
+       "default": "eligible"
+      }
+     },
+     {
+      "name": "measure",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/PriceMeasure",
+       "default": "start_price"
+      }
+     },
+     {
+      "name": "min_move_pct",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 50.0,
+       "minimum": 0.5,
+       "default": 3.0,
+       "title": "Min Move Pct"
+      }
+     },
+     {
+      "name": "max_spread_pp",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 20.0,
+       "minimum": 0.1,
+       "default": 2.0,
+       "title": "Max Spread Pp"
+      }
+     },
+     {
+      "name": "min_group",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 20,
+       "minimum": 2,
+       "default": 3,
+       "title": "Min Group"
+      }
+     },
+     {
+      "name": "min_control",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 50,
+       "minimum": 1,
+       "default": 3,
+       "title": "Min Control"
+      }
+     },
+     {
+      "name": "min_gap_pp",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 50.0,
+       "minimum": 0.5,
+       "default": 3.0,
+       "title": "Min Gap Pp"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -938,6 +1132,72 @@
     "type": "object",
     "title": "AdminUserPatch"
    },
+   "AnalyticResult": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "title_uz": {
+      "type": "string",
+      "title": "Title Uz"
+     },
+     "context": {
+      "$ref": "#/components/schemas/DataContext"
+     },
+     "params": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Params"
+     },
+     "eligibility": {
+      "$ref": "#/components/schemas/Eligibility"
+     },
+     "tables": {
+      "items": {
+       "$ref": "#/components/schemas/ResultTable"
+      },
+      "type": "array",
+      "title": "Tables"
+     },
+     "facts": {
+      "items": {
+       "$ref": "#/components/schemas/Fact"
+      },
+      "type": "array",
+      "title": "Facts"
+     },
+     "quality": {
+      "$ref": "#/components/schemas/QualityReport"
+     },
+     "method": {
+      "$ref": "#/components/schemas/MethodInfo"
+     },
+     "source_refs": {
+      "items": {
+       "$ref": "#/components/schemas/SourceRef"
+      },
+      "type": "array",
+      "title": "Source Refs"
+     },
+     "computed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Computed At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "title_uz",
+     "context",
+     "params",
+     "eligibility",
+     "method",
+     "computed_at"
+    ],
+    "title": "AnalyticResult"
+   },
    "AuditEventOut": {
     "properties": {
      "id": {
@@ -1044,6 +1304,200 @@
      "details"
     ],
     "title": "AuditEventOut"
+   },
+   "ColumnRole": {
+    "type": "string",
+    "enum": [
+     "dimension",
+     "measure",
+     "identifier",
+     "annotation"
+    ],
+    "title": "ColumnRole"
+   },
+   "ColumnType": {
+    "type": "string",
+    "enum": [
+     "date",
+     "datetime",
+     "number",
+     "integer",
+     "decimal",
+     "string",
+     "boolean"
+    ],
+    "title": "ColumnType"
+   },
+   "DataContext": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "dataset_label": {
+      "type": "string",
+      "title": "Dataset Label"
+     },
+     "provenance": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "coverage_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coverage Start"
+     },
+     "coverage_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coverage End"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "dataset_label",
+     "provenance"
+    ],
+    "title": "DataContext"
+   },
+   "Eligibility": {
+    "properties": {
+     "eligible": {
+      "type": "boolean",
+      "title": "Eligible"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons"
+     },
+     "requirements": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Requirements"
+     }
+    },
+    "type": "object",
+    "required": [
+     "eligible"
+    ],
+    "title": "Eligibility",
+    "description": "Whether a calculation's prerequisites hold, and why not when they do not."
+   },
+   "Fact": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,62}$",
+      "title": "Name"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     },
+     "exact": {
+      "type": "boolean",
+      "title": "Exact",
+      "default": false
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "label_uz",
+     "value"
+    ],
+    "title": "Fact"
    },
    "HTTPValidationError": {
     "properties": {
@@ -1182,6 +1636,41 @@
      "password"
     ],
     "title": "LoginIn"
+   },
+   "MethodInfo": {
+    "properties": {
+     "method_id": {
+      "type": "string",
+      "title": "Method Id"
+     },
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "description_uz": {
+      "type": "string",
+      "title": "Description Uz"
+     },
+     "parameters": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Parameters"
+     },
+     "requirements": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Requirements"
+     }
+    },
+    "type": "object",
+    "required": [
+     "method_id",
+     "version",
+     "description_uz"
+    ],
+    "title": "MethodInfo"
    },
    "Page_AdminUserOut_": {
     "properties": {
@@ -1367,6 +1856,183 @@
     ],
     "title": "PermissionOut"
    },
+   "PriceMeasure": {
+    "type": "string",
+    "enum": [
+     "unit_price",
+     "start_price"
+    ],
+    "title": "PriceMeasure"
+   },
+   "Provenance": {
+    "type": "string",
+    "enum": [
+     "observed_public",
+     "observed_authorized",
+     "aggregated_observations",
+     "estimated_parameters",
+     "synthetic_evaluation",
+     "simulation_output"
+    ],
+    "title": "Provenance",
+    "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage."
+   },
+   "QualityReport": {
+    "properties": {
+     "eligible_observations": {
+      "type": "integer",
+      "title": "Eligible Observations",
+      "default": 0
+     },
+     "excluded_observations": {
+      "type": "integer",
+      "title": "Excluded Observations",
+      "default": 0
+     },
+     "exclusion_reasons": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Exclusion Reasons"
+     },
+     "coverage": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Coverage"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     }
+    },
+    "type": "object",
+    "title": "QualityReport"
+   },
+   "Reliability": {
+    "type": "string",
+    "enum": [
+     "eligible",
+     "all"
+    ],
+    "title": "Reliability"
+   },
+   "ResultColumn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,62}$",
+      "title": "Name"
+     },
+     "type": {
+      "$ref": "#/components/schemas/ColumnType"
+     },
+     "role": {
+      "$ref": "#/components/schemas/ColumnRole"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     },
+     "currency": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "type",
+     "role",
+     "label_uz"
+    ],
+    "title": "ResultColumn"
+   },
+   "ResultTable": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,62}$",
+      "title": "Name"
+     },
+     "title_uz": {
+      "type": "string",
+      "title": "Title Uz"
+     },
+     "columns": {
+      "items": {
+       "$ref": "#/components/schemas/ResultColumn"
+      },
+      "type": "array",
+      "title": "Columns"
+     },
+     "rows": {
+      "items": {
+       "items": {},
+       "type": "array"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "row_count": {
+      "type": "integer",
+      "title": "Row Count"
+     },
+     "truncated": {
+      "type": "boolean",
+      "title": "Truncated",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "title_uz",
+     "columns",
+     "rows",
+     "row_count"
+    ],
+    "title": "ResultTable"
+   },
    "RoleOut": {
     "properties": {
      "code": {
@@ -1450,6 +2116,139 @@
      "csrf_token"
     ],
     "title": "SessionInfo"
+   },
+   "SourceFileRef": {
+    "properties": {
+     "file_id": {
+      "type": "string",
+      "title": "File Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "sha256": {
+      "type": "string",
+      "title": "Sha256"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file_id",
+     "name",
+     "sha256"
+    ],
+    "title": "SourceFileRef"
+   },
+   "SourceRef": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "provenance": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "table": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table"
+     },
+     "observation_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 500,
+      "title": "Observation Ids"
+     },
+     "observation_count": {
+      "type": "integer",
+      "title": "Observation Count",
+      "default": 0
+     },
+     "period_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period Start"
+     },
+     "period_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period End"
+     },
+     "filters": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Filters"
+     },
+     "method_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Method Id"
+     },
+     "method_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Method Version"
+     },
+     "source_files": {
+      "items": {
+       "$ref": "#/components/schemas/SourceFileRef"
+      },
+      "type": "array",
+      "title": "Source Files"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "provenance"
+    ],
+    "title": "SourceRef"
    },
    "SystemStatus": {
     "properties": {

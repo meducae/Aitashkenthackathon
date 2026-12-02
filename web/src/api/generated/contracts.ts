@@ -1092,15 +1092,21 @@ export interface DataQuality {
   [k: string]: number | string | null;
 }
 
+/**
+ * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+ *
+ * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+ * aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+ * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+ * as calibration targets or parameters, with lineage.
+ */
 export type FileSha256 = string;
 export type RowsRead = number;
 export type RowsAccepted = number;
-export type Rejected = {
-  [k: string]: string | number;
-}[];
-export type DataClass1 = string;
+export type Line = number;
+export type Rejected = RejectedRow[];
 export type Episodes = Episode[];
-export type DataClass2 = string;
+export type DataClass1 = string;
 export type EntityLabel1 = string | null;
 export type ProductKey1 = string | null;
 export type StartDate1 = string;
@@ -1108,7 +1114,7 @@ export type EndDate1 = string;
 export type RuleVersion1 = string;
 export type Signals = SurveillanceSignal[];
 export interface UploadVerification {
-  data_class: DataClass;
+  data_class: Provenance;
   file_sha256: FileSha256;
   rows_read: RowsRead;
   rows_accepted: RowsAccepted;
@@ -1118,11 +1124,47 @@ export interface UploadVerification {
   signals: Signals;
   rules: Rules;
 }
+export interface RejectedRow {
+  line: Line;
+  reason: Reason;
+  column?: Column;
+}
+export type Primary = boolean;
+export type PriceTypes = PriceTypeOut[];
+export type RegistryIds = ("exchange_listed" | "essential_goods")[];
+export type Products = DatasetProductOut[];
+export type Entities = DatasetEntityOut[];
+export type SeriesCount = number;
+export type SourceUrl = string | null;
+
+export interface SurveillanceDataset {
+  dataset_id: DatasetId;
+  label: Label;
+  data_class: Provenance;
+  price_types: PriceTypes;
+  products: Products;
+  entities: Entities;
+  coverage_start: CoverageStart;
+  coverage_end: CoverageEnd;
+  series_count: SeriesCount;
+  source_url: SourceUrl;
+}
+export interface PriceTypeOut {
+  price_type: PriceType;
+  label_uz: LabelUz;
+  primary: Primary;
+}
+export interface DatasetProductOut {
+  product_key: ProductKey;
+  label: Label1;
+  registry_ids: RegistryIds;
+}
+export interface DatasetEntityOut {
+  entity_id: EntityId;
+  entity_label: EntityLabel;
+}
+
 export type SpecVersion = "scenario.v1";
-export type Products = [string, ...string[]];
-/**
- * @maxItems 14
- */
 export type Regions =
   | []
   | [string]

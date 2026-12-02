@@ -1,0 +1,175 @@
+{
+ "$defs": {
+  "DatasetEntityOut": {
+   "properties": {
+    "entity_id": {
+     "title": "Entity Id",
+     "type": "string"
+    },
+    "entity_label": {
+     "title": "Entity Label",
+     "type": "string"
+    }
+   },
+   "required": [
+    "entity_id",
+    "entity_label"
+   ],
+   "title": "DatasetEntityOut",
+   "type": "object"
+  },
+  "DatasetProductOut": {
+   "properties": {
+    "product_key": {
+     "title": "Product Key",
+     "type": "string"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "registry_ids": {
+     "items": {
+      "enum": [
+       "exchange_listed",
+       "essential_goods"
+      ],
+      "type": "string"
+     },
+     "title": "Registry Ids",
+     "type": "array"
+    }
+   },
+   "required": [
+    "product_key",
+    "label",
+    "registry_ids"
+   ],
+   "title": "DatasetProductOut",
+   "type": "object"
+  },
+  "PriceTypeOut": {
+   "properties": {
+    "price_type": {
+     "title": "Price Type",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "primary": {
+     "title": "Primary",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "price_type",
+    "label_uz",
+    "primary"
+   ],
+   "title": "PriceTypeOut",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  }
+ },
+ "properties": {
+  "dataset_id": {
+   "title": "Dataset Id",
+   "type": "string"
+  },
+  "label": {
+   "title": "Label",
+   "type": "string"
+  },
+  "data_class": {
+   "$ref": "#/$defs/Provenance"
+  },
+  "price_types": {
+   "items": {
+    "$ref": "#/$defs/PriceTypeOut"
+   },
+   "title": "Price Types",
+   "type": "array"
+  },
+  "products": {
+   "items": {
+    "$ref": "#/$defs/DatasetProductOut"
+   },
+   "title": "Products",
+   "type": "array"
+  },
+  "entities": {
+   "items": {
+    "$ref": "#/$defs/DatasetEntityOut"
+   },
+   "title": "Entities",
+   "type": "array"
+  },
+  "coverage_start": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Coverage Start"
+  },
+  "coverage_end": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Coverage End"
+  },
+  "series_count": {
+   "title": "Series Count",
+   "type": "integer"
+  },
+  "source_url": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Source Url"
+  }
+ },
+ "required": [
+  "dataset_id",
+  "label",
+  "data_class",
+  "price_types",
+  "products",
+  "entities",
+  "coverage_start",
+  "coverage_end",
+  "series_count",
+  "source_url"
+ ],
+ "title": "SurveillanceDataset",
+ "type": "object"
+}

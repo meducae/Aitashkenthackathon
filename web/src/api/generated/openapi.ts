@@ -277,6 +277,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analysis/synchronization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Same-period, same-direction moves by groups of independent sellers versus an independent control. */
+        get: operations["get_price_synchronization_api_v1_analysis_synchronization_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -332,6 +349,32 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
+        /** AnalyticResult */
+        AnalyticResult: {
+            /** Kind */
+            kind: string;
+            /** Title Uz */
+            title_uz: string;
+            context: components["schemas"]["DataContext"];
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            eligibility: components["schemas"]["Eligibility"];
+            /** Tables */
+            tables?: components["schemas"]["ResultTable"][];
+            /** Facts */
+            facts?: components["schemas"]["Fact"][];
+            quality?: components["schemas"]["QualityReport"];
+            method: components["schemas"]["MethodInfo"];
+            /** Source Refs */
+            source_refs?: components["schemas"]["SourceRef"][];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+        };
         /** AuditEventOut */
         AuditEventOut: {
             /** Id */
@@ -361,6 +404,66 @@ export interface components {
             details: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * ColumnRole
+         * @enum {string}
+         */
+        ColumnRole: "dimension" | "measure" | "identifier" | "annotation";
+        /**
+         * ColumnType
+         * @enum {string}
+         */
+        ColumnType: "date" | "datetime" | "number" | "integer" | "decimal" | "string" | "boolean";
+        /** DataContext */
+        DataContext: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Dataset Label */
+            dataset_label: string;
+            provenance: components["schemas"]["Provenance"];
+            /** Snapshot Id */
+            snapshot_id?: string | null;
+            /** Coverage Start */
+            coverage_start?: string | null;
+            /** Coverage End */
+            coverage_end?: string | null;
+            /** As Of */
+            as_of?: string | null;
+            /** Notes */
+            notes?: string[];
+        };
+        /**
+         * Eligibility
+         * @description Whether a calculation's prerequisites hold, and why not when they do not.
+         */
+        Eligibility: {
+            /** Eligible */
+            eligible: boolean;
+            /** Reasons */
+            reasons?: string[];
+            /** Requirements */
+            requirements?: {
+                [key: string]: string;
+            };
+        };
+        /** Fact */
+        Fact: {
+            /** Name */
+            name: string;
+            /** Label Uz */
+            label_uz: string;
+            /** Value */
+            value: number | string | boolean | null;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Exact
+             * @default false
+             */
+            exact: boolean;
+            /** Note */
+            note?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -409,6 +512,23 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /** MethodInfo */
+        MethodInfo: {
+            /** Method Id */
+            method_id: string;
+            /** Version */
+            version: string;
+            /** Description Uz */
+            description_uz: string;
+            /** Parameters */
+            parameters?: {
+                [key: string]: unknown;
+            };
+            /** Requirements */
+            requirements?: {
+                [key: string]: string;
+            };
         };
         /** Page[AdminUserOut] */
         Page_AdminUserOut_: {
@@ -472,6 +592,85 @@ export interface components {
             /** Description */
             description: string;
         };
+        /**
+         * PriceMeasure
+         * @enum {string}
+         */
+        PriceMeasure: "unit_price" | "start_price";
+        /**
+         * Provenance
+         * @description Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+         *
+         *     Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+         *     aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+         *     synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+         *     as calibration targets or parameters, with lineage.
+         * @enum {string}
+         */
+        Provenance: "observed_public" | "observed_authorized" | "aggregated_observations" | "estimated_parameters" | "synthetic_evaluation" | "simulation_output";
+        /** QualityReport */
+        QualityReport: {
+            /**
+             * Eligible Observations
+             * @default 0
+             */
+            eligible_observations: number;
+            /**
+             * Excluded Observations
+             * @default 0
+             */
+            excluded_observations: number;
+            /** Exclusion Reasons */
+            exclusion_reasons?: {
+                [key: string]: number;
+            };
+            /** Coverage */
+            coverage?: {
+                [key: string]: unknown;
+            };
+            /** Limitations */
+            limitations?: string[];
+            /** Warnings */
+            warnings?: string[];
+        };
+        /**
+         * Reliability
+         * @enum {string}
+         */
+        Reliability: "eligible" | "all";
+        /** ResultColumn */
+        ResultColumn: {
+            /** Name */
+            name: string;
+            type: components["schemas"]["ColumnType"];
+            role: components["schemas"]["ColumnRole"];
+            /** Label Uz */
+            label_uz: string;
+            /** Unit */
+            unit?: string | null;
+            /** Currency */
+            currency?: string | null;
+            /** Description */
+            description?: string | null;
+        };
+        /** ResultTable */
+        ResultTable: {
+            /** Name */
+            name: string;
+            /** Title Uz */
+            title_uz: string;
+            /** Columns */
+            columns: components["schemas"]["ResultColumn"][];
+            /** Rows */
+            rows: unknown[][];
+            /** Row Count */
+            row_count: number;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
         /** RoleOut */
         RoleOut: {
             /** Code */
@@ -497,6 +696,46 @@ export interface components {
             csrf_token: string;
             /** Expires At */
             expires_at?: string | null;
+        };
+        /** SourceFileRef */
+        SourceFileRef: {
+            /** File Id */
+            file_id: string;
+            /** Name */
+            name: string;
+            /** Sha256 */
+            sha256: string;
+        };
+        /** SourceRef */
+        SourceRef: {
+            /** Dataset Id */
+            dataset_id: string;
+            provenance: components["schemas"]["Provenance"];
+            /** Snapshot Id */
+            snapshot_id?: string | null;
+            /** Table */
+            table?: string | null;
+            /** Observation Ids */
+            observation_ids?: string[];
+            /**
+             * Observation Count
+             * @default 0
+             */
+            observation_count: number;
+            /** Period Start */
+            period_start?: string | null;
+            /** Period End */
+            period_end?: string | null;
+            /** Filters */
+            filters?: {
+                [key: string]: unknown;
+            };
+            /** Method Id */
+            method_id?: string | null;
+            /** Method Version */
+            method_version?: string | null;
+            /** Source Files */
+            source_files?: components["schemas"]["SourceFileRef"][];
         };
         /** SystemStatus */
         SystemStatus: {
@@ -554,18 +793,33 @@ export type AdminPasswordReset = components['schemas']['AdminPasswordReset'];
 export type AdminUserCreate = components['schemas']['AdminUserCreate'];
 export type AdminUserOut = components['schemas']['AdminUserOut'];
 export type AdminUserPatch = components['schemas']['AdminUserPatch'];
+export type AnalyticResult = components['schemas']['AnalyticResult'];
 export type AuditEventOut = components['schemas']['AuditEventOut'];
+export type ColumnRole = components['schemas']['ColumnRole'];
+export type ColumnType = components['schemas']['ColumnType'];
+export type DataContext = components['schemas']['DataContext'];
+export type Eligibility = components['schemas']['Eligibility'];
+export type Fact = components['schemas']['Fact'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
 export type JobOut = components['schemas']['JobOut'];
 export type LoginIn = components['schemas']['LoginIn'];
+export type MethodInfo = components['schemas']['MethodInfo'];
 export type PageAdminUserOut = components['schemas']['Page_AdminUserOut_'];
 export type PageAuditEventOut = components['schemas']['Page_AuditEventOut_'];
 export type PageJobOut = components['schemas']['Page_JobOut_'];
 export type PasswordChangeIn = components['schemas']['PasswordChangeIn'];
 export type PermissionOut = components['schemas']['PermissionOut'];
+export type PriceMeasure = components['schemas']['PriceMeasure'];
+export type Provenance = components['schemas']['Provenance'];
+export type QualityReport = components['schemas']['QualityReport'];
+export type Reliability = components['schemas']['Reliability'];
+export type ResultColumn = components['schemas']['ResultColumn'];
+export type ResultTable = components['schemas']['ResultTable'];
 export type RoleOut = components['schemas']['RoleOut'];
 export type RolesMatrix = components['schemas']['RolesMatrix'];
 export type SessionInfo = components['schemas']['SessionInfo'];
+export type SourceFileRef = components['schemas']['SourceFileRef'];
+export type SourceRef = components['schemas']['SourceRef'];
 export type SystemStatus = components['schemas']['SystemStatus'];
 export type UserOut = components['schemas']['UserOut'];
 export type ValidationError = components['schemas']['ValidationError'];
@@ -1042,6 +1296,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemStatus"];
+                };
+            };
+        };
+    };
+    get_price_synchronization_api_v1_analysis_synchronization_get: {
+        parameters: {
+            query?: {
+                dataset_id?: string;
+                product_key?: string[];
+                region_id?: string[];
+                seller_inn?: string[];
+                date_from?: string | null;
+                date_to?: string | null;
+                reliability?: components["schemas"]["Reliability"];
+                measure?: components["schemas"]["PriceMeasure"];
+                min_move_pct?: number;
+                max_spread_pp?: number;
+                min_group?: number;
+                min_control?: number;
+                min_gap_pp?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

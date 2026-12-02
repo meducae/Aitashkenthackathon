@@ -6,7 +6,8 @@ product_key x price_type x unit x market/contract type. Price types are never mi
 series, never averaged).
 
 Endpoints (/api/v1), permission market.read unless stated:
-  GET  /surveillance/datasets                       datasets with daily price series and their price types
+  GET  /surveillance/datasets                       list[SurveillanceDataset]: the filter lists (price types, products,
+                                                    entities, coverage), independent of the paged matrix rows
   GET  /surveillance/uzex/matrix                    MatrixRequest -> MatrixResponse (server-side paging and sorting)
   GET  /surveillance/uzex/matrix.xlsx               same filters -> Excel workbook (market.export), dataset label in it
   GET  /surveillance/uzex/enterprises/{entity_id}   ?dataset_id=&product_key=&price_type= -> EnterpriseSeries
@@ -15,9 +16,11 @@ Endpoints (/api/v1), permission market.read unless stated:
   GET  /surveillance/signals/{id}                   SurveillanceSignal with evidence rows      (signals.read)
   GET  /surveillance/rules                          list[MonitoringRule] (versions, params, legal basis)
   POST /surveillance/runs                           {dataset_id} -> JobRef (screening.run): episodes + signals
-  POST /surveillance/verify-upload                  multipart CSV (price observation CSV v1) + declared data_class
-                                                    -> UploadVerification: the same engine on the uploaded rows only,
-                                                    with line-level lineage, so a reviewer can recompute a card.
+  POST /surveillance/verify-upload                  multipart form: `file` (price observation CSV v1) and
+                                                    `data_class` (form string, a Provenance value) -> UploadVerification:
+                                                    the same engine on the uploaded rows only, with line-level lineage
+                                                    so a reviewer can recompute a card. In this response observation ids
+                                                    are `line:<n>` (1-based data line, header excluded).
 
 Formulas (fixed): r_t = 100 * (P_t / P_prev - 1) between consecutive observed trading days of one series;
 episode R = 100 * (P_end / P_before - 1) (never a sum of daily percentages). A missing observation on a trading day
@@ -31,7 +34,7 @@ from typing import Literal
 from pydantic import Field
 
 from xray.contracts.analytics import StrictModel
-from xray.core.schemas import ApiModel, DataContext, DecimalStr
+from xray.core.schemas import ApiModel, DataContext, DecimalStr, Provenance
 
 EpisodeMode = Literal["strict", "non_decreasing", "flat_interrupted"]
 CellStatus = Literal["observed", "missing", "non_trading"]
@@ -204,12 +207,48 @@ class EnterpriseSeries(ApiModel):
     signals: list[SurveillanceSignal]
 
 
+class PriceTypeOut(ApiModel):
+    price_type: str
+    label_uz: str
+    primary: bool  # the matrix default for this dataset
+
+
+class DatasetProductOut(ApiModel):
+    product_key: str
+    label: str
+    registry_ids: list[Literal["exchange_listed", "essential_goods"]]
+
+
+class DatasetEntityOut(ApiModel):
+    entity_id: str
+    entity_label: str  # synthetic and simulated entities are codes, never names
+
+
+class SurveillanceDataset(ApiModel):
+    dataset_id: str
+    label: str
+    data_class: Provenance
+    price_types: list[PriceTypeOut]
+    products: list[DatasetProductOut]
+    entities: list[DatasetEntityOut]
+    coverage_start: date | None
+    coverage_end: date | None
+    series_count: int
+    source_url: str | None  # attribution link required by the source's terms, e.g. https://www.uzex.uz
+
+
+class RejectedRow(ApiModel):
+    line: int  # 1-based data line, header excluded
+    reason: str  # Uzbek, shown to the user
+    column: str | None = None
+
+
 class UploadVerification(ApiModel):
-    data_class: str
+    data_class: Provenance
     file_sha256: str
     rows_read: int
     rows_accepted: int
-    rejected: list[dict[str, str | int]]  # line, reason
+    rejected: list[RejectedRow]
     series: int
     episodes: list[Episode]
     signals: list[SurveillanceSignal]

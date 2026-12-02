@@ -202,6 +202,49 @@
    "title": "MonitoringRule",
    "type": "object"
   },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  },
+  "RejectedRow": {
+   "properties": {
+    "line": {
+     "title": "Line",
+     "type": "integer"
+    },
+    "reason": {
+     "title": "Reason",
+     "type": "string"
+    },
+    "column": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Column"
+    }
+   },
+   "required": [
+    "line",
+    "reason"
+   ],
+   "title": "RejectedRow",
+   "type": "object"
+  },
   "SurveillanceSignal": {
    "properties": {
     "id": {
@@ -394,8 +437,7 @@
  },
  "properties": {
   "data_class": {
-   "title": "Data Class",
-   "type": "string"
+   "$ref": "#/$defs/Provenance"
   },
   "file_sha256": {
    "title": "File Sha256",
@@ -411,17 +453,7 @@
   },
   "rejected": {
    "items": {
-    "additionalProperties": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "integer"
-      }
-     ]
-    },
-    "type": "object"
+    "$ref": "#/$defs/RejectedRow"
    },
    "title": "Rejected",
    "type": "array"
