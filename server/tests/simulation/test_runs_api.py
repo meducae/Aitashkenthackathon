@@ -1,0 +1,237 @@
+"""Run lifecycle through the API: scenario, validation, matched runs as a job, stored artefacts with provenance,
+results, comparison, observations, consumer impact, detector cards, cancellation and failure recovery."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from typing import Any
+
+import pytest
+from sqlalchemy import select, update
+
+from xray.db.schema import ops, sim
+from xray.modules.ops import jobs
+from xray.modules.simulation.artifacts import object_store, open_artifact
+from xray.modules.simulation.evaluation.truth_store import count_truth
+
+API = "/api/v1"
+SCENARIO: dict[str, Any] = {
+    "name": "API sinov ssenariysi",
+    "products": ["a", "b"],
+    "start_date": "2025-01-06",
+    "horizon_days": 120,
+    "population": {"owners": 12, "branches_per_owner": [1, 2], "regions": ["r1", "r2"]},
+    "shocks": [{"target": "wholesale_price", "unit": "percent_change", "value": 10, "start_day": 30}],
+    "coordination_tests": [
+        {"owners": 4, "product_key": "a", "start_day": 60, "duration_days": 10, "move_pct": 8}
+    ],
+    "seed": 11,
+    "replicates": 2,
+    "evaluation": {"missing_rate": 0.02},
+}
+
+
+def drain(engine, kind: str) -> list[str]:  # type: ignore[no-untyped-def]
+    outcomes = []
+    while (row := jobs.claim(engine, [kind])) is not None:
+        outcomes.append(jobs.run_one(engine, row))
+    return outcomes
+
+
+@pytest.fixture()
+def analyst(client, users):  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    return client
+
+
+def create(client, **overrides: Any) -> dict:  # type: ignore[no-untyped-def]
+    resp = client.post(f"{API}/simulation/scenarios", json={**SCENARIO, **overrides})
+    assert resp.status_code == 201, resp.text
+    return resp.json()
+
+
+def start(client, scenario_id: str, **kw: Any) -> dict:  # type: ignore[no-untyped-def]
+    resp = client.post(f"{API}/simulation/runs", json={"scenario_id": scenario_id, **kw})
+    assert resp.status_code == 202, resp.text
+    return resp.json()
+
+
+def runs_of(client, job_id: str) -> dict[str, dict]:  # type: ignore[no-untyped-def]
+    resp = client.get(f"{API}/simulation/runs", params={"job_id": job_id})
+    assert resp.status_code == 200, resp.text
+    return {r["role"]: r for r in resp.json()["items"]}
+
+
+def test_full_run_lifecycle(analyst, engine) -> None:  # type: ignore[no-untyped-def]
+    client = analyst
+    scenario = create(client)
+    assert scenario["evaluation"]["missing_rate"] == 0.02
+    report = client.post(f"{API}/simulation/scenarios/{scenario['id']}/validate").json()
+    assert report["valid"] is True
+    assert any(a["name"] == "daily_price_change_frequency" for a in report["assumptions"])
+    job = start(client, scenario["id"])
+    assert job["kind"] == "simulation.run"
+    queued = runs_of(client, job["job_id"])
+    assert {r["status"] for r in queued.values()} == {"queued"}
+    assert drain(engine, "simulation.run") == ["succeeded"]
+    done = runs_of(client, job["job_id"])
+    base, scen = done["baseline"], done["scenario"]
+    assert base["status"] == scen["status"] == "succeeded"
+    assert scen["paired_run_id"] == base["id"] and base["seed"] == scen["seed"]
+
+    # provenance: the stored artefact's bytes hash to the recorded sha256 and the file is read-only
+    for run in (base, scen):
+        path = Path(object_store().root) / run["artifact_sha256"][:2] / run["artifact_sha256"]
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == run["artifact_sha256"]
+        assert path.stat().st_mode & 0o222 == 0
+
+    # the truth is in PostgreSQL, never in the artefact
+    with engine.connect() as conn:
+        assert count_truth(conn, scen["id"]) > 0
+        art = conn.execute(select(sim.runs.c.artifact_key).where(sim.runs.c.id == scen["id"])).scalar_one()
+    con = open_artifact(art)
+    try:
+        columns = {r[0] for r in con.execute("SELECT column_name FROM information_schema.columns").fetchall()}
+        tables = {r[0] for r in con.execute("SELECT table_name FROM information_schema.tables").fetchall()}
+        entities = con.execute("SELECT DISTINCT real_identity FROM obs.entities").fetchall()
+        kinds = con.execute("SELECT DISTINCT data_class, price_type FROM obs.price_observations").fetchall()
+    finally:
+        con.close()
+    assert not {"mechanism", "expected_classification"} & columns
+    assert not any("truth" in t for t in tables)
+    assert entities == [(False,)]
+    assert kinds == [("simulation_output", "simulated")]
+
+    results = client.get(f"{API}/simulation/runs/{scen['id']}/results").json()
+    assert results["context"]["provenance"] == "simulation_output"
+    assert results["context"]["dataset_id"] == f"sim:{scen['id']}"
+    paths = next(t for t in results["tables"] if t["name"] == "price_paths")
+    assert paths["rows"] and all(r[3] <= r[2] <= r[4] for r in paths["rows"])  # lo <= mean <= hi
+    facts = {f["name"]: f for f in results["facts"]}
+    assert facts["min_price"]["value"] > 0 and facts["price_change_frequency"]["note"]
+
+    compare = client.post(
+        f"{API}/simulation/compare",
+        json={"baseline_run_id": base["id"], "scenario_run_id": scen["id"], "freq": "week"},
+    )
+    assert compare.status_code == 200, compare.text
+    diff = compare.json()["tables"][0]
+    first_week = [r for r in diff["rows"] if r[0] == "a"][0]
+    assert first_week[4] == pytest.approx(0.0, abs=1e-9)  # identical before the shock (common random numbers)
+
+    page = client.get(
+        f"{API}/simulation/runs/{scen['id']}/observations", params={"limit": 5, "product_key": "a"}
+    )
+    assert page.status_code == 200, page.text
+    body = page.json()
+    assert body["total"] > 0 and len(body["items"]) == 5
+    assert all(
+        i["entity_id"].startswith("V-") and i["data_class"] == "simulation_output" for i in body["items"]
+    )
+
+    impact = client.get(f"{API}/simulation/runs/{scen['id']}/consumer-impact", params={"group_by": "product"})
+    assert impact.status_code == 200, impact.text
+    assert impact.json()["context"]["provenance"] == "simulation_output"
+
+    cards = client.get(f"{API}/simulation/runs/{scen['id']}/cards").json()
+    detectors = {r[0] for r in cards["tables"][0]["rows"]}
+    assert detectors <= {
+        "exchange_weekly_sync",
+        "retail_daily_sync",
+        "naive_comovement",
+        "daily_surveillance",
+    }
+    assert scen["metrics"]["detections.replicates_screened"] >= 1
+    assert scen["metrics"]["wall_seconds_total"] > 0 and scen["metrics"]["process_maxrss_mb"] > 0
+
+    params = client.get(f"{API}/simulation/parameters").json()
+    assert params["data_class"] == "estimated_parameters" and params["parameters"]
+
+
+def test_reads_need_market_read_and_writes_need_simulation_run(client, users) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["auditor"])
+    assert client.get(f"{API}/simulation/scenarios").status_code == 200
+    assert client.post(f"{API}/simulation/scenarios", json=SCENARIO).status_code == 403
+    assert client.post(f"{API}/detector-evaluations", json={"scenario_id": "x"}).status_code == 403
+
+
+def test_invalid_scenarios_cannot_run(analyst) -> None:  # type: ignore[no-untyped-def]
+    client = analyst
+    scenario = create(
+        client,
+        shocks=[
+            {"target": "inflation", "unit": "percent_change", "value": 5, "start_day": 0, "channel": "costs"}
+        ],
+    )
+    resp = client.post(f"{API}/simulation/runs", json={"scenario_id": scenario["id"]})
+    assert resp.status_code == 422
+    assert "ambiguous_unit" in resp.text
+
+
+def test_cancelled_job_marks_both_runs_cancelled(analyst, engine) -> None:  # type: ignore[no-untyped-def]
+    job = start(analyst, create(analyst)["id"])
+    with engine.begin() as conn:
+        conn.execute(update(ops.jobs).where(ops.jobs.c.id == job["job_id"]).values(cancel_requested=True))
+    assert drain(engine, "simulation.run") == ["cancelled"]
+    assert {r["status"] for r in runs_of(analyst, job["job_id"]).values()} == {"cancelled"}
+
+
+def test_cancel_route_on_a_queued_run(analyst, engine) -> None:  # type: ignore[no-untyped-def]
+    job = start(analyst, create(analyst)["id"])
+    scen = runs_of(analyst, job["job_id"])["scenario"]
+    resp = analyst.post(f"{API}/simulation/runs/{scen['id']}/cancel")
+    assert resp.status_code == 200, resp.text
+    drain(engine, "simulation.run")
+    assert {r["status"] for r in runs_of(analyst, job["job_id"]).values()} == {"cancelled"}
+
+
+def test_a_failed_attempt_is_recorded_and_the_retry_succeeds(analyst, engine, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from xray.modules.simulation import runs as runs_module
+
+    real = runs_module.simulate_replicate
+    calls = {"n": 0}
+
+    def flaky(*args: Any, **kw: Any):  # type: ignore[no-untyped-def]
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("disk full")
+        return real(*args, **kw)
+
+    monkeypatch.setattr(runs_module, "simulate_replicate", flaky)
+    job = start(analyst, create(analyst, replicates=1)["id"], run_detectors=False)
+    assert drain(engine, "simulation.run") == ["retry"]
+    failed = runs_of(analyst, job["job_id"])["scenario"]
+    assert failed["status"] == "failed" and failed["error"]["type"] == "RuntimeError"
+    with engine.begin() as conn:
+        conn.execute(
+            update(ops.jobs).where(ops.jobs.c.id == job["job_id"]).values(run_after=ops.jobs.c.created_at)
+        )
+    assert drain(engine, "simulation.run") == ["succeeded"]
+    assert {r["status"] for r in runs_of(analyst, job["job_id"]).values()} == {"succeeded"}
+
+
+def test_identical_seeds_store_identical_outputs(analyst, engine) -> None:  # type: ignore[no-untyped-def]
+    scenario = create(analyst, replicates=1)
+    first = start(analyst, scenario["id"], run_detectors=False)
+    second = start(analyst, scenario["id"], run_detectors=False)
+    drain(engine, "simulation.run")
+    digests = []
+    for job in (first, second):
+        scen = runs_of(analyst, job["job_id"])["scenario"]
+        with engine.connect() as conn:
+            key = conn.execute(
+                select(sim.runs.c.artifact_key).where(sim.runs.c.id == scen["id"])
+            ).scalar_one()
+        con = open_artifact(key)
+        try:
+            rows = con.execute(
+                "SELECT * FROM sim.product_day ORDER BY replicate, product_key, day"
+            ).fetchall()
+            obs = con.execute(
+                "SELECT entity_id, product_key, obs_date, price_value FROM obs.price_observations ORDER BY _line"
+            ).fetchall()
+        finally:
+            con.close()
+        digests.append(hashlib.sha256(repr((rows, obs)).encode()).hexdigest())
+    assert digests[0] == digests[1]

@@ -14,6 +14,11 @@ afterEach(() => vi.unstubAllGlobals())
 
 const RESULT: UploadVerification = {
   data_class: 'observed_public',
+  data_class_label: 'Kuzatilgan · ochiq manba (yuklovchi e’lon qilgan)',
+  rejected_total: 1,
+  episodes_total: 1,
+  signals_total: 1,
+  limitations: [],
   file_sha256: 'a'.repeat(64),
   rows_read: 12,
   rows_accepted: 11,
@@ -84,5 +89,24 @@ describe('UploadPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tekshirish' }))
     expect(await screen.findByText('Fayl tekshirilmadi')).toBeTruthy()
     expect(screen.getByText('Sarlavha CSV v1 emas')).toBeTruthy()
+  })
+
+  it('opens a long result short and shows every episode and signal on request', async () => {
+    const many: UploadVerification = {
+      ...RESULT,
+      episodes: Array.from({ length: 14 }, (_, i) => episode({ id: `ep${i}`, episode_key: `k${i}`, observation_ids: [`line:${i + 2}`] })),
+      signals: Array.from({ length: 7 }, (_, i) => signal({ id: `s${i}`, signal_key: `sk${i}`, title: `Signal ${i}` })),
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(many), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+    renderPanel()
+    fireEvent.change(screen.getByLabelText('Fayl'), { target: { files: [new File(['x'], 'long.csv')] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Tekshirish' }))
+    const episodes = await screen.findByRole('table', { name: /Epizodlar \(14\)/ })
+    expect(within(episodes).getAllByRole('row')).toHaveLength(11)
+    fireEvent.click(screen.getByRole('button', { name: /Barcha 14 epizodni ko‘rsatish/ }))
+    expect(within(episodes).getAllByRole('row')).toHaveLength(15)
+    expect(screen.queryByText('Signal 6')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Barcha 7 signalni ko‘rsatish/ }))
+    expect(screen.getByText('Signal 6')).toBeTruthy()
   })
 })

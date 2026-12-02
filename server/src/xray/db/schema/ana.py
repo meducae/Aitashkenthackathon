@@ -18,6 +18,7 @@ from sqlalchemy import (
     Numeric,
     Table,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -128,6 +129,7 @@ signals = Table(
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     CheckConstraint(enum_check("kind", SIGNAL_KINDS), name="kind"),
     CheckConstraint(enum_check("priority_tier", PRIORITY_TIERS), name="priority_tier"),
+    UniqueConstraint("run_id", "signal_key"),  # one signal per key within a run (review M4)
     Index("ix_signals_run_id_priority_rank", "run_id", "priority_rank"),
     Index("ix_signals_signal_key", "signal_key"),
     Index("ix_signals_product_key", "product_key"),

@@ -24,12 +24,12 @@ import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataCla
 import { useDatasets, useEnterpriseSeries, useRules } from './api'
 import { EPISODE_MODES } from './filters'
 import { STATUS_LABEL, formatPrice } from './matrixModel'
-import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode } from './seriesModel'
+import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode, zoomWindow } from './seriesModel'
 import { SignalCard } from './SignalCard'
 import type { EnterpriseSeries, Episode, MonitoringRule } from './types'
 import styles from './SeriesPage.module.css'
 
-function SeriesChart({ series, selected }: { series: EnterpriseSeries; selected: Episode | undefined }) {
+function SeriesChart({ series, selected, focus }: { series: EnterpriseSeries; selected: Episode | undefined; focus: boolean }) {
   const data = useMemo(
     () =>
       series.points
@@ -37,12 +37,13 @@ function SeriesChart({ series, selected }: { series: EnterpriseSeries; selected:
         .map((p) => [p.date, p.status === 'observed' && p.price != null ? Number(p.price) : null] as const),
     [series.points],
   )
+  const zoom = useMemo(() => zoomWindow(data.map((d) => d[0]), focus ? selected : undefined), [data, focus, selected])
   const observed = data.filter((d) => d[1] !== null).length
   return (
     <Chart
       height={320}
       ariaLabel={`${series.entity_label}: ${observed} ta kuzatilgan narx, ${series.episodes.length} ta o‘sish epizodi. Batafsil qiymatlar quyidagi jadvallarda.`}
-      deps={[data, series.episodes, selected?.episode_key, series.signals]}
+      deps={[data, series.episodes, selected?.episode_key, series.signals, zoom?.startValue, zoom?.endValue]}
       build={(theme, base) => ({
         ...base,
         grid: { left: 72, right: 16, top: 28, bottom: 64 },
@@ -52,23 +53,30 @@ function SeriesChart({ series, selected }: { series: EnterpriseSeries; selected:
           valueFormatter: (v: unknown) => (typeof v === 'number' ? formatNumber(v) : 'kuzatuv yo‘q'),
         },
         xAxis: {
+          id: 'x:date',
           type: 'time',
           axisLine: { lineStyle: { color: theme.axis } },
           axisLabel: { color: theme.textMuted, hideOverlap: true, formatter: (v: number) => formatDate(new Date(v).toISOString().slice(0, 10)) },
           splitLine: { show: false },
         },
         yAxis: {
+          id: 'y:price',
           type: 'value',
           scale: true,
           axisLabel: { color: theme.textMuted, formatter: (v: number) => formatNumber(v) },
           splitLine: { lineStyle: { color: theme.grid } },
         },
+        // Drill-down: an episode asked for (from the matrix or the list) zooms the chart to its window; the chart's
+        // own data transition animates it. Without one the whole period shows. Both ends are always stated.
         dataZoom: [
-          { type: 'inside', filterMode: 'none' },
-          { type: 'slider', height: 18, bottom: 12, borderColor: theme.grid, filterMode: 'none' },
+          // weakFilter: the price axis fits the visible days (a zoomed episode keeps its scale) and line segments
+          // that cross the window edge stay drawn.
+          { id: 'zoom-inside', type: 'inside', filterMode: 'weakFilter', ...zoom },
+          { id: 'zoom-slider', type: 'slider', height: 18, bottom: 12, borderColor: theme.grid, filterMode: 'weakFilter', ...zoom },
         ],
         series: [
           {
+            id: 'price',
             type: 'line',
             name: series.price_type,
             data,
@@ -102,7 +110,8 @@ function SeriesChart({ series, selected }: { series: EnterpriseSeries; selected:
                     ],
                   ],
                 }
-              : undefined,
+              : // Stated empty: merge mode would keep the previous episode's line after the selection is cleared.
+                { data: [] },
           },
         ],
       })}
@@ -384,7 +393,7 @@ export default function SeriesPage() {
       <Section title="Narx qatori" description="Bo‘yalgan oraliqlar: o‘sish epizodlari (oldingi kundan oxirigacha). Uzilishlar: kuzatuvsiz savdo kunlari, to‘ldirilmaydi.">
         <div className={styles.panel}>
           {series.points.length ? (
-            <SeriesChart series={series} selected={selected} />
+            <SeriesChart series={series} selected={selected} focus={Boolean(params.get('episode') || params.get('date'))} />
           ) : (
             <p className={styles.muted}>Bu qatorda kuzatuv yo‘q.</p>
           )}

@@ -1,13 +1,10 @@
 /**
- * Routes of this workspace area (owned by the area's session). Paths are relative to the workspace layout.
- * Replace PendingArea with lazy-loaded pages and set `ready = true` only when every screen here shows real computed
- * results: production navigation lists an area only when it is ready.
+ * Routes of the Monitoring Center. `ready` stays false until the surveillance, observations and regulatory APIs are
+ * merged and the screen is verified against real data.
  */
 import type { RouteObject } from 'react-router'
-import { PendingArea } from '../../workspace/PendingArea'
+import { MonitoringRoute } from './pages'
 
 export const ready = false
 
-export const monitoringRoutes: RouteObject[] = [
-  { path: 'monitoring', element: <PendingArea title="Monitoring markazi" /> },
-]
+export const monitoringRoutes: RouteObject[] = [{ path: 'monitoring', element: <MonitoringRoute /> }]

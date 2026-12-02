@@ -5,6 +5,7 @@
  */
 import { Badge, Button } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
+import { Swap } from '../../design-system/motionPrimitives'
 import { formatDate, formatDecimalString, formatPercent } from '../../lib/format'
 import { STATUS_LABEL, formatPrice, orderedFlags, type LegendMap } from './matrixModel'
 import type { MatrixCell, MatrixRow } from './types'
@@ -42,6 +43,8 @@ export function CellInspector({ row, date, cell, inEpisode, legend, priceTypeLab
   const ep = row.current_episode
   return (
     <aside className={styles.inspector} aria-label="Tanlangan katak">
+      {/* A new cell's details fade in quickly; refetches of the same cell do not replay. */}
+      <Swap swapKey={`${row.series_key}@${date ?? ''}`} className={styles.inspectorBody} token="control" distance={0}>
       <div>
         <h2 className={styles.inspectorTitle}>{row.entity_label}</h2>
         <p className={styles.muted}>
@@ -177,6 +180,7 @@ export function CellInspector({ row, date, cell, inEpisode, legend, priceTypeLab
           Korxona narx qatori
         </Button>
       </div>
+      </Swap>
     </aside>
   )
 }

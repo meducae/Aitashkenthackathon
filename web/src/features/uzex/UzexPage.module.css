@@ -6,6 +6,29 @@
   min-width: 0;
 }
 
+/* The global `code` rule belongs to the intro's dark theme; workspace codes are light chips (specific rules below
+   refine them). */
+.page code {
+  padding: 1px 4px;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-weight-regular) var(--tz-text-xs) / 1.4 var(--tz-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.resultBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tz-space-2);
+  min-width: 0;
+}
+
+.resultBlock > * {
+  max-width: 100%;
+}
+
 .stack {
   display: flex;
   flex-direction: column;
@@ -204,6 +227,13 @@
 }
 
 /* Inspector. */
+.inspectorBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  min-width: 0;
+}
+
 .inspector {
   display: flex;
   flex-direction: column;
@@ -591,11 +621,17 @@
 
 .alternatives {
   display: grid;
-  gap: var(--tz-space-1);
+  gap: var(--tz-space-2);
   margin: 0;
   padding-left: var(--tz-space-5);
   color: var(--tz-color-ink-2);
   font-size: var(--tz-text-sm);
+}
+
+.alternatives li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .disclaimer {

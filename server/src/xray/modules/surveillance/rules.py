@@ -29,12 +29,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
-from sqlalchemy import Connection, select
+from sqlalchemy import Connection, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from xray.contracts.surveillance import CellFlag, EpisodeMode, LegendItem, MonitoringRule
 from xray.db.schema import ana, reg
 from xray.modules.surveillance.engine import RateTable
+
+METHOD_ID = "uzex_daily_surveillance"  # ana.screening_runs.method_id of surveillance runs
 
 EPISODE_MODES = ("strict", "non_decreasing", "flat_interrupted")
 LEGAL_BASIS_716 = "716-son qaror bilan tasdiqlangan Nizomning 3-bandi"
@@ -56,12 +58,16 @@ class RuleDefault:
 DEFAULTS: tuple[RuleDefault, ...] = (
     RuleDefault(
         "price_episode",
-        "1",
-        {"mode": "strict", "min_move_pct": 0.0, "max_gap_trading_days": 2, "max_flat_run": 2},
+        "2",  # v2: in tolerant modes a drift of min_move_pct below the episode's high ends it (review M1)
+        # 0.01 %: uzex.uz range_max carries 1-so‘m rounding jitter (13 601 999 -> 13 602 000); smaller changes show as
+        # below_min_move with their exact value, and min_move_pct = 0 reproduces the raw spreadsheet.
+        {"mode": "strict", "min_move_pct": 0.01, "max_gap_trading_days": 2, "max_flat_run": 2},
         "Narx o‘sish epizodi: oxirgi o‘smagan kundan keyingi birinchi o‘sishdan boshlanadi. strict — faqat "
         "ketma-ket o‘sishlar; non_decreasing — o‘zgarmagan kunlar epizodni uzmaydi; flat_interrupted — ko‘pi bilan "
-        "max_flat_run o‘zgarmagan kun. Epizod max_gap_trading_days dan ko‘p kuzatilmagan savdo kunidan o‘tmaydi. "
-        "R = 100 × (P_oxirgi / P_oldin − 1).",
+        "max_flat_run o‘zgarmagan kun; ikki yumshoq rejimda ham narx epizod cho‘qqisidan min_move_pct va undan "
+        "ko‘proq pasaysa, epizod tugaydi. Epizod max_gap_trading_days dan ko‘p kuzatilmagan savdo kunidan o‘tmaydi. "
+        "R = 100 × (P_oxirgi / P_oldin − 1). Ma’lum cheklov: uzun bo‘shliqdan keyingi o‘sish yangi epizodni "
+        "boshlashi mumkin; bo‘shliq missing_trading_days da ko‘rsatiladi.",
     ),
     RuleDefault(
         "sudden_price_increase",
@@ -72,17 +78,19 @@ DEFAULTS: tuple[RuleDefault, ...] = (
     ),
     RuleDefault(
         "persistent_price_increase",
-        "1",
+        "2",  # v2: the red consecutive_increase cells use both conditions, like the signal (review M2)
         {"min_increases": 3, "min_cumulative_pct": 2.0},
-        "Barqaror o‘sish: epizoddagi o‘sishlar soni va jami R chegaralardan katta yoki teng.",
+        "Barqaror o‘sish: epizoddagi o‘sishlar soni va jami R chegaralardan katta yoki teng. Matritsadagi qizil "
+        "«ketma-ket o‘sish» belgisi aynan shu ikki shart bajarilgan epizodlarga qo‘yiladi.",
     ),
     RuleDefault(
         "sharp_price_swing",
         "1",
         {"window_days": 30, "max_reference_lag_days": 7, "threshold": "cbu_base_rate"},
         "Narxlarning keskin o‘zgarishi: oxirgi 30 kundagi o‘sish (t − 30 kundagi yoki undan oldingi eng yaqin "
-        "kuzatuvga nisbatan) shu kuni amalda bo‘lgan Markaziy bank asosiy stavkasidan katta yoki teng. "
-        + APPLICATION_716_UZ,
+        "kuzatuvga nisbatan) shu kuni amalda bo‘lgan Markaziy bank asosiy stavkasidan katta yoki teng. Faqat B "
+        "reyestri (1-ilova, ijtimoiy ahamiyatga ega mahsulotlar) tovarlari va kuzatilgan ma’lumotlar uchun "
+        "baholanadi. " + APPLICATION_716_UZ,
         LEGAL_BASIS_716,
     ),
     RuleDefault(
@@ -126,6 +134,13 @@ DEFAULTS: tuple[RuleDefault, ...] = (
         "Ma’lumot yetarli emas: qatorda kuzatuv kunlari kam yoki kuzatilmagan savdo kunlari ulushi katta; yoki "
         "mezon uchun zarur ma’lumot (masalan, asosiy stavka) saqlanmagan.",
     ),
+    RuleDefault(
+        "matrix_view",
+        "1",
+        {"max_window_days": 400},
+        "Matritsa oynasi: date_from va date_to orasida eng ko‘pi bilan max_window_days kalendar kuni ko‘rsatiladi "
+        "(kattaroq oraliq 422 window_too_long bilan rad etiladi). Signal qoidasi emas, ko‘rinish chegarasi.",
+    ),
 )
 DEFAULTS_BY_ID = {d.rule_id: d for d in DEFAULTS}
 RULE_IDS = tuple(DEFAULTS_BY_ID)
@@ -167,6 +182,13 @@ class RuleSet:
         return self.rules[rule_id].legal_basis
 
 
+def persistent_condition(rules: RuleSet, increases: int, cumulative_pct: float) -> bool:
+    """persistent_price_increase: at least min_increases increases AND R >= min_cumulative_pct. The same test decides
+    the signal and the red consecutive_increase cells, so every red cell belongs to a persistent signal's episode."""
+    rid = "persistent_price_increase"
+    return increases >= rules.i(rid, "min_increases") and cumulative_pct >= rules.f(rid, "min_cumulative_pct")
+
+
 def default_rules() -> RuleSet:
     return RuleSet(
         {
@@ -183,10 +205,45 @@ def default_rules() -> RuleSet:
     )
 
 
+def _version_used(conn: Connection, rule_id: str, version: str) -> bool:
+    """Whether a stored surveillance run recorded this rule version (its params are then immutable)."""
+    runs = ana.screening_runs
+    used = conn.execute(
+        select(func.count())
+        .select_from(runs)
+        .where(runs.c.method_id == METHOD_ID, runs.c.params["rule_versions"][rule_id].astext == version)
+    ).scalar_one()
+    return bool(used)
+
+
 def seed_default_rules(conn: Connection) -> int:
-    """Insert version 1 of every rule when absent; a rule with no active version gets its default activated."""
+    """Insert the code's default version of every rule when absent and activate it when no version is active or only
+    an older seeded default is.
+
+    A stored default version whose params differ from the code's default is refreshed only while no run has recorded
+    that version; once a run used it, it stays as stored (a change then needs a new version)."""
     inserted = 0
     for d in DEFAULTS:
+        stored = conn.execute(
+            select(
+                ana.monitoring_rules.c.params,
+                ana.monitoring_rules.c.description_uz,
+                ana.monitoring_rules.c.legal_basis,
+            ).where(ana.monitoring_rules.c.rule_id == d.rule_id, ana.monitoring_rules.c.version == d.version)
+        ).first()
+        if (
+            stored is not None
+            and (dict(stored.params), stored.description_uz, stored.legal_basis)
+            != (d.params, d.description_uz, d.legal_basis)
+            and not _version_used(conn, d.rule_id, d.version)
+        ):
+            conn.execute(
+                ana.monitoring_rules.update()
+                .where(
+                    ana.monitoring_rules.c.rule_id == d.rule_id, ana.monitoring_rules.c.version == d.version
+                )
+                .values(params=d.params, description_uz=d.description_uz, legal_basis=d.legal_basis)
+            )
         result = conn.execute(
             insert(ana.monitoring_rules)
             .values(
@@ -200,18 +257,18 @@ def seed_default_rules(conn: Connection) -> int:
             .on_conflict_do_nothing(index_elements=["rule_id", "version"])
         )
         inserted += result.rowcount or 0
-        has_active = conn.execute(
-            select(ana.monitoring_rules.c.version).where(
+        active = conn.execute(
+            select(ana.monitoring_rules.c.version, ana.monitoring_rules.c.created_by).where(
                 ana.monitoring_rules.c.rule_id == d.rule_id, ana.monitoring_rules.c.active
             )
-        ).first()
-        if has_active is None:
+        ).all()
+        # activate the code's default when nothing is active, or when only an older *seeded* default is (created_by
+        # NULL); a version an analyst created stays active
+        if not active or all(a.created_by is None and a.version != d.version for a in active):
             conn.execute(
                 ana.monitoring_rules.update()
-                .where(
-                    ana.monitoring_rules.c.rule_id == d.rule_id, ana.monitoring_rules.c.version == d.version
-                )
-                .values(active=True)
+                .where(ana.monitoring_rules.c.rule_id == d.rule_id)
+                .values(active=ana.monitoring_rules.c.version == d.version)
             )
     return inserted
 
@@ -345,7 +402,14 @@ def legend(
         (
             "below_min_move",
             "Ahamiyatsiz o‘zgarish",
-            f"0 < |r| < {min_move_pct:g} % (eng kichik siljish chegarasi)",
+            (
+                f"0 < |r| < {min_move_pct:g} % (eng kichik siljish chegarasi, {ep}); aniq o‘zgarish katakda "
+                "ko‘rsatiladi, o‘sish yoki epizod hisoblanmaydi. Chegara 0 qilinsa, har qanday o‘zgarish hisobga "
+                "olinadi (xom jadval)"
+                if min_move_pct > 0
+                else f"chegara 0 ({ep}): har qanday o‘zgarish o‘sish yoki pasayish hisoblanadi (xom jadval); bu belgi "
+                "qo‘yilmaydi"
+            ),
             None,
         ),
         (
@@ -364,8 +428,9 @@ def legend(
         (
             "consecutive_increase",
             "Ketma-ket o‘sishlar",
-            f"epizoddagi o‘sishlar soni ≥ {rules.i('persistent_price_increase', 'min_increases')} "
-            f"({rules.tag('persistent_price_increase')}, rejim {mode})",
+            f"epizoddagi o‘sishlar soni ≥ {rules.i('persistent_price_increase', 'min_increases')} va epizod o‘sishi "
+            f"R ≥ {rules.f('persistent_price_increase', 'min_cumulative_pct'):g} % — doimiy o‘sish signali sharti "
+            f"({rules.tag('persistent_price_increase')}, rejim {mode}); kichikroq epizodlar qizil emas",
             None,
         ),
         (
@@ -381,7 +446,8 @@ def legend(
             "Narxlarning keskin o‘zgarishi (716-son qaror Nizomi mezoni)",
             (
                 f"{rules.i('sharp_price_swing', 'window_days')} kunlik o‘sish ≥ shu kuni amalda bo‘lgan Markaziy "
-                f"bank asosiy stavkasi ({rules.tag('sharp_price_swing')}). {APPLICATION_716_UZ}"
+                f"bank asosiy stavkasi ({rules.tag('sharp_price_swing')}); faqat B reyestri (1-ilova) tovarlari va "
+                f"kuzatilgan ma’lumotlarda baholanadi. {APPLICATION_716_UZ}"
                 + ("" if base_rate_available else " Asosiy stavka saqlanmagan: mezon hisoblanmadi.")
             ),
             rules.legal_basis("sharp_price_swing") or LEGAL_BASIS_716,

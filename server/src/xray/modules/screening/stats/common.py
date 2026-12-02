@@ -27,7 +27,7 @@ from xray.contracts.results import (
     ResultTable,
     SourceRef,
 )
-from xray.core.errors import NotFound, UnprocessableData
+from xray.core.errors import UnprocessableData
 from xray.core.schemas import DataContext, Provenance
 
 REGISTRY_SAMPLE = "uzex_registry_sample"
@@ -50,11 +50,12 @@ MEASURE_LABEL: dict[PriceMeasure, str] = {
 }
 RELIABILITY_SQL: dict[Reliability, str] = {
     Reliability.eligible: "eligible",  # realized AND accepted / accepted_with_limitations
-    Reliability.all: "is_realized",  # every realized deal, including quarantined ones
+    # every realized deal except `rejected` (verified invalid): quarantined deals are included
+    Reliability.all: "is_realized AND reliability_state <> 'rejected'",
 }
 RELIABILITY_LABEL: dict[Reliability, str] = {
     Reliability.eligible: "faqat yaroqli bitimlar (amalga oshgan, sifat tekshiruvidan o‘tgan)",
-    Reliability.all: "barcha amalga oshgan bitimlar (karantindagilar ham)",
+    Reliability.all: "barcha amalga oshgan bitimlar (karantindagilar ham, rad etilganlarsiz)",
 }
 _EPOCH_MONDAY = np.datetime64("2000-01-03", "D")
 
@@ -189,10 +190,10 @@ def data_context(ctx: AnalyticsContext, dataset_id: str) -> DataContext:
         "SELECT label, provenance, coverage_start, coverage_end, notes FROM meta.datasets WHERE dataset_id = ?",
         [dataset_id],
     ).fetchone()
-    if row is None:
-        raise NotFound(
+    if row is None:  # invalid input (422), as in screening/signals: no label or class is ever invented
+        raise UnprocessableData(
             f"«{dataset_id}» ma’lumotlar to‘plami joriy snapshotda yo‘q.",
-            code="dataset_not_found",
+            code="unknown_dataset",
             extra={"dataset_id": dataset_id},
         )
     label, provenance, coverage_start, coverage_end, notes = row

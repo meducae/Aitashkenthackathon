@@ -53,7 +53,9 @@ def test_series_never_mix_price_types(con, daily_meta) -> None:  # type: ignore[
     e1_max = next(s for s in series if s.key.entity_id == "E1" and s.key.price_type == "range_max")
     assert e1_min.points[0].price == Decimal("12000000") and e1_max.points[0].price == Decimal("12048000")
     assert e1_min.points[0].observation_ids == (f"E1:{DAYS[0].isoformat()}:range_min",)
-    assert e1_min.key.key == "fixture_uzex_daily|E1|sugar~fx000003|range_min|t|exchange|spot"
+    assert (
+        e1_min.key.key == "fixture_uzex_daily|E1|sugar~fx000003|range_min|t|exchange|spot|toshkent_viloyati|-"
+    )
     e3 = next(s for s in series if s.key.entity_id == "E3" and s.key.price_type == "range_min")
     assert len(e3.points) == 115 and not {DAYS[i] for i in TRUTH.gap_days} & {p.obs_date for p in e3.points}
 
@@ -66,11 +68,12 @@ def test_dataset_calendar_is_the_official_schedule(con, daily_meta) -> None:  # 
     assert len(cal.trading) == 120
 
 
-def test_calendar_falls_back_to_observed_activity(con) -> None:  # type: ignore[no-untyped-def]
+def test_calendar_falls_back_to_weekdays(con) -> None:  # type: ignore[no-untyped-def]
     meta = data.require_dataset(con, TRUTH.dataset_id)  # the registry has no calendar_id
     cal = data.load_calendar(con, meta)
-    assert cal.basis == "observed_activity" and cal.calendar_id is None
-    assert "observed_activity" in service.calendar_limitation(cal)
+    assert cal.basis == "weekday_rule" and cal.calendar_id is None
+    assert all(cal.is_trading(d) for d in cal.days if d.weekday() < 5)  # no weekday is ever non-trading
+    assert "weekday_rule" in service.calendar_limitation(cal)
 
 
 # ----------------------------------------------------------------------------------------------------- episodes
@@ -208,8 +211,8 @@ def test_structural_breaks_use_the_shared_method(con, daily_meta, rules) -> None
     assert "pelt_piecewise_linear" in found["E2"].method
 
 
-def test_sharp_swing_against_the_base_rate_in_force(con, daily_meta, rules) -> None:  # type: ignore[no-untyped-def]
-    comp = compute(con, daily_meta, rules, rates(5.0))
+def test_sharp_swing_against_the_base_rate_in_force(observed_con, observed_meta, rules) -> None:  # type: ignore[no-untyped-def]
+    comp = compute(observed_con, observed_meta, rules, rates(5.0))
     found = {s.entity_id: s for s in signals(comp, "sharp_price_swing")}
     assert set(found) == {"E1", "E2"}
     e1 = found["E1"]
@@ -228,13 +231,78 @@ def test_sharp_swing_against_the_base_rate_in_force(con, daily_meta, rules) -> N
     assert not [s for s in comp.signals if s.kind == "insufficient_data"]
 
 
-def test_sharp_swing_below_the_rate_is_not_flagged(con, daily_meta, rules) -> None:  # type: ignore[no-untyped-def]
-    comp = compute(con, daily_meta, rules, rates(13.5))
+def test_swing_evidence_cites_every_row_the_decision_used(observed_con, observed_meta, rules) -> None:  # type: ignore[no-untyped-def]
+    """Review L11: each flagged day and its own reference observation are cited, so every flagged day recomputes from
+    the evidence alone."""
+    comp = compute(observed_con, observed_meta, rules, rates(5.0))
+    e1 = signals(comp, "sharp_price_swing", "E1")[0]
+    points = by_series(comp, "E1").series.points
+    flagged = [s for s in by_series(comp, "E1").swings if s.flagged]
+    assert len(flagged) == 17
+    cited = set(e1.evidence_ids)
+    for s in flagged:
+        assert (
+            set(points[s.index].observation_ids) <= cited
+            and set(points[s.ref_index].observation_ids) <= cited
+        )
+    used = {i for s in flagged for i in (s.index, s.ref_index)}
+    assert len(e1.evidence_ids) == len({oid for i in used for oid in points[i].observation_ids})
+    data_error = next(a for a in e1.alternatives if a["explanation"] == "Ma’lumot xatosi")
+    assert data_error["status"] == "unresolved"  # review L5: eligible rows do not rule out an error
+
+
+def test_sharp_swing_below_the_rate_is_not_flagged(observed_con, observed_meta, rules) -> None:  # type: ignore[no-untyped-def]
+    comp = compute(observed_con, observed_meta, rules, rates(13.5))
     assert signals(comp, "sharp_price_swing", price_type=None) == []
 
 
-def test_without_a_stored_rate_the_rule_reports_insufficient_data(con, daily_meta, rules) -> None:  # type: ignore[no-untyped-def]
-    comp = compute(con, daily_meta, rules, NO_RATES)
+def test_sharp_swing_is_not_evaluated_on_synthetic_data(con, daily_meta, rules) -> None:  # type: ignore[no-untyped-def]
+    """Review H1: the real CBU base rate is never applied to synthetic prices, and the Nizom is never cited for them."""
+    for rate_table in (rates(5.0), NO_RATES):
+        comp = compute(con, daily_meta, rules, rate_table)
+        assert not [s for s in comp.signals if s.kind in ("sharp_price_swing", "insufficient_data")]
+        assert all(not r.swings for r in comp.results)
+        note = next(x for x in comp.limitations if "716" in x)
+        assert "8 ta qatorda baholanmadi" in note and "kuzatilgan emas" in note
+        assert service.LIMIT_NO_RATE not in comp.limitations
+
+
+def test_sharp_swing_only_for_verified_registry_b_entries_in_force(
+    observed_snapshot, rules, tmp_path
+) -> None:  # type: ignore[no-untyped-def]
+    """Review H1: observed data of a product outside Registry B (here: sugar's entry unverified, then expired before
+    E1's swing) is not evaluated; only dates on which a verified entry is in force can be flagged."""
+    import shutil
+
+    import duckdb
+
+    path = tmp_path / "scoped.duckdb"
+    shutil.copyfile(observed_snapshot, path)
+    c = duckdb.connect(str(path))
+    try:
+        meta = data.require_dataset(c, TRUTH.daily_dataset)
+        c.execute(
+            "UPDATE obs.monitored_products SET entry_status = 'team_list_unverified' WHERE registry_id = 'essential_goods'"
+        )
+        comp = compute(c, meta, rules, rates(5.0))
+        assert signals(comp, "sharp_price_swing", price_type=None) == []
+        assert any("B reyestrida" in x for x in comp.limitations)
+        c.execute(
+            "UPDATE obs.monitored_products SET entry_status = 'verified_from_source', effective_to = DATE '2025-03-01'"
+            " WHERE registry_id = 'essential_goods'"
+        )
+        comp = compute(c, meta, rules, rates(5.0))
+        e1 = next(s for s in signals(comp, "sharp_price_swing") if s.entity_id == "E1")
+        assert e1.observed["flagged_days"] == 6 and e1.end_date == date(2025, 2, 28)  # 02-21 .. 02-28 only
+        assert not [
+            s for s in signals(comp, "sharp_price_swing") if s.entity_id == "E2"
+        ]  # E2's +8 % is 2025-04-01
+    finally:
+        c.close()
+
+
+def test_without_a_stored_rate_the_rule_reports_insufficient_data(observed_con, observed_meta, rules) -> None:  # type: ignore[no-untyped-def]
+    comp = compute(observed_con, observed_meta, rules, NO_RATES)
     assert signals(comp, "sharp_price_swing", price_type=None) == []
     missing = [s for s in comp.signals if s.kind == "insufficient_data"]
     assert len(missing) == 1
@@ -244,8 +312,8 @@ def test_without_a_stored_rate_the_rule_reports_insufficient_data(con, daily_met
     assert service.LIMIT_NO_RATE in comp.limitations
 
 
-def test_no_double_counting_across_episodes_and_signals(con, daily_meta, rules) -> None:  # type: ignore[no-untyped-def]
-    comp = compute(con, daily_meta, rules, rates(5.0))
+def test_no_double_counting_across_episodes_and_signals(observed_con, observed_meta, rules) -> None:  # type: ignore[no-untyped-def]
+    comp = compute(observed_con, observed_meta, rules, rates(5.0))
     keys = [s.signal_key for s in comp.signals]
     assert len(keys) == len(set(keys))
     for r in comp.results:
@@ -256,17 +324,31 @@ def test_no_double_counting_across_episodes_and_signals(con, daily_meta, rules) 
     assert len(signals(comp, "persistent_price_increase", price_type=None)) == 2
 
 
-def test_signals_are_ranked_by_tier(con, daily_meta, rules) -> None:  # type: ignore[no-untyped-def]
-    comp = compute(con, daily_meta, rules, rates(5.0))
+def test_signals_are_ranked_by_tier(observed_con, observed_meta, rules) -> None:  # type: ignore[no-untyped-def]
+    comp = compute(observed_con, observed_meta, rules, rates(5.0))
     order = {"high": 0, "medium": 1, "low": 2, "info": 3}
     tiers = [order[s.priority_tier] for s in comp.signals]
     assert tiers == sorted(tiers) and comp.signals[0].kind == "sharp_price_swing"
+
+
+def test_region_is_in_the_key_with_its_reference_name(con) -> None:  # type: ignore[no-untyped-def]
+    """Review M3: the series key carries the region, and the label is the norm.regions name."""
+    meta = data.require_dataset(con, TRUTH.dataset_id)
+    series = data.load_series(con, meta, SeriesFilter())
+    names = {s.key.region_id: s.region_label for s in series}
+    assert names == {
+        "toshkent_shahri": "Toshkent shahri",
+        "samarqand": "Samarqand viloyati",
+        "fargona": "Farg‘ona viloyati",
+    }
+    assert all(s.key.key.endswith(f"|{s.key.region_id}|-") for s in series)
 
 
 def test_registry_dataset_runs_supply_and_auction_rules(con, rules) -> None:  # type: ignore[no-untyped-def]
     meta = data.require_dataset(con, TRUTH.dataset_id)
     comp = service.compute_dataset(con, meta, rules, NO_RATES)
     assert {r.series.key.price_type for r in comp.results} == {"executed", "initial_offered"}
+    assert len({s.signal_key for s in comp.signals}) == len(comp.signals)  # review M4: keys never collide
     supply = [s for s in comp.signals if s.kind == "offered_supply_reduction"]
     assert supply and all(s.data_class == "synthetic_evaluation" for s in comp.signals)
     assert all(s.evidence_ids and s.evidence_ids[0].startswith("supply:") for s in supply)
@@ -294,10 +376,10 @@ def test_matrix_rows_cells_and_flags(con, rules) -> None:  # type: ignore[no-unt
     assert "consecutive_increase" in e1[col[DAYS[34]]].flags
     assert e1[col[DAYS[34]]].change_pct == pytest.approx(1.0, abs=1e-6)
     assert e1[col[DAYS[34]]].observation_ids == [f"E1:{DAYS[34].isoformat()}:range_min"]
-    assert (
-        "sharp_price_swing" in e1[col[DAYS[34]]].flags and "sharp_price_swing" not in e1[col[DAYS[33]]].flags
-    )
-    assert e1[col[DAYS[35]]].flags == ["unchanged", "sharp_price_swing"]  # still inside the 30-day window
+    assert not [
+        c for r in resp.rows for c in r.cells if "sharp_price_swing" in c.flags
+    ]  # synthetic: not evaluated
+    assert e1[col[DAYS[35]]].flags == ["unchanged"]
     e2 = rows["E2"].cells[col[DAYS[60]]]
     assert {"increase", "sudden_increase", "episode_start"} <= set(e2.flags)
     assert "consecutive_increase" not in e2.flags  # one increase is not a consecutive run
@@ -309,6 +391,19 @@ def test_matrix_rows_cells_and_flags(con, rules) -> None:  # type: ignore[no-unt
     assert e4.flags == ["decrease"] and e4.change_abs == Decimal("-378000.0000")
     assert rows["E2"].period_change_pct == pytest.approx(8.0)
     assert rows["E1"].episodes_in_window == 1 and rows["E1"].current_episode is None
+
+
+def test_matrix_swing_cells_on_observed_data(observed_con, rules) -> None:  # type: ignore[no-untyped-def]
+    service.clear_cache()
+    resp = service.matrix(observed_con, "snp_fixture_observed", MatrixRequest(**FULL), rules, rates(5.0))
+    service.clear_cache()
+    col = {d: i for i, d in enumerate(resp.dates)}
+    e1 = next(r for r in resp.rows if r.entity_id == "E1").cells
+    assert (
+        "sharp_price_swing" in e1[col[DAYS[34]]].flags and "sharp_price_swing" not in e1[col[DAYS[33]]].flags
+    )
+    assert e1[col[DAYS[35]]].flags == ["unchanged", "sharp_price_swing"]  # still inside the 30-day window
+    assert not [x for x in resp.limitations if "716" in x]  # every series is in scope
 
 
 def test_matrix_legend_red_only_for_documented_conditions(con, rules) -> None:  # type: ignore[no-untyped-def]
@@ -395,7 +490,7 @@ def test_enterprise_series(con, rules) -> None:  # type: ignore[no-untyped-def]
         con, "snp_fixture", TRUTH.daily_dataset, "E1", None, None, rules, rates(5.0)
     )
     assert (es.series_key, es.price_type, es.price_unit_label, es.owner_verified) == (
-        "fixture_uzex_daily|E1|sugar~fx000003|range_min|t|exchange|spot",
+        "fixture_uzex_daily|E1|sugar~fx000003|range_min|t|exchange|spot|toshkent_viloyati|-",
         "range_min",
         "so‘m/t",
         False,
@@ -404,11 +499,14 @@ def test_enterprise_series(con, rules) -> None:  # type: ignore[no-untyped-def]
     assert len([p for p in es.points if p.status == "observed"]) == 120
     assert [p.status for p in es.points if p.date == HOLIDAY] == ["non_trading"]
     assert [(e.start_date, e.increases) for e in es.episodes] == [(DAYS[30], 5)]
-    assert {s.kind for s in es.signals} == {
-        "persistent_price_increase",
-        "abnormal_market_deviation",
-        "sharp_price_swing",
-    }
+    assert {s.kind for s in es.signals} == {"persistent_price_increase", "abnormal_market_deviation"}
     assert all(s.id == s.signal_key for s in es.signals)  # no stored run: live ids
     with pytest.raises(UnprocessableData):
         service.enterprise_series(con, "snp_fixture", TRUTH.daily_dataset, "E9", None, None, rules, NO_RATES)
+
+
+def test_enterprise_series_swing_on_observed_data(observed_con, rules) -> None:  # type: ignore[no-untyped-def]
+    es = service.enterprise_series(
+        observed_con, "snp_fixture_observed", TRUTH.daily_dataset, "E1", None, None, rules, rates(5.0)
+    )
+    assert "sharp_price_swing" in {s.kind for s in es.signals}

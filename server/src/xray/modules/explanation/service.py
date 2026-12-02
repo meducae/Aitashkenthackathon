@@ -1,0 +1,96 @@
+"""Price explanation runs: compute on the current snapshot, store in ana.explanation_runs / explanation_factors
+(append-only), read back exactly as computed."""
+
+from __future__ import annotations
+
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import Connection, select
+
+from xray.contracts.analytics import AnalyticsContext
+from xray.contracts.dna import ExplanationOut, ExplanationRequest, FactorOut
+from xray.core.errors import NotFound
+from xray.core.ids import uuid7
+from xray.db.schema import ana
+from xray.modules.explanation.engine import Explanation, explain
+
+R = ana.explanation_runs
+F = ana.explanation_factors
+
+
+def store(
+    conn: Connection, e: Explanation, created_by: UUID | None = None, job_id: UUID | None = None
+) -> UUID:
+    out = e.out
+    run_id = UUID(out.id)
+    conn.execute(
+        R.insert().values(
+            id=run_id,
+            event=e.event,
+            product_key=out.product_key,
+            scope=e.scope,
+            model_spec={**e.model_spec, "factor_order": [f.factor for f in out.factors]},
+            benchmark=e.benchmark,
+            results=out.model_dump(mode="json", exclude={"factors", "id"}),
+            status=e.status,
+            input_datasets=e.input_datasets,
+            data_class=out.context.provenance.value,
+            model_version=out.model_version,
+            snapshot_id=out.context.snapshot_id,
+            job_id=job_id,
+            created_by=created_by,
+        )
+    )
+    if out.factors:
+        conn.execute(
+            F.insert(),
+            [
+                {
+                    "id": uuid7(),
+                    "run_id": run_id,
+                    "factor": f.factor,
+                    "factor_class": f.factor_class,
+                    "evidence_state": f.evidence_state,
+                    # Log contributions are stored only when the decomposition is valid (contract of the table).
+                    "contribution_log": f.contribution_log if out.decomposition_valid else None,
+                    "contribution_pct": f.contribution_pct if out.decomposition_valid else None,
+                    "interval": f.interval.model_dump(mode="json") if f.interval else None,
+                    "details": f.details,
+                }
+                for f in out.factors
+            ],
+        )
+    return run_id
+
+
+def create(
+    conn: Connection, ctx: AnalyticsContext, req: ExplanationRequest, created_by: UUID | None
+) -> ExplanationOut:
+    e = explain(ctx, req)
+    store(conn, e, created_by)
+    return e.out
+
+
+def get(conn: Connection, run_id: UUID) -> ExplanationOut:
+    row = conn.execute(select(R).where(R.c.id == run_id)).first()
+    if row is None:
+        raise NotFound("Narx izohi topilmadi.", code="price_explanation_not_found")
+    rows = conn.execute(select(F).where(F.c.run_id == run_id)).all()
+    order = {name: i for i, name in enumerate(row.model_spec.get("factor_order", []))}
+    factors = sorted(rows, key=lambda f: (order.get(f.factor, len(order)), f.factor))
+    body: dict[str, Any] = dict(row.results)
+    body["id"] = str(row.id)
+    body["factors"] = [
+        FactorOut(
+            factor=f.factor,
+            factor_class=f.factor_class,
+            evidence_state=f.evidence_state,
+            contribution_log=f.contribution_log,
+            contribution_pct=f.contribution_pct,
+            interval=f.interval,
+            details=f.details or {},
+        )
+        for f in factors
+    ]
+    return ExplanationOut.model_validate(body)

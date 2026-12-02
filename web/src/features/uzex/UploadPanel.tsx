@@ -7,6 +7,7 @@ import { type FormEvent, Fragment, useId, useRef, useState } from 'react'
 import { problemMessage } from '../../api/client'
 import { Button, Notice, Select } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
+import { SlidingValue } from '../../design-system/motionPrimitives'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { DATA_CLASS_LABELS_UZ, type DataClass } from '../shared/dataClass'
@@ -108,11 +109,27 @@ export function UploadPanel() {
   )
 }
 
-function EpisodeRows({ episodes }: { episodes: readonly Episode[] }) {
+/** Long results open short: the first rows, then the rest on request (every row stays one click away). */
+const FIRST_EPISODES = 10
+const FIRST_SIGNALS = 5
+
+function ShowAll({ shown, total, noun, onPress }: { shown: number; total: number; noun: string; onPress: () => void }) {
+  if (shown >= total) return null
   return (
+    <Button size="sm" variant="secondary" onPress={onPress}>
+      Barcha {formatNumber(total)} {noun}ni ko‘rsatish ({formatNumber(total - shown)} ta yana)
+    </Button>
+  )
+}
+
+function EpisodeRows({ episodes: all }: { episodes: readonly Episode[] }) {
+  const [expanded, setExpanded] = useState(false)
+  const episodes = expanded ? all : all.slice(0, FIRST_EPISODES)
+  return (
+    <div className={styles.resultBlock}>
     <div className={styles.tableScroll}>
       <table className={styles.plainTable}>
-        <caption>Epizodlar ({episodes.length})</caption>
+        <caption>Epizodlar ({all.length})</caption>
         <thead>
           <tr>
             <th scope="col">Korxona · tovar</th>
@@ -154,6 +171,21 @@ function EpisodeRows({ episodes }: { episodes: readonly Episode[] }) {
         </tbody>
       </table>
     </div>
+      <ShowAll shown={episodes.length} total={all.length} noun="epizod" onPress={() => setExpanded(true)} />
+    </div>
+  )
+}
+
+function SignalList({ signals: all }: { signals: UploadVerification['signals'] }) {
+  const [expanded, setExpanded] = useState(false)
+  const signals = expanded ? all : all.slice(0, FIRST_SIGNALS)
+  return (
+    <div className={styles.signalList}>
+      {signals.map((s) => (
+        <SignalCard key={s.signal_key} signal={s} lineage={formatLines(s.evidence_observation_ids)} />
+      ))}
+      <ShowAll shown={signals.length} total={all.length} noun="signal" onPress={() => setExpanded(true)} />
+    </div>
   )
 }
 
@@ -167,19 +199,27 @@ function VerificationCard({ result, fileName }: { result: UploadVerification; fi
       <dl className={styles.factsRow}>
         <div>
           <dt>O‘qilgan qatorlar</dt>
-          <dd>{formatNumber(result.rows_read)}</dd>
+          <dd>
+            <SlidingValue text={formatNumber(result.rows_read)} value={result.rows_read} />
+          </dd>
         </div>
         <div>
           <dt>Qabul qilingan</dt>
-          <dd>{formatNumber(result.rows_accepted)}</dd>
+          <dd>
+            <SlidingValue text={formatNumber(result.rows_accepted)} value={result.rows_accepted} />
+          </dd>
         </div>
         <div>
           <dt>Rad etilgan</dt>
-          <dd>{formatNumber(result.rejected.length)}</dd>
+          <dd>
+            <SlidingValue text={formatNumber(result.rejected.length)} value={result.rejected.length} />
+          </dd>
         </div>
         <div>
           <dt>Narx qatorlari</dt>
-          <dd>{formatNumber(result.series)}</dd>
+          <dd>
+            <SlidingValue text={formatNumber(result.series)} value={result.series} />
+          </dd>
         </div>
         <div className={styles.factWide}>
           <dt>SHA-256</dt>
@@ -226,11 +266,7 @@ function VerificationCard({ result, fileName }: { result: UploadVerification; fi
         {result.signals.length === 0 ? (
           <p className={styles.muted}>Qoidalar bo‘yicha signal chiqmadi.</p>
         ) : (
-          <div className={styles.signalList}>
-            {result.signals.map((s) => (
-              <SignalCard key={s.signal_key} signal={s} lineage={formatLines(s.evidence_observation_ids)} />
-            ))}
-          </div>
+          <SignalList signals={result.signals} />
         )}
       </section>
 

@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import Response
-from sqlalchemy import Connection
+from sqlalchemy import Connection, func, select
 
 from xray.contracts.analytics import StrictModel
 from xray.contracts.surveillance import (
@@ -26,14 +27,14 @@ from xray.contracts.surveillance import (
     UploadVerification,
 )
 from xray.core.db import DB
-from xray.core.errors import NotFound, UnprocessableData
+from xray.core.errors import NotFound, TooManyRequests, UnprocessableData
 from xray.core.schemas import JobRef, Page, Provenance
 from xray.core.timeutil import tashkent_today, utcnow
+from xray.db.schema.audit import events as audit_events
 from xray.modules.audit import service as audit
 from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
-from xray.modules.ops import jobs
-from xray.modules.surveillance import data, export, service, store, upload
+from xray.modules.surveillance import data, export, runner, service, store, upload
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import (
     RuleSet,
@@ -42,10 +43,11 @@ from xray.modules.surveillance.rules import (
     load_active_rules,
     load_base_rates,
 )
+from xray.settings import get_settings
 from xray.warehouse.access import AnalyticsContextImpl, analytics_context
 
 router = APIRouter(prefix="/surveillance", tags=["surveillance"])
-JOB_KIND = "surveillance.run"
+JOB_KIND = store.JOB_KIND
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -92,14 +94,23 @@ def get_matrix_xlsx(
 ) -> Response:
     rules, rates = _rules_and_rates(conn)
     con = ctx.duck()
-    resp = service.matrix(con, ctx.snapshot_id, req, rules, rates, all_rows=True)
+    resp = service.matrix(
+        con, ctx.snapshot_id, req, rules, rates, all_rows=True
+    )  # cells for EXPORT_MAX_ROWS rows
     exported = resp.rows[: service.EXPORT_MAX_ROWS]
+    window = service.applied_window(con, req, rules)
     meta = data.require_dataset(con, req.dataset_id)
     price_type = next(
         (t for t in (req.price_type, *data.daily_price_types(con, req.dataset_id)) if t is not None), "—"
     )
     body = export.build_workbook(
-        resp.model_copy(update={"rows": exported}), req, price_type, meta.source_url, len(exported), utcnow()
+        resp.model_copy(update={"rows": exported}),
+        req,
+        price_type,
+        meta.source_url,
+        len(exported),
+        utcnow(),
+        window,
     )
     audit.record(
         conn,
@@ -214,16 +225,11 @@ def post_run(
     ctx: AnalyticsContextImpl = Depends(analytics_context),
     conn: Connection = DB,
 ) -> JobRef:
-    con = ctx.duck()
-    data.require_dataset(con, body.dataset_id)
-    if not data.daily_price_types(con, body.dataset_id):
-        raise UnprocessableData(
-            "Bu ma’lumotlar to‘plamida kunlik narx qatorlari yo‘q.", code="no_daily_series"
-        )
-    active = store.active_run_job(conn, body.dataset_id)
-    if active is not None:
-        return JobRef(job_id=str(active.id), status=active.status, kind=JOB_KIND)
-    job_id = jobs.enqueue(conn, JOB_KIND, {"dataset_id": body.dataset_id}, created_by=principal.user_id)
+    if body.dataset_id is not None:  # None: every daily dataset of the current snapshot
+        runner.check_dataset(ctx.duck(), body.dataset_id)
+    job_id, status, created = runner.enqueue_run(conn, body.dataset_id, created_by=principal.user_id)
+    if not created:
+        return JobRef(job_id=str(job_id), status=status, kind=JOB_KIND)
     audit.record(
         conn,
         action="surveillance.run_requested",
@@ -231,7 +237,7 @@ def post_run(
         actor_username=principal.username,
         ip=client_ip(request),
         resource_type="dataset",
-        resource_id=body.dataset_id,
+        resource_id=body.dataset_id or store.ALL_DAILY,
         details={"job_id": str(job_id), "snapshot_id": ctx.snapshot_id},
     )
     return JobRef(job_id=str(job_id), status="queued", kind=JOB_KIND)
@@ -254,12 +260,13 @@ def post_verify_upload(
             f"Ma’lumot sinfi noma’lum: {data_class}. Ruxsat etilgan: {', '.join(p.value for p in Provenance)}.",
             code="invalid_data_class",
         ) from exc
+    _upload_rate_limit(conn, principal)
     raw = file.file.read(upload.MAX_BYTES + 1)
     rules, rates = _rules_and_rates(conn)
     result = upload.verify_upload(raw, declared, rules, rates)
     audit.record(
         conn,
-        action="surveillance.upload_verified",
+        action=UPLOAD_ACTION,
         actor_id=str(principal.user_id),
         actor_username=principal.username,
         ip=client_ip(request),
@@ -269,8 +276,52 @@ def post_verify_upload(
             "data_class": declared.value,
             "rows_read": result.rows_read,
             "rows_accepted": result.rows_accepted,
-            "episodes": len(result.episodes),
-            "signals": len(result.signals),
+            "episodes": result.episodes_total,
+            "signals": result.signals_total,
         },
     )
     return result
+
+
+UPLOAD_ACTION = "surveillance.upload_verified"
+
+
+@router.get(
+    "/upload-sample",
+    summary="Namuna CSV v1 fayli (uzex.uz shakar, 508 qator, observed_public)",
+    response_class=Response,
+    responses={200: {"content": {"text/csv": {}}}},
+)
+def get_upload_sample(_: Principal = Depends(require("market.read"))) -> Response:
+    """The reference file as stored (data/reference/SOURCES.md gives its source and checksum); upload it as-is with
+    data_class observed_public."""
+    path = get_settings().reference_dir / upload.SAMPLE_FILE
+    if not path.is_file():
+        raise NotFound("Namuna fayli serverda topilmadi (XRAY_REFERENCE_DIR).", code="upload_sample_missing")
+    return Response(
+        content=path.read_bytes(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{upload.SAMPLE_FILE}"',
+            "X-Data-Class": upload.SAMPLE_DATA_CLASS.value,
+        },
+    )
+
+
+def _upload_rate_limit(conn: Connection, principal: Principal) -> None:
+    """At most upload.RATE_LIMIT_PER_MINUTE verifications per user per minute, counted from the audit log (so it holds
+    across API processes)."""
+    recent = conn.execute(
+        select(func.count())
+        .select_from(audit_events)
+        .where(
+            audit_events.c.action == UPLOAD_ACTION,
+            audit_events.c.actor_id == principal.user_id,
+            audit_events.c.at > func.now() - timedelta(seconds=60),
+        )
+    ).scalar_one()
+    if recent >= upload.RATE_LIMIT_PER_MINUTE:
+        raise TooManyRequests(
+            f"Daqiqasiga ko‘pi bilan {upload.RATE_LIMIT_PER_MINUTE} ta fayl tekshiriladi. Birozdan keyin urinib ko‘ring.",
+            code="upload_rate_limited",
+        )

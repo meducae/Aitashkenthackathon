@@ -319,6 +319,28 @@
      "title": "Price Unit Label",
      "type": "string"
     },
+    "region_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Region Id"
+    },
+    "region_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Region Label"
+    },
     "cells": {
      "items": {
       "$ref": "#/$defs/MatrixCell"
@@ -388,6 +410,8 @@
     "spec_label",
     "price_type",
     "price_unit_label",
+    "region_id",
+    "region_label",
     "cells",
     "last_price",
     "last_change_pct",
@@ -481,6 +505,19 @@
   "context": {
    "$ref": "#/$defs/DataContext"
   },
+  "mode": {
+   "enum": [
+    "strict",
+    "non_decreasing",
+    "flat_interrupted"
+   ],
+   "title": "Mode",
+   "type": "string"
+  },
+  "min_move_pct": {
+   "title": "Min Move Pct",
+   "type": "number"
+  },
   "dates": {
    "items": {
     "format": "date",
@@ -539,6 +576,8 @@
  },
  "required": [
   "context",
+  "mode",
+  "min_move_pct",
   "dates",
   "calendar",
   "rows",
