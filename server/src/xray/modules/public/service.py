@@ -347,17 +347,60 @@ def _registry_products(conn: Connection) -> dict[str, tuple[int, str]]:
     return out
 
 
-def _quotes_by_product(weekly: list[Number], registry: dict[str, tuple[int, str]]) -> list[Number]:
-    """One weekly quote per Registry B product, by annex position: the spec with the most quotes in the window
-    (then the product_key, for a stable choice). The size of the move never decides."""
-    best: dict[str, Number] = {}
+SPEC_RULE = (
+    "Oynada eng ko‘p kotirovkasi bor spetsifikatsiya; teng bo‘lsa, saqlangan tarixda eng ko‘p kotirovkasi bori; "
+    "yana teng bo‘lsa, manbadagi nomi alifbo (Unicode) tartibida birinchisi. O‘zgarish kattaligi tanlovga ta’sir "
+    "qilmaydi."
+)
+
+
+def _spec_order(n: Number) -> tuple[int, int, str]:
+    """SPEC_RULE as a sort key: most quotes in the window, then in the stored history, then the source's spec text.
+    Neither a product key nor the size of the move takes part, so the choice survives any re-keying."""
+    return (-len(n.rows), -n.history, n.spec)
+
+
+def _quotes_by_product(
+    weekly: list[Number], registry: dict[str, tuple[int, str]]
+) -> list[tuple[Number, list[Number]]]:
+    """One weekly quote per Registry B product, by annex position, chosen by SPEC_RULE, with all the product's specs
+    that have a 4-week change (the shown one included)."""
+    peers: dict[str, list[Number]] = {}
     for n in weekly:
-        if n.product_id not in registry:
-            continue
-        held = best.get(n.product_id)
-        if held is None or (len(n.rows), held.product_key or "") > (len(held.rows), n.product_key or ""):
-            best[n.product_id] = n
-    return sorted(best.values(), key=lambda n: registry[n.product_id or ""][0])
+        if n.product_id in registry:
+            peers.setdefault(n.product_id, []).append(n)
+    chosen = [(min(group, key=_spec_order), group) for group in peers.values()]
+    return sorted(chosen, key=lambda c: registry[c[0].product_id or ""][0])
+
+
+def _peer_facts(peers: list[Number]) -> list[Fact]:
+    """'1 of N': how many specs of the product have a 4-week change, their range and median, and the rule that chose
+    the shown one. Nothing when the product has a single spec."""
+    if len(peers) < 2:
+        return []
+    values = sorted(n.value for n in peers)
+    mid = len(values) // 2
+    median = values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
+    exact = [
+        (n, numbers.quantize(v, 2)) for n, v in (("min", values[0]), ("median", median), ("max", values[-1]))
+    ]
+    labels = {"min": "Eng past o‘zgarish", "median": "Mediana o‘zgarish", "max": "Eng yuqori o‘zgarish"}
+    return [
+        Fact(name="spec_count", label_uz="4 haftalik o‘zgarishi bor spetsifikatsiyalar", value=len(peers)),
+        *(
+            Fact(name=f"spec_change_{name}", label_uz=labels[name], value=str(v), unit="%", exact=True)
+            for name, v in exact
+        ),
+        *(
+            Fact(
+                name=f"spec_change_{name}_shown",
+                label_uz=labels[name],
+                value=numbers.shown(v, 2, "%", signed=True),
+            )
+            for name, v in exact
+        ),
+        Fact(name="spec_rule", label_uz="Ko‘rsatilgan spetsifikatsiya qoidasi", value=SPEC_RULE),
+    ]
 
 
 def _swing_rule(conn: Connection) -> list[Fact]:
@@ -384,7 +427,12 @@ def _swing_rule(conn: Connection) -> list[Fact]:
 
 
 def _weekly_item(
-    con: duckdb.DuckDBPyConnection, snapshot_id: str, number: Number, kind: str, today: date | None
+    con: duckdb.DuckDBPyConnection,
+    snapshot_id: str,
+    number: Number,
+    kind: str,
+    today: date | None,
+    peers: list[Number] | None = None,
 ) -> PublicHighlight | None:
     source = _source(number.source_id)
     if source is None or number.product_key is None:
@@ -403,7 +451,8 @@ def _weekly_item(
         return None
     title = number.title_uz if kind == "headline" else number.label
     return _item(
-        kind, title, _with_number(series, number), source, number.window_start or number.as_of, number.as_of,
+        kind, title, _with_number(series, number, _peer_facts(peers or [])), source,
+        number.window_start or number.as_of, number.as_of,
         source_id=number.source_id, today=today, number=number,
     )  # fmt: skip
 
@@ -476,15 +525,15 @@ def highlights(conn: Connection, con: duckdb.DuckDBPyConnection, snapshot_id: st
     is current, and the daily sugar range of uzex.uz monitoring (observed history once its source stopped publishing)."""
     today = freshness_date(con)
     quotes = _quotes_by_product(numbers.weekly_changes(con), _registry_products(conn))
-    hero = next((n for n in quotes if n.product_id == SUGAR), quotes[0] if quotes else None)
+    hero = next((q for q in quotes if q[0].product_id == SUGAR), quotes[0] if quotes else None)
     items: list[PublicHighlight] = []
-    head = _weekly_item(con, snapshot_id, hero, "headline", today) if hero else None
+    head = _weekly_item(con, snapshot_id, hero[0], "headline", today, hero[1]) if hero else None
     if head is not None and not head.stale:
         items.append(head)
     else:
         hero = None
-    for n in quotes:
-        if n is not hero and (item := _weekly_item(con, snapshot_id, n, "exchange_quote", today)):
+    for q in quotes:
+        if q is not hero and (item := _weekly_item(con, snapshot_id, q[0], "exchange_quote", today, q[1])):
             items.append(item)
     if (rate := numbers.base_rate(con)) is not None:
         item = _factor_item(
