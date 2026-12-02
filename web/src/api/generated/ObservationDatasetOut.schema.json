@@ -44,6 +44,18 @@
      ],
      "default": null,
      "title": "Spec Label"
+    },
+    "price_unit_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Price Unit Label"
     }
    },
    "required": [

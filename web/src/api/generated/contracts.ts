@@ -543,7 +543,15 @@ export interface StoredResult {
     [k: string]: unknown;
   };
   created_at: string;
+  kind?: string;
+  title?: string;
+  table?: string | null;
+  eligibility?: Eligibility | null;
+  truncated?: boolean;
 }
+/**
+ * Whether a calculation's prerequisites hold, and why not when they do not.
+ */
 /**
  * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
  *
@@ -1249,6 +1257,7 @@ export interface ObservationProductKey {
   product_key: string;
   label: string;
   spec_label?: string | null;
+  price_unit_label?: string | null;
 }
 export interface ObservationPriceType {
   price_type: string;

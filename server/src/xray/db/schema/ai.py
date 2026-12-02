@@ -32,11 +32,14 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
+from xray.core.schemas import Provenance
 from xray.db.metadata import metadata
 from xray.db.types import enum_check
 
 RUN_MODES = ("standard", "deep")
 RUN_STATUSES = ("queued", "running", "succeeded", "failed", "cancelled")
+PROVENANCE_VALUES = tuple(p.value for p in Provenance)
+
 ERROR_CATEGORIES = (
     "provider_unavailable",
     "provider_rate_limited",
@@ -48,6 +51,8 @@ ERROR_CATEGORIES = (
     "validation_failed",
     "tool_failed",
     "cancelled",
+    "refusal",  # the model declined (stop_reason refusal)
+    "context_window",  # the request did not fit the model context window
     "internal",
 )
 
@@ -181,8 +186,19 @@ analysis_results = Table(
     Column("source_refs", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
     Column("quality", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     Column("method", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    # Since migration 0005 (empty or NULL for results stored before it):
+    Column("kind", Text, nullable=False, server_default=text("''")),  # AnalyticResult.kind
+    Column("title", Text, nullable=False, server_default=text("''")),  # the table title, or the result title
+    Column("table_name", Text),  # ResultTable.name; NULL when the result has no tables
+    Column("dataset_label", Text, nullable=False, server_default=text("''")),
+    Column("provenance", Text),  # one of the six data classes; the analyst always writes it
+    Column("eligibility", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    Column("tool_call_id", UUID(as_uuid=True), ForeignKey("ai.tool_calls.id", ondelete="CASCADE")),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     CheckConstraint("rows IS NOT NULL OR storage_key IS NOT NULL", name="has_rows"),
+    CheckConstraint(
+        f"provenance IS NULL OR {enum_check('provenance', PROVENANCE_VALUES)}", name="provenance"
+    ),
     Index("ix_analysis_results_owner_id_run_id", "owner_id", "run_id"),
     schema="ai",
 )
@@ -227,6 +243,7 @@ analyst_usage_daily = Table(
     Column("input_tokens", BigInteger, nullable=False, server_default=text("0")),
     Column("output_tokens", BigInteger, nullable=False, server_default=text("0")),
     Column("cache_read_tokens", BigInteger, nullable=False, server_default=text("0")),
+    Column("cache_write_tokens", BigInteger, nullable=False, server_default=text("0")),
     Column("estimated_cost_usd", Numeric(12, 6), nullable=False, server_default=text("0")),
     schema="ai",
 )
