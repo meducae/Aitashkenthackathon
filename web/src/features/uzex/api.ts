@@ -100,18 +100,6 @@ export function useVerifyUpload() {
   })
 }
 
-/** The server's reference CSV v1 file and the class it is published with (X-Data-Class), as an uploadable File. */
-export function useUploadSample() {
-  return useMutation({
-    mutationFn: async () => {
-      const response = await rawFetch(`${BASE}/upload-sample`)
-      const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'uzex-reference.csv'
-      const file = new File([await response.blob()], name, { type: 'text/csv' })
-      return { file, dataClass: response.headers.get('X-Data-Class') }
-    },
-  })
-}
-
 async function getJsonSignal<T>(path: string, query: object | undefined, signal: AbortSignal): Promise<T> {
   const qs = query ? toQueryString(query) : ''
   const response = await rawFetch(qs ? `${path}?${qs}` : path, { signal })

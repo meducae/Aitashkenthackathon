@@ -11,7 +11,7 @@ import { SlidingValue } from '../../design-system/motionPrimitives'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { DATA_CLASS_LABELS_UZ, type DataClass } from '../shared/dataClass'
-import { useDatasets, useUploadSample, useVerifyUpload } from './api'
+import { useDatasets, useVerifyUpload } from './api'
 import { formatPrice } from './matrixModel'
 import { formatLines } from './present'
 import { SignalCard } from './SignalCard'
@@ -37,18 +37,6 @@ export function UploadPanel() {
   // as official public observations). The server does not verify it.
   const [dataClass, setDataClass] = useState<DataClass | null>(null)
   const verify = useVerifyUpload()
-  const sample = useUploadSample()
-
-  const takeSample = () =>
-    sample.mutate(undefined, {
-      onSuccess: ({ file: sampleFile, dataClass: declared }) => {
-        if (fileRef.current) fileRef.current.value = ''
-        setFile(sampleFile)
-        // The class the sample is published with; the reviewer can still change it.
-        setDataClass(UPLOAD_CLASSES.find((c) => c === declared) ?? null)
-        verify.reset()
-      },
-    })
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -79,8 +67,8 @@ export function UploadPanel() {
           <label htmlFor={inputId} className={styles.fileLabel}>
             Fayl
           </label>
-          {/* The native input stays focusable but hidden: its button text is the browser's (English) and it cannot show a
-              file taken from the server sample. The picker below shows the chosen file, whichever way it came. */}
+          {/* The native input stays focusable but hidden: its button text is the browser's (English). The picker below
+              is its visible face and shows the chosen file. */}
           <input
             ref={fileRef}
             id={inputId}
@@ -101,17 +89,6 @@ export function UploadPanel() {
             <span className={styles.filePickerAction}>Faylni tanlash</span>
           </label>
         </div>
-        <div className={styles.sampleRow}>
-          <Button size="sm" variant="secondary" iconStart="document" onPress={takeSample} isLoading={sample.isPending}>
-            Maʼlumotnoma faylini olish
-          </Button>
-          <span className={styles.muted}>Serverda saqlangan uzex.uz shakar narxlari fayli (CSV v1), e’lon qilingan sinfi bilan.</span>
-        </div>
-        {sample.isError && (
-          <p className={styles.muted} role="alert">
-            Maʼlumotnoma fayli olinmadi. {problemMessage(sample.error)}
-          </p>
-        )}
         <Select
           label="Fayl e’lon qilgan maʼlumot sinfi"
           placeholder="Sinfni tanlang"

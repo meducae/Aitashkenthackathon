@@ -679,13 +679,6 @@
   gap: var(--tz-space-2);
 }
 
-/* CSV panel: take the server's sample file in one step. */
-.sampleRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--tz-space-2) var(--tz-space-3);
-}
 
 /* A signal's evidence ids: the count and first few, the rest on request. */
 .evidence {
