@@ -46,3 +46,39 @@ def reference(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsCon
     path = tmp_path_factory.mktemp("explanation_reference") / "reference_snapshot.duckdb"
     build_reference_snapshot(path, REFERENCE_DIR)
     yield from _open(path, "snp_explanation_reference")
+
+
+@pytest.fixture(scope="session")
+def reference_with_sources(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    """The reference snapshot with the per-row source columns of contract 2.4.0 filled for Yashnobod, Chilonzor's middle
+    week removed (a gap), and Yashnobod stored as narx.stat.uz stores it: published in so‘m/kg (the last sugar week
+    as the source's text 12916.666666666666), normalized to so‘m/t in the snapshot."""
+    import duckdb
+
+    path = tmp_path_factory.mktemp("explanation_sources") / "reference_sources.duckdb"
+    build_reference_snapshot(path, REFERENCE_DIR)
+    con = duckdb.connect(str(path))
+    for name in ("source_column", "source_sheet", "source_url", "soato"):
+        con.execute(f"ALTER TABLE obs.price_observations ADD COLUMN {name} VARCHAR")
+    con.execute(
+        "UPDATE obs.price_observations SET source_column = 'Шакар', source_sheet = 'Toshkent',"
+        " source_url = 'https://example.invalid/' || CAST(obs_date AS VARCHAR), soato = '1726277'"
+        " WHERE dataset_id = 'ref_narxtahlil' AND district = 'Yashnobod'"
+    )
+    yashnobod = "dataset_id = 'ref_narxtahlil' AND district = 'Yashnobod'"
+    con.execute(
+        f"UPDATE obs.price_observations SET price = price * 1000, price_unit_label = 'so‘m/t' WHERE {yashnobod}"
+    )
+    con.execute("UPDATE ref.series SET unit = 'so‘m/kg' WHERE series_id LIKE 'narxtahlil:yashnobod:%'")
+    last_sugar = f"{yashnobod} AND product_id = 'sugar' AND obs_date = DATE '2026-11-23'"
+    con.execute(f"UPDATE obs.price_observations SET price = 12916666.6667 WHERE {last_sugar}")
+    con.execute(
+        "UPDATE ref.observations SET raw_value = '12916.666666666666', value = 12916.6667"
+        f" WHERE _line = (SELECT _line FROM obs.price_observations WHERE {last_sugar})"
+    )
+    con.execute(
+        "DELETE FROM obs.price_observations WHERE dataset_id = 'ref_narxtahlil' AND district = 'Chilonzor'"
+        " AND obs_date = DATE '2026-11-16'"
+    )
+    con.close()
+    yield from _open(path, "snp_explanation_sources")

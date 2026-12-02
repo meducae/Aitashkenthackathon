@@ -6060,6 +6060,130 @@
     }
    }
   },
+  "/api/v1/geographic-markets/observations": {
+   "get": {
+    "tags": [
+     "explanation"
+    ],
+    "summary": "District values per period with the previous period, the exact change and the source row",
+    "operationId": "list_district_observations_api_v1_geographic_markets_observations_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Price Type"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Region Id"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/geographic-markets/{market_id}/competitors": {
    "get": {
     "tags": [
@@ -7134,6 +7258,48 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/ParameterSetOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/price-scenario": {
+   "post": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Post Price Scenario",
+    "description": "A deterministic one-month conditional price scenario per observed seller (nothing is stored).",
+    "operationId": "post_price_scenario_api_v1_simulation_price_scenario_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PriceScenarioRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
         }
        }
       }
@@ -14721,6 +14887,102 @@
     ],
     "title": "PriceMeasure"
    },
+   "PriceScenarioRequest": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Dataset Id"
+     },
+     "product_key": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Product Key"
+     },
+     "price_type": {
+      "type": "string",
+      "enum": [
+       "range_min",
+       "range_max",
+       "retail_shelf"
+      ],
+      "title": "Price Type"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "fx_pct": {
+      "type": "number",
+      "maximum": 500.0,
+      "minimum": -90.0,
+      "title": "Fx Pct",
+      "default": 0.0
+     },
+     "local_cost_pct": {
+      "type": "number",
+      "maximum": 500.0,
+      "minimum": -90.0,
+      "title": "Local Cost Pct",
+      "default": 0.0
+     },
+     "internal_pct": {
+      "type": "number",
+      "maximum": 500.0,
+      "minimum": -90.0,
+      "title": "Internal Pct",
+      "default": 0.0
+     },
+     "chosen_entity_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Chosen Entity Id"
+     },
+     "import_share_pct": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Import Share Pct"
+     },
+     "use_history_threshold": {
+      "type": "boolean",
+      "title": "Use History Threshold",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "product_key",
+     "price_type"
+    ],
+    "title": "PriceScenarioRequest"
+   },
    "PriceTypeOut": {
     "properties": {
      "price_type": {
@@ -17342,6 +17604,17 @@
        }
       ],
       "title": "Status Updated At"
+     },
+     "case_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Case Id"
      },
      "note_uz": {
       "type": "string",

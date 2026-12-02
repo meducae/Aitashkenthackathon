@@ -9,7 +9,8 @@ duplicate and changes nothing. Availability (requests, failures, robots refusals
   cbu_rates            cbu.uz daily USD JSON from the checkpoint (or config backfill_from) to today,
                        at most config max_days_per_run days per run
   uzex_monitoring      uzex.uz/home/monitoring for the CONFIGURED contract ids only (config contract_ids); per contract
-                       from its checkpoint minus 7 days (or config window_start) to today. No id is invented.
+                       from its checkpoint minus 7 days, never before today - 28 days (older data is a paid
+                       subscription on uzex.uz), to today. No id is invented.
   uzex_contracts       uzex.uz/Trade/ContractsSumNew listing pages (units and names of contracts)
   uzex_weekly_quotes   uzex.uz/WeeklyQuotes: the import periods offered on the page that were not fetched before
   siat_3780            the SIAT dataset 3780 CSV (config csv_url)
@@ -53,6 +54,7 @@ NOT_REFRESHABLE = {
     "cbu_base_rate": "Asosiy stavka me’yoriy hujjatlar bilan yangilanadi (/regulatory/documents/{slug}/refresh).",
     "uzex_registry_sample": "Tashkilotchi reyestri joyida o‘qiladi; tarmoqdan olinmaydi.",
     "price_observation_csv": "Narx kuzatuvlari CSV fayllari faqat yuklanadi.",
+    "soliq_fiscal": "Soliq fiskal cheklari uchun ruxsat etilgan kirish yo‘q: integratsiya ruxsat kutmoqda.",
 }
 FORBIDDEN_PATHS = ("/trade/offer",)  # offered-lot pages are never crawled, whatever robots.txt says
 _OPTION = re.compile(r'<option[^>]*value="(\d+)"', re.IGNORECASE)
@@ -82,6 +84,7 @@ class Tally:
     rejected_files: int = 0
     records: int = 0
     record_errors: int = 0
+    outside_open_window: int = 0
     last_error: str | None = None
     failures: list[dict[str, Any]] = field(default_factory=list)
 
@@ -100,6 +103,17 @@ class Tally:
             "read": self.records,
             "errors": self.record_errors,
             "failures": self.failures[:50],
+            **(
+                {
+                    "outside_open_window": self.outside_open_window,
+                    "outside_open_window_reason": (
+                        f"uzex.uz: faqat so‘nggi {ingest.MONITORING_OPEN_DAYS} kun ochiq, undan eskisi pulli obuna; "
+                        "eski qatorlar faylda saqlangan, snapshotga kiritilmaydi."
+                    ),
+                }
+                if self.outside_open_window
+                else {}
+            ),
         }
 
 
@@ -140,16 +154,18 @@ def plan_cbu(cursor: dict[str, Any], config: dict[str, Any], today: date) -> Ite
 
 
 def plan_monitoring(cursor: dict[str, Any], config: dict[str, Any], today: date) -> Iterator[Item]:
+    """One page per configured contract, never earlier than the open window (today - 28 days): older monitoring data is
+    a paid subscription on uzex.uz, so it is not requested, whatever an older config or checkpoint says."""
     contracts: dict[str, str] = cursor.setdefault("contracts", {})
-    window_start = date.fromisoformat(config.get("window_start", "2024-01-01"))
+    open_from = today - timedelta(days=ingest.MONITORING_OPEN_DAYS)
     for cid in [str(c) for c in config.get("contract_ids", [])]:
         if not cid.isdigit():
             continue  # only numeric uzex.uz contract ids are ever requested
         last = contracts.get(cid)
         start = (
-            max(window_start, date.fromisoformat(last) - timedelta(days=MONITORING_OVERLAP_DAYS))
+            max(open_from, date.fromisoformat(last) - timedelta(days=MONITORING_OVERLAP_DAYS))
             if last
-            else (window_start)
+            else open_from
         )
 
         def advance(parsed: Parsed, cid: str = cid) -> None:
@@ -307,6 +323,7 @@ def refresh(
                     tally.new_files += 1
                     tally.records += int(outcome.stats.get("read", 0))
                     tally.record_errors += sum(outcome.stats.get("errors_by_code", {}).values())
+                    tally.outside_open_window += int(outcome.stats.get("outside_open_window", 0))
                     if outcome.status == "rejected":
                         tally.rejected_files += 1
                 else:

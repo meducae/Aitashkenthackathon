@@ -11,7 +11,12 @@ import pytest
 from xray.contracts.dna import DnaEstimateRequest
 from xray.modules.market_dna.estimate import ProfileDraft
 from xray.modules.market_dna.service import estimate_profiles
-from xray.modules.market_dna.testing import build_dna_world, build_reference_snapshot, build_twin_world
+from xray.modules.market_dna.testing import (
+    add_posted_copy,
+    build_dna_world,
+    build_reference_snapshot,
+    build_twin_world,
+)
 from xray.warehouse.access import AnalyticsContextImpl, fixture_context
 from xray.warehouse.testing import build_fixture_snapshot
 
@@ -29,6 +34,15 @@ def fixture_ctx(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsC
     path = tmp_path_factory.mktemp("dna_fixture") / "fixture.duckdb"
     build_fixture_snapshot(path)
     yield from _open(path, "snp_dna_fixture")
+
+
+@pytest.fixture(scope="session")
+def posted_daily_ctx(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    """The shared daily fixture plus its range_min rows copied as initial_offered: a daily posted series."""
+    path = tmp_path_factory.mktemp("dna_posted") / "posted.duckdb"
+    build_fixture_snapshot(path)
+    add_posted_copy(path, "fixture_uzex_daily", "range_min", "initial_offered")
+    yield from _open(path, "snp_dna_posted")
 
 
 @pytest.fixture(scope="session")
@@ -68,6 +82,11 @@ def world_profiles(world_ctx: AnalyticsContextImpl) -> Profiles:
 @pytest.fixture(scope="session")
 def daily_profiles(fixture_ctx: AnalyticsContextImpl) -> Profiles:
     return _estimate(fixture_ctx, "fixture_uzex_daily")
+
+
+@pytest.fixture(scope="session")
+def posted_daily_profiles(posted_daily_ctx: AnalyticsContextImpl) -> Profiles:
+    return _estimate(posted_daily_ctx, "fixture_uzex_daily")
 
 
 @pytest.fixture(scope="session")

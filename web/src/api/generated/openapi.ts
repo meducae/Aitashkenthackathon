@@ -1315,6 +1315,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/geographic-markets/observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** District values per period with the previous period, the exact change and the source row */
+        get: operations["list_district_observations_api_v1_geographic_markets_observations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/geographic-markets/{market_id}/competitors": {
         parameters: {
             query?: never;
@@ -1532,6 +1549,26 @@ export interface paths {
         get: operations["get_parameters_api_v1_simulation_parameters_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/simulation/price-scenario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Price Scenario
+         * @description A deterministic one-month conditional price scenario per observed seller (nothing is stored).
+         */
+        post: operations["post_price_scenario_api_v1_simulation_price_scenario_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4056,6 +4093,44 @@ export interface components {
          * @enum {string}
          */
         PriceMeasure: "unit_price" | "start_price";
+        /** PriceScenarioRequest */
+        PriceScenarioRequest: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Product Key */
+            product_key: string;
+            /**
+             * Price Type
+             * @enum {string}
+             */
+            price_type: "range_min" | "range_max" | "retail_shelf";
+            /** As Of */
+            as_of?: string | null;
+            /**
+             * Fx Pct
+             * @default 0
+             */
+            fx_pct: number;
+            /**
+             * Local Cost Pct
+             * @default 0
+             */
+            local_cost_pct: number;
+            /**
+             * Internal Pct
+             * @default 0
+             */
+            internal_pct: number;
+            /** Chosen Entity Id */
+            chosen_entity_id?: string | null;
+            /** Import Share Pct */
+            import_share_pct?: number | null;
+            /**
+             * Use History Threshold
+             * @default false
+             */
+            use_history_threshold: boolean;
+        };
         /** PriceTypeOut */
         PriceTypeOut: {
             /** Price Type */
@@ -5032,6 +5107,8 @@ export interface components {
             status_reason?: string | null;
             /** Status Updated At */
             status_updated_at?: string | null;
+            /** Case Id */
+            case_id?: string | null;
             /**
              * Note Uz
              * @default Signal — tahlilchi uchun yo‘nalish, qoidabuzarlik xulosasi emas. Tartib — ehtimol emas.
@@ -5809,6 +5886,7 @@ export type PopulationSpec = components['schemas']['PopulationSpec'];
 export type PriceLeadershipSpec = components['schemas']['PriceLeadershipSpec'];
 export type PriceLevelIn = components['schemas']['PriceLevelIn'];
 export type PriceMeasure = components['schemas']['PriceMeasure'];
+export type PriceScenarioRequest = components['schemas']['PriceScenarioRequest'];
 export type PriceTypeOut = components['schemas']['PriceTypeOut'];
 export type PricingSpec = components['schemas']['PricingSpec'];
 export type ProductMismatchSpec = components['schemas']['ProductMismatchSpec'];
@@ -8513,6 +8591,42 @@ export interface operations {
             };
         };
     };
+    list_district_observations_api_v1_geographic_markets_observations_get: {
+        parameters: {
+            query: {
+                dataset_id?: string | null;
+                product_key: string;
+                price_type?: string | null;
+                region_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     geographic_market_competitors_api_v1_geographic_markets__market_id__competitors_get: {
         parameters: {
             query?: {
@@ -9005,6 +9119,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParameterSetOut"];
+                };
+            };
+        };
+    };
+    post_price_scenario_api_v1_simulation_price_scenario_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceScenarioRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

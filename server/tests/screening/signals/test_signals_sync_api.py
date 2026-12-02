@@ -166,3 +166,68 @@ def test_screening_run_signals_and_triage(client, users, engine, current_fixture
     )
     users.login(client, ["admin"])
     assert client.get("/api/v1/signals").status_code == 403
+
+
+def test_case_state_writer_and_the_open_case_guard(
+    client, users, engine, current_fixture_snapshot: str
+) -> None:  # type: ignore[no-untyped-def]
+    from uuid import uuid4
+
+    from sqlalchemy import select
+
+    from xray.db.schema import iam, inv
+    from xray.modules.screening.signals.store import set_case_state
+
+    users.login(client, ["data_operator"])
+    client.post("/api/v1/screening/runs", json={"dataset_id": DATASET, "screens": ["group_sync"]})
+    assert _drain(engine, "screening.run") == ["succeeded"]
+    name = users.create(["investigator"])
+    users.login(client, ["analyst"])
+    first = client.get("/api/v1/signals", params={"dataset_id": DATASET}).json()["items"][0]
+    case_id = uuid4()
+    with engine.begin() as conn:
+        uid = conn.execute(select(iam.users.c.id).where(iam.users.c.username == name)).scalar_one()
+        conn.execute(
+            inv.cases.insert().values(
+                id=case_id,
+                number=f"TK-T-{case_id.hex[:6]}",
+                title="t",
+                summary="s",
+                status="open",
+                priority="medium",
+                created_by=uid,
+            )
+        )
+        set_case_state(
+            conn,
+            [first["signal_key"], first["signal_key"]],
+            status="reviewing",
+            case_id=case_id,
+            user_id=uid,
+            reason=None,
+        )
+    got = client.get(f"/api/v1/signals/{first['id']}").json()
+    assert got["status"] == "reviewing" and got["case_id"] == str(case_id)
+    blocked = client.post(
+        f"/api/v1/signals/{first['id']}/triage", json={"status": "dismissed", "reason": "x"}
+    )
+    assert blocked.status_code == 409 and "signal_under_open_case" in blocked.text
+
+    with engine.begin() as conn:
+        with pytest.raises(ValueError):  # dismissing through a case also needs a reason
+            set_case_state(
+                conn, [first["signal_key"]], status="dismissed", case_id=case_id, user_id=uid, reason=" "
+            )
+        conn.execute(inv.cases.update().where(inv.cases.c.id == case_id).values(status="closed_no_action"))
+        set_case_state(
+            conn,
+            [first["signal_key"]],
+            status="dismissed",
+            case_id=case_id,
+            user_id=uid,
+            reason="Ish yopildi: chora ko‘rilmadi",
+        )
+    closed = client.get(f"/api/v1/signals/{first['id']}").json()
+    assert closed["status"] == "dismissed" and closed["case_id"] == str(case_id)  # the deciding case stays
+    reopened = client.post(f"/api/v1/signals/{first['id']}/triage", json={"status": "reviewing"})
+    assert reopened.status_code == 200 and reopened.json()["case_id"] == str(case_id)

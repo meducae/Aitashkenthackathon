@@ -3,8 +3,9 @@
  * method and rule version, data quality, alternative explanations and the recommendation. A signal is a lead for an
  * analyst, never a finding of a violation; the card says so.
  */
-import { Badge, Disclosure } from '../../design-system/components'
-import { formatDate } from '../../lib/format'
+import { useState } from 'react'
+import { Badge, Button, Disclosure } from '../../design-system/components'
+import { formatDate, formatNumber } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { PRIORITY, formatValue } from './present'
 import type { SurveillanceSignal } from './types'
@@ -18,6 +19,30 @@ const ALTERNATIVE_STATUS: Record<string, string> = {
   unavailable: 'tekshirish uchun maʼlumot yo‘q',
 }
 const SHOWN_KEYS = new Set(['explanation', 'status', 'detail'])
+/** Evidence ids shown before "show all": a stored signal can cite every observation of its segment (100+). */
+const EVIDENCE_SHOWN = 6
+
+/** The observations a signal rests on: their number, the first few ids and, on request, all of them. */
+function Evidence({ ids }: { ids: readonly string[] }) {
+  const [all, setAll] = useState(false)
+  if (!ids.length) {
+    return <p className={styles.muted}>Dalil qatorlari: –</p>
+  }
+  const shown = all ? ids : ids.slice(0, EVIDENCE_SHOWN)
+  return (
+    <div className={styles.evidence}>
+      <p className={styles.muted}>
+        Dalil qatorlari ({formatNumber(ids.length)}): <code>{shown.join(', ')}</code>
+        {!all && ids.length > EVIDENCE_SHOWN && ' …'}
+      </p>
+      {ids.length > EVIDENCE_SHOWN && (
+        <Button size="sm" variant="tertiary" onPress={() => setAll(!all)}>
+          {all ? 'Qisqartirish' : `Barchasini ko‘rsatish (${formatNumber(ids.length)})`}
+        </Button>
+      )}
+    </div>
+  )
+}
 
 function KeyValues({ title, values }: { title: string; values: Record<string, number | string | null> }) {
   const entries = Object.entries(values)
@@ -39,7 +64,19 @@ function KeyValues({ title, values }: { title: string; values: Record<string, nu
   )
 }
 
-export function SignalCard({ signal, lineage, headingLevel = 4 }: { signal: SurveillanceSignal; lineage?: string; headingLevel?: 3 | 4 }) {
+export function SignalCard({
+  signal,
+  lineage,
+  showEvidence = false,
+  headingLevel = 4,
+}: {
+  signal: SurveillanceSignal
+  /** Lineage already summarised by the host (an uploaded file's line ranges). */
+  lineage?: string
+  /** Show the signal's stored evidence observation ids (count, first few, all on request). */
+  showEvidence?: boolean
+  headingLevel?: 3 | 4
+}) {
   const priority = PRIORITY[signal.priority_tier]
   const Heading = `h${headingLevel}` as const
   return (
@@ -96,6 +133,7 @@ export function SignalCard({ signal, lineage, headingLevel = 4 }: { signal: Surv
           Dalil qatorlari: <code>{lineage || '–'}</code>
         </p>
       )}
+      {lineage === undefined && showEvidence && <Evidence ids={signal.evidence_observation_ids} />}
       <p className={styles.disclaimer}>Signal — tahlilchi uchun yo‘nalish, huquqbuzarlik xulosasi emas.</p>
     </article>
   )

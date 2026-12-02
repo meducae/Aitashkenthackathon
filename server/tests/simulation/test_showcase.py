@@ -1,5 +1,6 @@
-"""The calibrated sugar-market run: produced from a snapshot (the committed real reference series), the price level
-from the observed sugar average, an observed-size exchange stress, a pinned calibrated parameter set, deterministic
+"""The calibrated sugar-market run: produced from a snapshot (the committed real reference series, without the
+quarantined 2024 uzex.uz rows), the price level from the observed sugar average, an exchange stress measured when
+observed exchange data exists and a labelled assumption otherwise, a pinned calibrated parameter set, deterministic
 numbers for the same snapshot and seed, and findable by the dashboard's run filters."""
 
 from __future__ import annotations
@@ -43,11 +44,8 @@ def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine,
     assert {r["status"] for r in first["runs"].values()} == {"succeeded"}
     assert first["product_key"] == "shakar" and not first["activated"]
 
-    # the exchange stress is measured on the committed uzex.uz sugar series, never assumed when data exists
-    stress = first["stress"]
-    assert (
-        stress["product_key"] == "uzex:shakar:ts2" and stress["trading_days"] == showcase.STRESS_TRADING_DAYS
-    )
+    # no observed exchange series (decision 13 quarantines the 2024 rows): the stress is a labelled assumption
+    assert first["stress"] is None
     estimates = {e["parameter"]: e for e in first["estimates"]}
     level = estimates["price_level:shakar"]
     assert "rejected" not in level and 5_000 < level["estimate"] < 30_000  # so‘m/kg, the SIAT sugar average
@@ -58,6 +56,9 @@ def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine,
     assert run["summary"]["showcase"] == "sugar_market"
     assert run["summary"]["parameter_set_id"] == first["parameter_set_id"]
     assert run["summary"]["calibration_run_id"] == first["calibration_run_id"]
+    spec = client.get(f"{API}/simulation/scenarios/{run['scenario_id']}").json()["spec"]
+    shock = spec["shocks"][0]
+    assert shock["value"] == showcase.FALLBACK_STRESS_PCT and "farazi" in shock["note"]
     found = client.get(
         f"{API}/simulation/runs",
         params={"calibrated": True, "product_key": "shakar", "status": "succeeded", "limit": 2},

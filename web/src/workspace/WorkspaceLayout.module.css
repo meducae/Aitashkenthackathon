@@ -52,12 +52,6 @@
   letter-spacing: var(--tz-tracking-tight);
 }
 
-.brandCode {
-  font: var(--tz-type-label);
-  color: var(--tz-color-ink-3);
-  font-family: var(--tz-font-mono);
-}
-
 .nav {
   display: flex;
   flex-direction: column;

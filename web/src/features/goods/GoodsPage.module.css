@@ -293,9 +293,16 @@
 
 .seriesHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--tz-space-3);
+  gap: var(--tz-space-2) var(--tz-space-3);
+}
+
+/* The title block keeps a readable width; on a phone the class badge moves under it instead of squeezing it. */
+.seriesHead > :first-child {
+  flex: 1 1 16rem;
+  min-width: 0;
 }
 
 .seriesControls {

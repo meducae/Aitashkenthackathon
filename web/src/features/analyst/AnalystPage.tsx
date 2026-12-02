@@ -322,7 +322,7 @@ export default function AnalystPage() {
                 {e.answer && e.answer.blocks?.length ? (
                   <Answer blocks={e.answer.blocks} selected={selectedTurn === e.answer.id} onSelect={() => setSelectedTurn(e.answer?.id ?? null)} />
                 ) : e.answer ? (
-                  <p className={styles.muted}>Bu savolga tasdiqlangan javob bloklari yo‘q.</p>
+                  <p className={styles.muted}>Bu savolga tekshiruvdan o‘tgan javob bloklari yo‘q.</p>
                 ) : null}
               </article>
             ))}
@@ -390,6 +390,11 @@ export default function AnalystPage() {
 
         <aside className={styles.evidencePanel} aria-label="Dalillar va manbalar">
           <h2 className={styles.panelTitle}>Dalillar va manbalar</h2>
+          <p className={styles.muted}>
+            Raqamlar tekshiruvi: matndagi har bir raqam keltirilgan natijalarda, yozilgan aniqlikda borligi tekshiriladi.
+            Bu moslik tekshiruvi, tasdiq emas: raqam qaysi sotuvchi yoki davrga tegishli ekanini quyidagi dalillardan
+            tekshiring.
+          </p>
           <EvidencePanel resultIds={evidenceIds} runId={selectedRunId} />
         </aside>
       </div>

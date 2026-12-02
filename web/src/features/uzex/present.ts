@@ -36,9 +36,15 @@ export const PRIORITY: Record<SurveillanceSignal['priority_tier'], { label: stri
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
+const DECIMAL = /^-?\d+(\.\d+)?$/
+
+const formatMeasure = (n: number) => formatNumber(n, Number.isInteger(n) ? 0 : Math.abs(n) < 10 ? 3 : 2)
+
 export function formatValue(value: number | string | null | undefined): string {
   if (value === null || value === undefined) return '–'
-  if (typeof value === 'number') return formatNumber(value, Number.isInteger(value) ? 0 : Math.abs(value) < 10 ? 3 : 2)
+  if (typeof value === 'number') return formatMeasure(value)
+  // The API sends decimals as strings ("12860000.0000"); they are shown as numbers, like every other figure.
+  if (DECIMAL.test(value)) return formatMeasure(Number(value))
   if (ISO_DATE.test(value)) return formatDate(value)
   return value
 }
