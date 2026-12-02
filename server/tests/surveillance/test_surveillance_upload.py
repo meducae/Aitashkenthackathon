@@ -96,18 +96,18 @@ def test_synthetic_upload_shows_codes_not_names() -> None:
     assert {s.data_class for s in out.signals} == {"synthetic_evaluation"}
 
 
-def test_upload_without_base_rate_reports_insufficient_data() -> None:
-    raw, _ = sample_csv()
-    out = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
-    assert [s.kind for s in out.signals].count(
-        "insufficient_data"
-    ) == 0  # 12 days: no 30-day reference exists
+def test_upload_never_evaluates_the_716_rule() -> None:
+    """Review H1: an upload cannot establish Registry B membership (716-son qaror, 1-ilova), so the sharp-swing rule
+    is not evaluated, with a rate (no Nizom citation for, say, cement) or without one (no INSUFFICIENT_DATA)."""
     long = [HEADER] + [
-        f"{(MON + timedelta(days=i)).isoformat()},Alfa,,Shakar,,t,range_max,{100 + (i >= 31) * 20},,,"
+        f"{(MON + timedelta(days=i)).isoformat()},Alfa,,Sement M400,,t,range_max,{100 + (i >= 31) * 20},,,"
         for i in range(40)
     ]
-    out = verify_upload(("\n".join(long)).encode(), Provenance.observed_public, default_rules(), NO_RATES)
-    assert [s.kind for s in out.signals if s.rule_version == "sharp_price_swing v1"] == ["insufficient_data"]
+    for rate_table in (rates(13.5), NO_RATES):
+        out = verify_upload(
+            ("\n".join(long)).encode(), Provenance.observed_public, default_rules(), rate_table
+        )
+        assert not [s for s in out.signals if s.rule_version == "sharp_price_swing v1"]
 
 
 def test_rows_are_rejected_with_line_and_column() -> None:

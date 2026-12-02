@@ -101,15 +101,52 @@ def calendar_limitation(calendar: TradingCalendar) -> str:
     return f"Savdo kalendari: {calendar.calendar_id} (asos: {calendar.basis})."
 
 
+@dataclass(frozen=True)
+class SwingScope:
+    """Where the 716 sharp-swing rule is evaluated: observed-family data of Registry B products (essential_goods,
+    verified from the legal source) on dates their entry is in force. Elsewhere it is not evaluated at all: the real
+    CBU base rate is never applied to synthetic or simulated prices, and the Nizom is never cited for other goods."""
+
+    observed: bool
+    periods: dict[str, list[tuple[date | None, date | None]]]
+
+    def for_product(self, product_key: str) -> Callable[[date], bool] | None:
+        spans = self.periods.get(product_key) if self.observed else None
+        if not spans:
+            return None
+        return lambda d: any((a is None or a <= d) and (b is None or d <= b) for a, b in spans)
+
+    def limitation(self, series: list[Series]) -> str | None:
+        skipped = sum(1 for s in series if self.for_product(s.key.product_key) is None)
+        if not skipped:
+            return None
+        reason = (
+            "ma’lumot sinfi kuzatilgan emas (sintetik yoki modellashtirilgan narxga haqiqiy stavka qo‘llanmaydi)"
+            if not self.observed
+            else "tovar B reyestrida (716-son qaror, 1-ilova, manbadan tasdiqlangan) emas yoki tegishliligi aniqlanmagan"
+        )
+        return (
+            "Keskin narx tebranishi mezoni (716) faqat B reyestri tovarlari va kuzatilgan ma’lumotlar uchun "
+            f"baholanadi; {skipped} ta qatorda baholanmadi: {reason}."
+        )
+
+
+def swing_scope(con: Any, meta: DatasetMeta) -> SwingScope:
+    observed = meta.provenance in data.OBSERVED_FAMILY
+    return SwingScope(observed, data.load_essential_periods(con, meta.dataset_id) if observed else {})
+
+
 def series_limitations(
-    meta: DatasetMeta, calendar: TradingCalendar, series: list[Series], rates: RateTable
+    meta: DatasetMeta, calendar: TradingCalendar, series: list[Series], rates: RateTable, scope: SwingScope
 ) -> list[str]:
     out = [LIMIT_LEAD, LIMIT_MISSING, calendar_limitation(calendar)]
     if any(s.key.price_type in ("range_min", "range_max") for s in series):
         out.append(LIMIT_RANGE)
     if data.multi_observation_days(series):
         out.append(LIMIT_MULTI)
-    if rates.empty:
+    if (note := scope.limitation(series)) is not None:
+        out.append(note)
+    if rates.empty and any(scope.for_product(s.key.product_key) for s in series):
         out.append(LIMIT_NO_RATE)
     if meta.provenance in data.NON_OBSERVED:
         out.append(LIMIT_SYNTHETIC)
@@ -160,15 +197,23 @@ def analyse(
     rules: RuleSet,
     rates: RateTable,
     as_of: date | None,
+    swing_on: Callable[[date], bool] | None = None,
 ) -> SeriesResult:
+    """Changes and episodes of a series; the 716 swing only where swing_on (from SwingScope) says it applies."""
     changes = compute_changes(series.points, calendar, params.min_move_pct)
     episodes = find_episodes(series.points, changes, calendar, params, as_of)
-    swings = sharp_swings(
-        series.points,
-        rates,
-        rules.i("sharp_price_swing", "window_days"),
-        rules.i("sharp_price_swing", "max_reference_lag_days"),
-    )
+    swings = []
+    if swing_on is not None:
+        swings = [
+            sp
+            for sp in sharp_swings(
+                series.points,
+                rates,
+                rules.i("sharp_price_swing", "window_days"),
+                rules.i("sharp_price_swing", "max_reference_lag_days"),
+            )
+            if swing_on(sp.obs_date)
+        ]
     return SeriesResult(series, changes, episodes, swings)
 
 
@@ -291,6 +336,7 @@ def compute_dataset(
     calendar = data.load_calendar(con, meta)
     series = [s for s in data.load_series(con, meta, SeriesFilter()) if s.points]
     as_of = max((s.points[-1].obs_date for s in series), default=None)
+    scope = swing_scope(con, meta)
     params = episode_params(rules)
     benchmark = Benchmark(
         series,
@@ -302,7 +348,7 @@ def compute_dataset(
     drafts: list[SignalDraft] = []
     missing_rate: list[tuple[Series, SwingPoint]] = []
     for n, s in enumerate(series):
-        r = analyse(s, calendar, params, rules, rates, as_of)
+        r = analyse(s, calendar, params, rules, rates, as_of, scope.for_product(s.key.product_key))
         results.append(r)
         drafts.extend(series_signals(r, calendar, rules, params, benchmark))
         missing_rate.extend((s, sp) for sp in r.swings if sp.base_rate is None)
@@ -330,7 +376,7 @@ def compute_dataset(
                 rules,
             )
         )
-    limitations = series_limitations(meta, calendar, series, rates)
+    limitations = series_limitations(meta, calendar, series, rates, scope)
     return Computation(meta, calendar, params, rules, results, rank_signals(drafts), limitations, as_of)
 
 
@@ -549,10 +595,15 @@ def _matrix_data(
             date_to=date_to,
         ),
     )
-    results = [analyse(s, calendar, params, rules, rates, date_to) for s in series if s.points]
+    scope = swing_scope(con, meta)
+    results = [
+        analyse(s, calendar, params, rules, rates, date_to, scope.for_product(s.key.product_key))
+        for s in series
+        if s.points
+    ]
     dates = _window_dates(calendar, results, date_from, date_to)
     rows = [matrix_row(r, calendar, dates, rules, params, date_from) for r in results]
-    limitations = series_limitations(meta, calendar, series, rates)
+    limitations = series_limitations(meta, calendar, series, rates, scope)
     if defaulted:
         limitations.append(
             f"Sana oralig‘i berilmagan: {date_from.isoformat()} — {date_to.isoformat()} ko‘rsatildi."
@@ -724,7 +775,15 @@ def enterprise_series(
     peers = [s for s in peers if s.key.product_key == series.key.product_key]
     as_of = max(s.points[-1].obs_date for s in peers)
     params = episode_params(rules)
-    r = analyse(series, calendar, params, rules, rates, as_of)
+    r = analyse(
+        series,
+        calendar,
+        params,
+        rules,
+        rates,
+        as_of,
+        swing_scope(con, meta).for_product(series.key.product_key),
+    )
     benchmark = Benchmark(
         peers,
         calendar,

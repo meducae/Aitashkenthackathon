@@ -22,6 +22,11 @@ LABEL_ORGANIZER = "Sintetik baholash — tashkilotchi namunasi"
 LABEL_SYNTHETIC = "Sun’iy sinov ma’lumoti"
 UZEX_URL = "https://www.uzex.uz"
 NON_OBSERVED = {Provenance.synthetic_evaluation, Provenance.simulation_output}
+OBSERVED_FAMILY = {
+    Provenance.observed_public,
+    Provenance.observed_authorized,
+    Provenance.aggregated_observations,
+}
 
 # Matrix default when no price type is requested: the first one a dataset has, in this order.
 PRICE_TYPE_PREFERENCE = (
@@ -151,6 +156,25 @@ def load_calendar(con: Any, meta: DatasetMeta) -> TradingCalendar:
         [meta.dataset_id],
     ).fetchall()
     return TradingCalendar.weekday_assumption({r[0] for r in dates})
+
+
+def load_essential_periods(con: Any, dataset_id: str) -> dict[str, list[tuple[date | None, date | None]]]:
+    """Registry B membership of the dataset's daily products: essential_goods entries verified from the legal source
+    (716-son qaror, 1-ilova), as (effective_from, effective_to) periods per product_key; None is open."""
+    rows = con.execute(
+        """
+        SELECT DISTINCT o.product_key, m.effective_from, m.effective_to
+        FROM obs.price_observations o
+        JOIN obs.monitored_products m ON m.product_id = o.product_id
+        WHERE o.dataset_id = ? AND o.freq = 'day' AND m.registry_id = 'essential_goods'
+          AND m.entry_status = 'verified_from_source'
+        """,
+        [dataset_id],
+    ).fetchall()
+    out: dict[str, list[tuple[date | None, date | None]]] = {}
+    for product_key, start, end in rows:
+        out.setdefault(str(product_key), []).append((start, end))
+    return out
 
 
 @dataclass(frozen=True)

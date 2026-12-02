@@ -109,6 +109,7 @@ def test_matrix_page(client, users, current_snapshot: str) -> None:  # type: ign
     assert cell["price"] == "13392000.0000" and "sudden_increase" in cell["flags"]  # exact money as a string
     swing = next(i for i in body["legend"] if i["flag"] == "sharp_price_swing")
     assert "hisoblanmadi" not in swing["condition"]  # the stored test base rate is used
+    assert any("716" in x and "kuzatilgan emas" in x for x in body["limitations"])  # synthetic: not evaluated
 
 
 def test_matrix_validation_is_422(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
@@ -204,15 +205,17 @@ def test_run_job_stores_episodes_and_signals(client, users, engine, current_snap
     assert {e["entity_id"] for e in big["items"]} == {"E2"}
 
     sig = client.get(f"{BASE}/signals", params={"dataset_id": DS, "limit": 500}).json()
-    assert sig["total"] == runs[0]["counts"]["signals"] and sig["items"][0]["priority_tier"] == "high"
+    assert sig["total"] == runs[0]["counts"]["signals"] and sig["items"][0]["priority_tier"] == "medium"
+    # synthetic data: the 716 rule is not evaluated even with a stored base rate (review H1)
     swings = client.get(f"{BASE}/signals", params={"dataset_id": DS, "kind": "sharp_price_swing"}).json()
-    assert swings["total"] == 4 and {s["entity_id"] for s in swings["items"]} == {"E1", "E2"}
-    assert all(s["threshold"]["base_rate_pct"] == 5.0 for s in swings["items"])
+    assert swings["total"] == 0
     only_e1 = client.get(
-        f"{BASE}/signals", params={"dataset_id": DS, "entity_id": "E1", "tier": "high"}
+        f"{BASE}/signals", params={"dataset_id": DS, "entity_id": "E1", "tier": "medium"}
     ).json()
-    assert only_e1["total"] == 2 and all(s["entity_id"] == "E1" for s in only_e1["items"])
-    one = swings["items"][0]
+    expected = [x["id"] for x in sig["items"] if x["entity_id"] == "E1" and x["priority_tier"] == "medium"]
+    # persistent and deviation, for range_min and range_max
+    assert only_e1["total"] == len(expected) == 4 and [x["id"] for x in only_e1["items"]] == expected
+    one = sig["items"][0]
     detail = client.get(f"{BASE}/signals/{one['id']}")
     assert detail.status_code == 200 and detail.json() == one
     assert detail.json()["evidence_observation_ids"]

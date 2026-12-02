@@ -85,8 +85,9 @@ DEFAULTS: tuple[RuleDefault, ...] = (
         "1",
         {"window_days": 30, "max_reference_lag_days": 7, "threshold": "cbu_base_rate"},
         "Narxlarning keskin o‘zgarishi: oxirgi 30 kundagi o‘sish (t − 30 kundagi yoki undan oldingi eng yaqin "
-        "kuzatuvga nisbatan) shu kuni amalda bo‘lgan Markaziy bank asosiy stavkasidan katta yoki teng. "
-        + APPLICATION_716_UZ,
+        "kuzatuvga nisbatan) shu kuni amalda bo‘lgan Markaziy bank asosiy stavkasidan katta yoki teng. Faqat B "
+        "reyestri (1-ilova, ijtimoiy ahamiyatga ega mahsulotlar) tovarlari va kuzatilgan ma’lumotlar uchun "
+        "baholanadi. " + APPLICATION_716_UZ,
         LEGAL_BASIS_716,
     ),
     RuleDefault(
@@ -420,7 +421,8 @@ def legend(
             "Narxlarning keskin o‘zgarishi (716-son qaror Nizomi mezoni)",
             (
                 f"{rules.i('sharp_price_swing', 'window_days')} kunlik o‘sish ≥ shu kuni amalda bo‘lgan Markaziy "
-                f"bank asosiy stavkasi ({rules.tag('sharp_price_swing')}). {APPLICATION_716_UZ}"
+                f"bank asosiy stavkasi ({rules.tag('sharp_price_swing')}); faqat B reyestri (1-ilova) tovarlari va "
+                f"kuzatilgan ma’lumotlarda baholanadi. {APPLICATION_716_UZ}"
                 + ("" if base_rate_available else " Asosiy stavka saqlanmagan: mezon hisoblanmadi.")
             ),
             rules.legal_basis("sharp_price_swing") or LEGAL_BASIS_716,
