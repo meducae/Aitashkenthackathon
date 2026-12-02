@@ -3761,6 +3761,15 @@ export interface components {
             model_version: string;
             /** Limitations */
             limitations: string[];
+            /** Requested As Of */
+            requested_as_of?: string | null;
+            /**
+             * Retrospective
+             * @default false
+             */
+            retrospective: boolean;
+            /** Retrospective Reasons Uz */
+            retrospective_reasons_uz?: string[];
         };
         /**
          * DecisionRow
@@ -11390,6 +11399,7 @@ export interface operations {
                 entity_id: string;
                 product_key: string;
                 price_type?: string | null;
+                as_of?: string | null;
             };
             header?: never;
             path?: never;

@@ -192,6 +192,12 @@ def test_decision_history_route(client, users, world_snapshot: str) -> None:  # 
     body = resp.json()
     assert body["context"]["snapshot_id"] == world_snapshot and body["series_kind"] == "posted"
     assert body["origin"] == "synthetic_test" and body["decisions"] and body["decisions"][0]["rows"]
+    assert body["requested_as_of"] is None and body["retrospective"] is False
+    cut = client.get(
+        url, params={**params, "as_of": "2025-03-01"}
+    ).json()  # the query parameter reaches the history
+    assert cut["requested_as_of"] == "2025-03-01" and cut["retrospective"] is True
+    assert all(d["obs_date"] < "2025-03-01" for d in cut["decisions"])
     aggregate = client.get(url, params={**params, "entity_id": TRUTH.district_aggregate})
     assert aggregate.status_code == 422 and aggregate.json()["code"] == "aggregate_not_a_store"
     assert (

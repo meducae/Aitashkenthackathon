@@ -339,3 +339,87 @@ def test_owners_are_named_for_observed_sources_only(
     assert owners["R1"] == "OWN-A" and owners["R4"] is None  # verified owner named; unverified never shown
     h = _daily(history_ctx, "E2")
     assert h.context.provenance.value == "observed_public" and h.owner_id == "OWN-E"
+
+
+def _at(ctx: AnalyticsContextImpl, as_of: date):  # type: ignore[no-untyped-def]
+    return decision_history(
+        ctx,
+        DecisionHistoryQuery(
+            dataset_id=DAILY, entity_id="E1", product_key=SUGAR, price_type="initial_offered", as_of=as_of
+        ),
+    )
+
+
+def test_as_of_reads_only_rows_known_by_then(history_ctx: AnalyticsContextImpl) -> None:
+    """No publication lag is stated (meta.dataset_publication has no row): a daily row is known from the next day, so
+    the 8 % rise of 1 April is not in the history as of 1 April and is as of 2 April."""
+    full = _daily(history_ctx, "E1")
+    before = _at(history_ctx, date(2025, 4, 1))
+    after = _at(history_ctx, date(2025, 4, 2))
+    assert date(2025, 4, 1) not in [d.obs_date for d in before.decisions]
+    assert before.last_date == date(2025, 3, 31) and before.changes == full.changes - 1
+    assert date(2025, 4, 1) in [d.obs_date for d in after.decisions] and after.last_date == date(2025, 4, 1)
+    assert before.requested_as_of == date(2025, 4, 1) and full.requested_as_of is None
+    assert before.retrospective and any("nashr sanasi noma’lum" in r for r in before.retrospective_reasons_uz)
+    assert any("oldingi kungacha" in text for text in before.limitations)
+    assert not full.retrospective and full.retrospective_reasons_uz == []
+    assert not any(m.obs_date >= date(2025, 4, 1) for m in before.parallel_moves)  # peers are cut as well
+
+
+def test_rows_after_the_cutoff_change_nothing(
+    history_ctx: AnalyticsContextImpl, history_truncated: AnalyticsContextImpl
+) -> None:
+    """As of 2 April the history equals the one of a snapshot that never held a later row: the unit, its peers (their
+    own rates of moving, which the parallel-move test uses) and the USD/UZS context are all cut."""
+    cut = _at(history_ctx, date(2025, 4, 2))
+    held = _at(history_truncated, date(2025, 4, 2))
+    keys = {"decisions", "events", "parallel_moves", "changes", "ups", "downs", "valid_intervals", "typical_step_pct",
+            "up_frequency", "up_frequency_ci", "last_date", "stale"}  # fmt: skip
+    assert cut.model_dump(include=keys) == held.model_dump(include=keys)
+    assert any(
+        m.obs_date == date(2025, 4, 1) for m in cut.parallel_moves
+    )  # the comparison includes a parallel move
+    full = _daily(history_ctx, "E1")  # the uncut history differs, so the comparison is not vacuous
+    assert full.model_dump(include=keys) != cut.model_dump(include=keys)
+
+
+def test_the_price_type_is_chosen_on_the_rows_known_by_then(history_ctx: AnalyticsContextImpl) -> None:
+    """E1 has several price types, so without a cutoff a choice is required; before its first row is known none is
+    available, so the history is empty instead of asking for a type that did not exist yet."""
+    early = decision_history(
+        history_ctx,
+        DecisionHistoryQuery(dataset_id=DAILY, entity_id="E1", product_key=SUGAR, as_of=date(2025, 1, 6)),
+    )
+    assert early.price_type is None and early.observations == 0 and early.requested_as_of == date(2025, 1, 6)
+    assert any("oldingi kungacha" in text for text in early.limitations)
+
+
+def test_a_stated_lag_decides_and_a_late_file_is_retrospective(
+    history_published: AnalyticsContextImpl,
+) -> None:
+    """Released the same day (stated lag 0): the 1 April rise is known on 1 April. The price file was received on
+    24 June 2025, after the cutoff, so the result is a retrospective reconstruction for that reason alone."""
+    h = _at(history_published, date(2025, 4, 1))
+    assert date(2025, 4, 1) in [d.obs_date for d in h.decisions]
+    assert h.retrospective_reasons_uz == [
+        "fixture_daily fayli 01.04.2025 dan keyin olingan: retrospektiv qayta tiklash"
+    ]
+    assert any("e’lon qilingan nashr kechikishi bilan" in text for text in h.limitations)
+    assert not any("oldingi kungacha" in text for text in h.limitations)  # the next-day rule is not claimed
+    assert (
+        _at(history_published, date(2025, 6, 24)).retrospective_reasons_uz == []
+    )  # received on the day: known
+
+
+def test_a_snapshot_before_2_4_0_reads_every_lag_as_unknown(
+    history_before_evidence: AnalyticsContextImpl,
+) -> None:
+    h = _at(history_before_evidence, date(2025, 4, 1))  # no meta.dataset_publication: never a zero lag
+    assert h.last_date == date(2025, 3, 31) and date(2025, 4, 1) not in [d.obs_date for d in h.decisions]
+    assert h.retrospective and any("nashr sanasi noma’lum" in r for r in h.retrospective_reasons_uz)
+
+
+def test_staleness_is_measured_at_the_cutoff(history_ctx: AnalyticsContextImpl) -> None:
+    late = _at(history_ctx, date(2025, 8, 1))
+    assert late.last_date == date(2025, 6, 23) and late.stale  # 39 days without an observation at the cutoff
+    assert not _daily(history_ctx, "E1").stale

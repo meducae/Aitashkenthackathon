@@ -25,7 +25,7 @@ import json
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
 import duckdb
@@ -33,6 +33,7 @@ import numpy as np
 
 from xray.core.errors import UnprocessableData
 from xray.core.schemas import OBSERVED_FAMILY, DataContext, Provenance
+from xray.warehouse.asof import KNOWN_KINDS, UNKNOWN_BASIS, available_from_sql
 
 FREQS = ("day", "week", "month")
 FREQ_RANK = {"day": 0, "week": 1, "month": 2}
@@ -194,14 +195,110 @@ class EntityInfo:
         return f"entity:{self.entity_id}"
 
 
+def has_table(con: duckdb.DuckDBPyConnection, schema: str, name: str) -> bool:
+    found = con.execute(
+        "SELECT count(*) FROM information_schema.tables WHERE table_schema = ? AND table_name = ?",
+        [schema, name],
+    ).fetchone()
+    return bool(found and found[0])
+
+
 def has_evidence(con: duckdb.DuckDBPyConnection) -> bool:
     """Whether the snapshot carries obs.observation_evidence (contract 2.4.0): per-row source column, sheet, URL, SOATO
     and documented event, at most one row per (dataset_id, observation_id); a missing row means "not stated"."""
-    found = con.execute(
-        "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'obs'"
-        " AND table_name = 'observation_evidence'"
-    ).fetchone()
-    return bool(found and found[0])
+    return has_table(con, "obs", "observation_evidence")
+
+
+# ------------------------------------------------------------------------------------------------ as-of view
+
+TASHKENT = timezone(timedelta(hours=5))  # no daylight saving time
+
+
+@dataclass(frozen=True)
+class AsOfCut:
+    """Rows available by `as_of` (directive 07 scenario 13). xray.warehouse.asof is the one definition: obs_date plus a
+    stated or observed lag from meta.dataset_publication, otherwise the end of the observation's own period. A
+    snapshot without that table (before contract 2.4.0) reads every lag as unknown, never as zero."""
+
+    as_of: date
+    publication: bool  # meta.dataset_publication present
+
+    @classmethod
+    def of(cls, con: duckdb.DuckDBPyConnection, as_of: date | None) -> AsOfCut | None:
+        return None if as_of is None else cls(as_of, has_table(con, "meta", "dataset_publication"))
+
+    def sql(self, alias: str | None = None) -> tuple[str, str, list[Any]]:
+        """(join, clause, params) for a read of obs.price_observations or obs.factor_observations (by `alias`, or
+        unaliased: the join is USING (dataset_id), so unqualified scope columns stay unambiguous)."""
+        if not self.publication:
+            join = (
+                " CROSS JOIN (SELECT CAST(NULL AS VARCHAR) AS lag_kind,"
+                " CAST(NULL AS INTEGER) AS publication_lag_days) pub"
+            )
+        elif alias:
+            join = f" LEFT JOIN meta.dataset_publication pub ON pub.dataset_id = {alias}.dataset_id"
+        else:
+            join = " LEFT JOIN meta.dataset_publication pub USING (dataset_id)"
+        col = f"{alias}." if alias else ""
+        return join, f" AND {available_from_sql(f'{col}obs_date', f'{col}freq', 'pub')} <= ?", [self.as_of]
+
+
+def publication_lags(
+    con: duckdb.DuckDBPyConnection, cut: AsOfCut, dataset_ids: Iterable[str]
+) -> dict[str, tuple[int | None, str | None]]:
+    """(publication_lag_days, lag_kind) per dataset; a dataset without a row (or a snapshot without the table) is
+    (None, None): unknown."""
+    datasets = sorted(set(dataset_ids))
+    lags: dict[str, tuple[int | None, str | None]] = dict.fromkeys(datasets, (None, None))
+    if cut.publication and datasets:
+        marks = ", ".join("?" for _ in datasets)
+        for d, lag, kind in con.execute(
+            "SELECT dataset_id, publication_lag_days, lag_kind FROM meta.dataset_publication"
+            f" WHERE dataset_id IN ({marks})",
+            datasets,
+        ).fetchall():
+            lags[str(d)] = (lag, kind)
+    return lags
+
+
+def lag_known(lag: int | None, kind: str | None) -> bool:
+    """A stated or observed lag decides availability; otherwise the period end does (warehouse.asof)."""
+    return kind in KNOWN_KINDS and lag is not None
+
+
+def cut_sql(cut: AsOfCut | None, alias: str | None = None) -> tuple[str, str, list[Any]]:
+    """The cut's (join, clause, params); empty without a cut, so a read without as_of is unchanged."""
+    return ("", "", []) if cut is None else cut.sql(alias)
+
+
+def as_of_reasons(
+    con: duckdb.DuckDBPyConnection, cut: AsOfCut, dataset_ids: Iterable[str], file_ids: Iterable[str]
+) -> list[str]:
+    """Why a result at `as_of` is a retrospective reconstruction (Uzbek), per dataset and file used: availability decided
+    by the period-end fallback or a lower-bound lag (no stated release schedule), or a file received after as_of
+    (meta.source_file_receipts; a file without a receipt is unknown and not flagged)."""
+    reasons: list[str] = []
+    for d, (lag, kind) in publication_lags(con, cut, dataset_ids).items():
+        if lag_known(lag, kind):
+            continue
+        if kind == "lower_bound" and lag is not None:
+            reasons.append(f"{d}: nashr kechikishi kamida {lag} kun, davr tugashidan oldin emas")
+        else:
+            reasons.append(f"{d}: {UNKNOWN_BASIS}")
+    files = sorted(set(file_ids))
+    if files and has_table(con, "meta", "source_file_receipts"):
+        # Received after the end of the as-of day (Tashkent time): not known on that day.
+        after = datetime.combine(cut.as_of + timedelta(days=1), time(), tzinfo=TASHKENT)
+        marks = ", ".join("?" for _ in files)
+        for (file_id,) in con.execute(
+            f"SELECT file_id FROM meta.source_file_receipts WHERE file_id IN ({marks}) AND received_at >= ?"
+            " ORDER BY 1",
+            [*files, after],
+        ).fetchall():
+            reasons.append(
+                f"{file_id} fayli {cut.as_of:%d.%m.%Y} dan keyin olingan: retrospektiv qayta tiklash"
+            )
+    return reasons
 
 
 def entities(con: duckdb.DuckDBPyConnection, dataset_id: str) -> dict[str, EntityInfo]:

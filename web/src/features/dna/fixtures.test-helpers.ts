@@ -160,6 +160,9 @@ export function history(over: Partial<DecisionHistoryOut> = {}): DecisionHistory
       },
     ],
     model_version: 'market_dna/1.1.0',
+    requested_as_of: null,
+    retrospective: false,
+    retrospective_reasons_uz: [],
     limitations: ['Kuzatuvlar faqat ish kunlari.'],
     ...over,
   }
