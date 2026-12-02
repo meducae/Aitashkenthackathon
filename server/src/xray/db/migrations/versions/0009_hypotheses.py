@@ -324,7 +324,7 @@ def upgrade() -> None:
     )
     op.create_table(
         "evidence_relationships",
-        sa.Column("id", sa.UUID(), nullable=False),
+        sa.Column("id", sa.Text(), nullable=False),
         sa.Column("run_id", sa.UUID(), nullable=False),
         sa.Column("source_type", sa.Text(), nullable=False),
         sa.Column("source_id", sa.Text(), nullable=False),
@@ -352,11 +352,8 @@ def upgrade() -> None:
             name=op.f("fk_evidence_relationships_run_id_hypothesis_runs"),
             ondelete="RESTRICT",
         ),
-        sa.PrimaryKeyConstraint("id", name=op.f("pk_evidence_relationships")),
+        sa.PrimaryKeyConstraint("run_id", "id", name=op.f("pk_evidence_relationships")),
         schema="hyp",
-    )
-    op.create_index(
-        "ix_evidence_relationships_run_id", "evidence_relationships", ["run_id"], unique=False, schema="hyp"
     )
     op.create_table(
         "evidence_request_events",
@@ -431,7 +428,7 @@ def upgrade() -> None:
     )
     op.create_table(
         "hypothesis_evaluations",
-        sa.Column("id", sa.UUID(), nullable=False),
+        sa.Column("id", sa.Text(), nullable=False),
         sa.Column("run_id", sa.UUID(), nullable=False),
         sa.Column("case_id", sa.UUID(), nullable=False),
         sa.Column("event_id", sa.UUID(), nullable=False),
@@ -500,7 +497,7 @@ def upgrade() -> None:
     )
     op.create_table(
         "hypothesis_evidence",
-        sa.Column("id", sa.UUID(), nullable=False),
+        sa.Column("id", sa.Text(), nullable=False),
         sa.Column("case_id", sa.UUID(), nullable=False),
         sa.Column("run_id", sa.UUID(), nullable=False),
         sa.Column("kind", sa.Text(), nullable=False),
@@ -542,7 +539,7 @@ def upgrade() -> None:
             name=op.f("fk_hypothesis_evidence_run_id_hypothesis_runs"),
             ondelete="RESTRICT",
         ),
-        sa.PrimaryKeyConstraint("id", name=op.f("pk_hypothesis_evidence")),
+        sa.PrimaryKeyConstraint("run_id", "id", name=op.f("pk_hypothesis_evidence")),
         sa.UniqueConstraint("run_id", "shared_key", name=op.f("uq_hypothesis_evidence_run_id_shared_key")),
         schema="hyp",
     )
@@ -578,7 +575,7 @@ def upgrade() -> None:
     op.create_table(
         "counterfactual_comparisons",
         sa.Column("id", sa.UUID(), nullable=False),
-        sa.Column("evaluation_id", sa.UUID(), nullable=False),
+        sa.Column("evaluation_id", sa.Text(), nullable=False),
         sa.Column("case_id", sa.UUID(), nullable=False),
         sa.Column("spec_ids", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column("run_ids", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
@@ -606,7 +603,7 @@ def upgrade() -> None:
     op.create_table(
         "counterfactual_specs",
         sa.Column("id", sa.UUID(), nullable=False),
-        sa.Column("evaluation_id", sa.UUID(), nullable=False),
+        sa.Column("evaluation_id", sa.Text(), nullable=False),
         sa.Column("case_id", sa.UUID(), nullable=False),
         sa.Column("event_id", sa.UUID(), nullable=False),
         sa.Column("mechanism", sa.Text(), nullable=False),
@@ -638,7 +635,7 @@ def upgrade() -> None:
     op.create_table(
         "hypothesis_reviews",
         sa.Column("id", sa.UUID(), nullable=False),
-        sa.Column("evaluation_id", sa.UUID(), nullable=False),
+        sa.Column("evaluation_id", sa.Text(), nullable=False),
         sa.Column("case_id", sa.UUID(), nullable=False),
         sa.Column("kind", sa.Text(), nullable=False),
         sa.Column("note", sa.Text(), nullable=False),
