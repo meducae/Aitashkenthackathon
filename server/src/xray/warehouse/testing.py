@@ -304,20 +304,21 @@ def build_fixture_snapshot(path: Path) -> FixtureTruth:
         )
     # The registry's own (synthetic) USD/UZS rates: a smooth path with one 4 % step at week 30, so exchange-rate
     # drivers can be tested. Never mixed with real CBU rates.
-    day = START - timedelta(days=7)
+    rate_day = START - timedelta(days=7)
     rate = 12_600.0
-    while day <= START + timedelta(weeks=WEEKS):
-        weeks_in = (day - START).days // 7
-        rate = 12_600.0 * (1 + 0.0004 * max(0, (day - START).days)) * (1.04 if weeks_in >= 30 else 1.0)
+    while rate_day <= START + timedelta(weeks=WEEKS):
+        weeks_in = (rate_day - START).days // 7
+        rate = 12_600.0 * (1 + 0.0004 * max(0, (rate_day - START).days)) * (1.04 if weeks_in >= 30 else 1.0)
         con.execute(
-            "INSERT INTO norm.fx_rates VALUES (?, ?, 'USD', ?)", [DATASET, day, Decimal(str(round(rate, 2)))]
+            "INSERT INTO norm.fx_rates VALUES (?, ?, 'USD', ?)",
+            [DATASET, rate_day, Decimal(str(round(rate, 2)))],
         )
         con.execute(
-            "INSERT INTO obs.factor_observations VALUES (?, 'synthetic_evaluation', 'usd_uzs', ?, 'day', ?, "
+            "INSERT INTO obs.factor_observations VALUES (?, 'synthetic_evaluation', 'usd_uzs', ?, 'rate_day', ?, "
             "'UZS per USD', NULL, 'fixture_fx', ?)",
-            [DATASET, day, round(rate, 2), (day - START).days + 8],
+            [DATASET, rate_day, round(rate, 2), (rate_day - START).days + 8],
         )
-        day += timedelta(days=1)
+        rate_day += timedelta(days=1)
     build_aggregates(con, DATASET)
     _add_obs_layer(con)
     con.close()
