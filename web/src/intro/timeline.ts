@@ -202,11 +202,12 @@ export const FINAL_FRAME = 0
 export type RevealKey = (typeof REVEAL_ITEMS)[number]['key']
 
 /**
- * Opacity of the product layer's sample panels (the observation ledger, the synchronised-change chart and the
- * review-queue card, each tagged NAMUNA). 0: hidden, by the user's answer of 2026-12-03 ("NAMUNA ni yashir"); the
- * emblem story plays without them, as it already does on screens too short for panels. 1 shows them again; their
- * timing below is unchanged. The caption on the emblem's cluster keeps its NAMUNA label: it marks the illustrative
- * three-owner signal as a sample, not market data.
+ * Opacity of the intro's illustrative sample (NAMUNA): the product layer's panels (observation ledger,
+ * synchronised-change chart, review-queue card), the caption under the emblem's cluster and the sample sellers' names
+ * and figures on the flagged anchors. 0: hidden, by the user's answers of 2026-12-03 ("NAMUNA ni yashir", then option A:
+ * the caption and the seller figures go with the panels), so the intro shows no invented number; the emblem story plays
+ * centred, as it already does on screens too short for panels (computeLayout reads this too). 1 shows the sample again;
+ * its timing below is unchanged.
  */
 export const SAMPLE_PANELS = 0
 
@@ -273,6 +274,8 @@ export interface IntroFrame {
   chartDraw: number
   /** Review-queue card. */
   card: number
+  /** The illustrative sample's visibility (SAMPLE_PANELS): the cluster caption and the sellers' names and figures. */
+  sample: number
   stage: number
   stageTyping: number
   reveal: Record<RevealKey, number>
@@ -351,6 +354,7 @@ export function sampleTimeline(tIn: number, samplePanels: number = SAMPLE_PANELS
     chart: samplePanels * chartIn * (1 - easeInOutCubic(win(t, P.resolve - 0.15, P.resolve + 0.08))),
     chartDraw: easeInOutCubic(win(t, P.chartStart, P.chartEnd)),
     card: samplePanels * easeOutCubic(win(t, P.cardStart, P.cardStart + 0.35)) * panelsOut,
+    sample: samplePanels,
     stage,
     stageTyping,
     reveal,

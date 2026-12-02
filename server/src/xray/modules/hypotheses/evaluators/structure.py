@@ -47,6 +47,14 @@ PERMUTATIONS = 999
 LEADER_LOOKBACK_DAYS = 120
 
 
+# Code version of every method this module implements; seeding refuses a registry version whose method_version differs.
+METHODS = {
+    "ownership.within_between": "1.0.0",
+    "strategic.leader_follower": "1.0.0",
+    "screening.residual_synchronization": "1.0.0",
+}
+
+
 def _units(ctx: EvalContext, entity_ids: list[str]) -> dict[str, tuple[str, bool]]:
     return {e: ctx.competitor_unit(e) for e in entity_ids}
 

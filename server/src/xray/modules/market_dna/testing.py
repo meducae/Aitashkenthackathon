@@ -450,6 +450,11 @@ def synthetic_monitoring_rows() -> list[tuple[date, str, str, float]]:
     return rows
 
 
+def drop_evidence_table(con: duckdb.DuckDBPyConnection) -> None:
+    """A snapshot built before contract 2.4.0: without obs.observation_evidence (create_contract_tables makes it)."""
+    con.execute("DROP TABLE obs.observation_evidence")
+
+
 def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
     if path.exists():
         path.unlink()

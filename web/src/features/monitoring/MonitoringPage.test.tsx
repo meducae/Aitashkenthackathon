@@ -188,7 +188,9 @@ describe('MonitoringPage', () => {
   it('shows an empty state before any dataset is loaded and a panel error without breaking the page', async () => {
     stubApi((url) => (url.pathname.endsWith('/surveillance/datasets') ? { body: [] } : routes(url)))
     const first = renderAt('/monitoring')
-    expect(await screen.findByText('Kuzatuv maʼlumotlari hali yuklanmagan')).toBeTruthy()
+    // Says what is missing (daily exchange surveillance), not that no prices exist, and where the other prices are.
+    expect(await screen.findByText('Kunlik birja kuzatuvi hali yo‘q')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Muhim tovarlarga o‘tish/ }).getAttribute('href')).toBe('/tovarlar')
     first.unmount()
 
     stubApi((url) =>

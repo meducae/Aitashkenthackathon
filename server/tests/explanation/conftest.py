@@ -7,7 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from xray.modules.market_dna.testing import build_dna_world, build_reference_snapshot, build_twin_world
+from xray.modules.market_dna.testing import (
+    build_dna_world,
+    build_reference_snapshot,
+    build_twin_world,
+    drop_evidence_table,
+)
 from xray.warehouse.access import AnalyticsContextImpl, fixture_context
 from xray.warehouse.testing import build_fixture_snapshot
 
@@ -25,6 +30,22 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContext
     path = tmp_path_factory.mktemp("explanation_world") / "world.duckdb"
     build_dna_world(path)
     yield from _open(path, "snp_explanation_world")
+
+
+@pytest.fixture(scope="session")
+def world_two_units(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    """The DNA world with one of R1's rows labelled in another price unit."""
+    import duckdb
+
+    path = tmp_path_factory.mktemp("explanation_two_units") / "world.duckdb"
+    build_dna_world(path)
+    con = duckdb.connect(str(path))
+    con.execute(
+        "UPDATE obs.price_observations SET price_unit_label = 'so‘m/kg' WHERE observation_id = (SELECT min(observation_id)"
+        " FROM obs.price_observations WHERE entity_id = 'R1' AND price_value > 0)"
+    )
+    con.close()
+    yield from _open(path, "snp_explanation_two_units")
 
 
 @pytest.fixture(scope="session")
@@ -50,7 +71,7 @@ def reference(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsCon
 
 @pytest.fixture(scope="session")
 def reference_with_sources(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
-    """The reference snapshot with the per-row source columns of contract 2.4.0 filled for Yashnobod, Chilonzor's middle
+    """The reference snapshot with obs.observation_evidence (contract 2.4.0) rows for Yashnobod only, Chilonzor's middle
     week removed (a gap), and Yashnobod stored as narx.stat.uz stores it: published in so‘m/kg (the last sugar week
     as the source's text 12916.666666666666), normalized to so‘m/t in the snapshot."""
     import duckdb
@@ -58,11 +79,11 @@ def reference_with_sources(tmp_path_factory: pytest.TempPathFactory) -> Iterator
     path = tmp_path_factory.mktemp("explanation_sources") / "reference_sources.duckdb"
     build_reference_snapshot(path, REFERENCE_DIR)
     con = duckdb.connect(str(path))
-    for name in ("source_column", "source_sheet", "source_url", "soato"):
-        con.execute(f"ALTER TABLE obs.price_observations ADD COLUMN {name} VARCHAR")
+    # rows for Yashnobod only: the other districts state no evidence
     con.execute(
-        "UPDATE obs.price_observations SET source_column = 'Шакар', source_sheet = 'Toshkent',"
-        " source_url = 'https://example.invalid/' || CAST(obs_date AS VARCHAR), soato = '1726277'"
+        "INSERT INTO obs.observation_evidence (dataset_id, observation_id, source_column, source_sheet, source_url,"
+        " soato) SELECT dataset_id, observation_id, 'Шакар', 'Toshkent',"
+        " 'https://example.invalid/' || CAST(obs_date AS VARCHAR), '1726277' FROM obs.price_observations"
         " WHERE dataset_id = 'ref_narxtahlil' AND district = 'Yashnobod'"
     )
     yashnobod = "dataset_id = 'ref_narxtahlil' AND district = 'Yashnobod'"
@@ -82,6 +103,42 @@ def reference_with_sources(tmp_path_factory: pytest.TempPathFactory) -> Iterator
     )
     con.close()
     yield from _open(path, "snp_explanation_sources")
+
+
+@pytest.fixture(scope="session")
+def narxstat_shaped(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    """The reference snapshot shaped like narxstat_weekly: beside the district rows (district_average), region rows
+    of the same product as average_market with no district (the dataset's primary type is the region level)."""
+    import duckdb
+
+    path = tmp_path_factory.mktemp("explanation_narxstat") / "narxstat_shaped.duckdb"
+    build_reference_snapshot(path, REFERENCE_DIR)
+    con = duckdb.connect(str(path))
+    con.execute(
+        "INSERT INTO obs.entities SELECT * REPLACE ('narx-toshkent' AS entity_id, 'Toshkent shahri (o‘rtacha)'"
+        " AS display_label, 'region_aggregate' AS entity_type, NULL AS district) FROM obs.entities"
+        " WHERE dataset_id = 'ref_narxtahlil' AND entity_id = 'narx-yashnobod'"
+    )
+    con.execute(
+        "INSERT INTO obs.price_observations SELECT * REPLACE (observation_id || ':viloyat' AS observation_id,"
+        " 'narx-toshkent' AS entity_id, NULL AS district, 'average_market' AS price_type)"
+        " FROM obs.price_observations WHERE dataset_id = 'ref_narxtahlil' AND district = 'Yashnobod'"
+    )
+    con.close()
+    yield from _open(path, "snp_explanation_narxstat")
+
+
+@pytest.fixture(scope="session")
+def reference_before_evidence(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    """The reference snapshot as built before contract 2.4.0: no obs.observation_evidence table."""
+    import duckdb
+
+    path = tmp_path_factory.mktemp("explanation_pre240") / "reference_pre240.duckdb"
+    build_reference_snapshot(path, REFERENCE_DIR)
+    con = duckdb.connect(str(path))
+    drop_evidence_table(con)
+    con.close()
+    yield from _open(path, "snp_explanation_pre240")
 
 
 @pytest.fixture(scope="session")

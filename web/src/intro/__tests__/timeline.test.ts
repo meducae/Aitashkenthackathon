@@ -95,12 +95,13 @@ describe('timeline', () => {
     expect(shown(PHASE.travelStart).chart).toBe(0)
   })
 
-  it('hides the NAMUNA sample panels by default and changes nothing else in the frame', () => {
+  it('hides the NAMUNA sample by default (panels, caption, seller figures) and changes nothing else in the frame', () => {
     expect(SAMPLE_PANELS).toBe(0)
     for (const f of samples) {
-      expect([f.ledger, f.chart, f.card]).toEqual([0, 0, 0])
+      expect([f.ledger, f.chart, f.card, f.sample]).toEqual([0, 0, 0, 0])
       const shown = sampleTimeline(f.t, 1)
-      expect({ ...f, ledger: shown.ledger, chart: shown.chart, card: shown.card }).toEqual(shown)
+      expect(shown.sample).toBe(1)
+      expect({ ...f, ledger: shown.ledger, chart: shown.chart, card: shown.card, sample: 1 }).toEqual(shown)
     }
   })
 

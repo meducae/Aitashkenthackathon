@@ -33,6 +33,14 @@ from xray.modules.hypotheses.evaluators.base import (
 EARTH_KM = 6371.0088
 
 
+# Code version of every method this module implements; seeding refuses a registry version whose method_version differs.
+METHODS = {
+    "promotion.regular_price_return": "1.0.0",
+    "geography.distance_competitors": "1.0.0",
+    "enterprise.documented_cost": "1.0.0",
+}
+
+
 def _record_draft(ctx: EvalContext, record: RecordIn, rows: list[Any], title: str) -> Draft:
     values: dict[str, float | int | str | bool | None] = {"rows": len(rows), "verified": record.verified}
     return Draft(

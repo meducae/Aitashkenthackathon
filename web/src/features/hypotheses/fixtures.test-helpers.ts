@@ -215,7 +215,7 @@ export const EVALUATION: HypothesisEvaluation = {
   required_data: [],
   available_data: [],
   missing_data: [],
-  supporting_evidence: [{ evidence_id: 'evd-1', relationship: 'SUPPORTS', shared_with: ['H02'], independent: false }],
+  supporting_evidence: [{ evidence_id: 'evd-1', relationship: 'SUPPORTS', shared_with: ['H02'], dependent_via: ['evd-1'], independent: false }],
   contradicting_evidence: [],
   consistent_evidence: [],
   unresolved_evidence: [],

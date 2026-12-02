@@ -54,6 +54,11 @@ STATE = {
 }
 MIN_DAY_COVERAGE = 0.5
 METHOD_VERSION = "1.0.0"
+# Code version of every method this module implements; seeding refuses a registry version whose method_version differs.
+METHODS = {
+    f"explanation.{name}": METHOD_VERSION
+    for name in ("wholesale_pass_through", "exchange_rate_pass_through", "inflation", "seasonal_profile")
+}
 
 
 def _cpi_available(ctx: EvalContext) -> bool:
