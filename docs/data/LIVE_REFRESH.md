@@ -27,7 +27,54 @@ off; 422 `not_refreshable` for the sources below that have no fetcher.
 
 Not refreshable: `narxtahlil_districts` (robots.txt disallows `/api/`), `uzex_registry_sample` (read in place),
 `price_observation_csv` (uploads only), `cbu_base_rate` (refreshed with the regulatory documents,
-`POST /api/v1/regulatory/documents/{slug}/refresh`).
+`POST /api/v1/regulatory/documents/{slug}/refresh`), `soliq_fiscal` (no authorised access to Soliq / FAIR PRICE data,
+so there is no fetcher; see "Fiscal receipts" below). A test keeps every catalog source in exactly one of the two lists.
+
+## Configured coverage (2026-12-02)
+
+What the catalog configures today, and what the screens show without network access. "Stored" is the committed
+reference file (`data/reference/`); a live refresh adds to it only for the configured scope.
+
+| Source | Configured scope | Stored without network |
+|---|---|---|
+| `cbu_rates` | USD/UZS, every day from `backfill_from` 2024-01-01, at most 400 days per run | 3 days, 08.07–10.07.2024 (`usd-iyul-2024.csv`) |
+| `uzex_monitoring` | `contract_ids` 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags, from `window_start` 2024-01-01. No other id is configured. Ids are never taken from the contract listing or invented; a non-numeric id is skipped | 17065: prices on 161 days, 18.03–26.12.2024; 2374: prices on 93 days, 18.03–02.08.2024 (`uzex-shakar-2024.csv`, 508 rows) |
+| `uzex_contracts` | active-contract listing, 1,000 rows per page, at most 30 pages per run (the listing had about 10 pages on 2026-12-02). Used for units, not to choose monitoring ids | nothing: the source shows "Ma’lumot yo‘q" until refreshed |
+| `uzex_weekly_quotes` | the import periods the page offers (only the last 4 weeks are public), at most 8 per run, 100 rows per page (the largest length the page offers) | nothing: history starts from the first refresh |
+| `siat_3780` | the dataset CSV at `csv_url`; unit from the dataset page ("1 kg so‘mda") | 41 product rows, monthly, 01.2013–10.2026 (`siat-3780-2026-11-16.csv`) |
+
+Live checks on 2026-12-02: CBU 2026-11-27 returned 12002.10 UZS per USD; contract 17065 for 25–29.11.2024 matched the
+stored file (one day with prices, 26.11) and has no monitoring rows for November 2026, which is consistent with sugar
+having moved to the spot system. Contract 2374 was not checked live.
+
+Config keys an analyst set on `src.sources.config` survive a re-seed. Two catalog keys that no fetcher read were
+removed: `from_listing` (monitoring) and `page_length` (weekly quotes). A database seeded earlier may still carry them;
+they are ignored.
+
+## spot.uzex.uz (not covered)
+
+Fuels, oils, polymers, cotton products and sugar trade on `spot.uzex.uz`, so the observed seller-level series above
+stop where those goods moved. There is no adapter and no configured id for it. Its robots.txt answered
+`502 Bad Gateway` on all three checks on 2026-12-02 (the home page too on the first two; the last check, at 15:33
+Tashkent time, used the project client with its generic User-Agent and one retry and stopped at robots.txt). No catalog
+source claims spot coverage.
+
+Before an adapter is written, once the site answers:
+
+1. Read robots.txt and the site's terms of data use; keep the attribution rule (link the source on every surface).
+2. Find the public price pages and record whether a figure is a deal price, an offer bound or a quote, and its unit.
+   A figure whose meaning or unit the page does not state is stored as such, never assumed.
+3. Never request offered-lot pages (the equivalent of `/Trade/Offer*`), whatever robots.txt allows.
+4. Take contract or product ids only from a public listing or from analysts, as for `uzex_monitoring`.
+5. Record the findings in `SOURCES_STAGE_A.md` with saved page copies, then add the source to the catalog and to the
+   table above.
+
+## Fiscal receipts
+
+`soliq_fiscal` is listed with state `awaiting_authorization`: there is no authorised Soliq / FAIR PRICE data, so it has
+no fetcher, no files and no observations, and `/manbalar` shows the missing prerequisite (GAPS 01.F7, 01.D6). A refresh
+request answers 422 `not_refreshable`. Authorised exports, once they exist, come in through the fiscal import contract
+(`server/src/xray/contracts/fiscal.py`), not through this fetcher.
 
 ## Guarantees
 

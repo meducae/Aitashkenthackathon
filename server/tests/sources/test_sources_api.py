@@ -5,7 +5,9 @@ from __future__ import annotations
 import io
 import zipfile
 from collections.abc import Iterator
+from decimal import Decimal
 from typing import Any
+from uuid import UUID
 
 import pytest
 from sqlalchemy import select, update
@@ -16,7 +18,9 @@ from xray.modules.ops.jobs import claim, run_one
 from xray.modules.regulatory import service as regulatory
 from xray.modules.regulatory.cli import reference_dir
 from xray.modules.regulatory.reference import read_reference
-from xray.modules.sources import ingest
+from xray.modules.sources import ingest, verify
+from xray.modules.sources import service as sources_service
+from xray.modules.sources.adapters.common import parse_decimal
 from xray.settings import get_settings
 from xray.warehouse.access import invalidate_cache, open_snapshot
 
@@ -247,6 +251,139 @@ def test_snapshot_build_promote_and_reads(client: Any, users: Any, engine: Any, 
 
     promoted = client.post(f"{BASE}/snapshots/{current['id']}/promote")
     assert promoted.status_code == 200 and promoted.json()["is_current"]
+
+
+def _current(engine: Any) -> tuple[str, str]:
+    """The snapshot test_snapshot_build_promote_and_reads promoted (current until the module's teardown)."""
+    with engine.connect() as conn:
+        row = conn.execute(
+            select(ana.snapshots.c.id, ana.snapshots.c.path).where(ana.snapshots.c.is_current)
+        ).one()
+    return str(row[0]), str(row[1])
+
+
+def _cell_values(raw: dict[str, str]) -> set[Decimal]:
+    values = set()
+    for cell in raw.values():
+        try:
+            values.add(parse_decimal(cell).quantize(Decimal("0.0001")))
+        except ValueError:
+            continue
+    return values
+
+
+def test_every_csv_observation_points_at_the_row_that_holds_its_value(engine: Any, seeded: None) -> None:
+    """Lineage of each public CSV observation returns its own raw row: uzex rows by contract, date, bound and value;
+    SIAT rows by category code and month; uploaded rows by value."""
+    snapshot_id, path = _current(engine)
+    con = open_snapshot(snapshot_id, path)
+    rows = con.execute(
+        """SELECT o.dataset_id, o.observation_id, o.obs_date, o.price, o.price_type, o._line
+           FROM obs.price_observations o JOIN meta.source_files f ON f.file_id = o._file_id
+           WHERE f.name LIKE '%.csv' AND o.data_class IN ('observed_public', 'aggregated_observations')
+           ORDER BY 1, 2"""
+    ).fetchall()
+    assert {r[0] for r in rows} >= {"uzex_monitoring", "siat_3780"}
+    assert {r[4] for r in rows if r[0] == "uzex_monitoring"} == {"range_min", "range_max"}
+    bound = {"range_min": "Minimum", "range_max": "Maksimum"}
+    wrong = []
+    lines: dict[str, tuple[int, dict[str, str] | None]] = {}
+    with engine.connect() as conn:
+        for dataset_id, observation_id, obs_date, price, price_type, line in rows:
+            out = sources_service.lineage(conn, con, snapshot_id, dataset_id, observation_id)
+            lines[observation_id] = (out.line, out.raw)
+            raw = out.raw
+            if out.line != line or raw is None:
+                ok = False
+            elif dataset_id == "uzex_monitoring":
+                ok = (
+                    raw["sana"] == obs_date.isoformat()
+                    and raw["narx_turi"] == bound[price_type]
+                    and parse_decimal(raw["narx"]).quantize(Decimal("0.0001")) == Decimal(price)
+                    and f"contractid={observation_id.split(':')[0]}&" in raw["manba"]
+                )
+            elif dataset_id == "siat_3780":  # a row per category, a column per month; prices are per kg there
+                code, period = observation_id.split(":")[:2]
+                cell = raw.get(f"{period[:4]}-M{period[5:7]}", "")
+                ok = raw["Code"] == code and bool(cell) and parse_decimal(cell) > 0
+            else:
+                ok = Decimal(price) in _cell_values(raw)
+            if not ok:
+                wrong.append((dataset_id, observation_id, line, raw))
+    con.close()
+    assert not wrong, wrong[:3]
+
+    # The four rows xray-web found pointing at other dates (Angren Shakar, contract 17065, July 2024): each minimum
+    # now resolves to its own line of data/reference/uzex-shakar-2024.csv.
+    for day, line, value in (
+        ("2024-07-05", 178, "12860000.00"),
+        ("2024-07-08", 176, "12861999.00"),
+        ("2024-07-09", 174, "12876100.00"),
+        ("2024-07-10", 172, "13260000.00"),
+    ):
+        got_line, raw = lines[f"17065:{day}:range_min:range_min"]
+        assert got_line == line and raw is not None
+        assert (raw["sana"], raw["narx_turi"], raw["sotuvchi"], raw["narx"]) == (
+            day,
+            "Minimum",
+            "Angren Shakar",
+            value,
+        )
+
+
+def test_reparse_proves_snapshot_rows_from_the_stored_raw_files(
+    engine: Any, seeded: None, tmp_path: Any
+) -> None:
+    snapshot_id, path = _current(engine)
+    con = open_snapshot(snapshot_id, path)
+    refs = con.execute(
+        "SELECT dataset_id, observation_id FROM obs.price_observations WHERE data_class <> 'synthetic_evaluation'"
+        " ORDER BY 1, 2"
+    ).fetchall()
+    factors = con.execute(
+        "SELECT dataset_id, factor_id, obs_date FROM obs.factor_observations WHERE factor_id = 'usd_uzs' ORDER BY 3"
+    ).fetchall()
+    assert refs and factors
+    with engine.connect() as conn:
+        out = verify.reparse_observations(conn, con, refs)
+        rates = verify.reparse_factors(conn, con, factors)
+        assert len(out) == len(refs) and all(r.matches and r.error is None for r in out), [
+            r for r in out if not r.matches
+        ][:2]
+        assert all(r.matches for r in rates), [r for r in rates if not r.matches][:2]
+        maximum = next(
+            r for r in out if r.dataset_id == "uzex_monitoring" and r.observation_id.endswith(":range_max")
+        )
+        assert maximum.parsed is not None and maximum.document is not None
+        assert maximum.parsed["price"] == maximum.snapshot["price"] and maximum.parsed["raw_value"]
+        assert (
+            maximum.document.sha256
+            == con.execute(
+                "SELECT sha256 FROM meta.source_files WHERE file_id = ?", [maximum.document.file_id]
+            ).fetchone()[0]
+        )
+
+        missing = verify.reparse_observations(conn, con, [("uzex_monitoring", "nope")])
+        assert missing[0].error == "not_in_snapshot" and not missing[0].matches
+
+        # Bytes that no longer match the recorded sha256 prove nothing: the record is not parsed.
+        row = ingest.get_file(conn, UUID(maximum.document.file_id))
+        assert row.origin_ref and row.origin_ref.startswith(ingest.REFERENCE_PREFIX)
+        tampered = tmp_path / row.origin_ref.removeprefix(ingest.REFERENCE_PREFIX)
+        tampered.parent.mkdir(parents=True, exist_ok=True)
+        original = (
+            get_settings().reference_dir / row.origin_ref.removeprefix(ingest.REFERENCE_PREFIX)
+        ).read_bytes()
+        tampered.write_bytes(original + b"\n")
+        changed = verify.reparse_observations(
+            conn,
+            con,
+            [("uzex_monitoring", maximum.observation_id)],
+            store=LocalObjectStore(tmp_path / "empty-store"),
+            settings=get_settings().model_copy(update={"reference_dir": tmp_path}),
+        )
+        assert changed[0].error == "sha256_mismatch" and changed[0].parsed is None
+    con.close()
 
 
 def _snapshot_path(engine: Any, snapshot_id: str) -> str:
