@@ -1503,6 +1503,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/simulation/runs/{run_id}/paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Paths
+         * @description A finished run's price paths as a typed payload (simulation_output): the stored spec and its sha256, the
+         *     paired run, the replicate interval, the agents' 10-90th percentile dispersion and the per-replicate change band
+         *     from the base period. Read from the stored artefact only.
+         */
+        get: operations["get_paths_api_v1_simulation_runs__run_id__paths_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/simulation/runs/{run_id}/observations": {
         parameters: {
             query?: never;
@@ -2865,8 +2887,11 @@ export interface components {
             results: {
                 [key: string]: unknown;
             };
-            /** Created At */
-            created_at: unknown;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /**
              * Data Class
              * @default estimated_parameters
@@ -5637,6 +5662,36 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** PathPoint */
+        PathPoint: {
+            /** Product Key */
+            product_key: string;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Price Wavg */
+            price_wavg: number | null;
+            /** Price Wavg Lo */
+            price_wavg_lo: number | null;
+            /** Price Wavg Hi */
+            price_wavg_hi: number | null;
+            /** Price P10 */
+            price_p10: number | null;
+            /** Price P90 */
+            price_p90: number | null;
+            /** Replicates */
+            replicates: number;
+            /** Change Pct */
+            change_pct: number | null;
+            /** Change Pct Lo */
+            change_pct_lo: number | null;
+            /** Change Pct Hi */
+            change_pct_hi: number | null;
+            /** Change Replicates */
+            change_replicates: number;
+        };
         /** PermissionOut */
         PermissionOut: {
             /** Code */
@@ -6720,6 +6775,60 @@ export interface components {
             stages?: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * RunPaths
+         * @description A finished run's simulated price paths with what identifies the run, for a counterfactual comparison
+         *     (directive 07): the stored spec and its sha256 let a caller check that the run belongs to the spec it issued.
+         */
+        RunPaths: {
+            /** Run Id */
+            run_id: string;
+            /** Role */
+            role: string;
+            /** Status */
+            status: string;
+            /** Paired Run Id */
+            paired_run_id: string | null;
+            /** Scenario Id */
+            scenario_id: string;
+            spec: components["schemas"]["ScenarioSpecV1"];
+            /** Spec Sha256 */
+            spec_sha256: string;
+            /** Engine Version */
+            engine_version: string;
+            /** Parameter Set Id */
+            parameter_set_id: string | null;
+            /** Seed */
+            seed: string;
+            /** Replicates */
+            replicates: number;
+            /** Artifact Sha256 */
+            artifact_sha256: string | null;
+            /**
+             * Freq
+             * @enum {string}
+             */
+            freq: "day" | "week";
+            /**
+             * Base Period
+             * Format: date
+             */
+            base_period: string;
+            /** Unit */
+            unit: string;
+            /** Interval Label */
+            interval_label: string;
+            /**
+             * Data Class
+             * @default simulation_output
+             * @constant
+             */
+            data_class: "simulation_output";
+            /** Notes */
+            notes: string[];
+            /** Paths */
+            paths: components["schemas"]["PathPoint"][];
         };
         /** RunRequest */
         RunRequest: {
@@ -8015,6 +8124,7 @@ export type ParallelMove = components['schemas']['ParallelMove'];
 export type ParallelPeer = components['schemas']['ParallelPeer'];
 export type ParameterSetOut = components['schemas']['ParameterSetOut'];
 export type PasswordChangeIn = components['schemas']['PasswordChangeIn'];
+export type PathPoint = components['schemas']['PathPoint'];
 export type PermissionOut = components['schemas']['PermissionOut'];
 export type PopulationSpec = components['schemas']['PopulationSpec'];
 export type PriceDecision = components['schemas']['PriceDecision'];
@@ -8064,6 +8174,7 @@ export type RolesMatrix = components['schemas']['RolesMatrix'];
 export type RunBrief = components['schemas']['RunBrief'];
 export type RunList = components['schemas']['RunList'];
 export type RunOut = components['schemas']['RunOut'];
+export type RunPaths = components['schemas']['RunPaths'];
 export type RunRequest = components['schemas']['RunRequest'];
 export type ScenarioSpecIn = components['schemas']['ScenarioSpecIn'];
 export type ScenarioSpecV1 = components['schemas']['ScenarioSpecV1'];
@@ -11169,6 +11280,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_paths_api_v1_simulation_runs__run_id__paths_get: {
+        parameters: {
+            query?: {
+                product_key?: string[];
+                freq?: "day" | "week";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPaths"];
                 };
             };
             /** @description Validation Error */

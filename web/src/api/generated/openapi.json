@@ -7068,6 +7068,77 @@
     }
    }
   },
+  "/api/v1/simulation/runs/{run_id}/paths": {
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Get Paths",
+    "description": "A finished run's price paths as a typed payload (simulation_output): the stored spec and its sha256, the\npaired run, the replicate interval, the agents' 10-90th percentile dispersion and the per-replicate change band\nfrom the base period. Read from the stored artefact only.",
+    "operationId": "get_paths_api_v1_simulation_runs__run_id__paths_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 30,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "freq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "day",
+        "week"
+       ],
+       "type": "string",
+       "default": "day",
+       "title": "Freq"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunPaths"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/simulation/runs/{run_id}/observations": {
    "get": {
     "tags": [
@@ -11483,6 +11554,8 @@
       "title": "Results"
      },
      "created_at": {
+      "type": "string",
+      "format": "date-time",
       "title": "Created At"
      },
      "data_class": {
@@ -20056,6 +20129,131 @@
     ],
     "title": "PasswordChangeIn"
    },
+   "PathPoint": {
+    "properties": {
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "price_wavg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Wavg"
+     },
+     "price_wavg_lo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Wavg Lo"
+     },
+     "price_wavg_hi": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Wavg Hi"
+     },
+     "price_p10": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price P10"
+     },
+     "price_p90": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price P90"
+     },
+     "replicates": {
+      "type": "integer",
+      "title": "Replicates"
+     },
+     "change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct"
+     },
+     "change_pct_lo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct Lo"
+     },
+     "change_pct_hi": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct Hi"
+     },
+     "change_replicates": {
+      "type": "integer",
+      "title": "Change Replicates"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_key",
+     "period",
+     "price_wavg",
+     "price_wavg_lo",
+     "price_wavg_hi",
+     "price_p10",
+     "price_p90",
+     "replicates",
+     "change_pct",
+     "change_pct_lo",
+     "change_pct_hi",
+     "change_replicates"
+    ],
+    "title": "PathPoint"
+   },
    "PermissionOut": {
     "properties": {
      "code": {
@@ -23073,6 +23271,142 @@
      "usage"
     ],
     "title": "RunOut"
+   },
+   "RunPaths": {
+    "properties": {
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "paired_run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paired Run Id"
+     },
+     "scenario_id": {
+      "type": "string",
+      "title": "Scenario Id"
+     },
+     "spec": {
+      "$ref": "#/components/schemas/ScenarioSpecV1"
+     },
+     "spec_sha256": {
+      "type": "string",
+      "title": "Spec Sha256"
+     },
+     "engine_version": {
+      "type": "string",
+      "title": "Engine Version"
+     },
+     "parameter_set_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parameter Set Id"
+     },
+     "seed": {
+      "type": "string",
+      "title": "Seed"
+     },
+     "replicates": {
+      "type": "integer",
+      "title": "Replicates"
+     },
+     "artifact_sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Artifact Sha256"
+     },
+     "freq": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week"
+      ],
+      "title": "Freq"
+     },
+     "base_period": {
+      "type": "string",
+      "format": "date",
+      "title": "Base Period"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "interval_label": {
+      "type": "string",
+      "title": "Interval Label"
+     },
+     "data_class": {
+      "type": "string",
+      "const": "simulation_output",
+      "title": "Data Class",
+      "default": "simulation_output"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Notes"
+     },
+     "paths": {
+      "items": {
+       "$ref": "#/components/schemas/PathPoint"
+      },
+      "type": "array",
+      "title": "Paths"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "role",
+     "status",
+     "paired_run_id",
+     "scenario_id",
+     "spec",
+     "spec_sha256",
+     "engine_version",
+     "parameter_set_id",
+     "seed",
+     "replicates",
+     "artifact_sha256",
+     "freq",
+     "base_period",
+     "unit",
+     "interval_label",
+     "notes",
+     "paths"
+    ],
+    "title": "RunPaths",
+    "description": "A finished run's simulated price paths with what identifies the run, for a counterfactual comparison\n(directive 07): the stored spec and its sha256 let a caller check that the run belongs to the spec it issued."
    },
    "RunRequest": {
     "properties": {
