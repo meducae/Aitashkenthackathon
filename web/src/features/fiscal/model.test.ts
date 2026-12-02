@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import type { ReceiptLinkOut } from './api'
+import type { AnalyticResult, ReceiptLinkOut } from './api'
 import {
+  cell,
   checkDraft,
   emptyDraft,
   emptyLine,
   linesTotal,
+  money,
   normalizeAmount,
   normalizeQuantity,
   officialReceiptUrl,
+  STATE_ORDER,
+  stateRole,
+  tableOf,
   tashkentTime,
   toRequest,
   type Draft,
@@ -127,5 +132,53 @@ describe('toRequest', () => {
       { line_no: 1, product_name: 'TEST shakar', mxik_code: '10000000000000009', quantity: '1.000', unit: 'kg', line_amount: '14500.00', line_discount: '0.00', product_id: 'sugar', confirmed: true },
       { line_no: 2, product_name: 'TEST non', mxik_code: null, quantity: '1.000', unit: 'dona', line_amount: '14500.00', line_discount: '0.00', product_id: null, confirmed: true },
     ])
+  })
+})
+
+describe('result helpers', () => {
+  const result = {
+    tables: [
+      {
+        name: 'by_state',
+        title_uz: 'Holatlar',
+        columns: [
+          { name: 'state', type: 'string', role: 'dimension', label_uz: 'Holat' },
+          { name: 'receipts', type: 'integer', role: 'measure', label_uz: 'Cheklar' },
+        ],
+        rows: [['quarantined', 1]],
+        row_count: 1,
+      },
+    ],
+  } as unknown as AnalyticResult
+
+  it('finds a table by name and a value by column name, and nothing for absent ones', () => {
+    const table = tableOf(result, 'by_state')
+    expect(table?.title_uz).toBe('Holatlar')
+    expect(tableOf(result, 'by_rule')).toBeNull()
+    expect(tableOf(undefined, 'by_state')).toBeNull()
+    const row = table!.rows[0] as unknown[]
+    expect(cell(table!, row, 'receipts')).toBe(1)
+    expect(cell(table!, row, 'lines')).toBeUndefined()
+  })
+
+  it('formats so‘m amounts from decimal strings and shows a dash for a missing one', () => {
+    expect(money(null)).toBe('—')
+    expect(money(undefined)).toBe('—')
+    expect(money('14500.00')).toMatch(/^14\D?500,00 so‘m$/)
+  })
+})
+
+describe('stateRole', () => {
+  it('takes eligibility from the server and marks only quarantine and rejection', () => {
+    expect(stateRole('rejected', false)).toBe('critical')
+    expect(stateRole('quarantined', false)).toBe('caution')
+    expect(stateRole('accepted_with_limitations', true)).toBe('eligible')
+    expect(stateRole('pending_verification', false)).toBe('muted')
+    expect(stateRole('unknown_future_state', true)).toBe('eligible')
+  })
+
+  it('orders states with the eligible ones first', () => {
+    expect(STATE_ORDER.slice(0, 3)).toEqual(['verified', 'accepted', 'accepted_with_limitations'])
+    expect(STATE_ORDER.at(-1)).toBe('rejected')
   })
 })

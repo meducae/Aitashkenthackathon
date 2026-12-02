@@ -49,6 +49,7 @@ export const fiscalKeys = {
   receipt: (id: string) => ['fiscal', 'receipt', id] as const,
   integrity: (source: SourceId) => ['fiscal', 'integrity', source] as const,
   mxik: ['fiscal', 'mxik'] as const,
+  result: (kind: FiscalResultKind, datasetId: string) => ['fiscal', 'result', kind, datasetId] as const,
 }
 
 export function useFiscalSources() {
@@ -100,6 +101,19 @@ export function useMxik() {
   return useQuery({
     queryKey: fiscalKeys.mxik,
     queryFn: () => getJson<MxikOut>(`${BASE}/mxik`),
+    staleTime: 60_000,
+    retry,
+  })
+}
+
+/** Snapshot analytics over one receipt dataset (modules/fiscal/analytics): daily series, sampling coverage, exclusion impact. */
+export type FiscalResultKind = 'series' | 'sampling' | 'impact'
+
+export function useFiscalResult(kind: FiscalResultKind, datasetId: string, enabled = true) {
+  return useQuery({
+    queryKey: fiscalKeys.result(kind, datasetId),
+    queryFn: () => getJson<AnalyticResult>(`${BASE}/${kind}`, { dataset_id: datasetId }),
+    enabled,
     staleTime: 60_000,
     retry,
   })

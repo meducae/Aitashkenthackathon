@@ -88,8 +88,8 @@ def _missing(
         eligibility=Eligibility(
             eligible=False,
             reasons=[
-                "Joriy snapshotda bu to‘plam yo‘q: cheklar snapshot qurilgandan keyin yuborilgan yoki hali "
-                "chek yo‘q. Snapshotni qayta qurish kerak."
+                "Joriy snapshotda bu chek to‘plami yo‘q. Chek satrlari narx qatoriga faqat fiskal to‘plam bilan "
+                "qurilgan snapshot orqali kiradi."
             ],  # fmt: skip
             requirements={"snapshot": "fiskal to‘plam bilan qurilgan snapshot"},
         ),
