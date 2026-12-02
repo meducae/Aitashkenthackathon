@@ -30,7 +30,7 @@ import { EventSummary } from './EventSummary'
 import { EvidenceInspector } from './EvidenceInspector'
 import { FactorRegion } from './FactorRegion'
 import { HypothesisMatrixRegion } from './HypothesisMatrixRegion'
-import { CASE_STATUS_UZ, CLOSED_STATUSES, EVENT_TYPE_UZ, eventSourceOf } from './model'
+import { CASE_STATUS_UZ, CLOSED_STATUSES, EVENT_TYPE_UZ, eventSourceOf, scopeEventOf } from './model'
 import { ObservedExpectedRegion } from './ObservedExpectedRegion'
 import { QueryBlock, Region } from './parts'
 import styles from './HypothesesPage.module.css'
@@ -142,14 +142,42 @@ function CaseWorkspace({ caseRef }: { caseRef: CaseRef }) {
   )
 }
 
-/** A case without a market event: one real action, normalizing one of the case's signals into an event. */
+/**
+ * A case without a market event: the real ways to make one, by normalizing one of the case's signals or the case's
+ * own scope (dataset, product, period and its sellers or district, else the market median series) into an event.
+ */
 function NoEvent({ caseRef, canWrite }: { caseRef: CaseRef; canWrite: boolean }) {
   const create = useCreateEvent(caseRef.id)
+  const scope = scopeEventOf(caseRef)
   return (
     <Region id="hodisa" no={1} title="Hodisa">
       <p className={styles.text}>Bu tekshiruvda hali bozor hodisasi yo‘q. Gipotezalar hodisaga nisbatan baholanadi.</p>
+      {scope && (
+        <div className={styles.inline}>
+          <span className={styles.text}>
+            Tekshiruv doirasi: {scope.product_key} · {formatDate(scope.observation_start)} – {formatDate(scope.observation_end)} ·{' '}
+            {(scope.entity_ids ?? []).length > 0 ? `${(scope.entity_ids ?? []).join(', ')} qatori` : 'bozor median qatori'}
+          </span>
+          {caseRef.data_classes.map((c) => (
+            <DataClassBadge key={c} value={c} size="sm" />
+          ))}
+          {canWrite && (
+            <Button size="sm" variant="secondary" isLoading={create.isPending && create.variables?.origin === 'analyst_interval'} onPress={() => create.mutate(scope)}>
+              Oraliqni hodisa sifatida olish
+            </Button>
+          )}
+        </div>
+      )}
+      {scope && (scope.entity_ids ?? []).length === 0 && (
+        <p className={styles.muted}>Doirada sotuvchi yoki tuman ko‘rsatilmagan: hodisa bozorning median narx qatori bo‘yicha tuziladi.</p>
+      )}
       {caseRef.signals.length === 0 ? (
-        <p className={styles.muted}>Tekshiruvga signal bog‘lanmagan. Hodisa signal, epizod yoki tahlilchi tanlagan oraliqdan tuziladi.</p>
+        !scope && (
+          <p className={styles.muted}>
+            Tekshiruvga signal bog‘lanmagan va uning doirasida mahsulot yoki davr yo‘q. Hodisa signal, epizod yoki tahlilchi tanlagan oraliqdan
+            tuziladi.
+          </p>
+        )
       ) : (
         <ul className={styles.plain}>
           {caseRef.signals.map((s) => (
@@ -159,7 +187,12 @@ function NoEvent({ caseRef, canWrite }: { caseRef: CaseRef; canWrite: boolean })
               </span>
               <DataClassBadge value={s.data_class} size="sm" />
               {canWrite && (
-                <Button size="sm" variant="secondary" isLoading={create.isPending && create.variables?.signal_id === s.signal_id} onPress={() => create.mutate(eventSourceOf(s))}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  isLoading={create.isPending && create.variables?.signal_id === s.signal_id}
+                  onPress={() => create.mutate(eventSourceOf(s))}
+                >
                   Hodisa sifatida olish
                 </Button>
               )}

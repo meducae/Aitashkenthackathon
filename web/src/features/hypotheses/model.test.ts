@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { explanation, MATRIX, oe, ROWS, row } from './fixtures.test-helpers'
-import { assessmentCounts, decompositionOf, eventMarkers, eventSourceOf, filterRows, movementOf, supportedTogether } from './model'
+import { CASE, explanation, MATRIX, oe, ROWS, row } from './fixtures.test-helpers'
+import { isMarketId } from './marketId'
+import { assessmentCounts, decompositionOf, eventMarkers, eventSourceOf, filterRows, movementOf, scopeEventOf, supportedTogether } from './model'
 
 describe('observed against expected', () => {
   it('compares the explanation’s observed change with its expected interval over the same window', () => {
@@ -54,6 +55,34 @@ describe('matrix filters', () => {
   it('names every supported hypothesis instead of picking one', () => {
     expect(supportedTogether(MATRIX)).toEqual(['H01', 'H02'])
     expect(supportedTogether({ ...MATRIX, rows: [row({ evidence_assessment: 'MIXED_EVIDENCE' })] })).toEqual([])
+  })
+})
+
+describe('case scope as an event', () => {
+  const scoped = { ...CASE, signals: [], dataset_id: 'narxstat_weekly', product_key: 'shakar', period_start: '2026-11-16', period_end: '2026-11-23' }
+
+  it('turns a district scope into an analyst interval on the district series', () => {
+    expect(scopeEventOf({ ...scoped, data_classes: ['aggregated_observations'], entity_ids: ['narxstat:1726290'] })).toEqual({
+      origin: 'analyst_interval',
+      dataset_id: 'narxstat_weekly',
+      product_key: 'shakar',
+      observation_start: '2026-11-16',
+      observation_end: '2026-11-23',
+      entity_ids: ['narxstat:1726290'],
+      mode: 'observed',
+    })
+  })
+
+  it('keeps a synthetic case in evaluation mode, and needs a series and a period', () => {
+    expect(scopeEventOf({ ...scoped, data_classes: ['synthetic_evaluation'] })?.mode).toBe('synthetic_evaluation')
+    expect(scopeEventOf({ ...scoped, data_classes: ['simulation_output'] })).toBeNull()
+    expect(scopeEventOf({ ...scoped, period_end: null })).toBeNull()
+    expect(scopeEventOf(CASE)).toBeNull()
+  })
+
+  it('accepts only the pinned market ids', () => {
+    expect(['district:toshkent_shahri:1726290', 'region:toshkent_shahri:1726', 'exchange:uzex'].every(isMarketId)).toBe(true)
+    expect(['toshkent-shahri.yashnobod', 'district:toshkent_shahri:yashnobod', 'market:x'].some(isMarketId)).toBe(false)
   })
 })
 
