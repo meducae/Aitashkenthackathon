@@ -12,6 +12,7 @@ import { Icon } from '../../design-system/icons/Icon'
 import { Swap } from '../../design-system/motionPrimitives'
 import { formatDate } from '../../lib/format'
 import { HypothesisEntry, type CaseScope } from '../hypotheses/entry'
+import { MAP_REGION_ID } from './api'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
 import { isDataClass } from '../shared/dataClass'
 import { useLineages, type LineageOut } from '../shared/sourcesApi'
@@ -217,7 +218,8 @@ function SeriesChart({ series, published, period, unit, label }: SeriesChartProp
 
 /**
  * The scope of a case opened from this sheet (README decision 16): one dataset, one district, the two observed periods
- * behind the shown change. CaseCreate has no district field yet, so the district is named in the title and summary.
+ * behind the shown change. The district is the stat agency's aggregate (`narxstat:<SOATO>`) over the area
+ * `district:<region>:<SOATO>` (hypotheses/marketId.ts), and is also named in the title and summary.
  */
 function caseScope({
   datasetId,
@@ -250,7 +252,9 @@ function caseScope({
       `farq ${formatChange(change.value)} ${change.unit} (aniq ${exactText(change.value)}). Manba: ${datasetLabel}.`,
     dataset_id: datasetId,
     product_key: productKey,
-    region_id: row.regionId,
+    region_id: MAP_REGION_ID,
+    entity_ids: [`narxstat:${district.soato}`],
+    market_id: `district:${MAP_REGION_ID}:${district.soato}`,
     period_start: row.previousPeriod,
     period_end: row.period,
     data_class: isDataClass(dataClass) ? dataClass : null,
