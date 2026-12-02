@@ -174,12 +174,17 @@ def test_trailing_missing_days_close_an_open_episode() -> None:
     assert find_episodes(points, changes, cal, EpisodeParams(), as_of=days[7])[0].status == "closed"
 
 
-def test_observed_activity_calendar() -> None:
-    days = weekdays(5)
-    cal = TradingCalendar.from_activity({days[0], days[2], days[4]})
-    assert cal.basis == "observed_activity"
-    assert cal.is_trading(days[1]) is False and cal.is_trading(days[2]) is True
-    assert cal.trading_between(days[0], days[4]) == 1
+def test_weekday_assumption_calendar() -> None:
+    days = weekdays(10)  # two weeks, Monday 2024-01-01 .. Friday 2024-01-12
+    saturday = days[4] + timedelta(days=1)
+    cal = TradingCalendar.weekday_assumption({days[0], days[2], saturday, days[9]})
+    assert cal.basis == "weekday_assumption" and cal.calendar_id is None
+    assert cal.is_trading(days[1]) is True  # a weekday without rows is a trading day, so it counts as missing
+    assert cal.is_trading(saturday) is True and cal.is_trading(saturday + timedelta(days=1)) is False
+    assert cal.trading_between(days[0], days[9]) == 9  # 8 weekdays + the observed Saturday
+    points = pts([days[0], days[9]], ["100", "106"])
+    [change] = compute_changes(points, cal, 0.0)
+    assert change.missing_between == 9  # a gap is never a run of consecutive trading days
 
 
 def test_several_observations_on_one_day_keep_all_ids() -> None:

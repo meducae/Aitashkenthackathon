@@ -49,6 +49,7 @@ from xray.modules.surveillance.detectors import (
     swing_signals,
 )
 from xray.modules.surveillance.engine import (
+    WEEKDAY_ASSUMPTION,
     Change,
     EpisodeParams,
     EpisodeSpan,
@@ -91,10 +92,11 @@ LIMIT_MULTI = (
 
 
 def calendar_limitation(calendar: TradingCalendar) -> str:
-    if calendar.basis == "observed_activity" and calendar.calendar_id is None:
+    if calendar.basis == WEEKDAY_ASSUMPTION and calendar.calendar_id is None:
         return (
-            "Savdo kalendari biriktirilmagan: ma’lumotlar to‘plamida kamida bitta kuzatuv bo‘lgan kun savdo kuni deb "
-            "olindi (observed_activity). Bu rasmiy jadval emas."
+            "Rasmiy savdo jadvali biriktirilmagan: dushanba–juma va kuzatuv bo‘lgan har bir kun savdo kuni deb faraz "
+            "qilindi (weekday_assumption). Qatorsiz ish kuni «kuzatilmagan» hisoblanadi; bayram kunlari ham "
+            "kuzatilmagan deb sanaladi, shuning uchun kuzatilmagan kunlar soni oshib ketishi mumkin, lekin yashirilmaydi."
         )
     return f"Savdo kalendari: {calendar.calendar_id} (asos: {calendar.basis})."
 

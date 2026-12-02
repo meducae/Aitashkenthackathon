@@ -66,11 +66,12 @@ def test_dataset_calendar_is_the_official_schedule(con, daily_meta) -> None:  # 
     assert len(cal.trading) == 120
 
 
-def test_calendar_falls_back_to_observed_activity(con) -> None:  # type: ignore[no-untyped-def]
+def test_calendar_falls_back_to_weekdays(con) -> None:  # type: ignore[no-untyped-def]
     meta = data.require_dataset(con, TRUTH.dataset_id)  # the registry has no calendar_id
     cal = data.load_calendar(con, meta)
-    assert cal.basis == "observed_activity" and cal.calendar_id is None
-    assert "observed_activity" in service.calendar_limitation(cal)
+    assert cal.basis == "weekday_assumption" and cal.calendar_id is None
+    assert all(cal.is_trading(d) for d in cal.days if d.weekday() < 5)  # no weekday is ever non-trading
+    assert "weekday_assumption" in service.calendar_limitation(cal)
 
 
 # ----------------------------------------------------------------------------------------------------- episodes

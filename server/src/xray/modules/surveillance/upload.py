@@ -4,8 +4,9 @@ CSV v1 header (exactly these columns, any order): date,entity,owner,product,spec
 source_row. UTF-8 (a BOM is accepted), comma-separated, ISO dates. The file carries one declared data class.
 
 Each accepted row becomes one observation with id `line:<n>` (n = 1-based data line, header excluded) in an in-memory
-DuckDB that has the snapshot contract's tables, so the computation is exactly the one a run performs: the file's own
-days with any row form its trading calendar (observed_activity), and the benchmark is the file's other series.
+DuckDB that has the snapshot contract's tables, so the computation is exactly the one a run performs. The file has no
+official schedule, so its calendar is Monday to Friday plus every day with a row (weekday_assumption): a weekday on which
+a series has no row is missing for that series, never a non-trading day. The benchmark is the file's other series.
 Supply and auction-premium rules need data CSV v1 does not carry and are not evaluated."""
 
 from __future__ import annotations

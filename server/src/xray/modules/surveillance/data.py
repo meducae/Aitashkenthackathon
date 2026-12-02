@@ -136,7 +136,8 @@ def daily_price_types(con: Any, dataset_id: str) -> list[str]:
 
 
 def load_calendar(con: Any, meta: DatasetMeta) -> TradingCalendar:
-    """The dataset's trading calendar (meta.datasets.calendar_id); without one, the dataset's observed activity."""
+    """The dataset's trading calendar (meta.datasets.calendar_id); without one, Monday to Friday plus observed days
+    (basis weekday_assumption), so a weekday without rows counts as missing."""
     if meta.calendar_id:
         rows = con.execute(
             "SELECT cal_date, is_trading_day, basis FROM obs.trading_calendar WHERE calendar_id = ? ORDER BY cal_date",
@@ -149,7 +150,7 @@ def load_calendar(con: Any, meta: DatasetMeta) -> TradingCalendar:
         "SELECT DISTINCT obs_date FROM obs.price_observations WHERE dataset_id = ? AND freq = 'day' AND eligible",
         [meta.dataset_id],
     ).fetchall()
-    return TradingCalendar.from_activity({r[0] for r in dates})
+    return TradingCalendar.weekday_assumption({r[0] for r in dates})
 
 
 @dataclass(frozen=True)

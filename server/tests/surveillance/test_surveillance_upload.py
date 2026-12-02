@@ -186,3 +186,27 @@ def test_empty_upload_returns_rejections_only() -> None:
     )
     assert (out.rows_read, out.rows_accepted, out.series, out.episodes, out.signals) == (1, 0, 0, [], [])
     assert out.rejected[0].line == 1
+
+
+def test_a_gap_in_an_upload_is_missing_not_consecutive() -> None:
+    """Review H2: one seller, five daily rows, then one row seven weeks later. Without an official schedule the
+    weekdays in between are missing trading days, so the +5.77 % jump is not a change between consecutive days."""
+    days = weekdays(5)
+    late = days[-1] + timedelta(weeks=7)
+    prices = ["100", "101", "102", "103", "104", "110"]
+    body = [HEADER] + [
+        f"{d.isoformat()},Alfa,,Shakar,,t,range_min,{p},,,"
+        for d, p in zip([*days, late], prices, strict=True)
+    ]
+    out = verify_upload("\n".join(body).encode(), Provenance.observed_public, default_rules(), NO_RATES)
+    assert not [s for s in out.signals if s.kind == "sudden_price_increase"]
+    first = next(e for e in out.episodes if e.start_date == days[1])
+    assert (first.start_date, first.end_date, first.increases, first.missing_trading_days) == (
+        days[1],
+        days[4],
+        4,
+        0,
+    )
+    assert first.status == "closed"  # the 34 missing weekdays end it
+    across = [e for e in out.episodes if e.end_date == late]
+    assert [e.missing_trading_days for e in across] == [34]  # disclosed, never 0

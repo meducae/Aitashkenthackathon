@@ -30,6 +30,7 @@ from typing import Literal
 from xray.contracts.surveillance import EpisodeMode
 
 ChangeKind = Literal["up", "down", "unchanged", "below_min"]
+WEEKDAY_ASSUMPTION = "weekday_assumption"  # calendar basis when no official schedule is stored
 EpisodeStatus = Literal["ongoing", "closed"]
 HUNDRED = Decimal(100)
 
@@ -91,16 +92,18 @@ class TradingCalendar:
         self.end = max(days) if days else None
 
     @classmethod
-    def from_activity(cls, dates: set[date], calendar_id: str | None = None) -> TradingCalendar:
-        """Observed activity: a day with any observation is a trading day; other days in the span are not."""
-        if not dates:
-            return cls({}, "observed_activity", calendar_id)
+    def weekday_assumption(cls, observed: set[date]) -> TradingCalendar:
+        """Fallback when no official schedule is stored: over the observed span, Monday to Friday and every day with an
+        observation are trading days. A weekday without any row is therefore *missing*, never non-trading (a public
+        holiday is counted as missing too, which overstates gaps rather than hiding them)."""
+        if not observed:
+            return cls({}, WEEKDAY_ASSUMPTION, None)
         days: dict[date, bool] = {}
-        d, last = min(dates), max(dates)
+        d, last = min(observed), max(observed)
         while d <= last:
-            days[d] = d in dates
+            days[d] = d.weekday() < 5 or d in observed
             d += timedelta(days=1)
-        return cls(days, "observed_activity", calendar_id)
+        return cls(days, WEEKDAY_ASSUMPTION, None)
 
     def is_trading(self, d: date) -> bool | None:
         return self.days.get(d)
