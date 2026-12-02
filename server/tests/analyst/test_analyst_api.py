@@ -263,6 +263,8 @@ def test_export_formats_carry_results_sources_and_classes(client, users, engine,
     assert "# Natija" in csv_text and "value_max" in csv_text
     html_resp = client.get(f"{BASE}/runs/{run_id}/export", params={"format": "html"})
     assert "<script" not in html_resp.text and "Sintetik baholash" in html_resp.text
+    assert "moslik tekshiruvi, tasdiq emas" in bundle["number_check"]
+    assert "moslik tekshiruvi" in csv_text and "moslik tekshiruvi" in html_resp.text
     assert html_resp.headers["content-security-policy"].startswith("default-src 'none'")
     with engine.connect() as conn:
         audited = conn.execute(
