@@ -1,0 +1,39 @@
+{
+ "additionalProperties": false,
+ "description": "Simulation run ids only: the server loads each run's paths and stored spec from the simulation service. A run\nbelongs when its spec equals a spec issued for this event except for shock values, and its shock targets are\nissued mechanisms (a baseline run has none); otherwise 422 counterfactual_spec_mismatch.",
+ "properties": {
+  "run_ids": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 12,
+   "minItems": 1,
+   "title": "Run Ids",
+   "type": "array"
+  },
+  "product_key": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Product Key"
+  },
+  "tolerance_pp": {
+   "default": 1.0,
+   "exclusiveMinimum": 0,
+   "maximum": 50,
+   "title": "Tolerance Pp",
+   "type": "number"
+  }
+ },
+ "required": [
+  "run_ids"
+ ],
+ "title": "CounterfactualCompareRequest",
+ "type": "object"
+}

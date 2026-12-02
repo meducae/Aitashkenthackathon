@@ -6,7 +6,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from xray.contracts.observations import FactorSeriesRequest, ObservationDatasetOut, ObservationSeriesRequest
+from xray.contracts.observations import (
+    FactorSeriesRequest,
+    ObservationDatasetOut,
+    ObservationRegionsRequest,
+    ObservationSeriesRequest,
+)
 from xray.contracts.results import AnalyticResult
 from xray.core.schemas import Provenance
 from xray.modules.iam.deps import require
@@ -38,6 +43,19 @@ def get_series(
     ctx: AnalyticsContextImpl = Depends(analytics_context),
 ) -> AnalyticResult:
     return service.series(ctx.duck(), ctx.snapshot_id, req)
+
+
+@router.get(
+    "/regions",
+    response_model=AnalyticResult,
+    summary="Bitta davr: qatorning hududlar (yoki tumanlar) bo‘yicha qiymatlari va oldingi davrga o‘zgarishi",
+)
+def get_regions(
+    req: Annotated[ObservationRegionsRequest, Query()],
+    _: Principal = Depends(require("market.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> AnalyticResult:
+    return service.regions(ctx.duck(), ctx.snapshot_id, req)
 
 
 @router.get(

@@ -87,8 +87,8 @@ def _lineage(frame: pd.DataFrame) -> dict[str, list[str]]:
 
 def _prices(con: Any, price_types: tuple[str, ...], freq: str, window: Window) -> pd.DataFrame:
     frame = con.execute(
-        f"""SELECT dataset_id, data_class, source_id, entity_id, product_key, CAST(obs_date AS DATE) AS obs_date,
-                   price_type, price_value
+        f"""SELECT dataset_id, data_class, source_id, entity_id, region_id, product_key,
+                   CAST(obs_date AS DATE) AS obs_date, price_type, price_value
             FROM obs.price_observations
             WHERE price_type IN ({_in(price_types)}) AND freq = ? AND eligible AND price_value > 0
               AND data_class IN ({_in(OBSERVED)}) AND obs_date BETWEEN ? AND ?""",
@@ -325,11 +325,31 @@ def usd_uzs_path(con: Any, window: Window) -> Target:
     return target
 
 
-def district_dispersion(con: Any, window: Window) -> Target:
+def district_dispersion(con: Any, window: Window, region_id: str | None = None) -> Target:
+    """Median over category-weeks of the coefficient of variation across the districts of ONE region (a stated region,
+    or else the region with the most districts in the window, ties by id). Districts of different regions are never
+    pooled: a nationwide CV would measure regional price levels, not local dispersion."""
     frame = _prices(con, ("district_average",), "week", window)
     target = Target("district_dispersion", window, "insufficient", unit="coefficient of variation")
     if frame.empty:
-        target.reason = "Tuman o‘rtacha narxlari (narxtahlil) oynada yo‘q"
+        target.reason = "Tuman o‘rtacha narxlari oynada yo‘q"
+        return target
+    frame["region_id"] = frame["region_id"].fillna("")
+    counts = frame.groupby("region_id")["entity_id"].nunique()
+    if region_id is None:
+        chosen = str(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[0][0])
+    else:
+        chosen = region_id
+    target.extra = {
+        "region_id": chosen or None,
+        "region_stated": region_id is not None,
+        "regions_available": int(len(counts)),
+        "districts_total": int(frame["entity_id"].nunique()),
+    }
+    frame = frame[frame["region_id"] == chosen]
+    if frame.empty:
+        target.extra["districts"] = 0
+        target.reason = f"{region_id}: hududda tuman narxlari oynada yo‘q"
         return target
     per = frame.groupby(["product_key", "obs_date", "entity_id"])["price_value"].mean().reset_index()
     cvs = []
@@ -339,10 +359,10 @@ def district_dispersion(con: Any, window: Window) -> Target:
             cvs.append(float(np.std(v, ddof=1) / np.mean(v)))
     target.n = len(cvs)
     target.__dict__.update(_lineage(frame))
-    target.extra = {
-        "districts": int(per["entity_id"].nunique()),
-        "categories": int(per["product_key"].nunique()),
-    }
+    target.extra.update(
+        districts=int(per["entity_id"].nunique()),
+        categories=int(per["product_key"].nunique()),
+    )
     if target.n < MIN_DISPERSION_POINTS:
         target.reason = (
             f"{target.n} ta toifa-sana (kamida {MIN_DISPERSION_POINTS} kerak, har birida 3+ tuman)"
@@ -393,6 +413,18 @@ TARGETS = {
 }
 
 
-def all_targets(con: Any, window: Window, overrides: Mapping[str, Window] | None = None) -> list[Target]:
+def all_targets(
+    con: Any,
+    window: Window,
+    overrides: Mapping[str, Window] | None = None,
+    *,
+    dispersion_region_id: str | None = None,
+) -> list[Target]:
     """Every target in the window (or in its own window when the sources cover different periods)."""
-    return [fn(con, (overrides or {}).get(name, window)) for name, fn in TARGETS.items()]
+    out = []
+    for name, fn in TARGETS.items():
+        w = (overrides or {}).get(name, window)
+        out.append(
+            district_dispersion(con, w, dispersion_region_id) if name == "district_dispersion" else fn(con, w)
+        )
+    return out

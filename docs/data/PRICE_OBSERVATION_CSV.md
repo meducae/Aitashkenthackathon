@@ -71,8 +71,11 @@ The market of a row follows from its price type: shelf, receipt and market-avera
   `unit`, `price_type`, `region`, `source_row`, `omil_*`) rejects the row with `invalid_text`. That includes a line
   break inside a quoted cell.
 - The key of a row is its date, entity, product, spec, unit and price type, plus its resolved region when the row
-  gives one. The same seller's price in two regions is therefore two observations, never a duplicate or a conflict.
-  A row without a region keeps the six-part key, so the observation ids of such files did not change.
+  gives one.
+  - The spec is compared without spaces or punctuation ("2.5 %" = "2,5%"). A decimal separator between digits is
+    kept, so "2,5" never equals "25". The verbatim spec stays the label.
+  - The same seller's price in two regions is two observations, never a duplicate or a conflict. A row without a
+    region keeps the six-part key.
   - **Exact duplicate:** the same key with the same price. The later row is rejected (`invalid_row`), and the first
     is kept.
   - **Conflicting prices ("Zid narx"):** the same key with different prices. Every row of that key is rejected, the

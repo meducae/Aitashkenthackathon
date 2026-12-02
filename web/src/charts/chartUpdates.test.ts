@@ -14,7 +14,7 @@ const theme = {
   text: '#111', textMuted: '#555', axis: '#999', grid: '#eee', crosshair: '#777', background: '#fff',
   critical: '#c00', warning: '#a60', sequential: ['#eee', '#333'],
   categorical: ['#123', '#456', '#789', '#abc'],
-  roles: { primary: '#123', group: '#456', benchmark: '#789', control: '#abc', muted: '#ccc' },
+  roles: { primary: '#123', group: '#456', benchmark: '#789', control: '#abc', muted: '#ccc', scenario: '#6e4fc4' },
 } as unknown as ChartTheme
 
 const COLS = {

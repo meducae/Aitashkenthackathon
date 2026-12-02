@@ -105,6 +105,9 @@ Later: investigations (H), Claude tool extensions (G), fiscal integrity (waits f
   the API finished with 4 tool calls and 5 validated blocks in 34.8 s: 14 input, 3,592 output, 92,807 cache-read and
   23,792 cache-write tokens, an estimated 0.105 USD. The answer stated that the question could not be answered as
   asked; the suggestion that produced the question is being fixed.
+- **Gate note (round 3, 2026-12-02 evening).** One web test (the fiscal entry flow) timed out at 5,054 ms while the
+  machine's load average was 17.5; alone, its whole file ran in 2.39 s and 1.96 s. Web test and hook timeouts are 20 s
+  since then, and the gate lists every test that took 5 s or more, so a test that is slow on its own stays visible.
 - **Reviews:** a read-only review session has reviewed surveillance, data, simulation, the workspace screens, the
   analyst, the public API, DNA and the hypotheses contract, and re-checked the fixes (reports in its messages; status
   per requirement in `docs/directives/GAPS.md`).

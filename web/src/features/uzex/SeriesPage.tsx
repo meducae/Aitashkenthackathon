@@ -22,14 +22,15 @@ import {
 } from '../../design-system/components'
 import { formatDate, formatDecimalString, formatNumber, formatPercent } from '../../lib/format'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
-import { OBSERVED_FAMILY } from '../shared/dataClass'
-import { useDatasets, useEnterpriseSeries, useRules } from './api'
+import { OBSERVED_FAMILY, isDataClass } from '../shared/dataClass'
+import { useDatasets, useEnterpriseSeries, useOpenCasesForSignals, useRules } from './api'
 import { EPISODE_MODES } from './filters'
 import { jumpHref } from './jumpModel'
+import { HypothesisEntry } from '../hypotheses/entry'
 import { STATUS_LABEL, formatPrice } from './matrixModel'
 import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode, zoomWindow } from './seriesModel'
 import { SignalCard } from './SignalCard'
-import type { EnterpriseSeries, Episode, MonitoringRule } from './types'
+import type { EnterpriseSeries, Episode, MonitoringRule, SurveillanceSignal } from './types'
 import { AsOf } from '../shared/AsOf'
 import { EvidencePanel } from '../shared/EvidencePanel'
 import { episodeEvidence } from '../shared/evidence'
@@ -257,7 +258,12 @@ function EpisodeAnalysis({
         {signals.length ? (
           <div className={styles.signals}>
             {signals.map((s) => (
-              <SignalCard key={s.signal_key} signal={s} showEvidence />
+              <SignalCard
+                key={s.signal_key}
+                signal={s}
+                showEvidence
+                actions={<SignalCase signal={s} datasetId={series.context.dataset_id} seriesSignals={series.signals} />}
+              />
             ))}
           </div>
         ) : (
@@ -364,6 +370,8 @@ export default function SeriesPage() {
   const series = seriesQ.data
   const selected = series ? pickEpisode(series.episodes, params.get('episode'), params.get('date')) : undefined
   const unit = series?.price_unit_label ?? ''
+  // The product's name for titles: the dataset's label for its key, else the series' specification (never the raw key).
+  const productLabel = datasetMeta?.products.find((p) => p.product_key === product)?.label ?? series?.spec_label ?? ''
   const priceTypeLabel = datasetMeta?.price_types.find((p) => p.price_type === series?.price_type)?.label_uz ?? series?.price_type ?? ''
   const back = (location.state as { back?: string } | null)?.back ?? `/uzex${dataset ? `?dataset=${encodeURIComponent(dataset)}` : ''}`
 
@@ -523,10 +531,23 @@ export default function SeriesPage() {
         <Section
           title={`Epizod tahlili: ${formatDate(selected.start_date)} – ${formatDate(selected.end_date)}`}
           actions={
-            // The same days for every seller of this product and price type, side by side (the episode jump).
-            <Link variant="standalone" href={jumpHref(selected, params.get('eval') === '1')}>
-              Shu kunlarda barcha sotuvchilar
-            </Link>
+            <span className={styles.sectionActions}>
+              {/* The same days for every seller of this product and price type, side by side (the episode jump). */}
+              <Link variant="standalone" href={jumpHref(selected, params.get('eval') === '1')}>
+                Shu kunlarda barcha sotuvchilar
+              </Link>
+              <HypothesisEntry
+                scope={{
+                  title: `${series.entity_label} · ${productLabel}: ${formatDate(selected.start_date)} – ${formatDate(selected.end_date)} narx epizodi`,
+                  summary: `R ${formatPercent(selected.cumulative_pct, 2)} (${formatPrice(selected.before_price)} → ${formatPrice(selected.end_price, unit)}), ${selected.increases} ta ketma-ket o‘sish; qoida ${selected.rule_version}.`,
+                  dataset_id: series.context.dataset_id,
+                  product_key: selected.product_key,
+                  period_start: selected.start_date,
+                  period_end: selected.end_date,
+                  data_class: series.context.provenance,
+                }}
+              />
+            </span>
           }
         >
           <EpisodeAnalysis
@@ -545,11 +566,45 @@ export default function SeriesPage() {
         <Section title={`Qatorning barcha signallari (${series.signals.length})`}>
           <div className={styles.signals}>
             {series.signals.map((s) => (
-              <SignalCard key={s.signal_key} signal={s} headingLevel={3} showEvidence />
+              <SignalCard
+                key={s.signal_key}
+                signal={s}
+                headingLevel={3}
+                showEvidence
+                actions={<SignalCase signal={s} datasetId={series.context.dataset_id} seriesSignals={series.signals} />}
+              />
             ))}
           </div>
         </Section>
       )}
     </div>
+  )
+}
+
+/**
+ * Opening an investigation from a signal: the existing open case, or a new one after confirmation. Every card asks
+ * for the open cases of all the series' signals with the same keys, so the page makes one shared lookup (not one per
+ * card) and hands each entry its answer.
+ */
+function SignalCase({ signal, datasetId, seriesSignals }: { signal: SurveillanceSignal; datasetId: string; seriesSignals: readonly SurveillanceSignal[] }) {
+  const keys = seriesSignals.map((s) => s.signal_key)
+  const cases = useOpenCasesForSignals(keys.includes(signal.signal_key) ? keys : [...keys, signal.signal_key])
+  if (cases.pending) return null
+  return (
+    <HypothesisEntry
+      signal={{ id: signal.id, key: signal.signal_key }}
+      // A failed shared lookup leaves the entry to look itself up; otherwise it gets the answer (null: no open case).
+      existingCase={cases.failed ? undefined : (cases.byKey.get(signal.signal_key) ?? null)}
+      scope={{
+        title: signal.title,
+        summary: signal.recommendation_uz,
+        dataset_id: datasetId,
+        product_key: signal.product_key,
+        period_start: signal.start_date,
+        period_end: signal.end_date,
+        // The signal's class as stored; an unknown value fixes no class rather than a wrong one.
+        data_class: isDataClass(signal.data_class) ? signal.data_class : null,
+      }}
+    />
   )
 }

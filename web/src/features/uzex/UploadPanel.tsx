@@ -1,7 +1,8 @@
 /**
  * The judge's path: upload a price observation CSV v1 and see the surveillance card recomputed from its rows only, by
  * the same engine (POST /surveillance/verify-upload). Lineage is the file's data line numbers (`line:<n>`), so every
- * episode and signal points back to the rows that produced it.
+ * episode and signal points back to the rows that produced it. The server caps the rejected, episode and signal lists
+ * it returns; the counts shown are its totals, and a capped list says how many of them it holds.
  */
 import { type FormEvent, Fragment, useId, useRef, useState } from 'react'
 import { problemMessage } from '../../api/client'
@@ -10,6 +11,7 @@ import { Icon } from '../../design-system/icons/Icon'
 import { SlidingValue } from '../../design-system/motionPrimitives'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
+import { LimitationsList } from '../shared/ResultLimitations'
 import { DATA_CLASS_LABELS_UZ, type DataClass } from '../shared/dataClass'
 import { useDatasets, useVerifyUpload } from './api'
 import { formatPrice } from './matrixModel'
@@ -135,7 +137,17 @@ function ShowAll({ shown, total, noun, onPress }: { shown: number; total: number
   )
 }
 
-function EpisodeRows({ episodes: all }: { episodes: readonly Episode[] }) {
+/** A list the server capped: how many of the total it returned (the rest are not sent). */
+function Capped({ returned, total, noun }: { returned: number; total: number; noun: string }) {
+  if (returned >= total) return null
+  return (
+    <p className={styles.muted}>
+      Server jami {formatNumber(total)} ta {noun}dan birinchi {formatNumber(returned)} tasini qaytardi.
+    </p>
+  )
+}
+
+function EpisodeRows({ episodes: all, total }: { episodes: readonly Episode[]; total: number }) {
   const [expanded, setExpanded] = useState(false)
   // Price types by their label where a stored dataset defines the code (the file itself carries codes only).
   const datasetsQ = useDatasets()
@@ -146,7 +158,7 @@ function EpisodeRows({ episodes: all }: { episodes: readonly Episode[] }) {
     <div className={styles.resultBlock}>
     <div className={styles.tableScroll}>
       <table className={styles.plainTable}>
-        <caption>Epizodlar ({all.length})</caption>
+        <caption>Epizodlar ({formatNumber(total)})</caption>
         <thead>
           <tr>
             <th scope="col">Korxona · tovar</th>
@@ -189,11 +201,12 @@ function EpisodeRows({ episodes: all }: { episodes: readonly Episode[] }) {
       </table>
     </div>
       <ShowAll shown={episodes.length} total={all.length} noun="epizod" onPress={() => setExpanded(true)} />
+      <Capped returned={all.length} total={total} noun="epizod" />
     </div>
   )
 }
 
-function SignalList({ signals: all }: { signals: UploadVerification['signals'] }) {
+function SignalList({ signals: all, total }: { signals: UploadVerification['signals']; total: number }) {
   const [expanded, setExpanded] = useState(false)
   const signals = expanded ? all : all.slice(0, FIRST_SIGNALS)
   return (
@@ -202,6 +215,7 @@ function SignalList({ signals: all }: { signals: UploadVerification['signals'] }
         <SignalCard key={s.signal_key} signal={s} lineage={formatLines(s.evidence_observation_ids)} />
       ))}
       <ShowAll shown={signals.length} total={all.length} noun="signal" onPress={() => setExpanded(true)} />
+      <Capped returned={all.length} total={total} noun="signal" />
     </div>
   )
 }
@@ -232,7 +246,7 @@ function VerificationCard({ result, fileName }: { result: UploadVerification; fi
         <div>
           <dt>Rad etilgan</dt>
           <dd>
-            <SlidingValue text={formatNumber(result.rejected.length)} value={result.rejected.length} />
+            <SlidingValue text={formatNumber(result.rejected_total)} value={result.rejected_total} />
           </dd>
         </div>
         <div>
@@ -249,11 +263,12 @@ function VerificationCard({ result, fileName }: { result: UploadVerification; fi
         </div>
       </dl>
 
-      {result.rejected.length > 0 && (
+      {result.rejected_total > 0 && (
+        <div className={styles.resultBlock}>
         <div className={styles.tableScroll}>
           <table className={styles.plainTable}>
             <caption>
-              <Icon name="warning" size={16} /> Rad etilgan qatorlar ({result.rejected.length})
+              <Icon name="warning" size={16} /> Rad etilgan qatorlar ({formatNumber(result.rejected_total)})
             </caption>
             <thead>
               <tr>
@@ -273,22 +288,27 @@ function VerificationCard({ result, fileName }: { result: UploadVerification; fi
             </tbody>
           </table>
         </div>
+        <Capped returned={result.rejected.length} total={result.rejected_total} noun="rad etilgan qator" />
+        </div>
       )}
 
-      {result.episodes.length > 0 ? (
-        <EpisodeRows episodes={result.episodes} />
+      {result.episodes_total > 0 ? (
+        <EpisodeRows episodes={result.episodes} total={result.episodes_total} />
       ) : (
         <p className={styles.muted}>Fayl qatorlarida o‘sish epizodi topilmadi.</p>
       )}
 
       <section aria-label="Signallar">
-        <h4 className={styles.inspectorSub}>Signallar ({result.signals.length})</h4>
-        {result.signals.length === 0 ? (
+        <h4 className={styles.inspectorSub}>Signallar ({formatNumber(result.signals_total)})</h4>
+        {result.signals_total === 0 ? (
           <p className={styles.muted}>Qoidalar bo‘yicha signal chiqmadi.</p>
         ) : (
-          <SignalList signals={result.signals} />
+          <SignalList signals={result.signals} total={result.signals_total} />
         )}
       </section>
+
+      {/* The server's caveats for this file: calendar basis, what a range bound is, leads are not violations, class. */}
+      <LimitationsList limitations={result.limitations} />
 
       {result.rules.length > 0 && (
         <p className={styles.muted}>

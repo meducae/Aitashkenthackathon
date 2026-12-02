@@ -59,3 +59,17 @@ def refresh_job(ctx: JobContext) -> dict[str, Any]:
         progress=ctx.progress,
         check_cancelled=ctx.check_cancelled,
     )
+
+
+@handler("source.daily")
+def daily_job(ctx: JobContext) -> dict[str, Any]:
+    """The daily collector (fetch.daily). Queued by `xray sources daily`; the application never schedules it itself."""
+    from xray.modules.sources import fetch
+
+    return fetch.daily(
+        ctx.engine,
+        job_id=ctx.job_id,
+        triggered_by=ctx.created_by,
+        progress=ctx.progress,
+        check_cancelled=ctx.check_cancelled,
+    )

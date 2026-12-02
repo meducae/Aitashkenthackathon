@@ -202,6 +202,16 @@ export const FINAL_FRAME = 0
 export type RevealKey = (typeof REVEAL_ITEMS)[number]['key']
 
 /**
+ * Opacity of the intro's illustrative sample (NAMUNA): the product layer's panels (observation ledger,
+ * synchronised-change chart, review-queue card), the caption under the emblem's cluster and the sample sellers' names
+ * and figures on the flagged anchors. 0: hidden, by the user's answers of 2026-12-03 ("NAMUNA ni yashir", then option A:
+ * the caption and the seller figures go with the panels), so the intro shows no invented number; the emblem story plays
+ * centred, as it already does on screens too short for panels (computeLayout reads this too). 1 shows the sample again;
+ * its timing below is unchanged.
+ */
+export const SAMPLE_PANELS = 0
+
+/**
  * Glitch bursts: every change of representation, plus a burst confined to the flagged region
  * when the anomaly is detected. Short, local displacement and channel split; no full-frame flashes.
  */
@@ -264,6 +274,8 @@ export interface IntroFrame {
   chartDraw: number
   /** Review-queue card. */
   card: number
+  /** The illustrative sample's visibility (SAMPLE_PANELS): the cluster caption and the sellers' names and figures. */
+  sample: number
   stage: number
   stageTyping: number
   reveal: Record<RevealKey, number>
@@ -273,7 +285,7 @@ export interface IntroFrame {
 /** Number of observation rows in the ledger (two days × five owners). */
 export const LEDGER_ROWS = 10
 
-export function sampleTimeline(tIn: number): IntroFrame {
+export function sampleTimeline(tIn: number, samplePanels: number = SAMPLE_PANELS): IntroFrame {
   const t = Math.min(Math.max(tIn, 0), DURATION)
   const P = PHASE
 
@@ -332,13 +344,17 @@ export function sampleTimeline(tIn: number): IntroFrame {
     hudNetwork: easeOutCubic(win(t, P.edge2 + 0.08, P.edge2 + 0.45)),
     hudCluster: easeOutCubic(win(t, P.detect - 0.06, P.detect + 0.34)),
     hudFinal: FINAL_FRAME * easeOutCubic(win(t, P.travelEnd - 0.4, P.travelEnd + 0.3)),
-    ledger: easeOutCubic(win(t, P.edge1 + 0.05, P.edge1 + 0.3)) * (1 - easeInOutCubic(win(t, P.resolve, P.resolve + 0.35))),
+    ledger:
+      samplePanels *
+      easeOutCubic(win(t, P.edge1 + 0.05, P.edge1 + 0.3)) *
+      (1 - easeInOutCubic(win(t, P.resolve, P.resolve + 0.35))),
     ledgerRows: LEDGER_ROWS * win(t, P.ledgerStart, P.ledgerEnd),
     ledgerChecked: LEDGER_ROWS * win(t, P.scanStart + 0.05, P.scanEnd),
     ledgerFlag: easeOutCubic(win(t, P.detect, P.detect + 0.3)),
-    chart: chartIn * (1 - easeInOutCubic(win(t, P.resolve - 0.15, P.resolve + 0.08))),
+    chart: samplePanels * chartIn * (1 - easeInOutCubic(win(t, P.resolve - 0.15, P.resolve + 0.08))),
     chartDraw: easeInOutCubic(win(t, P.chartStart, P.chartEnd)),
-    card: easeOutCubic(win(t, P.cardStart, P.cardStart + 0.35)) * panelsOut,
+    card: samplePanels * easeOutCubic(win(t, P.cardStart, P.cardStart + 0.35)) * panelsOut,
+    sample: samplePanels,
     stage,
     stageTyping,
     reveal,

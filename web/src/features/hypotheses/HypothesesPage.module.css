@@ -1,7 +1,9 @@
 /*
- * The workspace's seven regions: flat white surfaces separated by hairlines, 6 and 8 px corners (decision 14), dense
- * tables, tabular figures, no shadows or gradients. One column on phones and tablets; from 1280 px the price chart
- * sits beside the factor explanation and the evidence inspector beside the matrix.
+ * The workspace (directive 08): a top strip with the event, then a chart-dominant left column (observed vs expected,
+ * the matrix under it) beside a sticky evidence inspector, and an asymmetric lower band (factor waterfall 7/12, action
+ * queue 5/12). Flat white surfaces separated by hairlines, 6 and 8 px corners (decision 14), dense tables, tabular
+ * figures, no shadows or gradients. One column below 1200 px. The shared blocks (blocks/) use the classes from
+ * `.block` down and read in any host width.
  */
 .page {
   display: grid;
@@ -73,22 +75,85 @@
   font-size: var(--tz-text-sm);
 }
 
-.pair,
-.inspect {
+/* Top strip: the event in one dense band, its details on demand. */
+.summary {
+  display: grid;
+  min-width: 0;
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-sm);
+  background: var(--tz-color-surface);
+  scroll-margin-top: var(--tz-scroll-padding-top);
+}
+
+.stripTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2);
+  margin: 0;
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-base);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.stripFigure {
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-xl);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.stripDetails {
+  display: grid;
+  gap: var(--tz-space-3);
+  padding: 0 var(--tz-space-4) var(--tz-space-3);
+}
+
+.stripDetails[open] {
+  padding-bottom: var(--tz-space-4);
+}
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-4);
+  min-width: 0;
+  padding: var(--tz-space-3) var(--tz-space-4);
+}
+
+.workspace,
+.main,
+.lower {
+  display: grid;
+  gap: var(--tz-space-4);
+  min-width: 0;
+  align-items: start;
+}
+
+.aside {
   display: grid;
   gap: var(--tz-space-4);
   min-width: 0;
 }
 
-@media (min-width: 1280px) {
-  .pair {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    align-items: start;
+@media (min-width: 1200px) {
+  .workspace {
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
   }
 
-  .inspect {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    align-items: start;
+  .aside {
+    position: sticky;
+    top: var(--tz-scroll-padding-top);
+    max-height: calc(100dvh - var(--tz-scroll-padding-top) - var(--tz-space-4));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Room for children's focus outlines inside the scroll box. */
+    padding: var(--tz-space-1);
+    margin: calc(-1 * var(--tz-space-1));
+  }
+
+  .lower {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   }
 }
 
@@ -298,6 +363,114 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--tz-space-3);
+}
+
+/* Shared blocks. */
+.block {
+  display: grid;
+  align-content: start;
+  gap: var(--tz-space-3);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.blockTitle {
+  margin: 0;
+  color: var(--tz-color-ink);
+  font: var(--tz-type-h3);
+}
+
+.stack {
+  display: grid;
+  gap: var(--tz-space-2);
+  min-width: 0;
+}
+
+.rowName {
+  display: grid;
+  gap: 2px;
+  font-weight: var(--tz-weight-semibold);
+}
+
+.table[data-density='compact'] th,
+.table[data-density='compact'] td {
+  padding: var(--tz-space-1) var(--tz-space-2);
+}
+
+/* The inspector reads in a 320 px canvas column and in the sticky panel alike: lists, no wide tables. */
+.inspector {
+  container-type: inline-size;
+}
+
+.statusStack {
+  display: grid;
+  gap: var(--tz-space-2);
+  font-size: var(--tz-text-sm);
+}
+
+.values {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--tz-space-1) var(--tz-space-3);
+  margin: 0;
+}
+
+.values > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--tz-space-2);
+  min-width: 0;
+  font-size: var(--tz-text-sm);
+}
+
+.values dd {
+  margin: 0;
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-medium);
+  text-align: right;
+}
+
+@container (max-width: 480px) {
+  .values {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The action queue: ranked items, rank first. */
+.queue {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.queueItem {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--tz-space-3);
+  padding: var(--tz-space-3) 0;
+  border-top: var(--tz-border-width) solid var(--tz-color-border);
+}
+
+.queueItem:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.rank {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: var(--tz-border-width) solid var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-xs);
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-semibold);
+}
+
+details > summary {
+  cursor: pointer;
 }
 
 @media (max-width: 767px) {

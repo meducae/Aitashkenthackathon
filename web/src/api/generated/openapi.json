@@ -1130,6 +1130,48 @@
     }
    }
   },
+  "/api/v1/sources/data-freshness": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Joriy snapshot yangiligi: ma’lumot sinfi va to‘plam bo‘yicha (eng yangi kuzatuv, e’lon, keyingi davr)",
+    "operationId": "get_data_freshness_api_v1_sources_data_freshness_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DataFreshnessOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/exchange-coverage": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Birja qamrovi: har bir mahsulot uchun birja narxi bormi, ro‘yxatda bormi yoki ochiq ma’lumot yo‘qmi",
+    "operationId": "get_exchange_coverage_api_v1_sources_exchange_coverage_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExchangeCoverageOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/sources/runs": {
    "get": {
     "tags": [
@@ -2083,6 +2125,83 @@
         }
        ],
        "title": "Date To"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/observations/regions": {
+   "get": {
+    "tags": [
+     "observations"
+    ],
+    "summary": "Bitta davr: qatorning hududlar (yoki tumanlar) bo‘yicha qiymatlari va oldingi davrga o‘zgarishi",
+    "operationId": "get_regions_api_v1_observations_regions_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Price Type"
+      }
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Period"
       }
      }
     ],
@@ -7085,6 +7204,77 @@
     }
    }
   },
+  "/api/v1/simulation/runs/{run_id}/paths": {
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Get Paths",
+    "description": "A finished run's price paths as a typed payload (simulation_output): the stored spec and its sha256, the\npaired run, the replicate interval, the agents' 10-90th percentile dispersion and the per-replicate change band\nfrom the base period. Read from the stored artefact only.",
+    "operationId": "get_paths_api_v1_simulation_runs__run_id__paths_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 30,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "freq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "day",
+        "week"
+       ],
+       "type": "string",
+       "default": "day",
+       "title": "Freq"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunPaths"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/simulation/runs/{run_id}/observations": {
    "get": {
     "tags": [
@@ -11417,6 +11607,19 @@
       "title": "Agents Per District",
       "default": 10
      },
+     "dispersion_region_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dispersion Region Id"
+     },
      "seed": {
       "type": "integer",
       "minimum": 0.0,
@@ -11500,6 +11703,8 @@
       "title": "Results"
      },
      "created_at": {
+      "type": "string",
+      "format": "date-time",
       "title": "Created At"
      },
      "data_class": {
@@ -12571,6 +12776,59 @@
     ],
     "title": "ClaimOut"
    },
+   "ClassFreshnessOut": {
+    "properties": {
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "datasets": {
+      "type": "integer",
+      "title": "Datasets"
+     },
+     "rows": {
+      "type": "integer",
+      "title": "Rows"
+     },
+     "newest_obs_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Newest Obs Date"
+     },
+     "newest_receipt_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Newest Receipt At"
+     },
+     "overdue": {
+      "type": "integer",
+      "title": "Overdue"
+     }
+    },
+    "type": "object",
+    "required": [
+     "data_class",
+     "datasets",
+     "rows",
+     "newest_obs_date",
+     "newest_receipt_at",
+     "overdue"
+    ],
+    "title": "ClassFreshnessOut"
+   },
    "ColumnProfileOut": {
     "properties": {
      "table_name": {
@@ -12875,6 +13133,67 @@
     ],
     "title": "DataContext"
    },
+   "DataFreshnessOut": {
+    "properties": {
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "contract_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contract Version"
+     },
+     "built_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Built At"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "title": "As Of"
+     },
+     "classes": {
+      "items": {
+       "$ref": "#/components/schemas/ClassFreshnessOut"
+      },
+      "type": "array",
+      "title": "Classes"
+     },
+     "datasets": {
+      "items": {
+       "$ref": "#/components/schemas/DatasetFreshnessOut"
+      },
+      "type": "array",
+      "title": "Datasets"
+     }
+    },
+    "type": "object",
+    "required": [
+     "snapshot_id",
+     "contract_version",
+     "built_at",
+     "as_of",
+     "classes",
+     "datasets"
+    ],
+    "title": "DataFreshnessOut",
+    "description": "Freshness per data class and dataset of the current snapshot (the Monitoring Center's KPI strip, /manbalar).\nGET /sources/freshness stays the per-source reading (received files, runs, expected cadence)."
+   },
    "DataTableBlock": {
     "properties": {
      "type": {
@@ -13038,6 +13357,187 @@
      "origin_ref"
     ],
     "title": "DatasetFileOut"
+   },
+   "DatasetFreshnessOut": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "rows": {
+      "type": "integer",
+      "title": "Rows"
+     },
+     "freq": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "day",
+         "week",
+         "month",
+         "quarter"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Freq"
+     },
+     "newest_obs_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Newest Obs Date"
+     },
+     "available_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available From"
+     },
+     "retrospective_basis": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retrospective Basis"
+     },
+     "publication_lag_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Publication Lag Days"
+     },
+     "lag_kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "stated",
+         "observed",
+         "lower_bound",
+         "unknown"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lag Kind"
+     },
+     "publication_basis": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Publication Basis"
+     },
+     "newest_receipt_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Newest Receipt At"
+     },
+     "age_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Days"
+     },
+     "next_period_available_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Period Available From"
+     },
+     "overdue": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Overdue"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "source_id",
+     "label",
+     "data_class",
+     "rows",
+     "freq",
+     "newest_obs_date",
+     "available_from",
+     "retrospective_basis",
+     "publication_lag_days",
+     "lag_kind",
+     "publication_basis",
+     "newest_receipt_at",
+     "age_days",
+     "next_period_available_from",
+     "overdue"
+    ],
+    "title": "DatasetFreshnessOut",
+    "description": "How current one dataset of the current snapshot is, read from the snapshot only (meta.datasets, the obs\ntables, meta.dataset_publication, meta.source_file_receipts) and dated against `as_of` (today in Tashkent)."
    },
    "DatasetInventoryOut": {
     "properties": {
@@ -14141,6 +14641,32 @@
      "title": {
       "type": "string",
       "title": "Title"
+     },
+     "source_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Title"
+     },
+     "title_basis": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "source",
+         "transliteration"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title Basis"
      },
      "doc_type": {
       "type": "string",
@@ -15391,6 +15917,141 @@
     ],
     "title": "ExchangeCheck",
     "description": "What the public exchange shows for an exchange_listed entry, from obs.exchange_coverage of the current snapshot\n(contract 2.4.0): observed (exchange prices stored), listed_no_prices (active contracts on the newest complete\nuzex.uz listing, no price stored) or no_public_exchange_data (none on that listing under our name rules, no price)."
+   },
+   "ExchangeCoverageItemOut": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "product_label": {
+      "type": "string",
+      "title": "Product Label"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "observed",
+       "listed_no_prices",
+       "no_public_exchange_data"
+      ],
+      "title": "Status"
+     },
+     "checked_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Checked On"
+     },
+     "contracts_listed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contracts Listed"
+     },
+     "unmapped_listed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unmapped Listed"
+     },
+     "observed_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed From"
+     },
+     "observed_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed To"
+     },
+     "datasets": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Datasets"
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "product_label",
+     "status",
+     "checked_on",
+     "contracts_listed",
+     "unmapped_listed",
+     "observed_from",
+     "observed_to",
+     "datasets",
+     "note_uz"
+    ],
+    "title": "ExchangeCoverageItemOut"
+   },
+   "ExchangeCoverageOut": {
+    "properties": {
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "supported": {
+      "type": "boolean",
+      "title": "Supported"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ExchangeCoverageItemOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "not_checked": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Not Checked"
+     }
+    },
+    "type": "object",
+    "required": [
+     "snapshot_id",
+     "data_class",
+     "supported",
+     "items",
+     "not_checked"
+    ],
+    "title": "ExchangeCoverageOut"
    },
    "ExplanationOut": {
     "properties": {
@@ -18870,12 +19531,19 @@
       "title": "Entity Level"
      },
      "geography": {
-      "type": "string",
-      "enum": [
-       "national",
-       "region",
-       "city",
-       "district"
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "national",
+         "region",
+         "city",
+         "district"
+        ]
+       },
+       {
+        "type": "null"
+       }
       ],
       "title": "Geography"
      },
@@ -19017,6 +19685,23 @@
      "primary": {
       "type": "boolean",
       "title": "Primary"
+     },
+     "geography": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "national",
+         "region",
+         "city",
+         "district"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Geography"
      }
     },
     "type": "object",
@@ -20194,6 +20879,131 @@
      "se"
     ],
     "title": "PathContribution"
+   },
+   "PathPoint": {
+    "properties": {
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "price_wavg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Wavg"
+     },
+     "price_wavg_lo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Wavg Lo"
+     },
+     "price_wavg_hi": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Wavg Hi"
+     },
+     "price_p10": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price P10"
+     },
+     "price_p90": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price P90"
+     },
+     "replicates": {
+      "type": "integer",
+      "title": "Replicates"
+     },
+     "change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct"
+     },
+     "change_pct_lo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct Lo"
+     },
+     "change_pct_hi": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct Hi"
+     },
+     "change_replicates": {
+      "type": "integer",
+      "title": "Change Replicates"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_key",
+     "period",
+     "price_wavg",
+     "price_wavg_lo",
+     "price_wavg_hi",
+     "price_p10",
+     "price_p90",
+     "replicates",
+     "change_pct",
+     "change_pct_lo",
+     "change_pct_hi",
+     "change_replicates"
+    ],
+    "title": "PathPoint"
    },
    "PermissionOut": {
     "properties": {
@@ -23212,6 +24022,142 @@
      "usage"
     ],
     "title": "RunOut"
+   },
+   "RunPaths": {
+    "properties": {
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "paired_run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paired Run Id"
+     },
+     "scenario_id": {
+      "type": "string",
+      "title": "Scenario Id"
+     },
+     "spec": {
+      "$ref": "#/components/schemas/ScenarioSpecV1"
+     },
+     "spec_sha256": {
+      "type": "string",
+      "title": "Spec Sha256"
+     },
+     "engine_version": {
+      "type": "string",
+      "title": "Engine Version"
+     },
+     "parameter_set_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parameter Set Id"
+     },
+     "seed": {
+      "type": "string",
+      "title": "Seed"
+     },
+     "replicates": {
+      "type": "integer",
+      "title": "Replicates"
+     },
+     "artifact_sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Artifact Sha256"
+     },
+     "freq": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week"
+      ],
+      "title": "Freq"
+     },
+     "base_period": {
+      "type": "string",
+      "format": "date",
+      "title": "Base Period"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "interval_label": {
+      "type": "string",
+      "title": "Interval Label"
+     },
+     "data_class": {
+      "type": "string",
+      "const": "simulation_output",
+      "title": "Data Class",
+      "default": "simulation_output"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Notes"
+     },
+     "paths": {
+      "items": {
+       "$ref": "#/components/schemas/PathPoint"
+      },
+      "type": "array",
+      "title": "Paths"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "role",
+     "status",
+     "paired_run_id",
+     "scenario_id",
+     "spec",
+     "spec_sha256",
+     "engine_version",
+     "parameter_set_id",
+     "seed",
+     "replicates",
+     "artifact_sha256",
+     "freq",
+     "base_period",
+     "unit",
+     "interval_label",
+     "notes",
+     "paths"
+    ],
+    "title": "RunPaths",
+    "description": "A finished run's simulated price paths with what identifies the run, for a counterfactual comparison\n(directive 07): the stored spec and its sha256 let a caller check that the run belongs to the spec it issued."
    },
    "RunRequest": {
     "properties": {

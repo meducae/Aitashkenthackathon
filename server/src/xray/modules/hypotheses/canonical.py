@@ -14,7 +14,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid5
 
 SIGNIFICANT_DIGITS = 12
 ZERO_BELOW = 1e-12
@@ -58,6 +58,15 @@ def canonical_json(value: Any) -> str:
 
 def sha256_of(value: Any) -> str:
     return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
+
+
+REQUEST_NAMESPACE = UUID("7d0c9f43-5a54-4c1e-9a8e-0b1f2c3d4e5f")  # hyp.evidence_requests ids
+
+
+def request_uuid(request_key: str) -> str:
+    """The evidence request's id: one per request key (event + template), equal in every run of the event, so the id
+    an evaluation names and hashes is the stored hyp.evidence_requests id."""
+    return str(uuid5(REQUEST_NAMESPACE, request_key))
 
 
 def short_id(prefix: str, *parts: Any, length: int = 20) -> str:

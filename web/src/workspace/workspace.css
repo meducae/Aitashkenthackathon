@@ -6,6 +6,8 @@ html[data-surface='workspace'] body {
   background: var(--tz-color-canvas);
   color: var(--tz-color-ink);
   font-family: var(--tz-font-sans);
+  /* Every quantity in tabular figures, portalled dialogs, menus and toasts included (directive 08). */
+  font-variant-numeric: tabular-nums;
 }
 
 .ws-boot {

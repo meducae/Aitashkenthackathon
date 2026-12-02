@@ -24,7 +24,7 @@ from xray.modules.sources.adapters.common import (
     parse_decimal,
     price_per_normalized_unit,
     product_for_name,
-    spec_text,
+    spec_key_text,
     split_seller,
 )
 from xray.modules.sources.adapters.html import find_table, read_tables
@@ -72,7 +72,7 @@ def _monitoring_record(
         product_id=product_id,
         product_name=product_name,
         spec_label=spec_label,
-        spec_key=spec_text(spec_label),
+        spec_key=spec_key_text(spec_label),
         unit=unit,
         price_type=price_type,
         price=price,
@@ -92,7 +92,8 @@ _CSV_UNITS = {"so‘m/t": "тонна", "so'm/t": "тонна", "so‘m/kg": "к
 
 
 def parse_monitoring_csv(data: bytes, contracts: dict[str, ContractInfo] | None = None) -> Parsed:
-    """The team's stored copy (data/reference/uzex-shakar-2024.csv): one row per date and Minimum/Maksimum."""
+    """A CSV copy of monitoring pages (columns sana … manba), one row per date and Minimum/Maksimum, as uploaded. The
+    open-window rule applies by the day the file was received; no such file is committed (README decision 13)."""
     text = data.decode("utf-8-sig")
     reader = csv.DictReader(io.StringIO(text))
     out = Parsed(columns=list(reader.fieldnames or []), encoding="utf-8", rows=0)
@@ -293,6 +294,7 @@ def parse_deals_html(data: bytes) -> Parsed:
             base_price=None,
             warehouse="",
             product_id=product_for_name(row[4]),
+            last_deal=day,
         )
         if row[3] not in newest or day > newest[row[3]][0]:
             newest[row[3]] = (day, record)
@@ -363,17 +365,17 @@ def parse_weekly_quotes_html(data: bytes, url: str | None) -> Parsed:
                 product_id=product_for_name(name),
                 product_name=name,
                 spec_label=name,
-                spec_key=spec_text(name),
+                spec_key=spec_key_text(name),
                 unit=unit,
                 price_type="exchange_quote",
                 price=price,
                 raw_value=row[2],
                 published_unit=published or "ko‘rsatilmagan",
                 market_type="exchange",
-                series_id=f"uzex_weekly:{segment}:{spec_text(name)}",
+                series_id=f"uzex_weekly:{segment}:{spec_key_text(name)}",
                 segment=segment,
                 source_url=url,
-                key=(segment, spec_text(name), monday.isoformat()),
+                key=(segment, spec_key_text(name), monday.isoformat()),
                 notes={"quote_start": row[5], "quote_end": row[6], "change": row[3], "change_pct": row[4]},
             )
         )

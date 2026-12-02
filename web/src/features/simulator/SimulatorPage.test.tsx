@@ -63,9 +63,11 @@ describe('SimulatorPage (recorded calibrated run)', () => {
 
     fireEvent.click(await screen.findByRole('tab', { name: 'Kalibrlash' }))
     const targets = await screen.findByRole('table', { name: 'Kalibrlash maqsadlari: kuzatilgan manba bilan' })
-    expect(within(targets).getByText('Birjadagi kunlik o‘zgarishlar')).toBeTruthy()
-    expect(within(targets).getAllByText('uzex_monitoring').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Mos emas').length).toBeGreaterThan(0)
+    // The exchange target is insufficient on the open-window snapshot (README decision 13) and says why.
+    const exchange = within(targets).getByText('Birjadagi kunlik o‘zgarishlar').closest('tr')!
+    expect(within(exchange).getAllByText(/Yetarli emas|oynada yo‘q/).length).toBeGreaterThan(0)
+    expect(within(targets).getAllByText('siat_3780').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Mos emas')).toBeNull()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Iste’molchiga ta’sir' }))
     expect(await screen.findByText('Qat’iy savat farqi (jami)')).toBeTruthy()
