@@ -1,0 +1,165 @@
+/*
+ * Public chrome (header, footer) and the light public theme in the UZEX-final language (design-system tokens).
+ *
+ * A page opts in with <main class="public-light">. On the home page the intro plays on its own dark stage
+ * (index.css) and hands over to light through --reveal-light, which the intro timeline writes on <html> from the
+ * moment the emblem rests until the end. --l is that progress: 0 on the dark stage, 1 on the light page. Outside the
+ * intro the variable is unset, so --l is 1 and every page is plain light. Colours mix between the intro's dark theme
+ * variables (--bg, --ink…) and the light tokens; no raw colour here.
+ */
+html[data-intro] {
+  --reveal-light: 0;
+}
+
+html:has(main.public-light) {
+  --l: var(--reveal-light, 1);
+  --pl-mix: calc(var(--l) * 100%);
+  --pl-bg: color-mix(in srgb, var(--tz-color-canvas) var(--pl-mix), var(--bg));
+  --pl-ink: color-mix(in srgb, var(--tz-color-ink) var(--pl-mix), var(--ink));
+  --pl-ink-2: color-mix(in srgb, var(--tz-color-ink-2) var(--pl-mix), var(--ink-2));
+  --pl-ink-3: color-mix(in srgb, var(--tz-color-ink-3) var(--pl-mix), var(--ink-3));
+  --pl-line: color-mix(in srgb, var(--tz-color-border) var(--pl-mix), var(--line));
+  --pl-line-strong: color-mix(in srgb, var(--tz-color-border-strong) var(--pl-mix), var(--line-strong));
+  --pl-accent: color-mix(in srgb, var(--tz-color-primary) var(--pl-mix), var(--ink));
+
+  color-scheme: light;
+  background: var(--pl-bg);
+  color: var(--pl-ink);
+}
+
+html[data-intro]:has(main.public-light) {
+  color-scheme: dark;
+}
+
+html:has(main.public-light) body {
+  background: var(--pl-bg);
+  font-family: var(--tz-font-sans);
+}
+
+html:has(main.public-light) :focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ header */
+.wordmark__label {
+  font: var(--tz-weight-medium) 11px/1 var(--tz-font-sans);
+  letter-spacing: var(--tz-tracking-caps);
+  color: var(--ink-3);
+}
+
+html:has(main.public-light) .wordmark__name {
+  font: var(--tz-weight-bold) 16px/1 var(--tz-font-sans);
+  letter-spacing: -0.01em;
+  color: var(--pl-ink);
+}
+
+html:has(main.public-light) .wordmark__label {
+  color: var(--pl-ink-3);
+}
+
+html:has(main.public-light) .site-nav a {
+  font: var(--tz-weight-medium) 14px/1 var(--tz-font-sans);
+  color: var(--pl-ink-2);
+  transition: color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+html:has(main.public-light) .site-nav a:hover,
+html:has(main.public-light) .site-nav a[aria-current='page'] {
+  color: var(--pl-accent);
+}
+
+@media (max-width: 380px) {
+  .wordmark__label {
+    display: none;
+  }
+}
+
+/* Phones: the wordmark and the three links stay on one line each. */
+@media (max-width: 480px) {
+  html:has(main.public-light) .wordmark__name {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  html:has(main.public-light) .wordmark__label {
+    display: none;
+  }
+
+  html:has(main.public-light) .site-nav {
+    gap: 12px;
+  }
+
+  html:has(main.public-light) .site-nav a {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+
+/* ------------------------------------------------------------------ footer */
+html:has(main.public-light) .site-footer {
+  font: var(--tz-type-caption);
+  color: var(--tz-color-ink-3);
+  border-top-color: var(--tz-color-border);
+  background: var(--tz-color-surface);
+}
+
+html:has(main.public-light) .site-footer a {
+  color: var(--tz-color-primary);
+}
+
+/* ------------------------------------------------------------------ shared light page elements */
+.public-light .eyebrow {
+  font: var(--tz-weight-semibold) var(--tz-text-xs) / 1.4 var(--tz-font-sans);
+  letter-spacing: var(--tz-tracking-caps);
+  color: var(--pl-accent);
+}
+
+.public-light .eyebrow::before {
+  border: 0;
+  border-radius: 1px;
+  background: var(--tz-color-cta);
+}
+
+.public-light code {
+  font-family: var(--tz-font-mono);
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-primary-soft);
+  color: var(--tz-color-ink);
+  border: 0;
+}
+
+.public-light a:not([class]) {
+  color: var(--tz-color-primary);
+  text-underline-offset: 3px;
+}
+
+.public-light .button {
+  border-radius: var(--tz-radius-button);
+  font: var(--tz-type-button);
+  height: 44px;
+}
+
+.public-light .button--primary {
+  background: color-mix(in srgb, var(--tz-color-primary) var(--pl-mix), var(--ink));
+  border-color: color-mix(in srgb, var(--tz-color-primary) var(--pl-mix), var(--ink));
+  color: color-mix(in srgb, var(--tz-color-on-primary) var(--pl-mix), var(--bg));
+}
+
+.public-light .button--primary:hover {
+  background: var(--tz-color-primary-hover);
+  border-color: var(--tz-color-primary-hover);
+}
+
+.public-light .button--ghost {
+  color: var(--pl-ink);
+  border-color: var(--pl-line-strong);
+  background: color-mix(in srgb, var(--tz-color-surface) var(--pl-mix), transparent);
+}
+
+.public-light .button--ghost:hover {
+  border-color: var(--pl-accent);
+  color: var(--pl-accent);
+}

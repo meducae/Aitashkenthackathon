@@ -1,20 +1,47 @@
-import { useState, type CSSProperties } from 'react'
-import { hero as copy, pipeline } from '../content'
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { hero as copy } from '../content'
 import { IntroExperience } from '../intro/IntroExperience'
 import { Link } from '../components/Link'
+import { HeroStat } from './home/HeroStat'
+import { useHasQueryClient } from './home/publicData'
+import './home/landing.css'
+
+// Everything below the hero (data sections, charts, icons) is a separate chunk: the index stays light for the intro.
+const LandingSections = lazy(() => import('./home/LandingSections'))
 
 const reveal = (key: string) => ({ '--r': `var(--reveal-${key}, 1)` }) as CSSProperties
+
+/** The still of the emblem's final pose (rendered from the same engine) the dark stage dissolves into. */
+const EMBLEM_STILL = '/emblem/emblem-still-1024.webp'
 
 export function HomePage() {
   // Elements in state (callback refs) so the intro effect starts once both exist.
   const [hero, setHero] = useState<HTMLElement | null>(null)
+  const heroNode = useRef<HTMLElement | null>(null)
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
+  // Data needs the app's QueryClientProvider; the intro's own tests render the bare page without it.
+  const withData = useHasQueryClient()
+
+  // When the intro does not play (repeat visit, deep link, no WebGL), the headline still arrives with a short kinetic
+  // entrance. Read once after the intro's own layout effect (children run first) has set html[data-intro].
+  useLayoutEffect(() => {
+    if (hero && !document.documentElement.dataset.intro) heroNode.current?.setAttribute('data-entrance', '')
+  }, [hero])
 
   return (
-    <main id="main">
-      <section ref={setHero} className="hero" aria-labelledby="hero-title">
+    <main id="main" className="landing public-light">
+      <section
+        ref={(el) => {
+          heroNode.current = el
+          setHero(el)
+        }}
+        className="hero landing-hero"
+        aria-labelledby="hero-title"
+      >
         <IntroExperience host={hero} slot={slot} />
-        <div ref={setSlot} className="hero__slot" aria-hidden="true" />
+        <div ref={setSlot} className="hero__slot" aria-hidden="true">
+          <img className="landing-emblem" src={EMBLEM_STILL} alt="" decoding="async" fetchPriority="low" />
+        </div>
         <div className="hero__content">
           <p className="eyebrow reveal-item" style={reveal('eyebrow')}>
             {copy.eyebrow}
@@ -22,7 +49,7 @@ export function HomePage() {
           <h1 id="hero-title" className="hero__title" tabIndex={-1}>
             {copy.titleLines.map((line, i) => (
               <span key={line} className="line-mask">
-                <span className="line reveal-line" style={reveal(`line${i + 1}`)}>
+                <span className="line reveal-line" style={{ ...reveal(`line${i + 1}`), '--n': i } as CSSProperties}>
                   {line}
                 </span>
               </span>
@@ -40,28 +67,15 @@ export function HomePage() {
               {copy.secondary.label}
             </Link>
           </div>
+          {withData && <HeroStat />}
         </div>
       </section>
 
-      <section id="jarayon" className="section pipeline" aria-labelledby="pipeline-title">
-        <header className="section__head">
-          <p className="eyebrow">Jarayon</p>
-          <h2 id="pipeline-title">Kuzatuvdan dalilgacha besh bosqich.</h2>
-          <p className="section__lede">
-            Kirish animatsiyasidagi har bir holat shu bosqichlardan biri. Hisob-kitob tushuntiriladi va har bir natija asl
-            kuzatuv satriga qaytariladi.
-          </p>
-        </header>
-        <ol className="pipeline__list">
-          {pipeline.map((step) => (
-            <li key={step.code} className="pipeline__step">
-              <span className="pipeline__code">{step.code}</span>
-              <h3>{step.title}</h3>
-              <p>{step.body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+      {withData && (
+        <Suspense fallback={null}>
+          <LandingSections />
+        </Suspense>
+      )}
     </main>
   )
 }
