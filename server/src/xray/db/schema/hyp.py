@@ -68,17 +68,17 @@ APPEND_ONLY = (
 )
 
 
-def _case() -> Column:  # type: ignore[type-arg]
+def _case() -> Column:
     return Column(
         "case_id", UUID(as_uuid=True), ForeignKey("inv.cases.id", ondelete="RESTRICT"), nullable=False
     )
 
 
-def _user(name: str = "created_by", nullable: bool = True) -> Column:  # type: ignore[type-arg]
+def _user(name: str = "created_by", nullable: bool = True) -> Column:
     return Column(name, UUID(as_uuid=True), ForeignKey("iam.users.id"), nullable=nullable)
 
 
-def _at(name: str = "created_at") -> Column:  # type: ignore[type-arg]
+def _at(name: str = "created_at") -> Column:
     return Column(name, DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
