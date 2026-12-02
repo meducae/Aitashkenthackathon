@@ -31,7 +31,7 @@ retail prices.
 | `POST /simulation/scenarios`, `POST /simulation/scenarios/{id}/validate`, `POST /simulation/runs`, `POST /simulation/runs/{id}/cancel` (owner only) | `simulation.run` |
 | `GET /simulation/scenarios`, `GET /simulation/scenarios/{id}` | `market.read` |
 | `GET /simulation/runs` (filters include `evaluation`, `showcase`), `GET /simulation/runs/{id}` | `market.read` |
-| `GET /simulation/runs/{id}/results`, `/observations`, `/agents`, `/cards`, `/consumer-impact` | `market.read` |
+| `GET /simulation/runs/{id}/results`, `/paths`, `/observations`, `/agents`, `/cards`, `/consumer-impact` | `market.read` |
 | `POST /simulation/compare` | `market.read` |
 | `GET /simulation/parameters` | `market.read` |
 | `POST /simulation/price-scenario` | `market.read` |

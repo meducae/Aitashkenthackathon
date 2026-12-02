@@ -5,6 +5,7 @@ import {
   effectivePeriod,
   entryHref,
   entryName,
+  geographyLabel,
   latestEdition,
   marketSide,
   matchesSearch,
@@ -106,6 +107,12 @@ describe('observed product series', () => {
     expect(marketSide(dataset({ market_type: 'retail' }))).toBe('retail')
     expect(primaryPriceType(dataset())).toBe('range_min')
     expect(primaryPriceType(dataset({ price_types: [{ price_type: 'avg', label_uz: 'O‘rtacha', primary: false }] }))).toBe('avg')
+  })
+
+  it('names a dataset\u2019s geographic level, and says so when the server knows none', () => {
+    expect(geographyLabel('district')).toBe('Tumanlar')
+    expect(geographyLabel('region')).toBe('Viloyatlar')
+    expect(geographyLabel(null)).toBe('Hudud darajasi ko‘rsatilmagan')
   })
 
   it('charts the price measures over the date dimension and leaves counts in the table', () => {

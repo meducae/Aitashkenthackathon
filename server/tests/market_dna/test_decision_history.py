@@ -95,7 +95,18 @@ def test_documented_events_and_promo_states(history_ctx: AnalyticsContextImpl) -
     ]
     supplier = h.events[0]
     assert supplier.source == "Faktura 12 (sinov)" and supplier.rows[0].obs_date == date(2025, 2, 17)
-    assert not any("2.4.0" in text for text in h.limitations)  # event columns present
+    assert not any("observation_evidence" in text for text in h.limitations)  # the evidence table is there
+
+
+def test_snapshots_before_contract_2_4_0_read_promo_only(
+    history_before_evidence: AnalyticsContextImpl,
+) -> None:
+    h = _daily(history_before_evidence, "E1")
+    assert [(e.kind, e.obs_date) for e in h.events] == [
+        ("promo_started", date(2025, 3, 3)),
+        ("promo_ended", date(2025, 3, 6)),
+    ]
+    assert any("observation_evidence" in text and "faqat chegirma" in text for text in h.limitations)
 
 
 @pytest.mark.parametrize(

@@ -60,13 +60,43 @@ migrations and `docs/architecture/CONTRACTS.md`, and reviews and merges your bra
   worktree root:
   `set -o pipefail && (cd server && uv run ruff format --check src tests && uv run ruff check src tests && uv run mypy && uv run pytest) && (cd web && npm run typecheck && npm run lint && npm test && npm run build) && git add <paths> && git commit -m "<message>"`
 - Iterate with the checks your change touches; run the full set before every commit.
-- **One full gate at a time on this machine.** Every session shares it, and parallel full gates push it into swap,
+- **One session gate at a time on this machine.** Every session shares it, and parallel full gates push it into swap,
   where tests time out at random. Run the full set (the chain that ends in your commit) under the shared lock, so
   gates queue: `/usr/bin/lockf -k -t 7200 /Users/mac/Desktop/COMPETITION-XRAYAI/var/gate.lock sh -c '<checks && git add … && git commit …>'`.
-  Targeted test runs while iterating do not need the lock.
+  Targeted test runs while iterating do not need the lock. If your gate has waited about 20 minutes, stop it, run the
+  targeted tests of what you changed, commit, and tell the lead: the lead's integration gate has its own lane and runs
+  the full set on the combined result before anything reaches `platform/v1`.
+- **Slow tests are defects.** Web tests may take up to 20 s before they time out, because the machine is loaded; the
+  gate lists every test that took 5 s or more. A test that takes over 5 s when run alone must be made faster.
 - The lead merges a branch only through a gate that runs every server and web check on the merge result.
 - A lead contract change that needs your implementation arrives on a `lead/<area>-contract` branch: merge it into
   your branch, implement, and both land in one merge.
+
+## Quality standard (the user's order of 2026-12-03)
+The user asked that every code-writing session work at maximum effort and quality ("mainga buyruq ber kerakli code
+yozadigan sessionlarni max ultra code da qilsin"). The effort level is set by the user in each terminal; the standard is:
+1. Think through design and correctness before editing.
+2. Every behaviour change comes with a test.
+3. Run the full gate under the gate lock before reporting done (or, after about 20 minutes in the queue, the targeted
+   tests, saying so; the lead's integration gate runs the full set).
+4. Non-trivial or risky changes get an independent code-reviewer or security-reviewer pass before they are reported done.
+5. No placeholders, mock numbers or shortcuts presented as finished.
+6. The report shows the commands run and their results, and names anything not verified.
+
+## Verifying in a browser
+- Verify your screens on your own stack: your own API port, your own throwaway database and a snapshot built with the
+  same commands as the shared one (`xray migrate`, `xray sources seed`, the ingest commands in `docs/data`,
+  `xray regulatory load`, `xray snapshot build --wait`). Create your test login there.
+- The shared development stack (API on 8740) is checked by the lead and the supervisor. Creating logins for sessions on
+  the shared database is blocked by the permission system; do not look for another way, and do not read `.env` files.
+- A real-stack check is part of done: contract-shaped fixtures do not replace it (a screen that passed on fixtures
+  failed on the real snapshot because the real dataset had two price types).
+
+## Shared files under directive 08
+- The visual system (`web/src/design-system/**`, the workspace shell in `web/src/workspace/**`, `web/src/charts/theme.ts`)
+  belongs to session web and lands first; adopt its tokens and layout primitives, never fork them.
+- Routes (`web/src/app/router.tsx`), contracts (`server/src/xray/contracts/**`), migrations and `package.json` change
+  only through the lead, or on your branch when the lead has said so for that change.
 
 ## Done means
 Implemented, tested (exact commands and counts in your final message), lint and types clean, committed on your

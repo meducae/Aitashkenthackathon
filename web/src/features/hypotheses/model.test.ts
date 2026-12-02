@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { CASE, explanation, MATRIX, oe, ROWS, row } from './fixtures.test-helpers'
 import { isMarketId } from './marketId'
-import { assessmentCounts, decompositionOf, eventMarkers, eventSourceOf, filterRows, movementOf, scopeEventOf, supportedTogether } from './model'
+import { matrixRows } from './blocks/adapters'
+import { assessmentCounts, decompositionOf, eventMarkers, eventSourceOf, filterRows, movementOf, scopeEventOf, stateTally, supportedTogether } from './model'
+import { assessmentOf, EVALUATION_STATUS } from './status'
 
 describe('observed against expected', () => {
-  it('compares the explanation’s observed change with its expected interval over the same window', () => {
-    expect(movementOf(oe(true), explanation(true))).toEqual({ observed_pct: 12, expected_pct: 2, low_pct: -1, high_pct: 5, level: 0.95, residual_pct: 9.8 })
+  it('compares the API’s observed change with its expected interval over the same window', () => {
+    expect(movementOf(oe(true))).toEqual({ observed_pct: 12, expected_pct: 2, low_pct: -1, high_pct: 5, level: 0.95, residual_pct: 9.8 })
   })
 
-  it('has nothing to compare without a fitted model, or before the explanation is known', () => {
-    expect(movementOf(oe(false), explanation(true))).toBeNull()
-    expect(movementOf(oe(true), undefined)).toBeNull()
+  it('has nothing to compare without a fitted model', () => {
+    expect(movementOf(oe(false))).toBeNull()
   })
 
   it('reads the API’s event markers', () => {
@@ -40,21 +41,23 @@ describe('decomposition', () => {
 })
 
 describe('matrix filters', () => {
+  const VIEWS = matrixRows(ROWS)
+
   it('filters by assessment, by unresolved and by evidence availability', () => {
-    expect(filterRows(ROWS, 'SUPPORTING_EVIDENCE', 'all').map((r) => r.hypothesis_id)).toEqual(['H01', 'H02'])
-    expect(filterRows(ROWS, 'unresolved', 'all').map((r) => r.hypothesis_id)).toEqual(['H03', 'H11'])
-    expect(filterRows(ROWS, 'no_assessment', 'all').map((r) => r.hypothesis_id)).toEqual(['H03', 'H14'])
-    expect(filterRows(ROWS, 'all', 'missing').map((r) => r.hypothesis_id)).toEqual(['H03'])
-    expect(filterRows(ROWS, 'all', 'complete')).toHaveLength(4)
+    expect(filterRows(VIEWS, 'SUPPORTING_EVIDENCE', 'all').map((r) => r.id)).toEqual(['H01', 'H02'])
+    expect(filterRows(VIEWS, 'unresolved', 'all').map((r) => r.id)).toEqual(['H03', 'H11'])
+    expect(filterRows(VIEWS, 'no_assessment', 'all').map((r) => r.id)).toEqual(['H03', 'H14'])
+    expect(filterRows(VIEWS, 'all', 'missing').map((r) => r.id)).toEqual(['H03'])
+    expect(filterRows(VIEWS, 'all', 'complete')).toHaveLength(4)
   })
 
   it('counts assessments only among evaluated hypotheses', () => {
-    expect(assessmentCounts(ROWS)).toEqual({ all: 5, unresolved: 2, no_assessment: 2, SUPPORTING_EVIDENCE: 2, INCONCLUSIVE: 1 })
+    expect(assessmentCounts(VIEWS)).toEqual({ all: 5, unresolved: 2, no_assessment: 2, SUPPORTING_EVIDENCE: 2, INCONCLUSIVE: 1 })
   })
 
   it('names every supported hypothesis instead of picking one', () => {
-    expect(supportedTogether(MATRIX)).toEqual(['H01', 'H02'])
-    expect(supportedTogether({ ...MATRIX, rows: [row({ evidence_assessment: 'MIXED_EVIDENCE' })] })).toEqual([])
+    expect(supportedTogether(matrixRows(MATRIX.rows))).toEqual(['H01', 'H02'])
+    expect(supportedTogether(matrixRows([row({ evidence_assessment: 'MIXED_EVIDENCE' })]))).toEqual([])
   })
 })
 
@@ -69,8 +72,15 @@ describe('case scope as an event', () => {
       observation_start: '2026-11-16',
       observation_end: '2026-11-23',
       entity_ids: ['narxstat:1726290'],
+      market_id: null,
       mode: 'observed',
     })
+  })
+
+  it('passes a well-formed market id from the case, never a malformed one', () => {
+    const district = { ...scoped, data_classes: ['aggregated_observations'], entity_ids: ['narxstat:1726290'] }
+    expect(scopeEventOf({ ...district, market_id: 'district:toshkent_shahri:1726290' })?.market_id).toBe('district:toshkent_shahri:1726290')
+    expect(scopeEventOf({ ...district, market_id: 'toshkent-shahri.yashnobod' })?.market_id).toBeNull()
   })
 
   it('keeps a synthetic case in evaluation mode, and needs a series and a period', () => {
@@ -87,8 +97,23 @@ describe('case scope as an event', () => {
 })
 
 describe('case signals as events', () => {
-  it('maps the producing engine to the event origin', () => {
-    expect(eventSourceOf({ signal_id: 's', engine: 'surveillance' } as never)).toEqual({ origin: 'surveillance_signal', signal_id: 's' })
-    expect(eventSourceOf({ signal_id: 's', engine: 'screening' } as never)).toEqual({ origin: 'screening_signal', signal_id: 's' })
+  it('sends the signal; the server records the producing engine', () => {
+    expect(eventSourceOf({ signal_id: 's', engine: 'surveillance' } as never)).toEqual({ origin: 'signal', signal_id: 's' })
+  })
+})
+
+describe('hypotheses summary for the case page', () => {
+  it('tallies rows by what they show: the assessment when evaluated, otherwise the evaluation status', () => {
+    const tally = stateTally(ROWS)
+    expect(tally.map((t) => [t.p.label, t.ids])).toEqual(
+      ROWS.reduce<[string, string[]][]>((acc, r) => {
+        const label = r.evaluation_status === 'EVALUATED' ? assessmentOf(r.evaluation_status, r.evidence_assessment).label : EVALUATION_STATUS[r.evaluation_status].label
+        const hit = acc.find(([l]) => l === label)
+        if (hit) hit[1].push(r.hypothesis_id)
+        else acc.push([label, [r.hypothesis_id]])
+        return acc
+      }, []),
+    )
+    expect(tally.reduce((n, t) => n + t.ids.length, 0)).toBe(ROWS.length)
   })
 })

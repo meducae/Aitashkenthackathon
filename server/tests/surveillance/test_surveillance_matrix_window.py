@@ -13,10 +13,11 @@ from surveillance_helpers import DAYS, NO_RATES, rates
 
 from xray.contracts.surveillance import MatrixRequest
 from xray.core.schemas import Provenance
+from xray.modules.sources.catalog import PRICE_CSV_V1
 from xray.modules.surveillance import service
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import RuleSet, default_rules
-from xray.modules.surveillance.upload import Row, load_into_duckdb
+from xray.modules.surveillance.upload import load_into_duckdb, parse_upload
 from xray.warehouse.testing import TRUTH
 
 UNBOUNDED = 20_000  # days: every series' whole history
@@ -31,12 +32,12 @@ def _weekdays(start: date, n: int) -> list[date]:
     return out
 
 
-def _walks(seed: int, n_series: int, n_days: int) -> tuple[list[Row], list[date]]:
+def _walks(seed: int, n_series: int, n_days: int) -> tuple[bytes, list[date]]:
     """Long rises with flat stretches and dips below the floor (so tolerant modes rarely reset), sudden drops, gaps,
     and sparse series whose previous point lies far before the window."""
     rnd = random.Random(seed)
     days = _weekdays(date(2023, 1, 2), n_days)
-    rows, line = [], 0
+    rows, line = [",".join(PRICE_CSV_V1)], 0
     for s in range(n_series):
         price = Decimal(10_000)
         sparse = s % 7 == 0
@@ -53,10 +54,14 @@ def _walks(seed: int, n_series: int, n_days: int) -> tuple[list[Row], list[date]
             elif s % 3:
                 price -= 500  # a real decrease
             line += 1
-            rows.append(
-                Row(line, d, f"E{s}", None, "sugar", None, "t", "range_min", price, None, None, f"r{line}")
-            )
-    return rows, days
+            rows.append(f"{d.isoformat()},E{s},,sugar,,t,range_min,{price},,,r{line}")
+    return ("\n".join(rows) + "\n").encode(), days
+
+
+def _load(raw: bytes):  # type: ignore[no-untyped-def]
+    """The walks as verify-upload loads them (the shared parser and the build's writers): (con, dataset id)."""
+    up = parse_upload(raw, Provenance.observed_public, date(2026, 12, 2))
+    return load_into_duckdb(up), up.dataset.dataset_id
 
 
 def _same(con, snapshot: str, req: MatrixRequest, rules: RuleSet, rate_table: RateTable, monkeypatch) -> int:  # type: ignore[no-untyped-def]
@@ -75,14 +80,14 @@ def _same(con, snapshot: str, req: MatrixRequest, rules: RuleSet, rate_table: Ra
 @pytest.mark.parametrize("mode", ["strict", "non_decreasing", "flat_interrupted"])
 @pytest.mark.parametrize("min_move", [0.0, 0.01, 1.0])
 def test_bounded_matrix_equals_the_whole_history(mode: str, min_move: float, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    rows, days = _walks(seed=716, n_series=24, n_days=520)
-    con = load_into_duckdb(rows, Provenance.observed_public)
+    raw, days = _walks(seed=716, n_series=24, n_days=520)
+    con, dataset_id = _load(raw)
     try:
         rules = default_rules()
         for start in (days[5], days[200], days[400], days[-30]):
             for length in (1, 30, 120):
                 req = MatrixRequest(
-                    dataset_id="upload",
+                    dataset_id=dataset_id,
                     date_from=start,
                     date_to=start + timedelta(days=length),
                     mode=mode,
@@ -95,8 +100,8 @@ def test_bounded_matrix_equals_the_whole_history(mode: str, min_move: float, mon
 
 def test_the_reload_path_is_exercised(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """Some series of the random walks need their whole history (non_decreasing, small floor), others do not."""
-    rows, days = _walks(seed=716, n_series=24, n_days=520)
-    con = load_into_duckdb(rows, Provenance.observed_public)
+    raw, days = _walks(seed=716, n_series=24, n_days=520)
+    con, dataset_id = _load(raw)
     calls: list[int] = []
     real = service.data.load_series
 
@@ -109,7 +114,7 @@ def test_the_reload_path_is_exercised(monkeypatch) -> None:  # type: ignore[no-u
         monkeypatch.setattr(service.data, "load_series", counting)
         service.clear_cache()
         req = MatrixRequest(
-            dataset_id="upload", date_from=days[400], date_to=days[460], mode="non_decreasing"
+            dataset_id=dataset_id, date_from=days[400], date_to=days[460], mode="non_decreasing"
         )
         service.matrix(con, "snp_walks", req, default_rules(), NO_RATES, all_rows=True)
         service.clear_cache()

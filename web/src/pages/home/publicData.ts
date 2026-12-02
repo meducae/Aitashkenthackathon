@@ -5,8 +5,7 @@
  * A reader returns null or an empty list when the result does not carry what a section needs, and the section is then
  * not rendered.
  */
-import { useContext } from 'react'
-import { QueryClientContext, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { getJson, rawFetch } from '../../api/client'
 import { formatDate } from '../../lib/format'
 import type {
@@ -21,11 +20,6 @@ import type {
 export type { PublicEvidence, PublicHighlight, PublicHighlights, PublicRegistryCoverage, PublicSimulationTeaser }
 
 const STALE = 5 * 60_000
-
-/** The landing reads data only inside the app's QueryClientProvider (the intro tests render the bare page). */
-export function useHasQueryClient(): boolean {
-  return useContext(QueryClientContext) !== undefined
-}
 
 export function useHighlights() {
   return useQuery({

@@ -1,6 +1,7 @@
 /**
- * Region 1, event summary: what moved, whose prices, where, when, by how much, under which registry, from which
- * source, how completely observed, and the case's status. Every value is the MarketEvent as the API normalized it.
+ * Region 1, the event as the workspace's top strip: what moved, by how much, when, the data class and quality, and the
+ * run's state in one dense band; whose prices, where, under which registry, from which source and how completely
+ * observed open on demand. Every value is the MarketEvent as the API normalized it.
  */
 import { Badge } from '../../design-system/components'
 import { formatDate, formatDecimalString, formatNumber, formatPercent } from '../../lib/format'
@@ -17,7 +18,6 @@ import {
   QUALITY_UZ,
   shortId,
 } from './model'
-import { Region } from './parts'
 import styles from './HypothesesPage.module.css'
 
 const REGISTRY_UZ: Record<string, string> = {
@@ -32,16 +32,28 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
   const quality = QUALITY_UZ[event.data_quality_status]
   const spec = typeof event.product_specification['spec_label'] === 'string' ? event.product_specification['spec_label'] : null
   return (
-    <Region id="hodisa" no={1} title="Hodisa">
-      <p className={styles.inline}>
-        <Badge size="sm" tone="neutral" icon="pulse">
-          {EVENT_TYPE_UZ[event.event_type]}
-        </Badge>
+    <section id="hodisa" aria-labelledby="hodisa-h" className={styles.summary}>
+      <div className={styles.strip}>
+        <h2 id="hodisa-h" className={styles.stripTitle}>
+          <Badge size="sm" tone="neutral" icon="pulse">
+            {EVENT_TYPE_UZ[event.event_type]}
+          </Badge>
+          <span>{event.product_label}</span>
+        </h2>
+        <span className={styles.stripFigure}>{formatPercent(event.percentage_change, 2)}</span>
+        <span className={styles.muted}>
+          {formatDate(event.observation_start)} – {formatDate(event.observation_end)} · {formatNumber(event.duration_days)} kun
+        </span>
         <DataClassBadge value={event.data_origin} size="sm" />
         <Badge size="sm" tone={quality.tone} icon={quality.tone === 'critical' ? 'critical' : quality.tone === 'warning' ? 'warning' : quality.tone === 'success' ? 'check-circle' : 'minus'}>
           {quality.label}
         </Badge>
-      </p>
+        <span className={styles.muted}>
+          {run ? `${run.retrospective ? 'retrospektiv holat sanasi' : 'holat sanasi'} ${formatDate(run.as_of)}` : 'hali baholanmagan'}
+        </span>
+      </div>
+      <details className={styles.stripDetails}>
+        <summary className={styles.muted}>Hodisa tafsilotlari</summary>
       <dl className={styles.facts}>
         <div>
           <dt>Mahsulot</dt>
@@ -145,7 +157,7 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
           <dd>
             {run ? (
               <>
-                {formatDate(run.created_at)} · holat sanasi {formatDate(run.as_of)}
+                {formatDate(run.created_at)} · {run.retrospective ? 'retrospektiv holat sanasi (real vaqt emas)' : 'holat sanasi'} {formatDate(run.as_of)}
                 <span className={styles.muted}> · metodika {run.methodology_version}</span>
               </>
             ) : (
@@ -161,6 +173,7 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
           ))}
         </ul>
       )}
-    </Region>
+      </details>
+    </section>
   )
 }

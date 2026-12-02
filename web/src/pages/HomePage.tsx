@@ -2,12 +2,14 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState, type CSSProperties }
 import { hero as copy } from '../content'
 import { IntroExperience } from '../intro/IntroExperience'
 import { Link } from '../components/Link'
-import { HeroStat } from './home/HeroStat'
-import { useHasQueryClient } from './home/publicData'
+import { useHasQueryClient } from './home/hasQueryClient'
 import './home/landing.css'
 
 // Everything below the hero (data sections, charts, icons) is a separate chunk: the index stays light for the intro.
 const LandingSections = lazy(() => import('./home/LandingSections'))
+// The hero figure and the data readers too: it needs the API's answer before it can show anything, and the intro
+// plays for longer than the chunk takes to load.
+const HeroStat = lazy(() => import('./home/HeroStat').then((m) => ({ default: m.HeroStat })))
 
 const reveal = (key: string) => ({ '--r': `var(--reveal-${key}, 1)` }) as CSSProperties
 
@@ -67,7 +69,11 @@ export function HomePage() {
               {copy.secondary.label}
             </Link>
           </div>
-          {withData && <HeroStat />}
+          {withData && (
+            <Suspense fallback={null}>
+              <HeroStat />
+            </Suspense>
+          )}
         </div>
       </section>
 

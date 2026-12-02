@@ -688,3 +688,10 @@
   gap: var(--tz-space-1);
   min-width: 0;
 }
+
+/* A signal card's footer actions (opening an investigation). */
+.signalActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2);
+}

@@ -3,38 +3,16 @@
  * the dated table below carries the same selection and evidence path. Legends are HTML, beside the map: one for the
  * price level, one for the change since the previous observation (marks and numbers, not colour).
  */
-import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Notice, Skeleton } from '../../design-system/components'
 import { formatPrice } from './format'
-import { BOUNDARIES_ATTRIBUTION } from './districts'
+import { BoundaryAttribution, MapBoundary } from './mapSupport'
+import { webglAvailable } from './webgl'
 import { LEVEL_CLASSES } from './model'
 import type { MapDistrict } from './DistrictMap'
 import styles from './Local.module.css'
 
 const DistrictMap = lazy(() => import('./DistrictMap'))
-
-function webglAvailable(): boolean {
-  if (typeof window === 'undefined' || typeof WebGLRenderingContext === 'undefined') return false
-  try {
-    const canvas = document.createElement('canvas')
-    return Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'))
-  } catch {
-    return false
-  }
-}
-
-class MapBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  componentDidCatch() {
-    this.props.onError()
-  }
-  render() {
-    return this.state.failed ? null : this.props.children
-  }
-}
 
 export interface MapAreaProps {
   districts: readonly MapDistrict[]
@@ -92,16 +70,7 @@ export function MapArea({ districts, selected, onSelect, range }: MapAreaProps) 
             <span aria-hidden="true">=</span> o‘zgarmagan
           </span>
         </div>
-        <p className={styles.attribution}>
-          Tuman chegaralari: {BOUNDARIES_ATTRIBUTION} (ODbL 1.0)
-          {verified === true
-            ? ' · fayl sha256 bilan tekshirildi'
-            : verified === false
-              ? ' · fayl sha256 ga mos emas'
-              : verified === null
-                ? ' · sha256 tekshirilmadi: bu sahifada brauzer xesh hisoblay olmaydi (faqat HTTPS yoki localhost)'
-                : ''}
-        </p>
+        <BoundaryAttribution what="Tuman chegaralari" verified={verified} />
       </div>
     </div>
   )
