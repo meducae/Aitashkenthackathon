@@ -15,6 +15,7 @@ from analyst_helpers import analyst_config, ask, kinds, new_session, of
 from sqlalchemy import select
 
 from xray.contracts.analyst import SessionState
+from xray.core.timeutil import tashkent_today
 from xray.db.schema import ai, iam
 from xray.modules.analyst import router as analyst_router
 from xray.modules.analyst import runner, store
@@ -129,7 +130,8 @@ def test_refusal_is_a_failure_not_an_answer(client, users, engine, scripted) -> 
     events = ask(client, new_session(client), "Rad etish")
     failed = of(events, "run.failed")[0]
     assert failed["error_category"] == "refusal" and of(events, "block") == []
-    assert _run_row(engine, failed["run_id"]).error_category == error_category("refusal")
+    assert _run_row(engine, failed["run_id"]).error_category == "refusal"  # a category since migration 0005
+    assert error_category("context_window") == "context_window" and error_category("unheard_of") == "internal"
 
 
 def test_cancel_stops_the_provider_stream(client, users, engine, scripted) -> None:  # type: ignore[no-untyped-def]
@@ -206,3 +208,74 @@ def test_client_disconnect_cancels_the_run(engine, users, analyst_snapshot) -> N
     row = _run_row(engine, run_id)
     assert row.status == "cancelled" and row.cancel_reason == "client_disconnected"
     assert run_id not in runner._ACTIVE
+
+
+def test_concurrent_runs_share_the_daily_budget(engine, users, analyst_snapshot) -> None:  # type: ignore[no-untyped-def]
+    """Each run re-reads the day's usage before every model request, so parallel runs cannot each spend the whole
+    budget: without that, two runs here would spend 2 x 1200 tokens of a 1000-token day."""
+    owner = users.create(["analyst"])
+    with engine.begin() as conn:
+        owner_id = str(conn.execute(select(iam.users.c.id).where(iam.users.c.username == owner)).scalar_one())
+
+    def run_input(question: str) -> RunInput:
+        with engine.begin() as conn:
+            session = store.create_session(conn, owner_id, None, SessionState())
+            _u, turn_id, run_id = store.start_turn(
+                conn,
+                owner_id=owner_id,
+                session_id=str(session.id),
+                question=question,
+                mode="standard",
+                model="claude-sonnet-5-5",
+                context={},
+                state=SessionState(),
+                snapshot_id=None,
+                request_id=None,
+            )
+        return RunInput(
+            owner_id=owner_id,
+            owner_ref="ana_test",
+            permissions=frozenset({"ai.use", "market.read"}),
+            session_id=str(session.id),
+            run_id=run_id,
+            assistant_turn_id=turn_id,
+            question=question,
+            mode="standard",
+            selection=None,
+            state=SessionState(),
+            history_text="",
+            snapshot_id=None,
+            snapshot_path=None,
+            snapshot_info={},
+            session_run_ids=[run_id],
+        )
+
+    def script() -> FakeAnthropic:  # 400 budget tokens per request, five rounds before the answer would end
+        rounds = [
+            assistant(
+                tool_use(0, "emit_block", LIMITATION, tool_id=f"b{i}"),
+                stop_reason="tool_use",
+                input_tokens=300,
+                output_tokens=100,
+            )
+            for i in range(5)
+        ]
+        return FakeAnthropic([*rounds, assistant(text(0, ""), input_tokens=300, output_tokens=100)])
+
+    cfg = analyst_config(max_provider_retries=0, daily_token_budget=1000)
+
+    async def consume(inp: RunInput) -> dict[str, Any]:
+        last: dict[str, Any] = {}
+        async for event in AnalystRun(inp, cfg=cfg, engine=engine, client=script()).events():
+            last = event.model_dump(mode="json")
+        return last
+
+    async def both() -> list[dict[str, Any]]:
+        return list(await asyncio.gather(consume(run_input("Birinchi")), consume(run_input("Ikkinchi"))))
+
+    finals = asyncio.run(both())
+    assert [f["type"] for f in finals] == ["run.failed", "run.failed"]
+    assert {f["error_category"] for f in finals} == {"budget_exceeded"}
+    with engine.connect() as conn:
+        spent = store.used_tokens(conn, owner_id, tashkent_today())
+    assert spent <= 1000 + 2 * 400  # at most one request in flight per run past the limit

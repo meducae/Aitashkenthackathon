@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Literal
 
-from pydantic import Field, SecretStr, ValidationInfo, field_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from xray.settings import REPO_ROOT
@@ -72,6 +72,8 @@ class AnalystConfig(BaseSettings):
     standard_max_run_tokens: int = Field(default=400_000, ge=1_000)
     deep_max_run_tokens: int = Field(default=2_000_000, ge=1_000)
     daily_token_budget: int = Field(default=3_000_000, ge=0)
+    # Concurrent runs: at most this many per user, and one per session (409 otherwise).
+    max_active_runs_per_user: int = Field(default=2, ge=1, le=10)
 
     request_timeout_s: float = Field(default=120.0, gt=0, le=600)  # per HTTP request; streams ping while busy
     max_provider_retries: int = Field(default=3, ge=0, le=10)
@@ -114,15 +116,20 @@ class AnalystConfig(BaseSettings):
             raise ValueError("XRAY_ANALYST_PRICING_JSON must be a JSON object keyed by model id")
         return value
 
+    @model_validator(mode="after")
+    def _no_replay_in_production(self) -> AnalystConfig:
+        # Fails closed when the configuration is built: the production startup checks build it, so a replay
+        # directory there stops the server instead of answering with recorded responses.
+        if self.replay_dir:
+            from xray.settings import get_settings
+
+            if get_settings().env == "prod":
+                raise ValueError("XRAY_ANALYST_REPLAY_DIR is not allowed in production (XRAY_ENV=prod)")
+        return self
+
     @property
     def replaying(self) -> bool:
-        if not self.replay_dir:
-            return False
-        from xray.settings import get_settings
-
-        if get_settings().env == "prod":
-            raise RuntimeError("XRAY_ANALYST_REPLAY_DIR is not allowed in production")
-        return True
+        return bool(self.replay_dir)
 
     @property
     def configured(self) -> bool:
@@ -161,3 +168,14 @@ class AnalystConfig(BaseSettings):
 @lru_cache(maxsize=1)
 def get_analyst_config() -> AnalystConfig:
     return AnalystConfig()
+
+
+def check_production_config() -> None:
+    """For the production startup checks (app.create_app): the analyst configuration must build there, so a replay
+    directory stops the server at startup instead of failing each analyst request."""
+    from pydantic import ValidationError
+
+    try:
+        get_analyst_config()
+    except ValidationError as exc:
+        raise RuntimeError("; ".join(str(e["msg"]) for e in exc.errors())) from None
