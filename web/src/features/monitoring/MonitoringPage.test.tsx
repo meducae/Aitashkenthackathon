@@ -147,6 +147,17 @@ describe('MonitoringPage', () => {
     )
   })
 
+  it('says the snapshot is not built yet instead of showing an error', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/surveillance/datasets')
+        ? { status: 503, body: { title: 'Xizmat', status: 503, detail: 'Snapshot qurilmagan.', code: 'no_snapshot' } }
+        : routes(url),
+    )
+    renderAt('/monitoring')
+    expect(await screen.findByText('Tahliliy snapshot hali qurilmagan')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'CSV faylni tekshirish' }).getAttribute('href')).toBe('/uzex?tab=csv')
+  })
+
   it('shows an empty state before any dataset is loaded and a panel error without breaking the page', async () => {
     stubApi((url) => (url.pathname.endsWith('/surveillance/datasets') ? { body: [] } : routes(url)))
     const first = renderAt('/monitoring')

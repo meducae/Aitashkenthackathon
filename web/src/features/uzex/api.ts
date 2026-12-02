@@ -3,7 +3,7 @@
  * responses; the client formats, it never computes prices, changes or episodes.
  */
 import { keepPreviousData, useMutation, useQueries, useQuery } from '@tanstack/react-query'
-import { rawFetch } from '../../api/client'
+import { ApiProblem, rawFetch } from '../../api/client'
 import { toQueryString } from './filters'
 import type {
   EnterpriseSeries,
@@ -32,11 +32,17 @@ export const surveillanceKeys = {
   runs: (datasetId: string) => ['surveillance', 'runs', datasetId] as const,
 }
 
+/** The server has no analytical snapshot yet (503 no_snapshot): a state of the deployment, not a transient error. */
+export function isNoSnapshot(error: unknown): boolean {
+  return error instanceof ApiProblem && error.code === 'no_snapshot'
+}
+
 export function useDatasets() {
   return useQuery({
     queryKey: surveillanceKeys.datasets,
     queryFn: ({ signal }) => getJsonSignal<SurveillanceDataset[]>(`${BASE}/datasets`, undefined, signal),
     staleTime: 5 * 60_000,
+    retry: (count, error) => !isNoSnapshot(error) && !(error instanceof ApiProblem && error.status < 500) && count < 2,
   })
 }
 

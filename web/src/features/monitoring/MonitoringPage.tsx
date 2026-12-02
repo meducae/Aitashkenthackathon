@@ -27,7 +27,7 @@ import { rateOn, todayIso } from '../goods/model'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
 import { SYNTHETIC_REGISTRY_LABEL } from '../shared/dataClass'
 import { seriesChart } from '../shared/seriesChart'
-import { useDatasets, useEpisodes, useRunsByDataset, useSignals } from '../uzex/api'
+import { isNoSnapshot, useDatasets, useEpisodes, useRunsByDataset, useSignals } from '../uzex/api'
 import { eligibleDatasets } from '../uzex/filters'
 import { PRIORITY } from '../uzex/present'
 import type { Episode, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
@@ -71,6 +71,15 @@ export default function MonitoringPage() {
         <Skeleton shape="block" height="22rem" />
         <Skeleton shape="block" height="22rem" />
       </div>
+    )
+  } else if (datasetsQ.isError && isNoSnapshot(datasetsQ.error)) {
+    main = (
+      <EmptyState
+        icon="layer"
+        title="Tahliliy snapshot hali qurilmagan"
+        description={`${problemMessage(datasetsQ.error)} Hodisalar va epizodlar snapshot qurilib, kuzatuv hisoblangach shu yerda ko‘rinadi.`}
+        action={<Link href="/uzex?tab=csv">CSV faylni tekshirish</Link>}
+      />
     )
   } else if (datasetsQ.isError) {
     main = (
