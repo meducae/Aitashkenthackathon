@@ -309,7 +309,7 @@ def test_verify_upload_api(client, users, current_snapshot: str) -> None:  # typ
     )
     assert ok.status_code == 200, ok.text
     body = ok.json()
-    assert body["rows_accepted"] == 36 and body["episodes"][0]["observation_ids"][0] == "line:7"
+    assert body["rows_accepted"] == 36 and body["episodes"][0]["observation_ids"][0] == "line:8"  # header = 1
     assert {s["kind"] for s in body["signals"]} == {"persistent_price_increase", "abnormal_market_deviation"}
     bad_class = client.post(url, files={"file": ("x.csv", raw, "text/csv")}, data={"data_class": "retail"})
     assert bad_class.status_code == 422 and bad_class.json()["code"] == "invalid_data_class"
@@ -320,7 +320,7 @@ def test_verify_upload_api(client, users, current_snapshot: str) -> None:  # typ
     assert client.post(url, data={"data_class": "observed_public"}).status_code == 422  # no file
 
 
-def test_synthetic_fixture_verifies_completely_over_http(client, users) -> None:  # type: ignore[no-untyped-def]
+def test_synthetic_fixture_verifies_completely_over_http(client, users, engine) -> None:  # type: ignore[no-untyped-def]
     """The hand-made test fixture (not data) through the endpoint: every row accepted, its 10 hand-computed episodes."""
     from surveillance_helpers import synthetic_fixture_bytes
 
@@ -335,7 +335,13 @@ def test_synthetic_fixture_verifies_completely_over_http(client, users) -> None:
     assert (
         body["series"] == 4 and body["episodes_total"] == len(body["episodes"]) == 10
     )  # see test_surveillance_recompute
-    assert any("716" in x for x in body["limitations"])  # not evaluated for an upload, and says why
+    # Registry B as the next build copies it: sugar outside the basket is a limitation, never a rejection
+    from xray.modules.regulatory.service import monitored_products
+
+    with engine.connect() as conn:
+        basket = {r[4] for r in monitored_products(conn) if r[0] == "essential_goods"}
+    outside = [x for x in body["limitations"] if x.startswith("716 savati tashqarisida")]
+    assert bool(outside) == ("sugar" not in basket)
 
 
 def test_upload_sample_is_withdrawn(client, users) -> None:  # type: ignore[no-untyped-def]

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -126,7 +126,7 @@ class CalibrationRunOut(ApiModel):
     windows: dict[str, Any]
     targets: dict[str, Any]
     results: dict[str, Any]
-    created_at: Any
+    created_at: datetime
     data_class: Literal["estimated_parameters"] = "estimated_parameters"
 
 

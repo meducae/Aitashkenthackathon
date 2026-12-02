@@ -17,11 +17,13 @@ import duckdb
 
 from xray.contracts.observations import (
     RANGE_PAIR,
+    REGIONS_TABLE,
     SERIES_TABLE,
     FactorSeriesRequest,
     ObservationDatasetOut,
     ObservationPriceType,
     ObservationProductKey,
+    ObservationRegionsRequest,
     ObservationSeriesRequest,
 )
 from xray.contracts.results import (
@@ -42,7 +44,9 @@ from xray.core.errors import NotFound, UnprocessableData
 from xray.core.schemas import DataContext, Eligibility, Provenance
 from xray.core.timeutil import utcnow
 from xray.modules.sources import catalog, products
+from xray.modules.sources import regions as region_ref
 from xray.modules.sources.adapters.common import UNKNOWN_UNIT
+from xray.warehouse import asof
 
 METHOD_VERSION = "1.0"
 FREQ_ORDER = {"day": 0, "week": 1, "month": 2}
@@ -79,6 +83,12 @@ def _coverage_note(con: duckdb.DuckDBPyConnection, last: date | None, freq: str)
 NON_OBSERVED = (Provenance.synthetic_evaluation.value, Provenance.simulation_output.value)
 AGGREGATE_ENTITIES = ("market_aggregate", "district_aggregate", "city_aggregate", "region_aggregate")
 Geography = Literal["national", "region", "city", "district"]
+COARSE_FIRST: tuple[Geography, ...] = ("national", "region", "city", "district")
+# The level an aggregate entity stands for. market_aggregate has none of its own (one figure for a whole market).
+ENTITY_GEOGRAPHY: dict[str, Geography] = {
+    "region_aggregate": "region", "city_aggregate": "city", "district_aggregate": "district",
+}  # fmt: skip
+# The level a source states for rows that are not regional statistics: exchange data are one national market.
 GEOGRAPHY: dict[str, Geography] = {
     "uzex_registry_sample": "national",
     "uzex_monitoring": "national",
@@ -157,6 +167,22 @@ def _price_types(types: set[str]) -> set[str]:
     return out
 
 
+def _members(price_type: str) -> tuple[str, ...]:
+    return ("range_min", "range_max") if price_type == RANGE_PAIR else (price_type,)
+
+
+def _type_geography(dataset_id: str, rows: list[tuple[Any, ...]]) -> Geography | None:
+    """One price type's level: the statistics' own level when every row is one (a type mixing levels has none),
+    else the level the source states, else region when every row names a region."""
+    entity_types = {t for r in rows for t in r[12]}
+    if entity_types and entity_types <= ENTITY_GEOGRAPHY.keys():
+        levels = {ENTITY_GEOGRAPHY[t] for t in entity_types}
+        return levels.pop() if len(levels) == 1 else None
+    if dataset_id in GEOGRAPHY:
+        return GEOGRAPHY[dataset_id]
+    return "region" if rows and not any(r[13] for r in rows) else None
+
+
 # ------------------------------------------------------------------------------------------------------ datasets
 def datasets(
     con: duckdb.DuckDBPyConnection, product_id: str | None = None, data_class: list[str] | None = None
@@ -169,7 +195,8 @@ def datasets(
         f"""
         SELECT o.dataset_id, o.product_key, o.price_type, o.freq, o.market_type, o.price_unit_label, o.unit,
                bool_and(e.entity_type IN {AGGREGATE_ENTITIES}) AS aggregate, count(DISTINCT o.region_id),
-               min(o.obs_date), max(o.obs_date), count(*)
+               min(o.obs_date), max(o.obs_date), count(*), list(DISTINCT coalesce(e.entity_type, '')),
+               count(*) FILTER (WHERE o.region_id IS NULL)
         FROM obs.price_observations o
         LEFT JOIN obs.entities e ON e.dataset_id = o.dataset_id AND e.entity_id = o.entity_id
         WHERE {" AND ".join(where)}
@@ -204,9 +231,9 @@ def datasets(
         # One label when every key states the same unit (None: the source states none); otherwise MIXED_UNITS, and
         # each series response carries its own unit.
         unit_labels = {r[5] if r[6] != UNKNOWN_UNIT else None for r in items}
-        geography: Geography = GEOGRAPHY.get(meta[1]) or (
-            "region" if all(r[8] == 1 for r in items) else "national"
-        )
+        levels = {t: _type_geography(meta[1], [r for r in items if r[2] in _members(t)]) for t in types}
+        known = [g for g in levels.values() if g]
+        geography = min(known, key=COARSE_FIRST.index) if known else None
         out.append(
             ObservationDatasetOut(
                 dataset_id=dataset_id,
@@ -219,7 +246,10 @@ def datasets(
                 product_keys=[_product_key(k, labels.get(k)) for k in keys],
                 price_types=[
                     ObservationPriceType(
-                        price_type=t, label_uz=PRICE_TYPE_LABELS.get(t, t), primary=t == primary
+                        price_type=t,
+                        label_uz=PRICE_TYPE_LABELS.get(t, t),
+                        primary=t == primary,
+                        geography=levels[t],
                     )
                     for t in sorted(
                         types,
@@ -661,6 +691,299 @@ def factors(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: FactorSeriesR
                 method_id="observations.factors",
                 method_version=METHOD_VERSION,
                 source_files=[SourceFileRef(file_id=f[0], name=f[1], sha256=f[2]) for f in files],
+            )
+        ],
+        computed_at=utcnow(),
+    )
+
+
+# ------------------------------------------------------------------------------------------------------- regions
+def _period_start(day: date, freq: str) -> date:
+    if freq == "week":
+        return date.fromordinal(day.toordinal() - day.weekday())
+    if freq == "month":
+        return day.replace(day=1)
+    return day
+
+
+def _change(value: Any, previous: Any) -> tuple[str | None, str | None]:
+    if value is None or previous is None:
+        return None, None
+    v, p = Decimal(str(value)), Decimal(str(previous))
+    pct = _dec(((v - p) / p * 100).quantize(Decimal("0.01"))) if p else None
+    return _dec(v - p), pct
+
+
+def regions(
+    con: duckdb.DuckDBPyConnection, snapshot_id: str, req: ObservationRegionsRequest
+) -> AnalyticResult:
+    """One period of one series across regions or districts. Each unit's value is the median of its entities'
+    period medians (the same reading as series), so a region's number here equals its series. The comparison period
+    is the newest earlier period with data; nothing is interpolated and a missing region stays empty."""
+    meta = _dataset_meta(con, req.dataset_id)
+    if req.price_type == RANGE_PAIR:
+        raise UnprocessableData(
+            "Minimal–maksimal juftligi xaritada ko‘rsatilmaydi: bitta narx turini tanlang.",
+            code="range_not_mapped",
+        )
+    where = "o.dataset_id = ? AND o.product_key = ? AND o.price_type = ?"
+    params: list[Any] = [req.dataset_id, req.product_key, req.price_type]
+    info = con.execute(
+        f"""SELECT count(*), list(DISTINCT o.freq), list(DISTINCT coalesce(e.entity_type, '')),
+                   count(*) FILTER (WHERE o.region_id IS NULL), list(DISTINCT o.data_class),
+                   any_value(o.product_id), any_value(o.price_unit_label), any_value(o.unit)
+            FROM obs.price_observations o
+            LEFT JOIN obs.entities e ON e.dataset_id = o.dataset_id AND e.entity_id = o.entity_id
+            WHERE {where}""",
+        params,
+    ).fetchone()
+    if info is None or not info[0]:
+        raise UnprocessableData(
+            "Bu to‘plamda bunday mahsulot kaliti va narx turi yo‘q.", code="unknown_series"
+        )
+    _, freqs, entity_types, no_region, classes, product_id, unit_label, unit = info
+    if len(set(classes)) != 1 or classes[0] != meta[3]:
+        raise UnprocessableData("Qatorda ma’lumot sinflari aralashgan.", code="mixed_data_class")
+    level = _type_geography(req.dataset_id, [(None,) * 12 + (entity_types, no_region)])
+    if level not in ("region", "district"):
+        raise UnprocessableData(
+            f"Bu narx turi hududlar bo‘yicha e’lon qilinmagan (daraja: {level or 'noma’lum'}).",
+            code="not_regional",
+        )
+    freq = max(freqs, key=lambda f: FREQ_ORDER[f])
+    trunc = f"CAST(date_trunc('{TRUNC[freq]}', o.obs_date) AS DATE)"
+    periods = [
+        r[0]
+        for r in con.execute(
+            f"SELECT DISTINCT {trunc} FROM obs.price_observations o WHERE {where} AND o.eligible ORDER BY 1",
+            params,
+        ).fetchall()
+    ]
+    chosen = _period_start(req.period, freq) if req.period else (periods[-1] if periods else None)
+    previous = max((p for p in periods if chosen and p < chosen), default=None)
+    unit_key = "o.entity_id" if level == "district" else "o.region_id"
+    values: dict[tuple[date, Any], tuple[Any, ...]] = {}
+    ids: list[str] = []
+    if chosen is not None:
+        wanted = [p for p in (chosen, previous) if p is not None]
+        for r in con.execute(
+            f"""WITH per_entity AS (
+                    SELECT {trunc} AS period, o.region_id, o.entity_id, median(o.price) AS v, count(*) AS n
+                    FROM obs.price_observations o
+                    WHERE {where} AND o.eligible AND {trunc} IN ({", ".join("?" * len(wanted))})
+                    GROUP BY 1, 2, 3)
+                SELECT period, {unit_key.replace("o.", "")}, any_value(region_id), median(v), sum(n), count(*)
+                FROM per_entity GROUP BY 1, 2""",
+            [*params, *wanted],
+        ).fetchall():
+            values[(r[0], r[1])] = r[2:]
+        ids = [
+            r[0]
+            for r in con.execute(
+                f"SELECT o.observation_id FROM obs.price_observations o WHERE {where} AND o.eligible "
+                f"AND {trunc} = ? ORDER BY 1",
+                [*params, chosen],
+            ).fetchall()
+        ]
+
+    def region_label(region_id: Any) -> str | None:
+        region = region_ref.BY_ID.get(region_id) if region_id else None
+        return region.uz if region else region_id
+
+    rows: list[list[Any]] = []
+    values_now = {k[1]: v for k, v in values.items() if k[0] == chosen}
+    values_before = {k[1]: v for k, v in values.items() if previous is not None and k[0] == previous}
+    if level == "region":
+        known = [r.id for r in region_ref.REGIONS]
+        extra = sorted({k[1] for k in values if k[1] and k[1] not in known})
+        for region_id in [*known, *extra]:
+            now = values_now.get(region_id)
+            before = values_before.get(region_id)
+            change, pct = _change(now[1] if now else None, before[1] if before else None)
+            rows.append([region_id, region_label(region_id), _dec(now[1]) if now else None,
+                         _dec(before[1]) if before else None, change, pct,
+                         int(now[2]) if now else 0, int(now[3]) if now else 0])  # fmt: skip
+    else:
+        labels = dict(
+            con.execute(
+                "SELECT entity_id, display_label FROM obs.entities WHERE dataset_id = ?", [req.dataset_id]
+            ).fetchall()
+        )
+        for entity_id in sorted(values_now, key=lambda e: labels.get(e) or e):
+            now = values_now[entity_id]
+            before = values_before.get(entity_id)
+            change, pct = _change(now[1], before[1] if before else None)
+            rows.append([entity_id, labels.get(entity_id) or entity_id, now[0], region_label(now[0]), _dec(now[1]),
+                         _dec(before[1]) if before else None, change, pct, int(now[2])])  # fmt: skip
+    unit_out = None if unit == UNKNOWN_UNIT else unit_label
+    money = {"unit": unit_out, "currency": "UZS"}
+    head = (
+        [
+            ResultColumn(
+                name="region_id", type=ColumnType.string, role=ColumnRole.identifier, label_uz="Hudud kodi"
+            ),
+            ResultColumn(name="region", type=ColumnType.string, role=ColumnRole.dimension, label_uz="Hudud"),
+        ]
+        if level == "region"
+        else [
+            ResultColumn(
+                name="entity_id", type=ColumnType.string, role=ColumnRole.identifier, label_uz="Tuman kodi"
+            ),
+            ResultColumn(
+                name="district", type=ColumnType.string, role=ColumnRole.dimension, label_uz="Tuman"
+            ),
+            ResultColumn(
+                name="region_id", type=ColumnType.string, role=ColumnRole.identifier, label_uz="Hudud kodi"
+            ),
+            ResultColumn(name="region", type=ColumnType.string, role=ColumnRole.annotation, label_uz="Hudud"),
+        ]
+    )
+    tail = [
+        ResultColumn(name="value", type=ColumnType.decimal, role=ColumnRole.measure,
+                     label_uz=PRICE_TYPE_LABELS.get(req.price_type, req.price_type), **money),
+        ResultColumn(name="previous_value", type=ColumnType.decimal, role=ColumnRole.measure,
+                     label_uz="Oldingi davr", **money),
+        ResultColumn(name="change", type=ColumnType.decimal, role=ColumnRole.measure, label_uz="O‘zgarish", **money),
+        ResultColumn(name="change_pct", type=ColumnType.decimal, role=ColumnRole.measure, label_uz="O‘zgarish, %",
+                     unit="%"),
+    ]  # fmt: skip
+    if level == "region":
+        tail += [
+            ResultColumn(name="observations", type=ColumnType.integer, role=ColumnRole.measure,
+                         label_uz="Kuzatuvlar", unit="kuzatuv"),
+            ResultColumn(name="entities", type=ColumnType.integer, role=ColumnRole.measure, label_uz="Subyektlar",
+                         unit="subyekt"),
+        ]  # fmt: skip
+    else:
+        tail.append(ResultColumn(name="observations", type=ColumnType.integer, role=ColumnRole.measure,
+                                 label_uz="Kuzatuvlar", unit="kuzatuv"))  # fmt: skip
+    product_label = con.execute(
+        "SELECT label_uz FROM norm.product_keys WHERE product_key = ?", [req.product_key]
+    ).fetchone()
+    title_label = product_label[0] if product_label else req.product_key
+    level_uz = "viloyatlar" if level == "region" else "tumanlar"
+    table = ResultTable(
+        name=REGIONS_TABLE,
+        title_uz=f"{title_label}: {PRICE_TYPE_LABELS.get(req.price_type, req.price_type)}, {level_uz} bo‘yicha",
+        columns=[*head, *tail],
+        rows=rows,
+        row_count=len(rows),
+    )
+    with_data = sum(1 for r in rows if r[len(head)] is not None)
+    aggregate = bool(entity_types) and set(entity_types) <= set(AGGREGATE_ENTITIES)
+    limitations: list[str] = []
+    if aggregate:
+        limitations.append(
+            "Qiymatlar manbaning hudud statistikasi (o‘rtacha narx), sotuvchi narxi emas; biz ularni qayta "
+            "hisoblamaymiz."
+        )
+    else:
+        limitations.append(
+            "Hudud qiymati: hududdagi subyektlar davr medianalarining medianasi; subyektlar soni ko‘rsatilgan."
+        )
+    if previous is not None:
+        limitations.append(
+            f"Taqqoslash davri: kuzatuvi bor eng yaqin oldingi davr ({previous.isoformat()}); oraliq to‘ldirilmagan."
+        )
+    if level == "region" and with_data < len(region_ref.REGIONS):
+        limitations.append(
+            f"{len(region_ref.REGIONS) - with_data} ta hududda bu davr uchun qiymat yo‘q: ular bo‘sh ko‘rsatiladi."
+        )
+    if unit == UNKNOWN_UNIT:
+        limitations.append(
+            "Manba narx birligini ko‘rsatmaydi (birlik ko‘rsatilmagan); birlik taxmin qilinmagan."
+        )
+    if meta[3] == Provenance.synthetic_evaluation.value:
+        limitations.append("Sintetik baholash — tashkilotchi namunasi: bozor yoki chakana narx emas.")
+    if meta[3] == Provenance.simulation_output.value:
+        limitations.append("Simulyatsiya natijasi: kuzatilgan ma’lumot emas.")
+    available = None
+    if chosen is not None:
+        pub = (
+            con.execute(
+                "SELECT publication_lag_days, lag_kind FROM meta.dataset_publication WHERE dataset_id = ?",
+                [req.dataset_id],
+            ).fetchone()
+            if con.execute(
+                "SELECT count(*) FROM information_schema.tables "
+                "WHERE table_schema = 'meta' AND table_name = 'dataset_publication'"
+            ).fetchone()[0]  # type: ignore[index]
+            else None
+        )
+        available = asof.available_from(chosen, freq, pub[0] if pub else None, pub[1] if pub else None)
+        if available.retrospective_basis:
+            limitations.append(
+                f"Bu davr {available.available_from.isoformat()} dan ma’lum deb olinadi (manba e’lon sanasini "
+                "aniq ko‘rsatmaydi): retrospektiv asos."
+            )
+    built_at = con.execute("SELECT built_at FROM meta.snapshot").fetchone()
+    return AnalyticResult(
+        kind="observations.regions",
+        title_uz=table.title_uz,
+        context=DataContext(
+            dataset_id=req.dataset_id,
+            dataset_label=meta[2],
+            provenance=Provenance(meta[3]),
+            snapshot_id=snapshot_id,
+            coverage_start=meta[5],
+            coverage_end=meta[6],
+            as_of=built_at[0] if built_at else None,
+            notes=list(json.loads(meta[7])),
+        ),
+        params={
+            **req.model_dump(mode="json"),
+            "period": chosen.isoformat() if chosen else None,
+            "previous_period": previous.isoformat() if previous else None,
+            "freq": freq,
+            "level": level,
+        },
+        eligibility=Eligibility(
+            eligible=with_data > 0,
+            reasons=[] if with_data else ["Tanlangan davrda qabul qilingan kuzatuv yo‘q."],
+        ),
+        tables=[table],
+        facts=[
+            Fact(name="period", label_uz="Davr", value=chosen.isoformat() if chosen else None),
+            Fact(
+                name="previous_period",
+                label_uz="Taqqoslash davri",
+                value=previous.isoformat() if previous else None,
+            ),
+            Fact(name="level", label_uz="Daraja", value=level),
+            Fact(name="units_with_data", label_uz="Qiymati bor hududlar", value=with_data, unit="hudud"),
+            Fact(name="product", label_uz="Mahsulot", value=_product_label(product_id)),
+            Fact(
+                name="available_from",
+                label_uz="Ma’lum bo‘lgan sana",
+                value=available.available_from.isoformat() if available else None,
+            ),
+        ],  # fmt: skip
+        quality=QualityReport(
+            eligible_observations=len(ids),
+            coverage={"units_with_data": with_data, "units": len(rows), "level": level},
+            limitations=limitations,
+        ),
+        method=MethodInfo(
+            method_id="observations.regions",
+            version=METHOD_VERSION,
+            description_uz=(
+                "Bitta davr, bitta qator: har bir hudud yoki tuman uchun subyektlar davr medianalarining medianasi "
+                "(series bilan bir xil o‘qish); taqqoslash kuzatuvi bor eng yaqin oldingi davr bilan."
+            ),
+            parameters={"aggregation": "median_of_entity_medians", "freq": freq, "level": level},
+        ),
+        source_refs=[
+            SourceRef(
+                dataset_id=req.dataset_id,
+                provenance=Provenance(meta[3]),
+                snapshot_id=snapshot_id,
+                table="obs.price_observations",
+                observation_ids=ids[:MAX_OBSERVATION_IDS],
+                observation_count=len(ids),
+                observation_ids_truncated=len(ids) > MAX_OBSERVATION_IDS,
+                period_start=chosen,
+                period_end=chosen,
+                filters={k: v for k, v in req.model_dump(mode="json").items() if v is not None},
             )
         ],
         computed_at=utcnow(),

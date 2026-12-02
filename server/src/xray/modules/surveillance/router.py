@@ -34,6 +34,7 @@ from xray.db.schema.audit import events as audit_events
 from xray.modules.audit import service as audit
 from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
+from xray.modules.regulatory.service import monitored_products
 from xray.modules.surveillance import data, export, runner, service, store, upload
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import (
@@ -262,7 +263,14 @@ def post_verify_upload(
     _upload_rate_limit(conn, principal)
     raw = file.file.read(upload.MAX_BYTES + 1)
     rules, rates = _rules_and_rates(conn)
-    result = upload.verify_upload(raw, declared, rules, rates)
+    result = upload.verify_upload(
+        raw,
+        declared,
+        rules,
+        rates,
+        received_on=utcnow().date(),  # as ingest: the UTC date the file is received
+        monitored=monitored_products(conn),  # Registry B as the next build copies it
+    )
     audit.record(
         conn,
         action=UPLOAD_ACTION,

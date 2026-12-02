@@ -3,16 +3,21 @@
  * event and the evaluation's estimates, shows which values are observed, estimated or assumed, and opens the
  * simulator's own editor so the analyst can change assumptions before anything runs (the server validates the spec).
  * Every output is labelled Simulyatsiya; a reproduced path shows plausibility under assumptions, never the cause.
+ * The comparison is the server's: it loads each run's path, checks the run's spec against one issued for this event,
+ * and measures each path against the observed event (the web computes none of it).
  */
 import { useState } from 'react'
-import { problemMessage } from '../../api/client'
+import { ApiProblem, problemMessage } from '../../api/client'
+import { Chart } from '../../charts/Chart'
 import { Badge, Button, Link, Notice } from '../../design-system/components'
-import { formatNumber } from '../../lib/format'
+import { formatDateTime, formatNumber } from '../../lib/format'
+import { DataClassBadge } from '../shared/DataClassBadge'
 import { SimLabel } from '../simulator/parts'
 import { ScenarioEditor } from '../simulator/ScenarioEditor'
 import type { ScenarioSpecIn } from '../simulator/types'
-import { useCounterfactualSpec, useRegistry } from './api'
-import type { AssumptionOut, MatrixRow } from './contract.draft'
+import { useCounterfactualCompare, useCounterfactualSpec, useRegistry } from './api'
+import { buildSimulatedPaths, type SimPath } from './charts'
+import type { AssumptionOut, CounterfactualComparison, MatrixRow } from './contract.draft'
 import { QueryBlock, Region } from './parts'
 import styles from './HypothesesPage.module.css'
 
@@ -53,7 +58,7 @@ export function CounterfactualLab({ row, canRun }: { row: MatrixRow | undefined;
 
 function Lab({ row, mechanism, canRun }: { row: MatrixRow; mechanism: string; canRun: boolean }) {
   const spec = useCounterfactualSpec()
-  const [runId, setRunId] = useState<string | null>(null)
+  const [runIds, setRunIds] = useState<string[]>([])
   if (!spec.data) {
     return (
       <div className={styles.form}>
@@ -115,15 +120,118 @@ function Lab({ row, mechanism, canRun }: { row: MatrixRow; mechanism: string; ca
           </tbody>
         </table>
       </div>
-      {runId ? (
-        <Notice tone="success" title="Simulyatsiya navbatga qo‘yildi">
-          Natija bazaviy yo‘l bilan birga simulyatorda ko‘rinadi:{' '}
-          <Link href={`/simulyator/${encodeURIComponent(runId)}`}>simulyatsiyani ochish</Link>. Simulyatsiya natijasi kuzatilgan
-          ma’lumot bilan aralashtirilmaydi.
-        </Notice>
-      ) : (
-        <ScenarioEditor initial={cf.spec as ScenarioSpecIn} onStarted={setRunId} />
-      )}
+      <ScenarioEditor initial={cf.spec as ScenarioSpecIn} onStarted={(id) => setRunIds((ids) => (ids.includes(id) ? ids : [...ids, id].slice(-MAX_RUNS)))} />
+      {runIds.length > 0 && <Compare evaluationId={row.evaluation_id} runIds={runIds} />}
     </div>
+  )
+}
+
+const MAX_RUNS = 12
+
+/** The runs started here, each linked to the simulator, and the server's comparison with the observed event. */
+function Compare({ evaluationId, runIds }: { evaluationId: string; runIds: readonly string[] }) {
+  const compare = useCounterfactualCompare()
+  const result = compare.data
+  return (
+    <>
+      <h3 className={styles.subhead}>Ishga tushirilgan simulyatsiyalar</h3>
+      <ul className={styles.plain}>
+        {runIds.map((id) => (
+          <li key={id} className={styles.text}>
+            <Link href={`/simulyator/${encodeURIComponent(id)}`}>Simulyatsiya {id.slice(0, 8)}</Link>
+          </li>
+        ))}
+      </ul>
+      <div className={styles.actions}>
+        <Button
+          size="sm"
+          variant="secondary"
+          iconStart="pulse"
+          isLoading={compare.isPending}
+          onPress={() => compare.mutate({ evaluation_id: evaluationId, run_ids: [...runIds] as [string, ...string[]] })}
+        >
+          Kuzatilgan hodisa bilan taqqoslash
+        </Button>
+      </div>
+      {compare.error && (
+        <Notice tone={compare.error instanceof ApiProblem && compare.error.code === 'run_not_ready' ? 'info' : 'critical'} title="Taqqoslanmadi">
+          {problemMessage(compare.error)}
+        </Notice>
+      )}
+      {result && <Comparison result={result} />}
+    </>
+  )
+}
+
+function Comparison({ result }: { result: CounterfactualComparison }) {
+  const paths: SimPath[] = result.paths.map((p) => ({
+    id: p.run_id,
+    label: p.role === 'baseline' ? 'Bazaviy' : p.mechanism,
+    role: p.role,
+    // The generated tuple type is loose ([unknown, unknown, ...]); the server sends (day, percent) number pairs.
+    points: p.points.map((pt) => [Number(pt[0]), Number(pt[1])] as const),
+    low: p.low,
+    high: p.high,
+  }))
+  const bands = [...new Set(result.paths.map((p) => p.interval_label).filter((l): l is string => Boolean(l)))]
+  return (
+    <>
+      <p className={styles.inline}>
+        <DataClassBadge value={result.data_class} size="sm" />
+        <span className={styles.muted}>{formatDateTime(result.created_at)}</span>
+      </p>
+      <Notice tone="info" title="Taqqoslash — sabab emas">
+        {result.note_uz}
+      </Notice>
+      {result.identification_limited && (
+        <Notice tone="warning" title="Mexanizmlarni ajratish cheklangan">
+          Kuzatilgan yo‘l bir nechta mexanizmga bir xil darajada mos keladi; simulyatsiya ulardan birini tanlab bera olmaydi.
+        </Notice>
+      )}
+      <Chart
+        height={280}
+        ariaLabel={`Simulyatsiya yo‘llari, 0-kundan foiz o‘zgarish: ${paths.map((p) => p.label).join(', ')}.`}
+        deps={[result]}
+        build={(theme, base) => buildSimulatedPaths(paths, theme, base)}
+      />
+      {bands.length > 0 && <p className={styles.note}>Soyali hudud: {bands.join('; ')} (simulyatsiya takrorlari oralig‘i, bashorat oralig‘i emas).</p>}
+      <div className={styles.frame} role="region" aria-label="Mexanizmlarning kuzatilgan hodisaga mosligi" tabIndex={0}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th scope="col">Mexanizm</th>
+              <th scope="col" className={styles.num}>
+                RMSE, f.p.
+              </th>
+              <th scope="col" className={styles.num}>
+                Yakuniy farq, f.p.
+              </th>
+              <th scope="col" className={styles.num}>
+                Vaqt farqi, kun
+              </th>
+              <th scope="col">Tolerantlik</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.fits.map((f) => (
+              <tr key={f.run_id}>
+                <th scope="row">
+                  <code className={styles.code}>{f.mechanism}</code>
+                </th>
+                <td className={styles.num}>{formatNumber(f.rmse_pp, 2)}</td>
+                <td className={styles.num}>{formatNumber(f.end_change_diff_pp, 2)}</td>
+                <td className={styles.num}>{f.timing_diff_days == null ? '–' : formatNumber(f.timing_diff_days)}</td>
+                <td>{f.within_tolerance ? 'Ichida: kuzatilgan yo‘lga mos' : 'Tashqarida'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {result.equivalent_groups.filter((g) => g.length > 1).map((g) => (
+        <p key={g.join('+')} className={styles.note}>
+          Kuzatilgan yo‘l bularni bir-biridan ajrata olmaydi: {g.join(', ')}.
+        </p>
+      ))}
+    </>
   )
 }

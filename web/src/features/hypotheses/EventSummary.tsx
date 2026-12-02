@@ -145,7 +145,7 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
           <dd>
             {run ? (
               <>
-                {formatDate(run.created_at)} · holat sanasi {formatDate(run.as_of)}
+                {formatDate(run.created_at)} · {run.retrospective ? 'retrospektiv holat sanasi (real vaqt emas)' : 'holat sanasi'} {formatDate(run.as_of)}
                 <span className={styles.muted}> · metodika {run.methodology_version}</span>
               </>
             ) : (

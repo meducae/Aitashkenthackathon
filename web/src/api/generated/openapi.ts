@@ -434,6 +434,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sources/data-freshness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Joriy snapshot yangiligi: ma’lumot sinfi va to‘plam bo‘yicha (eng yangi kuzatuv, e’lon, keyingi davr) */
+        get: operations["get_data_freshness_api_v1_sources_data_freshness_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/exchange-coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Birja qamrovi: har bir mahsulot uchun birja narxi bormi, ro‘yxatda bormi yoki ochiq ma’lumot yo‘qmi */
+        get: operations["get_exchange_coverage_api_v1_sources_exchange_coverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources/runs": {
         parameters: {
             query?: never;
@@ -672,6 +706,23 @@ export interface paths {
         };
         /** Bitta kuzatilgan narx qatori */
         get: operations["get_series_api_v1_observations_series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/observations/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bitta davr: qatorning hududlar (yoki tumanlar) bo‘yicha qiymatlari va oldingi davrga o‘zgarishi */
+        get: operations["get_regions_api_v1_observations_regions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1495,6 +1546,28 @@ export interface paths {
         };
         /** Get Results */
         get: operations["get_results_api_v1_simulation_runs__run_id__results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/simulation/runs/{run_id}/paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Paths
+         * @description A finished run's price paths as a typed payload (simulation_output): the stored spec and its sha256, the
+         *     paired run, the replicate interval, the agents' 10-90th percentile dispersion and the per-replicate change band
+         *     from the base period. Read from the stored artefact only.
+         */
+        get: operations["get_paths_api_v1_simulation_runs__run_id__paths_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2865,8 +2938,11 @@ export interface components {
             results: {
                 [key: string]: unknown;
             };
-            /** Created At */
-            created_at: unknown;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /**
              * Data Class
              * @default estimated_parameters
@@ -3183,6 +3259,20 @@ export interface components {
             /** Status Reason */
             status_reason: string | null;
         };
+        /** ClassFreshnessOut */
+        ClassFreshnessOut: {
+            data_class: components["schemas"]["Provenance"];
+            /** Datasets */
+            datasets: number;
+            /** Rows */
+            rows: number;
+            /** Newest Obs Date */
+            newest_obs_date: string | null;
+            /** Newest Receipt At */
+            newest_receipt_at: string | null;
+            /** Overdue */
+            overdue: number;
+        };
         /** ColumnProfileOut */
         ColumnProfileOut: {
             /** Table Name */
@@ -3275,6 +3365,28 @@ export interface components {
             /** Notes */
             notes?: string[];
         };
+        /**
+         * DataFreshnessOut
+         * @description Freshness per data class and dataset of the current snapshot (the Monitoring Center's KPI strip, /manbalar).
+         *     GET /sources/freshness stays the per-source reading (received files, runs, expected cadence).
+         */
+        DataFreshnessOut: {
+            /** Snapshot Id */
+            snapshot_id: string;
+            /** Contract Version */
+            contract_version: string | null;
+            /** Built At */
+            built_at: string | null;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Classes */
+            classes: components["schemas"]["ClassFreshnessOut"][];
+            /** Datasets */
+            datasets: components["schemas"]["DatasetFreshnessOut"][];
+        };
         /** DataTableBlock */
         DataTableBlock: {
             /**
@@ -3335,6 +3447,44 @@ export interface components {
             rows: number;
             /** Origin Ref */
             origin_ref: string | null;
+        };
+        /**
+         * DatasetFreshnessOut
+         * @description How current one dataset of the current snapshot is, read from the snapshot only (meta.datasets, the obs
+         *     tables, meta.dataset_publication, meta.source_file_receipts) and dated against `as_of` (today in Tashkent).
+         */
+        DatasetFreshnessOut: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Source Id */
+            source_id: string;
+            /** Label */
+            label: string;
+            data_class: components["schemas"]["Provenance"];
+            /** Rows */
+            rows: number;
+            /** Freq */
+            freq: ("day" | "week" | "month" | "quarter") | null;
+            /** Newest Obs Date */
+            newest_obs_date: string | null;
+            /** Available From */
+            available_from: string | null;
+            /** Retrospective Basis */
+            retrospective_basis: boolean | null;
+            /** Publication Lag Days */
+            publication_lag_days: number | null;
+            /** Lag Kind */
+            lag_kind: ("stated" | "observed" | "lower_bound" | "unknown") | null;
+            /** Publication Basis */
+            publication_basis: string | null;
+            /** Newest Receipt At */
+            newest_receipt_at: string | null;
+            /** Age Days */
+            age_days: number | null;
+            /** Next Period Available From */
+            next_period_available_from: string | null;
+            /** Overdue */
+            overdue: boolean | null;
         };
         /** DatasetInventoryOut */
         DatasetInventoryOut: {
@@ -3675,6 +3825,10 @@ export interface components {
             slug: string;
             /** Title */
             title: string;
+            /** Source Title */
+            source_title?: string | null;
+            /** Title Basis */
+            title_basis?: ("source" | "transliteration") | null;
             /** Doc Type */
             doc_type: string;
             /** Number */
@@ -4129,6 +4283,47 @@ export interface components {
             contracts_listed: number | null;
             /** Note Uz */
             note_uz: string;
+        };
+        /** ExchangeCoverageItemOut */
+        ExchangeCoverageItemOut: {
+            /** Product Id */
+            product_id: string;
+            /** Product Label */
+            product_label: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "observed" | "listed_no_prices" | "no_public_exchange_data";
+            /**
+             * Checked On
+             * Format: date
+             */
+            checked_on: string;
+            /** Contracts Listed */
+            contracts_listed: number | null;
+            /** Unmapped Listed */
+            unmapped_listed: number | null;
+            /** Observed From */
+            observed_from: string | null;
+            /** Observed To */
+            observed_to: string | null;
+            /** Datasets */
+            datasets: string[];
+            /** Note Uz */
+            note_uz: string;
+        };
+        /** ExchangeCoverageOut */
+        ExchangeCoverageOut: {
+            /** Snapshot Id */
+            snapshot_id: string;
+            data_class: components["schemas"]["Provenance"];
+            /** Supported */
+            supported: boolean;
+            /** Items */
+            items: components["schemas"]["ExchangeCoverageItemOut"][];
+            /** Not Checked */
+            not_checked: string[];
         };
         /** ExplanationOut */
         ExplanationOut: {
@@ -5200,11 +5395,8 @@ export interface components {
              * @enum {string}
              */
             entity_level: "seller" | "product";
-            /**
-             * Geography
-             * @enum {string}
-             */
-            geography: "national" | "region" | "city" | "district";
+            /** Geography */
+            geography: ("national" | "region" | "city" | "district") | null;
             /**
              * Freq
              * @enum {string}
@@ -5248,6 +5440,8 @@ export interface components {
             label_uz: string;
             /** Primary */
             primary: boolean;
+            /** Geography */
+            geography?: ("national" | "region" | "city" | "district") | null;
         };
         /** ObservationProductKey */
         ObservationProductKey: {
@@ -5633,6 +5827,36 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+        };
+        /** PathPoint */
+        PathPoint: {
+            /** Product Key */
+            product_key: string;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Price Wavg */
+            price_wavg: number | null;
+            /** Price Wavg Lo */
+            price_wavg_lo: number | null;
+            /** Price Wavg Hi */
+            price_wavg_hi: number | null;
+            /** Price P10 */
+            price_p10: number | null;
+            /** Price P90 */
+            price_p90: number | null;
+            /** Replicates */
+            replicates: number;
+            /** Change Pct */
+            change_pct: number | null;
+            /** Change Pct Lo */
+            change_pct_lo: number | null;
+            /** Change Pct Hi */
+            change_pct_hi: number | null;
+            /** Change Replicates */
+            change_replicates: number;
         };
         /** PermissionOut */
         PermissionOut: {
@@ -6717,6 +6941,60 @@ export interface components {
             stages?: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * RunPaths
+         * @description A finished run's simulated price paths with what identifies the run, for a counterfactual comparison
+         *     (directive 07): the stored spec and its sha256 let a caller check that the run belongs to the spec it issued.
+         */
+        RunPaths: {
+            /** Run Id */
+            run_id: string;
+            /** Role */
+            role: string;
+            /** Status */
+            status: string;
+            /** Paired Run Id */
+            paired_run_id: string | null;
+            /** Scenario Id */
+            scenario_id: string;
+            spec: components["schemas"]["ScenarioSpecV1"];
+            /** Spec Sha256 */
+            spec_sha256: string;
+            /** Engine Version */
+            engine_version: string;
+            /** Parameter Set Id */
+            parameter_set_id: string | null;
+            /** Seed */
+            seed: string;
+            /** Replicates */
+            replicates: number;
+            /** Artifact Sha256 */
+            artifact_sha256: string | null;
+            /**
+             * Freq
+             * @enum {string}
+             */
+            freq: "day" | "week";
+            /**
+             * Base Period
+             * Format: date
+             */
+            base_period: string;
+            /** Unit */
+            unit: string;
+            /** Interval Label */
+            interval_label: string;
+            /**
+             * Data Class
+             * @default simulation_output
+             * @constant
+             */
+            data_class: "simulation_output";
+            /** Notes */
+            notes: string[];
+            /** Paths */
+            paths: components["schemas"]["PathPoint"][];
         };
         /** RunRequest */
         RunRequest: {
@@ -7896,6 +8174,7 @@ export type ChartDescriptor = components['schemas']['ChartDescriptor'];
 export type ChartSelection = components['schemas']['ChartSelection'];
 export type ChartType = components['schemas']['ChartType'];
 export type ClaimOut = components['schemas']['ClaimOut'];
+export type ClassFreshnessOut = components['schemas']['ClassFreshnessOut'];
 export type ColumnProfileOut = components['schemas']['ColumnProfileOut'];
 export type ColumnRole = components['schemas']['ColumnRole'];
 export type ColumnType = components['schemas']['ColumnType'];
@@ -7903,10 +8182,12 @@ export type CompareRequest = components['schemas']['CompareRequest'];
 export type ContextFactor = components['schemas']['ContextFactor'];
 export type CoordinationTest = components['schemas']['CoordinationTest'];
 export type DataContext = components['schemas']['DataContext'];
+export type DataFreshnessOut = components['schemas']['DataFreshnessOut'];
 export type DataTableBlock = components['schemas']['DataTableBlock'];
 export type DatasetBrief = components['schemas']['DatasetBrief'];
 export type DatasetEntityOut = components['schemas']['DatasetEntityOut'];
 export type DatasetFileOut = components['schemas']['DatasetFileOut'];
+export type DatasetFreshnessOut = components['schemas']['DatasetFreshnessOut'];
 export type DatasetInventoryOut = components['schemas']['DatasetInventoryOut'];
 export type DatasetProductOut = components['schemas']['DatasetProductOut'];
 export type DatasetQualityOut = components['schemas']['DatasetQualityOut'];
@@ -7936,6 +8217,8 @@ export type EvidenceCreate = components['schemas']['EvidenceCreate'];
 export type EvidenceDetail = components['schemas']['EvidenceDetail'];
 export type EvidenceOut = components['schemas']['EvidenceOut'];
 export type ExchangeCheck = components['schemas']['ExchangeCheck'];
+export type ExchangeCoverageItemOut = components['schemas']['ExchangeCoverageItemOut'];
+export type ExchangeCoverageOut = components['schemas']['ExchangeCoverageOut'];
 export type ExplanationOut = components['schemas']['ExplanationOut'];
 export type ExplanationRequest = components['schemas']['ExplanationRequest'];
 export type ExportConfig = components['schemas']['ExportConfig'];
@@ -8012,6 +8295,7 @@ export type ParallelMove = components['schemas']['ParallelMove'];
 export type ParallelPeer = components['schemas']['ParallelPeer'];
 export type ParameterSetOut = components['schemas']['ParameterSetOut'];
 export type PasswordChangeIn = components['schemas']['PasswordChangeIn'];
+export type PathPoint = components['schemas']['PathPoint'];
 export type PermissionOut = components['schemas']['PermissionOut'];
 export type PopulationSpec = components['schemas']['PopulationSpec'];
 export type PriceDecision = components['schemas']['PriceDecision'];
@@ -8061,6 +8345,7 @@ export type RolesMatrix = components['schemas']['RolesMatrix'];
 export type RunBrief = components['schemas']['RunBrief'];
 export type RunList = components['schemas']['RunList'];
 export type RunOut = components['schemas']['RunOut'];
+export type RunPaths = components['schemas']['RunPaths'];
 export type RunRequest = components['schemas']['RunRequest'];
 export type ScenarioSpecIn = components['schemas']['ScenarioSpecIn'];
 export type ScenarioSpecV1 = components['schemas']['ScenarioSpecV1'];
@@ -8837,6 +9122,46 @@ export interface operations {
             };
         };
     };
+    get_data_freshness_api_v1_sources_data_freshness_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataFreshnessOut"];
+                };
+            };
+        };
+    };
+    get_exchange_coverage_api_v1_sources_exchange_coverage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExchangeCoverageOut"];
+                };
+            };
+        };
+    };
     get_runs_api_v1_sources_runs_get: {
         parameters: {
             query?: {
@@ -9351,6 +9676,40 @@ export interface operations {
                 freq?: ("day" | "week" | "month") | null;
                 date_from?: string | null;
                 date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_regions_api_v1_observations_regions_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                product_key: string;
+                price_type: string;
+                period?: string | null;
             };
             header?: never;
             path?: never;
@@ -11166,6 +11525,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_paths_api_v1_simulation_runs__run_id__paths_get: {
+        parameters: {
+            query?: {
+                product_key?: string[];
+                freq?: "day" | "week";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPaths"];
                 };
             };
             /** @description Validation Error */

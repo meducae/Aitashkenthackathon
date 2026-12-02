@@ -17,7 +17,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection
 
-from xray.core.errors import UnprocessableData
+from xray.core.errors import ServiceUnavailable, UnprocessableData
 from xray.core.objectstore import LocalObjectStore
 from xray.modules.fiscal import mapping, mxik, parse, store
 from xray.modules.fiscal.canon import (
@@ -69,10 +69,10 @@ def stage_export(
     safe column names and dropped-field counts. It is deterministic, so the same export again is the same stored file.
     A hand-written test fixture is refused outside tests before anything is stored."""
     settings = settings or get_settings()
+    key = pseudonym_key(settings)  # refused before the bytes are even read
     if mapping_version not in mapping.ALIASES:
         raise UnprocessableData(f"Xarita versiyasi yo‘q: {mapping_version}", code="mapping_version_unknown")
     fmt = export_kind(data)
-    key = settings.require_pseudonym_key()
     parsed = (
         parse.parse_csv(data, key, mapping_version)
         if fmt == "csv"
@@ -347,6 +347,19 @@ def receipt_from_check(body: ReceiptCheckIn, key: bytes) -> CanonReceipt:
     )
 
 
+def pseudonym_key(settings: Settings) -> bytes:
+    """The key for merchant and committent pseudonyms. Outside the test suite, fiscal writes need XRAY_PSEUDONYM_KEY:
+    a TIN (9 digits) or a personal ID (14 digits, structured) hashed under the development key, which is printed in
+    the repository, can be recovered by enumeration. The clear values are never stored, so pseudonyms cannot be
+    recomputed later: the key is set once, before the first real receipt (docs/data/FISCAL_RECEIPTS.md section 1)."""
+    if settings.pseudonym_key is None and settings.env != "test":
+        raise ServiceUnavailable(
+            "Fiskal ma’lumot yozilmaydi: XRAY_PSEUDONYM_KEY sozlanmagan. Kalitsiz STIR va JSHSHIR kodlanmaydi.",
+            code="pseudonym_key_missing",
+        )
+    return settings.require_pseudonym_key()
+
+
 def submit_receipt_check(
     conn: Connection,
     file_store: LocalObjectStore,
@@ -356,8 +369,9 @@ def submit_receipt_check(
     settings: Settings | None = None,
 ) -> dict[str, Any]:
     settings = settings or get_settings()
+    key = pseudonym_key(settings)  # refused before anything is read or written
     provenance = store.require_source(conn, store.CHECK_SOURCE)
-    receipt = receipt_from_check(body, settings.require_pseudonym_key())
+    receipt = receipt_from_check(body, key)
     link_url = receipt.evidence["link"]["url"]
     created = 0
     for line in body.lines:

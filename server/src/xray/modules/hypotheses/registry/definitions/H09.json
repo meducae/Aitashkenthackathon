@@ -24,8 +24,10 @@
           "requirement_id": "H09.R1",
           "kind": "location",
           "label_uz": "Do‘konlar joylashuvi",
-          "rule_uz": "Hodisa sotuvchilari va ularning raqobatchilari koordinatalari (vakolatli joylashuv yozuvi). Tuman bozor emas: tuman chegarasi raqobatchilar to‘plamini belgilamaydi (README qarori 22).",
-          "parameters": {}
+          "rule_uz": "Hodisa sotuvchilari va ularning raqobatchilari koordinatalari (vakolatli joylashuv yozuvi). Tuman bozor emas: tuman chegarasi raqobatchilar to‘plamini belgilamaydi (README qarori 22). Hodisa davrida kuzatilgan boshqa sotuvchilarning kamida 80 % i joylashuv yozuviga ega bo‘lishi kerak: joylashuvi noma’lum raqobatchi yo‘q deb hisoblanmaydi.",
+          "parameters": {
+            "min_location_coverage": 0.8
+          }
         }
       ],
       "minimum_data_requirements": [

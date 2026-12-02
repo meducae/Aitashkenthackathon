@@ -10,7 +10,7 @@ import type { ExplanationOut } from '../../api/generated/contracts'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { buildWaterfall } from './charts'
 import { decompositionOf } from './model'
-import { QueryBlock, Region } from './parts'
+import { QueryBlock, Region, RetrospectiveLabel } from './parts'
 import styles from './HypothesesPage.module.css'
 
 const STATE_TONE: Record<string, 'success' | 'warning' | 'neutral'> = {
@@ -26,12 +26,16 @@ const CLASS_UZ: Record<string, string> = { external: 'tashqi', internal: 'ichki'
 export function FactorRegion({
   explanationId,
   q,
+  retrospective,
 }: {
   explanationId: string | null
   q: { isPending: boolean; error: unknown; data: ExplanationOut | undefined; refetch: () => unknown }
+  /** The current run's retrospective reasons when its results are a retrospective reconstruction; null otherwise. */
+  retrospective: readonly string[] | null
 }) {
   return (
     <Region id="omillar" no={5} title="Omillar tushuntirishi">
+      {retrospective && <RetrospectiveLabel reasons={retrospective} />}
       {!explanationId ? (
         <p className={styles.muted}>Bu hodisa uchun narx izohi modeli ishga tushirilmagan: omillar hissasi hisoblanmagan.</p>
       ) : (

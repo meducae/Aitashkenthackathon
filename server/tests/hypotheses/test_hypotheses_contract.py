@@ -219,11 +219,11 @@ def _row(**overrides: object) -> dict[str, object]:
 
 
 def test_matrix_row_keeps_the_two_dimensions() -> None:
-    h.MatrixRow.model_validate(_row())
+    h.HypothesisMatrixRow.model_validate(_row())
     with pytest.raises(ValidationError):
-        h.MatrixRow.model_validate(_row(evidence_assessment="CONTRADICTING_EVIDENCE"))
+        h.HypothesisMatrixRow.model_validate(_row(evidence_assessment="CONTRADICTING_EVIDENCE"))
     with pytest.raises(ValidationError):
-        h.MatrixRow.model_validate(
+        h.HypothesisMatrixRow.model_validate(
             _row(evaluation_status="EVALUATED", evidence_assessment="INCONCLUSIVE", gated_by=["H14"])
         )
 
@@ -244,6 +244,42 @@ def test_values_cannot_carry_probabilities_or_scores() -> None:
         )
     with pytest.raises(ValidationError):
         h.EvidenceItem.model_validate(_item(values={"collusion_score": 3}))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Chek ishonchliligi holati",
+        "95% ishonch oralig‘i",
+        "Suyultirilgan gaz ballonlari narxi",
+        "ishonchli manba soni",
+        "robust_z_score",
+        "confidence interval",
+        "Robust z-baho",
+    ],
+)
+def test_legitimate_wording_is_allowed(text: str) -> None:
+    assert not h.forbidden_term(text)
+    h.ComputedMetric(name="value", label_uz=text, value=1.0, unit=None, evidence_id="ev")
+    h.EvidenceItem.model_validate(_item(title_uz=text, values={text: 1.0}))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "collusion_score",
+        "confidence_level",
+        "confidence",
+        "Ishonch",
+        "Ishonch bali",
+        "Kartellar",
+        "cartel_flag",
+        "guilty",
+        "likelihood_ratio",
+    ],
+)
+def test_score_like_names_are_refused(text: str) -> None:
+    assert h.forbidden_term(text)
 
 
 @pytest.mark.parametrize(

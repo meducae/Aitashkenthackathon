@@ -71,8 +71,8 @@ output; **needs data** = no source exists; the engine returns `INSUFFICIENT_DATA
 | H06 | Promotion expiration or commercial adjustment | needs data on real sources; evaluated on fixtures and when promotion records exist | `obs.price_observations.promo` (retail rows), RCPT (discount lines, where present), CASE promotion records (regular price, promotional price, period, product, seller) | `retail_sync.prepare` promo handling (pairs touching a promotion are excluded), matched-product comparison | no promotion status for the event's product and seller in the event window and the baseline (`promo` absent or `unknown`, no promotion record): `INSUFFICIENT_DATA`, never contradicted. |
 | H07 | Product composition or package change | observed (all datasets) | `obs.price_observations` (`product_key`, `spec_label`, `unit`, `price_unit_label`), `norm.product_keys` (`spec`, `comparability_notes`), `ref.product_mappings` (`needs_review`), `reg.entry_products` / `obs.monitored_products`, `meta.datasets.notes` | `sources/products.py` comparability keys (variant, grade, class, marka, size, type, unit), mapping statuses (e.g. Registry B «Qolipli non», «Sut (qadoqlangan); yangi sog‘ilgan sut emas»), deterministic checks | never for lack of data: the event's own observations are the input. `INCONCLUSIVE` for category averages (SIAT, NXS) whose basket composition is not published. Evaluated first; a comparability problem gates H01, H02, H05, H10 and H11 (`NOT_EVALUATED`, `gated_by: H07`). |
 | H08 | Centralized chain pricing | needs data on real sources (no verified ownership); synthetic fixtures | `obs.entities` (`owner_id`, `owner_verified`), `obs.price_observations.branch_id`, `ref.ownership_links` (authoritative or analyst-documented) | `screening/signals/ownership.py` (`build_view`: merge only by verified links), within-owner similarity vs between-owner comparison (`grouping.py`) | fewer than two event entities share a verified owner, or no verified owner exists for the event entities (similar names or prices never merge sellers). Today: `owner_verified` is false for every observed entity. |
-| H09 | Local competitive structure | needs data on real sources (decision 22); synthetic fixtures with coordinates | NXS district averages only as context; CASE store-location records with a declared class (synthetic in tests) | `explanation/local_markets.py` (district medians, IQR dispersion; no shares), distance-based competitor sets that ignore district boundaries | no store locations for the event's sellers and their competitors (real data has none: catchments are `INSUFFICIENT_DATA`); a district is never treated as a market; market shares are never computed from observation counts. |
-| H10 | Price leadership and competitive response | observed when the open window has ≥ 3 leader changes; synthetic: REG | daily seller series of one product and price type: UZEX-OW (window only), REG, CSV | event-time response analysis (own), circular-shift null as in `residual.circular_shift_test`, same-day ties | fewer than 2 independent units with daily data; fewer than 3 price changes by the candidate leader inside the window; for UZEX-OW, a response window longer than the open window. Same-day changes are never ordered (daily data). |
+| H09 | Local competitive structure | needs data on real sources (decision 22); synthetic fixtures with coordinates | NXS district averages only as context; CASE store-location records with a declared class (synthetic in tests) | `explanation/local_markets.py` (district medians, IQR dispersion; no shares), distance-based competitor sets that ignore district boundaries | no verified store location for the event's sellers, or locations for fewer than 80 % of the other sellers observed in the event period (`min_location_coverage`: an unlocated competitor is never counted as absent; real data has none: catchments are `INSUFFICIENT_DATA`); a district is never treated as a market; market shares are never computed from observation counts. |
+| H10 | Price leadership and competitive response | observed when the open window has ≥ 3 leader changes; synthetic: REG | daily seller series of one product and price type: UZEX-OW (window only), REG, CSV | event-time response analysis (own) over a 120-day lookback, circular-shift null that excludes shifts within the response window (such a shift keeps the same alignment), at least 19 shifts; same-day ties | fewer than 2 independent units with daily data; fewer than 3 price changes by the candidate leader inside the window; for UZEX-OW, a response window longer than the open window. Same-day changes are never ordered (daily data). |
 | H11 | Unusual residual synchronization | synthetic / fixtures (needs verified independence on real data) | weekly or daily seller series of one product key and class: REG, CSV; UZEX-OW window | `screening/signals/residual.py` (market-median residuals, pair correlation, circular-shift test, Benjamini-Hochberg), `parallel.py` (repeated episodes), `grouping.py`, `exchange_sync.py`, `retail_sync.py` (owner-merged votes) | fewer than 3 units with verified independent owners; fewer than `min_overlap` common periods; no defensible benchmark (fewer than `MIN_MARKET_UNITS` units per period). A positive result is a coordination-related investigation signal, never a finding of a cartel. |
 | H12 | Enterprise-specific cost or pricing policy change | needs data | CASE cost records (procurement invoices, inventory, logistics, operating costs) attached by an authorized analyst | comparison of documented cost change with the observed and unexplained movement (explanation residual) | no authorized enterprise record for the event's seller, product and period (always today): `INSUFFICIENT_DATA` with one evidence request per missing record type. Costs, margins and motivations are never filled in. |
 | H13 | Auction mechanism and demand pressure | observed when an open-window source carries start and executed prices; synthetic: REG | `obs.price_observations` `initial_offered` vs `executed` of the same seller, product and day; `auction_type`, `contract_type`, `quantity` (lots); UZEX-OW window only | `surveillance/detectors.py` `premium_signals`, premium distribution against the seller's own baseline, `stats/structural.py` | no paired `initial_offered` and `executed` prices for the event (today UZEX-OW has only min/max); fewer than 8 baseline auction days; bidders and losing bids are never inferred from completed deals (a limitation, not data). |
@@ -93,7 +93,8 @@ source frequency, `stats/obs_series.choose_freq`). Drivers are brought to that g
   (`obs.trading_calendar` of the dataset; Mon–Fri without one) have an observation of that type; otherwise the period is
   missing, never filled, and no change is computed across it. `wholesale_levels` today keeps any observed period, so
   H01 checks the coverage of every training and event period itself and returns `INSUFFICIENT_DATA` naming the thin
-  periods rather than use them (requested from dna as a rule inside `wholesale_levels`).
+  periods rather than use them. The rule stays in the H01 evaluator: moving it into `wholesale_levels` would change
+  every DNA and explanation output and needs a lead decision first (agreed with dna).
 - **USD/UZS** (`stats/obs_series.factor_levels`): the period median of the official weekday rates of the same class
   family; a period without a rate is missing, and H02 applies the same coverage guard to it.
 - Changes are Δlog between adjacent grid periods only: a gap is missing, never zero, and is never interpolated
@@ -129,10 +130,24 @@ Two layers (lead decision on the audit):
    loader. The engine builds an as-of view per evaluation (only the rows available by as-of: the event's product
    across datasets, factors, entities, supply, calendar) and runs every reused method on it, so a reused loader without
    an end date (`wholesale_levels`, `factor_levels` today) cannot read a later row or switch its price type because of
-   one (audit cases a and b).
+   one (audit cases a and b). After the re-check (xray-review N1-N4) the view also:
+   - ends every series (target, drivers, supply, calendar, `coverage_end`) on the event's last day, so a driver period
+     never holds post-event days;
+   - holds only the tables it fills. The others are dropped, so a reader of `ana.*`, `norm.deals`, `ref.series` or
+     `reg.*` fails loudly (the hypothesis is FAILED) and never falls back to the live snapshot. The reused paths read
+     only `obs.*` and `meta.*`, since registry deals are projected into `obs.price_observations`. A test runs every
+     scenario event on the view alone, and another shows a dropped table makes the evaluation FAILED. The day an
+     evaluator needs an `ana.*` table (seller_week, seller_week_returns, market_week), the view rebuilds it from
+     `norm.deals` filtered by availability. The week holding as-of then holds no later deal, and the table is added to
+     the copied set with a test (lead decision on review N2);
+   - sets `meta.snapshot.built_at` to the as-of date, so every data context reports the run's as-of;
+   - carries the ownership links frozen for the run in the context's `extras["ownership_links"]` (created by as-of,
+     not retracted by then, stored with their sha256). The screening loader takes them from the context and never
+     queries `ref.ownership_links` during an evaluation. Links merge only real-identity entities.
 
 The default as-of date is `available_from` of the event's last observation; an earlier one is refused. A result that
-relied on the period-end fallback or a lower-bound lag, or on a file retrieved after the as-of date, is
+relied on the period-end fallback or a lower-bound lag, on a file retrieved after the as-of date, or on an analyst
+record entered after it (a recalculation at the parent's as-of; such a record enters only with that reason) is
 `retrospective` with its reasons (directive 07: future observations only in a clearly labelled retrospective
 analysis). Each used file's sha256 and retrieval date are stored with the run. A run is never recomputed in place; a
 recalculation is a new run naming its parent. Equal inputs give equal `result_sha256` values.
@@ -157,6 +172,17 @@ recalculation is a new run naming its parent. Equal inputs give equal `result_sh
 | 14 | Model uncertainty | synthetic fixture (noisy series) | inside the prediction interval: not overstated |
 | 15 | Evidence update | fixture + an analyst record | affected hypotheses recalculated, earlier run preserved |
 
+Scenarios 1-11, 13 and 14 run as engine tests on the scenario world (`modules/hypotheses/testing.py`,
+`tests/hypotheses/test_hypothesis_scenarios.py`); 12 and 15 run with persistence. Two rules came out of them:
+
+- **Co-moving drivers (scenario 10).** The explanation model estimates the macro drivers jointly, but when two of them
+  moved together before the event (|r| ≥ 0.8 between their period-on-period log changes up to the training end), the
+  data cannot split their effect: both hypotheses read `INCONCLUSIVE` instead of supporting or contradicting, with an
+  `unidentified_factor` uncertainty item naming the other driver and r. Their links stay marked dependent through
+  the shared model run.
+- **Noise (scenario 14).** A move inside the explanation's prediction interval is never called unusual; noisier data
+  widen the interval (and the factor intervals) rather than sharpen a claim.
+
 ## Cooperation needed
 
 - **data**: CBU USD/UZS daily archive into `cbu_rates` (H02 on SIAT); the `narxstat_weekly` import (decision 21) with
@@ -176,7 +202,7 @@ recalculation is a new run naming its parent. Equal inputs give equal `result_sh
   `record_event` with `hypothesis.*` types, `add_attachment`; `require_case`, `add_document_evidence` and the case class
   with migration 0007 next). Hypothesis data (registry, runs, evaluations, evidence graph, evidence requests and their
   reviews) lives in this module's own tables, linked to cases by id.
-- **dna**: the trading-day coverage rule inside `wholesale_levels`; `as_of` on `choose_freq`, `wholesale_levels`,
+- **dna**: `as_of` on `choose_freq`, `wholesale_levels`,
   `factor_levels` and `independent_units` (lead decision; the engine's as-of view does not depend on it).
 - **simulation**: `as_of` guards on the screening loaders and detectors, and `simulation.results.run_paths` (stored
   spec, spec sha256, paired baseline, paths from the stored artefact) for the counterfactual comparison.

@@ -13,6 +13,24 @@
     "primary": {
      "title": "Primary",
      "type": "boolean"
+    },
+    "geography": {
+     "anyOf": [
+      {
+       "enum": [
+        "national",
+        "region",
+        "city",
+        "district"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Geography"
     }
    },
    "required": [
@@ -138,14 +156,21 @@
    "type": "string"
   },
   "geography": {
-   "enum": [
-    "national",
-    "region",
-    "city",
-    "district"
+   "anyOf": [
+    {
+     "enum": [
+      "national",
+      "region",
+      "city",
+      "district"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
    ],
-   "title": "Geography",
-   "type": "string"
+   "title": "Geography"
   },
   "freq": {
    "enum": [
