@@ -1,0 +1,78 @@
+# TEST FIXTURE, NOT DATA. Synthetic price observations in CSV v1, written by hand for the surveillance tests.
+# The sellers SINOV-A and SINOV-B and every price are invented; nothing here describes a real seller or market.
+# Shape of a daily exchange monitoring file: two sellers, a minimum and a maximum price per seller and day.
+# Calendar: weekdays 2025-03-03 .. 2025-03-28; Friday 2025-03-21 is a holiday with no rows from anyone (without an
+# official schedule it still counts as a trading day); Saturday 2025-03-15 has rows from SINOV-A only (an observed
+# day is a trading day). Gaps: SINOV-A has no rows on 03-18 and 03-19 (2 trading days), SINOV-B none on 03-15 and
+# 03-25 .. 03-27 (3 trading days, longer than the 2-day episode gap). SINOV-A range_max moves by single so'm (rounding
+# jitter) on 03-04, 03-05, 03-06, 03-07, 03-12, 03-25 and 03-26. The expected episodes and signals are computed by
+# hand in test_surveillance_reference.py. Lines starting with # are removed before parsing.
+date,entity,owner,product,spec,unit,price_type,price,quantity,region,source_row
+2025-03-03,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13000000,,,sinov
+2025-03-03,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,13600000,,,sinov
+2025-03-03,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12500000,,,sinov
+2025-03-03,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,12800000,,,sinov
+2025-03-04,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13000000,,,sinov
+2025-03-04,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,13600001,,,sinov
+2025-03-04,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12500000,,,sinov
+2025-03-04,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,12900000,,,sinov
+2025-03-05,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13100000,,,sinov
+2025-03-05,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,13600002,,,sinov
+2025-03-05,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12500000,,,sinov
+2025-03-05,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13000000,,,sinov
+2025-03-06,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13100000,,,sinov
+2025-03-06,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,13600001,,,sinov
+2025-03-06,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-06,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13100000,,,sinov
+2025-03-07,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13100000,,,sinov
+2025-03-07,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,13600000,,,sinov
+2025-03-07,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-07,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13100000,,,sinov
+2025-03-10,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13100000,,,sinov
+2025-03-10,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,13800000,,,sinov
+2025-03-10,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-10,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13100000,,,sinov
+2025-03-11,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13100000,,,sinov
+2025-03-11,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,14000000,,,sinov
+2025-03-11,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-11,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13100000,,,sinov
+2025-03-12,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13100000,,,sinov
+2025-03-12,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,14000001,,,sinov
+2025-03-12,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-12,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13100000,,,sinov
+2025-03-13,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13300000,,,sinov
+2025-03-13,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,14200000,,,sinov
+2025-03-13,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-13,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13100000,,,sinov
+2025-03-14,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13300000,,,sinov
+2025-03-14,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,14200000,,,sinov
+2025-03-14,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-14,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13000000,,,sinov
+2025-03-15,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13300000,,,sinov
+2025-03-15,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,15000000,,,sinov
+2025-03-17,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13300000,,,sinov
+2025-03-17,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,15000000,,,sinov
+2025-03-17,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-17,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13000000,,,sinov
+2025-03-18,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-18,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13000000,,,sinov
+2025-03-19,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-19,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13000000,,,sinov
+2025-03-20,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13300000,,,sinov
+2025-03-20,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,15100000,,,sinov
+2025-03-20,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-20,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13000000,,,sinov
+2025-03-24,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13300000,,,sinov
+2025-03-24,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,15200000,,,sinov
+2025-03-24,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-24,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13100000,,,sinov
+2025-03-25,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13300000,,,sinov
+2025-03-25,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,15200001,,,sinov
+2025-03-26,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13300000,,,sinov
+2025-03-26,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,15200000,,,sinov
+2025-03-27,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13300000,,,sinov
+2025-03-27,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,15200000,,,sinov
+2025-03-28,SINOV-A,,Shakar (sinov),50 kg qop,t,range_min,13200000,,,sinov
+2025-03-28,SINOV-A,,Shakar (sinov),50 kg qop,t,range_max,15000000,,,sinov
+2025-03-28,SINOV-B,,Shakar (sinov),50 kg qop,t,range_min,12600000,,,sinov
+2025-03-28,SINOV-B,,Shakar (sinov),50 kg qop,t,range_max,13200000,,,sinov
