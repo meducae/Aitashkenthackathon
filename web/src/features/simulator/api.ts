@@ -3,9 +3,10 @@
  * writes `simulation.run`. Every figure on the simulator screens and the dashboard panel comes from these responses:
  * the client joins and formats them, it never recomputes a price, an interval or an impact.
  */
+import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getJson, rawFetch } from '../../api/client'
-import { isEvaluationRun, pairRuns } from './model'
+import { currentCalibratedRun, isEvaluationRun, pairOnSet, pairRuns } from './model'
 import type {
   AgentPage,
   AnalyticResult,
@@ -75,35 +76,83 @@ export function useRuns(limit = 200) {
 const RUN_PAGE = 200
 const RUN_PAGES_MAX = 5
 
+export interface CalibratedRunsSearch {
+  /** stop at the first analyst pair on this parameter set (the active set) instead of the first pair of any set */
+  parameterSetId?: string | null
+  pageSize?: number
+  maxPages?: number
+}
+
 /**
- * Finished runs of one product made with a calibrated parameter set, newest first (the dashboard panel). The server
- * filters by `calibrated`; the caller still checks each run's parameter set against the calibration runs. Detector
- * evaluations add many calibrated runs, so pages are read until an analyst's scenario run and its baseline are both in
- * hand (at most RUN_PAGES_MAX pages; `total` above `items.length` says the search stopped early).
+ * Finished runs of one product made with a calibrated parameter set, newest first. The server filters by `calibrated`
+ * and leaves detector-evaluation runs out (`evaluation=false`, session/simulation 7d3f99f; older servers ignore it).
+ * Pages are read until an analyst's scenario run and its baseline are both in hand, on `parameterSetId` when given (at
+ * most `maxPages` pages; `total` above `items.length` says the search stopped early).
  */
-export async function fetchCalibratedRuns(product: string, signal?: AbortSignal): Promise<Page<RunList>> {
+export async function fetchCalibratedRuns(
+  product: string,
+  signal?: AbortSignal,
+  { parameterSetId = null, pageSize = RUN_PAGE, maxPages = RUN_PAGES_MAX }: CalibratedRunsSearch = {},
+): Promise<Page<RunList>> {
   const items: RunList[] = []
   let total = 0
-  for (let page = 0; page < RUN_PAGES_MAX; page++) {
-    // evaluation=false (session/simulation 7d3f99f) leaves detector-evaluation runs out; older servers ignore it and
-    // the paging below still finds the pair.
-    const query = { calibrated: true, evaluation: false, product_key: product, status: 'succeeded', limit: RUN_PAGE, offset: page * RUN_PAGE }
+  const seen = new Set<string>()
+  const found = () =>
+    pairRuns(items).some(
+      (p) => p.baseline !== null && !isEvaluationRun(p.scenario) && (parameterSetId === null || pairOnSet(p, parameterSetId)),
+    )
+  for (let page = 0; page < maxPages; page++) {
+    const query = { calibrated: true, evaluation: false, product_key: product, status: 'succeeded', limit: pageSize, offset: page * pageSize }
     const got = await getSignal<Page<RunList>>(`${SIM}/runs`, query, signal ?? new AbortController().signal)
-    items.push(...got.items)
+    // Offset paging while runs are added can repeat a row on the next page: keep each run once.
+    for (const run of got.items) {
+      if (seen.has(run.id)) continue
+      seen.add(run.id)
+      items.push(run)
+    }
     total = got.total
-    if (pairRuns(items).some((p) => p.baseline !== null && !isEvaluationRun(p.scenario))) break
-    if ((page + 1) * RUN_PAGE >= got.total || got.items.length === 0) break
+    if (found()) break
+    if ((page + 1) * pageSize >= got.total || got.items.length === 0) break
   }
   return { items, total, limit: items.length, offset: 0 }
 }
 
-export function useCalibratedRuns(product: string, enabled = true) {
+export function useCalibratedRuns(product: string, enabled = true, search: CalibratedRunsSearch = {}) {
+  const { parameterSetId = null, pageSize = RUN_PAGE, maxPages = RUN_PAGES_MAX } = search
   return useQuery({
-    queryKey: [...simKeys.runs, 'calibrated', product] as const,
-    queryFn: ({ signal }) => fetchCalibratedRuns(product, signal),
+    queryKey: [...simKeys.runs, 'calibrated', product, parameterSetId, pageSize, maxPages] as const,
+    queryFn: ({ signal }) => fetchCalibratedRuns(product, signal, { parameterSetId, pageSize, maxPages }),
     enabled,
     staleTime: 30_000,
   })
+}
+
+/** The command center reads small pages: the current pair is normally among the newest runs. */
+export const SUMMARY_SEARCH = { pageSize: 20, maxPages: 10 } as const
+
+/**
+ * The current calibrated run of a product (model.currentCalibratedRun): the active parameter set first, then calibrated
+ * runs paged until a pair on that set appears. One rule for the command-center summary and the workspace panel.
+ */
+export function useCurrentCalibratedRun(product: string, search: Omit<CalibratedRunsSearch, 'parameterSetId'> = SUMMARY_SEARCH) {
+  const active = useParameters()
+  // A set that no calibration produced is never current: then the search only needs the newest pair (shown as a link).
+  const setId = active.data?.calibration_run_id ? (active.data.id ?? null) : null
+  const runs = useCalibratedRuns(product, active.isSuccess, { ...search, parameterSetId: setId })
+  const state = useMemo(
+    () =>
+      active.data && runs.data
+        ? currentCalibratedRun(runs.data.items, active.data, product, runs.data.total <= runs.data.items.length)
+        : null,
+    [active.data, runs.data, product],
+  )
+  return {
+    active: active.data ?? null,
+    state,
+    error: active.error ?? runs.error,
+    // Retry the side that failed: the runs query waits for the active set, so refetching it first would search blind.
+    retry: () => void (active.isError ? active.refetch() : runs.refetch()),
+  }
 }
 
 /** One run by id: the matched baseline of a scenario run when it is not on the listed page. */
