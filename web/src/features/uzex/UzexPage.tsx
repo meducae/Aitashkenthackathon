@@ -22,7 +22,7 @@ import {
 import { formatDate, formatNumber } from '../../lib/format'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
 import { downloadFile } from '../shared/download'
-import { matrixExportHref, useDatasets, useMatrix } from './api'
+import { isNoSnapshot, matrixExportHref, useDatasets, useMatrix } from './api'
 import { CellInspector } from './CellInspector'
 import {
   EPISODE_MODES,
@@ -167,6 +167,15 @@ export default function UzexPage() {
   let matrixBody: React.ReactNode
   if (datasetsQ.isPending) {
     matrixBody = <MatrixSkeleton />
+  } else if (datasetsQ.isError && isNoSnapshot(datasetsQ.error)) {
+    matrixBody = (
+      <EmptyState
+        icon="layer"
+        title="Tahliliy snapshot hali qurilmagan"
+        description={`${problemMessage(datasetsQ.error)} Matritsa snapshot qurilgach ochiladi. CSV tekshiruvi snapshotsiz ishlaydi: fayl qatorlaridan hisoblaydi.`}
+        action={<Button onPress={() => setTab('csv')}>CSV tekshiruviga o‘tish</Button>}
+      />
+    )
   } else if (datasetsQ.isError) {
     matrixBody = (
       <ErrorState
