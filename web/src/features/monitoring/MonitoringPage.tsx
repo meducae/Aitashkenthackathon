@@ -45,6 +45,8 @@ import {
   toMonitoringParams,
   type MonitoringParams,
 } from './model'
+import { AsOf, StaleNotice } from '../shared/AsOf'
+import { freshnessOf, type FreshnessOut, useFreshness } from '../shared/sourcesApi'
 import styles from './MonitoringPage.module.css'
 
 const EVENTS = 15
@@ -60,6 +62,9 @@ export default function MonitoringPage() {
   const datasetsQ = useDatasets()
   const eligible = eligibleDatasets(datasetsQ.data ?? [], filters.synthetic)
   const dataset = eligible.find((d) => d.dataset_id === filters.dataset) ?? eligible[0]
+  // The source's freshness (GET /sources/freshness): a stale source never supplies a current headline.
+  const freshnessQ = useFreshness()
+  const freshness = freshnessOf(freshnessQ.data, dataset?.dataset_id)
 
   useEffect(() => {
     document.title = 'Monitoring markazi'
@@ -104,7 +109,7 @@ export default function MonitoringPage() {
       <div className={styles.columns}>
         <div className={styles.column}>
           <EventsPanel dataset={dataset} synthetic={filters.synthetic} />
-          <EpisodesPanel dataset={dataset} synthetic={filters.synthetic} />
+          <EpisodesPanel dataset={dataset} synthetic={filters.synthetic} freshness={freshness} />
         </div>
         <div className={styles.column}>
           <LeadsPanel dataset={dataset} synthetic={filters.synthetic} />
@@ -137,10 +142,12 @@ export default function MonitoringPage() {
               <span>
                 {dataset.label} · {formatDate(dataset.coverage_start)} – {formatDate(dataset.coverage_end)}
               </span>
+              <AsOf date={dataset.coverage_end} freshness={freshness} />
             </span>
           ) : undefined
         }
       />
+      {dataset && <StaleNotice freshness={freshness} label={dataset.label} />}
       {filters.synthetic && (
         <Notice tone="warning" title={SYNTHETIC_REGISTRY_LABEL}>
           Hodisalar va epizodlar tashkilotchining sintetik namunasidan hisoblangan. Bu bozor yoki chakana narxlar emas.
@@ -214,7 +221,16 @@ function EventsPanel({ dataset, synthetic }: { dataset: SurveillanceDataset; syn
   )
 }
 
-function EpisodesPanel({ dataset, synthetic }: { dataset: SurveillanceDataset; synthetic: boolean }) {
+function EpisodesPanel({
+  dataset,
+  synthetic,
+  freshness,
+}: {
+  dataset: SurveillanceDataset
+  synthetic: boolean
+  freshness: FreshnessOut | undefined
+}) {
+  const stale = freshness?.status === 'stale'
   const episodesQ = useEpisodes({ dataset_id: dataset.dataset_id, status: 'ongoing', limit: EPISODES, offset: 0 })
   const columns: TableColumn<Episode>[] = [
     {
@@ -230,11 +246,26 @@ function EpisodesPanel({ dataset, synthetic }: { dataset: SurveillanceDataset; s
     },
     { id: 'start', header: 'Boshlangan', cell: (e) => formatDate(e.start_date) },
     { id: 'increases', header: 'O‘sishlar', numeric: true, cell: (e) => e.increases },
-    { id: 'r', header: 'Jami R', numeric: true, cell: (e) => formatPercent(e.cumulative_pct, 2) },
+    {
+      id: 'r',
+      header: 'Jami R',
+      numeric: true,
+      // Each R links to its evidence (the rows, their source file and line, the formula) and states its as-of date: the
+      // episode's last observation, which for an ongoing episode is the series' latest one.
+      cell: (e) => (
+        <span className={styles.figureStack}>
+          <Link href={`${episodeHref(e, synthetic)}#dalil`} aria-label={`Jami R ${formatPercent(e.cumulative_pct, 2)}: manba dalillari`}>
+            {formatPercent(e.cumulative_pct, 2)}
+          </Link>
+          <AsOf date={e.end_date} freshness={freshness} />
+        </span>
+      ),
+    },
   ]
   return (
     <Section
-      title="Davom etayotgan o‘sish epizodlari"
+      // A stale source's open episodes are its last state, not a current headline.
+      title={stale ? 'Maʼlumot oxirida ochiq qolgan o‘sish epizodlari' : 'Davom etayotgan o‘sish epizodlari'}
       description={
         // Ongoing = not closed by the end of the data: the panel states that date, so it does not read as today.
         `${dataset.coverage_end ? `Holat: ${formatDate(dataset.coverage_end)} (maʼlumot oxiri). ` : ''}` +

@@ -1,0 +1,103 @@
+/* <EvidencePanel>: flat, compact; hashes and raw rows in light mono chips that wrap anywhere. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  min-width: 0;
+  scroll-margin-top: var(--tz-scroll-padding-top);
+}
+
+.title {
+  margin: 0;
+  font: var(--tz-type-h3);
+  color: var(--tz-color-ink);
+}
+
+.formula,
+.file {
+  margin: 0;
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.sources {
+  display: grid;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources > li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hash,
+.raw {
+  padding: 1px 4px;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-weight-regular) var(--tz-text-xs) / 1.4 var(--tz-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tz-text-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--tz-space-2);
+  border-top: var(--tz-border-width) solid var(--tz-color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table thead th {
+  border-top: 0;
+  color: var(--tz-color-ink-3);
+  font-weight: var(--tz-weight-medium);
+}
+
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.table td:last-child {
+  min-width: 16rem;
+}
+
+.caption {
+  padding-bottom: var(--tz-space-2);
+  color: var(--tz-color-ink-2);
+  font-weight: var(--tz-weight-medium);
+  text-align: left;
+}
+
+.limitations {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: var(--tz-space-5);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}

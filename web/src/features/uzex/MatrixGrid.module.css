@@ -385,3 +385,16 @@
 .cell.swatchNarrow {
   width: 0.75rem;
 }
+
+/* "Oxirgi": the last change with its as-of date (the row's latest observation in the window) under it. */
+.lastMetric {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0;
+}
+
+.lastDate {
+  color: var(--tz-color-ink-3);
+  font-weight: var(--tz-weight-regular);
+}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -154,6 +154,41 @@ describe('UzexPage', () => {
     expect(await screen.findByText(/· Minimal narx ·/)).toBeTruthy()
     expect(screen.queryByText(/· range_min ·/)).toBeNull()
     expect(screen.getByText(/Egasi/)).toBeTruthy()
+  })
+
+  it('traces the episode rows to their stored file, line and raw row, and states the as-of date', async () => {
+    const lineageCalls: string[] = []
+    stubApi((url) => {
+      if (url.pathname.endsWith('/sources/freshness')) {
+        return {
+          body: [{ source_id: 'uzex_sugar', expected_cadence: 'P1D', status: 'fresh', last_received_at: null, last_success_at: null, data_coverage_end: '2024-01-08', age_days: 0 }],
+        }
+      }
+      if (url.pathname.endsWith('/sources/lineage')) {
+        const id = url.searchParams.get('observation_id')!
+        lineageCalls.push(id)
+        const date = id.replace('obs-', '')
+        return {
+          body: {
+            dataset_id: 'uzex_sugar', data_class: 'observed_public', observation_id: id, table: 'obs.price_observations', obs_date: date,
+            entity_label: 'Korxona E1', product_key: 'sugar', price_type: 'range_min', value: '1000.0000', unit_label: 'so‘m/t',
+            reliability_state: 'accepted', line: 10,
+            file: { file_id: 'f', name: 'uzex.csv', sha256: 'ab'.repeat(32), bytes: 2048, rows: 40, origin_ref: null },
+            ingestion_runs: [{ id: 'r', status: 'succeeded', mode: 'full', started_at: null, finished_at: '2026-12-02T08:35:00Z' }],
+            raw: { sana: date, narx: '1000.00' }, snapshot_id: 's',
+          },
+        }
+      }
+      return routes(url)
+    })
+    renderAt('/uzex/E1?dataset=uzex_sugar&product=sugar&price_type=range_min&date=2024-01-05')
+    const panel = await screen.findByRole('region', { name: 'Manba dalillari' })
+    expect(await within(panel).findByText(/uzex\.csv · 40 qator/)).toBeTruthy()
+    expect(within(panel).getByText('ab'.repeat(32))).toBeTruthy()
+    expect(within(panel).getAllByText('mos').length).toBe(lineageCalls.length)
+    expect(lineageCalls.length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/holati: \d{2}\.\d{2}\.\d{4}/).length).toBeGreaterThan(0)
+    expect(screen.queryByText('eskirgan')).toBeNull()
   })
 
   it('shows no owner identifier for a synthetic sample series (sellers appear as codes only)', async () => {
