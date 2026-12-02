@@ -357,7 +357,7 @@ def problems_in(
             problems.append(
                 f"{label}: the number '{number.text}' is not a value of {source} at that precision (facts, counts, "
                 "column first/last/min/max/mean/median/sum, or a cell cited by path rows.<i>.<column>); write a "
-                "rounded number with its precision, e.g. 13,6 mln"
+                "rounded number with its precision, e.g. 8,4 mln"
             )
     return problems
 
