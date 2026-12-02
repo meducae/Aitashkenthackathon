@@ -25,6 +25,8 @@ from xray.modules.screening.stats.common import REGISTRY_SAMPLE, REGISTRY_SAMPLE
 from xray.modules.screening.stats.obs_series import DatasetInfo, entities, require_dataset
 
 MAX_PROFILES = 2000
+# GET /market-dna/{entity_id} returns a plain list; above this it refuses and /profiles pages.
+MAX_ENTITY_PROFILES = 500
 
 P = ana.dna_profiles
 Q = ana.dna_parameters
@@ -318,7 +320,15 @@ def entity_profiles(conn: Connection, entity_id: str, dataset_id: str | None) ->
         dataset_id=dataset_id,
         price_type=None,
         latest=True,
-        limit=500,
+        limit=MAX_ENTITY_PROFILES,
         offset=0,
     )
+    total = page.total or 0  # list_profiles always counts
+    if total > len(page.items):  # never a silently truncated list
+        raise UnprocessableData(
+            f"Birlikda {total} ta profil bor; ro‘yxat {MAX_ENTITY_PROFILES} tagacha. "
+            "/market-dna/profiles?entity_id=… sahifalab o‘qing.",
+            code="too_many_profiles",
+            extra={"total": str(total)},
+        )
     return page.items

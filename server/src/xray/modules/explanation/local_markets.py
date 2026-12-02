@@ -257,8 +257,8 @@ def district_competitors(ctx: AnalyticsContext, market: str, q: CompetitorsQuery
     known = entities(con, info.dataset_id)
     products = con.execute(
         "SELECT product_key, price_type, count(*) FROM obs.price_observations WHERE dataset_id = ? AND eligible"
-        " AND district = ? GROUP BY 1, 2 ORDER BY 3 DESC, 1, 2",
-        [info.dataset_id, district],
+        " AND district = ? AND region_id IS NOT DISTINCT FROM ? GROUP BY 1, 2 ORDER BY 3 DESC, 1, 2",
+        [info.dataset_id, district, region_id],
     ).fetchall()
     if q.product_key is None:
         return _product_overview(
@@ -280,29 +280,39 @@ def district_competitors(ctx: AnalyticsContext, market: str, q: CompetitorsQuery
         price_type = types[0]
     elif price_type not in types:
         raise UnprocessableData(f"«{price_type}» bu tumanda kuzatilmagan.", code="unknown_price_type")
-    freq = con.execute(
-        "SELECT mode(freq) FROM obs.price_observations WHERE dataset_id = ? AND product_key = ? AND price_type = ?",
-        [info.dataset_id, q.product_key, price_type],
-    ).fetchone()[0]
+    # One frequency per comparison: the coarsest one observed, so finer rows are summarised, never dropped.
+    observed_freqs = {
+        str(r[0])
+        for r in con.execute(
+            "SELECT DISTINCT freq FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?"
+            " AND price_type = ? AND eligible AND district IS NOT NULL",
+            [info.dataset_id, q.product_key, price_type],
+        ).fetchall()
+    }
+    freq = max(observed_freqs, key=["day", "week", "month"].index)
     rows = con.execute(
-        f"SELECT {PERIOD_SQL[str(freq)]} AS period, district, entity_id, median(price_value)"
+        f"SELECT {PERIOD_SQL[freq]} AS period, region_id, district, entity_id, median(price_value)"
         " FROM obs.price_observations WHERE dataset_id = ? AND product_key = ? AND price_type = ? AND eligible"
-        " AND district IS NOT NULL AND price_value > 0 GROUP BY 1, 2, 3 ORDER BY 1",
+        " AND district IS NOT NULL AND price_value > 0 GROUP BY 1, 2, 3, 4 ORDER BY 1",
         [info.dataset_id, q.product_key, price_type],
     ).fetchall()
+    # A district is identified with its region (district names repeat across regions): key = market id.
     # One kind per comparison: the kind of the selected district's entities (aggregates or individual sellers).
-    own_kinds = {known[str(r[2])].is_aggregate for r in rows if r[1] == district and str(r[2]) in known}
+    own_kinds = {
+        known[str(r[3])].is_aggregate
+        for r in rows
+        if market_id(r[1], str(r[2])) == market and str(r[3]) in known
+    }
     aggregate = own_kinds == {True}
     excluded_kind = 0
     unit_prices: dict[tuple[date, str], dict[str, list[float]]] = {}
-    for period, dist, entity_id, price in rows:
+    for period, region, dist, entity_id, price in rows:
         entity = known.get(str(entity_id))
         if entity is None or entity.is_aggregate != aggregate:
             excluded_kind += 1
             continue
-        unit_prices.setdefault((period, str(dist)), {}).setdefault(entity.competitor_unit, []).append(
-            float(price)
-        )
+        key = (period, market_id(region, str(dist)))
+        unit_prices.setdefault(key, {}).setdefault(entity.competitor_unit, []).append(float(price))
     by_period: dict[date, dict[str, tuple[float, int, float | None]]] = {}
     for (period, dist), units in unit_prices.items():
         levels = [float(np.median(v)) for v in units.values()]
@@ -313,10 +323,10 @@ def district_competitors(ctx: AnalyticsContext, market: str, q: CompetitorsQuery
     spreads = []
     for period in sorted(by_period):
         values = by_period[period]
-        if district not in values:
+        if market not in values:
             continue
-        own, n_units, within = values[district]
-        others = [v[0] for d, v in values.items() if d != district]
+        own, n_units, within = values[market]
+        others = [v[0] for d, v in values.items() if d != market]
         across = _iqr([v[0] for v in values.values()])
         relative = 100.0 * (own / float(np.median(others)) - 1.0) if others else None
         compared_periods.append(period)
@@ -453,15 +463,17 @@ def _product_overview(
     rows = []
     for product_key, price_type, n in products:
         spread = con.execute(
-            "SELECT count(DISTINCT district), min(obs_date), max(obs_date) FROM obs.price_observations"
+            "SELECT count(DISTINCT coalesce(region_id, '') || '|' || district), min(obs_date), max(obs_date)"
+            " FROM obs.price_observations"
             " WHERE dataset_id = ? AND product_key = ? AND price_type = ? AND eligible AND district IS NOT NULL",
             [info.dataset_id, product_key, price_type],
         ).fetchone()
         assert spread is not None
         own = con.execute(
             "SELECT count(DISTINCT entity_id), any_value(spec_label) FROM obs.price_observations WHERE dataset_id = ?"
-            " AND product_key = ? AND price_type = ? AND district = ? AND eligible",
-            [info.dataset_id, product_key, price_type, district],
+            " AND product_key = ? AND price_type = ? AND district = ? AND region_id IS NOT DISTINCT FROM ?"
+            " AND eligible",
+            [info.dataset_id, product_key, price_type, district, region_id],
         ).fetchone()
         assert own is not None
         rows.append(
@@ -479,7 +491,9 @@ def _product_overview(
         column("first_date", Type.date, Role.dimension, "Birinchi kuzatuv"),
         column("last_date", Type.date, Role.dimension, "Oxirgi kuzatuv"),
     ]
-    aggregate = any(e.district == district and e.is_aggregate for e in known.values())
+    aggregate = any(
+        e.district == district and e.region_id == region_id and e.is_aggregate for e in known.values()
+    )
     quality = QualityReport(
         eligible_observations=sum(r[3] for r in rows),
         coverage={"products": len(rows)},

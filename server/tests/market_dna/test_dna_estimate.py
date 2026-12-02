@@ -2,15 +2,26 @@
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Callable
+from datetime import date
 
+import numpy as np
 import pytest
 
 from xray.core.schemas import Provenance
-from xray.modules.market_dna.estimate import COMPONENTS, MODEL_VERSION, Param, ProfileDraft
+from xray.modules.market_dna.estimate import (
+    COMPONENTS,
+    MODEL_VERSION,
+    Param,
+    ProfileDraft,
+    _finite,
+    not_posted_note,
+)
 from xray.modules.market_dna.labels import PARAMETER_LABELS
 from xray.modules.market_dna.testing import TRUTH as WORLD
+from xray.modules.screening.stats import drivers as dl
 from xray.warehouse.access import AnalyticsContextImpl
 
 Profiles = dict[tuple[str, str], ProfileDraft]
@@ -264,3 +275,63 @@ def test_three_weeks_of_district_prices_identify_almost_nothing(
         assert profile.profile_type == "aggregate"
         assert param(profile, "price_change_frequency").status == "not_identifiable"
         assert param(profile, "observation_coverage").n_obs <= 3
+
+
+@pytest.mark.parametrize(
+    ("price_type", "fragment"),
+    [
+        ("executed", "bitim narxlaridan"),
+        ("exchange_quote", "taklif yoki bitim"),
+        ("average_market", "tasdiqlanmagan"),
+    ],
+)
+def test_non_posted_price_types_say_why(price_type: str, fragment: str) -> None:
+    assert fragment in not_posted_note(price_type)
+
+
+def test_local_benchmark_stays_inside_the_district(twin_ctx: AnalyticsContextImpl, estimate) -> None:  # type: ignore[no-untyped-def]
+    """R6 sits in Samarqand's own "Mirobod" and OWN-A has two branches in Chilonzor at 1.5× its Mirobod price: neither
+    is a local price for R4 (Tashkent, Mirobod). Local units: OWN-A's Mirobod branches (R1 = R2) and R8."""
+    r4 = estimate(twin_ctx, WORLD.dataset_id, entity_id=["R4"])[("R4", "retail_shelf")]
+    assert param(r4, "local_competitors_observed").value == 2
+    prices: dict[date, dict[str, float]] = {}
+    for day, entity, price in (
+        twin_ctx.duck()
+        .execute(
+            "SELECT obs_date, entity_id, price_value FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?"
+            " AND price_type = 'retail_shelf' AND entity_id IN ('R1', 'R2', 'R4', 'R8')",
+            [WORLD.dataset_id, WORLD.retail_key],
+        )
+        .fetchall()
+    ):
+        prices.setdefault(day, {})[entity] = price
+    gaps = [
+        math.log(p["R4"] / float(np.median([np.median([p["R1"], p["R2"]]), p["R8"]])))
+        for p in prices.values()
+        if len(p) == 4
+    ]
+    position = param(r4, "local_relative_position")
+    assert position.status == "observed"
+    assert position.value == pytest.approx(100 * math.expm1(float(np.median(gaps))), abs=1e-3)
+
+
+def test_stored_parameters_are_strict_json(
+    world_profiles: Profiles,
+    daily_profiles: Profiles,
+    reference_ctx: AnalyticsContextImpl,
+    estimate,  # type: ignore[no-untyped-def]
+) -> None:
+    """JSONB and the API reject NaN: every value, uncertainty and validation entry is finite or null."""
+    reference = {}
+    for dataset in ("ref_uzex_sugar", "ref_siat_3780"):
+        reference.update(estimate(reference_ctx, dataset))
+    for profiles in (world_profiles, daily_profiles, reference):
+        for profile in profiles.values():
+            for p in profile.parameters:
+                json.dumps([p.value, p.uncertainty, p.validation], allow_nan=False)
+
+
+def test_non_finite_diagnostics_become_null() -> None:
+    assert dl._ljung_box_p(np.zeros(40), 2) is None  # constant residuals: Ljung-Box is undefined
+    cleaned = _finite({"a": math.nan, "b": [math.inf, 1.0], "c": {"d": -math.inf}, "e": "x"})
+    assert cleaned == {"a": None, "b": [None, 1.0], "c": {"d": None}, "e": "x"}

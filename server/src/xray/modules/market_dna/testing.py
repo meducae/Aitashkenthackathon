@@ -347,6 +347,42 @@ def _dataset(
     )
 
 
+# (new entity, copied from, region, district, owner, owner verified, price factor)
+TWINS: tuple[tuple[str, str, str, str, str | None, bool, float], ...] = (
+    ("R6", "R3", "samarqand", "Mirobod", None, False, 1.5),  # another region's district with the same name
+    ("R7", "R1", "toshkent_shahri", "Chilonzor", "OWN-A", True, 1.5),  # chain branches outside Mirobod
+    ("R9", "R1", "toshkent_shahri", "Chilonzor", "OWN-A", True, 1.5),
+    ("R8", "R5", "toshkent_shahri", "Mirobod", None, False, 1.0),  # a second independent store in Mirobod
+)
+
+
+def build_twin_world(path: Path) -> WorldTruth:
+    """The DNA world plus the geography traps of TWINS: a district name repeated in another region, and branches of
+    a verified chain outside the district of its other branches. Prices are copies of existing stores (scaled)."""
+    build_dna_world(path)
+    con = duckdb.connect(str(path))
+    for new, source, region, district, owner, verified, factor in TWINS:
+        con.execute(
+            "INSERT INTO obs.entities SELECT * REPLACE (? AS entity_id, ? AS display_label, ? AS owner_id,"
+            " ? AS owner_verified, ? AS region_id, ? AS district) FROM obs.entities"
+            " WHERE dataset_id = ? AND entity_id = ?",
+            [new, new, owner, verified, region, district, WORLD, source],
+        )
+        con.execute(
+            "INSERT INTO obs.price_observations SELECT * REPLACE (? || '-' || observation_id AS observation_id,"
+            " ? AS entity_id, ? AS owner_id, ? AS region_id, ? AS district,"
+            " CAST(round(price_value * ?, 2) AS DECIMAL(18, 4)) AS price, round(price_value * ?, 2) AS price_value)"
+            " FROM obs.price_observations WHERE dataset_id = ? AND entity_id = ?",
+            [new, new, owner, region, district, factor, factor, WORLD, source],
+        )
+        added = con.execute(
+            "SELECT count(*) FROM obs.price_observations WHERE dataset_id = ? AND entity_id = ?", [WORLD, new]
+        ).fetchone()
+        assert added is not None and added[0] > 0, new
+    con.close()
+    return TRUTH
+
+
 def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
     if path.exists():
         path.unlink()

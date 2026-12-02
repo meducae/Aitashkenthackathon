@@ -202,7 +202,8 @@ class LagModel:
             "split": "rolling_origin_expanding",
         }
         out.update(self.diagnostics)
-        return out
+        # Strict JSON downstream (JSONB, API): a non-finite diagnostic is "not evaluable", never NaN.
+        return {k: None if isinstance(v, float) and not math.isfinite(v) else v for k, v in out.items()}
 
 
 def _ljung_box_p(resid: np.ndarray, lags: int) -> float | None:
@@ -210,7 +211,8 @@ def _ljung_box_p(resid: np.ndarray, lags: int) -> float | None:
         from statsmodels.stats.diagnostic import acorr_ljungbox
 
         table = acorr_ljungbox(resid, lags=[max(1, lags)], return_df=True)
-        return float(table["lb_pvalue"].iloc[0])
+        value = float(table["lb_pvalue"].iloc[0])
+        return value if math.isfinite(value) else None  # constant residuals give NaN: not evaluable
     except Exception:  # noqa: BLE001 - a diagnostic never breaks an estimate
         return None
 

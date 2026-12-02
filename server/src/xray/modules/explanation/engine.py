@@ -464,7 +464,10 @@ class Explainer:
         requested = {str(d) for d in req.drivers}
 
         arrays = self._macro_drivers(series, positions, train, requested, market_type)
-        fit = fit_macro(y_train, arrays, dl.DEFAULT_MAX_LAG[freq])
+        # Every check inside the fit (identification, unit roots) sees training periods only; lagged rows up to the
+        # base never read a later driver value, so masking changes nothing else.
+        train_arrays = {name: np.where(train, x, np.nan) for name, x in arrays.items()}
+        fit = fit_macro(y_train, train_arrays, dl.DEFAULT_MAX_LAG[freq])
         valid = not isinstance(fit, str)
         reason = fit if isinstance(fit, str) else None
         components: list[tuple[float, float]] = []  # (log value, se) of every term in the expected movement

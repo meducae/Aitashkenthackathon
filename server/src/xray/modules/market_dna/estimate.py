@@ -34,8 +34,10 @@ from xray.modules.market_dna.labels import PARAMETER_LABELS
 from xray.modules.screening.stats import drivers as dl
 from xray.modules.screening.stats import robust
 from xray.modules.screening.stats.obs_series import (
+    AGGREGATE_ENTITY_TYPES,
     FREQ_LABEL_UZ,
     POSTED_PRICE_TYPES,
+    TRANSACTION_PRICE_TYPES,
     DatasetInfo,
     EntityInfo,
     ObsSeries,
@@ -62,8 +64,18 @@ WHOLESALE_PRIORITY = (
     "range_min",
     "range_max",
     "initial_offered",
+    "exchange_quote",  # contract 2.3.0: weekly product-level quotation; offer vs transaction not stated by the source
 )
 COMPONENTS = ("price_behavior", "sensitivity", "pass_through", "rigidity", "competition", "chain", "local")
+
+
+def not_posted_note(price_type: str) -> str:
+    """Why a price type is not read as a seller's own posted price (rigidity needs posted prices)."""
+    if price_type in TRANSACTION_PRICE_TYPES:
+        return "Davr medianasi bitim narxlaridan: sotuvchi e’lon qilgan narx emas."
+    if price_type == "exchange_quote":
+        return "Birja kotirovkasi: manba taklif yoki bitim narxi ekanini ko‘rsatmaydi; sotuvchi e’lon qilgan narx emas."
+    return f"«{price_type}» narx turi sotuvchi e’lon qilgan narx deb tasdiqlanmagan."
 
 
 @dataclass
@@ -115,6 +127,21 @@ def _num(value: float | None, digits: int = 8) -> float | None:
     if value is None or not math.isfinite(value):
         return None
     return round(float(value), digits)
+
+
+def _finite(values: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Stored JSON is strict: a non-finite number becomes null (not evaluable), at any depth."""
+
+    def clean(v: Any) -> Any:
+        if isinstance(v, float):
+            return v if math.isfinite(v) else None
+        if isinstance(v, dict):
+            return {k: clean(x) for k, x in v.items()}
+        if isinstance(v, list | tuple):
+            return [clean(x) for x in v]
+        return v
+
+    return None if values is None else clean(values)
 
 
 def _pct(log_value: float) -> float:
@@ -274,10 +301,11 @@ _PERIOD_SQL = {
 def wholesale_levels(
     con: duckdb.DuckDBPyConnection, dataset: DatasetInfo, product_key: str, freq: str
 ) -> tuple[dict[date, float], str, list[tuple[str, str]]] | str:
-    """Wholesale index for a retail series: per period, the median over sellers of ONE exchange/wholesale price type
-    of the same product_id (priority WHOLESALE_PRIORITY), from datasets of a compatible class. Minimum and maximum
-    prices are never averaged together. Returns (levels by period start, price type, [(dataset, class)]) or the
-    reason (Uzbek) there is none."""
+    """Wholesale index for a retail series: per period, the median over sellers (each seller's own period median first)
+    of ONE exchange/wholesale price type of the same product_id (priority WHOLESALE_PRIORITY), from datasets of a
+    compatible class. Minimum and maximum prices are never averaged together, and sellers are never pooled with
+    aggregate rows (sellers when there are any, else aggregates). Returns (levels by period start, price type,
+    [(dataset, class)]) or the reason (Uzbek) there is none."""
     product_id = con.execute(
         "SELECT any_value(product_id) FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?",
         [dataset.dataset_id, product_key],
@@ -285,23 +313,29 @@ def wholesale_levels(
     if not product_id or product_id[0] is None:
         return "mahsulot identifikatori topilmadi"
     where, params = price_scope(dataset)
-    rows = con.execute(
-        f"SELECT p.price_type, p.dataset_id, p.data_class, count(*) FROM obs.price_observations p"
+    aggregate = ", ".join(f"'{t}'" for t in sorted(AGGREGATE_ENTITY_TYPES))  # internal constants, not input
+    source = (
+        "FROM obs.price_observations p LEFT JOIN obs.entities e"
+        " ON e.dataset_id = p.dataset_id AND e.entity_id = p.entity_id"
         f" WHERE {where} AND p.product_id = ? AND p.market_type IN ('exchange', 'wholesale') AND p.eligible"
-        " GROUP BY 1, 2, 3",
+    )
+    is_aggregate = f"coalesce(e.entity_type IN ({aggregate}), false)"
+    rows = con.execute(
+        f"SELECT p.price_type, p.dataset_id, p.data_class, {is_aggregate}, count(*) {source} GROUP BY 1, 2, 3, 4",
         [*params, product_id[0]],
     ).fetchall()
     available = {str(r[0]) for r in rows}
     chosen = next((t for t in WHOLESALE_PRIORITY if t in available), None)
     if chosen is None:
         return f"«{product_id[0]}» uchun mos sinfdagi ulgurji yoki birja narxi yo‘q"
+    kind = all(bool(r[3]) for r in rows if str(r[0]) == chosen)  # aggregates only when no seller rows exist
     levels = con.execute(
-        f"SELECT {_PERIOD_SQL[freq]}, median(price_value) FROM obs.price_observations p WHERE {where}"
-        " AND p.product_id = ? AND p.market_type IN ('exchange', 'wholesale') AND p.eligible AND p.price_type = ?"
-        " AND price_value > 0 GROUP BY 1 ORDER BY 1",
-        [*params, product_id[0], chosen],
+        f"SELECT period, median(level) FROM (SELECT {_PERIOD_SQL[freq]} AS period, p.dataset_id, p.entity_id,"
+        f" median(p.price_value) AS level {source} AND p.price_type = ? AND p.price_value > 0"
+        f" AND {is_aggregate} = ? GROUP BY 1, 2, 3) GROUP BY 1 ORDER BY 1",
+        [*params, product_id[0], chosen, kind],
     ).fetchall()
-    datasets = sorted({(str(r[1]), str(r[2])) for r in rows if str(r[0]) == chosen})
+    datasets = sorted({(str(r[1]), str(r[2])) for r in rows if str(r[0]) == chosen and bool(r[3]) == kind})
     return {r[0]: float(r[1]) for r in levels}, chosen, datasets
 
 
@@ -429,8 +463,8 @@ class Estimator:
                 period_end=c.series.periods[-1],
                 n_obs=int(n_obs),
                 coverage=_num(c.series.coverage(), 6),
-                uncertainty=uncertainty,
-                validation=validation,
+                uncertainty=_finite(uncertainty),
+                validation=_finite(validation),
                 model_version=MODEL_VERSION,
                 status=status,
                 note_uz=note,
@@ -478,7 +512,7 @@ class Estimator:
                 "Agregat (o‘rtacha) qator: ko‘rsatkich o‘rtachani tavsiflaydi, alohida sotuvchini emas."
             )
         elif s.price_type not in POSTED_PRICE_TYPES:
-            aggregate_note = "Davr medianasi bitim narxlaridan: sotuvchi e’lon qilgan narx emas."
+            aggregate_note = not_posted_note(s.price_type)
         self._param(
             "observation_coverage",
             comp,
@@ -696,7 +730,7 @@ class Estimator:
         if c.draft.entity.is_aggregate:
             reason = "agregat (o‘rtacha) qator: alohida sotuvchining narx qat’iyligi undan aniqlanmaydi"
         elif s.price_type not in POSTED_PRICE_TYPES:
-            reason = "davr medianasi bitim narxlari sotuvchi e’lon qilgan narx emas: qat’iylik aniqlanmaydi"
+            reason = f"{not_posted_note(s.price_type)} Qat’iylik aniqlanmaydi."
         elif s.freq != s.source_freq:
             reason = (
                 f"manba {FREQ_LABEL_UZ[s.source_freq]}lik, tahlil {f}lik medianalarda: qat’iylik faqat manba "
@@ -819,13 +853,17 @@ class Estimator:
             f"l{lag}: {coef:.4f} ± {s_e:.4f}" for lag, coef, s_e in model.lag_profile(driver)
         )
         note = None
-        skill = model.skill or 0.0
-        if skill <= 0:
+        skill = model.skill
+        if skill is None or skill <= 0:
             # In-sample significance that does not survive the out-of-sample test is not reported as a parameter.
+            verdict = (
+                "namunadan tashqari sinov baholanmadi (drift modeli xatosi nol: narx o‘zgarmagan)"
+                if skill is None
+                else f"vaqt bo‘yicha sinovda omilli model driftdan yaxshiroq bashorat qilmadi (skill {skill:.3f})"
+            )
             reason = (
-                f"vaqt bo‘yicha sinovda omilli model driftdan yaxshiroq bashorat qilmadi (skill {skill:.3f}): "
-                f"tanlanma ichidagi baho {value:.3f} [{value - dl.Z95 * se:.3f}; {value + dl.Z95 * se:.3f}] "
-                "parametr sifatida berilmaydi; bu oynada o‘lchanadigan ta’sir aniqlanmadi"
+                f"{verdict}: tanlanma ichidagi baho {value:.3f} [{value - dl.Z95 * se:.3f}; "
+                f"{value + dl.Z95 * se:.3f}] parametr sifatida berilmaydi; bu oynada o‘lchanadigan ta’sir aniqlanmadi"
             )
             for pid, lbl, unit in (
                 (f"{prefix}_long_run", f"{label}: uzoq muddatli ta’sir (Σβ)", "elastiklik"),
@@ -1035,7 +1073,9 @@ class Estimator:
         )
         levels = c.peers.unit_levels()
         own = dict(zip(s.index.tolist(), s.price.tolist(), strict=True))
-        positions = sorted(set(own).union(*[set(v) for v in levels.values()])) if levels else sorted(own)
+        observed = set(own).union(*[set(v) for v in levels.values()])
+        # Contiguous grid: a shift of k array positions must be k periods even where nobody was observed.
+        positions = list(range(min(observed), max(observed) + 1))
         pos_arr = np.array(positions, dtype=np.int64)
         own_d = changes_on_grid(own, pos_arr)
         unit_d = {u: changes_on_grid(v, pos_arr) for u, v in levels.items()}
@@ -1305,10 +1345,19 @@ class Estimator:
             self._not("local_relative_position", comp, "Hududiy benchmarkka nisbatan narx", "%", "—", reason)
             return
         where = entity.district if scope == "district" else entity.region_id
+
+        def in_area(entity_id: object) -> bool:
+            # A district is identified with its region (district names repeat across regions).
+            other = self.entities[str(entity_id)]
+            if scope == "district":
+                return other.district == entity.district and other.region_id == entity.region_id
+            return other.region_id == entity.region_id
+
+        # Only the unit's entities inside the area: a chain's branch elsewhere is not a local price.
         local_units = {
-            u: series
+            u: inside
             for u, series in c.peers.units.items()
-            if any(getattr(self.entities[str(x.entity_id)], scope) == where for x in series)
+            if (inside := [x for x in series if in_area(x.entity_id)])
         }
         geo = "tuman" if scope == "district" else "viloyat"
         note = f"Ma’muriy {geo} chegarasi iqtisodiy bozor chegarasi emas; raqobatchilar soni bozor ulushini bildirmaydi."

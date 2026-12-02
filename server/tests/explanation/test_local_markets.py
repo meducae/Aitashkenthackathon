@@ -117,3 +117,17 @@ def test_real_district_prices(reference: AnalyticsContextImpl) -> None:
     assert all(p["units_in_district"] == 1 for p in periods)  # one district average, never a seller
     assert {f.name: f.value for f in result.facts}["comparison_kind"] == "agregat qatorlar"
     assert any("agregat" in text for text in result.quality.limitations)
+
+
+def test_district_is_identified_with_its_region(twin: AnalyticsContextImpl) -> None:
+    """Samarqand has its own "Mirobod" (R6): a separate market, never pooled with Tashkent's Mirobod."""
+    listed = {r["market_id"] for r in rows(geographic_markets(twin, MarketsQuery()), "markets")}
+    samarqand = market_id("samarqand", "Mirobod")
+    assert {MIROBOD, samarqand} <= listed
+    q = CompetitorsQuery(dataset_id=WORLD.dataset_id, product_key=WORLD.retail_key, price_type="retail_shelf")
+    first = rows(district_competitors(twin, MIROBOD, q), "periods")[0]
+    # Tashkent Mirobod: OWN-A (R1 + R2), R4, R8 (R5's prices); others: Chilonzor (R3, OWN-A), Yashnobod, Samarqand.
+    assert first["units_in_district"] == 3 and first["districts_observed"] == 4
+    assert first["district_price"] == pytest.approx(21_000, abs=1)  # median of 21 000, 20 400, 22 200
+    other = rows(district_competitors(twin, samarqand, q), "periods")[0]
+    assert other["units_in_district"] == 1 and other["district_price"] == pytest.approx(1.5 * 21_600, abs=1)

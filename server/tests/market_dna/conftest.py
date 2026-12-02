@@ -11,7 +11,7 @@ import pytest
 from xray.contracts.dna import DnaEstimateRequest
 from xray.modules.market_dna.estimate import ProfileDraft
 from xray.modules.market_dna.service import estimate_profiles
-from xray.modules.market_dna.testing import build_dna_world, build_reference_snapshot
+from xray.modules.market_dna.testing import build_dna_world, build_reference_snapshot, build_twin_world
 from xray.warehouse.access import AnalyticsContextImpl, fixture_context
 from xray.warehouse.testing import build_fixture_snapshot
 
@@ -36,6 +36,13 @@ def world_ctx(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsCon
     path = tmp_path_factory.mktemp("dna_world") / "world.duckdb"
     build_dna_world(path)
     yield from _open(path, "snp_dna_world")
+
+
+@pytest.fixture(scope="session")
+def twin_ctx(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    path = tmp_path_factory.mktemp("dna_twin") / "twin.duckdb"
+    build_twin_world(path)
+    yield from _open(path, "snp_dna_twin")
 
 
 @pytest.fixture(scope="session")

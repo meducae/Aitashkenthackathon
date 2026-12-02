@@ -85,11 +85,12 @@ geography (`region_id`, `district`). `profile_type`: `aggregate` for market/city
 validation, model version, status. Status `observed` (a direct statistic of observations), `estimated` (model-based),
 `not_identifiable` (value null; the note says exactly why). `assumed_for_simulation` is never produced here. Profiles
 are partial when data are thin; no value is ever filled in. `missing_components` lists components with no identified
-parameter.
+parameter. Stored JSON is strict: a diagnostic that is not finite (e.g. Ljung-Box on constant residuals) is null.
 
 **Versioning**: every estimate inserts a new profile; `ana.dna_parameters` is append-only (database trigger). Reads
 return the newest profile per dataset × entity × product × price type (`latest=false` returns history). Estimation runs
-as a job (`market_dna.estimate`) on the snapshot pinned at enqueue time.
+as a job (`market_dna.estimate`) on the snapshot pinned at enqueue time. `GET /market-dna/{entity_id}` returns at most
+500 latest profiles; above that it refuses (422 `too_many_profiles`) instead of truncating, and `/profiles` pages.
 
 | Component | Parameter | Method | Prerequisite |
 |---|---|---|---|
@@ -105,17 +106,18 @@ as a job (`market_dna.estimate`) on the snapshot pinned at enqueue time.
 | rigidity | `implied_price_duration` | −1 / ln(1 − f) in the series' own periods (Bils & Klenow 2004) | non-aggregate, posted price type, analysed at source frequency, 0 < f < 1 |
 | | `small_change_share` | share of changes with \|Δ\| < ln 1.01 | ≥ 5 changes |
 | | `round_price_share` | share of prices that are multiples of 10^{⌊lg p⌋−2} | as `implied_price_duration` |
-| sensitivity | `fx_long_run`, `fx_response_lag`, `fx_asymmetry` | §1.3 with USD/UZS of a compatible class | guards of §1.3 and out-of-sample skill > 0 |
-| pass-through | `wholesale_long_run`, `wholesale_response_lag`, `wholesale_asymmetry` | §1.3 with a wholesale index: per period, the median over sellers of one exchange/wholesale price type of the same `product_id` (priority executed > weighted_avg > avg_transaction > range_min > range_max > initial_offered) | retail series only; both levels observed |
+| sensitivity | `fx_long_run`, `fx_response_lag`, `fx_asymmetry` | §1.3 with USD/UZS of a compatible class | guards of §1.3 and out-of-sample skill > 0 (not evaluable, e.g. a price that never changed → `not_identifiable`) |
+| pass-through | `wholesale_long_run`, `wholesale_response_lag`, `wholesale_asymmetry` | §1.3 with a wholesale index: per period, the median over sellers (each seller's period median first; sellers never pooled with aggregate rows — sellers if any, else aggregates) of one exchange/wholesale price type of the same `product_id` (priority executed > weighted_avg > avg_transaction > range_min > range_max > initial_offered > exchange_quote) | retail series only; both levels observed |
 | competition | `independent_competitors` | other independent units observed (one verified owner = one unit) — coverage, not a market count | non-aggregate |
 | | `residual_similarity` | median pairwise correlation of Δlog minus the market median change | ≥ 2 competitors with ≥ 20 common intervals |
-| | `lead_lag` | lag (−3..3) of the strongest cross-correlation with the benchmark change; reported only if \|r\| ≥ 1.96/√n | ≥ 2 competitors |
+| | `lead_lag` | lag (−3..3 periods of a contiguous grid, so unobserved periods still count) of the strongest cross-correlation with the benchmark change; reported only if \|r\| ≥ 1.96/√n | ≥ 2 competitors |
 | | `dispersion_change` | median log-IQR across units, second half − first half of the window | ≥ 16 periods with ≥ 3 units |
 | chain | `same_owner_entities`, `branch_deviation`, `centralized_change_share` | other entities of the verified owner; median log gap to them; share of the entity's changes matched in sign and period by a sibling | verified owner only; unverified entities are assumed independent |
-| local | `local_competitors_observed`, `local_relative_position` | independent units in the same district (else region) and the median log gap to them | non-aggregate, geography known |
+| local | `local_competitors_observed`, `local_relative_position` | independent units in the same district of the same region (else the same region) and the median log gap to them; a unit enters with its entities inside the area only (a chain's branch elsewhere is not a local price) | non-aggregate, geography known |
 
 **Guards**: aggregates are compared only with aggregates and get no rigidity, competition, chain or local parameters;
-transaction prices (executed, averages) are labelled "not a seller-posted price" and get no rigidity; a sensitivity
+transaction prices (executed, averages) and exchange quotations (`exchange_quote`: the source does not say whether
+it is an offer or a transaction price) are labelled "not a seller-posted price" and get no rigidity; a sensitivity
 whose in-sample estimate fails the out-of-sample test (skill ≤ 0) is `not_identifiable`, with the in-sample estimate
 and CI quoted in the note (in the test world the monthly city average showed an FX "elasticity" of 0.65 with CI
 excluding 0 while the truth is 0; the gate removes it).
@@ -131,9 +133,12 @@ market shock).
 2. **Training** = all periods up to the base (nothing from the event or after it is used).
 3. **Macro drivers** (USD/UZS, CPI and fuel when such factors exist in a compatible class, the wholesale index for
    retail series) jointly in one distributed-lag model (§1.3). A driver that fails the identification guards is
-   reported `insufficient_evidence` and left out. With no usable driver the model is drift-only.
+   reported `insufficient_evidence` and left out. The identification guards and diagnostics see training periods
+   only (driver values after the base are masked for the fit). With no usable driver the model is drift-only.
 4. **Seasonality** on the macro residuals: centered calendar-month means and the month-dummy F-test (≥ 2 full years
-   of training periods); contribution = Σ of the event months' effects; variance Σ c_m² σ²/n_m.
+   of training periods); contribution = Σ of the event months' effects; variance Σ c_m² σ²/n_m. The profile is applied
+   whether or not the F-test rejects (its p-value is reported): a noisy profile carries its variance into the expected
+   change, so it cannot be `supported` without a contribution whose interval excludes 0.
 5. **Common market shock** (entity series only). Benchmark = per period the median Δlog over other independent units of
    the same dataset, product and price type (§3 membership: the candidate and its verified owner's entities excluded,
    aggregates only with aggregates, ≥ 2 units per period). The same macro specification is re-estimated on the
@@ -157,7 +162,8 @@ market shock).
    * `consistent_with_available_data`: c > 0 but the interval includes 0;
    * `insufficient_evidence`: otherwise, or the factor could not be modelled with these data;
    * `not_evaluated`: not requested, or no source exists.
-   For an immaterial move (|m| < 0.01) a factor is contradicted when it alone predicts a material move.
+   For an immaterial move (|m| < 0.01) a factor is contradicted when its whole 95 % interval lies beyond ±0.01 (it
+   alone predicts a material move); otherwise it is consistent.
 10. **Unavailable variables** are listed with the exact missing source: procurement costs, inventory, operating costs,
     distribution costs, chain pricing policy (no source connected), promotions (`promo` empty), CPI and fuel (no
     factor series), supply (`obs.supply_observations` empty), market structure (volumes and the full seller list).
@@ -173,7 +179,8 @@ returns the stored result unchanged.
 ## 5. Local markets (`modules/explanation/local_markets.py`, district level only)
 
 No store coordinates exist: no PostGIS, H3, GeoPandas or MapLibre. A geographic market is an administrative district
-with observed prices; id = `<region-slug>.<district-slug>`.
+with observed prices; id = `<region-slug>.<district-slug>`. A district is always identified together with its region
+(district names repeat across regions).
 
 * `GET /geographic-markets`: districts with observed coverage (entities, aggregate entities, products, price types,
   observations, first/last date, observed dates, frequency); filters `dataset_id` (picked automatically when exactly one
@@ -182,6 +189,8 @@ with observed prices; id = `<region-slug>.<district-slug>`.
   period the district price (median over independent units, one verified owner = one unit), the median of the other
   districts, the relative position in %, districts observed, units in the district, and log-IQR dispersion within the
   district (≥ 3 units) and across districts (≥ 3 districts). One kind per comparison: aggregates only with aggregates.
+  One frequency per comparison: the coarsest observed for that product and price type (finer rows are summarised as
+  each unit's period median, never dropped).
 * Values are observed medians: the result keeps the dataset's own class.
 * Every result states: administrative boundaries are not economic market boundaries; no market shares are computed from
   counts; catchments need store coordinates and customer flows, which do not exist.
