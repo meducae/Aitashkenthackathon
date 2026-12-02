@@ -14,6 +14,7 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  Link,
   Notice,
   PageHeader,
   Section,
@@ -24,6 +25,7 @@ import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataCla
 import { OBSERVED_FAMILY } from '../shared/dataClass'
 import { useDatasets, useEnterpriseSeries, useRules } from './api'
 import { EPISODE_MODES } from './filters'
+import { jumpHref } from './jumpModel'
 import { STATUS_LABEL, formatPrice } from './matrixModel'
 import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode, zoomWindow } from './seriesModel'
 import { SignalCard } from './SignalCard'
@@ -518,7 +520,15 @@ export default function SeriesPage() {
       </Section>
 
       {selected && (
-        <Section title={`Epizod tahlili: ${formatDate(selected.start_date)} – ${formatDate(selected.end_date)}`}>
+        <Section
+          title={`Epizod tahlili: ${formatDate(selected.start_date)} – ${formatDate(selected.end_date)}`}
+          actions={
+            // The same days for every seller of this product and price type, side by side (the episode jump).
+            <Link variant="standalone" href={jumpHref(selected, params.get('eval') === '1')}>
+              Shu kunlarda barcha sotuvchilar
+            </Link>
+          }
+        >
           <EpisodeAnalysis
             series={series}
             episode={selected}

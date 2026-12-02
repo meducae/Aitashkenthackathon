@@ -1,0 +1,116 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-3);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.muted {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+/* What the shading on every panel means, stated once above the panels. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-1) var(--tz-space-2);
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.swatchFocus,
+.swatchEpisode,
+.swatchFirst {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: var(--tz-radius-xs);
+}
+
+.swatchFocus {
+  background: color-mix(in srgb, var(--tz-color-ink-3) 14%, transparent);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+}
+
+.swatchEpisode {
+  margin-inline-start: var(--tz-space-2);
+  background: color-mix(in srgb, var(--tz-color-warning-fill) 28%, transparent);
+}
+
+.swatchFirst {
+  margin-inline-start: var(--tz-space-2);
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--tz-color-warning-fill);
+}
+
+/* Sellers side by side: two columns on a desktop, one on a tablet or phone. No connectors between panels. */
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: var(--tz-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  height: 100%;
+  padding: var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--tz-space-1) var(--tz-space-3);
+}
+
+.panelTitle {
+  margin: 0;
+  color: var(--tz-color-ink);
+  font: var(--tz-type-h3);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--tz-space-2) var(--tz-space-4);
+  margin: 0;
+  padding-top: var(--tz-space-3);
+  border-top: var(--tz-border-width) solid var(--tz-color-border);
+}
+
+.facts dt {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.factLink {
+  grid-column: 1 / -1;
+}
