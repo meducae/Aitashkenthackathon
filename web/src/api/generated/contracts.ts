@@ -785,10 +785,15 @@ export interface SurveillanceRunOut {
  */
 export interface EnterpriseSeries {
   context: DataContext;
+  series_key: string;
   entity_id: string;
   entity_label: string;
+  owner_id: string | null;
+  owner_verified: boolean;
   product_key: string;
+  spec_label: string;
   price_type: string;
+  price_unit_label: string;
   points: MatrixCell[];
   episodes: Episode[];
   signals: SurveillanceSignal[];
@@ -1013,7 +1018,11 @@ export interface DnaProfileOut {
   entity_label: string;
   owner_id: string | null;
   product_key: string;
+  price_type: string;
   market_type: string;
+  geography: {
+    [k: string]: string | null;
+  };
   profile_type: "wholesale" | "retail" | "aggregate";
   observation_freq: "day" | "week" | "month";
   window_start: string;

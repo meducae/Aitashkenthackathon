@@ -218,10 +218,15 @@ class SurveillanceSignal(ApiModel):
 
 class EnterpriseSeries(ApiModel):
     context: DataContext
+    series_key: str
     entity_id: str
     entity_label: str
+    owner_id: str | None
+    owner_verified: bool
     product_key: str
+    spec_label: str
     price_type: str
+    price_unit_label: str  # e.g. "so‘m/t"; the same values as MatrixRow
     points: list[MatrixCell]
     episodes: list[Episode]
     signals: list[SurveillanceSignal]

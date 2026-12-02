@@ -546,6 +546,10 @@
   "context": {
    "$ref": "#/$defs/DataContext"
   },
+  "series_key": {
+   "title": "Series Key",
+   "type": "string"
+  },
   "entity_id": {
    "title": "Entity Id",
    "type": "string"
@@ -554,12 +558,35 @@
    "title": "Entity Label",
    "type": "string"
   },
+  "owner_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Owner Id"
+  },
+  "owner_verified": {
+   "title": "Owner Verified",
+   "type": "boolean"
+  },
   "product_key": {
    "title": "Product Key",
    "type": "string"
   },
+  "spec_label": {
+   "title": "Spec Label",
+   "type": "string"
+  },
   "price_type": {
    "title": "Price Type",
+   "type": "string"
+  },
+  "price_unit_label": {
+   "title": "Price Unit Label",
    "type": "string"
   },
   "points": {
@@ -586,10 +613,15 @@
  },
  "required": [
   "context",
+  "series_key",
   "entity_id",
   "entity_label",
+  "owner_id",
+  "owner_verified",
   "product_key",
+  "spec_label",
   "price_type",
+  "price_unit_label",
   "points",
   "episodes",
   "signals"
