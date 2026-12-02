@@ -28,7 +28,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from xray.contracts.analytics import SERVICES_BY_NAME, resolve_service
 from xray.contracts.charts import ChartDescriptor
-from xray.contracts.investigations import EvidenceOut
+from xray.contracts.investigations import EvidenceCreate, EvidenceOut
 from xray.core.errors import Forbidden, NotFound, UnprocessableData
 from xray.core.ids import uuid7
 from xray.core.schemas import Provenance
@@ -398,6 +398,50 @@ def add_evidence(
     )
     row = conn.execute(select(evidence_items).where(evidence_items.c.id == evidence_id)).one()
     return service.evidence_out(row, service._users(conn, [actor.user_id]))
+
+
+def create_evidence(
+    conn: Connection, ctx: Any, actor: Actor, case_id: UUID, body: EvidenceCreate
+) -> EvidenceOut:
+    """Freeze evidence of any EvidenceCreate kind on a case: the access check runs before any computation; ctx is the
+    analytics context of the current snapshot (re-run services, observations, a signal's cited rows)."""
+    service._accessible(conn, case_id, actor, "edit")  # before any computation
+    if body.kind == "analysis_result":
+        by_result, by_service = body.result_id is not None, bool(body.service or body.params)
+        if by_result == by_service:  # exactly one of the two forms
+            raise UnprocessableData(
+                "Natija identifikatori (result_id) yoki xizmat va parametrlarni bering — ikkalasini emas.",
+                code="result_or_service",
+            )
+        if body.result_id is not None:
+            frozen = freeze_result(conn, actor, body.result_id)
+        elif body.service:
+            frozen = freeze_analysis(ctx, actor, body.service, body.params)
+        else:
+            raise UnprocessableData("Tahlil xizmati ko‘rsatilmagan.", code="service_required")
+    elif body.kind == "chart":
+        if not body.service or body.chart is None:
+            raise UnprocessableData("Grafik uchun xizmat va chart.v1 tavsifi kerak.", code="chart_required")
+        frozen = freeze_chart(ctx, actor, body.service, body.params, body.chart)
+    elif body.kind == "signal_snapshot":
+        if not body.signal_id:
+            raise UnprocessableData("Signal ko‘rsatilmagan.", code="signal_required")
+        (signal,) = service.load_signals(conn, [service._uuid(body.signal_id, "Signal", "unknown_signal")])
+        con = (
+            ctx.duck() if signal.snapshot_id == ctx.snapshot_id else None
+        )  # cited rows only from its own snapshot
+        frozen = freeze_signal(conn, con, signal)
+    else:  # observation_set
+        if not body.dataset_id or not body.observation_ids:
+            raise UnprocessableData(
+                "Kuzatuvlar dalili uchun ma’lumotlar to‘plami (dataset_id) va kuzatuv identifikatorlari "
+                "(observation_ids) kerak.",
+                code="observation_ids_required",
+            )
+        frozen = freeze_observations(ctx.duck(), ctx.snapshot_id, body.dataset_id, body.observation_ids)
+    return add_evidence(
+        conn, actor, case_id, kind=body.kind, title=body.title, description=body.description, frozen=frozen
+    )
 
 
 def evidence_row(conn: Connection, actor: Actor, case_id: UUID, evidence_id: UUID) -> Any:

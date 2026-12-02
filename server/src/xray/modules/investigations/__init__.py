@@ -2,7 +2,9 @@
 signals or by hand, members with one lead, status transitions with recorded decisions, append-only notes with a
 supersedes chain, frozen evidence with its data class and content hash, the event history and HTML reports.
 
-  service.py   cases, access, transitions, members, notes, linked signals, events (inv.*, ana.signal_states)
+  api.py       the stable service API for other modules (the hypothesis engine): they never write inv.* themselves
+  service.py   cases, access, transitions, members, notes, linked signals, events (inv.*; signal states through
+               screening's set_case_state)
   evidence.py  freezing analysis results, observations, signals and attachments; canonical content hashes
   priority.py  the transparent case priority rule (tier and reasons from linked signals, never a probability)
   report.py    the HTML report of a case at a snapshot

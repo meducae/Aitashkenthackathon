@@ -37,12 +37,12 @@ from xray.core.schemas import JobRef, Page, Provenance
 from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
 from xray.modules.investigations import evidence, reports, service
+from xray.modules.investigations.api import MAX_SIGNAL_KEYS
 from xray.modules.investigations.service import Actor
 from xray.settings import get_settings
 from xray.warehouse.access import AnalyticsContextImpl, analytics_context
 
 router = APIRouter(tags=["investigations"])
-MAX_SIGNAL_KEYS = 50
 
 
 def _actor(principal: Principal, request: Request) -> Actor:
@@ -216,47 +216,7 @@ def post_evidence(
     ctx: AnalyticsContextImpl = Depends(analytics_context),
     conn: Connection = DB,
 ) -> EvidenceOut:
-    actor = _actor(principal, request)
-    cid = _id(case_id)
-    service._accessible(conn, cid, actor, "edit")  # before any computation
-    if body.kind == "analysis_result":
-        by_result, by_service = body.result_id is not None, bool(body.service or body.params)
-        if by_result == by_service:  # exactly one of the two forms
-            raise UnprocessableData(
-                "Natija identifikatori (result_id) yoki xizmat va parametrlarni bering — ikkalasini emas.",
-                code="result_or_service",
-            )
-        if body.result_id is not None:
-            frozen = evidence.freeze_result(conn, actor, body.result_id)
-        elif body.service:
-            frozen = evidence.freeze_analysis(ctx, actor, body.service, body.params)
-        else:
-            raise UnprocessableData("Tahlil xizmati ko‘rsatilmagan.", code="service_required")
-    elif body.kind == "chart":
-        if not body.service or body.chart is None:
-            raise UnprocessableData("Grafik uchun xizmat va chart.v1 tavsifi kerak.", code="chart_required")
-        frozen = evidence.freeze_chart(ctx, actor, body.service, body.params, body.chart)
-    elif body.kind == "signal_snapshot":
-        if not body.signal_id:
-            raise UnprocessableData("Signal ko‘rsatilmagan.", code="signal_required")
-        (signal,) = service.load_signals(conn, [service._uuid(body.signal_id, "Signal", "unknown_signal")])
-        con = (
-            ctx.duck() if signal.snapshot_id == ctx.snapshot_id else None
-        )  # cited rows only from its own snapshot
-        frozen = evidence.freeze_signal(conn, con, signal)
-    else:  # observation_set
-        if not body.dataset_id or not body.observation_ids:
-            raise UnprocessableData(
-                "Kuzatuvlar dalili uchun ma’lumotlar to‘plami (dataset_id) va kuzatuv identifikatorlari "
-                "(observation_ids) kerak.",
-                code="observation_ids_required",
-            )
-        frozen = evidence.freeze_observations(
-            ctx.duck(), ctx.snapshot_id, body.dataset_id, body.observation_ids
-        )
-    return evidence.add_evidence(
-        conn, actor, cid, kind=body.kind, title=body.title, description=body.description, frozen=frozen
-    )
+    return evidence.create_evidence(conn, ctx, _actor(principal, request), _id(case_id), body)
 
 
 ATTACHMENT_FORM_OVERHEAD = 64 * 1024
