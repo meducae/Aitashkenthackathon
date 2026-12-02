@@ -100,7 +100,12 @@ interface Stress {
   from?: string
   to?: string
   trading_days?: number
+  /** the published price bound the rise was measured on (session/simulation 9d001e8) */
+  bound?: 'range_min' | 'range_max' | string
+  dataset_id?: string
 }
+
+const BOUND_UZ: Record<string, string> = { range_max: 'maksimal narxi', range_min: 'minimal narxi' }
 
 function CalibratedRun({ pair, calibrationFallback }: { pair: RunPair; calibrationFallback: string | null }) {
   const run = pair.scenario
@@ -146,9 +151,13 @@ function CalibratedRun({ pair, calibrationFallback }: { pair: RunPair; calibrati
       {stress && typeof stress.pct === 'number' && (
         <p className={styles.note}>
           Ssenariy: ulgurji narx zarbasi {stress.pct > 0 ? '+' : ''}
-          {formatNumber(stress.pct, 2)}%. Hajmi kuzatilgan: uzex.uz shakar oralig‘ining {formatNumber(stress.trading_days ?? 0)}{' '}
-          savdo kunidagi eng katta o‘sishi
-          {stress.from && stress.to ? ` (${formatDate(stress.from.slice(0, 10))} – ${formatDate(stress.to.slice(0, 10))})` : ''}.
+          {formatNumber(stress.pct, 2)}%. Hajmi kuzatilgan:{' '}
+          {stress.bound
+            ? `uzex.uz shakar sotuvchisining e’lon qilingan ${BOUND_UZ[stress.bound] ?? stress.bound}`
+            : 'uzex.uz shakar narx oralig‘i'}{' '}
+          bo‘yicha {formatNumber(stress.trading_days ?? 0)} savdo kunidagi eng katta o‘sish
+          {stress.from && stress.to ? ` (${formatDate(stress.from.slice(0, 10))} – ${formatDate(stress.to.slice(0, 10))})` : ''}
+          {stress.dataset_id ? `, manba ${stress.dataset_id}` : ''}.
         </p>
       )}
       {finalDiff && typeof finalDiff.value === 'number' && (

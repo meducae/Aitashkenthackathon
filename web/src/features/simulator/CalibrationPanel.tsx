@@ -42,8 +42,12 @@ export function CalibrationPanel({
         <DataClassBadge value="estimated_parameters" size="sm" />
         <span>Kalibrlash {formatDate(String(calibration.created_at))}</span>
         <span>usul: {calibration.method}</span>
+        {typeof (calibration.results as { activated?: unknown }).activated === 'boolean' && (
+          <span>{(calibration.results as { activated: boolean }).activated ? 'faol to‘plam qilingan' : 'faollashtirilmagan'}</span>
+        )}
         {runParameterSetId && <span>to‘plam {runParameterSetId.slice(0, 8)}</span>}
       </p>
+      <ActivationRefused calibration={calibration} />
       <CalibrationTargets targets={calibrationTargets(calibration)} caption="Kalibrlash maqsadlari: kuzatilgan manba bilan" />
       <CalibrationTargets targets={calibrationTargets(calibration, 'validation')} caption="Mustaqil tekshiruv oynasi maqsadlari" />
       <CalibrationEstimates estimates={calibrationEstimates(calibration)} />
@@ -54,6 +58,18 @@ export function CalibrationPanel({
         </p>
       ))}
     </div>
+  )
+}
+
+/** activate=true refused because an estimate could not be validated (results.activation_refused, 9d001e8). */
+function ActivationRefused({ calibration }: { calibration: CalibrationRun }) {
+  const refused = (calibration.results as { activation_refused?: { parameters?: string[]; reason_uz?: string } | null }).activation_refused
+  if (!refused) return null
+  return (
+    <Notice tone="warning" live="off" title="Parametrlar to‘plami faollashtirilmadi">
+      {refused.reason_uz ?? ''}
+      {refused.parameters?.length ? ` (${refused.parameters.map(parameterLabel).join(', ')})` : ''}
+    </Notice>
   )
 }
 
@@ -211,11 +227,16 @@ type ParamRecord = {
   identifiability: string
   source: string
   uncertainty?: Record<string, number> | null
-  /** calibrated values: the check on the independent window (passed | not_validated) */
-  validation?: { status: string; z?: number | null } | null
+  /** calibrated values: the check on the independent window (passed | validation_insufficient | not_tested) */
+  validation?: { status: string; z?: number | null; reason?: string | null } | null
 }
 
-const VALIDATION_UZ: Record<string, string> = { passed: 'O‘tdi', not_validated: 'Tekshirilmagan' }
+/** record.validation.status (session/simulation 9d001e8); an unknown status is shown as the server sent it. */
+const VALIDATION_UZ: Record<string, string> = {
+  passed: 'O‘tdi (|z| ≤ 2)',
+  validation_insufficient: 'Tekshiruv uchun ma’lumot yetarli emas: faollashtirilmaydi',
+  not_tested: 'Tekshiruv belgilanmagan',
+}
 
 function ParameterTable({ parameters }: { parameters: ParameterSet }) {
   const rows = parameters.parameters as unknown as ParamRecord[]
@@ -237,9 +258,17 @@ function ParameterTable({ parameters }: { parameters: ParameterSet }) {
       id: 'validation',
       header: 'Tekshiruv',
       cell: (p) =>
-        p.validation
-          ? `${VALIDATION_UZ[p.validation.status] ?? p.validation.status}${typeof p.validation.z === 'number' ? ` (z ${formatNumber(p.validation.z, 2)})` : ''}`
-          : '–',
+        p.validation ? (
+          <span className={styles.sourceCell}>
+            <span>
+              {VALIDATION_UZ[p.validation.status] ?? p.validation.status}
+              {typeof p.validation.z === 'number' ? ` · z ${formatNumber(p.validation.z, 2)}` : ''}
+            </span>
+            {p.validation.reason && <span className={styles.muted}>{p.validation.reason}</span>}
+          </span>
+        ) : (
+          '–'
+        ),
     },
     { id: 'source', header: 'Manba', cell: (p) => <span className={styles.sourceText}>{p.source}</span> },
   ]
