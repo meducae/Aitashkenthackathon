@@ -149,11 +149,17 @@ def _product_day(key: str, products: list[str]) -> tuple[pd.DataFrame, dict[str,
             "SELECT name, min(value) AS lo, max(value) AS hi, avg(value) AS mean FROM sim.checks "
             "GROUP BY name"
         ).df()
+        wholesale = con.execute(
+            f"SELECT p.replicate, p.product_key, p.wholesale_index, CAST(d.obs_date AS DATE) AS obs_date "
+            f"FROM sim.wholesale_day p JOIN sim.dates d ON d.day = p.day {where}",
+            params,
+        ).df()
         meta = con.execute("SELECT * FROM meta.run").df().iloc[0].to_dict()
     finally:
         con.close()
     meta["factors"] = factors
     meta["regions"] = regions
+    meta["wholesale"] = wholesale
     meta["checks"] = checks
     return frame, meta
 
@@ -279,6 +285,7 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
         col("n_active", ColumnType.number, ColumnRole.measure, "Faol agentlar", "agent"),
         col("sales", ColumnType.number, ColumnRole.measure, "Simulyatsiya savdosi", "birlik"),
     ]
+    crows, ccols = _chain_table(frame, meta["wholesale"], q.freq, unit)
     checks = {r["name"]: r for r in meta["checks"].to_dict("records")}
     facts = [
         Fact(name="replicates", label_uz="Replikatsiyalar", value=int(meta["replicates"]), unit="ta"),
@@ -319,6 +326,9 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
             table("price_paths", "Narx yo‘llari va oraliqlari", columns, rows),
             table("factors", "Tashqi omillar yo‘li", fcols, frows),
             table("region_paths", "Hududlar bo‘yicha narx tarqalishi", rcols, rrows),
+            table(
+                "chain_paths", "Narx zanjiri: ulgurji indeks → tannarx tarkibi → javon narxi", ccols, crows
+            ),
         ],
         facts=facts,
         quality=QualityReport(
@@ -328,6 +338,60 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
         source_refs=[_ref(run_row, "sim.product_day", len(frame))],
         computed_at=utcnow(),
     )
+
+
+COST_PARTS = ("cost_procurement", "cost_distribution", "cost_operating")
+
+
+def _chain_table(
+    frame: pd.DataFrame, wholesale: pd.DataFrame, freq: str, unit: str
+) -> tuple[list[list[Any]], list[Any]]:
+    """Per product and period: wholesale index (replicate interval), the cost components as the engine forms them
+    (artefacts written before engine 1.x lack them: null), mean cost and the sales-weighted shelf price."""
+    parts = [c for c in COST_PARTS if c in frame.columns]
+    w = _period(wholesale, freq).groupby(["product_key", "period", "replicate"])["wholesale_index"].mean()
+    agg = {c: (c, "mean") for c in ("cost_mean", "price_wavg", *parts)}
+    per_rep = frame.groupby(["product_key", "period", "replicate"]).agg(**agg).join(w).reset_index()
+    rows = []
+    for (product, period), part in per_rep.groupby(["product_key", "period"], sort=True):
+        mean, lo, hi = _interval(part["wholesale_index"])
+        rows.append(
+            [
+                product,
+                period,
+                mean,
+                lo,
+                hi,
+                *[float(part[c].mean()) if c in parts else None for c in COST_PARTS],
+                float(part["cost_mean"].mean()),
+                float(part["price_wavg"].mean()),
+            ]
+        )
+    columns = [
+        col("product_key", ColumnType.string, ColumnRole.identifier, "Mahsulot"),
+        col("period", ColumnType.date, ColumnRole.dimension, "Hafta" if freq == "week" else "Kun"),
+        col(
+            "wholesale_index",
+            ColumnType.number,
+            ColumnRole.measure,
+            "Ulgurji narx indeksi (boshida 1)",
+            "indeks",
+        ),
+        col("wholesale_index_lo", ColumnType.number, ColumnRole.measure, "Ulgurji indeks — 2,5%", "indeks"),
+        col("wholesale_index_hi", ColumnType.number, ColumnRole.measure, "Ulgurji indeks — 97,5%", "indeks"),
+        col("cost_procurement", ColumnType.number, ColumnRole.measure, "Xarid tannarxi (ulgurji)", unit),
+        col(
+            "cost_distribution",
+            ColumnType.number,
+            ColumnRole.measure,
+            "Tarqatish (yoqilg‘i, transport)",
+            unit,
+        ),
+        col("cost_operating", ColumnType.number, ColumnRole.measure, "Do‘kon xarajatlari", unit),
+        col("cost_mean", ColumnType.number, ColumnRole.measure, "Jami tannarx", unit),
+        col("price_wavg", ColumnType.number, ColumnRole.measure, "Javon narxi (savdo bilan tortilgan)", unit),
+    ]
+    return rows, columns
 
 
 def _num(checks: dict[str, Any], name: str, field: str) -> float | None:

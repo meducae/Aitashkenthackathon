@@ -17,7 +17,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import Field
-from sqlalchemy import Connection, Engine, desc, func, select, update
+from sqlalchemy import Connection, Engine, desc, func, or_, select, update
 
 from xray.contracts.simulation import RunOut, RunRequest, ScenarioOut, ScenarioSpecV1, ValidationReport
 from xray.core.errors import Conflict, NotFound, UnprocessableData
@@ -216,13 +216,35 @@ def list_runs(
     job_id: UUID | None,
     limit: int,
     offset: int,
+    calibrated: bool | None = None,
+    product_key: str | None = None,
+    status: str | None = None,
 ) -> tuple[list[RunList], int]:
+    """Newest first. `calibrated`: the run used a parameter set produced by a calibration run (or not);
+    `product_key`: the scenario simulates that product."""
     t = sim.runs
-    conds = []
+    conds: list[Any] = []
     if scenario_id is not None:
         conds.append(t.c.scenario_id == scenario_id)
     if job_id is not None:
         conds.append(t.c.job_id == job_id)
+    if status is not None:
+        conds.append(t.c.status == status)
+    if calibrated is not None:
+        from_calibration = select(sim.parameter_sets.c.id).where(
+            sim.parameter_sets.c.calibration_run_id.is_not(None)
+        )
+        conds.append(
+            t.c.parameter_set_id.in_(from_calibration)
+            if calibrated
+            else or_(t.c.parameter_set_id.is_(None), t.c.parameter_set_id.not_in(from_calibration))
+        )
+    if product_key is not None:
+        conds.append(
+            t.c.scenario_id.in_(
+                select(sim.scenarios.c.id).where(sim.scenarios.c.spec["products"].contains([product_key]))
+            )
+        )
     total = conn.execute(select(func.count()).select_from(t).where(*conds)).scalar_one()
     rows = conn.execute(
         select(t).where(*conds).order_by(desc(t.c.created_at), t.c.role).limit(limit).offset(offset)
@@ -324,6 +346,17 @@ def pair_rows(conn: Connection, scenario_run_id: UUID) -> tuple[dict[str, Any], 
         raise UnprocessableData("Ssenariy hisobi kerak.", code="not_scenario_run")
     baseline = get_run_row(conn, scenario["paired_run_id"]) if scenario["paired_run_id"] else None
     return scenario, baseline
+
+
+def scenario_for_baseline(conn: Connection, baseline_id: UUID) -> dict[str, Any] | None:
+    row = (
+        conn.execute(
+            select(sim.runs).where(sim.runs.c.paired_run_id == baseline_id, sim.runs.c.role == "scenario")
+        )
+        .mappings()
+        .first()
+    )
+    return dict(row) if row else None
 
 
 def build_plan(conn: Connection, scenario_row: dict[str, Any], with_baseline: bool) -> RunPlan:

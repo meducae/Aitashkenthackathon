@@ -54,6 +54,10 @@ PD_FIELDS = (
     "price_changes",
     "promo_agents",
     "regular_mean",
+    # cost components (so'm per unit, mean over active agents; they sum to cost_mean)
+    "cost_procurement",
+    "cost_distribution",
+    "cost_operating",
 )
 RD_FIELDS = ("n_active", "price_mean", "sales", "demand", "expenditure")
 IMPACT_FIELDS = (
@@ -348,6 +352,17 @@ def simulate_replicate(
             pd[:, :, 12] = (moved & act3).sum(axis=1)
             pd[:, :, 13] = (promo_on[t][None, :] & active).sum(axis=1)[:, None]
             pd[:, :, 14] = (reg * act_f).sum(axis=1) / n_act[:, None]
+            idio_act = idio[None] * act_f  # (S, N, K)
+            idio_mean = idio_act.sum(axis=1) / n_act[:, None]  # (S, K)
+            pd[:, :, 15] = (
+                c_scale[None, :]
+                * sp
+                * w_index
+                * (pop.proc_mult[None] * idio_act).sum(axis=1)
+                / n_act[:, None]
+            )
+            pd[:, :, 16] = c_scale[None, :] * sd * fuel[:, None] * idio_mean
+            pd[:, :, 17] = c_scale[None, :] * so * g_cost[:, None] * idio_mean
             per_region = np.stack(
                 [
                     act_f.repeat(k_count, axis=2),

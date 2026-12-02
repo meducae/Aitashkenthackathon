@@ -3,7 +3,7 @@ Every response that carries numbers is labelled simulation_output (or estimated_
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -15,7 +15,8 @@ from xray.core.db import DB
 from xray.core.schemas import JobRef, Page
 from xray.modules.iam.deps import require
 from xray.modules.iam.service import Principal
-from xray.modules.simulation import runs
+from xray.modules.simulation import agents_api, runs
+from xray.modules.simulation.agents_api import AgentPage, AgentsQuery
 from xray.modules.simulation.calibration import service as calibration
 from xray.modules.simulation.calibration.service import CalibrationRef, CalibrationRequest, CalibrationRunOut
 from xray.modules.simulation.evaluation import service as evaluation
@@ -90,13 +91,35 @@ def start_run(
 def list_runs(
     scenario_id: UUID | None = None,
     job_id: UUID | None = None,
+    calibrated: bool | None = None,
+    product_key: str | None = Query(default=None, max_length=200),
+    status: Literal["queued", "running", "succeeded", "failed", "cancelled"] | None = None,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     _: Principal = Depends(require(READ)),
     conn: Connection = DB,
 ) -> Page[RunList]:
-    items, total = runs.list_runs(conn, scenario_id=scenario_id, job_id=job_id, limit=limit, offset=offset)
+    items, total = runs.list_runs(
+        conn,
+        scenario_id=scenario_id,
+        job_id=job_id,
+        limit=limit,
+        offset=offset,
+        calibrated=calibrated,
+        product_key=product_key,
+        status=status,
+    )
     return Page(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/simulation/runs/{run_id}/agents", response_model=AgentPage)
+def get_run_agents(
+    run_id: UUID,
+    q: Annotated[AgentsQuery, Query()],
+    _: Principal = Depends(require(READ)),
+    conn: Connection = DB,
+) -> AgentPage:
+    return agents_api.run_agents(conn, runs.get_run_row(conn, run_id), q)
 
 
 @router.get("/simulation/runs/{run_id}", response_model=RunList)

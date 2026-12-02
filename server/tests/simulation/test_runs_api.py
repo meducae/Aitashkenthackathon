@@ -238,3 +238,82 @@ def test_identical_seeds_store_identical_outputs(analyst, engine) -> None:  # ty
             con.close()
         digests.append(hashlib.sha256(repr((rows, obs)).encode()).hexdigest())
     assert digests[0] == digests[1]
+
+
+def test_chain_paths_agents_and_run_filters(analyst, engine) -> None:  # type: ignore[no-untyped-def]
+    spec = {
+        **SCENARIO,
+        "name": "Zanjir va agentlar",
+        "products": ["shakar"],
+        "replicates": 1,
+        "horizon_days": 60,
+        "coordination_tests": [],
+        "population": {
+            "owners": 8,
+            "branches_per_owner": [2],
+            "regions": ["r1", "r2"],
+            "strategy_mix": {"central_chain": 1.0},
+        },
+        "evaluation": {"ownership_disclosed_share": 0.5},
+    }
+    scen = create(analyst, **spec)
+    job = analyst.post(
+        f"{API}/simulation/runs", json={"scenario_id": scen["id"], "run_detectors": False}
+    ).json()
+    assert drain(engine, "simulation.run") == ["succeeded"]
+    pair = analyst.get(f"{API}/simulation/runs", params={"job_id": job["job_id"]}).json()["items"]
+    run = next(r for r in pair if r["role"] == "scenario")
+    base = next(r for r in pair if r["role"] == "baseline")
+
+    results = analyst.get(f"{API}/simulation/runs/{run['id']}/results").json()
+    chain = next(t for t in results["tables"] if t["name"] == "chain_paths")
+    names = [c["name"] for c in chain["columns"]]
+    rows = [dict(zip(names, r, strict=True)) for r in chain["rows"]]
+    assert rows[0]["wholesale_index"] == pytest.approx(1.0, abs=0.05)
+    for r in rows:
+        parts = r["cost_procurement"] + r["cost_distribution"] + r["cost_operating"]
+        assert parts == pytest.approx(r["cost_mean"], rel=1e-6)
+        assert r["wholesale_index_lo"] <= r["wholesale_index"] <= r["wholesale_index_hi"]
+    shock_day = next(r for r in rows if r["period"] >= "2025-02-10")  # wholesale +10 % from day 30
+    assert shock_day["wholesale_index"] > rows[0]["wholesale_index"] * 1.05
+
+    page = analyst.get(f"{API}/simulation/runs/{run['id']}/agents", params={"limit": 100}).json()
+    assert page["total"] == 16 and page["data_class"] == "simulation_output"
+    shown = [a for a in page["items"] if a["owner_disclosed"]]
+    hidden = [a for a in page["items"] if not a["owner_disclosed"]]
+    assert shown and hidden and len(page["notes_uz"]) == 2
+    assert all(a["strategy"] == "central_chain" and a["markup"]["shakar"] > 0 for a in shown)
+    assert all(
+        a["owner_id"] is None
+        and a["markup"] is None
+        and a["adjustment_speed"] is None
+        and a["strategy"] is None
+        for a in hidden
+    )
+    assert all(a["entity_id"].startswith("V-") and a["active_from"] == "2025-01-06" for a in page["items"])
+    by_owner: dict[str, set[float]] = {}
+    for a in shown:
+        by_owner.setdefault(a["owner_id"], set()).add(a["markup"]["shakar"])
+    assert all(len(v) == 1 for v in by_owner.values())  # a disclosed chain's branches share the head's markup
+    assert {s["field"] for s in page["sources"]} >= {"markup", "adjustment_speed", "response_lag_days"}
+    region = analyst.get(f"{API}/simulation/runs/{base['id']}/agents", params={"region_id": "r1"}).json()
+    assert region["role"] == "baseline" and region["total"] == sum(
+        1 for a in page["items"] if a["region_id"] == "r1"
+    )
+
+    mine = analyst.get(
+        f"{API}/simulation/runs", params={"product_key": "shakar", "status": "succeeded"}
+    ).json()
+    assert {r["id"] for r in mine["items"]} == {run["id"], base["id"]}
+    assert (
+        analyst.get(f"{API}/simulation/runs", params={"calibrated": True, "product_key": "shakar"}).json()[
+            "total"
+        ]
+        == 0
+    )
+    assert (
+        analyst.get(f"{API}/simulation/runs", params={"calibrated": False, "product_key": "shakar"}).json()[
+            "total"
+        ]
+        == 2
+    )
