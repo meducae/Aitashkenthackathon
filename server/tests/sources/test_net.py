@@ -115,3 +115,35 @@ def test_a_redirect_into_a_disallowed_path_is_refused() -> None:
     client, sleeps = _client(handler)
     with pytest.raises(net.RobotsDisallowed):
         client.get("https://uzex.test/home/monitoring?contractid=1")
+
+
+UZEX_ROBOTS = """\ufeffUser-agent: *
+Allow: /
+
+User-agent: *
+Disallow: /Trade/Offer
+Disallow: /Search/Index
+Disallow: /Trade/OffersSum
+
+Sitemap: https://uzex.uz/sitemap.xml
+"""
+
+
+def test_robots_groups_merge_and_the_longest_rule_wins() -> None:
+    rules = net.RobotsRules.parse(
+        UZEX_ROBOTS
+    )  # uzex.uz's own layout: an Allow-all group before the Disallows
+    assert not rules.allowed("https://uzex.uz/Trade/OffersSum?id=1")
+    assert not rules.allowed("https://uzex.uz/Trade/Offer/123")
+    assert rules.allowed("https://uzex.uz/home/monitoring?contractid=17065")
+    assert rules.allowed("https://uzex.uz/Trade/ContractsSumNew?page=1")
+    assert rules.allowed("https://uzex.uz/WeeklyQuotes?importId=114")
+    anchored = net.RobotsRules.parse(
+        "User-agent: *\nDisallow: /*.pdf$\nAllow: /docs/*.pdf$\nDisallow: /api/\n"
+    )
+    assert not anchored.allowed("https://x.test/a/b.pdf") and anchored.allowed("https://x.test/a/b.pdf?x=1")
+    assert anchored.allowed("https://x.test/docs/b.pdf") and not anchored.allowed("https://x.test/api/v1")
+    own = net.RobotsRules.parse(
+        "User-agent: *\nDisallow: /\n\nUser-agent: xray-public-data-client\nAllow: /\n"
+    )
+    assert own.allowed("https://x.test/anything")  # a group naming this client replaces the * groups

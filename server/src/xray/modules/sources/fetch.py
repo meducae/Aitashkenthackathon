@@ -24,6 +24,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from sqlalchemy import Engine, select
@@ -53,6 +54,7 @@ NOT_REFRESHABLE = {
     "uzex_registry_sample": "Tashkilotchi reyestri joyida o‘qiladi; tarmoqdan olinmaydi.",
     "price_observation_csv": "Narx kuzatuvlari CSV fayllari faqat yuklanadi.",
 }
+FORBIDDEN_PATHS = ("/trade/offer",)  # offered-lot pages are never crawled, whatever robots.txt says
 _OPTION = re.compile(r'<option[^>]*value="(\d+)"', re.IGNORECASE)
 _IMPORT_SELECT = re.compile(r'<select[^>]*id="ImportId"[^>]*>(.*?)</select>', re.IGNORECASE | re.DOTALL)
 
@@ -154,7 +156,8 @@ def plan_monitoring(cursor: dict[str, Any], config: dict[str, Any], today: date)
             if parsed.prices:
                 contracts[cid] = max(p.obs_date for p in parsed.prices).isoformat()
 
-        url = UZEX_MONITORING.format(cid=cid, start=start.isoformat(), end=today.isoformat())
+        end = today + timedelta(days=1)  # the page's end date is exclusive (SOURCES_STAGE_A.md)
+        url = UZEX_MONITORING.format(cid=cid, start=start.isoformat(), end=end.isoformat())
         yield Item(url, f"monitoring_{cid}_{today.isoformat()}.html", "monitoring_html", advance)
 
 
@@ -245,6 +248,9 @@ def refresh(
     file_ids: list[UUID] = []
 
     def fetch(url: str) -> FetchResult | None:
+        if urlsplit(url).path.lower().startswith(FORBIDDEN_PATHS):
+            tally.failures.append({"url": url, "reason": "forbidden_path"})
+            return None
         tally.requests += 1
         try:
             result = client.get(url)

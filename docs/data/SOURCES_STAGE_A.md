@@ -80,7 +80,8 @@ recomputes them from stored text.
   - Per listing date: "Minimal narx" and "Maksimal narx" in UZEX, with the seller embedded in the contract name.
   - The source does not say whether these are transaction or offer bounds, so they are stored as price types
     `range_min` / `range_max` and are never averaged.
-  - No public listing of contract ids was found.
+  - A public listing of contract ids exists: `/Trade/ContractsSumNew` (see the follow-up below). The monitoring page
+    itself states no unit; the listing does.
   - Fuels, oils, polymers, cotton products and sugar have moved to the spot system (`spot.uzex.uz`, not yet checked).
   - Current repository data: contracts 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags, 2024
     (`data/reference/uzex-shakar-2024.csv`).
@@ -99,4 +100,41 @@ recomputes them from stored text.
   needs at least three independent owners.
 - More observed exchange series need contract ids from a legitimate public listing or from the analysts themselves.
   The adapter takes a list of contract ids as configuration, invents no ids and respects robots and attribution.
-- `spot.uzex.uz` price ranges still need a check before an adapter is written.
+- `spot.uzex.uz` price ranges still need a check before an adapter is written (it answered 502 on 2026-12-02).
+
+## Follow-up checks (2026-12-02, data session)
+
+Each item below was read from the live page or from a copy saved during the check; the adapters named are in
+`server/src/xray/modules/sources/adapters/`.
+
+- **Contract listing** `uzex.uz/Trade/ContractsSumNew?page=N&status=1&length=1000` (robots.txt allows it):
+  - columns `Shartnoma raqami`, `Nomi`, `Lot`, `O'lchov birligi`, `Bazis narxi`, `Omborning joylashuvi`;
+  - 1,000 rows per page and 10 pages, so about 10,000 active contracts; the seller is embedded in the name;
+  - it is the only public statement of a contract's unit (`тонна`, `литр`, ...), so monitoring prices take their unit
+    from the listing and stay "birlik ko‘rsatilmagan" for a contract the listing does not show;
+  - contract ids for monitoring are still chosen by analysts (`uzex_monitoring` config `contract_ids`); no id is
+    derived automatically and none is invented. Adapter `parse_contracts_html`.
+- **Weekly quotes** `uzex.uz/WeeklyQuotes?importId=N&page=P&length=L`:
+  - the `ImportId` select lists the import periods, one per week and segment (`Внутренние`, `Экспортные`); page
+    lengths 10, 25, 50 or 100;
+  - columns `№`, `Tovar nomi`, `Joriy narx`, `Narx o'zgarishi`, `O'zgarish, %`, `Boshlanish sanasi`, `Tugash sanasi`;
+  - **unit rule:** the table states no unit. A unit is taken only when the product name ends with one (`(litr)`,
+    `(kg)`); every other row is stored as "birlik ko‘rsatilmagan" and is never converted. The sample page gave 10 rows,
+    some in litres, the rest without a unit;
+  - stored as price type `exchange_quote`, product level, never mixed with seller ranges. Adapter
+    `parse_weekly_quotes_html`.
+- **spot.uzex.uz:** the home page and robots.txt both answered `502 Bad Gateway` (nginx) on two attempts. No adapter is
+  written; sugar and the other goods that moved there have no observed seller-level series after the move (contract
+  17065 shows no monitoring rows for November 2026).
+- **narxtahlil.uz:** robots.txt disallows `/api/`, which is where the weekly Excel files are served. They are not
+  fetched; a stored copy is read (source `narxtahlil_districts`, manual upload). The files state no unit, so prices are
+  stored as "birlik ko‘rsatilmagan".
+- **SIAT dataset 3780:** the metadata page `siat.stat.uz/data/3780/` states "O‘lchov birligi: 1 kg so‘mda". Items whose
+  name says `(1 litr)` or `(10 dona)` are in that unit. Empty and zero cells are missing values (1,325 cells), never
+  prices. The CSV is fetched from `api.siat.stat.uz/media/uploads/sdmx/sdmx_data_3780.csv`.
+- **CBU daily rate** `cbu.uz/uz/arkhiv-kursov-valyut/json/USD/YYYY-MM-DD/`: one object with keys `id`, `Code`, `Ccy`,
+  `CcyNm_RU`, `CcyNm_UZ`, `CcyNm_UZC`, `CcyNm_EN`, `Nominal`, `Rate`, `Diff`, `Date`; for 2026-11-27 the rate was
+  12002.10 UZS per USD. On a non-trading day the object carries the date of the rate in force.
+- **robots.txt semantics:** uzex.uz's file has an `Allow: /` group before the `Disallow` group, both for `*`. Python's
+  `urllib.robotparser` reads only the first `*` group and would allow `/Trade/OffersSum`; the client applies RFC 9309
+  (groups merged, the longest rule wins) and never requests `/Trade/Offer*` whatever the file says.

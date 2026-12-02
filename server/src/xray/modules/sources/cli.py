@@ -77,6 +77,30 @@ def _list(_: argparse.Namespace) -> int:
     return 0
 
 
+def _refresh(args: argparse.Namespace) -> int:
+    import json
+
+    from xray.core.db import get_engine, transaction
+    from xray.core.errors import ApiError
+    from xray.modules.ops import jobs
+    from xray.modules.sources import fetch
+
+    try:
+        fetch.check_refreshable(args.source_id)
+    except ApiError as exc:
+        print(f"{exc.code}: {exc.detail}")
+        return 2
+    if args.wait:
+        print(
+            json.dumps(fetch.refresh(get_engine(), args.source_id), ensure_ascii=False, indent=2, default=str)
+        )
+        return 0
+    with transaction() as conn:
+        job_id = jobs.enqueue(conn, "source.refresh", {"source_id": args.source_id})
+    print(f"queued source.refresh {job_id} (run `xray worker` to process it)")
+    return 0
+
+
 def _ingest(args: argparse.Namespace) -> int:
     from xray.core.db import transaction
     from xray.modules.sources import ingest
@@ -177,6 +201,10 @@ def register(sub: Any) -> None:
     s = sources.add_subparsers(dest="sources_cmd", required=True)
     s.add_parser("seed").set_defaults(fn=_seed)
     s.add_parser("list").set_defaults(fn=_list)
+    p = s.add_parser("refresh", help="live fetch of a public source (needs XRAY_ALLOW_NETWORK_SOURCES=true)")
+    p.add_argument("source_id")
+    p.add_argument("--wait", action="store_true", help="fetch in this process and print the run")
+    p.set_defaults(fn=_refresh)
     p = s.add_parser("ingest")
     p.add_argument("path")
     p.add_argument("--source", required=True)

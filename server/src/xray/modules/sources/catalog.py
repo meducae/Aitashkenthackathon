@@ -356,6 +356,7 @@ SOURCES: tuple[SourceSpec, ...] = (
                 "cbu_json",
                 "json",
                 ("Ccy", "Rate", "Date"),
+                column_patterns=(r"^(id|Code|Nominal|Diff|CcyNm_[A-Z]{2,3})$",),  # the API's other keys
                 name_pattern=r"^cbu_usd_.*\.json$",
             ),
         ),
