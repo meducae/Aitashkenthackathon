@@ -228,13 +228,22 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
   }
 
   const visibleSeries = series.filter((s) => !(s as { silent?: boolean }).silent)
+  const xType = isTime ? 'time' : descriptor.x_axis.scale === 'linear' ? 'value' : 'category'
+  const barLike = type === 'bar' || type === 'histogram' || type === 'stacked_bar' || type === 'volume'
   const columnsByLabel = new Map<string, ResultColumn>()
   for (const spec of descriptor.series) columnsByLabel.set(spec.y_column, column(table, spec.y_column))
 
   return {
     ...base,
     grid: { left: 8, right: yAxes.length > 1 ? 8 : 16, top: 36, bottom: isTime && table.rows.length > 60 ? 56 : 24, containLabel: true },
-    legend: visibleSeries.length > 1 ? { show: true, top: 0, left: 0, icon: 'roundRect', itemWidth: 12, itemHeight: 3, textStyle: { color: theme.text } } : { show: false },
+    // Only the drawn series are listed (a band's helper series are not), on one scrollable line so a narrow chart never
+    // wraps the legend into the plot.
+    legend: visibleSeries.length > 1
+      ? {
+          show: true, type: 'scroll', top: 0, left: 0, icon: 'roundRect', itemWidth: 12, itemHeight: 3, textStyle: { color: theme.text },
+          data: visibleSeries.map((v) => (v as { name: string }).name),
+        }
+      : { show: false },
     tooltip: {
       ...(base as { tooltip?: object }).tooltip,
       trigger: type === 'scatter' ? 'item' : 'axis',
@@ -243,13 +252,15 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
     },
     xAxis: {
       id: `x:${descriptor.x_axis.column}`,
-      type: isTime ? 'time' : descriptor.x_axis.scale === 'linear' ? 'value' : 'category',
+      type: xType,
       name: descriptor.x_axis.label ?? undefined,
       axisLine: { lineStyle: { color: theme.axis } },
       axisTick: { show: false },
       axisLabel: { color: theme.textMuted, hideOverlap: true, formatter: isTime ? (v: number) => formatDate(new Date(v).toISOString().slice(0, 10)) : undefined },
       splitLine: { show: false },
-      boundaryGap: type === 'bar' || type === 'histogram' || type === 'stacked_bar' || type === 'volume',
+      // A boolean boundaryGap is valid on category axes only (ECharts warns otherwise); time and value axes get a small
+      // percentage margin when they carry bars, so the first and last bars are not cut in half.
+      ...(xType === 'category' ? { boundaryGap: barLike } : barLike ? { boundaryGap: ['2%', '2%'] } : {}),
     },
     yAxis: yAxes,
     dataZoom: isTime && table.rows.length > 60
