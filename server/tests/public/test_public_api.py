@@ -7,9 +7,12 @@ CBU USD/UZS series and a simulation_output sugar series with values no observed 
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import secrets
 import sys
+import zipfile
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -23,8 +26,8 @@ from sqlalchemy.dialects.postgresql import insert
 
 from xray.core.objectstore import LocalObjectStore
 from xray.db.schema import ana
+from xray.modules.public import numbers, service
 from xray.modules.public import router as public_router
-from xray.modules.public import service
 from xray.modules.regulatory import service as regulatory
 from xray.modules.regulatory.reference import read_reference
 from xray.settings import get_settings
@@ -39,6 +42,22 @@ SIM_DATASET = "pub_sim_sugar"
 SUGAR_KEY = "sugar~pub00001"
 SELLERS = {"A": "Haqiqiy Shakar Zavodi", "B": "Boshqa Shakar Korxonasi"}  # named: must never reach the API
 SIM_PRICE = Decimal("99000000")
+WEEKLY_DATASET = "uzex_weekly_quotes"  # the dataset id numbers.py reads
+BUILT_AT = datetime(
+    2026, 12, 2, 10, 0, tzinfo=UTC
+)  # the fixture's build date: freshness is judged at 2026-12-02
+LATEST_WEEK = date(2026, 11, 16)
+# (product_key, product_id, spec, segment, [(week Monday, quote)])
+WEEKLY = [
+    ("sugar~pubwq001", "sugar", "Shakar (TS-2 toifali)", "domestic",
+     [(date(2026, 10, 12), "11800000"), (date(2026, 10, 19), "11895000"), (date(2026, 11, 2), "11920000"),
+      (date(2026, 11, 9), "11920000"), (LATEST_WEEK, "11920000")]),
+    ("sugar~pubwq002", "sugar", "Shakar (TS-1 toifali)", "domestic", [(date(2026, 10, 19), "10250000")]),
+    ("flour~pubwq003", "flour", "Un (1-nav)", "domestic", [(date(2026, 10, 5), "4100000"), (LATEST_WEEK, "4059000")]),
+    ("sugar~pubwq004", "sugar", "Shakar (eksport)", "export",
+     [(date(2026, 10, 19), "9000000"), (LATEST_WEEK, "18000000")]),
+]  # fmt: skip
+BASE_RATE_FILE_ID = "reg-0000000000000000"
 DAYS = [
     date(2024, 3, 18) + timedelta(days=i)
     for i in range(14)
@@ -78,6 +97,7 @@ def _add_every_class(path: Path) -> None:
                 "INSERT INTO meta.datasets VALUES (?, ?, ?, ?, ?, ?, ?, 0, '[]', NULL)",
                 [*d, DAYS[0], DAYS[-1]],
             )
+        _add_current(con)
         for seller, name in SELLERS.items():
             con.execute(
                 "INSERT INTO obs.entities VALUES (?, ?, 'enterprise', ?, ?, false, NULL, NULL, true)",
@@ -114,6 +134,48 @@ def _add_every_class(path: Path) -> None:
             )
     finally:
         con.close()
+
+
+def _add_current(con: duckdb.DuckDBPyConnection) -> None:
+    """Current data: uzex.uz weekly quotes (product level) and the CBU base rate, at a pinned build date."""
+    con.execute("UPDATE meta.snapshot SET built_at = ?", [BUILT_AT])
+    con.execute(
+        "INSERT INTO meta.datasets VALUES (?, 'uzex_weekly_quotes', 'Sinov: uzex.uz haftalik kotirovkalari', "
+        "'observed_public', 'posted_offer_prices', ?, ?, 0, '[]', NULL)",
+        [WEEKLY_DATASET, date(2026, 10, 5), LATEST_WEEK],
+    )
+    con.execute(
+        "INSERT INTO meta.datasets VALUES ('cbu_base_rate', 'cbu_base_rate', 'Sinov: MB asosiy stavkasi', "
+        "'observed_public', 'interest_rates', ?, ?, 0, '[]', NULL)",
+        [date(2025, 3, 20), date(2026, 11, 23)],
+    )
+    line = 0
+    for key, product, spec, segment, quotes in WEEKLY:
+        con.execute(
+            "INSERT INTO norm.product_keys VALUES (?, ?, ?, ?, ?, '{}', 'unknown', 'so‘m', ?, '', '[]', 0, 1, "
+            "NULL, NULL, '[]')",
+            [key, WEEKLY_DATASET, product, spec, spec, segment],
+        )
+        for week, quote in quotes:
+            line += 1
+            entity = f"UZEX-{segment.upper()}"
+            con.execute(
+                "INSERT INTO obs.price_observations VALUES (" + ", ".join("?" * 32) + ")",
+                [WEEKLY_DATASET, "observed_public", "uzex_weekly_quotes", f"{segment}:{spec}:{week}:exchange_quote",
+                 week, None, "week", entity, entity, None, product, key, spec, "exchange", None, None, segment, None,
+                 None, "exchange_quote", Decimal(quote), float(quote), "UZS", "unknown", "so‘m", None, None, None,
+                 "accepted", True, "wq_file", line],
+            )  # fmt: skip
+    day, rows = date(2025, 3, 20), []
+    while day <= date(2026, 11, 23):
+        value, index = (13.5, 1) if day < date(2025, 3, 24) else (14.0, 2)
+        rows.append(["cbu_base_rate", day, value, index])
+        day += timedelta(days=1)
+    con.executemany(
+        "INSERT INTO obs.factor_observations VALUES (?, 'observed_public', 'cbu_base_rate', ?, 'day', ?, '% yillik', "
+        f"'https://cbu.uz/', '{BASE_RATE_FILE_ID}', ?)",
+        rows,
+    )
 
 
 def _empty_snapshot(path: Path) -> None:
@@ -218,12 +280,21 @@ def test_highlights_carry_observed_data_only(anonymous, engine, snapshots) -> No
     resp = anonymous.get(f"{API}/highlights")
     assert resp.status_code == 200, resp.text
     body = resp.json()
+    assert body["freshness_date"] == "2026-12-02"
+    kinds = [i["kind"] for i in body["items"]]
+    # uzex.uz monitoring of 2024 lies outside the source's open 4-week window: held back, on no public item.
+    assert kinds == ["headline", "exchange_quote", "cbu_base_rate", "usd_uzs"]
     items = {i["kind"]: i for i in body["items"]}
-    assert list(items) == ["headline", "sugar_daily_range", "usd_uzs"]
     for item in body["items"]:
         assert item["data_class"] == "observed_public" == item["result"]["context"]["provenance"]
         assert item["data_class_label"] == "Kuzatilgan · ochiq manba"
-        assert item["result"]["context"]["dataset_id"] in {OBSERVED_DATASET, FX_DATASET}
+        assert item["result"]["context"]["dataset_id"] in {
+            OBSERVED_DATASET,
+            FX_DATASET,
+            WEEKLY_DATASET,
+            "cbu_base_rate",
+        }
+        assert item["as_of"] == item["period_end"]
         for ref in item["result"]["source_refs"]:
             assert ref["provenance"] == "observed_public" and ref["observation_ids"] == []
     text = json.dumps(body, ensure_ascii=False)
@@ -233,7 +304,62 @@ def test_highlights_carry_observed_data_only(anonymous, engine, snapshots) -> No
     for seller, name in SELLERS.items():
         assert name not in text and f"{seller}:2024" not in text
 
+    # The headline: sugar's weekly quote (the rule picks sugar; TS-1 has no quote in the latest week, the export
+    # segment is another market), 4 weeks back from the latest week, the start quote being the one in force then.
+    head = items["headline"]
+    assert head["number_id"] == "uzex.wq4w.sugar~pubwq001" and head["stale"] is False
+    assert head["shown"] == "+0,21%" and head["expected_cadence"] == "P7D"
+    assert (head["period_start"], head["as_of"]) == ("2026-10-26", LATEST_WEEK.isoformat())
+    assert (head["source_label"], head["source_url"]) == ("uzex.uz", "https://www.uzex.uz")
+    facts = {f["name"]: f["value"] for f in head["result"]["facts"]}
+    assert facts["number"] == pytest.approx(100 * (11_920_000 / 11_895_000 - 1))
+    assert (Decimal(facts["start_value"]), facts["start_date"]) == (Decimal(11_895_000), "2026-10-19")
+    assert (Decimal(facts["end_value"]), facts["end_date"]) == (Decimal(11_920_000), LATEST_WEEK.isoformat())
+    assert any("Chakana narx emas" in x for x in head["result"]["quality"]["limitations"])
+
+    flour = items["exchange_quote"]
+    assert (flour["number_id"], flour["shown"], flour["title_uz"]) == (
+        "uzex.wq4w.flour~pubwq003",
+        "−1,00%",
+        "Un (1-nav)",
+    )
+    assert any(
+        "05.10.2026 da e’lon qilingan va 26.10.2026 haftasida" in x
+        for x in flour["result"]["quality"]["limitations"]
+    )
+
+    rate = items["cbu_base_rate"]
+    rate_facts = {f["name"]: f["value"] for f in rate["result"]["facts"]}
+    assert (rate["number_id"], rate["shown"], rate["stale"]) == ("cbu.base_rate", "14%", False)
+    assert (rate_facts["value_date"], rate_facts["window_start"]) == ("2025-03-24", "2025-03-24")
+    assert rate_facts["swing_window_days"] == 30 and rate_facts["swing_comparison"] == ">="
+    assert "asosiy stavkasiga teng yoki undan yuqori" in rate_facts["swing_definition"]
+    assert rate["source_url"].startswith("https://cbu.uz/")
+
+    # Old data is history: stale, never a headline.
+    fx = items["usd_uzs"]
+    assert (fx["stale"], fx["shown"], fx["as_of"]) == (
+        True,
+        "12 609,00 so‘m".replace(" ", "\u00a0"),
+        DAYS[-1].isoformat(),
+    )
+    assert fx["source_url"].startswith("https://cbu.uz/")
+
+    assert OBSERVED_DATASET not in text and "shakar min/maks" not in text
+
+
+def test_history_shows_only_inside_the_open_window(anonymous, engine, snapshots, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Lifting the hold (no open-window sources) is the only thing that brings the 2024 series back: then it is
+    history (stale, no number id), with its same-seller-set comparison as facts."""
+    _current(engine, snapshots, "full")
+    monkeypatch.setattr(numbers, "OPEN_WINDOW_DAYS", {})
+    public_router.cache.clear()
+    try:
+        items = {i["kind"]: i for i in anonymous.get(f"{API}/highlights").json()["items"]}
+    finally:
+        public_router.cache.clear()
     sugar = items["sugar_daily_range"]
+    assert sugar["stale"] is True and sugar["number_id"] is None
     assert (sugar["source_label"], sugar["source_url"]) == ("uzex.uz", "https://www.uzex.uz")
     assert (sugar["period_start"], sugar["period_end"]) == (DAYS[0].isoformat(), DAYS[-1].isoformat())
     table = sugar["result"]["tables"][0]
@@ -246,26 +372,62 @@ def test_highlights_carry_observed_data_only(anonymous, engine, snapshots) -> No
     assert first["entities"] == 2
     last = dict(zip(names, table["rows"][-1], strict=True))
     assert last["entities"] == 1
-
-    headline = items["headline"]
-    facts = {f["name"]: f["value"] for f in headline["result"]["facts"]}
-    assert headline["result"]["facts"][0]["name"] == "change_pct"
+    # The same-seller-set comparison travels with the history series as facts.
+    compare = {f["name"]: f["value"] for f in sugar["result"]["facts"]}
     i_end = len(DAYS) - 2  # the last day with both sellers
     start, end = (
         (_min_price("A", 0) + _min_price("B", 0)) / 2,
         (_min_price("A", i_end) + _min_price("B", i_end)) / 2,
     )
-    assert facts["change_pct"] == pytest.approx(float(round((end / start - 1) * 100, 2)))
-    assert (facts["start_date"], facts["end_date"]) == (DAYS[0].isoformat(), DAYS[i_end].isoformat())
-    assert facts["sellers"] == 2
-    assert (headline["period_start"], headline["period_end"]) == (
-        DAYS[0].isoformat(),
-        DAYS[i_end].isoformat(),
-    )
+    assert compare["change_pct"] == pytest.approx(float(round((end / start - 1) * 100, 2)))
+    assert (compare["start_date"], compare["end_date"]) == (DAYS[0].isoformat(), DAYS[i_end].isoformat())
+    assert compare["sellers"] == 2
 
-    fx = items["usd_uzs"]
-    assert fx["source_url"].startswith("https://cbu.uz/")
-    assert [r[1] for r in fx["result"]["tables"][0]["rows"]] == [12_600.0 + i for i in range(len(DAYS))]
+
+def test_evidence_lists_the_rows_the_formula_and_a_pack(anonymous, engine, snapshots) -> None:  # type: ignore[no-untyped-def]
+    snapshot_id = _current(engine, snapshots, "full")
+    number_id = "uzex.wq4w.sugar~pubwq001"
+    resp = anonymous.get(f"{API}/evidence/{number_id}")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert (body["number_id"], body["snapshot_id"], body["shown"], body["precision"]) == (
+        number_id, snapshot_id, "+0,21%", 2,
+    )  # fmt: skip
+    assert body["verify_command"] == f"xray verify {number_id}" and body["stale"] is False
+    assert (body["window_start"], body["window_end"], body["as_of"]) == (
+        "2026-10-26",
+        "2026-11-16",
+        "2026-11-16",
+    )
+    assert "100 × (P_oxirgi / P_boshlang‘ich − 1)" in body["formula"]
+    assert body["method_id"] == "public.weekly_quote_change" and body["data_class"] == "observed_public"
+    # Exactly the quotes used, in order, with their lineage (the 12.10 quote is not in force at the window start).
+    assert [(r["role"], r["obs_date"], r["line"]) for r in body["rows"]] == [
+        ("start", "2026-10-19", 2), ("context", "2026-11-02", 3), ("context", "2026-11-09", 4),
+        ("end", "2026-11-16", 5),
+    ]  # fmt: skip
+    assert Decimal(body["value"]) == 100 * (Decimal(11_920_000) / Decimal(11_895_000) - 1)
+
+    pack = anonymous.get(f"{API}/evidence/{number_id}/pack")
+    assert pack.status_code == 200 and pack.headers["content-type"] == "application/zip"
+    assert "attachment" in pack.headers["content-disposition"]
+    z = zipfile.ZipFile(io.BytesIO(pack.content))
+    assert sorted(z.namelist()) == [
+        f"{number_id}/{n}" for n in ("README.txt", "method.json", "rows.csv", "sources.csv")
+    ]
+    rows = list(csv.DictReader(io.StringIO(z.read(f"{number_id}/rows.csv").decode())))
+    assert [(r["role"], r["obs_date"], r["value"], r["line"]) for r in rows][0] == (
+        "start", "2026-10-19", "11895000.0000", "2",
+    )  # fmt: skip
+    method = json.loads(z.read(f"{number_id}/method.json"))
+    assert method["shown"] == "+0,21%" and "rows" not in method
+    assert (
+        anonymous.get(f"{API}/evidence/{number_id}/pack").content == pack.content
+    )  # same evidence, same bytes
+
+    assert anonymous.get(f"{API}/evidence/uzex.wq4w.sugar~absent").json()["code"] == "unknown_number"
+    assert anonymous.get(f"{API}/evidence/other.number").status_code == 404
+    assert anonymous.get(f"{API}/evidence/BAD%20ID").status_code == 422
 
 
 def test_synthetic_only_snapshot_has_no_highlights(anonymous, engine, snapshots) -> None:  # type: ignore[no-untyped-def]
@@ -297,10 +459,16 @@ def test_registry_b_coverage(anonymous, engine, snapshots) -> None:  # type: ign
     )  # ten goods, counted from the stored text
     by_name = {i["name_uz"]: i for i in body["items"]}
     sugar = by_name["Shakar"]
-    # Only the observed dataset covers sugar; the synthetic fixture and the simulated series do not count.
-    assert sugar["coverage"] == "observed" and sugar["datasets"] == ["Sinov: uzex.uz shakar min/maks"]
-    assert sugar["latest_observation"] == DAYS[-1].isoformat()
-    others = [i for i in body["items"] if i["name_uz"] != "Shakar"]
+    # Only observed datasets cover sugar (daily ranges and weekly quotes); the synthetic fixture and the simulated
+    # series do not count.
+    assert sugar["coverage"] == "observed"
+    assert sugar["datasets"] == [
+        "Sinov: uzex.uz haftalik kotirovkalari"
+    ]  # 2024 monitoring: outside the window
+    assert sugar["latest_observation"] == LATEST_WEEK.isoformat()
+    flour = by_name["Bugʻdoy va un"]
+    assert flour["coverage"] == "observed" and flour["datasets"] == ["Sinov: uzex.uz haftalik kotirovkalari"]
+    others = [i for i in body["items"] if i["name_uz"] not in ("Shakar", "Bugʻdoy va un")]
     assert all(i["coverage"] == "not_observed" and i["latest_observation"] is None for i in others)
 
 
@@ -378,9 +546,9 @@ def test_cache_is_keyed_by_snapshot(anonymous, engine, snapshots, monkeypatch) -
     calls: list[str] = []
     real = service.highlights
 
-    def counting(con, snapshot_id):  # type: ignore[no-untyped-def]
+    def counting(conn, con, snapshot_id):  # type: ignore[no-untyped-def]
         calls.append(snapshot_id)
-        return real(con, snapshot_id)
+        return real(conn, con, snapshot_id)
 
     monkeypatch.setattr(service, "highlights", counting)
     full = _current(engine, snapshots, "full")

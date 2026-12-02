@@ -14,7 +14,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -47,16 +47,18 @@ from xray.contracts.results import (
 )
 from xray.core.errors import UnprocessableData
 from xray.core.schemas import DataContext, Eligibility, Provenance
-from xray.core.timeutil import utcnow
+from xray.core.timeutil import TASHKENT, utcnow
 from xray.db.schema import reg, sim
 from xray.modules.observations import service as observations
+from xray.modules.public import numbers
+from xray.modules.public.numbers import OBSERVED, Number
 from xray.modules.regulatory import service as regulatory
 from xray.modules.sources import catalog
 
 log = logging.getLogger("xray.public")
 
-METHOD_VERSION = "1.0"
-OBSERVED: tuple[Provenance, ...] = (Provenance.observed_public, Provenance.aggregated_observations)
+METHOD_VERSION = numbers.METHOD_VERSION
+SWING_RULE = "sharp_price_swing_30d"
 CLASS_LABELS = {
     Provenance.observed_public: "Kuzatilgan · ochiq manba",
     Provenance.aggregated_observations: "Agregat kuzatuv",
@@ -129,12 +131,17 @@ def _sugar_ranges(con: duckdb.DuckDBPyConnection) -> list[tuple[str, str, str]]:
 
 
 def _series(
-    con: duckdb.DuckDBPyConnection, snapshot_id: str, dataset_id: str, product_key: str
+    con: duckdb.DuckDBPyConnection,
+    snapshot_id: str,
+    dataset_id: str,
+    product_key: str,
+    date_from: date | None = None,
 ) -> AnalyticResult:
-    """The daily min/max series of the whole period; when that is longer than one inline table, the most recent window
-    that fits. Always daily, so the labels that say "kunlik" stay true; the item's period shows the window."""
+    """The daily min/max series from `date_from` (default: the whole period); when that is longer than one inline
+    table, the most recent window that fits. Always daily, so the labels that say "kunlik" stay true; the item's
+    period shows the window."""
     req = ObservationSeriesRequest(
-        dataset_id=dataset_id, product_key=product_key, price_type=RANGE_PAIR, freq="day"
+        dataset_id=dataset_id, product_key=product_key, price_type=RANGE_PAIR, freq="day", date_from=date_from
     )
     try:
         return observations.series(con, snapshot_id, req)
@@ -184,9 +191,19 @@ def comparison_days(days: list[tuple[str, int]], sets: dict[str, tuple[str, ...]
 
 
 def _item(
-    kind: str, title: str, result: AnalyticResult, source: tuple[str, str], start: date, end: date
+    kind: str,
+    title: str,
+    result: AnalyticResult,
+    source: tuple[str, str],
+    start: date,
+    end: date,
+    *,
+    source_id: str,
+    today: date | None,
+    number: Number | None = None,
 ) -> PublicHighlight:
     provenance = result.context.provenance
+    cadence = numbers.cadence_of(source_id)
     return PublicHighlight(
         kind=kind,  # type: ignore[arg-type]
         title_uz=title,
@@ -197,6 +214,11 @@ def _item(
         source_label=source[0],
         source_url=source[1],
         result=_public(result),
+        number_id=number.number_id if number else None,
+        shown=number.shown if number else None,
+        as_of=end,
+        stale=today is not None and numbers.is_stale(end, cadence, today),
+        expected_cadence=cadence,
     )
 
 
@@ -274,69 +296,230 @@ def _headline(
     return result, start, end
 
 
-def highlights(con: duckdb.DuckDBPyConnection, snapshot_id: str) -> PublicHighlights:
-    items: list[PublicHighlight] = []
-    headline: PublicHighlight | None = None
+def freshness_date(con: duckdb.DuckDBPyConnection) -> date | None:
+    """The day staleness is judged at: the snapshot's build date in Tashkent."""
+    row = con.execute("SELECT built_at FROM meta.snapshot").fetchone()
+    if row is None or row[0] is None:
+        return None
+    built: datetime = row[0]
+    return (built if built.tzinfo else built.replace(tzinfo=UTC)).astimezone(TASHKENT).date()
+
+
+def _number_facts(number: Number) -> list[Fact]:
+    """The number and its window as facts, so every figure the page prints comes with the result."""
+    facts = [
+        Fact(name="number", label_uz=number.title_uz, value=float(number.value), unit=number.unit),
+        Fact(name="shown", label_uz="Sahifada ko‘rsatilgan qiymat", value=number.shown),
+    ]
+    by_role = {r.role: r for r in number.rows}
+    for role, name in (("start", "Boshlang‘ich"), ("end", "Oxirgi"), ("value", "Qiymat")):
+        r = by_role.get(role)
+        if r is None:
+            continue
+        facts += [
+            Fact(
+                name=f"{role}_value", label_uz=f"{name} qiymat", value=str(r.value), unit=r.unit, exact=True
+            ),
+            Fact(name=f"{role}_date", label_uz=f"{name} sana", value=r.obs_date.isoformat()),
+        ]
+    if number.window_start:
+        facts.append(Fact(name="window_start", label_uz="Oyna boshi", value=number.window_start.isoformat()))
+    if number.window_end:
+        facts.append(Fact(name="window_end", label_uz="Oyna oxiri", value=number.window_end.isoformat()))
+    return facts
+
+
+def _with_number(result: AnalyticResult, number: Number, extra: list[Fact] | None = None) -> AnalyticResult:
+    quality = result.quality.model_copy(
+        update={"limitations": [*number.limitations, *result.quality.limitations]}
+    )
+    return result.model_copy(
+        update={"facts": [*_number_facts(number), *(extra or []), *result.facts], "quality": quality}
+    )
+
+
+def _registry_products(conn: Connection) -> dict[str, tuple[int, str]]:
+    """product_id -> (annex position, entry name) of Registry B (essential goods)."""
+    out: dict[str, tuple[int, str]] = {}
+    for e in regulatory.list_entries(conn, ESSENTIAL_GOODS):
+        for p in e.product_ids:
+            out.setdefault(p, (int(e.position), e.name_uz or e.official_name))
+    return out
+
+
+def _quotes_by_product(weekly: list[Number], registry: dict[str, tuple[int, str]]) -> list[Number]:
+    """One weekly quote per Registry B product, by annex position: the spec with the most quotes in the window
+    (then the product_key, for a stable choice). The size of the move never decides."""
+    best: dict[str, Number] = {}
+    for n in weekly:
+        if n.product_id not in registry:
+            continue
+        held = best.get(n.product_id)
+        if held is None or (len(n.rows), held.product_key or "") > (len(held.rows), n.product_key or ""):
+            best[n.product_id] = n
+    return sorted(best.values(), key=lambda n: registry[n.product_id or ""][0])
+
+
+def _swing_rule(conn: Connection) -> list[Fact]:
+    """Nizom point 3 (716): a price rise within 30 days at or above the CBU base rate is a sharp swing."""
+    rule = next((r for r in regulatory.list_requirements(conn) if r.code == SWING_RULE), None)
+    if rule is None:
+        return []
+    url = conn.execute(select(reg.documents.c.url).where(reg.documents.c.slug == rule.document_slug)).scalar()
+    p = rule.parameters
+    return [
+        Fact(
+            name="swing_window_days",
+            label_uz="Keskin tebranish oynasi",
+            value=p.get("window_days"),
+            unit="kun",
+        ),
+        Fact(name="swing_comparison", label_uz="Taqqoslash", value=str(p.get("comparison", ">="))),
+        Fact(name="swing_clause", label_uz="Asos", value=rule.clause),
+        Fact(
+            name="swing_definition", label_uz="Qonundagi ta’rif", value=str(p.get("definition_verbatim", ""))
+        ),
+        Fact(name="swing_source_url", label_uz="Manba", value=url or ""),
+    ]
+
+
+def _weekly_item(
+    con: duckdb.DuckDBPyConnection, snapshot_id: str, number: Number, kind: str, today: date | None
+) -> PublicHighlight | None:
+    source = _source(number.source_id)
+    if source is None or number.product_key is None:
+        return None
+    series = observations.series(
+        con,
+        snapshot_id,
+        ObservationSeriesRequest(
+            dataset_id=number.dataset_id,
+            product_key=number.product_key,
+            price_type="exchange_quote",
+            freq="week",
+        ),
+    )
+    if series.context.provenance not in OBSERVED:
+        return None
+    title = number.title_uz if kind == "headline" else number.label
+    return _item(
+        kind, title, _with_number(series, number), source, number.window_start or number.as_of, number.as_of,
+        source_id=number.source_id, today=today, number=number,
+    )  # fmt: skip
+
+
+def _factor_item(
+    con: duckdb.DuckDBPyConnection,
+    snapshot_id: str,
+    number: Number,
+    kind: str,
+    factor_id: str,
+    today: date | None,
+    extra: list[Fact] | None = None,
+) -> PublicHighlight | None:
+    source = _source(number.source_id)
+    if source is None:
+        return None
+    freq = "month" if factor_id == "cbu_base_rate" else "day"
+    req = FactorSeriesRequest(factor_id=factor_id, dataset_id=number.dataset_id, freq=freq)  # type: ignore[arg-type]
+    result = observations.factors(con, snapshot_id, req)
+    if result.context.provenance not in OBSERVED:
+        return None
+    first = next(iter(_rows_with_data(result)), None)
+    start = date.fromisoformat(first[0]) if first else number.as_of
+    return _item(
+        kind, number.title_uz, _with_number(result, number, extra), source, start, number.as_of,
+        source_id=number.source_id, today=today, number=number,
+    )  # fmt: skip
+
+
+def _history_item(
+    con: duckdb.DuckDBPyConnection, snapshot_id: str, today: date | None
+) -> PublicHighlight | None:
+    """The daily min/max sugar series of uzex.uz monitoring, with its same-seller-set comparison as facts. It is
+    observed history when its source has stopped publishing (stale), and then never a headline."""
     for dataset_id, product_key, source_id in _sugar_ranges(con):
         source = _source(source_id)
-        if source is None:
+        first_open = numbers.open_from(source_id, today)
+        if source is None or first_open == date.max:
             continue
-        result = _series(con, snapshot_id, dataset_id, product_key)
+        last = con.execute(
+            "SELECT max(obs_date) FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?",
+            [dataset_id, product_key],
+        ).fetchone()
+        if first_open is not None and (last is None or last[0] is None or last[0] < first_open):
+            continue  # nothing inside the open window: held back, not shown
+        result = _series(con, snapshot_id, dataset_id, product_key, first_open)
         rows = _rows_with_data(result)
         if result.context.provenance not in OBSERVED or not rows:
             continue
         start, end = date.fromisoformat(rows[0][0]), date.fromisoformat(rows[-1][0])
         title = result.tables[0].title_uz.split(":", 1)[0]
-        items.append(
-            _item(
-                "sugar_daily_range", f"{title}: kunlik minimal va maksimal narx", result, source, start, end
+        made = _headline(result, _seller_sets(con, dataset_id, product_key))
+        if made is not None:
+            compare = made[0]
+            quality = result.quality.model_copy(
+                update={"limitations": [*compare.quality.limitations, *result.quality.limitations]}
             )
+            result = result.model_copy(update={"facts": [*compare.facts, *result.facts], "quality": quality})
+        return _item(
+            "sugar_daily_range", f"{title}: kunlik minimal va maksimal narx", result, source, start, end,
+            source_id=source_id, today=today,
+        )  # fmt: skip
+    return None
+
+
+def highlights(conn: Connection, con: duckdb.DuckDBPyConnection, snapshot_id: str) -> PublicHighlights:
+    """The landing's current numbers. The headline is the weekly exchange quote of sugar (else of the first Registry B
+    good by annex position) over the last 4 weeks, chosen by rule, never by the size of its move; it must be current.
+    Then one quote per other Registry B good, the CBU base rate with the sharp-swing rule, the USD/UZS rate, and the
+    daily sugar range of uzex.uz monitoring (observed history once its source stopped publishing)."""
+    today = freshness_date(con)
+    quotes = _quotes_by_product(numbers.weekly_changes(con), _registry_products(conn))
+    hero = next((n for n in quotes if n.product_id == SUGAR), quotes[0] if quotes else None)
+    items: list[PublicHighlight] = []
+    head = _weekly_item(con, snapshot_id, hero, "headline", today) if hero else None
+    if head is not None and not head.stale:
+        items.append(head)
+    else:
+        hero = None
+    for n in quotes:
+        if n is not hero and (item := _weekly_item(con, snapshot_id, n, "exchange_quote", today)):
+            items.append(item)
+    if (rate := numbers.base_rate(con)) is not None:
+        item = _factor_item(
+            con, snapshot_id, rate, "cbu_base_rate", "cbu_base_rate", today, _swing_rule(conn)
         )
-        if headline is None:
-            made = _headline(result, _seller_sets(con, dataset_id, product_key))
-            if made is not None:
-                headline = _item("headline", made[0].title_uz, made[0], source, made[1], made[2])
-
-    try:
-        fx_dataset = observations.default_factor_dataset(con, "usd_uzs")
-    except UnprocessableData:
-        fx_dataset = None
-    if fx_dataset is not None:
-        meta = con.execute(
-            "SELECT source_id, provenance FROM meta.datasets WHERE dataset_id = ?", [fx_dataset]
-        ).fetchone()
-        source = _source(meta[0]) if meta else None
-        if meta and source and meta[1] in {c.value for c in OBSERVED}:
-            fx = observations.factors(
-                con, snapshot_id, FactorSeriesRequest(factor_id="usd_uzs", dataset_id=fx_dataset)
-            )
-            rows = _rows_with_data(fx)
-            if fx.context.provenance in OBSERVED and rows:
-                start, end = date.fromisoformat(rows[0][0]), date.fromisoformat(rows[-1][0])
-                items.append(
-                    _item("usd_uzs", "AQSh dollarining rasmiy kursi (USD/UZS)", fx, source, start, end)
-                )
-
-    return PublicHighlights(
-        snapshot_id=snapshot_id,
-        generated_at=utcnow(),
-        items=([headline] if headline else []) + items,
-    )
+        if item:
+            items.append(item)
+    if (fx := numbers.fx_rate(con)) is not None:
+        item = _factor_item(con, snapshot_id, fx, "usd_uzs", "usd_uzs", today)
+        if item:
+            items.append(item)
+    if (history := _history_item(con, snapshot_id, today)) is not None:
+        items.append(history)
+    return PublicHighlights(snapshot_id=snapshot_id, generated_at=utcnow(), items=items, freshness_date=today)
 
 
 # ------------------------------------------------------------------------------------------- registry coverage
 def _observed_products(con: duckdb.DuckDBPyConnection) -> dict[str, list[tuple[str, str, date]]]:
-    """product_id -> [(dataset_id, dataset label, latest observation)] over observed classes only."""
+    """product_id -> [(dataset_id, dataset label, latest observation)] over observed classes only, counting a source
+    with an open window (numbers.OPEN_WINDOW_DAYS) only inside it."""
     classes = [c.value for c in OBSERVED]
+    today = freshness_date(con)
+    held = {s: numbers.open_from(s, today) for s in numbers.OPEN_WINDOW_DAYS}
     out: dict[str, list[tuple[str, str, date]]] = {}
+    windows = [(s, d) for s, d in held.items() if d is not None]
+    window_sql = "".join(" AND NOT (d.source_id = ? AND o.obs_date < ?)" for _ in windows)
     for product_id, dataset_id, label, latest in con.execute(
         f"""
         SELECT o.product_id, o.dataset_id, any_value(d.label), max(o.obs_date)
         FROM obs.price_observations o JOIN meta.datasets d USING (dataset_id)
         WHERE o.eligible AND d.provenance IN ({", ".join("?" * len(classes))}) AND o.data_class = d.provenance
+          {window_sql}
         GROUP BY 1, 2 ORDER BY 1, 2
         """,
-        classes,
+        [*classes, *(v for w in windows for v in w)],
     ).fetchall():
         out.setdefault(str(product_id), []).append((dataset_id, label, latest))
     return out

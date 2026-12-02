@@ -1798,6 +1798,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/evidence/{number_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ko‘rsatkich isboti: manba fayllari, aniq qatorlar, formula va metod versiyasi */
+        get: operations["get_evidence_api_v1_public_evidence__number_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/evidence/{number_id}/pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ko‘rsatkich isboti to‘plami (zip) */
+        get: operations["get_evidence_pack_api_v1_public_evidence__number_id__pack_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/registry-coverage": {
         parameters: {
             query?: never;
@@ -4153,13 +4187,109 @@ export interface components {
          * @enum {string}
          */
         Provenance: "observed_public" | "observed_authorized" | "aggregated_observations" | "estimated_parameters" | "synthetic_evaluation" | "simulation_output";
+        /** PublicEvidence */
+        PublicEvidence: {
+            /** Number Id */
+            number_id: string;
+            /** Title Uz */
+            title_uz: string;
+            /** Snapshot Id */
+            snapshot_id: string;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            data_class: components["schemas"]["Provenance"];
+            /** Value */
+            value: string;
+            /** Shown */
+            shown: string;
+            /** Precision */
+            precision: number;
+            /** Unit */
+            unit: string;
+            /** Formula */
+            formula: string;
+            /** Method Id */
+            method_id: string;
+            /** Method Version */
+            method_version: string;
+            /** Window Start */
+            window_start: string | null;
+            /** Window End */
+            window_end: string | null;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Stale */
+            stale: boolean;
+            /** Sources */
+            sources: components["schemas"]["PublicEvidenceSource"][];
+            /** Rows */
+            rows: components["schemas"]["PublicEvidenceRow"][];
+            /** Limitations */
+            limitations: string[];
+            /** Verify Command */
+            verify_command: string;
+        };
+        /**
+         * PublicEvidenceRow
+         * @description One observation used, with its lineage: the raw file (sha256) and the line the adapter read it from.
+         */
+        PublicEvidenceRow: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "start" | "end" | "value" | "context";
+            /** Observation Id */
+            observation_id: string;
+            /**
+             * Obs Date
+             * Format: date
+             */
+            obs_date: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+            /** Unit */
+            unit: string;
+            /** File Sha256 */
+            file_sha256: string;
+            /** Url */
+            url: string | null;
+            /** Line */
+            line: number;
+        };
+        /**
+         * PublicEvidenceSource
+         * @description One stored raw file the number was read from.
+         */
+        PublicEvidenceSource: {
+            /** File Sha256 */
+            file_sha256: string;
+            /** File Name */
+            file_name: string;
+            /** Bytes */
+            bytes: number | null;
+            /** Url */
+            url: string | null;
+            /** Retrieved At */
+            retrieved_at: string | null;
+            /** Source Label */
+            source_label: string;
+        };
         /** PublicHighlight */
         PublicHighlight: {
             /**
              * Kind
              * @enum {string}
              */
-            kind: "headline" | "sugar_daily_range" | "usd_uzs";
+            kind: "headline" | "sugar_daily_range" | "usd_uzs" | "exchange_quote" | "cbu_base_rate";
             /** Title Uz */
             title_uz: string;
             data_class: components["schemas"]["Provenance"];
@@ -4180,6 +4310,19 @@ export interface components {
             /** Source Url */
             source_url: string;
             result: components["schemas"]["AnalyticResult"];
+            /** Number Id */
+            number_id?: string | null;
+            /** Shown */
+            shown?: string | null;
+            /** As Of */
+            as_of?: string | null;
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
+            /** Expected Cadence */
+            expected_cadence?: string | null;
         };
         /** PublicHighlights */
         PublicHighlights: {
@@ -4192,6 +4335,8 @@ export interface components {
             generated_at: string;
             /** Items */
             items: components["schemas"]["PublicHighlight"][];
+            /** Freshness Date */
+            freshness_date?: string | null;
         };
         /** PublicRegistryCoverage */
         PublicRegistryCoverage: {
@@ -5814,6 +5959,9 @@ export type PricingSpec = components['schemas']['PricingSpec'];
 export type ProductMismatchSpec = components['schemas']['ProductMismatchSpec'];
 export type PromotionSpec = components['schemas']['PromotionSpec'];
 export type Provenance = components['schemas']['Provenance'];
+export type PublicEvidence = components['schemas']['PublicEvidence'];
+export type PublicEvidenceRow = components['schemas']['PublicEvidenceRow'];
+export type PublicEvidenceSource = components['schemas']['PublicEvidenceSource'];
 export type PublicHighlight = components['schemas']['PublicHighlight'];
 export type PublicHighlights = components['schemas']['PublicHighlights'];
 export type PublicRegistryCoverage = components['schemas']['PublicRegistryCoverage'];
@@ -9610,6 +9758,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicHighlights"];
+                };
+            };
+        };
+    };
+    get_evidence_api_v1_public_evidence__number_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description e.g. cbu.base_rate */
+                number_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicEvidence"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_evidence_pack_api_v1_public_evidence__number_id__pack_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description e.g. cbu.base_rate */
+                number_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description rows.csv, sources.csv, method.json */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

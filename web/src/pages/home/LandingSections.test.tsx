@@ -41,6 +41,7 @@ const SUGAR: PublicHighlight = {
   period_end: '2024-12-26',
   source_label: 'uzex.uz',
   source_url: 'https://www.uzex.uz',
+  stale: false,
   result: result({
     tables: [
       {
@@ -72,6 +73,7 @@ const USD: PublicHighlight = {
   period_end: '2024-07-10',
   source_label: 'cbu.uz',
   source_url: 'https://cbu.uz/uz/arkhiv-kursov-valyut/',
+  stale: false,
   result: result({
     tables: [{ name: 'series', columns: [col('period'), col('value', 'so‘m / 1 USD'), col('observations')], rows: [['2024-07-08', 12603.72, 1], ['2024-07-10', 12630.03, 1]] }] as unknown as AnalyticResult['tables'],
     facts: [fact('last_value', 12630.03, 'so‘m / 1 USD'), fact('last_date', '2024-07-10')] as AnalyticResult['facts'],
