@@ -96,3 +96,9 @@ class AuditEventOut(ApiModel):
     resource_id: str | None
     outcome: str
     details: dict
+
+
+class AuditVerifyOut(ApiModel):
+    ok: bool  # the hash chain is intact up to `checked` events
+    checked: int
+    broken_at: str | None = None  # the first event whose hash does not follow from its predecessor

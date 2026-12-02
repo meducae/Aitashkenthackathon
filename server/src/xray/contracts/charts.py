@@ -54,6 +54,9 @@ class SeriesRole(StrEnum):
     control = "control"  # independent control
     benchmark = "benchmark"
     muted = "muted"  # context series
+    scenario = (
+        "scenario"  # a computed scenario path, drawn dashed beside the observed series; never an observation
+    )
 
 
 class SeriesSpec(ApiModel):

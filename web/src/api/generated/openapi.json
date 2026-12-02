@@ -548,9 +548,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "type": "object",
-         "title": "Response Audit Verify Api V1 Admin Audit Verify Get"
+         "$ref": "#/components/schemas/AuditVerifyOut"
         }
        }
       }
@@ -4658,6 +4656,23 @@
        "default": 3.0,
        "title": "Min Gap Pp"
       }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
      }
     ],
     "responses": {
@@ -4827,6 +4842,23 @@
        "exclusiveMinimum": 0.0,
        "default": 0.05,
        "title": "Fdr"
+      }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
       }
      }
     ],
@@ -5021,6 +5053,23 @@
        "minimum": 0.5,
        "default": 3.0,
        "title": "Min Gap Pp"
+      }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
       }
      },
      {
@@ -10925,6 +10974,35 @@
      "details"
     ],
     "title": "AuditEventOut"
+   },
+   "AuditVerifyOut": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "checked": {
+      "type": "integer",
+      "title": "Checked"
+     },
+     "broken_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Broken At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok",
+     "checked"
+    ],
+    "title": "AuditVerifyOut"
    },
    "AxisScale": {
     "type": "string",
@@ -23209,7 +23287,8 @@
      "group",
      "control",
      "benchmark",
-     "muted"
+     "muted",
+     "scenario"
     ],
     "title": "SeriesRole"
    },
@@ -24554,6 +24633,11 @@
       "type": "integer",
       "title": "Observation Count",
       "default": 0
+     },
+     "observation_ids_truncated": {
+      "type": "boolean",
+      "title": "Observation Ids Truncated",
+      "default": false
      },
      "period_start": {
       "anyOf": [

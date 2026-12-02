@@ -14,7 +14,7 @@ export type ChartType =
   | "region_map"
   | "network";
 export type AxisScale = "time" | "category" | "linear" | "log";
-export type SeriesRole = "primary" | "group" | "control" | "benchmark" | "muted";
+export type SeriesRole = "primary" | "group" | "control" | "benchmark" | "muted" | "scenario";
 /**
  * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
  *
@@ -168,6 +168,7 @@ export interface SourceRef {
    */
   observation_ids?: string[];
   observation_count?: number;
+  observation_ids_truncated?: boolean;
   period_start?: string | null;
   period_end?: string | null;
   filters?: {

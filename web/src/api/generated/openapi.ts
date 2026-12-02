@@ -2691,6 +2691,15 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** AuditVerifyOut */
+        AuditVerifyOut: {
+            /** Ok */
+            ok: boolean;
+            /** Checked */
+            checked: number;
+            /** Broken At */
+            broken_at?: string | null;
+        };
         /**
          * AxisScale
          * @enum {string}
@@ -6832,7 +6841,7 @@ export interface components {
          * SeriesRole
          * @enum {string}
          */
-        SeriesRole: "primary" | "group" | "control" | "benchmark" | "muted";
+        SeriesRole: "primary" | "group" | "control" | "benchmark" | "muted" | "scenario";
         /** SeriesSpec */
         SeriesSpec: {
             /** Y Column */
@@ -7270,6 +7279,11 @@ export interface components {
              * @default 0
              */
             observation_count: number;
+            /**
+             * Observation Ids Truncated
+             * @default false
+             */
+            observation_ids_truncated: boolean;
             /** Period Start */
             period_start?: string | null;
             /** Period End */
@@ -7793,6 +7807,7 @@ export type AnalystStatus = components['schemas']['AnalystStatus'];
 export type AnalyticResult = components['schemas']['AnalyticResult'];
 export type Annotation = components['schemas']['Annotation'];
 export type AuditEventOut = components['schemas']['AuditEventOut'];
+export type AuditVerifyOut = components['schemas']['AuditVerifyOut'];
 export type AxisScale = components['schemas']['AxisScale'];
 export type AxisSpec = components['schemas']['AxisSpec'];
 export type BehaviourSource = components['schemas']['BehaviourSource'];
@@ -8394,9 +8409,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AuditVerifyOut"];
                 };
             };
         };
@@ -10076,6 +10089,7 @@ export interface operations {
                 min_group?: number;
                 min_control?: number;
                 min_gap_pp?: number;
+                as_of?: string | null;
             };
             header?: never;
             path?: never;
@@ -10117,6 +10131,7 @@ export interface operations {
                 min_overlap?: number;
                 permutations?: number;
                 fdr?: number;
+                as_of?: string | null;
             };
             header?: never;
             path?: never;
@@ -10160,6 +10175,7 @@ export interface operations {
                 min_group?: number;
                 min_control?: number;
                 min_gap_pp?: number;
+                as_of?: string | null;
                 repeat_window_weeks?: number;
             };
             header?: never;
