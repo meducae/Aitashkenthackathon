@@ -16,6 +16,7 @@ from xray.modules.market_dna.testing import (
     build_dna_world,
     build_reference_snapshot,
     build_twin_world,
+    create_evidence_table,
 )
 from xray.warehouse.access import AnalyticsContextImpl, fixture_context
 from xray.warehouse.testing import build_fixture_snapshot
@@ -120,12 +121,12 @@ def history_ctx(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsC
         f"UPDATE obs.price_observations SET promo = 'unknown' WHERE {posted} AND entity_id = 'E1'"
         " AND obs_date = DATE '2025-03-10'"
     )
-    for name in ("event_type", "event_note", "event_source"):
-        con.execute(f"ALTER TABLE obs.price_observations ADD COLUMN {name} VARCHAR")
+    create_evidence_table(con)  # one evidence row: every other observation states no event
     con.execute(
-        "UPDATE obs.price_observations SET event_type = 'supplier_price', event_note = 'Yetkazib beruvchi narxi 1 %"
-        " oshdi', event_source = 'Faktura 12 (sinov)'"
-        f" WHERE {posted} AND entity_id = 'E1' AND obs_date = DATE '2025-02-17'"
+        "INSERT INTO obs.observation_evidence (dataset_id, observation_id, event_type, event_note, event_source)"
+        " SELECT dataset_id, observation_id, 'supplier_price', 'Yetkazib beruvchi narxi 1 % oshdi',"
+        f" 'Faktura 12 (sinov)' FROM obs.price_observations WHERE {posted} AND entity_id = 'E1'"
+        " AND obs_date = DATE '2025-02-17'"
     )
     con.execute("UPDATE meta.snapshot SET built_at = TIMESTAMPTZ '2025-06-25 10:00:00+05'")
     con.execute(  # a store with no rows of this product

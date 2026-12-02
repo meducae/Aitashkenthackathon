@@ -450,6 +450,16 @@ def synthetic_monitoring_rows() -> list[tuple[date, str, str, float]]:
     return rows
 
 
+def create_evidence_table(con: duckdb.DuckDBPyConnection) -> None:
+    """obs.observation_evidence as snapshot contract 2.4.0 (option B) describes it, for tests: at most one row per
+    (dataset_id, observation_id); a missing row means "not stated"."""
+    con.execute(
+        "CREATE TABLE obs.observation_evidence (dataset_id VARCHAR NOT NULL, observation_id VARCHAR NOT NULL,"
+        " source_column VARCHAR, source_sheet VARCHAR, source_url VARCHAR, soato VARCHAR, event_type VARCHAR,"
+        " event_note VARCHAR, event_source VARCHAR, PRIMARY KEY (dataset_id, observation_id))"
+    )
+
+
 def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
     if path.exists():
         path.unlink()
