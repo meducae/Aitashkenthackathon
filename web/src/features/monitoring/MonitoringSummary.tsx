@@ -85,7 +85,7 @@ function DatasetSummary({ dataset }: { dataset: SurveillanceDataset }) {
         ) : episodesQ.isError ? (
           <p className={styles.muted}>Epizodlar yuklanmadi. {problemMessage(episodesQ.error)}</p>
         ) : episodesQ.data.items.length === 0 ? (
-          <p className={styles.muted}>Hozir davom etayotgan o‘sish epizodi yo‘q.</p>
+          <p className={styles.muted}>Maʼlumot oxirida davom etayotgan o‘sish epizodi yo‘q.</p>
         ) : (
           <ul className={styles.list}>
             {episodesQ.data.items.map((e) => (

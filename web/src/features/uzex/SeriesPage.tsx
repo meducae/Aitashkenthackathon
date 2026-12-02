@@ -236,7 +236,7 @@ function EpisodeAnalysis({ series, episode, rules, unit }: { series: EnterpriseS
         {signals.length ? (
           <div className={styles.signals}>
             {signals.map((s) => (
-              <SignalCard key={s.signal_key} signal={s} lineage={s.evidence_observation_ids.join(', ')} />
+              <SignalCard key={s.signal_key} signal={s} showEvidence />
             ))}
           </div>
         ) : (
@@ -480,7 +480,7 @@ export default function SeriesPage() {
         <Section title={`Qatorning barcha signallari (${series.signals.length})`}>
           <div className={styles.signals}>
             {series.signals.map((s) => (
-              <SignalCard key={s.signal_key} signal={s} headingLevel={3} lineage={s.evidence_observation_ids.join(', ')} />
+              <SignalCard key={s.signal_key} signal={s} headingLevel={3} showEvidence />
             ))}
           </div>
         </Section>

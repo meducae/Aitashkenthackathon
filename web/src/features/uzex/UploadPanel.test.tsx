@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
-import { episode, signal } from './fixtures.test-helpers'
+import { DATASETS, episode, signal } from './fixtures.test-helpers'
 import { installLayoutStubs } from './testEnv.test-helpers'
 import type { UploadVerification } from './types'
 import { UploadPanel } from './UploadPanel'
@@ -40,6 +40,10 @@ function renderPanel() {
   )
 }
 
+/** A JSON response; the panel also reads the stored datasets (price type labels), answered with DATASETS. */
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+const isDatasets = (input: string) => input.endsWith('/surveillance/datasets')
+
 /** Choose the declared class through react-aria's hidden native select (the same state as the visible picker). */
 function declareClass(value: string) {
   const select = document.querySelector('select') as HTMLSelectElement
@@ -51,7 +55,8 @@ const isDisabled = (el: HTMLElement) => el.hasAttribute('disabled') || el.getAtt
 describe('UploadPanel', () => {
   it('posts the file with its declared class and shows the recomputed card with line numbers', async () => {
     let sent: FormData | undefined
-    const fetchMock = vi.fn(async (_input: string, init?: RequestInit) => {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      if (isDatasets(input)) return json(DATASETS)
       sent = init?.body as FormData
       return new Response(JSON.stringify(RESULT), { status: 200, headers: { 'Content-Type': 'application/json' } })
     })
@@ -69,14 +74,16 @@ describe('UploadPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tekshirish' }))
 
     const card = await screen.findByRole('article', { name: 'Tekshiruv natijasi' })
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/surveillance/verify-upload')
-    expect(fetchMock.mock.calls[0][1]!.method).toBe('POST')
+    const posts = fetchMock.mock.calls.filter((c) => c[1]?.method === 'POST')
+    expect(posts.map((c) => c[0])).toEqual(['/api/v1/surveillance/verify-upload'])
     expect(sent).toBeInstanceOf(FormData)
     expect((sent!.get('file') as File).name).toBe('judge.csv')
     expect(sent!.get('data_class')).toBe('observed_authorized')
     expect(within(card).getByText('fayl e’lon qilgan sinf')).toBeTruthy()
 
     expect(within(card).getByText('a'.repeat(64))).toBeTruthy()
+    // Episode rows name the price type by its stored label, not its code.
+    expect(await within(card).findByText('sugar · Minimal narx')).toBeTruthy()
     const rejected = within(card).getByRole('table', { name: /Rad etilgan qatorlar/ })
     expect(within(rejected).getByText('7')).toBeTruthy()
     expect(within(rejected).getByText('Narx son emas')).toBeTruthy()
@@ -110,7 +117,7 @@ describe('UploadPanel', () => {
       episodes: Array.from({ length: 14 }, (_, i) => episode({ id: `ep${i}`, episode_key: `k${i}`, observation_ids: [`line:${i + 2}`] })),
       signals: Array.from({ length: 7 }, (_, i) => signal({ id: `s${i}`, signal_key: `sk${i}`, title: `Signal ${i}` })),
     }
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(many), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => (isDatasets(input) ? json(DATASETS) : json(many))))
     renderPanel()
     fireEvent.change(screen.getByLabelText('Fayl'), { target: { files: [new File(['x'], 'long.csv')] } })
     declareClass('observed_public')
@@ -122,5 +129,51 @@ describe('UploadPanel', () => {
     expect(screen.queryByText('Signal 6')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Barcha 7 signalni ko‘rsatish/ }))
     expect(screen.getByText('Signal 6')).toBeTruthy()
+  })
+
+  it('takes the server sample with its published class in one step and checks it', async () => {
+    const posted: FormData[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        if (input.endsWith('/surveillance/upload-sample')) {
+          return new Response('date,entity\n2024-01-02,E1\n', {
+            status: 200,
+            headers: {
+              'Content-Type': 'text/csv; charset=utf-8',
+              'Content-Disposition': 'attachment; filename="uzex-shakar-2024.v1.csv"',
+              'X-Data-Class': 'observed_public',
+            },
+          })
+        }
+        if (isDatasets(input)) return json(DATASETS)
+        posted.push(init?.body as FormData)
+        return new Response(JSON.stringify(RESULT), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Maʼlumotnoma faylini olish' }))
+    expect(await screen.findByText(/uzex-shakar-2024\.v1\.csv ·/)).toBeTruthy()
+    expect((document.querySelector('select') as HTMLSelectElement).value).toBe('observed_public')
+    fireEvent.click(screen.getByRole('button', { name: 'Tekshirish' }))
+    await screen.findByRole('article', { name: 'Tekshiruv natijasi' })
+    expect((posted[0].get('file') as File).name).toBe('uzex-shakar-2024.v1.csv')
+    expect(posted[0].get('data_class')).toBe('observed_public')
+  })
+
+  it('says so when the sample cannot be fetched', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ title: 'Topilmadi', status: 404, detail: 'Fayl serverda topilmadi.', code: 'upload_sample_missing' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      ),
+    )
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Maʼlumotnoma faylini olish' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Maʼlumotnoma fayli olinmadi')
+    expect(isDisabled(screen.getByRole('button', { name: 'Tekshirish' }))).toBe(true)
   })
 })

@@ -259,7 +259,7 @@ function EpisodesPanel({ dataset, synthetic }: { dataset: SurveillanceDataset; s
             columns={columns}
             rows={episodesQ.data.items}
             getRowId={(e) => e.id}
-            emptyMessage="Hozir davom etayotgan o‘sish epizodi yo‘q."
+            emptyMessage="Maʼlumot oxirida davom etayotgan o‘sish epizodi yo‘q."
           />
           {(episodesQ.data.total ?? 0) > episodesQ.data.items.length && (
             <p className={styles.muted}>

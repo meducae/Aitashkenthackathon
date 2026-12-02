@@ -21,7 +21,7 @@ import {
   legendMap,
   sparkSegments,
 } from './matrixModel'
-import { formatLines } from './present'
+import { formatLines, formatValue } from './present'
 import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode, zoomWindow } from './seriesModel'
 import type { MatrixCell } from './types'
 
@@ -235,3 +235,15 @@ describe('chart drill-down window', () => {
     expect(zoomWindow(dates, { before_date: 'e00', end_date: 'e05' })).toEqual({ startValue: 'd00', endValue: 'd39' })
   })
 })
+
+describe('signal values', () => {
+  it('shows API decimal strings as numbers and leaves codes and dates readable', () => {
+    const plain = (v: string) => v.replace(/[\u00a0\u202f]/g, ' ')
+    expect(plain(formatValue('12860000.0000'))).toBe('12 860 000')
+    expect(plain(formatValue('3.1100'))).toBe('3,110')
+    expect(formatValue('2024-07-05')).toBe('05.07.2024')
+    expect(formatValue('weekday_rule')).toBe('weekday_rule')
+    expect(formatValue(null)).toBe('–')
+  })
+})
+

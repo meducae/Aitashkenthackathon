@@ -11,7 +11,7 @@ import { SlidingValue } from '../../design-system/motionPrimitives'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { DATA_CLASS_LABELS_UZ, type DataClass } from '../shared/dataClass'
-import { useVerifyUpload } from './api'
+import { useDatasets, useUploadSample, useVerifyUpload } from './api'
 import { formatPrice } from './matrixModel'
 import { formatLines } from './present'
 import { SignalCard } from './SignalCard'
@@ -37,6 +37,18 @@ export function UploadPanel() {
   // as official public observations). The server does not verify it.
   const [dataClass, setDataClass] = useState<DataClass | null>(null)
   const verify = useVerifyUpload()
+  const sample = useUploadSample()
+
+  const takeSample = () =>
+    sample.mutate(undefined, {
+      onSuccess: ({ file: sampleFile, dataClass: declared }) => {
+        if (fileRef.current) fileRef.current.value = ''
+        setFile(sampleFile)
+        // The class the sample is published with; the reviewer can still change it.
+        setDataClass(UPLOAD_CLASSES.find((c) => c === declared) ?? null)
+        verify.reset()
+      },
+    })
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -67,23 +79,39 @@ export function UploadPanel() {
           <label htmlFor={inputId} className={styles.fileLabel}>
             Fayl
           </label>
+          {/* The native input stays focusable but hidden: its button text is the browser's (English) and it cannot show a
+              file taken from the server sample. The picker below shows the chosen file, whichever way it came. */}
           <input
             ref={fileRef}
             id={inputId}
             type="file"
             accept=".csv,text/csv"
-            className={styles.fileInput}
+            className={styles.fileInputHidden}
+            aria-describedby={`${inputId}-file`}
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null)
               verify.reset()
             }}
           />
-          {file && (
-            <p className={styles.muted}>
-              {file.name} · {formatNumber(file.size / 1024, 1)} KB
-            </p>
-          )}
+          <label htmlFor={inputId} className={styles.filePicker} aria-hidden="true">
+            <Icon name="document" size={16} />
+            <span id={`${inputId}-file`} className={styles.fileName}>
+              {file ? `${file.name} · ${formatNumber(file.size / 1024, 1)} KB` : 'Fayl tanlanmagan'}
+            </span>
+            <span className={styles.filePickerAction}>Faylni tanlash</span>
+          </label>
         </div>
+        <div className={styles.sampleRow}>
+          <Button size="sm" variant="secondary" iconStart="document" onPress={takeSample} isLoading={sample.isPending}>
+            Maʼlumotnoma faylini olish
+          </Button>
+          <span className={styles.muted}>Serverda saqlangan uzex.uz shakar narxlari fayli (CSV v1), e’lon qilingan sinfi bilan.</span>
+        </div>
+        {sample.isError && (
+          <p className={styles.muted} role="alert">
+            Maʼlumotnoma fayli olinmadi. {problemMessage(sample.error)}
+          </p>
+        )}
         <Select
           label="Fayl e’lon qilgan maʼlumot sinfi"
           placeholder="Sinfni tanlang"
@@ -132,6 +160,10 @@ function ShowAll({ shown, total, noun, onPress }: { shown: number; total: number
 
 function EpisodeRows({ episodes: all }: { episodes: readonly Episode[] }) {
   const [expanded, setExpanded] = useState(false)
+  // Price types by their label where a stored dataset defines the code (the file itself carries codes only).
+  const datasetsQ = useDatasets()
+  const priceTypeLabel = (code: string) =>
+    datasetsQ.data?.flatMap((d) => d.price_types).find((p) => p.price_type === code)?.label_uz ?? code
   const episodes = expanded ? all : all.slice(0, FIRST_EPISODES)
   return (
     <div className={styles.resultBlock}>
@@ -156,7 +188,7 @@ function EpisodeRows({ episodes: all }: { episodes: readonly Episode[] }) {
                 {ep.entity_label}
                 <br />
                 <span className={styles.muted}>
-                  {ep.product_key} · {ep.price_type}
+                  {ep.product_key} · {priceTypeLabel(ep.price_type)}
                 </span>
               </th>
               <td>
