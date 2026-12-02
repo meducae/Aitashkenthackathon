@@ -322,6 +322,8 @@ describe('LocalMarketsPage', () => {
       dataset_id: 'narxstat_weekly',
       product_key: NARXSTAT.product_keys[0].product_key,
       region_id: 'toshkent_shahri',
+      entity_ids: ['narxstat:1726290'],
+      market_id: 'district:toshkent_shahri:1726290',
       period_start: '2026-11-16',
       period_end: '2026-11-23',
       data_class: 'aggregated_observations',
