@@ -11,10 +11,12 @@ from datetime import date, timedelta
 from typing import Any
 
 from xray.contracts.surveillance import (
+    CellStatus,
     DatasetEntityOut,
     DatasetProductOut,
     EnterpriseSeries,
     Episode,
+    EpisodeMode,
     EpisodeSummary,
     MatrixCell,
     MatrixRequest,
@@ -27,7 +29,7 @@ from xray.contracts.surveillance import (
 from xray.core.errors import UnprocessableData
 from xray.core.ids import stable_key
 from xray.core.schemas import DataContext
-from xray.core.timeutil import utcnow
+from xray.core.timeutil import tashkent_today, utcnow
 from xray.modules.surveillance import data
 from xray.modules.surveillance.data import DatasetMeta, SeriesFilter
 from xray.modules.surveillance.detectors import (
@@ -65,7 +67,9 @@ METHOD_VERSION = "1"
 DEFAULT_WINDOW_DAYS = 92
 EXPORT_MAX_ROWS = 2000
 
-LIMIT_LEAD = "Belgilar va signallar — tahlil uchun yo‘nalish, qoidabuzarlik isboti emas; ustuvorlik ehtimol emas."
+LIMIT_LEAD = (
+    "Belgilar va signallar — tahlil uchun yo‘nalish, qoidabuzarlik isboti emas; ustuvorlik ehtimol emas."
+)
 LIMIT_MISSING = (
     "Kuzatilmagan savdo kuni «kuzatilmagan» deb ko‘rsatiladi, «o‘zgarmagan» emas; dam olish va bayram kunlari "
     "barqaror narx kuni hisoblanmaydi; qiymatlar oldinga to‘ldirilmaydi."
@@ -78,7 +82,9 @@ LIMIT_NO_RATE = (
     "Markaziy bank asosiy stavkasi saqlanmagan: 716-son qaror bilan tasdiqlangan Nizomning 3-bandi mezoni "
     "hisoblanmadi (stavka taxmin qilinmaydi)."
 )
-LIMIT_SYNTHETIC = "Sintetik ma’lumot: narxlar bozor yoki chakana narx emas; sotuvchilar kod bilan ko‘rsatiladi."
+LIMIT_SYNTHETIC = (
+    "Sintetik ma’lumot: narxlar bozor yoki chakana narx emas; sotuvchilar kod bilan ko‘rsatiladi."
+)
 LIMIT_MULTI = (
     "Bir kunda bir nechta kuzatuv bo‘lsa, kun qiymati: range_min uchun eng kichigi, range_max uchun eng kattasi, "
     "boshqa turlar uchun mediana (hajm bo‘yicha o‘rtacha emas). Barcha kuzatuv identifikatorlari saqlanadi."
@@ -94,7 +100,9 @@ def calendar_limitation(calendar: TradingCalendar) -> str:
     return f"Savdo kalendari: {calendar.calendar_id} (asos: {calendar.basis})."
 
 
-def series_limitations(meta: DatasetMeta, calendar: TradingCalendar, series: list[Series], rates: RateTable) -> list[str]:
+def series_limitations(
+    meta: DatasetMeta, calendar: TradingCalendar, series: list[Series], rates: RateTable
+) -> list[str]:
     out = [LIMIT_LEAD, LIMIT_MISSING, calendar_limitation(calendar)]
     if any(s.key.price_type in ("range_min", "range_max") for s in series):
         out.append(LIMIT_RANGE)
@@ -125,9 +133,11 @@ def data_context(meta: DatasetMeta, snapshot_id: str | None) -> DataContext:
     )
 
 
-def episode_params(rules: RuleSet, mode: str | None = None, min_move_pct: float | None = None) -> EpisodeParams:
+def episode_params(
+    rules: RuleSet, mode: EpisodeMode | None = None, min_move_pct: float | None = None
+) -> EpisodeParams:
     return EpisodeParams(
-        mode=mode or rules.p("price_episode", "mode"),
+        mode=mode or rules.mode(),
         min_move_pct=rules.f("price_episode", "min_move_pct") if min_move_pct is None else min_move_pct,
         max_gap_trading_days=rules.i("price_episode", "max_gap_trading_days"),
         max_flat_run=rules.i("price_episode", "max_flat_run"),
@@ -143,7 +153,12 @@ class SeriesResult:
 
 
 def analyse(
-    series: Series, calendar: TradingCalendar, params: EpisodeParams, rules: RuleSet, rates: RateTable, as_of: date | None
+    series: Series,
+    calendar: TradingCalendar,
+    params: EpisodeParams,
+    rules: RuleSet,
+    rates: RateTable,
+    as_of: date | None,
 ) -> SeriesResult:
     changes = compute_changes(series.points, calendar, params.min_move_pct)
     episodes = find_episodes(series.points, changes, calendar, params, as_of)
@@ -162,7 +177,9 @@ def episode_key(series_key: str, start: date, params: EpisodeParams, rules: Rule
     )
 
 
-def episode_model(r: SeriesResult, span: EpisodeSpan, params: EpisodeParams, rules: RuleSet, id_: str | None = None) -> Episode:
+def episode_model(
+    r: SeriesResult, span: EpisodeSpan, params: EpisodeParams, rules: RuleSet, id_: str | None = None
+) -> Episode:
     s = r.series
     key = episode_key(s.key.key, span.start_date, params, rules)
     return Episode(
@@ -220,7 +237,11 @@ def signal_model(d: SignalDraft, id_: str | None = None) -> SurveillanceSignal:
 
 
 def series_signals(
-    r: SeriesResult, calendar: TradingCalendar, rules: RuleSet, params: EpisodeParams, benchmark: Benchmark | None
+    r: SeriesResult,
+    calendar: TradingCalendar,
+    rules: RuleSet,
+    params: EpisodeParams,
+    benchmark: Benchmark | None,
 ) -> list[SignalDraft]:
     s = r.series
     benches = episode_benchmarks(s, r.episodes, benchmark)
@@ -287,13 +308,27 @@ def compute_dataset(
         if progress and n % 200 == 0:
             progress(f"{n}/{len(series)}")
     drafts.extend(insufficient_series_signals(series, calendar, rules, as_of))
-    rate_signal = missing_rate_signal(meta.dataset_id, meta.provenance.value, missing_rate, rates.empty, rules)
+    rate_signal = missing_rate_signal(
+        meta.dataset_id, meta.provenance.value, missing_rate, rates.empty, rules
+    )
     if rate_signal is not None:
         drafts.append(rate_signal)
     if market_signals:
         labels = {k: v[0] for k, v in data.load_entities(con, meta.dataset_id).items()}
-        drafts.extend(supply_signals(meta.dataset_id, meta.provenance.value, data.load_supply(con, meta.dataset_id), labels, rules))
-        drafts.extend(premium_signals(meta.dataset_id, meta.provenance.value, data.load_auction_deals(con, meta.dataset_id), labels, rules))
+        drafts.extend(
+            supply_signals(
+                meta.dataset_id, meta.provenance.value, data.load_supply(con, meta.dataset_id), labels, rules
+            )
+        )
+        drafts.extend(
+            premium_signals(
+                meta.dataset_id,
+                meta.provenance.value,
+                data.load_auction_deals(con, meta.dataset_id),
+                labels,
+                rules,
+            )
+        )
     limitations = series_limitations(meta, calendar, series, rates)
     return Computation(meta, calendar, params, rules, results, rank_signals(drafts), limitations, as_of)
 
@@ -334,8 +369,10 @@ def _resolve_price_type(con: Any, meta: DatasetMeta, requested: str | None) -> s
     return types[0] if types else None
 
 
-def _window(meta: DatasetMeta, calendar: TradingCalendar, req_from: date | None, req_to: date | None) -> tuple[date, date, bool]:
-    date_to = req_to or meta.coverage_end or calendar.end or date.today()
+def _window(
+    meta: DatasetMeta, calendar: TradingCalendar, req_from: date | None, req_to: date | None
+) -> tuple[date, date, bool]:
+    date_to = req_to or meta.coverage_end or calendar.end or tashkent_today()
     defaulted = req_from is None
     date_from = req_from or date_to - timedelta(days=DEFAULT_WINDOW_DAYS - 1)
     if date_from > date_to:
@@ -343,13 +380,17 @@ def _window(meta: DatasetMeta, calendar: TradingCalendar, req_from: date | None,
     return date_from, date_to, defaulted
 
 
-def _window_dates(calendar: TradingCalendar, results: list[SeriesResult], date_from: date, date_to: date) -> list[date]:
+def _window_dates(
+    calendar: TradingCalendar, results: list[SeriesResult], date_from: date, date_to: date
+) -> list[date]:
     shown: set[date] = set()
     d = date_from
     while d <= date_to:
         trading = calendar.is_trading(d)
         if trading or (trading is False and d.weekday() < 5):
-            shown.add(d)  # trading days, and holidays on weekdays (shown as non-trading, never as stable days)
+            shown.add(
+                d
+            )  # trading days, and holidays on weekdays (shown as non-trading, never as stable days)
         d += timedelta(days=1)
     for r in results:
         shown.update(p.obs_date for p in r.series.points if date_from <= p.obs_date <= date_to)
@@ -359,7 +400,9 @@ def _window_dates(calendar: TradingCalendar, results: list[SeriesResult], date_f
 KIND_FLAG = {"up": "increase", "down": "decrease", "unchanged": "unchanged", "below_min": "below_min_move"}
 
 
-def series_cells(r: SeriesResult, calendar: TradingCalendar, dates: list[date], rules: RuleSet) -> list[MatrixCell]:
+def series_cells(
+    r: SeriesResult, calendar: TradingCalendar, dates: list[date], rules: RuleSet
+) -> list[MatrixCell]:
     points = r.series.points
     by_date = {p.obs_date: i for i, p in enumerate(points)}
     episode_at: dict[int, EpisodeSpan] = {}
@@ -372,11 +415,12 @@ def series_cells(r: SeriesResult, calendar: TradingCalendar, dates: list[date], 
     sudden_gap = rules.i("sudden_price_increase", "max_gap_trading_days")
     cells: list[MatrixCell] = []
     for d in dates:
-        i = by_date.get(d)
-        if i is None:
-            status = "non_trading" if calendar.is_trading(d) is False else "missing"
-            cells.append(MatrixCell(date=d, status=status))  # type: ignore[arg-type]
+        found = by_date.get(d)
+        if found is None:
+            status: CellStatus = "non_trading" if calendar.is_trading(d) is False else "missing"
+            cells.append(MatrixCell(date=d, status=status))
             continue
+        i = found
         flags: list[str] = []
         change = r.changes[i - 1] if i >= 1 else None
         if change is not None:
@@ -388,7 +432,12 @@ def series_cells(r: SeriesResult, calendar: TradingCalendar, dates: list[date], 
             flags.append("episode")
             if ep.increases >= min_inc and change is not None and change.kind == "up":
                 flags.append("consecutive_increase")
-        if change is not None and change.pct > 0 and change.pct >= sudden_pct and change.missing_between <= sudden_gap:
+        if (
+            change is not None
+            and change.pct > 0
+            and change.pct >= sudden_pct
+            and change.missing_between <= sudden_gap
+        ):
             flags.append("sudden_increase")
         if i in swing_flag:
             flags.append("sharp_price_swing")
@@ -420,7 +469,12 @@ def _summary(r: SeriesResult, e: EpisodeSpan, params: EpisodeParams, rules: Rule
 
 
 def matrix_row(
-    r: SeriesResult, calendar: TradingCalendar, dates: list[date], rules: RuleSet, params: EpisodeParams, date_from: date
+    r: SeriesResult,
+    calendar: TradingCalendar,
+    dates: list[date],
+    rules: RuleSet,
+    params: EpisodeParams,
+    date_from: date,
 ) -> MatrixRow:
     s = r.series
     in_window = [i for i, p in enumerate(s.points) if date_from <= p.obs_date]
@@ -452,7 +506,9 @@ def matrix_row(
     )
 
 
-def _matrix_data(con: Any, snapshot_id: str, req: MatrixRequest, rules: RuleSet, rates: RateTable) -> _MatrixData | None:
+def _matrix_data(
+    con: Any, snapshot_id: str, req: MatrixRequest, rules: RuleSet, rates: RateTable
+) -> _MatrixData | None:
     meta = data.require_dataset(con, req.dataset_id)
     price_type = _resolve_price_type(con, meta, req.price_type)
     calendar = data.load_calendar(con, meta)
@@ -495,7 +551,9 @@ def _matrix_data(con: Any, snapshot_id: str, req: MatrixRequest, rules: RuleSet,
     rows = [matrix_row(r, calendar, dates, rules, params, date_from) for r in results]
     limitations = series_limitations(meta, calendar, series, rates)
     if defaulted:
-        limitations.append(f"Sana oralig‘i berilmagan: {date_from.isoformat()} — {date_to.isoformat()} ko‘rsatildi.")
+        limitations.append(
+            f"Sana oralig‘i berilmagan: {date_from.isoformat()} — {date_to.isoformat()} ko‘rsatildi."
+        )
     md = _MatrixData(meta, price_type, calendar, dates, rows, limitations, date_from, date_to)
     with _CACHE_LOCK:
         _CACHE[key] = md
@@ -523,7 +581,15 @@ def _sort_key(sort: str) -> Callable[[MatrixRow], tuple[Any, ...]]:
     )
 
 
-def matrix(con: Any, snapshot_id: str, req: MatrixRequest, rules: RuleSet, rates: RateTable, *, all_rows: bool = False) -> MatrixResponse:
+def matrix(
+    con: Any,
+    snapshot_id: str,
+    req: MatrixRequest,
+    rules: RuleSet,
+    rates: RateTable,
+    *,
+    all_rows: bool = False,
+) -> MatrixResponse:
     md = _matrix_data(con, snapshot_id, req, rules, rates)
     if md is None:
         meta = data.require_dataset(con, req.dataset_id)
@@ -584,7 +650,8 @@ def datasets(con: Any) -> list[SurveillanceDataset]:
                 label=meta.display_label,
                 data_class=meta.provenance,
                 price_types=[
-                    PriceTypeOut(price_type=t, label_uz=price_type_label(t), primary=(i == 0)) for i, t in enumerate(types)
+                    PriceTypeOut(price_type=t, label_uz=price_type_label(t), primary=(i == 0))
+                    for i, t in enumerate(types)
                 ],
                 products=[
                     DatasetProductOut(product_key=k, label=label, registry_ids=regs)  # type: ignore[arg-type]
@@ -623,7 +690,9 @@ def enterprise_series(
     meta = data.require_dataset(con, dataset_id)
     pt = _resolve_price_type(con, meta, price_type)
     if pt is None:
-        raise UnprocessableData("Bu ma’lumotlar to‘plamida kunlik narx qatorlari yo‘q.", code="no_daily_series")
+        raise UnprocessableData(
+            "Bu ma’lumotlar to‘plamida kunlik narx qatorlari yo‘q.", code="no_daily_series"
+        )
     calendar = data.load_calendar(con, meta)
     peers = [
         s
@@ -634,11 +703,14 @@ def enterprise_series(
     ]
     own = [s for s in peers if s.key.entity_id == entity_id]
     if not own:
-        raise UnprocessableData("Bu korxona uchun tanlangan narx turi bo‘yicha qator topilmadi.", code="unknown_series")
+        raise UnprocessableData(
+            "Bu korxona uchun tanlangan narx turi bo‘yicha qator topilmadi.", code="unknown_series"
+        )
     products = sorted({s.key.product_key for s in own})
     if len(products) > 1:
         raise UnprocessableData(
-            f"Korxonada bir nechta mahsulot bor; product_key ni tanlang: {', '.join(products)}", code="product_required"
+            f"Korxonada bir nechta mahsulot bor; product_key ni tanlang: {', '.join(products)}",
+            code="product_required",
         )
     if len(own) > 1:
         raise UnprocessableData(
@@ -658,14 +730,23 @@ def enterprise_series(
     )
     drafts = rank_signals(series_signals(r, calendar, rules, params, benchmark))
     episodes = [episode_model(r, e, params, rules) for e in r.episodes]
-    ep_ids, sig_ids = resolve_ids([e.episode_key for e in episodes], [d.signal_key for d in drafts]) if resolve_ids else ({}, {})
+    ep_ids, sig_ids = (
+        resolve_ids([e.episode_key for e in episodes], [d.signal_key for d in drafts])
+        if resolve_ids
+        else ({}, {})
+    )
     span_dates = _window_dates(calendar, [r], series.points[0].obs_date, as_of)
     return EnterpriseSeries(
         context=data_context(meta, snapshot_id),
         entity_id=entity_id,
         entity_label=series.entity_label,
+        series_key=series.key.key,
+        owner_id=series.owner_id,
+        owner_verified=series.owner_verified,
         product_key=series.key.product_key,
+        spec_label=series.spec_label,
         price_type=pt,
+        price_unit_label=series.price_unit_label,
         points=series_cells(r, calendar, span_dates, rules),
         episodes=[e.model_copy(update={"id": ep_ids.get(e.episode_key, e.id)}) for e in episodes],
         signals=[signal_model(d, sig_ids.get(d.signal_key)) for d in drafts],

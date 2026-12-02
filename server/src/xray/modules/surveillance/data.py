@@ -304,5 +304,6 @@ def load_auction_deals(con: Any, dataset_id: str) -> list[AuctionDeal]:
         [dataset_id],
     ).fetchall()
     return [
-        AuctionDeal(str(r[0]), str(r[1]), r[2], float(r[3]), float(r[4]), (str(r[6]), str(r[5]))) for r in rows
+        AuctionDeal(str(r[0]), str(r[1]), r[2], float(r[3]), float(r[4]), (str(r[6]), str(r[5])))
+        for r in rows
     ]

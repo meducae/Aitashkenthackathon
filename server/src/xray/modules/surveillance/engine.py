@@ -240,7 +240,9 @@ def find_episodes(
     return spans
 
 
-def _span(points: list[DayPoint], changes: list[Change], s: dict[str, int], status: EpisodeStatus) -> EpisodeSpan:
+def _span(
+    points: list[DayPoint], changes: list[Change], s: dict[str, int], status: EpisodeStatus
+) -> EpisodeSpan:
     before, start, end = points[s["before"]], points[s["start"]], points[s["last_up"]]
     ids: list[str] = []
     for p in points[s["before"] : s["last_up"] + 1]:

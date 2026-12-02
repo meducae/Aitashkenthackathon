@@ -17,7 +17,7 @@ from decimal import Decimal
 from typing import Any
 
 from xray.core.ids import stable_key
-from xray.modules.surveillance.changepoint import detect_breaks
+from xray.modules.surveillance.changepoint import METHOD_REF, detect_breaks
 from xray.modules.surveillance.engine import (
     Change,
     DayPoint,
@@ -158,7 +158,9 @@ class Benchmark:
         return BenchmarkResult(len(values), median, tuple(keys), self.required)
 
 
-def _common_market_alt(bench: BenchmarkResult | None, subject_pct: float, deviation_pp: float) -> dict[str, str]:
+def _common_market_alt(
+    bench: BenchmarkResult | None, subject_pct: float, deviation_pp: float
+) -> dict[str, str]:
     name = "Umumiy bozor harakati (taqqoslanadigan sotuvchilar ham o‘zgargan)"
     if bench is None:
         return {
@@ -187,7 +189,9 @@ def _common_market_alt(bench: BenchmarkResult | None, subject_pct: float, deviat
     }
 
 
-def _price_alternatives(series: Series, bench: BenchmarkResult | None, subject_pct: float, dev_pp: float) -> list[dict[str, str]]:
+def _price_alternatives(
+    series: Series, bench: BenchmarkResult | None, subject_pct: float, dev_pp: float
+) -> list[dict[str, str]]:
     alts = [
         _common_market_alt(bench, subject_pct, dev_pp),
         {
@@ -223,13 +227,19 @@ def _price_alternatives(series: Series, bench: BenchmarkResult | None, subject_p
     return alts
 
 
-def _quality(series: Series, calendar: TradingCalendar, start: date, end: date, **extra: Any) -> dict[str, float | str | int | None]:
+def _quality(
+    series: Series, calendar: TradingCalendar, start: date, end: date, **extra: Any
+) -> dict[str, float | str | int | None]:
     observed = sum(1 for p in series.points if start <= p.obs_date <= end)
     trading = len(calendar.trading_in(start, end))
     return {
         "observed_days": observed,
         "trading_days": trading,
-        "missing_trading_days": max(0, trading - sum(1 for p in series.points if start <= p.obs_date <= end and calendar.is_trading(p.obs_date))),
+        "missing_trading_days": max(
+            0,
+            trading
+            - sum(1 for p in series.points if start <= p.obs_date <= end and calendar.is_trading(p.obs_date)),
+        ),
         "calendar_basis": calendar.basis,
         "excluded_rows_in_series": series.excluded_rows,
         **extra,
@@ -257,7 +267,11 @@ def _title_suffix(series: Series) -> str:
 
 
 def sudden_signals(
-    series: Series, changes: list[Change], calendar: TradingCalendar, rules: RuleSet, benchmark: Benchmark | None
+    series: Series,
+    changes: list[Change],
+    calendar: TradingCalendar,
+    rules: RuleSet,
+    benchmark: Benchmark | None,
 ) -> list[SignalDraft]:
     rid = "sudden_price_increase"
     dev_pp = rules.f("abnormal_market_deviation", "min_deviation_pp")
@@ -288,7 +302,11 @@ def sudden_signals(
                     "previous_date": c.prev_date.isoformat(),
                     "price_unit": series.price_unit_label,
                 },
-                threshold={"min_change_pct": threshold, "max_gap_trading_days": max_gap, "rule": rules.tag(rid)},
+                threshold={
+                    "min_change_pct": threshold,
+                    "max_gap_trading_days": max_gap,
+                    "rule": rules.tag(rid),
+                },
                 baseline={
                     "previous_observed_price": _money(c.prev_price),
                     "previous_observed_date": c.prev_date.isoformat(),
@@ -299,7 +317,9 @@ def sudden_signals(
                 },
                 method="r = 100 × (P_t / P_oldingi − 1), ketma-ket kuzatilgan ikki savdo kuni orasida; "
                 f"oraliqdagi kuzatilmagan savdo kunlari: {c.missing_between}. Qiymatlar to‘ldirilmaydi.",
-                data_quality=_quality(series, calendar, c.prev_date, c.obs_date, missing_between=c.missing_between),
+                data_quality=_quality(
+                    series, calendar, c.prev_date, c.obs_date, missing_between=c.missing_between
+                ),
                 alternatives=_price_alternatives(series, bench, c.pct, dev_pp),
                 recommendation_uz="Manba qatorlarini tekshiring: shu kuni narx haqiqatan o‘zgarganmi, boshqa "
                 "sotuvchilar narxi qanday o‘zgargan va o‘zgarish e’lon qilinganmi. " + LEAD_NOTE_UZ,
@@ -314,7 +334,9 @@ def sudden_signals(
 def episode_benchmarks(
     series: Series, episodes: list[EpisodeSpan], benchmark: Benchmark | None
 ) -> list[BenchmarkResult | None]:
-    return [None if benchmark is None else benchmark.change(series, e.before_date, e.end_date) for e in episodes]
+    return [
+        None if benchmark is None else benchmark.change(series, e.before_date, e.end_date) for e in episodes
+    ]
 
 
 def persistent_signals(
@@ -329,7 +351,11 @@ def persistent_signals(
     min_inc = rules.i(rid, "min_increases")
     min_cum = rules.f(rid, "min_cumulative_pct")
     dev_pp = rules.f("abnormal_market_deviation", "min_deviation_pp")
-    qualifying = [(e, b) for e, b in zip(episodes, benches, strict=True) if e.increases >= min_inc and e.cumulative_pct >= min_cum]
+    qualifying = [
+        (e, b)
+        for e, b in zip(episodes, benches, strict=True)
+        if e.increases >= min_inc and e.cumulative_pct >= min_cum
+    ]
     out: list[SignalDraft] = []
     for number, (e, bench) in enumerate(qualifying, start=1):
         out.append(
@@ -370,10 +396,17 @@ def persistent_signals(
                 },
                 method="Epizod: oxirgi o‘smagan kundan keyingi birinchi o‘sishdan oxirgi o‘sishgacha "
                 f"(rejim {mode}); R = 100 × (P_oxirgi / P_oldin − 1), kunlik foizlar yig‘indisi emas.",
-                data_quality=_quality(series, calendar, e.before_date, e.end_date, missing_trading_days_in_episode=e.missing_trading_days),
+                data_quality=_quality(
+                    series,
+                    calendar,
+                    e.before_date,
+                    e.end_date,
+                    missing_trading_days_in_episode=e.missing_trading_days,
+                ),
                 alternatives=_price_alternatives(series, bench, e.cumulative_pct, dev_pp),
                 recommendation_uz="Epizoddagi har bir o‘sishni manba qatorlari bilan solishtiring, shu davrda boshqa "
-                "sotuvchilar va xom ashyo narxini, valyuta kursini «Narx izohi»da tekshiring. " + LEAD_NOTE_UZ,
+                "sotuvchilar va xom ashyo narxini, valyuta kursini «Narx izohi»da tekshiring. "
+                + LEAD_NOTE_UZ,
                 evidence_ids=list(e.observation_ids[:MAX_EVIDENCE]),
                 priority_tier="medium",
                 magnitude=e.cumulative_pct,
@@ -444,7 +477,8 @@ def deviation_signals(
                     *_price_alternatives(series, bench, e.cumulative_pct, dev_pp)[1:],
                 ],
                 recommendation_uz="Korxona narxi bozordan ajralgan: taqqoslash guruhidagi qatorlar va dalil "
-                "qatorlarini ko‘rib chiqing, korxonaning shu davrdagi ta’minot va e’lonlarini so‘rang. " + LEAD_NOTE_UZ,
+                "qatorlarini ko‘rib chiqing, korxonaning shu davrdagi ta’minot va e’lonlarini so‘rang. "
+                + LEAD_NOTE_UZ,
                 evidence_ids=list(e.observation_ids[:MAX_EVIDENCE]),
                 priority_tier="medium",
                 magnitude=deviation,
@@ -454,7 +488,11 @@ def deviation_signals(
 
 
 def swing_signals(
-    series: Series, swings: list[SwingPoint], calendar: TradingCalendar, rules: RuleSet, benchmark: Benchmark | None
+    series: Series,
+    swings: list[SwingPoint],
+    calendar: TradingCalendar,
+    rules: RuleSet,
+    benchmark: Benchmark | None,
 ) -> list[SignalDraft]:
     """One signal per run of consecutive flagged points of a series."""
     rid = "sharp_price_swing"
@@ -501,7 +539,9 @@ def swing_signals(
                 },
                 threshold={
                     "base_rate_pct": peak.base_rate,
-                    "base_rate_effective_from": peak.rate_effective_from.isoformat() if peak.rate_effective_from else None,
+                    "base_rate_effective_from": peak.rate_effective_from.isoformat()
+                    if peak.rate_effective_from
+                    else None,
                     "window_days": window,
                     "legal_basis": basis,
                     "rule": rules.tag(rid),
@@ -535,9 +575,10 @@ def structural_signals(
     rid = "structural_price_change"
     dev_pp = rules.f("abnormal_market_deviation", "min_deviation_pp")
     breaks, info = detect_breaks(
+        [p.obs_date for p in series.points],
         [float(p.price) for p in series.points],
-        penalty_beta=rules.f(rid, "penalty_beta"),
-        sigma_floor_pct=rules.f(rid, "sigma_floor_pct"),
+        series.key.entity_id,
+        series.key.product_key,
         min_segment_obs=rules.i(rid, "min_segment_obs"),
         min_observations=rules.i(rid, "min_observations"),
         min_shift_pct=rules.f(rid, "min_shift_pct"),
@@ -546,7 +587,9 @@ def structural_signals(
     for b in breaks:
         at = series.points[b.index]
         up = b.shift_pct > 0
-        bench = benchmark.change(series, series.points[b.index - 1].obs_date, at.obs_date) if benchmark else None
+        bench = (
+            benchmark.change(series, series.points[b.index - 1].obs_date, at.obs_date) if benchmark else None
+        )
         out.append(
             SignalDraft(
                 kind="structural_price_change",
@@ -578,8 +621,9 @@ def structural_signals(
                     "benchmark_median_pct": _r(bench.median_pct) if bench else None,
                     "benchmark_series": bench.members if bench else 0,
                 },
-                method="PELT (ruptures, l2) narx logarifmida; jarima = beta × sigma² × ln(n), sigma — birinchi "
-                "farqlarning robust bahosi (pastki chegara bilan). Siljish = segmentlar geometrik o‘rtachalari nisbati.",
+                method=f"Umumiy tuzilmaviy o‘zgarish usuli ({METHOD_REF}, screening/stats): log narxda bo‘lakli "
+                "chiziqli PELT, Hampel filtri, BIC jarimasi 3·σ̂²·ln n, ahamiyatsiz uzilishlar olib tashlanadi. "
+                "Siljish = yangi segment chizig‘i − eski segment chizig‘i uzilish nuqtasida; faqat kuzatilgan kunlar.",
                 data_quality=_quality(
                     series,
                     calendar,
@@ -648,11 +692,18 @@ def insufficient_series_signals(
                     "min_observed_days": min(n for _, n, _ in items),
                     "max_missing_share": _r(max(sh for _, _, sh in items)),
                 },
-                threshold={"min_observations": min_obs, "max_missing_share": max_share, "rule": rules.tag(rid)},
+                threshold={
+                    "min_observations": min_obs,
+                    "max_missing_share": max_share,
+                    "rule": rules.tag(rid),
+                },
                 baseline={"calendar": calendar.calendar_id or calendar.basis},
                 method="Qator kuzatuv kunlari soni va birinchi-oxirgi kuzatuv oralig‘idagi kuzatilmagan savdo kunlari "
                 "ulushi bo‘yicha tekshiriladi. Bunday qatorlarda signal xulosasi ishonchsiz.",
-                data_quality={"calendar_basis": calendar.basis, "as_of": as_of.isoformat() if as_of else None},
+                data_quality={
+                    "calendar_basis": calendar.basis,
+                    "as_of": as_of.isoformat() if as_of else None,
+                },
                 alternatives=[],
                 recommendation_uz="Ma’lumot yetarli emas: manbani to‘ldiring yoki davrni kengaytiring; bu "
                 "qatorlar bo‘yicha xulosa chiqarmang.",
@@ -665,7 +716,11 @@ def insufficient_series_signals(
 
 
 def missing_rate_signal(
-    dataset_id: str, data_class: str, missing: list[tuple[Series, SwingPoint]], rates_empty: bool, rules: RuleSet
+    dataset_id: str,
+    data_class: str,
+    missing: list[tuple[Series, SwingPoint]],
+    rates_empty: bool,
+    rules: RuleSet,
 ) -> SignalDraft | None:
     """The 716 sharp-swing rule cannot be evaluated where no CBU base rate is stored: say so, never guess a rate."""
     if not missing:
@@ -688,7 +743,11 @@ def missing_rate_signal(
             "series_affected": len(series_keys),
             "max_rise_pct_unchecked": _r(max(sp.rise_pct for _, sp in missing)),
         },
-        threshold={"required": "cbu_base_rate", "legal_basis": rules.legal_basis(rid) or LEGAL_BASIS_716, "rule": rules.tag(rid)},
+        threshold={
+            "required": "cbu_base_rate",
+            "legal_basis": rules.legal_basis(rid) or LEGAL_BASIS_716,
+            "rule": rules.tag(rid),
+        },
         baseline={"stored_rates": "yo‘q" if rates_empty else "bu sanalarni qamramaydi"},
         method="Mezon shu kuni amalda bo‘lgan asosiy stavkani talab qiladi (reg.reference_rates, cbu_base_rate). "
         "Stavka taxmin qilinmaydi.",
@@ -782,10 +841,16 @@ def supply_signals(
                         "min_active_days": min_active,
                         "rule": rules.tag(rid),
                     },
-                    baseline={"prior_window_offered": _r(worst[2], 3), "prior_window_days_with_rows": worst[4]},
+                    baseline={
+                        "prior_window_offered": _r(worst[2], 3),
+                        "prior_window_days_with_rows": worst[4],
+                    },
                     method=f"Taklif = oynadagi taklif qilingan hajmlar yig‘indisi; oxirgi {window} kun oldingi {window} "
                     "kun bilan solishtiriladi. Qatori yo‘q kun nol taklif deb olinmaydi.",
-                    data_quality={"recent_window_days_with_rows": worst[5], "prior_window_days_with_rows": worst[4]},
+                    data_quality={
+                        "recent_window_days_with_rows": worst[5],
+                        "prior_window_days_with_rows": worst[4],
+                    },
                     alternatives=[
                         {
                             "explanation": "Mavsumiy ishlab chiqarish yoki ta’mirlash",
@@ -804,7 +869,8 @@ def supply_signals(
                         },
                     ],
                     recommendation_uz="Taklif qilingan hajm qisqargan: lotlar jadvali, ishlab chiqarish va ta’mirlash "
-                    "ma’lumotlarini so‘rang, shu davrdagi narx dinamikasi bilan solishtiring. " + LEAD_NOTE_UZ,
+                    "ma’lumotlarini so‘rang, shu davrdagi narx dinamikasi bilan solishtiring. "
+                    + LEAD_NOTE_UZ,
                     evidence_ids=ids,
                     priority_tier="medium",
                     magnitude=-worst[1],
@@ -843,7 +909,9 @@ def premium_signals(
         premiums = [p for _, p in items]
         med = statistics.median(premiums)
         mad = statistics.median([abs(p - med) for p in premiums])
-        scale = max(1.4826 * mad, 0.5)  # floor: 0.5 percentage points, so identical premiums do not divide by zero
+        scale = max(
+            1.4826 * mad, 0.5
+        )  # floor: 0.5 percentage points, so identical premiums do not divide by zero
         groups: dict[tuple[str, int, int], list[tuple[AuctionDeal, float, float]]] = defaultdict(list)
         for d, p in items:
             z = (p - med) / scale
@@ -873,7 +941,12 @@ def premium_signals(
                         "max_robust_z": _r(top[2]),
                         "deals_flagged": len(flagged),
                     },
-                    threshold={"min_premium_pct": min_premium, "robust_z": zmin, "min_deals": min_deals, "rule": rules.tag(rid)},
+                    threshold={
+                        "min_premium_pct": min_premium,
+                        "robust_z": zmin,
+                        "min_deals": min_deals,
+                        "rule": rules.tag(rid),
+                    },
                     baseline={
                         "product_median_premium_pct": _r(med),
                         "product_robust_scale_pp": _r(scale),

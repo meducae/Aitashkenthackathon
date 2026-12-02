@@ -12,9 +12,9 @@ Default thresholds and why:
   sharp_price_swing v1         30-day rise >= the CBU base rate in force on that day (Nizom approved by resolution
                                No. 716, point 3). Applying it per enterprise-product series is the team's analytical
                                application; the law speaks of the goods' price.
-  structural_price_change v1   PELT (ruptures, l2 cost on log price), penalty 3 * sigma^2 * ln(n) with a robust
-                               sigma floored at 0.5 %, segments >= 5 observations, series >= 20 observations, level
-                               shift >= 2 %.
+  structural_price_change v1   the shared change-point method of screening/stats (PELT, piecewise-linear cost on
+                               log price, BIC penalty), segments >= 8 observed days, series >= 20 observed days, level
+                               jump at the break >= 2 %.
   abnormal_market_deviation v1 an episode's R exceeds the median change of >= 2 comparable series (same dataset,
                                product, price type, unit, market; the entity and its verified owner excluded) over the
                                same dates by >= 3 percentage points.
@@ -27,14 +27,16 @@ Default thresholds and why:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal, cast
 
 from sqlalchemy import Connection, select
 from sqlalchemy.dialects.postgresql import insert
 
 from xray.contracts.surveillance import CellFlag, EpisodeMode, LegendItem, MonitoringRule
-from xray.db.schema import ana
+from xray.db.schema import ana, reg
+from xray.modules.surveillance.engine import RateTable
 
+EPISODE_MODES = ("strict", "non_decreasing", "flat_interrupted")
 LEGAL_BASIS_716 = "716-son qaror bilan tasdiqlangan Nizomning 3-bandi"
 APPLICATION_716_UZ = (
     "Qonun hujjati tovar narxi haqida gapiradi va sotuvchi bo‘yicha bo‘linmani belgilamaydi. Mezonni har bir "
@@ -87,17 +89,13 @@ DEFAULTS: tuple[RuleDefault, ...] = (
         "structural_price_change",
         "1",
         {
-            "method": "pelt",
-            "cost": "l2",
-            "series": "log_price",
-            "penalty_beta": 3.0,
-            "sigma_floor_pct": 0.5,
-            "min_segment_obs": 5,
+            "method": "screening.stats pelt_piecewise_linear 1.0.0",
+            "min_segment_obs": 8,
             "min_observations": 20,
             "min_shift_pct": 2.0,
         },
-        "Tuzilmaviy o‘zgarish: narx logarifmi darajasidagi uzilish (PELT, l2), segmentlar o‘rtachasi orasidagi "
-        "farq chegaradan katta yoki teng.",
+        "Tuzilmaviy o‘zgarish: umumiy usul (screening/stats, bo‘lakli chiziqli PELT) topgan uzilishda narx "
+        "darajasining sakrashi chegaradan katta yoki teng.",
     ),
     RuleDefault(
         "abnormal_market_deviation",
@@ -151,6 +149,10 @@ class RuleSet:
 
     def i(self, rule_id: str, name: str) -> int:
         return int(self.p(rule_id, name))
+
+    def mode(self) -> EpisodeMode:
+        value = str(self.p("price_episode", "mode"))
+        return cast(EpisodeMode, value) if value in EPISODE_MODES else "strict"
 
     def tag(self, rule_id: str) -> str:
         return f"{rule_id} v{self.version(rule_id)}"
@@ -206,7 +208,9 @@ def seed_default_rules(conn: Connection) -> int:
         if has_active is None:
             conn.execute(
                 ana.monitoring_rules.update()
-                .where(ana.monitoring_rules.c.rule_id == d.rule_id, ana.monitoring_rules.c.version == d.version)
+                .where(
+                    ana.monitoring_rules.c.rule_id == d.rule_id, ana.monitoring_rules.c.version == d.version
+                )
                 .values(active=True)
             )
     return inserted
@@ -232,12 +236,59 @@ def load_active_rules(conn: Connection) -> RuleSet:
     return RuleSet(rules)
 
 
+BASE_RATE_ID = "cbu_base_rate"
+SHARP_SWING_REQUIREMENT = "sharp_price_swing_30d"
+
+
+def load_base_rates(conn: Connection) -> RateTable:
+    """CBU base-rate history from reg.reference_rates (stored with source and date). Never guessed."""
+    rows = conn.execute(
+        select(
+            reg.reference_rates.c.effective_from,
+            reg.reference_rates.c.effective_to,
+            reg.reference_rates.c.value,
+            reg.reference_rates.c.source_url,
+        )
+        .where(reg.reference_rates.c.rate_id == BASE_RATE_ID)
+        .order_by(reg.reference_rates.c.effective_from)
+    ).all()
+    return RateTable(tuple((r[0], r[1], float(r[2]), r[3]) for r in rows))
+
+
+def apply_requirements(conn: Connection, rules: RuleSet) -> RuleSet:
+    """A verified reg.monitoring_requirements row for the sharp swing supplies its clause (legal basis) and window."""
+    row = (
+        conn.execute(
+            select(reg.monitoring_requirements.c.clause, reg.monitoring_requirements.c.parameters)
+            .where(
+                reg.monitoring_requirements.c.code == SHARP_SWING_REQUIREMENT,
+                reg.monitoring_requirements.c.status == "verified_from_source",
+            )
+            .order_by(reg.monitoring_requirements.c.created_at.desc())
+            .limit(1)
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        return rules
+    current = rules.rules["sharp_price_swing"]
+    params = dict(current.params)
+    window = (row["parameters"] or {}).get("window_days")
+    if isinstance(window, int) and window > 0:
+        params["window_days"] = window
+    updated = current.model_copy(update={"legal_basis": row["clause"], "params": params})
+    return RuleSet({**rules.rules, "sharp_price_swing": updated})
+
+
 def list_rules(conn: Connection) -> list[MonitoringRule]:
     """Every stored version (active first), or the defaults when nothing is stored yet."""
     rows = (
         conn.execute(
             select(ana.monitoring_rules).order_by(
-                ana.monitoring_rules.c.rule_id, ana.monitoring_rules.c.active.desc(), ana.monitoring_rules.c.version
+                ana.monitoring_rules.c.rule_id,
+                ana.monitoring_rules.c.active.desc(),
+                ana.monitoring_rules.c.version,
             )
         )
         .mappings()
@@ -258,7 +309,7 @@ def list_rules(conn: Connection) -> list[MonitoringRule]:
     ]
 
 
-FLAG_TONES: dict[CellFlag, str] = {
+FLAG_TONES: dict[CellFlag, Literal["neutral", "flag"]] = {
     "increase": "neutral",
     "decrease": "neutral",
     "unchanged": "neutral",
@@ -271,21 +322,38 @@ FLAG_TONES: dict[CellFlag, str] = {
 }
 
 
-def legend(rules: RuleSet, mode: EpisodeMode, min_move_pct: float, base_rate_available: bool) -> list[LegendItem]:
+def legend(
+    rules: RuleSet, mode: EpisodeMode, min_move_pct: float, base_rate_available: bool
+) -> list[LegendItem]:
     """Each flag with its exact condition and rule version. Red (tone=flag) only for documented conditions."""
     ep = rules.tag("price_episode")
     move = f"|r| ≥ {min_move_pct:g} %" if min_move_pct > 0 else "r ≠ 0"
     items: list[tuple[CellFlag, str, str, str | None]] = [
-        ("increase", "Narx oshdi", f"r > 0 va {move}; r = 100 × (P_t / P_oldingi − 1), oldingi kuzatilgan savdo kuniga nisbatan", None),
+        (
+            "increase",
+            "Narx oshdi",
+            f"r > 0 va {move}; r = 100 × (P_t / P_oldingi − 1), oldingi kuzatilgan savdo kuniga nisbatan",
+            None,
+        ),
         ("decrease", "Narx pasaydi", f"r < 0 va {move}", None),
-        ("unchanged", "Narx o‘zgarmadi", "P_t = P_oldingi (ikkalasi ham kuzatilgan); kuzatilmagan kun bu belgini olmaydi", None),
+        (
+            "unchanged",
+            "Narx o‘zgarmadi",
+            "P_t = P_oldingi (ikkalasi ham kuzatilgan); kuzatilmagan kun bu belgini olmaydi",
+            None,
+        ),
         (
             "below_min_move",
             "Ahamiyatsiz o‘zgarish",
             f"0 < |r| < {min_move_pct:g} % (eng kichik siljish chegarasi)",
             None,
         ),
-        ("episode_start", "O‘sish epizodi boshlandi", f"oxirgi o‘smagan kundan keyingi birinchi o‘sish; rejim {mode} ({ep})", None),
+        (
+            "episode_start",
+            "O‘sish epizodi boshlandi",
+            f"oxirgi o‘smagan kundan keyingi birinchi o‘sish; rejim {mode} ({ep})",
+            None,
+        ),
         (
             "episode",
             "O‘sish epizodi ichida",
@@ -320,6 +388,8 @@ def legend(rules: RuleSet, mode: EpisodeMode, min_move_pct: float, base_rate_ava
         ),
     ]
     return [
-        LegendItem(flag=flag, tone=FLAG_TONES[flag], meaning_uz=meaning, condition=condition, legal_basis=basis)  # type: ignore[arg-type]
+        LegendItem(
+            flag=flag, tone=FLAG_TONES[flag], meaning_uz=meaning, condition=condition, legal_basis=basis
+        )
         for flag, meaning, condition, basis in items
     ]

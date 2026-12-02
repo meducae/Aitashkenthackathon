@@ -42,16 +42,22 @@ def calendar_for(days: list[date], holidays: tuple[date, ...] = ()) -> TradingCa
 def pts(days: list[date], prices: list[str | None]) -> list[DayPoint]:
     """None = no observation that day (missing)."""
     return [
-        DayPoint(d, Decimal(p), (f"o{i}",)) for i, (d, p) in enumerate(zip(days, prices, strict=True)) if p is not None
+        DayPoint(d, Decimal(p), (f"o{i}",))
+        for i, (d, p) in enumerate(zip(days, prices, strict=True))
+        if p is not None
     ]
 
 
-def run(prices: list[str | None], mode: str = "strict", min_move: float = 0.0, max_gap: int = 2, max_flat: int = 2):  # type: ignore[no-untyped-def]
+def run(
+    prices: list[str | None], mode: str = "strict", min_move: float = 0.0, max_gap: int = 2, max_flat: int = 2
+):  # type: ignore[no-untyped-def]
     days = weekdays(len(prices))
     cal = calendar_for(days)
     points = pts(days, prices)
     changes = compute_changes(points, cal, min_move)
-    params = EpisodeParams(mode=mode, min_move_pct=min_move, max_gap_trading_days=max_gap, max_flat_run=max_flat)  # type: ignore[arg-type]
+    params = EpisodeParams(
+        mode=mode, min_move_pct=min_move, max_gap_trading_days=max_gap, max_flat_run=max_flat
+    )  # type: ignore[arg-type]
     return days, points, changes, find_episodes(points, changes, cal, params, as_of=days[-1])
 
 
@@ -186,10 +192,12 @@ def test_several_observations_on_one_day_keep_all_ids() -> None:
 
 def test_sharp_swing_uses_the_rate_in_force_and_the_window_reference() -> None:
     start = date(2024, 1, 1)
-    days = [start + timedelta(days=i) for i in range(0, 70)]
+    days = [start + timedelta(days=i) for i in range(70)]
     prices = ["100"] * 30 + ["114"] * 40  # from 31 January: +14 % against the price 30 days earlier
     points = pts(days, prices)
-    rates = RateTable(((date(2023, 1, 1), date(2024, 1, 31), 15.0, None), (date(2024, 2, 1), None, 13.5, None)))
+    rates = RateTable(
+        ((date(2023, 1, 1), date(2024, 1, 31), 15.0, None), (date(2024, 2, 1), None, 13.5, None))
+    )
     swings = sharp_swings(points, rates, window_days=30, max_reference_lag_days=7)
     by_day = {s.obs_date: s for s in swings}
     assert days[29] not in by_day  # no observation 30 days earlier
