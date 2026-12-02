@@ -85,6 +85,24 @@ extend). Each module exposes `router` (in `router.py`), job handlers (in `jobs.p
 4. **Reports:** `xray data report` writes `docs/data/INVENTORY.md` and `docs/data/QUALITY.md`, computed from the
    built snapshot. Commit them.
 
+## Additions (lead, after the Stage A review)
+Do these right after the uzex.uz monitoring adapter, before the remaining adapters.
+
+1. **Contract ids for more sellers:** robots.txt allows `uzex.uz/Trade/ContractsSumNew` and `uzex.uz/Trade/List`.
+   Check them for contract ids, or contract names with sellers, for Registry A/B goods.
+   - If found, fetch monitoring per contract as for sugar: at most 1 request per second, raw files with sha256, a
+     www.uzex.uz link on every surface.
+   - No ids are invented.
+   - If none are listed, record the finding in `docs/data/SOURCES_STAGE_A.md`.
+2. **WeeklyQuotes** (`uzex.uz/WeeklyQuotes`): public for the last 4 weeks; about 1,156 product rows per import,
+   domestic and export.
+   - Store each import raw with sha256, as freq `week` and entity_type `market_aggregate`, class `observed_public`.
+   - Label it product-level, never seller-level. History builds from today.
+   - The table states no price unit: take it from a verified source, or store and show it as unknown
+     ("birlik ko‘rsatilmagan"). Never assume one.
+3. **spot.uzex.uz:** read its robots.txt and terms before any fetch; the same rules apply. Write the finding down.
+   Build an adapter only if both allow it and the format is verified.
+
 ## Notes from the earlier, stopped attempt (use them)
 - Left-join the rates and add a class-A rule for USD deals without a rate. Round `amount_uzs` half-even.
 - Make rules L07 and L09 relative to the snapshot's last date, not a fixed date.
