@@ -1,0 +1,233 @@
+"""Records every public-source adapter produces, and the helpers they share.
+
+An adapter turns one stored file into a `Parsed`: typed price, factor and contract records plus per-record errors with
+line numbers. Ingestion uses it to validate and count; the snapshot builder uses the same parse to load the rows, so a
+file is always read one way. Prices keep the published value (`raw_value`, `published_unit`) and the value per
+normalized unit (`price`, `unit`): t (kg converted), l, pcs, m, m2, m3, or `unknown` when the source states none.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+from xray.modules.sources import names
+from xray.modules.sources import products as catalog
+
+UNKNOWN_UNIT = "unknown"
+UNKNOWN_UNIT_LABEL = "so‘m (birlik ko‘rsatilmagan)"
+UNIT_LABELS = {
+    "t": "so‘m/t",
+    "l": "so‘m/l",
+    "pcs": "so‘m/dona",
+    "m": "so‘m/m",
+    "m2": "so‘m/m²",
+    "m3": "so‘m/m³",
+}
+# Published unit -> (normalized unit, factor converting a quantity in the published unit to the normalized unit).
+UNITS: dict[str, tuple[str, Decimal]] = {
+    "тонна": ("t", Decimal(1)),
+    "t": ("t", Decimal(1)),
+    "килограмм": ("t", Decimal("0.001")),
+    "kg": ("t", Decimal("0.001")),
+    "литр": ("l", Decimal(1)),
+    "l": ("l", Decimal(1)),
+    "штука": ("pcs", Decimal(1)),
+    "pcs": ("pcs", Decimal(1)),
+    "метр": ("m", Decimal(1)),
+    "m": ("m", Decimal(1)),
+    "кв.метр": ("m2", Decimal(1)),
+    "кв.м": ("m2", Decimal(1)),
+    "m2": ("m2", Decimal(1)),
+    "куб.метр": ("m3", Decimal(1)),
+    "m3": ("m3", Decimal(1)),
+}
+
+
+def unit_label(unit: str) -> str:
+    return UNIT_LABELS.get(unit, UNKNOWN_UNIT_LABEL)
+
+
+def price_per_normalized_unit(
+    value: Decimal, published_unit: str | None, per: Decimal = Decimal(1)
+) -> tuple[Decimal, str]:
+    """A price per `per` published units -> (price per normalized unit, normalized unit); unknown units pass through."""
+    if not published_unit or published_unit not in UNITS:
+        return value, UNKNOWN_UNIT
+    unit, factor = UNITS[published_unit]
+    return value / (per * factor), unit
+
+
+@dataclass
+class RecordError:
+    line: int | None
+    code: str
+    message: str
+    excerpt: str | None = None
+
+
+@dataclass
+class PriceRecord:
+    line: int  # 1-based data line in the file (header excluded) or row number in the page
+    obs_date: date
+    freq: str  # day | week | month
+    entity_id: str
+    entity_label: str
+    entity_type: str  # enterprise | market_aggregate | city_aggregate | district_aggregate
+    real_identity: bool
+    product_id: str | None  # None: no defensible mapping; kept in ref.*, not in obs.*
+    product_name: str  # the published product name
+    spec_label: str
+    spec_key: str  # normalized comparability text that goes into product_key
+    unit: str  # normalized unit or 'unknown'
+    price_type: str
+    price: Decimal  # per normalized unit (or as published when the unit is unknown)
+    raw_value: str
+    published_unit: str  # e.g. 'so‘m/kg', 'so‘m (1 litr)', 'сум'
+    market_type: str
+    series_id: str  # stable id of the published series (ref.series)
+    owner_id: str | None = None
+    owner_verified: bool = False
+    region_id: str | None = None
+    district: str | None = None
+    quantity: Decimal | None = None
+    segment: str | None = None
+    contract_type: str | None = None
+    source_url: str | None = None
+    key: tuple[str, ...] = ()  # identity across files: the newest file wins for the same key
+    notes: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class FactorRecord:
+    line: int
+    factor_id: str
+    obs_date: date
+    value: Decimal
+    unit: str
+    source_url: str | None
+    freq: str = "day"
+
+
+@dataclass
+class ContractRecord:
+    line: int
+    contract_id: str
+    name: str
+    seller: str
+    lot: str
+    unit_raw: str
+    base_price: Decimal | None
+    warehouse: str
+    product_id: str | None
+
+
+@dataclass
+class Parsed:
+    columns: list[str]
+    encoding: str
+    rows: int
+    prices: list[PriceRecord] = field(default_factory=list)
+    factors: list[FactorRecord] = field(default_factory=list)
+    contracts: list[ContractRecord] = field(default_factory=list)
+    errors: list[RecordError] = field(default_factory=list)
+    meta: dict[str, str] = field(default_factory=dict)
+    # Published cells that are missing values (SIAT zeros): (series_id, period, raw value, line); never prices.
+    missing: list[tuple[str, date, str, int]] = field(default_factory=list)
+
+
+def product_key(product_id: str, spec_key: str, unit: str, segment: str = "", form: str = "") -> str:
+    """'<product_id>~<8 hex>' over the product, its comparability spec and the normalized unit (contract 2.x)."""
+    joined = "\x1f".join((product_id, spec_key, segment, form, unit))
+    return f"{product_id}~{hashlib.sha256(joined.encode('utf-8')).hexdigest()[:8]}"
+
+
+_LATIN_LOOKALIKES = str.maketrans("aceopxyACEHKMOPTXBy", "асеорхуАСЕНКМОРТХВу")
+_CYRILLIC = re.compile("[а-яёўқғҳА-ЯЁЎҚҒҲ]")
+
+
+def spec_text(text: str) -> str:
+    """Comparable form of a published specification: Latin look-alikes inside Cyrillic words made Cyrillic, then
+    script-folded to Latin, lower case, punctuation collapsed. 'Сахар-пеcок ТС 2' (Latin c) == 'Сахар-песок ТС-2'."""
+    words = [w.translate(_LATIN_LOOKALIKES) if _CYRILLIC.search(w) else w for w in text.split()]
+    folded = names.fold_script(" ".join(words)).lower()
+    folded = re.sub(r"(?<=[a-z])-(?=\d)", " ", folded)
+    return re.sub(r"[^0-9a-z']+", " ", folded).strip()
+
+
+_LEGAL_FORMS = r"ООО с УИК|ООО|ОАО|АО|АЖ|МЧЖ|ЧП|УП|ИП|СП|ХК|ҚК|MChJ|MCHJ|OOO|AJ|QK|XK|AO|JSC|LLC"
+_SELLER_TAIL = re.compile(rf"(?:,\s*|\s)((?:{_LEGAL_FORMS})\b.*)$")
+
+
+def split_seller(contract_name: str) -> tuple[str, str]:
+    """(specification, seller) from a uzex.uz contract name such as 'Сахар-пеcок категории ТС 2 ООО Angren Shakar' or
+    'Портландцемент М400 Д0, АО "Кызылкумцемент"'. The seller is the text from the last legal-form word; without one
+    it is the text after the last comma; otherwise the seller is unknown (empty)."""
+    name = re.sub(r"\s+", " ", contract_name).strip()
+    matches = list(_SELLER_TAIL.finditer(name))
+    if matches:
+        m = matches[-1]
+        return name[: m.start()].strip(" ,"), m.group(1).strip()
+    if "," in name:
+        head, tail = name.rsplit(",", 1)
+        return head.strip(), tail.strip()
+    return name, ""
+
+
+_LEGAL_WORDS = re.compile(rf"\b(?:{_LEGAL_FORMS})\b|[\"«»“”]")
+
+
+def entity_key(seller: str) -> str:
+    """Stable entity id for a published seller name: legal forms and quotes dropped, script-folded, apostrophes kept
+    out (names.loose_key). 'ООО Angren Shakar' == 'Angren Shakar'."""
+    return names.loose_key(_LEGAL_WORDS.sub(" ", seller)) or names.loose_key(seller)
+
+
+# Conservative product rules for published names (uzex.uz contract names, weekly quotes). The first match wins; a
+# name that matches none stays unmapped and is kept only in ref.*, never guessed into a product.
+NAME_RULES: tuple[tuple[str, str], ...] = (
+    (r"^(?:сахар|шакар|shakar)", "sugar"),
+    (r"^(?:пуццолановый |сульфат\w* |белый )?портландцемент|^цемент|^sement", "cement"),
+    (r"^мука пшен|^мука\b|^bug.doy uni|^буғдой уни", "flour"),
+    (r"^пшениц", "wheat"),
+    (r"^ячмен", "barley"),
+    (r"^масло хлоп", "cottonseed_oil"),
+    (r"^масло подсолн", "sunflower_oil"),
+    (r"^(?:а|a)vtobenzin|^автобензин|^бензин автомоб", "gasoline"),
+    (r"^дизтоплив|^дизельн\w* топлив|^dizel", "diesel"),
+    (r"^мазут", "mazut"),
+    (r"^сжиженн\w* (?:углеводородн\w* )?газ|^suyultirilgan", "lpg"),
+    (r"^битум", "bitumen"),
+    (r"^карбамид", "urea"),
+    (r"^аммиачн\w* селитр", "ammonium_nitrate"),
+    (r"^полиэтилен", "polyethylene"),
+    (r"^полипропилен", "polypropylene"),
+    (r"^поливинилхлорид|^пвх\b", "pvc"),
+    (r"^катод\w* мед|^медь катод", "copper_cathode"),
+    (r"^арматур", "rebar"),
+    (r"^рис\b", "rice"),
+    (r"^шрот хлоп", "cotton_meal"),
+    (r"^комбикорм", "feed"),
+)
+_NAME_RULES = tuple((re.compile(p, re.IGNORECASE), pid) for p, pid in NAME_RULES)
+
+
+def product_for_name(name: str) -> str | None:
+    lowered = re.sub(r"\s+", " ", name.strip().lower())
+    for pattern, pid in _NAME_RULES:
+        if pattern.search(lowered):
+            return pid if pid in catalog.BY_ID else None
+    return None
+
+
+def parse_decimal(text: str) -> Decimal:
+    """'12 300 000,00', '12300000.00 сум', '1 651 985,49' -> Decimal. Raises ValueError on anything else."""
+    cleaned = re.sub(r"[^\d,.\-]", "", text.replace("\xa0", " "))
+    if cleaned.count(",") == 1 and "." not in cleaned:
+        cleaned = cleaned.replace(",", ".")
+    if not re.fullmatch(r"-?\d+(?:\.\d+)?", cleaned):
+        raise ValueError(f"not a number: {text!r}")
+    return Decimal(cleaned)

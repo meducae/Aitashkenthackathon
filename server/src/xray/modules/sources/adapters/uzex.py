@@ -1,0 +1,327 @@
+"""uzex.uz public pages: price-level monitoring per contract, the contract listing and the weekly quotes.
+
+Every surface that shows these rows links www.uzex.uz (the site's terms). robots.txt allows /Home/Monitoring,
+/Trade/ContractsSumNew and /WeeklyQuotes; the fetchers in xray.modules.sources.fetch keep to one request per second.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from urllib.parse import parse_qs, urlparse
+
+from xray.modules.sources.adapters.common import (
+    UNITS,
+    ContractRecord,
+    Parsed,
+    PriceRecord,
+    RecordError,
+    entity_key,
+    parse_decimal,
+    price_per_normalized_unit,
+    product_for_name,
+    spec_text,
+    split_seller,
+)
+from xray.modules.sources.adapters.html import find_table, read_tables
+
+
+@dataclass(frozen=True)
+class ContractInfo:
+    """What the exchange publishes about a contract: its name (specification and seller) and unit of measure."""
+
+    contract_id: str
+    name: str | None  # as published in the listing or on the monitoring page
+    unit_raw: str | None  # 'тонна', 'килограмм', ... from the listing
+    unit_source: str | None
+
+
+def _monitoring_record(
+    *,
+    line: int,
+    contract_id: str,
+    day: date,
+    price_type: str,
+    raw: str,
+    value: Decimal,
+    seller: str,
+    spec_label: str,
+    published_unit_raw: str | None,
+    unit_source: str | None,
+    product_name: str,
+    url: str | None,
+    region_id: str | None = None,
+) -> PriceRecord:
+    price, unit = price_per_normalized_unit(value, published_unit_raw)
+    product_id = product_for_name(product_name) or product_for_name(spec_label)
+    notes = {"contract_id": contract_id}
+    if unit_source:
+        notes["unit_source"] = unit_source
+    return PriceRecord(
+        line=line,
+        obs_date=day,
+        freq="day",
+        entity_id=entity_key(seller) if seller else f"contract-{contract_id}",
+        entity_label=seller or f"Shartnoma {contract_id}",
+        entity_type="enterprise",
+        real_identity=bool(seller),
+        product_id=product_id,
+        product_name=product_name,
+        spec_label=spec_label,
+        spec_key=spec_text(spec_label),
+        unit=unit,
+        price_type=price_type,
+        price=price,
+        raw_value=raw,
+        published_unit=published_unit_raw or "сум",
+        market_type="exchange",
+        series_id=f"uzex_monitoring:{contract_id}:{'min' if price_type == 'range_min' else 'max'}",
+        owner_id=entity_key(seller) if seller else None,
+        region_id=region_id,
+        source_url=url,
+        key=(contract_id, day.isoformat(), price_type),
+        notes=notes,
+    )
+
+
+_CSV_UNITS = {"so‘m/t": "тонна", "so'm/t": "тонна", "so‘m/kg": "килограмм", "so‘m/l": "литр"}
+
+
+def parse_monitoring_csv(data: bytes, contracts: dict[str, ContractInfo] | None = None) -> Parsed:
+    """The team's stored copy (data/reference/uzex-shakar-2024.csv): one row per date and Minimum/Maksimum."""
+    text = data.decode("utf-8-sig")
+    reader = csv.DictReader(io.StringIO(text))
+    out = Parsed(columns=list(reader.fieldnames or []), encoding="utf-8", rows=0)
+    for line, row in enumerate(reader, start=1):
+        out.rows += 1
+        try:
+            day = date.fromisoformat(row["sana"])
+            kind = {"Minimum": "range_min", "Maksimum": "range_max"}[row["narx_turi"]]
+            value = parse_decimal(row["narx"])
+            url = row["manba"]
+            contract_id = parse_qs(urlparse(url).query)["contractid"][0]
+        except (KeyError, ValueError, IndexError) as exc:
+            out.errors.append(RecordError(line, "invalid_record", str(exc), ",".join(row.values())[:200]))
+            continue
+        if value <= 0:
+            out.errors.append(RecordError(line, "non_positive_price", f"narx {row['narx']}"))
+            continue
+        info = (contracts or {}).get(contract_id)
+        spec = (
+            split_seller(info.name)[0]
+            if info and info.name
+            else f"{row['mahsulot']} {row['nav_qadoq']}".strip()
+        )
+        unit_raw, unit_source = (
+            (info.unit_raw, info.unit_source)
+            if info and info.unit_raw
+            else (_CSV_UNITS.get(row["birlik"]), "jamoa nusxasidagi 'birlik' ustuni")
+        )
+        out.prices.append(
+            _monitoring_record(
+                line=line,
+                contract_id=contract_id,
+                day=day,
+                price_type=kind,
+                raw=row["narx"],
+                value=value,
+                seller=row["sotuvchi"],
+                spec_label=spec,
+                published_unit_raw=unit_raw,
+                unit_source=unit_source if unit_raw else None,
+                product_name=info.name if info and info.name else row["mahsulot"],
+                url=url,
+            )
+        )
+    return out
+
+
+_PERIOD = re.compile(r"Davr:\s*(\d{2}\.\d{2}\.\d{4})\s*-\s*(\d{2}\.\d{2}\.\d{4})\s*Shartnoma nomi:\s*(.*)$")
+
+
+def parse_monitoring_html(
+    data: bytes, contract_id: str, url: str | None, contracts: dict[str, ContractInfo] | None = None
+) -> Parsed:
+    """A live page /home/monitoring?contractid=…: per listing date the minimal and maximal price in 'сум'."""
+    tables, _ = read_tables(data.decode("utf-8", errors="replace"))
+    header = ("Savdoga qo'yish sanasi", "Minimal narx", "Maksimal narx")
+    table = find_table(tables, header)
+    out = Parsed(columns=list(header), encoding="utf-8", rows=0)
+    if table is None:
+        out.columns = []
+        out.errors.append(RecordError(None, "table_missing", "monitoring jadvali sahifada topilmadi"))
+        return out
+    name = None
+    for row in table[1:]:
+        if len(row) == 1:
+            m = _PERIOD.search(row[0])
+            if m:
+                name = m.group(3).strip()
+    info = (contracts or {}).get(contract_id)
+    published_name = name or (info.name if info else None) or ""
+    spec, seller = split_seller(published_name)
+    unit_raw = info.unit_raw if info else None
+    line = 0
+    for row in table[1:]:
+        if len(row) != 3:
+            continue
+        line += 1
+        out.rows += 1
+        try:
+            day = datetime.strptime(row[0], "%Y.%m.%d").date()  # noqa: DTZ007 - calendar date
+        except ValueError:
+            out.errors.append(RecordError(line, "invalid_date", row[0]))
+            continue
+        for price_type, cell in (("range_min", row[1]), ("range_max", row[2])):
+            try:
+                value = parse_decimal(cell)
+            except ValueError as exc:
+                out.errors.append(RecordError(line, "invalid_price", str(exc), cell))
+                continue
+            if value <= 0:
+                out.errors.append(RecordError(line, "non_positive_price", cell))
+                continue
+            out.prices.append(
+                _monitoring_record(
+                    line=line,
+                    contract_id=contract_id,
+                    day=day,
+                    price_type=price_type,
+                    raw=cell,
+                    value=value,
+                    seller=seller,
+                    spec_label=spec or published_name,
+                    published_unit_raw=unit_raw,
+                    unit_source=info.unit_source if info and unit_raw else None,
+                    product_name=published_name,
+                    url=url,
+                )
+            )
+    out.meta["contract_name"] = published_name
+    return out
+
+
+CONTRACTS_HEADER = (
+    "Shartnoma raqami",
+    "Nomi",
+    "Lot",
+    "O'lchov birligi",
+    "Bazis narxi",
+    "Omborning joylashuvi",
+)
+
+
+def parse_contracts_html(data: bytes) -> Parsed:
+    """One page of /Trade/ContractsSumNew: contract number, name (with the seller), lot, unit, base price."""
+    tables, _ = read_tables(data.decode("utf-8", errors="replace"))
+    table = find_table(tables, CONTRACTS_HEADER)
+    out = Parsed(columns=list(CONTRACTS_HEADER) if table else [], encoding="utf-8", rows=0)
+    if table is None:
+        out.errors.append(RecordError(None, "table_missing", "shartnomalar jadvali topilmadi"))
+        return out
+    for line, row in enumerate(table[1:], start=1):
+        out.rows += 1
+        if len(row) != len(CONTRACTS_HEADER) or not row[0].isdigit():
+            out.errors.append(RecordError(line, "invalid_record", "kutilmagan qator", " | ".join(row)[:200]))
+            continue
+        try:
+            base = parse_decimal(row[4]) if row[4] else None
+        except ValueError:
+            base = None
+        if row[3] not in UNITS:
+            out.errors.append(RecordError(line, "unknown_unit", f"o‘lchov birligi {row[3]!r}"))
+        spec, seller = split_seller(row[1])
+        out.contracts.append(
+            ContractRecord(
+                line=line,
+                contract_id=row[0],
+                name=row[1],
+                seller=seller,
+                lot=row[2],
+                unit_raw=row[3],
+                base_price=base,
+                warehouse=row[5],
+                product_id=product_for_name(row[1]),
+            )
+        )
+    return out
+
+
+WEEKLY_HEADER = (
+    "№", "Tovar nomi", "Joriy narx", "Narx o'zgarishi", "O'zgarish, %", "Boshlanish sanasi", "Tugash sanasi",
+)  # fmt: skip
+_IMPORT = re.compile(r"(\d{2}\.\d{2}\.\d{4})\s*-\s*(\d{2}\.\d{2}\.\d{4})\s*\((Внутренние|Экспортные)\)")
+_NAME_UNIT = re.compile(r"\((litr|литр|kg|кг)\)\s*$", re.IGNORECASE)
+
+
+def _d(text: str) -> date:
+    return datetime.strptime(text, "%d.%m.%Y").date()  # noqa: DTZ007 - calendar date
+
+
+def parse_weekly_quotes_html(data: bytes, url: str | None) -> Parsed:
+    """One page of /WeeklyQuotes?importId=…: product-level weekly quotes. The table states no unit; a unit written in the
+    product name ('… (litr)') is used, otherwise the unit is recorded as not stated."""
+    tables, selected = read_tables(data.decode("utf-8", errors="replace"))
+    table = find_table(tables, WEEKLY_HEADER)
+    out = Parsed(columns=list(WEEKLY_HEADER) if table else [], encoding="utf-8", rows=0)
+    m = _IMPORT.search(selected.get("ImportId", ""))
+    if table is None or m is None:
+        out.errors.append(
+            RecordError(None, "table_missing", "haftalik kotirovka jadvali yoki import davri topilmadi")
+        )
+        return out
+    segment = "domestic" if m.group(3) == "Внутренние" else "export"
+    out.meta.update(import_start=m.group(1), import_end=m.group(2), segment=segment)
+    segment_uz = "ichki" if segment == "domestic" else "eksport"
+    for line, row in enumerate(table[1:], start=1):
+        out.rows += 1
+        if len(row) != len(WEEKLY_HEADER):
+            out.errors.append(RecordError(line, "invalid_record", "kutilmagan qator", " | ".join(row)[:200]))
+            continue
+        name = row[1]
+        try:
+            value = parse_decimal(row[2])
+            start = _d(row[5])
+        except ValueError as exc:
+            out.errors.append(RecordError(line, "invalid_record", str(exc), " | ".join(row)[:200]))
+            continue
+        if value <= 0:
+            out.errors.append(RecordError(line, "non_positive_price", row[2]))
+            continue
+        unit_m = _NAME_UNIT.search(name)
+        published = None
+        if unit_m:
+            published = "литр" if unit_m.group(1).lower() in ("litr", "литр") else "килограмм"
+        price, unit = price_per_normalized_unit(value, published)
+        monday = start - timedelta(days=start.weekday())
+        out.prices.append(
+            PriceRecord(
+                line=line,
+                obs_date=monday,
+                freq="week",
+                entity_id=f"UZEX-{segment.upper()}",
+                entity_label=f"UZEX birja kotirovkasi ({segment_uz})",
+                entity_type="market_aggregate",
+                real_identity=False,
+                product_id=product_for_name(name),
+                product_name=name,
+                spec_label=name,
+                spec_key=spec_text(name),
+                unit=unit,
+                price_type="exchange_quote",
+                price=price,
+                raw_value=row[2],
+                published_unit=published or "ko‘rsatilmagan",
+                market_type="exchange",
+                series_id=f"uzex_weekly:{segment}:{spec_text(name)}",
+                segment=segment,
+                source_url=url,
+                key=(segment, spec_text(name), monday.isoformat()),
+                notes={"quote_start": row[5], "quote_end": row[6], "change": row[3], "change_pct": row[4]},
+            )
+        )
+    return out

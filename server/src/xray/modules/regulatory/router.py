@@ -12,10 +12,17 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 from sqlalchemy import Connection
 
-from xray.contracts.regulatory import DocumentOut, EntryOut, RegistryOut, RequirementOut
+from xray.contracts.regulatory import (
+    DocumentOut,
+    EntryCoverage,
+    EntryOut,
+    ReferenceRateOut,
+    RegistryOut,
+    RequirementOut,
+)
 from xray.core.db import DB
 from xray.core.errors import ApiError, Conflict, NotFound
-from xray.core.schemas import ApiModel, DecimalStr, JobRef
+from xray.core.schemas import ApiModel, JobRef
 from xray.modules.audit import service as audit
 from xray.modules.iam.deps import require
 from xray.modules.iam.service import Principal
@@ -29,8 +36,8 @@ router = APIRouter(prefix="/regulatory", tags=["regulatory"])
 REFRESH_TARGETS = (*DOCUMENTS_BY_SLUG, "cbu-base-rate")
 
 
-def observed_datasets_by_product() -> dict[str, list[str]]:
-    """product_id -> datasets of the current snapshot that observe it; empty when no snapshot is built."""
+def coverage_by_product() -> dict[str, list[EntryCoverage]]:
+    """product_id -> (dataset, data class, label) of the current snapshot's observations; empty without a snapshot."""
     from xray.warehouse.access import context_for
 
     try:
@@ -41,17 +48,23 @@ def observed_datasets_by_product() -> dict[str, list[str]]:
         rows = (
             ctx.duck()
             .execute(
-                "SELECT product_id, list(DISTINCT dataset_id ORDER BY dataset_id) FROM obs.price_observations "
-                "GROUP BY product_id"
+                "SELECT DISTINCT o.product_id, o.dataset_id, o.data_class, coalesce(d.label, o.dataset_id) "
+                "FROM obs.price_observations o LEFT JOIN meta.datasets d USING (dataset_id) "
+                "ORDER BY 1, 2, 3"
             )
             .fetchall()
         )
     except Exception:  # an unreadable snapshot must not break the registry listing
-        log.exception("could not read observed datasets from the snapshot")
+        log.exception("could not read coverage from the snapshot")
         return {}
     finally:
         ctx.close()
-    return {str(r[0]): list(r[1]) for r in rows}
+    out: dict[str, list[EntryCoverage]] = {}
+    for product_id, dataset_id, data_class, label in rows:
+        out.setdefault(str(product_id), []).append(
+            EntryCoverage(dataset_id=dataset_id, data_class=data_class, label=label)
+        )
+    return out
 
 
 @router.get("/registries", response_model=list[RegistryOut])
@@ -70,7 +83,7 @@ def get_products(
     _: Principal = Depends(require("market.read")),
     conn: Connection = DB,
 ) -> list[EntryOut]:
-    return service.list_entries(conn, registry_id, as_of, observed_datasets_by_product())
+    return service.list_entries(conn, registry_id, as_of, coverage_by_product())
 
 
 @router.get("/documents", response_model=list[DocumentOut])
@@ -83,16 +96,6 @@ def get_requirements(
     _: Principal = Depends(require("market.read")), conn: Connection = DB
 ) -> list[RequirementOut]:
     return service.list_requirements(conn)
-
-
-class ReferenceRateOut(ApiModel):
-    rate_id: str
-    value: DecimalStr  # percent per year, as published
-    effective_from: date
-    effective_to: date | None
-    source_url: str
-    retrieved_at: datetime
-    sha256: str | None
 
 
 @router.get("/reference-rates", response_model=list[ReferenceRateOut])

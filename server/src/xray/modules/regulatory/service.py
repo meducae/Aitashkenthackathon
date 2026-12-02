@@ -22,6 +22,7 @@ from sqlalchemy.dialects.postgresql import insert
 from xray.contracts.regulatory import (
     DocumentOut,
     DocumentVersionOut,
+    EntryCoverage,
     EntryOut,
     RegistryOut,
     RequirementOut,
@@ -614,9 +615,9 @@ def list_entries(
     conn: Connection,
     registry_id: str | None = None,
     as_of: date | None = None,
-    observed: dict[str, list[str]] | None = None,
+    coverage: dict[str, list[EntryCoverage]] | None = None,
 ) -> list[EntryOut]:
-    """Entries in force on `as_of` (default: today in Tashkent). `observed` maps product_id -> snapshot datasets."""
+    """Entries in force on `as_of` (default: today in Tashkent). `coverage` maps product_id -> (dataset, class) of the snapshot."""
     as_of = as_of or tashkent_today()
     e = reg.entries
     query = (
@@ -640,7 +641,11 @@ def list_entries(
     out = []
     for r in sorted(rows, key=lambda r: (r["registry_id"], int(r["position"]))):
         mapped = products.get(r["id"], [])
-        datasets = sorted({d for p in mapped for d in (observed or {}).get(p, [])})
+        seen: dict[tuple[str, str], EntryCoverage] = {}
+        for p in mapped:
+            for c in (coverage or {}).get(p, []):
+                seen.setdefault((c.dataset_id, c.data_class), c)
+        covered = [seen[k] for k in sorted(seen)]
         out.append(
             EntryOut(
                 id=str(r["id"]),
@@ -660,7 +665,7 @@ def list_entries(
                 document_slug=r["slug"],
                 edition_date=r["edition_date"],
                 product_ids=mapped,
-                observed_datasets=datasets,
+                coverage=covered,
             )
         )
     return out
