@@ -25,8 +25,12 @@ export default function TeaserChart({ result, title }: { result: AnalyticResult;
     }
   }, [result])
 
+  const label = `Simulyatsiya: ${title}. ${data.labels.value} va ${data.labels.baseline}, ${formatDate(data.periods[0])} – ${formatDate(data.periods.at(-1))}.`
+
   const build = (theme: ChartTheme, base: object) => ({
     ...base,
+    // ECharts' aria module writes the container's label; give it ours instead of its generated English summary.
+    aria: { enabled: true, decal: { show: false }, label: { description: label } },
     grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
     legend: {
       top: 0,
@@ -89,7 +93,7 @@ export default function TeaserChart({ result, title }: { result: AnalyticResult;
 
   return (
     <Chart
-      ariaLabel={`Simulyatsiya: ${title}. ${data.labels.value} va ${data.labels.baseline}, ${formatDate(data.periods[0])} – ${formatDate(data.periods.at(-1))}.`}
+      ariaLabel={label}
       height="100%"
       build={build}
       deps={[data]}

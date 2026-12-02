@@ -1,0 +1,89 @@
+{
+  "hypothesis_id": "H13",
+  "family": "auction",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "methodology_version": "hypotheses/1.0.0",
+      "status": "active",
+      "title_uz": "Auksion mexanizmi va talab bosimi",
+      "title_en": "Auction mechanism and demand pressure",
+      "mechanism_uz": "Birja auksionida bajarilgan narx boshlang‘ich narxdan yuqori: talab bosimi yoki auksion mexanizmi.",
+      "applicable_event_types": [
+        "unusual_auction_premium",
+        "sudden_price_increase",
+        "persistent_price_increase",
+        "analyst_interval"
+      ],
+      "applicable_market_types": [
+        "exchange"
+      ],
+      "required_observations": [
+        {
+          "requirement_id": "H13.R1",
+          "kind": "observation",
+          "label_uz": "Boshlang‘ich va bajarilgan narx juftliklari",
+          "rule_uz": "Bir sotuvchi, mahsulot va kun bo‘yicha initial_offered va executed narxlari.",
+          "parameters": {}
+        }
+      ],
+      "minimum_data_requirements": [
+        {
+          "requirement_id": "H13.R2",
+          "kind": "history",
+          "label_uz": "Bazaviy auksion kunlari",
+          "rule_uz": "Hodisagacha kamida 8 ta juftlangan auksion kuni; UZEX ochiq oynasi ichida (README qarori 18).",
+          "parameters": {
+            "min_baseline_days": 8
+          }
+        }
+      ],
+      "time_granularity": [
+        "day"
+      ],
+      "expected_implications_uz": [
+        "Hodisa kunlaridagi auksion ustamasi sotuvchining o‘z bazaviy taqsimotidan yuqori."
+      ],
+      "method_id": "auction.premium_baseline",
+      "method_version": "1.0.0",
+      "testing_methodology_uz": "Ustama = 100 × (executed / initial_offered − 1); hodisa kunlari ustamasi medianasi bazaviy taqsimotning median + 3 × MAD chegarasi bilan taqqoslanadi. Ishtirokchilar va yutqazgan takliflar bajarilgan bitimlardan taxmin qilinmaydi.",
+      "supporting_conditions_uz": [
+        "Hodisa ustamasi bazaviy median + 3 MAD dan yuqori."
+      ],
+      "contradicting_conditions_uz": [
+        "Ustama bazaviy taqsimot ichida, narx o‘sishi esa boshlang‘ich narxda."
+      ],
+      "known_confounders_uz": [
+        "Lot hajmi va shartnoma turi ustamaga ta’sir qiladi."
+      ],
+      "alternative_hypothesis_ids": [
+        "H04",
+        "H05"
+      ],
+      "falsification_conditions_uz": [
+        "Ustama o‘zgarmagan."
+      ],
+      "applicability_restrictions_uz": [
+        "Faqat birja auksionlari; faqat UZEX ochiq oynasi."
+      ],
+      "evidence_request_templates": [
+        {
+          "template_id": "H13.auction_records",
+          "requirement_id": "H13.R1",
+          "requested_evidence_uz": "Hodisa davri va mahsulot bo‘yicha birja auksion yozuvlari: boshlang‘ich narx, bajarilgan narx, lot hajmi, shartnoma turi.",
+          "reason_uz": "Ochiq oynada faqat narx oralig‘i (min/max) bor: ustama hisoblanmaydi.",
+          "expected_value_uz": "Auksion talab bosimi (H13) va taklif qisqarishini (H04) ajratadi.",
+          "distinguishes": [
+            "H13",
+            "H04"
+          ],
+          "default_availability": "public_source_not_ingested",
+          "operational_relevance": 3,
+          "practical_availability": 2
+        }
+      ],
+      "counterfactual_mechanism": "local_demand",
+      "gates": []
+    }
+  ]
+}

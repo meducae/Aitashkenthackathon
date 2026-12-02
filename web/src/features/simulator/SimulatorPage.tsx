@@ -6,12 +6,13 @@
  * "Simulyatsiya natijasi — kuzatuv emas"; simulated values are never drawn with observed ones.
  */
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import { useAuth } from '../../app/auth'
 import {
   DescriptionList,
   EmptyState,
+  Link,
   ErrorState,
   Notice,
   PageHeader,
@@ -54,8 +55,10 @@ import {
 } from './model'
 import { RunStatusBadge, SimLabel } from './parts'
 import { Playback } from './Playback'
+import { agentShocks, prefillFromSearch, type AgentPrefill } from './priceScenario'
 import { ResponseCharts } from './ResponseCharts'
 import { RunList } from './RunList'
+import { PRICE_SCENARIO_READY } from './routes'
 import { ScenarioEditor } from './ScenarioEditor'
 import { SensitivityPanel } from './SensitivityPanel'
 import type { Freq, RunList as Run, Scenario } from './types'
@@ -63,6 +66,8 @@ import styles from './Simulator.module.css'
 
 export default function SimulatorPage() {
   const { runId } = useParams()
+  const [search] = useSearchParams()
+  const prefill = prefillFromSearch(search)
   const navigate = useNavigate()
   const { can } = useAuth()
   const canRun = can('simulation.run')
@@ -128,7 +133,17 @@ export default function SimulatorPage() {
           </Section>
           {canRun ? (
             <Section title="Ssenariy muharriri" level={2} description={scenario ? `Asos: ${scenario.name}` : 'Yangi ssenariy'}>
-              {scenario || !selected ? (
+              {prefill ? (
+                <>
+                  <Notice tone="info" live="off" title="Bir oylik ssenariydan: taxminiy moslik">
+                    USD o‘zgarishi xaridning import qismiga, mahalliy xarajat ulgurji narx va tashish xarajatiga berildi.
+                    Operatsion xarajat o‘zgarmaydi, ichki tuzatish o‘tkazilmaydi. Agent modeli o‘z virtual mahsulotlari
+                    va agentlari bilan ishlaydi: kuzatuvdagi sotuvchilar va mahsulot unga o‘tmaydi. Narxni qisman
+                    moslagani uchun natijasi formuladan farq qiladi.
+                  </Notice>
+                  <ScenarioEditor key={`prefill:${search.toString()}`} initial={prefilledSpec(prefill)} onStarted={select} />
+                </>
+              ) : scenario || !selected ? (
                 <ScenarioEditor key={scenario?.id ?? 'new'} initial={scenario ? copyOf(scenario) : blankSpec()} onStarted={select} />
               ) : (
                 <Skeleton shape="block" height="12rem" />
@@ -167,6 +182,13 @@ function Header() {
       title="Bozor simulyatori"
       description="Ma’lumot bilan kalibrlangan virtual bozor: ssenariy, bazaviy yo‘l, narx tarqalishi, iste’molchiga ta’sir va detektorlarni baholash. Prognoz emas."
       meta={<SimLabel />}
+      actions={
+        PRICE_SCENARIO_READY || import.meta.env.DEV ? (
+          <Link href="/simulyator/bir-oylik" variant="standalone">
+            Bir oylik narx ssenariysi
+          </Link>
+        ) : undefined
+      }
     />
   )
 }
@@ -183,6 +205,12 @@ function pickPair(pairs: RunPair[], runId: string | undefined): RunPair | null {
 function copyOf(s: Scenario) {
   const spec = specFromScenario(s)
   return { ...spec, name: spec.name.length <= 150 ? `${spec.name} (nusxa)` : spec.name }
+}
+
+/** A blank scenario with the one-month scenario's two common changes on the editor's own products. */
+function prefilledSpec(prefill: AgentPrefill) {
+  const spec = blankSpec()
+  return { ...spec, name: prefill.name, shocks: agentShocks(prefill.fx, prefill.local, spec.products) }
 }
 
 function blankSpec() {

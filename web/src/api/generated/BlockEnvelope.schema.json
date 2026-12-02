@@ -965,7 +965,8 @@
     "group",
     "control",
     "benchmark",
-    "muted"
+    "muted",
+    "scenario"
    ],
    "title": "SeriesRole",
    "type": "string"
@@ -1125,6 +1126,11 @@
      "default": 0,
      "title": "Observation Count",
      "type": "integer"
+    },
+    "observation_ids_truncated": {
+     "default": false,
+     "title": "Observation Ids Truncated",
+     "type": "boolean"
     },
     "period_start": {
      "anyOf": [

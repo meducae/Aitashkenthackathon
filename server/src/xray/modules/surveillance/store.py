@@ -25,7 +25,7 @@ from xray.core.schemas import Page
 from xray.core.timeutil import utcnow
 from xray.db.schema import ana
 from xray.modules.surveillance.rules import METHOD_ID, RuleSet
-from xray.modules.surveillance.service import METHOD_VERSION, Computation, episode_model
+from xray.modules.surveillance.service import METHOD_VERSION, Computation, episode_model, episode_signal_ids
 
 JOB_KIND = "surveillance.run"
 ALL_DAILY = "all_daily"  # job payload scope: every daily dataset of the current snapshot
@@ -79,11 +79,13 @@ def finish_run(
 
 
 def save_computation(conn: Connection, run_id: UUID, comp: Computation) -> dict[str, int]:
+    signal_ids = {d.signal_key: uuid7() for d in comp.signals}
+    signal_ids_of = episode_signal_ids(comp.signals, {k: str(v) for k, v in signal_ids.items()})
     episodes: list[dict[str, Any]] = []
     for r in comp.results:
         s = r.series
         for span in r.episodes:
-            e = episode_model(r, span, comp.params, comp.rules)
+            e = episode_model(r, span, comp.params, comp.rules, freshness=comp.freshness)
             episodes.append(
                 {
                     "id": uuid7(),
@@ -114,6 +116,11 @@ def save_computation(conn: Connection, run_id: UUID, comp: Computation) -> dict[
                         "entity_label": s.entity_label,
                         "spec_label": s.spec_label,
                         "price_unit_label": s.price_unit_label,
+                        "last_observation_date": (
+                            e.last_observation_date.isoformat() if e.last_observation_date else None
+                        ),
+                        "stale": e.stale,
+                        "signal_ids": signal_ids_of(e),
                     },
                 }
             )
@@ -123,7 +130,7 @@ def save_computation(conn: Connection, run_id: UUID, comp: Computation) -> dict[
     for rank, d in enumerate(comp.signals, start=1):
         signals.append(
             {
-                "id": uuid7(),
+                "id": signal_ids[d.signal_key],
                 "run_id": run_id,
                 "signal_key": d.signal_key,
                 "kind": d.kind,
@@ -292,6 +299,10 @@ def _episode(row: Any) -> Episode:
         status=row["status"],
         rule_version=row["rule_version"],
         observation_ids=list(refs.get("observation_ids", [])),
+        # runs stored before these fields existed have neither: unknown, not stale
+        last_observation_date=refs.get("last_observation_date"),
+        stale=bool(refs.get("stale", False)),
+        signal_ids=list(refs.get("signal_ids", [])),
     )
 
 

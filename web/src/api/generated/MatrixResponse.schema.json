@@ -398,6 +398,24 @@
     "episodes_in_window": {
      "title": "Episodes In Window",
      "type": "integer"
+    },
+    "last_observation_date": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Last Observation Date"
+    },
+    "stale": {
+     "default": false,
+     "title": "Stale",
+     "type": "boolean"
     }
    },
    "required": [

@@ -63,9 +63,9 @@ from xray.modules.screening.stats.obs_series import (
     require_dataset,
 )
 
-MODEL_VERSION = "price_explanation/1.0.0"
+MODEL_VERSION = "price_explanation/1.1.0"
 MATERIAL = 0.01  # |log change| below this is not a material move
-NEGLIGIBLE_SHARE = 0.1  # a factor that can explain at most 10 % of the move does not explain it
+NEGLIGIBLE_SHARE = 0.1  # below this share of the move a factor is not "supported": a minor contribution
 MIN_TRAIN_ROWS = dl.MIN_ROWS
 MIN_BENCHMARK_UNITS = 2
 _EPOCH_MONDAY = date(2000, 1, 3)  # the grid epoch of stats.obs_series
@@ -131,13 +131,14 @@ def evidence_state(contribution: float, se: float, observed: float) -> str:
     """Evidence state of one evaluated factor from its contribution interval (log points, 95 %) and the observed move.
 
     Signs are aligned with the observed move: a factor pushing the price the way it moved has a positive aligned
-    contribution.
-      supported      the aligned interval is above zero and the point explains ≥ 10 % of the move
-      contradicted   the aligned interval is below zero, or its upper end explains < 10 % of the move
-      consistent     the aligned point is positive but the interval includes zero
-      insufficient   otherwise (the interval includes zero and material values both ways)
-    For an immaterial move (|log| < 0.01): contradicted when the factor alone predicts a material move, else
-    consistent."""
+    contribution c with interval [lo, hi].
+      contradicted   hi < 0: the factor pushed against the move
+      supported      lo > 0 and c explains ≥ 10 % of the move
+      consistent     lo > 0 with c below 10 % of the move (a minor contribution, see `minor_contribution`), or the
+                     interval includes zero and c > 0
+      insufficient   otherwise (the interval includes zero and c ≤ 0)
+    For an immaterial move (|log| < 0.01): contradicted when the factor alone predicts a material move that did not
+    happen, else consistent."""
     low, high = contribution - dl.Z95 * se, contribution + dl.Z95 * se
     if abs(observed) < MATERIAL:
         return (
@@ -148,13 +149,24 @@ def evidence_state(contribution: float, se: float, observed: float) -> str:
     sign = 1.0 if observed > 0 else -1.0
     c = sign * contribution
     lo, hi = (low, high) if sign > 0 else (-high, -low)
+    if hi < 0:
+        return "contradicted_by_available_data"
     if lo > 0 and c >= NEGLIGIBLE_SHARE * abs(observed):
         return "supported_by_available_data"
-    if hi < 0 or hi < NEGLIGIBLE_SHARE * abs(observed):
-        return "contradicted_by_available_data"
     if c > 0:
         return "consistent_with_available_data"
     return "insufficient_evidence"
+
+
+def minor_contribution(contribution: float, se: float, observed: float) -> float | None:
+    """Share of a material move explained by a consistent factor whose point explains less than 10 % of it (shown as
+    "kichik hissa" under the consistent state); None for every other case."""
+    if abs(observed) < MATERIAL:
+        return None
+    if evidence_state(contribution, se, observed) != "consistent_with_available_data":
+        return None
+    share = (1.0 if observed > 0 else -1.0) * contribution / abs(observed)
+    return share if share < NEGLIGIBLE_SHARE else None
 
 
 def position_dates(grid: Grid, positions: Sequence[int]) -> list[date]:
@@ -314,9 +326,11 @@ class _Factor:
     se: float | None = None
     details: dict[str, Any] = field(default_factory=dict)
 
-    def out(self) -> FactorOut:
+    def out(self, observed: float) -> FactorOut:
         interval = None
+        minor = None
         if self.contribution is not None and self.se is not None:
+            minor = minor_contribution(self.contribution, self.se, observed)
             interval = Uncertainty(
                 se=_r(self.se),
                 ci_low=_r(self.contribution - dl.Z95 * self.se),
@@ -329,6 +343,10 @@ class _Factor:
             "state_uz": EVIDENCE_STATE_LABELS_UZ[self.state],
         }
         details.update({k: (_r(v) if isinstance(v, float) else v) for k, v in self.details.items()})
+        if minor is not None and self.state == "consistent_with_available_data":
+            details["minor_contribution"] = _r(
+                minor
+            )  # the UI shows "kichik hissa" under the consistent state
         return FactorOut(
             factor=self.factor,
             factor_class=self.factor_class,  # type: ignore[arg-type]
@@ -697,7 +715,7 @@ class Explainer:
             residual_change_pct=pct(residual),
             prediction_interval=prediction_interval,
             decomposition_valid=bool(valid and expected is not None),
-            factors=[f.out() for f in ordered],
+            factors=[f.out(observed) for f in ordered],
             unavailable_variables=self.unavailable,
             benchmark=benchmark,
             diagnostics=diagnostics,

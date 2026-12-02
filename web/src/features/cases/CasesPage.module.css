@@ -1,0 +1,32 @@
+/* Tekshiruvlar navbati: filters above a compact table. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-width: 0;
+}
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tz-space-4);
+}
+
+.search {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+
+.title {
+  display: block;
+  min-width: 12rem;
+  overflow-wrap: anywhere;
+}

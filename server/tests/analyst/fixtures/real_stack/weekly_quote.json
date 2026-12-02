@@ -1,0 +1,228 @@
+{
+ "name": "real_stack_weekly_quote",
+ "match": ".*",
+ "mode": "any",
+ "responses": [
+  {
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 3100,
+    "output_tokens": 190,
+    "cache_read": 0,
+    "cache_write": 2800
+   },
+   "content": [
+    {
+     "type": "thinking",
+     "signature": "EqQBCkYIBxgCKkBrecorded"
+    },
+    {
+     "type": "text",
+     "text": "Avval mavjud to‘plamlarni tekshiraman."
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_r1",
+     "name": "list_available_datasets",
+     "input": {
+      "query": "shakar"
+     }
+    }
+   ]
+  },
+  {
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1200,
+    "output_tokens": 160,
+    "cache_read": 2800,
+    "cache_write": 900
+   },
+   "content": [
+    {
+     "type": "thinking",
+     "signature": "EqQBCkYIBxgCKkBrecorded"
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_r2",
+     "name": "get_observed_price_series",
+     "input": {
+      "dataset_id": "uzex_weekly_quotes",
+      "product_key": "sugar~3d8a3875",
+      "price_type": "exchange_quote",
+      "freq": "week"
+     }
+    }
+   ]
+  },
+  {
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 1900,
+    "output_tokens": 1400,
+    "cache_read": 3700,
+    "cache_write": 1500
+   },
+   "content": [
+    {
+     "type": "tool_use",
+     "id": "toolu_r3",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "summary",
+       "text": "uzex.uz haftalik birja kotirovkalarida shakar (TS-2) narxi ko‘rsatildi. Bu birja kotirovkasi, chakana narx emas.",
+       "refs": [
+        {
+         "result_id": "{{result:-1}}"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_r4",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "key_metric",
+       "label": "Oxirgi haftadagi kotirovka",
+       "ref": {
+        "result_id": "{{result:-1}}",
+        "path": "column.value.last"
+       },
+       "comparison": {
+        "result_id": "{{result:-1}}",
+        "path": "column.value.first"
+       },
+       "comparison_label": "Birinchi hafta",
+       "format": "money"
+      }
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_r5",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "chart",
+       "chart": {
+        "chart_type": "line",
+        "title": "Shakar (TS-2): haftalik birja kotirovkasi (uzex.uz)",
+        "description": "Har hafta uzex.uz e’lon qilgan birja kotirovkasi; kuzatuv bo‘lmagan hafta bo‘sh qoladi.",
+        "query_result_id": "{{result:-1}}",
+        "x_axis": {
+         "column": "period",
+         "scale": "time"
+        },
+        "y_axes": [
+         {
+          "column": "value"
+         }
+        ],
+        "series": [
+         {
+          "y_column": "value",
+          "label": "Kotirovka"
+         }
+        ]
+       }
+      }
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_r6",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "finding",
+       "title": "Kotirovka dinamikasi",
+       "text": "Kotirovka ochiq oynaning birinchi haftasidan oxirgi haftasigacha o‘zgargan; bu hisoblangan natija, sababi alohida tekshirilmagan.",
+       "epistemic_status": "calculated_finding",
+       "significance": "info",
+       "refs": [
+        {
+         "result_id": "{{result:-1}}",
+         "path": "column.value.last"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_r7",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "methodology",
+       "text": "Har hafta uzex.uz e’lon qilgan birja kotirovkasi olinadi; kuzatuv bo‘lmagan haftalar bo‘sh qoladi va o‘zgarmagan deb hisoblanmaydi."
+      }
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_r8",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "limitation",
+       "text": "Ma’lumot uzex.uz ochiq oynasi (so‘nggi to‘rt hafta) bilan cheklangan va bitta sotuvchini qamraydi, shuning uchun uzoq muddatli trend yoki bozor ulushi haqida xulosa qilinmaydi.",
+       "severity": "material"
+      }
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_r9",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "evidence",
+       "title": "Manbalar",
+       "refs": [
+        {
+         "result_id": "{{result:-1}}"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "type": "tool_use",
+     "id": "toolu_r10",
+     "name": "emit_block",
+     "input": {
+      "block": {
+       "type": "follow_up",
+       "actions": [
+        {
+         "label": "Chakana narx bilan alohida ko‘rish",
+         "question": "SIAT chakana o‘rtacha narxlarida shakar dinamikasini alohida ko‘rsating"
+        },
+        {
+         "label": "Boshqa tovar",
+         "question": "Dizel yoqilg‘isi kotirovkasi qanday o‘zgardi?"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 700,
+    "output_tokens": 40,
+    "cache_read": 5200,
+    "cache_write": 300
+   },
+   "content": []
+  }
+ ]
+}

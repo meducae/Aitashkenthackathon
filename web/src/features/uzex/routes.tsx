@@ -1,13 +1,16 @@
 /**
- * Routes of the UZEX surveillance area. `ready` stays false until the matrix shows real computed results from the
- * merged surveillance API (production navigation lists an area only when it is ready).
+ * Routes of the uzex area. Not ready yet: re-verify after the live refresh (directive 05 item 7). 2026-12-02:
+ * verified on the merged API (snapshot snp_20261202T101516_0ac590) in Chrome at 1440, 768 and 390: matrix, matrix →
+ * episode by keyboard and the CSV recompute of the server sample (508/508); no console errors, no overflow.
  */
 import type { RouteObject } from 'react-router'
-import { SeriesRoute, UzexRoute } from './pages'
+import { JumpRoute, SeriesRoute, UzexRoute } from './pages'
 
 export const ready = false
 
 export const uzexRoutes: RouteObject[] = [
   { path: 'uzex', element: <UzexRoute /> },
+  // One product's sellers side by side over the chosen days (the episode jump); a static path, ranked above :entityId.
+  { path: 'uzex/davr', element: <JumpRoute /> },
   { path: 'uzex/:entityId', element: <SeriesRoute /> },
 ]

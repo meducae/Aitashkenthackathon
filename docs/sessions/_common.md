@@ -42,6 +42,8 @@ migrations and `docs/architecture/CONTRACTS.md`, and reviews and merges your bra
 - These folders are READ-ONLY: `~/Desktop/hackathonuzdec2`, `~/Desktop/UZEX(saralash)`, `~/Desktop/UZEX-final`,
   `~/Desktop/IntroGerib`. Never write, move or delete there, and never copy the organizer's CSVs into git.
 - No secrets in code, logs or commits. Never read keys from other projects' `.env` files.
+- Never read any `.env` file, not even filtered (`cat .env | grep -v …`): it holds secrets. Configuration names and
+  defaults are in `server/src/xray/settings.py` and `server/.env.example`.
 - The State Emblem intro (`web/src/intro`, `web/public/emblem`, `web/assets-src`, `web/scripts/build-emblem-*`) stays
   untouched, and its tests stay green.
 - Do not present the product as a UZEX or state service. Keep the footer disclaimer.
@@ -58,6 +60,10 @@ migrations and `docs/architecture/CONTRACTS.md`, and reviews and merges your bra
   worktree root:
   `set -o pipefail && (cd server && uv run ruff format --check src tests && uv run ruff check src tests && uv run mypy && uv run pytest) && (cd web && npm run typecheck && npm run lint && npm test && npm run build) && git add <paths> && git commit -m "<message>"`
 - Iterate with the checks your change touches; run the full set before every commit.
+- **One full gate at a time on this machine.** Every session shares it, and parallel full gates push it into swap,
+  where tests time out at random. Run the full set (the chain that ends in your commit) under the shared lock, so
+  gates queue: `/usr/bin/lockf -k -t 7200 /Users/mac/Desktop/COMPETITION-XRAYAI/var/gate.lock sh -c '<checks && git add … && git commit …>'`.
+  Targeted test runs while iterating do not need the lock.
 - The lead merges a branch only through a gate that runs every server and web check on the merge result.
 - A lead contract change that needs your implementation arrives on a `lead/<area>-contract` branch: merge it into
   your branch, implement, and both land in one merge.

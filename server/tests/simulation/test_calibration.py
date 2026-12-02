@@ -10,7 +10,11 @@ from reference_snapshot import register
 from test_runs_api import API, drain
 
 from xray.modules.ops import jobs
+from xray.modules.simulation.calibration.service import clean_base, kept_records
 from xray.modules.simulation.calibration.targets import Window, all_targets
+from xray.modules.simulation.parameters import ASSUMPTION_SOURCE, DEFAULTS_BY_NAME, with_estimate
+
+OLD_SNAPSHOT = "snp_20261202T091450_8f95ab"  # a build that still admitted the 2024 uzex.uz rows
 
 WINDOWS: dict[str, Any] = {
     "calibration_window": {"start": "2016-01-01", "end": "2021-12-31"},
@@ -47,9 +51,53 @@ def test_targets_ignore_synthetic_series(tmp_path) -> None:  # type: ignore[no-u
     assert b["monthly_price_growth"].dataset_ids == ["siat_3780"]
 
 
+def _stale(name: str, value: float) -> dict[str, Any]:
+    return with_estimate(
+        name,
+        value,
+        source=f"{OLD_SNAPSHOT}: uzex_monitoring (observed_public)",
+        method="previous calibration",
+        calibration_date="2026-12-02",
+    )
+
+
+def _activate_stale_set(engine) -> None:  # type: ignore[no-untyped-def]
+    """An active set from an older build: its exchange estimates rest on rows decision 13 no longer admits."""
+    from sqlalchemy import select, update
+
+    from xray.core.ids import uuid7
+    from xray.db.schema import iam, sim
+
+    level = {
+        **_stale("price_level", 12000.0),
+        "name": "price_level:shakar_old",
+        "identifiability": "directly_observed",
+    }
+    with engine.begin() as conn:
+        user = conn.execute(select(iam.users.c.id).limit(1)).scalar_one()
+        conn.execute(
+            update(sim.parameter_sets).where(sim.parameter_sets.c.status == "active").values(status="retired")
+        )
+        conn.execute(
+            sim.parameter_sets.insert().values(
+                id=uuid7(),
+                name="Eski kalibrlash (2024 birja qatorlari)",
+                version=1,
+                status="active",
+                parameters=[
+                    _stale("wholesale_change_prob_daily", 0.4478),
+                    _stale("wholesale_change_sd_pct", 1.2788),
+                    level,
+                ],
+                created_by=user,
+            )
+        )
+
+
 def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  # type: ignore[no-untyped-def]
     snapshot_id = register(engine, tmp_path, poison=True)
     users.login(client, ["analyst"])
+    _activate_stale_set(engine)
     resp = client.post(
         f"{API}/calibration/runs", json={"snapshot_id": snapshot_id, "activate": True, **WINDOWS}
     )
@@ -72,7 +120,11 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
         assert set(t["data_classes"]) <= {"observed_public"}  # the poisoned synthetic copy never enters
     assert targets["monthly_price_growth"]["status"] == "ok"
     assert targets["seasonal_amplitude"]["status"] == "ok"
-    assert targets["exchange_daily_moves"]["status"] == "ok"
+    # the 2024 uzex.uz rows are quarantined (README decision 13): without exchange data the target says so
+    assert (
+        targets["exchange_daily_moves"]["status"] == "insufficient"
+        and targets["exchange_daily_moves"]["reason"]
+    )
     assert targets["district_dispersion"]["status"] == "ok"
     assert (
         targets["usd_uzs_path"]["status"] == "insufficient" and "kamida" in targets["usd_uzs_path"]["reason"]
@@ -80,12 +132,28 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
 
     results = run["results"]
     estimated = {e["parameter"]: e for e in results["estimates"]}
-    assert {"inflation_annual_pct", "seasonal_amplitude_pct", "wholesale_change_prob_daily"} <= set(estimated)
+    assert {"inflation_annual_pct", "seasonal_amplitude_pct"} <= set(estimated)
+    assert "wholesale_change_prob_daily" in results["assumptions_kept"]
     assert all("consistent" in e for e in estimated.values())
     assert "fx_vol_daily_pct" in results["assumptions_kept"]  # no usable CBU history: stays an assumption
     assert any(
         "chastotasi" in n for n in results["notes_uz"]
     )  # daily price-change frequency is not calibrated
+
+    # decision 13: the previous active set's exchange estimates (another build) are not inherited
+    origins = {o["parameter"]: o for o in results["parameter_origins"]}
+    for name in ("wholesale_change_prob_daily", "wholesale_change_sd_pct", "price_level:shakar_old"):
+        assert origins[name]["status"] == "default" and "13-qaror" in origins[name]["reason_uz"]
+        assert OLD_SNAPSHOT in origins[name]["not_inherited_source"]
+    assert origins["inflation_annual_pct"]["status"] == "re_estimated"
+    assert snapshot_id in origins["inflation_annual_pct"]["source"]
+    assert origins["markup_dispersion_sd"]["status"] == "re_estimated"
+    assert origins["fx_vol_daily_pct"] == {
+        "parameter": "fx_vol_daily_pct",
+        "status": "default",
+        "label_uz": "ro‘yxatning boshlang‘ich qiymati",
+        "source": ASSUMPTION_SOURCE,
+    }
 
     sets = results["parameter_sets"]
     assert sets and sets[0]["best"]
@@ -97,11 +165,20 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
     assert results["activated"] is True and results["activation_refused"] is None
     by_name = {p["name"]: p for p in params["parameters"]}
     validated = {p["name"]: p["validation"]["status"] for p in params["parameters"] if "validation" in p}
-    assert validated and set(validated.values()) <= {"passed", "not_tested"}
+    assert validated and set(validated.values()) <= {"passed", "passed_low_power", "not_tested"}
     assert validated["seasonal_peak_day_of_year"] == "not_tested"
     assert by_name["inflation_annual_pct"]["identifiability"] == "estimated_from_data"
     assert snapshot_id in by_name["inflation_annual_pct"]["source"]
     assert by_name["markup_dispersion_sd"]["identifiability"] == "unidentified"
+    for name in ("wholesale_change_prob_daily", "wholesale_change_sd_pct"):
+        default = DEFAULTS_BY_NAME[name]
+        assert by_name[name]["value"] == default.value and by_name[name]["source"] == ASSUMPTION_SOURCE
+        assert by_name[name]["identifiability"] == "scenario_assumption"
+        assert by_name[name]["origin"]["status"] == "default"
+    assert "price_level:shakar_old" not in by_name  # the general price level applies
+    assert by_name["inflation_annual_pct"]["origin"]["status"] == "re_estimated"
+    assert len(params["parameters"]) > 20 and all("origin" in p for p in params["parameters"])
+    assert "umumiy price_level" in origins["price_level:shakar_old"]["reason_uz"]
     assert (
         by_name[
             "daily_price_change_frequency"
@@ -130,17 +207,15 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
     assert {r["summary"]["parameter_set_id"] for r in runs} == {sets[0]["parameter_set_id"]}
     assert drain(engine, "simulation.run") == ["succeeded"]
 
-    # an exchange validation window without data: the estimates cannot be validated, so the set is never activated
-    empty = {**WINDOWS["target_windows"]["exchange_daily_moves"]}
-    empty["validation_window"] = {"start": "2025-01-01", "end": "2025-12-31"}
-    req = {**WINDOWS, "target_windows": {**WINDOWS["target_windows"], "exchange_daily_moves": empty}}
+    # a validation window without data: the estimates cannot be validated, so the set is never activated
+    req = {**WINDOWS, "validation_window": {"start": "2030-01-01", "end": "2030-12-31"}}
     ref2 = client.post(
         f"{API}/calibration/runs", json={"snapshot_id": snapshot_id, "activate": True, **req}
     ).json()
     assert drain(engine, "simulation.calibration") == ["succeeded"]
     refused = client.get(f"{API}/calibration/runs/{ref2['calibration_run_id']}").json()["results"]
     assert refused["activated"] is False
-    assert "wholesale_change_prob_daily" in refused["activation_refused"]["parameters"]
+    assert "inflation_annual_pct" in refused["activation_refused"]["parameters"]
     assert client.get(f"{API}/simulation/parameters").json()["id"] == sets[0]["parameter_set_id"]
 
 
@@ -269,3 +344,73 @@ def test_an_estimate_failing_validation_is_never_stored() -> None:
         sd["validation"]["status"] == "passed"
         and sd["validation"]["validation_window"]["start"] == "2020-01-01"
     )
+
+
+def test_a_pass_without_power_is_labelled_low_power() -> None:
+    from xray.modules.simulation.calibration.service import _agree
+
+    # the dev snapshot's inflation: 0.0120 log/month (SE 0.0035) against 0.00156 (SE 0.0042): |z| < 2, but the
+    # test cannot tell the estimate from one eight times smaller
+    weak = _agree(0.01204, 0.00347, 0.00156, 0.00415)
+    assert weak["consistent"] and weak["low_power"]
+    assert weak["validation_interval"][0] < 0.00156 < weak["validation_interval"][1]
+    strong = _agree(0.0120, 0.0005, 0.0115, 0.0006)
+    assert strong["consistent"] and not strong["low_power"]
+    # the boundary: a detectable difference of exactly half the estimate is not low power; above it is
+    assert not _agree(1.0, 0.0, 1.0, 0.25)["low_power"] and _agree(1.0, 0.0, 1.0, 0.26)["low_power"]
+    assert _agree(0.0, 0.001, 0.0005, 0.001)["low_power"]  # nothing is detectable relative to a zero estimate
+
+
+def test_only_estimates_of_this_snapshot_are_inherited_and_each_record_states_its_origin() -> None:
+    now = "snp_now"
+    same = with_estimate(
+        "fx_vol_daily_pct",
+        0.9,
+        source=f"{now}: cbu_usd (observed_public)",
+        method="m",
+        calibration_date="2026-12-02",
+    )
+    assumption = {
+        **DEFAULTS_BY_NAME["cost_share_procurement"].record(),
+        "value": 0.5,
+        "source": "Tahlilchi farazi",
+    }
+    level = {
+        **_stale("price_level", 12000.0),
+        "name": "price_level:shakar_old",
+        "identifiability": "directly_observed",
+    }
+    stale = _stale("wholesale_change_prob_daily", 0.4478)
+    base, origins = clean_base([stale, same, assumption, level], "set-1", now)
+    # another snapshot's estimate: the registry default, with the reason and the source it did not take
+    assert base["wholesale_change_prob_daily"] == DEFAULTS_BY_NAME["wholesale_change_prob_daily"].value
+    o = origins["wholesale_change_prob_daily"]
+    assert o["status"] == "default" and o["source"] == ASSUMPTION_SOURCE and "13-qaror" in o["reason_uz"]
+    assert o["not_inherited_source"] == stale["source"]
+    assert base.product_levels == {} and origins["price_level:shakar_old"]["status"] == "default"
+    # this snapshot's estimate and a stated assumption carry over with their sources
+    assert base["fx_vol_daily_pct"] == 0.9 and origins["fx_vol_daily_pct"]["status"] == "inherited"
+    assert origins["fx_vol_daily_pct"]["source"] == same["source"]
+    assert (
+        base["cost_share_procurement"] == 0.5 and origins["cost_share_procurement"]["status"] == "inherited"
+    )
+    assert origins["markup_dispersion_sd"]["status"] == "default"
+    # no active set: every record is the registry default
+    fresh, fresh_origins = clean_base(None, None, now)
+    assert {o["status"] for o in fresh_origins.values()} == {"default"} and fresh["fx_vol_daily_pct"] == 0.25
+
+    # this run re-estimated inflation and rejected its own fx estimate: the inherited fx estimate is dropped too
+    kept, kept_origins = kept_records(
+        base, origins, {"inflation_annual_pct"}, {"fx_vol_daily_pct": ["validation_failed: |z| = 3.1 > 2"]}
+    )
+    by = {r["name"]: r for r in kept}
+    assert "inflation_annual_pct" not in by and "inflation_annual_pct" not in kept_origins
+    assert by["fx_vol_daily_pct"]["value"] == DEFAULTS_BY_NAME["fx_vol_daily_pct"].value
+    fx = by["fx_vol_daily_pct"]["origin"]
+    assert fx["status"] == "default" and "validation_failed" in fx["reason_uz"]
+    assert fx["not_inherited_source"] == same["source"]
+    assert by["cost_share_procurement"]["origin"]["status"] == "inherited"
+    assert (
+        "price_level:shakar_old" not in by and kept_origins["price_level:shakar_old"]["status"] == "default"
+    )
+    assert all(r["origin"]["status"] in ("default", "inherited") for r in kept)

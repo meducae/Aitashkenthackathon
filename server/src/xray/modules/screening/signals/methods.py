@@ -17,6 +17,10 @@ from xray.modules.screening.signals.residual import MIN_MARKET_UNITS as RESIDUAL
 from xray.modules.screening.signals.retail_service import RETAIL_DAILY_SYNC
 
 _T = Thresholds()
+WEEKS_UZ = (
+    "faqat to‘liq haftalar: hafta boshi (dushanba) + 6 kun ≤ date_to (2-versiya; 1-versiya date_to tushgan haftani "
+    "ham qo‘shardi)"
+)
 
 EXCHANGE_WEEKLY_SYNC = MethodInfo(
     method_id=METHOD_ID,
@@ -29,8 +33,8 @@ EXCHANGE_WEEKLY_SYNC = MethodInfo(
         "nazoratga kirmaydi. d = guruh medianasi − nazorat medianasi (foiz punkti). Qamrov — yaroqli juftli "
         "sotuvchilar / oldingi 8 haftada faol sotuvchilar. Natija: guruhga xos siljish, nazoratda ham o‘xshash siljish, "
         "taqqoslash yetishmaydi yoki nazoratdan yetarli farq yo‘q. Haftalik ma’lumot bir haftadagi bir xil "
-        "yo‘nalishdagi siljishni ko‘rsatadi, bir vaqtda qilingan harakatni emas. Natija — tahlilchi uchun yo‘nalish, "
-        "kelishuv isboti emas."
+        "yo‘nalishdagi siljishni ko‘rsatadi, bir vaqtda qilingan harakatni emas. Faqat to‘liq haftalar hisoblanadi "
+        "(hafta boshi + 6 kun ≤ date_to; 2-versiya). Natija — tahlilchi uchun yo‘nalish, kelishuv isboti emas."
     ),
     parameters={
         "min_move_pct": _T.min_move,
@@ -42,6 +46,7 @@ EXCHANGE_WEEKLY_SYNC = MethodInfo(
         "expected_window_weeks": EXPECTED_WINDOW_WEEKS,
         "measure_default": "start_price",
         "returns": "ana.seller_week_returns, faqat ketma-ket haftalar (gap_weeks = 1)",
+        "weeks": WEEKS_UZ,
         "unit_of_analysis": "yuridik shaxs (INN); faqat tasdiqlangan egalik aloqasi bo‘yicha birlashtiriladi",
     },
     requirements={
@@ -76,6 +81,7 @@ RESIDUAL_CORRELATION = MethodInfo(
         "min_market_units": RESIDUAL_MIN_MARKET_UNITS,
         "max_units_per_product": RESIDUAL_MAX_UNITS,
         "test": "one-sided circular shift (exact rank and normal approximation of the shift null), seed per product",
+        "weeks": WEEKS_UZ,
     },
     requirements={
         "consecutive_weeks": "Faqat ketma-ket haftalar orasidagi o‘zgarishlar; uzilish orqali hisoblanmaydi.",
@@ -101,6 +107,7 @@ REPEATED_PARALLEL = MethodInfo(
         "min_control": _T.min_control,
         "min_gap_pp": _T.min_gap,
         "repeat_window_weeks": 8,
+        "weeks": WEEKS_UZ,
     },
     requirements={
         "quiet_week": "Epizodlar orasida kamida bitta kuzatilgan signalsiz hafta; ma’lumot yo‘q haftalar hisoblanmaydi.",

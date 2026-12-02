@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import Connection, func, select
 
 from xray.core.db import DB, get_engine
-from xray.core.errors import NotFound
+from xray.core.errors import NotFound, Unauthorized
+from xray.core.logging import user_id_var
 from xray.core.schemas import Page
 from xray.db.schema import audit as audit_schema
 from xray.db.schema import iam
@@ -21,6 +22,7 @@ from xray.modules.iam.schemas import (
     AdminUserOut,
     AdminUserPatch,
     AuditEventOut,
+    AuditVerifyOut,
     LoginIn,
     PasswordChangeIn,
     PermissionOut,
@@ -89,8 +91,26 @@ def logout(
     return response
 
 
-@router.get("/auth/session", response_model=SessionInfo)
-def session(principal: Principal = Depends(current_principal)) -> SessionInfo:
+@router.get(
+    "/auth/session",
+    response_model=SessionInfo,
+    responses={
+        204: {"description": "No active session (anonymous visitor). Protected routes still answer 401."}
+    },
+)
+def session(request: Request, conn: Connection = DB) -> SessionInfo | Response:
+    """The signed-in session, or 204 No Content for an anonymous visitor. Public pages ask on every visit, and having
+    no session is an answer here, not an error. A stale or revoked cookie is cleared."""
+    settings = get_settings()
+    token = request.cookies.get(settings.cookie_name)
+    try:
+        principal = service.resolve_session(conn, settings, token)
+    except Unauthorized:
+        empty = Response(status_code=204)
+        if token:
+            empty.delete_cookie(settings.cookie_name, path="/")
+        return empty
+    user_id_var.set(str(principal.user_id))
     return SessionInfo(user=_user_out(principal), csrf_token=principal.csrf_token)
 
 
@@ -250,6 +270,12 @@ def audit_events(
     return Page(items=items, total=total, limit=limit, offset=offset)
 
 
-@admin_router.get("/audit/verify")
-def audit_verify(_: Principal = Depends(require("admin.audit")), conn: Connection = DB) -> dict:
-    return audit.verify(conn)
+@admin_router.get("/audit/verify", response_model=AuditVerifyOut)
+def audit_verify(_: Principal = Depends(require("admin.audit")), conn: Connection = DB) -> AuditVerifyOut:
+    result = audit.verify(conn)
+    broken = result.get("broken_at")
+    return AuditVerifyOut(
+        ok=bool(result["ok"]),
+        checked=int(result["checked"]),
+        broken_at=None if broken is None else str(broken),
+    )

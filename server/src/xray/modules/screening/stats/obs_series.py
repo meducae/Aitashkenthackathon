@@ -37,10 +37,15 @@ from xray.core.schemas import OBSERVED_FAMILY, DataContext, Provenance
 FREQS = ("day", "week", "month")
 FREQ_RANK = {"day": 0, "week": 1, "month": 2}
 FREQ_LABEL_UZ = {"day": "kun", "week": "hafta", "month": "oy"}
-AGGREGATE_ENTITY_TYPES = frozenset({"market_aggregate", "district_aggregate", "city_aggregate"})
+AGGREGATE_ENTITY_TYPES = frozenset(
+    {"market_aggregate", "district_aggregate", "city_aggregate", "region_aggregate"}
+)
 MIN_DAILY_COVERAGE = 0.5  # below this share of trading days observed, a daily series is analysed weekly
 MIN_WEEKLY_COVERAGE = 0.5
-POSTED_PRICE_TYPES = frozenset({"initial_offered", "listed", "range_min", "range_max", "retail_shelf"})
+POSTED_PRICE_TYPES = frozenset({"initial_offered", "listed", "retail_shelf"})
+# Published daily bounds (uzex.uz): the source does not say whether they bound deals or offers, and a daily min or
+# max also moves with the lot mix, so they are not a seller's posted price.
+RANGE_BOUND_PRICE_TYPES = frozenset({"range_min", "range_max"})
 TRANSACTION_PRICE_TYPES = frozenset({"executed", "avg_transaction", "weighted_avg", "receipt_line"})
 AVERAGE_PRICE_TYPES = frozenset({"average_market", "district_average"})
 _EPOCH_MONDAY = date(2000, 1, 3)
@@ -214,8 +219,11 @@ class Grid:
         if self.freq == "day":
             if self._positions:
                 return np.array([self._positions.get(p, -1) for p in periods], dtype=np.int64)
+            # Without a calendar: Mon-Fri. A weekend date is off the grid (-1, counted by callers) rather than given
+            # the next Monday's position, which would make two dates share one period.
             days = np.array(periods, dtype="datetime64[D]")
-            return np.busday_count(np.datetime64(_EPOCH_MONDAY, "D"), days).astype(np.int64)
+            positions = np.busday_count(np.datetime64(_EPOCH_MONDAY, "D"), days).astype(np.int64)
+            return np.where(np.is_busday(days), positions, -1).astype(np.int64)
         if self.freq == "week":
             return np.array([(p - _EPOCH_MONDAY).days // 7 for p in periods], dtype=np.int64)
         return np.array([p.year * 12 + p.month - 1 for p in periods], dtype=np.int64)

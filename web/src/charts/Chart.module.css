@@ -1,0 +1,5 @@
+/* <Chart>: the drawing surface fills the labelled role="img" element. */
+.surface {
+  width: 100%;
+  height: 100%;
+}

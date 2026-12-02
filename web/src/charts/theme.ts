@@ -66,7 +66,9 @@ export function baseOption(theme: ChartTheme, animate: boolean, durationMs: numb
     color: theme.categorical,
     backgroundColor: 'transparent',
     textStyle: { fontFamily: theme.font, color: theme.text, fontSize: 12 },
-    aria: { enabled: true, decal: { show: false } },
+    // ECharts' aria writes its own English description ("This is a chart…") into the container's aria-label. The
+    // accessible name is the caller's Uzbek title and summary on <Chart>'s role="img" element, so ECharts' is off.
+    aria: { enabled: false },
     tooltip: {
       backgroundColor: theme.tooltipBg,
       borderColor: theme.tooltipBorder,

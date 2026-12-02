@@ -1,0 +1,147 @@
+{
+  "hypothesis_id": "H01",
+  "family": "cost",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "methodology_version": "hypotheses/1.0.0",
+      "status": "active",
+      "title_uz": "Umumiy ulgurji xarajat shoki",
+      "title_en": "Common wholesale cost shock",
+      "mechanism_uz": "Kuzatilgan chakana yoki korxona narxi harakati taqqoslanadigan ulgurji (birja) narxlarining kengroq o‘zgarishi bilan bog‘liq.",
+      "applicable_event_types": [
+        "sudden_price_increase",
+        "persistent_price_increase",
+        "structural_change_point",
+        "abnormal_benchmark_deviation",
+        "wholesale_retail_divergence",
+        "unusual_price_decrease",
+        "repeated_parallel_movement",
+        "analyst_interval"
+      ],
+      "applicable_market_types": [
+        "retail"
+      ],
+      "required_observations": [
+        {
+          "requirement_id": "H01.R1",
+          "kind": "observation",
+          "label_uz": "Chakana narx qatori",
+          "rule_uz": "Hodisa qatori chakana bozor qatori (market_type = retail); birja qatorida ulgurji omil qatorning o‘zi.",
+          "parameters": {}
+        },
+        {
+          "requirement_id": "H01.R3",
+          "kind": "observation",
+          "label_uz": "Taqqoslanadigan ulgurji narx",
+          "rule_uz": "Shu product_id bo‘yicha mos ma’lumot sinfidagi bitta nomlangan birja yoki ulgurji narx turi (ustuvorlik: executed > weighted_avg > avg_transaction > range_min > range_max > initial_offered).",
+          "parameters": {}
+        }
+      ],
+      "minimum_data_requirements": [
+        {
+          "requirement_id": "H01.R2",
+          "kind": "history",
+          "label_uz": "Hodisagacha tarix",
+          "rule_uz": "Tahlil chastotasida hodisagacha kamida 24 ta yaroqli Δlog o‘zgarish (lag: oylik 3, haftalik 4, kunlik 5 tagacha).",
+          "parameters": {
+            "min_rows": 24
+          }
+        },
+        {
+          "requirement_id": "H01.R4",
+          "kind": "history",
+          "label_uz": "Ulgurji omil aniqlanadi",
+          "rule_uz": "Omil o‘zgarishlari kamida 24 ta, kamida 5 ta informativ o‘zgarish, doimiy drift emas; shart soni 1e6 dan kichik.",
+          "parameters": {
+            "min_informative": 5
+          }
+        },
+        {
+          "requirement_id": "H01.R5",
+          "kind": "calendar",
+          "label_uz": "Ulgurji davr qamrovi",
+          "rule_uz": "Har bir o‘quv va hodisa davrida savdo kunlarining kamida yarmi shu narx turida kuzatilgan; kam kuzatilgan davr yetishmayotgan hisoblanadi, to‘ldirilmaydi.",
+          "parameters": {
+            "min_day_coverage": 0.5
+          }
+        },
+        {
+          "requirement_id": "H01.R6",
+          "kind": "document",
+          "label_uz": "Korxonaning haqiqiy xarid narxlari",
+          "rule_uz": "Birja narxi korxonaning haqiqiy xarid tannarxi emas; yetkazib beruvchi aloqasi bitim dalilisiz taxmin qilinmaydi.",
+          "parameters": {}
+        }
+      ],
+      "time_granularity": [
+        "day",
+        "week",
+        "month"
+      ],
+      "expected_implications_uz": [
+        "Ulgurji narx hodisadan oldin yoki u bilan bir vaqtda o‘sgan.",
+        "Tarixiy uzatish koeffitsienti (namunadan tashqarida tekshirilgan) hodisadagi harakatning sezilarli qismini kutadi.",
+        "Shu mahsulotning boshqa sotuvchilari ham shunga yaqin o‘zgargan."
+      ],
+      "method_id": "explanation.wholesale_pass_through",
+      "method_version": "1.0.0",
+      "testing_methodology_uz": "Narx izohi dvigateli (price_explanation/1.0.0): Δlog P = α + Σ β_l Δlog W(t−l) + Σ γ_l Δlog FX(t−l) + ε; faqat hodisagacha ma’lumotda baholanadi, lag namunadan tashqari (rolling-origin, bitta SE qoidasi) tanlanadi, HAC kovariatsiya. Ulgurji omil hissasi va 95 % oralig‘i hodisadagi harakat bilan taqqoslanadi.",
+      "supporting_conditions_uz": [
+        "Ulgurji hissaning 95 % oralig‘i harakat tomonida noldan yuqori va harakatning kamida 10 % ini tushuntiradi."
+      ],
+      "contradicting_conditions_uz": [
+        "Ulgurji hissaning oralig‘i harakatga qarama-qarshi tomonda yoki uning yuqori chegarasi harakatning 10 % idan kam."
+      ],
+      "known_confounders_uz": [
+        "Valyuta kursi ulgurji narxda allaqachon aks etgan bo‘lishi mumkin (H02).",
+        "Mavsumiylik ulgurji va chakana narxni birga siljitadi (H05).",
+        "Birja narxi korxonaning haqiqiy xarid narxi emas."
+      ],
+      "alternative_hypothesis_ids": [
+        "H02",
+        "H05",
+        "H12",
+        "H11"
+      ],
+      "falsification_conditions_uz": [
+        "Ulgurji narx hodisa oynasida o‘zgarmagan, lekin chakana narx sezilarli o‘zgargan."
+      ],
+      "applicability_restrictions_uz": [
+        "Faqat chakana qatorlar: birja yoki ulgurji qatorning o‘zi uchun qo‘llanmaydi (NOT_APPLICABLE).",
+        "Faqat bir ma’lumot sinfi oilasi ichida."
+      ],
+      "evidence_request_templates": [
+        {
+          "template_id": "H01.procurement_invoices",
+          "requirement_id": "H01.R6",
+          "requested_evidence_uz": "Mahsulot va davr bo‘yicha korxonaning xarid hisob-fakturalari (yetkazib beruvchi, miqdor, birlik narxi, sana).",
+          "reason_uz": "Birja narxi korxonaning haqiqiy xarid tannarxi emas: ulgurji shok korxonaga yetib kelganini faqat xarid hujjatlari ko‘rsatadi.",
+          "expected_value_uz": "Umumiy ulgurji shok (H01) va korxonaga xos xarajat o‘zgarishini (H12) ajratadi.",
+          "distinguishes": [
+            "H01",
+            "H12"
+          ],
+          "default_availability": "requires_authorization",
+          "operational_relevance": 3,
+          "practical_availability": 1
+        },
+        {
+          "template_id": "H01.wholesale_history",
+          "requirement_id": "H01.R2",
+          "requested_evidence_uz": "Shu mahsulotning ochiq ulgurji yoki birja narxlari tarixi (hodisagacha kamida 24 davr) — kunlik arxiv to‘planishi yoki boshqa ochiq manba.",
+          "reason_uz": "Uzatish koeffitsientini namunadan tashqarida baholash uchun hodisagacha tarix yetarli emas.",
+          "expected_value_uz": "Ulgurji uzatishni baholashga imkon beradi (H01).",
+          "distinguishes": [
+            "H01"
+          ],
+          "default_availability": "public_source_not_ingested",
+          "operational_relevance": 2,
+          "practical_availability": 2
+        }
+      ],
+      "counterfactual_mechanism": "wholesale_price",
+      "gates": []
+    }
+  ]
+}

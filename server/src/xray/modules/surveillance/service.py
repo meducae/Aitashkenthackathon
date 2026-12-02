@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import threading
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
@@ -62,6 +62,7 @@ from xray.modules.surveillance.engine import (
     resets_episodes,
     sharp_swings,
 )
+from xray.modules.surveillance.freshness import NEVER_STALE, Freshness, dataset_freshness
 from xray.modules.surveillance.rules import RuleSet, legend, persistent_condition
 
 METHOD_VERSION = "1"
@@ -83,6 +84,7 @@ LIMIT_NO_RATE = (
     "Markaziy bank asosiy stavkasi saqlanmagan: 716-son qaror bilan tasdiqlangan Nizomning 3-bandi mezoni "
     "hisoblanmadi (stavka taxmin qilinmaydi)."
 )
+LIMIT_SUPPLY_NO_QTY = "Taklif hajmi qisqarishi mezoni baholanmadi: bu to‘plamda taklif qilingan hajm (offered_qty) e’lon qilinmagan."
 LIMIT_SYNTHETIC = (
     "Sintetik ma’lumot: narxlar bozor yoki chakana narx emas; sotuvchilar kod bilan ko‘rsatiladi."
 )
@@ -237,10 +239,18 @@ def episode_key(series_key: str, start: date, params: EpisodeParams, rules: Rule
 
 
 def episode_model(
-    r: SeriesResult, span: EpisodeSpan, params: EpisodeParams, rules: RuleSet, id_: str | None = None
+    r: SeriesResult,
+    span: EpisodeSpan,
+    params: EpisodeParams,
+    rules: RuleSet,
+    id_: str | None = None,
+    *,
+    freshness: Freshness = NEVER_STALE,
 ) -> Episode:
+    """An episode of a whole-history series; its last observation is the series' newest point."""
     s = r.series
     key = episode_key(s.key.key, span.start_date, params, rules)
+    last_seen = s.points[-1].obs_date if s.points else None
     return Episode(
         id=id_ or key,
         episode_key=key,
@@ -265,7 +275,30 @@ def episode_model(
         status=span.status,
         rule_version=rules.version("price_episode"),
         observation_ids=list(span.observation_ids),
+        last_observation_date=last_seen,
+        stale=freshness.stale(last_seen),
     )
+
+
+def episode_signal_ids(
+    drafts: Iterable[SignalDraft], ids: Mapping[str, str]
+) -> Callable[[Episode], list[str]]:
+    """For an episode, the stored ids (ids: signal_key -> id) of the signals on its series whose period lies inside
+    the episode's [start_date, end_date]. Market-wide signals have no series and belong to no episode."""
+    by_series: dict[str, list[tuple[date, date, str]]] = {}
+    for d in drafts:
+        stored = ids.get(d.signal_key)
+        if d.series_key and stored:
+            by_series.setdefault(d.series_key, []).append((d.start_date, d.end_date, stored))
+
+    def of(e: Episode) -> list[str]:
+        return [
+            i
+            for start, end, i in by_series.get(e.series_key, ())
+            if e.start_date <= start and end <= e.end_date
+        ]
+
+    return of
 
 
 def signal_model(d: SignalDraft, id_: str | None = None) -> SurveillanceSignal:
@@ -324,9 +357,14 @@ class Computation:
     limitations: list[str]
     as_of: date | None
     stats: dict[str, int] = field(default_factory=dict)
+    freshness: Freshness = NEVER_STALE
 
     def episodes(self) -> list[Episode]:
-        return [episode_model(r, e, self.params, self.rules) for r in self.results for e in r.episodes]
+        return [
+            episode_model(r, e, self.params, self.rules, freshness=self.freshness)
+            for r in self.results
+            for e in r.episodes
+        ]
 
     def counts(self) -> dict[str, int]:
         counts = {"series": len(self.results), "episodes": sum(len(r.episodes) for r in self.results)}
@@ -373,13 +411,12 @@ def compute_dataset(
     )
     if rate_signal is not None:
         drafts.append(rate_signal)
+    supply_unpublished = False
     if market_signals:
         labels = {k: v[0] for k, v in data.load_entities(con, meta.dataset_id).items()}
-        drafts.extend(
-            supply_signals(
-                meta.dataset_id, meta.provenance.value, data.load_supply(con, meta.dataset_id), labels, rules
-            )
-        )
+        supply = data.load_supply(con, meta.dataset_id)
+        supply_unpublished = not supply and data.supply_rows_without_quantity(con, meta.dataset_id) > 0
+        drafts.extend(supply_signals(meta.dataset_id, meta.provenance.value, supply, labels, rules))
         drafts.extend(
             premium_signals(
                 meta.dataset_id,
@@ -390,7 +427,19 @@ def compute_dataset(
             )
         )
     limitations = series_limitations(meta, calendar, series, rates, scope)
-    return Computation(meta, calendar, params, rules, results, rank_signals(drafts), limitations, as_of)
+    if supply_unpublished:
+        limitations.append(LIMIT_SUPPLY_NO_QTY)
+    return Computation(
+        meta,
+        calendar,
+        params,
+        rules,
+        results,
+        rank_signals(drafts),
+        limitations,
+        as_of,
+        freshness=dataset_freshness(con, meta),
+    )
 
 
 # ------------------------------------------------------------------------------------------------------ matrix
@@ -567,8 +616,16 @@ def _summary(r: SeriesResult, e: EpisodeSpan, params: EpisodeParams, rules: Rule
     )
 
 
-def matrix_row(r: SeriesResult, rules: RuleSet, params: EpisodeParams, date_from: date) -> MatrixRow:
-    """The row summary used for sorting and paging; cells are added for the rows of a page only."""
+def matrix_row(
+    r: SeriesResult,
+    rules: RuleSet,
+    params: EpisodeParams,
+    date_from: date,
+    last_seen: date | None = None,
+    freshness: Freshness = NEVER_STALE,
+) -> MatrixRow:
+    """The row summary used for sorting and paging; cells are added for the rows of a page only. `last_seen` is the
+    series' newest observation over its whole history (the matrix may load only a window of it)."""
     s = r.series
     in_window = [i for i, p in enumerate(s.points) if date_from <= p.obs_date]
     last = in_window[-1] if in_window else None
@@ -598,6 +655,8 @@ def matrix_row(r: SeriesResult, rules: RuleSet, params: EpisodeParams, date_from
         ),
         current_episode=_summary(r, current, params, rules) if current else None,
         episodes_in_window=sum(1 for e in r.episodes if e.end_date >= date_from),
+        last_observation_date=last_seen,
+        stale=freshness.stale(last_seen),
     )
 
 
@@ -635,12 +694,16 @@ def _matrix_data(
     params = episode_params(rules, req.mode, min_move)
     scope = swing_scope(con, meta)
     as_of = _as_of(meta, calendar, date_to)
-    results = _window_results(
+    results, bounds = _window_results(
         con, meta, req, price_type, calendar, params, rules, rates, as_of, scope, date_from, date_to
     )
     series = [r.series for r in results]
     dates = _window_dates(calendar, results, date_from, date_to)
-    rows = [matrix_row(r, rules, params, date_from) for r in results]
+    freshness = dataset_freshness(con, meta)
+    rows = [
+        matrix_row(r, rules, params, date_from, bounds.get(r.series.key.key, (None, None))[1], freshness)
+        for r in results
+    ]
     limitations = series_limitations(meta, calendar, series, rates, scope)
     limitations.append(f"Epizod holati (davom etmoqda / yopilgan) {as_of.isoformat()} holatiga ko‘ra.")
     limitations.append(LIMIT_WINDOW_ROWS)
@@ -698,8 +761,8 @@ def _window_results(
     scope: SwingScope,
     date_from: date,
     date_to: date,
-) -> list[SeriesResult]:
-    """The analysed series observed in [date_from, date_to]. Loads only a bounded history (the swing reference span
+) -> tuple[list[SeriesResult], dict[str, tuple[date, date]]]:
+    """The analysed series observed in [date_from, date_to], with every series' (first, last) observation date. Loads only a bounded history (the swing reference span
     plus MATRIX_SYNC_DAYS before date_from) and reloads the whole history of any series for which that is not
     provably enough, so the result equals a whole-history analysis (review M5: a page costs the window, not the
     dataset)."""
@@ -721,14 +784,14 @@ def _window_results(
         ]
 
     bounded = run(data.load_series(con, meta, replace(f, date_from=date_from - timedelta(days=lookback))))
-    starts = data.series_starts(con, meta, f)
+    bounds = data.series_bounds(con, meta, f)
     redo = {
         r.series.key.key
         for r in bounded
-        if not _history_is_enough(r, starts.get(r.series.key.key), date_from, params)
+        if not _history_is_enough(r, bounds.get(r.series.key.key, (None, None))[0], date_from, params)
     }
     if not redo:
-        return bounded
+        return bounded, bounds
     entities = tuple(sorted({r.series.key.entity_id for r in bounded if r.series.key.key in redo}))
     whole = {
         r.series.key.key: r
@@ -736,7 +799,7 @@ def _window_results(
             [s for s in data.load_series(con, meta, replace(f, entity_ids=entities)) if s.key.key in redo]
         )
     }
-    return [whole.get(r.series.key.key, r) for r in bounded]
+    return [whole.get(r.series.key.key, r) for r in bounded], bounds
 
 
 def _sort_key(sort: str) -> Callable[[MatrixRow], tuple[Any, ...]]:
@@ -924,13 +987,15 @@ def enterprise_series(
         rules.i("abnormal_market_deviation", "min_benchmark_series"),
     )
     drafts = rank_signals(series_signals(r, calendar, rules, params, benchmark))
-    episodes = [episode_model(r, e, params, rules) for e in r.episodes]
+    freshness = dataset_freshness(con, meta)
+    episodes = [episode_model(r, e, params, rules, freshness=freshness) for e in r.episodes]
     ep_ids, sig_ids = (
         resolve_ids([e.episode_key for e in episodes], [d.signal_key for d in drafts])
         if resolve_ids
         else ({}, {})
     )
     span_dates = _window_dates(calendar, [r], series.points[0].obs_date, as_of)
+    signal_ids_of = episode_signal_ids(drafts, sig_ids)
     return EnterpriseSeries(
         context=data_context(meta, snapshot_id),
         entity_id=entity_id,
@@ -943,6 +1008,9 @@ def enterprise_series(
         price_type=pt,
         price_unit_label=series.price_unit_label,
         points=series_cells(r, calendar, span_dates, rules),
-        episodes=[e.model_copy(update={"id": ep_ids.get(e.episode_key, e.id)}) for e in episodes],
+        episodes=[
+            e.model_copy(update={"id": ep_ids.get(e.episode_key, e.id), "signal_ids": signal_ids_of(e)})
+            for e in episodes
+        ],
         signals=[signal_model(d, sig_ids.get(d.signal_key)) for d in drafts],
     )

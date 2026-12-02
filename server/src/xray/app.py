@@ -14,7 +14,7 @@ from xray.app_modules import load_job_handlers, load_routers
 from xray.core.db import get_engine
 from xray.core.errors import install_error_handlers
 from xray.core.logging import configure_logging
-from xray.core.middleware import RequestContextMiddleware
+from xray.core.middleware import RequestContextMiddleware, StreamingBodyLimitMiddleware
 from xray.modules.iam.service import sync_roles
 from xray.modules.ops.router import health_router
 from xray.settings import Settings, get_settings
@@ -30,6 +30,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.require_pseudonym_key()
         if not settings.cookie_secure:
             raise RuntimeError("XRAY_COOKIE_SECURE must be true in production")
+        from xray.modules.analyst.config import check_production_config
+
+        check_production_config()  # recorded model replay is a development tool only
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -48,6 +51,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         lifespan=lifespan,
     )
+    # Added first, so it runs inside the request context: its 413 carries the request id and security headers.
+    app.add_middleware(StreamingBodyLimitMiddleware, max_body_bytes=settings.max_upload_mb * 1024 * 1024)
     app.add_middleware(RequestContextMiddleware, max_body_bytes=settings.max_upload_mb * 1024 * 1024)
     if settings.allowed_origins:
         app.add_middleware(

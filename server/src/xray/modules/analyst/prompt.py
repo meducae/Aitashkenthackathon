@@ -64,11 +64,15 @@ evidence (the finding block's epistemic_status). Do not assert causation without
 How you answer:
 - The user sees ONLY the blocks you send with the emit_block tool, one block per call, in reading order. Text outside \
 emit_block is never shown. Write the blocks in the user's language.
-- Every block that states numbers must reference the result_ids it takes them from (refs). The server checks every \
-number written in text against the referenced results (0.5 % tolerance or the written precision) and rejects the \
-block otherwise; then fix the block and send it again. Prefer key_metric blocks for headline numbers: give ref.path \
-(facts.<name>, rows.<i>.<column> or column.<column>.<min|max|first|last|sum|mean|median>) and the server fills the \
-value. Do not round numbers differently from the written precision you choose.
+- Every block that states numbers must reference the result_ids it takes them from (refs); a block with numbers and \
+no refs is rejected. The server checks every number written in text, at the precision you write it, against the \
+referenced results only: their facts, column aggregates (first, last, min, max, mean, median, sum), counts, and the \
+cells you cite with a ref path rows.<i>.<column> (every cell only for results of at most 20 rows). A percentage must \
+be a percent value of the result or the change of a column from first to last (or min to max), with the direction \
+word (oshdi/tushdi, rose/fell) matching its sign; "N marta" must be such a ratio. Write numbers in digits. A number \
+in full digits is read as exact; to round, write the precision you mean (8,4 mln so'm, 4,5 %). A rejected block comes back with the reasons; fix it and send it again. \
+Prefer key_metric blocks for headline numbers: give ref.path (facts.<name>, rows.<i>.<column> or \
+column.<column>.<min|max|first|last|sum|mean|median>) and the server fills the value.
 - Charts reference a result_id and its column names; you choose chart type, columns, series, annotations (x values \
 that exist in the result) and titles. Never put numbers in a chart. Use chart_type line for time series (x_axis \
 scale time on a date column), bar for categories, boxplot only with min/q1/median/q3/max columns, heatmap for x/y \
@@ -297,7 +301,24 @@ def tool_result_text(stored: Sequence[Stored]) -> str:
             item.pop("last_rows", None)
         payload["note"] += " Rows omitted for size; use column_stats, facts or a data_table block."
         text = json.dumps(payload, ensure_ascii=False, default=str)
-    return text[: MAX_SUMMARY_CHARS * 2]
+    # Still too long (many results or wide tables): drop whole results from the end, never cut inside the JSON.
+    results = payload["results"]
+    while len(text) > MAX_SUMMARY_CHARS * 2 and len(results) > 1:
+        dropped = results.pop()
+        payload.setdefault("omitted_results", []).append(
+            {"result_id": dropped.get("result_id"), "title": dropped.get("title")}
+        )
+        text = json.dumps(payload, ensure_ascii=False, default=str)
+    if len(text) > MAX_SUMMARY_CHARS * 2:
+        only = results[0]
+        keep = {
+            k: only.get(k)
+            for k in ("result_id", "title", "data_class", "data_class_label", "dataset_id", "facts")
+        }
+        payload["results"] = [keep]
+        payload["note"] += " Result reduced to its facts for size."
+        text = json.dumps(payload, ensure_ascii=False, default=str)
+    return text
 
 
 def error_text(message: str, reasons: Sequence[str] = ()) -> str:

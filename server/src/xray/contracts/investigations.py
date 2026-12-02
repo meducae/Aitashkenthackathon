@@ -31,12 +31,14 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints
 
-from xray.core.schemas import ApiModel
+from xray.core.schemas import ApiModel, Provenance
 
 CaseStatus = Literal[
     "open", "in_review", "awaiting_evidence", "escalated", "closed_no_action", "closed_referred"
 ]
 Priority = Literal["high", "medium", "low"]
+EntityId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+MarketId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 MemberRole = Literal["lead", "analyst", "reviewer", "observer"]
 NoteKind = Literal["note", "alternative_explanation", "decision_rationale", "review_comment"]
 FactorStatus = Literal["tested", "supported", "unavailable", "unresolved", "rejected"]
@@ -65,13 +67,23 @@ class UserRef(ApiModel):
 class CaseCreate(ApiModel):
     title: Title
     summary: Text
-    priority: Priority = "medium"
+    priority: Priority | None = (
+        None  # None: the assessed tier of the linked signals, or "medium" for a manual case
+    )
     signal_ids: list[str] = Field(default_factory=list, max_length=50)
     dataset_id: str | None = None
     product_key: str | None = None
     region_id: str | None = None
     period_start: date | None = None
     period_end: date | None = None
+    # The case's data class fixed at creation (e.g. a synthetic evaluation case before any signal or evidence); its
+    # family then binds every signal and evidence added later. None: the classes of what is added decide.
+    data_class: Provenance | None = None
+    # The case's subject when opened from a scope (a seller's DNA, an episode, a district): the entity ids it is about
+    # (empty: the market) and the area an aggregate covers (opaque for now, e.g. "district:toshkent_shahri:1726290").
+    # Never derived from the signals when not given.
+    entity_ids: list[EntityId] = Field(default_factory=list, max_length=50)
+    market_id: MarketId | None = None
 
 
 class CasePatch(ApiModel):
@@ -103,12 +115,18 @@ class SignalLink(ApiModel):
 
 
 class EvidenceCreate(ApiModel):
-    kind: Literal["observation_set", "analysis_result", "chart"]
+    kind: Literal["observation_set", "analysis_result", "chart", "signal_snapshot"]
     title: Title
     description: Annotated[str, StringConstraints(max_length=4000)] | None = None
     service: str | None = None  # a contract analytics service name (xray.contracts.analytics.SERVICES)
     params: dict[str, Any] = Field(default_factory=dict)
     deal_ids: list[str] = Field(default_factory=list, max_length=500)
+    signal_id: str | None = None  # kind=signal_snapshot: the signal frozen as evidence
+    dataset_id: str | None = None
+    observation_ids: list[str] = Field(default_factory=list, max_length=500)  # the general form of deal_ids
+    # kind=analysis_result: the caller's own stored analyst result, frozen as it is (owner-scoped; not re-run).
+    # Give either result_id or service + params, never both.
+    result_id: str | None = None
     chart: dict[str, Any] | None = None  # chart.v1 descriptor for kind=chart
 
 
@@ -125,6 +143,16 @@ class CaseSignalOut(ApiModel):
     title: str
     kind: str
     linked_at: datetime
+    # Enough for the web to link to the matrix or episode without a per-signal lookup:
+    data_class: str
+    dataset_id: str
+    engine: str  # the producing run's method_id (surveillance, screening, ...)
+    priority_tier: str  # high | medium | low | info
+    product_key: str | None
+    entity_id: str | None
+    price_type: str | None
+    period_start: date
+    period_end: date
 
 
 class EvidenceOut(ApiModel):
@@ -174,6 +202,30 @@ class ReportOut(ApiModel):
     generated_at: datetime
 
 
+class PriorityContributor(ApiModel):
+    engine: str  # surveillance | screening | ... (from the run's method_id)
+    signal_id: str | None
+    signal_key: str | None
+    kind: str
+    tier: Priority
+    data_class: str
+    period_start: date | None
+    period_end: date | None
+    reason: str  # Uzbek: the observed value against its threshold, from the signal
+
+
+class PriorityAssessment(ApiModel):
+    """Transparent case priority (01 module G): the tier, the rule lines that decided it and every contributor. Data
+    reliability is a separate dimension and never folded into the tier. Never a probability."""
+
+    tier: Priority | None  # None: nothing to assess
+    rule_version: str  # the versioned case_priority rule (ana.monitoring_rules)
+    reasons: list[str]
+    contributors: list[PriorityContributor]
+    reliability: list[str]  # coverage, benchmark size, data class
+    note: str  # "Daraja — tekshiruv navbati uchun; ehtimol emas"
+
+
 class CaseSummary(ApiModel):
     id: str
     number: str
@@ -182,11 +234,21 @@ class CaseSummary(ApiModel):
     priority: Priority
     product_key: str | None
     region_id: str | None
+    entity_ids: list[str] = Field(
+        default_factory=list
+    )  # the case's subject entities (CaseCreate); empty: the market
+    market_id: str | None = None
+    # GET /cases?signal_key=: the requested keys linked to this case (empty without the filter), so one call maps
+    # many rows to their cases.
+    matched_signal_keys: list[str] = Field(default_factory=list)
     lead: UserRef | None
     signal_count: int
     evidence_count: int
     updated_at: datetime
     created_at: datetime
+    priority_assessment: (
+        PriorityAssessment  # computed on read from the linked signals; priority stays the analyst's
+    )
 
 
 class CaseDetail(CaseSummary):
@@ -198,6 +260,9 @@ class CaseDetail(CaseSummary):
     closed_at: datetime | None
     members: list[MemberOut]
     signals: list[CaseSignalOut]
+    data_classes: list[
+        str
+    ]  # the class fixed at creation and every class among the case's signals and evidence
     evidence: list[EvidenceOut]
     notes: list[NoteOut]
     allowed_transitions: list[CaseStatus]  # for the current user

@@ -52,12 +52,16 @@ RECEIPT_KINDS = ("sale", "refund", "correction", "advance", "credit")
 CLAIM_STATUSES = ("submitted", "approved", "rejected", "paid", "reversed")
 VERIFICATION_RESULTS = ("valid", "invalid", "not_found", "error", "not_available")
 
+# A sole proprietor's (YATT) TIN is a personal ID (JSHSHIR): only its keyed hash is stored, and this flag says which.
+SELLER_KINDS = ("legal_entity", "individual_entrepreneur", "unknown")
+
 merchants = Table(
     "merchants",
     metadata,
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column("source_id", Text, nullable=False),
     Column("tin_pseudonym", Text, nullable=False),
+    Column("seller_kind", Text, nullable=False, server_default=text("'unknown'")),
     Column(
         "display_name", Text
     ),  # legal-entity name when the source provides it; never a natural person's name
@@ -65,6 +69,7 @@ merchants = Table(
     Column("region_id", Text),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     UniqueConstraint("source_id", "tin_pseudonym"),
+    CheckConstraint(enum_check("seller_kind", SELLER_KINDS), name="seller_kind"),
     schema="fiscal",
 )
 
@@ -155,6 +160,8 @@ receipt_lines = Table(
     Column("line_total", MONEY, nullable=False),
     Column("discount", MONEY, nullable=False, server_default=text("0")),
     Column("vat_rate", Numeric(5, 2)),
+    # "Komitent STIRi" on commission goods (the seller is not the owner), keyed like the merchant TIN.
+    Column("committent_pseudonym", Text),
     UniqueConstraint("receipt_id", "line_no"),
     Index("ix_receipt_lines_product_key", "product_key"),
     Index("ix_receipt_lines_classification_code", "classification_code"),

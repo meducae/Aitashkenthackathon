@@ -44,6 +44,47 @@
      ],
      "default": null,
      "title": "Spec Label"
+    },
+    "source_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source Label"
+    },
+    "label_basis": {
+     "anyOf": [
+      {
+       "enum": [
+        "catalogue",
+        "source",
+        "transliteration"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Label Basis"
+    },
+    "price_unit_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Price Unit Label"
     }
    },
    "required": [

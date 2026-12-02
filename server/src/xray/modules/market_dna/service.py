@@ -11,7 +11,7 @@ from typing import Any
 from uuid import UUID
 
 import duckdb
-from sqlalchemy import Connection, and_, func, select
+from sqlalchemy import Connection, and_, func, or_, select
 
 from xray.contracts.analytics import AnalyticsContext
 from xray.contracts.dna import DnaEstimateRequest, DnaParameterOut, DnaProfileOut, Uncertainty
@@ -19,7 +19,7 @@ from xray.core.errors import NotFound, UnprocessableData
 from xray.core.ids import uuid7
 from xray.core.schemas import DataContext, Page, Provenance
 from xray.db.schema import ana
-from xray.modules.market_dna.estimate import Estimator, ProfileDraft
+from xray.modules.market_dna.estimate import MODEL_VERSION, Estimator, ProfileDraft
 from xray.modules.market_dna.labels import label_for
 from xray.modules.screening.stats.common import REGISTRY_SAMPLE, REGISTRY_SAMPLE_LABEL
 from xray.modules.screening.stats.obs_series import DatasetInfo, entities, require_dataset
@@ -113,6 +113,7 @@ def store_profiles(
                 owner_id=draft.entity.owner_id if draft.entity.owner_verified else None,
                 product_key=draft.product_key,
                 price_type=draft.price_type,
+                dataset_id=draft.dataset.dataset_id,
                 market_type=draft.market_type,
                 geography={"region_id": draft.entity.region_id, "district": draft.entity.district},
                 window_start=draft.window_start,
@@ -121,7 +122,7 @@ def store_profiles(
                 observation_freq=draft.observation_freq,
                 input_datasets=draft.input_datasets,
                 data_class=draft.data_class.value,
-                model_version=draft.parameters[0].model_version if draft.parameters else "market_dna/1.0.0",
+                model_version=draft.parameters[0].model_version if draft.parameters else MODEL_VERSION,
                 snapshot_id=snapshot_id,
                 job_id=job_id,
                 created_by=created_by,
@@ -254,8 +255,18 @@ def _with_parameters(conn: Connection, rows: list[Any]) -> list[DnaProfileOut]:
     return [_profile(r, by_profile.get(r.id, [])) for r in rows]
 
 
-def _dataset_of() -> Any:
+def _legacy_dataset() -> Any:
+    """The profiled dataset of a profile stored before migration 0005 (dataset_id NULL): its first input dataset."""
     return P.c.input_datasets[0]["dataset_id"].astext
+
+
+def _dataset_of() -> Any:
+    return func.coalesce(P.c.dataset_id, _legacy_dataset())
+
+
+def _dataset_is(dataset_id: str) -> Any:
+    """Indexed on dataset_id; the JSON path only for rows stored before migration 0005."""
+    return or_(P.c.dataset_id == dataset_id, and_(P.c.dataset_id.is_(None), _legacy_dataset() == dataset_id))
 
 
 def list_profiles(
@@ -277,7 +288,7 @@ def list_profiles(
     if price_type:
         conditions.append(P.c.price_type == price_type)
     if dataset_id:
-        conditions.append(_dataset_of() == dataset_id)
+        conditions.append(_dataset_is(dataset_id))
     where = and_(*conditions) if conditions else None
     rank = (
         func.row_number()

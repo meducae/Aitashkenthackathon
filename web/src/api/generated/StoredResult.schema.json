@@ -23,6 +23,34 @@
    "title": "ColumnType",
    "type": "string"
   },
+  "Eligibility": {
+   "description": "Whether a calculation's prerequisites hold, and why not when they do not.",
+   "properties": {
+    "eligible": {
+     "title": "Eligible",
+     "type": "boolean"
+    },
+    "reasons": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Reasons",
+     "type": "array"
+    },
+    "requirements": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "title": "Requirements",
+     "type": "object"
+    }
+   },
+   "required": [
+    "eligible"
+   ],
+   "title": "Eligibility",
+   "type": "object"
+  },
   "Provenance": {
    "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
    "enum": [
@@ -167,6 +195,11 @@
      "default": 0,
      "title": "Observation Count",
      "type": "integer"
+    },
+    "observation_ids_truncated": {
+     "default": false,
+     "title": "Observation Ids Truncated",
+     "type": "boolean"
     },
     "period_start": {
      "anyOf": [
@@ -321,6 +354,44 @@
    "format": "date-time",
    "title": "Created At",
    "type": "string"
+  },
+  "kind": {
+   "default": "",
+   "title": "Kind",
+   "type": "string"
+  },
+  "title": {
+   "default": "",
+   "title": "Title",
+   "type": "string"
+  },
+  "table": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Table"
+  },
+  "eligibility": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/Eligibility"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "truncated": {
+   "default": false,
+   "title": "Truncated",
+   "type": "boolean"
   }
  },
  "required": [

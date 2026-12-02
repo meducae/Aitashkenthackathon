@@ -37,6 +37,7 @@ from xray.modules.screening.stats.obs_series import (
     AGGREGATE_ENTITY_TYPES,
     FREQ_LABEL_UZ,
     POSTED_PRICE_TYPES,
+    RANGE_BOUND_PRICE_TYPES,
     TRANSACTION_PRICE_TYPES,
     DatasetInfo,
     EntityInfo,
@@ -50,12 +51,13 @@ from xray.modules.screening.stats.obs_series import (
     price_scope,
 )
 
-MODEL_VERSION = "market_dna/1.0.0"
+MODEL_VERSION = "market_dna/1.1.0"
 CHANGE_TOL = 1e-6  # |Δlog p| above this is a price change (stored prices are exact to the cent)
 MIN_INTERVALS = 10
 MIN_COMMON = 8
 MIN_OVERLAP = 20
 MIN_SEGMENT = 8
+MIN_CHANGES = 5  # shares and durations built from changes need at least this many
 BOOTSTRAP_DRAWS = 499
 WHOLESALE_PRIORITY = (
     "executed",
@@ -75,6 +77,11 @@ def not_posted_note(price_type: str) -> str:
         return "Davr medianasi bitim narxlaridan: sotuvchi e’lon qilgan narx emas."
     if price_type == "exchange_quote":
         return "Birja kotirovkasi: manba taklif yoki bitim narxi ekanini ko‘rsatmaydi; sotuvchi e’lon qilgan narx emas."
+    if price_type in RANGE_BOUND_PRICE_TYPES:
+        return (
+            "E’lon qilingan kunlik chegara (minimal yoki maksimal narx): manba bitim yoki taklif chegarasi ekanini "
+            "ko‘rsatmaydi va chegara lotlar tarkibi o‘zgarganda ham siljiydi; sotuvchi e’lon qilgan narx emas."
+        )
     return f"«{price_type}» narx turi sotuvchi e’lon qilgan narx deb tasdiqlanmagan."
 
 
@@ -189,17 +196,21 @@ def change_positions(series: ObsSeries) -> tuple[np.ndarray, np.ndarray]:
     return valid, changed
 
 
-def unchanged_spells(series: ObsSeries) -> tuple[list[int], int]:
-    """Completed spells (grid periods between two consecutive changes with every interval between them valid) and
-    the number of censored spells (cut by the window edge or a gap)."""
+def unchanged_spells(series: ObsSeries) -> tuple[list[int], list[int]]:
+    """Spells of an unchanged price that start at an observed change: (completed durations, censored durations).
+
+    A completed spell ends at the next change with every interval between valid; its duration is the grid periods
+    between the two changes. A spell cut by a gap or the window end is right-censored at the periods it was seen
+    unchanged (the price lasted longer than that). Spells that start before the window or a gap are left out: their
+    start is unknown."""
     valid, changed = change_positions(series)
     completed: list[int] = []
-    censored = 0
+    censored: list[int] = []
     last_change: int | None = None
     for i in range(1, len(series)):
         if not valid[i]:
             if last_change is not None:
-                censored += 1
+                censored.append(int(series.index[i - 1] - series.index[last_change]))
             last_change = None
             continue
         if changed[i]:
@@ -207,8 +218,21 @@ def unchanged_spells(series: ObsSeries) -> tuple[list[int], int]:
                 completed.append(int(series.index[i] - series.index[last_change]))
             last_change = i
     if last_change is not None:
-        censored += 1
+        censored.append(int(series.index[len(series) - 1] - series.index[last_change]))
     return completed, censored
+
+
+def km_median(completed: Sequence[int], censored: Sequence[int]) -> float | None:
+    """Kaplan–Meier median duration: the first event time t with S(t) ≤ 0.5. A spell censored at c is known to have
+    lasted beyond c, so it is at risk at every t ≤ c. None when S stays above 0.5 (the median is longer than every
+    observed spell)."""
+    survival = 1.0
+    for t in sorted(set(completed)):
+        at_risk = sum(1 for d in completed if d >= t) + sum(1 for c in censored if c >= t)
+        survival *= 1.0 - completed.count(t) / at_risk
+        if survival <= 0.5 + 1e-12:
+            return float(t)
+    return None
 
 
 def upward_episodes(series: ObsSeries, min_run: int = 2) -> int:
@@ -513,6 +537,11 @@ class Estimator:
             )
         elif s.price_type not in POSTED_PRICE_TYPES:
             aggregate_note = not_posted_note(s.price_type)
+        # A published range bound is not a seller's price: its changes are reported as the bound's, never as price
+        # changes, and no duration is derived from them (rigidity below).
+        freq_id = (
+            "bound_change_frequency" if s.price_type in RANGE_BOUND_PRICE_TYPES else "price_change_frequency"
+        )
         self._param(
             "observation_coverage",
             comp,
@@ -528,7 +557,7 @@ class Estimator:
         if n_valid < MIN_INTERVALS:
             reason = f"{n_valid} ta yaroqli ketma-ket interval; kamida {MIN_INTERVALS} ta kerak"
             for pid, label, unit in (
-                ("price_change_frequency", "Narx o‘zgarish chastotasi", "ulush"),
+                (freq_id, PARAMETER_LABELS[freq_id], "ulush"),
                 ("median_positive_change", "O‘sishlar medianasi", "%"),
                 ("median_negative_change", "Pasayishlar medianasi", "%"),
                 ("volatility", "O‘zgaruvchanlik (Δlog standart og‘ishi)", "%"),
@@ -538,9 +567,9 @@ class Estimator:
         else:
             low, high = wilson(n_changes, n_valid)
             self._param(
-                "price_change_frequency",
+                freq_id,
                 comp,
-                "Narx o‘zgarish chastotasi",
+                PARAMETER_LABELS[freq_id],
                 n_changes / n_valid,
                 "ulush",
                 f"narx o‘zgargan intervallar / yaroqli ketma-ket intervallar ({f}); o‘zgarish: |Δlog p| > 1e-6",
@@ -592,31 +621,6 @@ class Estimator:
                 n_valid,
                 "observed",
                 aggregate_note,
-            )
-        spells, censored = unchanged_spells(s)
-        if spells:
-            self._param(
-                "median_unchanged_duration",
-                comp,
-                "O‘zgarmagan narx davomiyligi (mediana)",
-                float(np.median(spells)),
-                f,
-                "ikki o‘zgarish orasidagi to‘liq davrlar medianasi (uzilish yoki oyna cheti kesgan davrlar "
-                "hisobga olinmaydi)",
-                len(spells),
-                "observed",
-                aggregate_note,
-                validation={"completed_spells": len(spells), "censored_spells": censored},
-            )
-        else:
-            self._not(
-                "median_unchanged_duration",
-                comp,
-                "O‘zgarmagan narx davomiyligi (mediana)",
-                f,
-                "—",
-                f"to‘liq davr yo‘q (uzilishsiz ikki o‘zgarish kerak); kesilgan davrlar: {censored}",
-                n_valid,
             )
         breaks = structural_breaks(s)
         if isinstance(breaks, str):
@@ -725,6 +729,7 @@ class Estimator:
             ("implied_price_duration", "Narx davomiyligi (chastotadan)", f),
             ("small_change_share", "Kichik o‘zgarishlar ulushi (|Δ| < 1 %)", "ulush"),
             ("round_price_share", "Yaxlit narxlar ulushi (fokal nuqtalar)", "ulush"),
+            ("median_unchanged_duration", PARAMETER_LABELS["median_unchanged_duration"], f),
         )
         reason = None
         if c.draft.entity.is_aggregate:
@@ -775,7 +780,7 @@ class Estimator:
             )
             self._not(ids[0][0], comp, ids[0][1], f, "—", why, n_valid)
         changes = s.log_changes()[changed]
-        if n_changes >= 5:
+        if n_changes >= MIN_CHANGES:
             self._param(
                 ids[1][0],
                 comp,
@@ -793,7 +798,7 @@ class Estimator:
                 ids[1][1],
                 "ulush",
                 "—",
-                f"{n_changes} ta o‘zgarish; kamida 5 kerak",
+                f"{n_changes} ta o‘zgarish; kamida {MIN_CHANGES} kerak",
                 n_changes,
             )
         round_share = float(
@@ -808,6 +813,68 @@ class Estimator:
             "narx 10^(⌊lg p⌋ − 2) ga karrali bo‘lgan davrlar ulushi (masalan 12 300 000 → 100 000 qadam)",
             len(s),
             "observed",
+        )
+        self._median_unchanged_duration(ids[3][1], n_changes)
+
+    def _median_unchanged_duration(self, label: str, n_changes: int) -> None:
+        s = self.ctx.series
+        f = FREQ_LABEL_UZ[s.freq]
+        completed, censored = unchanged_spells(s)
+        validation = {"completed_spells": len(completed), "censored_spells": len(censored)}
+        method = (
+            "Kaplan–Meier: o‘zgarishdan boshlangan davrlar; uzilish yoki oyna cheti kesgan davrlar kesilgan "
+            "(o‘ng tomondan senzura) sifatida hisobga olinadi; boshlanishi noma’lum davrlar kirmaydi"
+        )
+        if n_changes < MIN_CHANGES:
+            self._not(
+                "median_unchanged_duration",
+                "rigidity",
+                label,
+                f,
+                method,
+                f"{n_changes} ta o‘zgarish; kamida {MIN_CHANGES} kerak",
+                n_changes,
+                validation=validation,
+            )
+            return
+        if not completed:
+            self._not(
+                "median_unchanged_duration",
+                "rigidity",
+                label,
+                f,
+                method,
+                f"to‘liq davr yo‘q (uzilishsiz ikki o‘zgarish kerak); kesilgan davrlar: {len(censored)}",
+                0,
+                validation=validation,
+            )
+            return
+        median = km_median(completed, censored)
+        if median is None:
+            longest = max(completed + censored)
+            self._not(
+                "median_unchanged_duration",
+                "rigidity",
+                label,
+                f,
+                method,
+                f"davrlarning yarmidan ko‘pi o‘zgarmasdan kesilgan: mediana {longest} {f}dan uzun",
+                len(completed),
+                validation=validation,
+            )
+            return
+        self._param(
+            "median_unchanged_duration",
+            "rigidity",
+            label,
+            median,
+            f,
+            method,
+            len(completed),
+            "estimated",
+            "−1/ln(1 − f) doimiy xavf farazidagi o‘rtacha davomiylik; Kaplan–Meier medianasi farazsiz. Ular keskin "
+            "farq qilsa, o‘zgarishlar to‘planib keladi (qisqa va uzun davrlar aralash).",
+            validation=validation,
         )
 
     # ------------------------------------------------------------------------------------------ B/C. drivers

@@ -22,6 +22,8 @@ PERMISSIONS: dict[str, str] = {
     "fiscal.read": "Fiskal cheklar (taxallusli) va yaxlitlik signallarini ko‘rish",
     "fiscal.review": "Fiskal yozuvlar bo‘yicha ishonchlilik qarori",
     "fiscal.import": "Ruxsat etilgan fiskal eksportni yuklash",
+    "fiscal.submit": "Ochiq chek havolasini va chekdan qo‘lda kiritilgan satrlarni yuborish",
+    "observations.submit": "Xodim kuzatuvlarini (CSV v1) yuklash",
     "sources.read": "Manbalar, yuklamalar va sifat hisobotlarini ko‘rish",
     "sources.manage": "Manbalarni boshqarish, fayl yuklash va yangilash",
     "snapshots.build": "Tahliliy snapshot qurish",
@@ -54,6 +56,9 @@ _ANALYST = frozenset(
         "cases.read",
         "cases.create",
         "cases.edit",
+        "fiscal.read",  # the receipt sample analysts submit (merchants as keyed codes only)
+        "fiscal.submit",
+        "observations.submit",  # their own CSV v1 observations (directive 06 frame 4)
         "sources.read",
         "ai.use",
         "simulation.run",

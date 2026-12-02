@@ -11,7 +11,7 @@ import { cx } from '../design-system/cx'
 import { Icon } from '../design-system/icons/Icon'
 import { EASE_STANDARD, motionS } from '../design-system/motion'
 import { Swap, WorkspaceMotion } from '../design-system/motionPrimitives'
-import { NAV, isCurrent, isListed, isReady } from './nav'
+import { NAV, canSee, isCurrent, isListed, isReady } from './nav'
 import styles from './WorkspaceLayout.module.css'
 
 function useWorkspaceSurface() {
@@ -34,7 +34,7 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
     <LayoutGroup id={onNavigate ? 'nav-drawer' : 'nav-rail'}>
     <nav aria-label="Ish maydoni bo‘limlari" className={styles.nav}>
       {NAV.map((group) => {
-        const items = group.items.filter((item) => can(item.permission) && isListed(item))
+        const items = group.items.filter((item) => canSee(can, item) && isListed(item))
         if (!items.length) return null
         return (
           <div key={group.label} className={styles.navGroup}>
@@ -132,7 +132,6 @@ export function WorkspaceLayout() {
       <aside className={styles.rail}>
         <NavLink to="/" className={styles.brand} aria-label={`${PRODUCT_NAME}, ochiq sahifa`}>
           <span className={styles.brandName}>{PRODUCT_NAME}</span>
-          <span className={styles.brandCode}>AI-11</span>
         </NavLink>
         <Navigation />
       </aside>

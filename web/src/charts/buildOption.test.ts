@@ -73,6 +73,21 @@ describe('buildOption', () => {
     expect(option.series[0].lineStyle).toMatchObject({ color: '#6b7280', type: 'dashed' })
   })
 
+  it('draws a scenario series dashed beside the observed (solid) one', () => {
+    const option = buildOption(
+      {
+        ...base,
+        series: [
+          { y_column: 'price_median', label: 'Kuzatilgan' },
+          { y_column: 'price_median', role: 'scenario', label: 'Ssenariy' },
+        ],
+      },
+      { ...table, rows: table.rows.slice(0, 2) }, theme, {},
+    ) as { series: { name: string; lineStyle: { type: string } }[] }
+    const byName = Object.fromEntries(option.series.map((s) => [s.name, s.lineStyle.type]))
+    expect(byName).toMatchObject({ Kuzatilgan: 'solid', Ssenariy: 'dashed' })
+  })
+
   it('formats values with their unit', () => {
     expect(formatValue(1234567, table.columns[2])).toBe('1 234 567 so‘m/t')
     expect(formatValue('2025-01-06', table.columns[0])).toBe('06.01.2025')
@@ -94,6 +109,10 @@ describe('buildOption', () => {
     // Two groups, each with a band: six series drawn, two in the legend.
     expect(option.series).toHaveLength(6)
     expect(option.legend).toMatchObject({ show: true, type: 'scroll', data: ['A', 'B'] })
+    // The plot starts below the legend line, so the y-axis name never overlaps it.
+    expect((option as unknown as { grid: { top: number } }).grid.top).toBe(56)
+    const single = buildOption({ ...base, series: [{ y_column: 'price_median' }] }, table, theme, {}) as { grid: { top: number } }
+    expect(single.grid.top).toBe(36)
   })
 
   it('sets a boolean boundaryGap on category axes only', () => {

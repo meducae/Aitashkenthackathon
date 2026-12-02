@@ -30,7 +30,13 @@ from xray.db.schema import ana, sim
 from xray.modules.ops import jobs
 from xray.modules.simulation.calibration import msm
 from xray.modules.simulation.calibration.targets import Target, Window, all_targets, price_level
-from xray.modules.simulation.parameters import ResolvedParameters, resolve, validate_record, with_estimate
+from xray.modules.simulation.parameters import (
+    DEFAULTS_BY_NAME,
+    ResolvedParameters,
+    resolve,
+    validate_record,
+    with_estimate,
+)
 
 JOB_KIND = "simulation.calibration"
 METHOD = "direct_moments+simulated_moments.v1"
@@ -151,6 +157,112 @@ def _snapshot(conn: Connection, snapshot_id: str | None) -> tuple[str, str]:
     return str(row.id), str(row.path)
 
 
+# what each record of a new set is (directive 04: provenance of every value)
+ORIGIN_LABELS_UZ = {
+    "re_estimated": "shu kalibrlashda qayta baholandi",
+    "inherited": "oldingi faol to‘plamdan olindi",
+    "default": "ro‘yxatning boshlang‘ich qiymati",
+}
+DATA_DERIVED = ("estimated_from_data", "directly_observed")
+REASON_OTHER_SNAPSHOT_UZ = (
+    "Oldingi baho olinmadi: manbasi ({source}) joriy snapshotda ({snapshot}) qayta tasdiqlanmadi — manba endi "
+    "ruxsat etilmaydi yoki tekshirib bo‘lmaydi (13-qaror)"
+)
+REASON_REJECTED_NOW_UZ = "Oldingi baho olinmadi: shu kalibrlashdagi yangi baho rad etildi ({reasons})"
+NOTE_GENERAL_LEVEL_UZ = "; mahsulot narx darajasi to‘plamda saqlanmaydi, umumiy price_level qo‘llanadi"
+
+
+def _data_derived(record: dict[str, Any]) -> bool:
+    """Estimated from a dataset (direct estimates, simulated moments, observed price levels), as opposed to a
+    registry default, a stated assumption or a research value."""
+    return record["identifiability"] in DATA_DERIVED or record.get("calibration_date") is not None
+
+
+def _source_snapshot(record: dict[str, Any]) -> str:
+    """Calibration sources read '<snapshot_id>: <datasets> (<classes>)'."""
+    return str(record.get("source") or "").split(": ", 1)[0]
+
+
+def _origin(status: str, source: str | None, reason: str | None = None) -> dict[str, Any]:
+    out: dict[str, Any] = {"status": status, "label_uz": ORIGIN_LABELS_UZ[status], "source": source}
+    if reason:
+        out["reason_uz"] = reason
+    return out
+
+
+def clean_base(
+    active_records: list[dict[str, Any]] | None, active_id: str | None, snapshot_id: str
+) -> tuple[ResolvedParameters, dict[str, dict[str, Any]]]:
+    """The values a new calibration starts from, and where each came from.
+
+    A data-derived record of the previous active set is inherited only when it was estimated on this run's
+    snapshot: rows that today's build admits (window rule, quarantine). An estimate from another snapshot cannot be
+    checked against today's admission rules and may rest on rows that are no longer admitted (decision 13), so the
+    registry default takes its place with the reason; a product price level falls back to the general level.
+    Assumptions and research values carry over as they are. Nothing is ever taken from a dataset this run cannot
+    see."""
+    if active_records is None:
+        base = resolve()
+        return base, {r["name"]: _origin("default", r["source"]) for r in base.records}
+    carried: list[dict[str, Any]] = []
+    origins: dict[str, dict[str, Any]] = {}
+    for record in active_records:
+        if _data_derived(record) and _source_snapshot(record) != snapshot_id:
+            default = DEFAULTS_BY_NAME.get(str(record["name"]))
+            reason = REASON_OTHER_SNAPSHOT_UZ.format(source=record.get("source"), snapshot=snapshot_id)
+            origins[str(record["name"])] = _origin(
+                "default",
+                default.source if default else None,
+                reason if default else reason + NOTE_GENERAL_LEVEL_UZ,
+            ) | {"not_inherited_source": record.get("source")}
+            continue
+        carried.append(record)
+    base = resolve(carried, active_id)
+    for r in base.records:
+        if r["name"] in origins:
+            continue
+        default = DEFAULTS_BY_NAME.get(r["name"])
+        bare = {k: v for k, v in r.items() if k not in ("origin", "validation")}
+        is_default = default is not None and bare == default.record()
+        origins[r["name"]] = _origin("default" if is_default else "inherited", r["source"])
+    return base, origins
+
+
+def kept_records(
+    base: ResolvedParameters,
+    origins: dict[str, dict[str, Any]],
+    estimated: set[str],
+    rejected: dict[str, list[str]],
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Records of the base this run did not re-estimate, each with its origin. When this run's own estimate of a
+    parameter was rejected (range or failed validation), an inherited estimate is not kept either: the parameter
+    stays the registry default."""
+    kept: list[dict[str, Any]] = []
+    in_base = {r["name"] for r in base.records}
+    # names clean_base did not carry (another snapshot's product price levels) keep their stated origin
+    kept_origins = {n: o for n, o in origins.items() if n not in in_base and n not in estimated}
+    for r in base.records:
+        name = r["name"]
+        if name in estimated:
+            continue
+        origin = origins[name]
+        default = DEFAULTS_BY_NAME.get(name)
+        source = r
+        if name in rejected and _data_derived(r):
+            reason = REASON_REJECTED_NOW_UZ.format(reasons="; ".join(map(str, rejected[name])))
+            if default is None:  # a product price level without its estimate: the general level applies
+                kept_origins[name] = _origin("default", None, reason + NOTE_GENERAL_LEVEL_UZ) | {
+                    "not_inherited_source": r["source"]
+                }
+                continue
+            source = default.record()
+            origin = _origin("default", default.source, reason) | {"not_inherited_source": origin["source"]}
+        record = {k: v for k, v in source.items() if k != "origin"} | {"origin": origin}
+        kept.append(record)
+        kept_origins[name] = origin
+    return kept, kept_origins
+
+
 def _active_set(conn: Connection) -> Any:
     t = sim.parameter_sets
     return (
@@ -213,6 +325,13 @@ def list_calibrations(conn: Connection, limit: int, offset: int) -> tuple[list[C
 
 
 Z_LIMIT = 2.0
+LOW_POWER_SHARE = 0.5  # passed_low_power when the detectable difference exceeds this share of |estimate|
+VALIDATION_LABELS_UZ = {
+    "passed": "tasdiqlandi",
+    "passed_low_power": "tasdiqlandi (kuchsiz test)",
+    "validation_insufficient": "tekshirib bo‘lmadi: tekshiruv oynasida ma’lumot yetarli emas",
+    "not_tested": "tekshiruv belgilanmagan",
+}
 NOTE_ACTIVATION_REFUSED = (
     "Faollashtirilmadi: bu baholarni mustaqil oynada tekshirib bo‘lmadi (tekshiruv oynasida ma’lumot yetarli emas). "
     "To‘plam qoralama sifatida saqlandi va ssenariyda aniq ko‘rsatib ishlatilishi mumkin."
@@ -232,7 +351,17 @@ def _agree(
         return {"z": None, "consistent": None, "validation_value": val}
     denom = math.sqrt(cal_se**2 + val_se**2)
     z = (val - cal) / denom if denom > 0 else (0.0 if val == cal else math.inf)
-    return {"z": z, "consistent": bool(abs(z) <= Z_LIMIT), "validation_value": val}
+    # power: the smallest difference the test detects at |z| = Z_LIMIT; when it exceeds half the estimate, a pass
+    # cannot tell the estimate from a value half or twice as large (e.g. 15.5 %/yr against 1.9 %/yr passes)
+    detectable = Z_LIMIT * denom
+    return {
+        "z": z,
+        "consistent": bool(abs(z) <= Z_LIMIT),
+        "validation_value": val,
+        "validation_interval": [val - Z_LIMIT * val_se, val + Z_LIMIT * val_se],
+        "detectable_difference": detectable,
+        "low_power": bool(detectable > LOW_POWER_SHARE * abs(cal)),
+    }
 
 
 def estimates(
@@ -273,11 +402,18 @@ def estimates(
                 }
             )
             return
-        status = "passed" if v.get("consistent") else "validation_insufficient" if tested else "not_tested"
+        if v.get("consistent"):
+            status = "passed_low_power" if v.get("low_power") else "passed"
+        else:
+            status = "validation_insufficient" if tested else "not_tested"
         record["validation"] = {
             "status": status,
+            "label_uz": VALIDATION_LABELS_UZ[status],
             "z": v.get("z"),
             "validation_value": v.get("validation_value"),
+            "validation_interval": v.get("validation_interval"),
+            "detectable_difference": v.get("detectable_difference"),
+            "unit": target.unit,
             "validation_window": {
                 "start": val[target.name].window.start.isoformat(),
                 "end": val[target.name].window.end.isoformat(),
@@ -409,7 +545,11 @@ def level_estimates(
             **record,
             "name": f"price_level:{pl.product_key}",
             "unit": pl.unit,
-            "validation": {"status": "not_tested", "reason": "initial condition (latest observed level)"},
+            "validation": {
+                "status": "not_tested",
+                "label_uz": VALIDATION_LABELS_UZ["not_tested"],
+                "reason": "initial condition; no independent window",
+            },
         }
         problems = validate_record(record)
         entry = {
@@ -456,7 +596,9 @@ def execute_calibration(
         )
         snapshot_id, path = _snapshot(conn, req.snapshot_id)
         active = _active_set(conn)
-        base = resolve(list(active["parameters"]), str(active["id"])) if active else resolve()
+        base, origins = clean_base(
+            list(active["parameters"]) if active else None, str(active["id"]) if active else None, snapshot_id
+        )
         user_id = row["created_by"]
     con = open_snapshot(snapshot_id, path)
     try:
@@ -500,15 +642,22 @@ def execute_calibration(
         )
         chosen = msm.plausible_sets(grid)
         if not chosen:
-            msm_note = "Panjarada maqsadga yaqin nuqta topilmadi: dispersiya parametrlari faraz bo‘lib qoladi"
+            msm_note = (
+                "Panjarada maqsadga yaqin nuqta topilmadi: dispersiya parametrlari bu kalibrlashda baholanmadi "
+                "(qiymat va manbasi — parameter_origins da)"
+            )
     else:
         msm_note = dispersion.reason or "Dispersiya maqsadi yo‘q"
     if progress is not None:
         progress({"stage": "simulated_moments", "fraction": 0.8})
 
+    for r in records:
+        r["origin"] = _origin("re_estimated", r["source"])
     estimated = {r["name"] for r in records}
-    base_records = [r for r in base.records if r["name"] not in estimated]
+    rejected = {str(c["parameter"]): list(c["rejected"]) for c in checks if c.get("rejected")}
+    base_records, base_origins = kept_records(base, origins, estimated, rejected)
     sets: list[dict[str, Any]] = []
+    best_origins: dict[str, dict[str, Any]] = {}
     with engine.begin() as conn:
         versions = int(
             conn.execute(select(func.coalesce(func.max(sim.parameter_sets.c.version), 0))).scalar_one()
@@ -540,6 +689,8 @@ def execute_calibration(
             if bad:  # a grid point outside the registry range is reported, never stored
                 msm_note = "; ".join(bad)
                 continue
+            for e in extra:
+                e["origin"] = _origin("re_estimated", e["source"])
             kept = [r for r in base_records if r["name"] not in {e["name"] for e in extra}]
             set_id = uuid7()
             conn.execute(
@@ -553,6 +704,8 @@ def execute_calibration(
                     created_by=user_id,
                 )
             )
+            if not sets:
+                best_origins = base_origins | {r["name"]: r["origin"] for r in [*records, *extra]}
             sets.append(
                 {
                     "parameter_set_id": str(set_id),
@@ -585,6 +738,10 @@ def execute_calibration(
             "assumptions_kept": sorted(
                 r["name"] for r in base_records if r["identifiability"] == "scenario_assumption"
             ),
+            # the best set's (sets[0]); the variants differ only in the two simulated-moments parameters
+            "parameter_origins": [
+                {"parameter": name, **origin} for name, origin in sorted(best_origins.items())
+            ],
             "simulated_moments": {
                 "target": dispersion.record(),
                 "agents_per_district_assumption": req.agents_per_district,

@@ -8,12 +8,19 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import Connection
 
-from xray.contracts.dna import CompetitorsQuery, ExplanationOut, ExplanationRequest, MarketsQuery
+from xray.contracts.dna import (
+    CompetitorsQuery,
+    DistrictObservationsQuery,
+    ExplanationOut,
+    ExplanationRequest,
+    MarketsQuery,
+)
 from xray.contracts.results import AnalyticResult
 from xray.core.db import DB
 from xray.modules.explanation import service
 from xray.modules.explanation.local_markets import (
     district_competitors,
+    district_observations,
     geographic_markets,
 )
 from xray.modules.iam.deps import require
@@ -51,6 +58,19 @@ def list_geographic_markets(
     ctx: AnalyticsContextImpl = Depends(analytics_context),
 ) -> AnalyticResult:
     return geographic_markets(ctx, q)
+
+
+@router.get(
+    "/geographic-markets/observations",
+    response_model=AnalyticResult,
+    summary="District values per period with the previous period, the exact change and the source row",
+)
+def list_district_observations(
+    q: Annotated[DistrictObservationsQuery, Query()],
+    _: Principal = Depends(require("market.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> AnalyticResult:
+    return district_observations(ctx, q)
 
 
 @router.get(

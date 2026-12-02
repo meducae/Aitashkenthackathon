@@ -1,0 +1,14 @@
+{
+ "id": "01a23669-ad6f-71c8-8f2b-5aeb62827481",
+ "username": "rec-reviewer",
+ "display_name": "Yozib olish nazoratchisi",
+ "email": null,
+ "roles": [
+  "reviewer"
+ ],
+ "is_active": true,
+ "must_change_password": true,
+ "locked_until": null,
+ "last_login_at": null,
+ "created_at": "2026-12-02T11:00:25.049024Z"
+}

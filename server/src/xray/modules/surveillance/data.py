@@ -283,20 +283,22 @@ def load_series(con: Any, meta: DatasetMeta, f: SeriesFilter) -> list[Series]:
     return out
 
 
-def series_starts(con: Any, meta: DatasetMeta, f: SeriesFilter) -> dict[str, date]:
-    """Series key -> its first eligible observation with a positive price (f.date_from is ignored): tells a bounded
-    load whether it holds a series' whole history."""
-    where, params = _where(meta.dataset_id, replace(f, date_from=None))
+def series_bounds(con: Any, meta: DatasetMeta, f: SeriesFilter) -> dict[str, tuple[date, date]]:
+    """Series key -> (first, last) eligible observation with a positive price over the whole history (f.date_from
+    and f.date_to are ignored): tells a bounded load whether it holds a series' whole history, and when the series
+    was last observed (staleness)."""
+    where, params = _where(meta.dataset_id, replace(f, date_from=None, date_to=None))
     group = "o.entity_id, o.product_key, o.price_type, o.unit, o.market_type, o.contract_type, o.region_id, o.district"
     rows = con.execute(
-        f"SELECT {group}, min(o.obs_date) FROM obs.price_observations o WHERE {where} AND o.eligible AND o.price > 0 "
+        f"SELECT {group}, min(o.obs_date), max(o.obs_date) FROM obs.price_observations o "
+        f"WHERE {where} AND o.eligible AND o.price > 0 "
         f"GROUP BY ALL",
         params,
     ).fetchall()
     return {
         SeriesKey(
             meta.dataset_id, str(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]), r[5], r[6], r[7]
-        ).key: r[8]
+        ).key: (r[8], r[9])
         for r in rows
     }
 
@@ -327,6 +329,15 @@ def series_count(con: Any, dataset_id: str) -> int:
                region_id, district
         FROM obs.price_observations WHERE dataset_id = ? AND freq = 'day' AND eligible AND price > 0)
         """,
+        [dataset_id],
+    ).fetchone()
+    return int(row[0]) if row else 0
+
+
+def supply_rows_without_quantity(con: Any, dataset_id: str) -> int:
+    """Supply rows whose offered quantity is not published (NULL): the supply rule cannot use them."""
+    row = con.execute(
+        "SELECT count(*) FROM obs.supply_observations WHERE dataset_id = ? AND offered_qty IS NULL",
         [dataset_id],
     ).fetchone()
     return int(row[0]) if row else 0

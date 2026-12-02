@@ -12,6 +12,32 @@
     "label": {
      "title": "Label",
      "type": "string"
+    },
+    "period_start": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period Start"
+    },
+    "period_end": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period End"
     }
    },
    "required": [
@@ -20,6 +46,48 @@
     "label"
    ],
    "title": "EntryCoverage",
+   "type": "object"
+  },
+  "ExchangeCheck": {
+   "description": "What the public exchange shows for an exchange_listed entry, from obs.exchange_coverage of the current snapshot\n(contract 2.4.0): observed (exchange prices stored), listed_no_prices (active contracts on the newest complete\nuzex.uz listing, no price stored) or no_public_exchange_data (none on that listing under our name rules, no price).",
+   "properties": {
+    "status": {
+     "enum": [
+      "observed",
+      "listed_no_prices",
+      "no_public_exchange_data"
+     ],
+     "title": "Status",
+     "type": "string"
+    },
+    "checked_on": {
+     "format": "date",
+     "title": "Checked On",
+     "type": "string"
+    },
+    "contracts_listed": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Contracts Listed"
+    },
+    "note_uz": {
+     "title": "Note Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "status",
+    "checked_on",
+    "contracts_listed",
+    "note_uz"
+   ],
+   "title": "ExchangeCheck",
    "type": "object"
   },
   "Provenance": {
@@ -187,6 +255,17 @@
    },
    "title": "Coverage",
    "type": "array"
+  },
+  "exchange_check": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/ExchangeCheck"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
   }
  },
  "required": [

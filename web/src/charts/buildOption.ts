@@ -183,7 +183,8 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
           : spec.kind === 'bar'
             ? 'bar'
             : 'line'
-      const dashed = s.role === 'benchmark' || s.role === 'control'
+      // A scenario path is computed, not observed: dashed beside the observed (solid) series.
+      const dashed = s.role === 'benchmark' || s.role === 'control' || s.role === 'scenario'
       // Identity of a line across updates: its column and its group. Same id -> the line morphs; a new id enters.
       const id = `${spec.y_column}:${s.name}`
       series.push({
@@ -235,7 +236,14 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
 
   return {
     ...base,
-    grid: { left: 8, right: yAxes.length > 1 ? 8 : 16, top: 36, bottom: isTime && table.rows.length > 60 ? 56 : 24, containLabel: true },
+    // With a legend on the first line, the plot starts lower so the y-axis name sits under the legend, not on it.
+    grid: {
+      left: 8,
+      right: yAxes.length > 1 ? 8 : 16,
+      top: visibleSeries.length > 1 ? 56 : 36,
+      bottom: isTime && table.rows.length > 60 ? 56 : 24,
+      containLabel: true,
+    },
     // Only the drawn series are listed (a band's helper series are not), on one scrollable line so a narrow chart never
     // wraps the legend into the plot.
     legend: visibleSeries.length > 1
