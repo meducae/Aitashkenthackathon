@@ -108,11 +108,27 @@ export function UploadPanel() {
   )
 }
 
-function EpisodeRows({ episodes }: { episodes: readonly Episode[] }) {
+/** Long results open short: the first rows, then the rest on request (every row stays one click away). */
+const FIRST_EPISODES = 10
+const FIRST_SIGNALS = 5
+
+function ShowAll({ shown, total, noun, onPress }: { shown: number; total: number; noun: string; onPress: () => void }) {
+  if (shown >= total) return null
   return (
+    <Button size="sm" variant="secondary" onPress={onPress}>
+      Barcha {formatNumber(total)} {noun}ni ko‘rsatish ({formatNumber(total - shown)} ta yana)
+    </Button>
+  )
+}
+
+function EpisodeRows({ episodes: all }: { episodes: readonly Episode[] }) {
+  const [expanded, setExpanded] = useState(false)
+  const episodes = expanded ? all : all.slice(0, FIRST_EPISODES)
+  return (
+    <div className={styles.resultBlock}>
     <div className={styles.tableScroll}>
       <table className={styles.plainTable}>
-        <caption>Epizodlar ({episodes.length})</caption>
+        <caption>Epizodlar ({all.length})</caption>
         <thead>
           <tr>
             <th scope="col">Korxona · tovar</th>
@@ -153,6 +169,21 @@ function EpisodeRows({ episodes }: { episodes: readonly Episode[] }) {
           ))}
         </tbody>
       </table>
+    </div>
+      <ShowAll shown={episodes.length} total={all.length} noun="epizod" onPress={() => setExpanded(true)} />
+    </div>
+  )
+}
+
+function SignalList({ signals: all }: { signals: UploadVerification['signals'] }) {
+  const [expanded, setExpanded] = useState(false)
+  const signals = expanded ? all : all.slice(0, FIRST_SIGNALS)
+  return (
+    <div className={styles.signalList}>
+      {signals.map((s) => (
+        <SignalCard key={s.signal_key} signal={s} lineage={formatLines(s.evidence_observation_ids)} />
+      ))}
+      <ShowAll shown={signals.length} total={all.length} noun="signal" onPress={() => setExpanded(true)} />
     </div>
   )
 }
@@ -226,11 +257,7 @@ function VerificationCard({ result, fileName }: { result: UploadVerification; fi
         {result.signals.length === 0 ? (
           <p className={styles.muted}>Qoidalar bo‘yicha signal chiqmadi.</p>
         ) : (
-          <div className={styles.signalList}>
-            {result.signals.map((s) => (
-              <SignalCard key={s.signal_key} signal={s} lineage={formatLines(s.evidence_observation_ids)} />
-            ))}
-          </div>
+          <SignalList signals={result.signals} />
         )}
       </section>
 

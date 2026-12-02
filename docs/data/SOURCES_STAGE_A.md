@@ -62,10 +62,12 @@ recomputes them from stored text.
     documented criterion. The signal's method text and the UI say so, and never claim that the law defines it per
     seller. The engine implements it as `sharp_price_swing` and needs the CBU base-rate history
     (`reg.reference_rates`, stored with source and date).
-  - Edition to verify: a newer edition dated 16.12.2025 (Cabinet resolution No. 791 of 15.12.2025) is mentioned by a
-    summary but was not seen in verbatim text. The verified edition is 29.03.2024 (resolution No. 165). Before
-    freezing Registry B, session `data` checks the page's edition list and stores the version it actually verified,
-    with its retrieval date.
+  - Edition verified (session `data`, 2026-12-02): the official Cyrillic page (lex.uz/uz/docs/6321693) lists
+    21.12.2022, 29.03.2024 and **16.12.2025** (Cabinet resolution No. 791 of 15.12.2025, newest). No. 791 amends point
+    18 of the second Nizom (Annex 2) only; the goods list and point 3 keep the No. 165 wording. The stored and verified
+    edition is 16.12.2025, retrieved 2026-12-02 with sha256 (`data/reference/regulatory/manifest.json`).
+  - Structure, read from the full text: the resolution's Annex 1 *is* the Nizom; the list of ten goods is **Annex 1 to
+    that Nizom**. lex.uz has no Russian text of resolution 716.
 
 ## uzex.uz public data
 

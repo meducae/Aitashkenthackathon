@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import duckdb
 
-CONTRACT_VERSION = "2.2.0"
+CONTRACT_VERSION = "2.3.0"
 
 SCHEMAS = ("meta", "raw", "norm", "ana", "ref", "retail", "fiscal", "obs")
 
@@ -222,7 +222,12 @@ DDL: tuple[str, ...] = (
     # dataset's id and class; real and synthetic factors are never mixed.
     """CREATE TABLE obs.trading_calendar (calendar_id VARCHAR NOT NULL, cal_date DATE NOT NULL,
         is_trading_day BOOLEAN NOT NULL, basis VARCHAR NOT NULL, PRIMARY KEY (calendar_id, cal_date))""",
-    # basis: official_schedule | observed_activity (a day with any published observation in that source).
+    # basis (2.3.0):
+    #   official_schedule  a published exchange schedule, with its holidays and moved working days;
+    #   weekday_rule       Mon–Fri plus any day with a published observation, while no verified schedule is stored;
+    #                      holidays are not marked, so a holiday reads as missing (the conservative reading);
+    #   observed_activity  a day with any record in the source; only for complete transaction records (every deal of
+    #                      the market), never for a sample of sellers, where a gap would be misread as non-trading.
     # A missing observation on a trading day is "missing", never "unchanged"; non-trading days are not stable days.
     """CREATE TABLE obs.monitored_products (registry_id VARCHAR NOT NULL, entry_id VARCHAR NOT NULL,
         position VARCHAR NOT NULL, official_name VARCHAR NOT NULL, product_id VARCHAR NOT NULL,

@@ -9,6 +9,7 @@ override the directive text where the two conflict.
 | `02-motion-and-generative-analytics.md` | Motion system, landing page, dashboard motion, generative analytics UI. |
 | `03-claude-ai-market-analyst.md` | The standalone Claude-powered AI Market Analyst (`/ai-analyst`). |
 | `04-strategic-pivot-surveillance-dna-digital-twin.md` | Strategic pivot: essential-goods and UZEX daily surveillance, Market DNA and price explanation, local markets, market digital twin. Supersedes 01–03 on product logic, priorities, navigation, monitored scope and simulation. |
+| `05-ui-critique-and-market-simulation-dashboard.md` | UI critique: landing page in the UZEX-final language, no frame around the emblem, UZEX-final radii, motion from 02. The market simulation is shown in the dashboard. Re-check 01–04 for ignored items. |
 
 ## User decisions that override the directives
 
@@ -25,6 +26,20 @@ override the directive text where the two conflict.
    comfortable radii.
 4. **Git.** Work integrates on `platform/v1`. Nothing is pushed to GitHub and nothing merges into `main` without
    the user's OK.
+5. **Radii from UZEX-final everywhere (directive 05, 2026-12-02).** The user found the shapes default-looking. The
+   workspace drops the compact radius override and uses the UZEX-final steps (6, 8, 12, 16, 24 px, pills where
+   UZEX-final uses them). This supersedes decision 3 and the 4–8 px preference in 04. Compact control heights stay.
+6. **Landing page in the UZEX-final visual language (directive 05).** It is no longer a black default page. The
+   emblem intro still opens the site; the corner-bracket frame around the emblem goes (the user: "logodagi frame
+   kerak emas"). After the intro the page settles into a light landing built from real product data. It takes UZEX-final's
+   visual language (light surfaces, the brand palette from the tokens, rounded cards, a ticker and sparklines of observed data),
+   not its identity: no UZEX logo or name, no state-service framing, and the footer disclaimer stays.
+7. **The market simulation is shown in the dashboard (directive 05).** The workspace home and `/simulyator` show the
+   market digital twin as a working system: agents, price propagation, baseline against scenario, playback of computed
+   states, consumer impact and detector evaluation. All of it is labelled "Simulyatsiya" and never mixed with
+   observed data.
+8. **Nothing from 01–05 is silently dropped.** `docs/directives/GAPS.md` lists every requirement area with its status
+   (done, in progress, not started, or not possible and why) and its owner session.
 
 ## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
 

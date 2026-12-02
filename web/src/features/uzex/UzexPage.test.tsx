@@ -119,6 +119,21 @@ describe('UzexPage', () => {
     expect(screen.getByRole('button', { name: /Qayta urinish|qayta/i })).toBeTruthy()
   })
 
+  it('treats a missing snapshot as a state, not an error, and points to the CSV check', async () => {
+    const calls = stubApi((url) =>
+      url.pathname.endsWith('/surveillance/datasets')
+        ? { status: 503, body: { title: 'Xizmat', status: 503, detail: 'Snapshot qurilmagan.', code: 'no_snapshot' } }
+        : routes(url),
+    )
+    renderAt('/uzex')
+    expect(await screen.findByText('Tahliliy snapshot hali qurilmagan')).toBeTruthy()
+    // No retries of a state that cannot change by retrying.
+    expect(calls.filter((u) => u.pathname.endsWith('/surveillance/datasets'))).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'CSV tekshiruviga o‘tish' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/uzex?tab=csv'))
+    expect(screen.getByRole('button', { name: 'Tekshirish' })).toBeTruthy()
+  })
+
   it('opens the episode analysis page from the inspector', async () => {
     stubApi(routes)
     renderAt('/uzex')

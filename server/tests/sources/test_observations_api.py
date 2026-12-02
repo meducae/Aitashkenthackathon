@@ -1,0 +1,166 @@
+"""GET /observations/datasets, /series and /factors over a snapshot built from the committed reference files."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from sqlalchemy import select, update
+
+from xray.core.objectstore import LocalObjectStore
+from xray.db.schema import ana
+from xray.modules.regulatory import service as regulatory
+from xray.modules.regulatory.cli import reference_dir
+from xray.modules.regulatory.reference import read_reference
+from xray.modules.sources import ingest
+from xray.settings import get_settings
+from xray.warehouse.access import invalidate_cache
+from xray.warehouse.build import build_snapshot
+
+BASE = "/api/v1/observations"
+
+
+@pytest.fixture(scope="module")
+def snapshot(engine: Any) -> Iterator[str]:
+    settings = get_settings().model_copy(update={"registry_dir": None})
+    store = LocalObjectStore(settings.objects_dir)
+    pages, rates = regulatory.pages_from_reference(read_reference(reference_dir()))
+    with engine.begin() as conn:
+        regulatory.load(conn, store, pages, rates)
+        ingest.seed(conn, store, settings)
+        previous = conn.execute(select(ana.snapshots.c.id).where(ana.snapshots.c.is_current)).scalar()
+    result = build_snapshot(engine, promote=True, settings=settings)
+    yield result.snapshot_id
+    with engine.begin() as conn:
+        conn.execute(update(ana.snapshots).where(ana.snapshots.c.is_current).values(is_current=False))
+        if previous:
+            conn.execute(update(ana.snapshots).where(ana.snapshots.c.id == previous).values(is_current=True))
+    invalidate_cache()
+
+
+def _sugar(client: Any) -> dict[str, Any]:
+    items = client.get(f"{BASE}/datasets", params={"product_id": "sugar"}).json()
+    return {d["dataset_id"]: d for d in items}
+
+
+def test_requires_market_read(client: Any, users: Any, snapshot: str) -> None:
+    client.cookies.clear()
+    assert client.get(f"{BASE}/datasets").status_code == 401
+
+
+def test_datasets_for_a_product(client: Any, users: Any, snapshot: str) -> None:
+    users.login(client, ["analyst"])
+    ds = _sugar(client)
+    assert {"uzex_monitoring", "siat_3780", "narxtahlil_districts"} <= set(ds)
+    uzex = ds["uzex_monitoring"]
+    assert (uzex["data_class"], uzex["market_type"], uzex["entity_level"], uzex["freq"]) == (
+        "observed_public", "exchange", "seller", "day",
+    )  # fmt: skip
+    assert [t["price_type"] for t in uzex["price_types"] if t["primary"]] == ["range"]
+    assert uzex["price_unit_label"] == "so‘m/t" and "uzex.uz" in uzex["source_url"]
+    assert ds["narxtahlil_districts"]["price_unit_label"] is None  # the source states no unit
+    assert ds["narxtahlil_districts"]["entity_level"] == "product"
+    assert ds["siat_3780"]["geography"] == "city" and ds["siat_3780"]["freq"] == "month"
+    only = client.get(
+        f"{BASE}/datasets", params={"product_id": "sugar", "data_class": "observed_public"}
+    ).json()
+    assert {d["data_class"] for d in only} == {"observed_public"}
+
+
+def test_every_listed_combination_serves_a_series(client: Any, users: Any, snapshot: str) -> None:
+    users.login(client, ["analyst"])
+    for d in _sugar(client).values():
+        for key in d["product_keys"]:
+            for t in d["price_types"]:
+                r = client.get(
+                    f"{BASE}/series",
+                    params={
+                        "dataset_id": d["dataset_id"],
+                        "product_key": key["product_key"],
+                        "price_type": t["price_type"],
+                    },
+                )
+                assert r.status_code == 200, (d["dataset_id"], t["price_type"], r.text)
+                body = r.json()
+                assert body["context"]["provenance"] == d["data_class"]
+                assert body["tables"][0]["name"] == "series"
+
+
+def test_range_series_on_trading_days_with_gaps(client: Any, users: Any, snapshot: str) -> None:
+    users.login(client, ["analyst"])
+    key = _sugar(client)["uzex_monitoring"]["product_keys"][0]["product_key"]
+    body = client.get(
+        f"{BASE}/series",
+        params={"dataset_id": "uzex_monitoring", "product_key": key, "price_type": "range",
+                "date_from": "2024-11-15", "date_to": "2024-11-30"},
+    ).json()  # fmt: skip
+    table = body["tables"][0]
+    assert [c["name"] for c in table["columns"]] == [
+        "period",
+        "value_min",
+        "value_max",
+        "observations",
+        "entities",
+    ]
+    periods = [r[0] for r in table["rows"]]
+    assert "2024-11-16" not in periods and "2024-11-17" not in periods  # weekend, not a trading day
+    gap = next(r for r in table["rows"] if r[0] == "2024-11-19")
+    assert gap[1:] == [None, None, 0, 0]  # a trading day without observations is a gap, not unchanged
+    assert any("dushanba–juma" in text for text in body["quality"]["limitations"])
+    assert table["columns"][1]["unit"] == "so‘m/t" and table["columns"][1]["currency"] == "UZS"
+    assert body["source_refs"][0]["source_files"]
+
+
+def test_frequency_never_finer_than_the_source(client: Any, users: Any, snapshot: str) -> None:
+    users.login(client, ["analyst"])
+    key = _sugar(client)["siat_3780"]["product_keys"][0]["product_key"]
+    r = client.get(
+        f"{BASE}/series",
+        params={
+            "dataset_id": "siat_3780",
+            "product_key": key,
+            "price_type": "average_market",
+            "freq": "week",
+        },
+    )
+    assert r.status_code == 422 and r.json()["code"] == "freq_finer_than_source"
+    r = client.get(
+        f"{BASE}/series", params={"dataset_id": "siat_3780", "product_key": key, "price_type": "executed"}
+    )
+    assert r.status_code == 422 and r.json()["code"] == "unknown_price_type"
+    r = client.get(
+        f"{BASE}/series", params={"dataset_id": "nope", "product_key": key, "price_type": "executed"}
+    )
+    assert r.status_code == 422 and r.json()["code"] == "unknown_dataset"
+
+
+def test_monthly_aggregation_counts_entities(client: Any, users: Any, snapshot: str) -> None:
+    users.login(client, ["analyst"])
+    key = _sugar(client)["uzex_monitoring"]["product_keys"][0]["product_key"]
+    body = client.get(
+        f"{BASE}/series",
+        params={
+            "dataset_id": "uzex_monitoring",
+            "product_key": key,
+            "price_type": "range_min",
+            "freq": "month",
+        },
+    ).json()
+    rows = body["tables"][0]["rows"]
+    assert rows[0][0] == "2024-03-01" and all(r[0].endswith("-01") for r in rows)
+    assert max(r[3] for r in rows) == 2 and sum(r[2] for r in rows) == 254
+
+
+def test_factors_default_to_the_official_source(client: Any, users: Any, snapshot: str) -> None:
+    users.login(client, ["analyst"])
+    usd = client.get(f"{BASE}/factors", params={"factor_id": "usd_uzs"}).json()
+    assert usd["context"]["dataset_id"] == "cbu_rates" and usd["context"]["provenance"] == "observed_public"
+    assert usd["tables"][0]["rows"][0][:2] == ["2024-07-08", 12603.72]
+    rate = client.get(
+        f"{BASE}/factors",
+        params={"factor_id": "cbu_base_rate", "date_from": "2025-03-23", "date_to": "2025-03-24"},
+    ).json()
+    assert [r[1] for r in rate["tables"][0]["rows"]] == [13.5, 14.0]
+    missing = client.get(f"{BASE}/factors", params={"factor_id": "cpi_food"})
+    assert missing.status_code == 422 and missing.json()["code"] == "no_observed_factor_source"

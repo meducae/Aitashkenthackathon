@@ -11,5 +11,30 @@ offline and can refresh them from the same sources when `XRAY_ALLOW_NETWORK_SOUR
 | `tuman-kuzatuv.csv` | 4d1191576368e2e4 | [narxtahlil.uz weekly price file](https://www.narxtahlil.uz/) (`/api/weekly-price-excel/?date=…`) | Weekly district-level retail prices for staple goods in Tashkent districts | A few weeks only; district averages, not sellers. |
 | `usd-iyul-2024.csv` | 3b1ce2ef27f65166 | [Central Bank of Uzbekistan rates](https://cbu.uz/uz/arkhiv-kursov-valyut/) | Official USD/UZS rate for three days in July 2024 | Seed only; the CBU adapter fetches the full history. |
 
+## Derived and example files
+
+| File | sha256 (first 16) | Derived from | What it is |
+|---|---|---|---|
+| `uzex-shakar-2024.v1.csv` | 1e4d2287e0e45975 | `uzex-shakar-2024.csv` (sha256 `c340f7757b1fbc811951bd6490add90a130248954a142c779d31355b5585e3ba`) | The same 508 uzex.uz rows in price observation CSV v1 (`docs/data/PRICE_OBSERVATION_CSV.md`), so the file can be uploaded as-is with class `observed_public`. Surveillance serves it as the upload sample. |
+| `examples/price-observations-v1.csv` | see git | — | A five-row illustration of the CSV v1 columns (retail shelf and listed prices). Illustrative only: never ingested by `xray sources seed`, never shown as data. |
+
+Mapping used for `uzex-shakar-2024.v1.csv` (one output row per input row, same order, no value changed):
+
+| CSV v1 column | Value |
+|---|---|
+| `date` | `sana` |
+| `entity` | `sotuvchi` (Angren Shakar, Xorazm Shakar: the names uzex.uz publishes) |
+| `owner` | empty: independent ownership is not verified |
+| `product` | `sugar` (every row has `mahsulot` = Shakar) |
+| `spec` | `nav_qadoq` (TS-2 · 50 kg qop) |
+| `unit` | `t` (every row has `birlik` = so‘m/t, so the price is per tonne) |
+| `price_type` | `narx_turi` Minimum → `range_min`, Maksimum → `range_max` |
+| `price` | `narx`, unchanged |
+| `quantity` | empty: the monitoring page publishes no quantity |
+| `region` | empty: every row has `hudud` = Hudud ajratilmagan |
+| `source_row` | the row's line number in `uzex-shakar-2024.csv` (the header is line 1, data starts at 2) |
+
+The conversion asserts the constant columns above, so a different input file fails rather than being mapped silently.
+
 The organizer's sample registry (`UZEX(saralash)/uzex_spot_data`, 500,000 deals) is **not** in git. It is read in place
 through `XRAY_REGISTRY_DIR`, and its own README says every record is fictional (see `docs/data/INVENTORY.md`).
