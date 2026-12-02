@@ -1,0 +1,338 @@
+"""/sources: source registry, files and uploads, ingestion runs, freshness, the current snapshot's inventory and
+quality, quarantine decisions, lineage and snapshots (screen /manbalar).
+
+Permissions: sources.read for every GET; sources.manage for uploads; quarantine.review for record decisions;
+snapshots.build for building and promoting snapshots. Every write is audited.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Annotated
+from uuid import UUID
+
+import duckdb
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
+from sqlalchemy import Connection
+
+from xray.core.db import DB
+from xray.core.errors import ApiError, UnprocessableData
+from xray.core.objectstore import LocalObjectStore, ObjectTooLarge
+from xray.core.schemas import JobRef, Page, Provenance
+from xray.modules.audit import service as audit
+from xray.modules.iam.deps import client_ip, require
+from xray.modules.iam.service import Principal
+from xray.modules.ops import jobs
+from xray.modules.sources import catalog, ingest, service
+from xray.modules.sources.files import guard_archive, sniff
+from xray.modules.sources.schemas import (
+    DatasetInventoryOut,
+    DatasetQualityOut,
+    FreshnessOut,
+    IngestionRunDetail,
+    IngestionRunOut,
+    LineageOut,
+    QuarantineItemOut,
+    RecordDecisionIn,
+    RecordDecisionOut,
+    SnapshotBuildIn,
+    SnapshotOut,
+    SourceFileOut,
+    SourceOut,
+    UploadOut,
+)
+from xray.settings import get_settings
+from xray.warehouse.access import AnalyticsContextImpl, analytics_context, current_snapshot, open_snapshot
+
+router = APIRouter(prefix="/sources", tags=["sources"])
+NO_UPLOAD_SOURCES = {
+    "uzex_registry_sample": "Tashkilotchi reyestri joyida o‘qiladi (XRAY_REGISTRY_DIR), nusxalanmaydi."
+}
+
+
+def optional_snapshot() -> Iterator[duckdb.DuckDBPyConnection | None]:
+    """The current snapshot when one exists (freshness reads its coverage); source lists work without one."""
+    snapshot_id, path = current_snapshot()
+    if snapshot_id is None or path is None:
+        yield None
+        return
+    con = open_snapshot(snapshot_id, path)
+    try:
+        yield con
+    finally:
+        con.close()
+
+
+# ------------------------------------------------------------------------------------------------- static paths
+@router.get("", response_model=list[SourceOut], summary="Manbalar: holat, fayllar, oxirgi yuklash, yangilik")
+def get_sources(
+    _: Principal = Depends(require("sources.read")),
+    conn: Connection = DB,
+    con: duckdb.DuckDBPyConnection | None = Depends(optional_snapshot),
+) -> list[SourceOut]:
+    return service.list_sources(conn, con)
+
+
+@router.get("/freshness", response_model=list[FreshnessOut], summary="Manbalarning yangiligi")
+def get_freshness(
+    _: Principal = Depends(require("sources.read")),
+    conn: Connection = DB,
+    con: duckdb.DuckDBPyConnection | None = Depends(optional_snapshot),
+) -> list[FreshnessOut]:
+    return service.freshness(conn, con)
+
+
+@router.get("/runs", response_model=Page[IngestionRunOut], summary="Yuklash tarixi")
+def get_runs(
+    source_id: str | None = None,
+    status: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    _: Principal = Depends(require("sources.read")),
+    conn: Connection = DB,
+) -> Page[IngestionRunOut]:
+    items, total = service.list_runs(conn, source_id=source_id, status=status, limit=limit, offset=offset)
+    return Page[IngestionRunOut](items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get(
+    "/runs/{run_id}", response_model=IngestionRunDetail, summary="Yuklash tafsiloti va yozuv xatolari"
+)
+def get_run(
+    run_id: UUID, _: Principal = Depends(require("sources.read")), conn: Connection = DB
+) -> IngestionRunDetail:
+    return service.run_detail(conn, run_id)
+
+
+@router.get("/datasets", response_model=list[DatasetInventoryOut], summary="Joriy snapshotdagi to‘plamlar")
+def get_datasets(
+    _: Principal = Depends(require("sources.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> list[DatasetInventoryOut]:
+    return service.inventory(ctx.duck(), ctx.snapshot_id)
+
+
+@router.get("/datasets/{dataset_id}/quality", response_model=DatasetQualityOut, summary="To‘plam sifati")
+def get_quality(
+    dataset_id: str,
+    _: Principal = Depends(require("sources.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> DatasetQualityOut:
+    return service.quality(ctx.duck(), ctx.snapshot_id, dataset_id)
+
+
+@router.get("/quarantine", response_model=Page[QuarantineItemOut], summary="Sifat topilmalari va karantin")
+def get_quarantine(
+    dataset_id: str,
+    state: str | None = None,
+    rule_id: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    _: Principal = Depends(require("sources.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> Page[QuarantineItemOut]:
+    items, total = service.quarantine(
+        ctx.duck(), dataset_id, state=state, rule_id=rule_id, limit=limit, offset=offset
+    )
+    return Page[QuarantineItemOut](items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get(
+    "/quarantine/decisions", response_model=list[RecordDecisionOut], summary="Tahlilchi qarorlari tarixi"
+)
+def get_decisions(
+    dataset_id: str,
+    record_id: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    _: Principal = Depends(require("sources.read")),
+    conn: Connection = DB,
+) -> list[RecordDecisionOut]:
+    return service.decisions(conn, dataset_id, record_id, limit)
+
+
+@router.post(
+    "/quarantine/decisions",
+    response_model=RecordDecisionOut,
+    status_code=201,
+    summary="Yozuv bo‘yicha qaror (keyingi snapshotda qo‘llanadi)",
+)
+def post_decision(
+    body: RecordDecisionIn,
+    request: Request,
+    principal: Principal = Depends(require("quarantine.review")),
+    conn: Connection = DB,
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> RecordDecisionOut:
+    out = service.record_decision(conn, ctx.duck(), body, principal.user_id)
+    audit.record(
+        conn,
+        action="sources.record_decision",
+        actor_id=str(principal.user_id),
+        actor_username=principal.username,
+        ip=client_ip(request),
+        resource_type="record",
+        resource_id=f"{body.dataset_id}:{body.record_id}",
+        details={"decision": body.decision, "rule_id": body.rule_id, "rationale": body.rationale,
+                 "supersedes_id": out.supersedes_id, "snapshot_id": ctx.snapshot_id},
+    )  # fmt: skip
+    return out
+
+
+@router.get("/lineage", response_model=LineageOut, summary="Kuzatuvning kelib chiqishi: fayl, qator, sha256")
+def get_lineage(
+    dataset_id: str,
+    observation_id: str,
+    _: Principal = Depends(require("sources.read")),
+    conn: Connection = DB,
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> LineageOut:
+    return service.lineage(conn, ctx.duck(), ctx.snapshot_id, dataset_id, observation_id)
+
+
+@router.get("/snapshots", response_model=list[SnapshotOut], summary="Snapshotlar")
+def get_snapshots(
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    _: Principal = Depends(require("sources.read")),
+    conn: Connection = DB,
+) -> list[SnapshotOut]:
+    return service.list_snapshots(conn, limit)
+
+
+@router.post("/snapshots", response_model=JobRef, status_code=202, summary="Snapshot qurish (fon vazifasi)")
+def post_snapshot(
+    request: Request,
+    body: SnapshotBuildIn | None = None,
+    principal: Principal = Depends(require("snapshots.build")),
+    conn: Connection = DB,
+) -> JobRef:
+    active = service.active_build_job(conn)
+    if active is not None:  # one build at a time: a second request returns the queued or running job
+        return JobRef(job_id=str(active.id), status=active.status, kind=active.kind)
+    promote = body.promote if body is not None else True
+    job_id = jobs.enqueue(conn, "snapshot.build", {"promote": promote}, created_by=principal.user_id)
+    audit.record(
+        conn,
+        action="snapshots.build",
+        actor_id=str(principal.user_id),
+        actor_username=principal.username,
+        ip=client_ip(request),
+        resource_type="job",
+        resource_id=str(job_id),
+        details={"promote": promote},
+    )
+    return JobRef(job_id=str(job_id), status="queued", kind="snapshot.build")
+
+
+@router.post(
+    "/snapshots/{snapshot_id}/promote", response_model=SnapshotOut, summary="Snapshotni joriy qilish"
+)
+def post_promote(
+    snapshot_id: str,
+    request: Request,
+    principal: Principal = Depends(require("snapshots.build")),
+    conn: Connection = DB,
+) -> SnapshotOut:
+    out = service.promote(snapshot_id)
+    audit.record(
+        conn,
+        action="snapshots.promote",
+        actor_id=str(principal.user_id),
+        actor_username=principal.username,
+        ip=client_ip(request),
+        resource_type="snapshot",
+        resource_id=snapshot_id,
+        details={},
+    )
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ dynamic paths
+@router.get("/{source_id}", response_model=SourceOut, summary="Manba")
+def get_source(
+    source_id: str,
+    _: Principal = Depends(require("sources.read")),
+    conn: Connection = DB,
+    con: duckdb.DuckDBPyConnection | None = Depends(optional_snapshot),
+) -> SourceOut:
+    return service.get_source(conn, con, source_id)
+
+
+@router.get("/{source_id}/files", response_model=list[SourceFileOut], summary="Manba fayllari")
+def get_files(
+    source_id: str, _: Principal = Depends(require("sources.read")), conn: Connection = DB
+) -> list[SourceFileOut]:
+    service.get_source(conn, None, source_id)
+    return service.list_files(conn, source_id)
+
+
+@router.post("/{source_id}/files", response_model=UploadOut, status_code=202, summary="Fayl yuklash")
+def post_file(
+    source_id: str,
+    request: Request,
+    file: Annotated[UploadFile, File()],
+    data_class: Annotated[Provenance | None, Form()] = None,
+    principal: Principal = Depends(require("sources.manage")),
+    conn: Connection = DB,
+) -> UploadOut:
+    spec = catalog.SOURCES_BY_ID.get(source_id)
+    if spec is None:
+        service.get_source(conn, None, source_id)  # raises NotFound
+        raise AssertionError
+    if source_id in NO_UPLOAD_SOURCES:
+        raise UnprocessableData(NO_UPLOAD_SOURCES[source_id], code="registry_in_place")
+    name = (file.filename or "upload").rsplit("/", 1)[-1][:200]
+    if catalog.detect_kind(source_id, name) is None:
+        raise UnprocessableData(f"Fayl turi aniqlanmadi: {name}", code="unknown_file_kind")
+    settings = get_settings()
+    store = LocalObjectStore(settings.objects_dir)
+    try:
+        stored = store.put_stream(file.file, max_bytes=settings.max_upload_mb * 1024 * 1024)
+    except ObjectTooLarge as exc:
+        raise ApiError(
+            f"Fayl {settings.max_upload_mb} MB dan katta.", code="upload_too_large", status=413
+        ) from exc
+    with store.open(stored.key) as fh:
+        head = fh.read()
+    detected = sniff(head)
+    if detected in ("xlsx", "zip"):
+        guard_archive(head)
+    kind = catalog.file_kind(source_id, catalog.detect_kind(source_id, name) or "")
+    allowed = {kind.format} | ({"xlsx"} if kind.kind == "price_observation_csv_v1" else set())
+    if detected not in allowed:
+        raise UnprocessableData(f"Fayl formati {detected}, kutilgan {kind.format}.", code="format_mismatch")
+    row, created = ingest.register_file(
+        conn,
+        store,
+        source_id,
+        original_name=name,
+        origin="upload",
+        data_class=data_class.value if data_class else None,
+        received_by=principal.user_id,
+        stored=stored,
+    )
+    job_ref = None
+    run_id = None
+    if created or row.status == "received":
+        job_id = jobs.enqueue(
+            conn,
+            "source.ingest_file",
+            {"file_id": str(row.id)},
+            created_by=principal.user_id,
+            idempotency_key=f"source.ingest_file:{row.id}",
+        )
+        job_ref = JobRef(job_id=str(job_id), status="queued", kind="source.ingest_file")
+    else:
+        run_id = ingest.record_duplicate_attempt(conn, row, triggered_by=principal.user_id)["run_id"]
+    audit.record(
+        conn,
+        action="sources.file_upload",
+        actor_id=str(principal.user_id),
+        actor_username=principal.username,
+        ip=client_ip(request),
+        resource_type="source_file",
+        resource_id=str(row.id),
+        details={"source_id": source_id, "name": name, "sha256": row.sha256, "bytes": row.bytes,
+                 "duplicate": not created, "data_class": row.data_class},
+    )  # fmt: skip
+    current = ingest.get_file(conn, row.id)
+    return UploadOut(file=service.file_out(current), duplicate=not created, job=job_ref, run_id=run_id)

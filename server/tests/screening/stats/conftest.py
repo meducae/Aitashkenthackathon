@@ -48,3 +48,27 @@ def _assert_wire_clean(result: AnalyticResult) -> dict:
 @pytest.fixture(scope="session")
 def wire_clean() -> Callable[[AnalyticResult], dict]:
     return _assert_wire_clean
+
+
+@pytest.fixture()
+def mutated(stats_snapshot: Path, tmp_path: Path) -> Iterator[Callable[[str], AnalyticsContextImpl]]:
+    """A copy of the fixture snapshot changed by SQL (several statements separated by ';'), opened read-only."""
+    import shutil
+
+    import duckdb
+
+    opened: list[AnalyticsContextImpl] = []
+
+    def make(sql: str) -> AnalyticsContextImpl:
+        path = tmp_path / f"mutated_{len(opened)}.duckdb"
+        shutil.copy(stats_snapshot, path)
+        con = duckdb.connect(str(path))
+        con.execute(sql)
+        con.close()
+        context = fixture_context(str(path))
+        opened.append(context)
+        return context
+
+    yield make
+    for context in opened:
+        context.close()
