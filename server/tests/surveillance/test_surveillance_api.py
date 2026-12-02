@@ -1,0 +1,280 @@
+"""Surveillance routes against PostgreSQL: current-snapshot resolution, permissions, validation (422), the run job and
+its stored episodes and signals, the Excel export, upload verification and the latency of a matrix page."""
+
+from __future__ import annotations
+
+import io
+import statistics
+import time
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, date, datetime
+
+import pytest
+from openpyxl import load_workbook
+from sqlalchemy import delete, update
+from sqlalchemy.dialects.postgresql import insert
+from surveillance_helpers import DAYS
+from test_surveillance_upload import sample_csv
+
+from xray.db.schema import ana, reg
+from xray.modules.ops.jobs import claim, run_one
+from xray.modules.surveillance import service
+from xray.warehouse.access import invalidate_cache
+from xray.warehouse.testing import TRUTH, build_fixture_snapshot
+
+SNAPSHOT_ID = "snp_surveillance_api"
+BASE = "/api/v1/surveillance"
+DS = TRUTH.daily_dataset
+WINDOW = {"dataset_id": DS, "date_from": DAYS[0].isoformat(), "date_to": DAYS[-1].isoformat()}
+RATE_ID = uuid.UUID("00000000-0000-7000-8000-00000000716a")
+
+
+@pytest.fixture(scope="module")
+def current_snapshot(engine, tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:  # type: ignore[no-untyped-def]
+    """Its own fixture file registered as the current ready snapshot, and a test base rate of 5 % (test data only)."""
+    path = tmp_path_factory.mktemp("surveillance_api") / "fixture.duckdb"
+    build_fixture_snapshot(path)
+    with engine.begin() as conn:
+        conn.execute(update(ana.snapshots).where(ana.snapshots.c.is_current).values(is_current=False))
+        stmt = insert(ana.snapshots).values(
+            id=SNAPSHOT_ID,
+            status="ready",
+            code_version="test",
+            inputs={"fixture": True},
+            path=str(path),
+            is_current=True,
+        )
+        conn.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[ana.snapshots.c.id],
+                set_={"status": "ready", "path": str(path), "is_current": True},
+            )
+        )
+        conn.execute(
+            reg.reference_rates.insert().values(
+                id=RATE_ID,
+                rate_id="cbu_base_rate",
+                value=5.0,
+                effective_from=date(2024, 1, 1),
+                source_url="test://surveillance-api",
+                retrieved_at=datetime(2026, 12, 2, tzinfo=UTC),
+            )
+        )
+    invalidate_cache()
+    service.clear_cache()
+    yield SNAPSHOT_ID
+    with engine.begin() as conn:
+        conn.execute(update(ana.snapshots).where(ana.snapshots.c.id == SNAPSHOT_ID).values(is_current=False))
+        conn.execute(delete(reg.reference_rates).where(reg.reference_rates.c.id == RATE_ID))
+    invalidate_cache()
+
+
+def test_authentication_is_required(client, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    client.headers.pop("X-CSRF-Token", None)
+    client.cookies.clear()
+    assert client.get(f"{BASE}/datasets").status_code == 401
+    assert client.get(f"{BASE}/uzex/matrix", params=WINDOW).status_code == 401
+
+
+def test_datasets_and_rules(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    resp = client.get(f"{BASE}/datasets")
+    assert resp.status_code == 200, resp.text
+    daily = next(d for d in resp.json() if d["dataset_id"] == DS)
+    assert daily["price_types"][0] == {"price_type": "range_min", "label_uz": "minimal narx", "primary": True}
+    assert daily["data_class"] == "synthetic_evaluation" and daily["series_count"] == 8
+    rules = client.get(f"{BASE}/rules")
+    assert rules.status_code == 200
+    assert {r["rule_id"] for r in rules.json()} >= {"sharp_price_swing", "price_episode", "insufficient_data"}
+
+
+def test_matrix_page(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    resp = client.get(f"{BASE}/uzex/matrix", params={**WINDOW, "limit": 2, "sort": "cumulative_desc"})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert (
+        body["context"]["snapshot_id"] == current_snapshot
+        and body["context"]["provenance"] == "synthetic_evaluation"
+    )
+    assert body["total_rows"] == 4 and [r["entity_id"] for r in body["rows"]] == ["E2", "E1"]
+    assert {i["flag"] for i in body["legend"] if i["tone"] == "flag"} == {
+        "consecutive_increase",
+        "sudden_increase",
+        "sharp_price_swing",
+    }
+    cell = body["rows"][0]["cells"][body["dates"].index(DAYS[60].isoformat())]
+    assert cell["price"] == "13392000.0000" and "sudden_increase" in cell["flags"]  # exact money as a string
+    swing = next(i for i in body["legend"] if i["flag"] == "sharp_price_swing")
+    assert "hisoblanmadi" not in swing["condition"]  # the stored test base rate is used
+
+
+def test_matrix_validation_is_422(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    url = f"{BASE}/uzex/matrix"
+    unknown = client.get(url, params={"dataset_id": "no_such_dataset"})
+    assert unknown.status_code == 422 and unknown.json()["code"] == "unknown_dataset"
+    for bad in (
+        {"unexpected": "x"},
+        {"limit": 0},
+        {"mode": "loose"},
+        {"min_move_pct": -1},
+        {"sort": "price"},
+    ):
+        assert client.get(url, params={**WINDOW, **bad}).status_code == 422, bad
+    wrong_type = client.get(url, params={**WINDOW, "price_type": "executed"})
+    assert wrong_type.status_code == 422 and wrong_type.json()["code"] == "unknown_price_type"
+    reversed_window = client.get(
+        url, params={**WINDOW, "date_from": DAYS[-1].isoformat(), "date_to": DAYS[0].isoformat()}
+    )
+    assert reversed_window.status_code == 422 and reversed_window.json()["code"] == "invalid_window"
+
+
+def test_matrix_export(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["admin"])  # market.read without market.export
+    assert client.get(f"{BASE}/uzex/matrix.xlsx", params=WINDOW).status_code == 403
+    users.login(client, ["analyst"])
+    resp = client.get(f"{BASE}/uzex/matrix.xlsx", params={**WINDOW, "mode": "non_decreasing"})
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"].startswith("application/vnd.openxmlformats")
+    assert "attachment" in resp.headers["content-disposition"]
+    wb = load_workbook(io.BytesIO(resp.content))
+    assert wb.sheetnames == ["Matritsa", "Belgilar", "Izoh"]
+    ws = wb["Matritsa"]
+    head = {ws.cell(r, 1).value: ws.cell(r, 2).value for r in range(1, 20)}
+    assert head["Ma’lumot sinfi"] == "Sintetik baholash (synthetic_evaluation)"
+    assert head["Ma’lumotlar to‘plami"] == f"Sun’iy sinov ma’lumoti ({DS})"
+    assert head["mode"] == "non_decreasing" and head["date_from"] == DAYS[0].isoformat()
+    assert head["price_type"] == "range_min (minimal narx) — standart"
+    cells = [c for row in wb.worksheets for line in row.iter_rows() for c in line if c.value is not None]
+    assert all(c.data_type != "f" for c in cells)
+    red = [c for line in ws.iter_rows() for c in line if c.fill.fgColor.rgb in ("00F4C7C3", "FFF4C7C3")]
+    assert red and all(c.comment is not None and c.comment.text for c in red)
+    assert wb["Belgilar"].max_row == len(red) + 1
+
+
+def test_enterprise_series_api(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    resp = client.get(f"{BASE}/uzex/enterprises/E1", params={"dataset_id": DS, "price_type": "range_max"})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["series_key"].endswith("|E1|sugar~fx000003|range_max|t|exchange|spot")
+    assert body["price_unit_label"] == "so‘m/t" and body["spec_label"] == "Shakar TS-2, 50 kg (sinov)"
+    assert [e["increases"] for e in body["episodes"]] == [5]
+    missing = client.get(f"{BASE}/uzex/enterprises/E9", params={"dataset_id": DS})
+    assert missing.status_code == 422 and missing.json()["code"] == "unknown_series"
+
+
+def _drain(engine) -> list[str]:  # type: ignore[no-untyped-def]
+    import xray.modules.surveillance.jobs  # noqa: F401  (registers the handler)
+
+    outcomes = []
+    while (row := claim(engine, ["surveillance.run"])) is not None:
+        outcomes.append(run_one(engine, row))
+    return outcomes
+
+
+def test_run_job_stores_episodes_and_signals(client, users, engine, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])  # no screening.run
+    assert client.post(f"{BASE}/runs", json={"dataset_id": DS}).status_code == 403
+    users.login(client, ["data_operator"])
+    assert client.get(f"{BASE}/runs", params={"dataset_id": DS}).json() == []
+    bad = client.post(f"{BASE}/runs", json={"dataset_id": "no_such_dataset"})
+    assert bad.status_code == 422 and bad.json()["code"] == "unknown_dataset"
+    assert client.post(f"{BASE}/runs", json={"dataset_id": DS, "extra": 1}).status_code == 422
+    first = client.post(f"{BASE}/runs", json={"dataset_id": DS})
+    assert first.status_code == 202, first.text
+    again = client.post(f"{BASE}/runs", json={"dataset_id": DS})
+    assert again.json()["job_id"] == first.json()["job_id"]  # a queued run is not duplicated
+    assert _drain(engine) == ["succeeded"]
+    runs = client.get(f"{BASE}/runs", params={"dataset_id": DS}).json()
+    assert runs[0]["status"] == "succeeded" and runs[0]["snapshot_id"] == current_snapshot
+    assert len(runs[0]["rule_versions"]) == 9 and runs[0]["counts"]["episodes"] == 4
+
+    users.login(client, ["analyst"])
+    eps = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS}).json()
+    assert eps["total"] == 4 and all(uuid.UUID(e["id"]) for e in eps["items"])
+    assert eps["items"][0]["start_date"] == DAYS[60].isoformat()  # newest first
+    e1 = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS, "entity_id": "E1"}).json()
+    assert e1["total"] == 2 and {e["observed_days"] for e in e1["items"]} == {5}
+    big = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS, "min_cumulative_pct": 6}).json()
+    assert {e["entity_id"] for e in big["items"]} == {"E2"}
+
+    sig = client.get(f"{BASE}/signals", params={"dataset_id": DS, "limit": 500}).json()
+    assert sig["total"] == runs[0]["counts"]["signals"] and sig["items"][0]["priority_tier"] == "high"
+    swings = client.get(f"{BASE}/signals", params={"dataset_id": DS, "kind": "sharp_price_swing"}).json()
+    assert swings["total"] == 4 and {s["entity_id"] for s in swings["items"]} == {"E1", "E2"}
+    assert all(s["threshold"]["base_rate_pct"] == 5.0 for s in swings["items"])
+    only_e1 = client.get(
+        f"{BASE}/signals", params={"dataset_id": DS, "entity_id": "E1", "tier": "high"}
+    ).json()
+    assert only_e1["total"] == 2 and all(s["entity_id"] == "E1" for s in only_e1["items"])
+    one = swings["items"][0]
+    detail = client.get(f"{BASE}/signals/{one['id']}")
+    assert detail.status_code == 200 and detail.json() == one
+    assert detail.json()["evidence_observation_ids"]
+    assert client.get(f"{BASE}/signals/{uuid.uuid4()}").status_code == 404
+    assert client.get(f"{BASE}/signals/not-a-uuid").status_code == 404
+    assert client.get(f"{BASE}/signals", params={"dataset_id": DS, "tier": "urgent"}).status_code == 422
+
+    series = client.get(f"{BASE}/uzex/enterprises/E1", params={"dataset_id": DS}).json()
+    stored = {e["id"] for e in e1["items"]}
+    assert {e["id"] for e in series["episodes"]} <= stored  # the live series links to the stored records
+    assert series["signals"] and {s["id"] for s in series["signals"]} <= {s["id"] for s in sig["items"]}
+
+    users.login(client, ["admin"])  # no signals.read
+    assert client.get(f"{BASE}/signals", params={"dataset_id": DS}).status_code == 403
+
+
+def test_post_without_csrf_is_rejected(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["data_operator"])
+    token = client.headers.pop("X-CSRF-Token")
+    try:
+        resp = client.post(f"{BASE}/runs", json={"dataset_id": DS})
+        assert resp.status_code == 403 and resp.json()["code"] == "csrf_failed"
+    finally:
+        client.headers["X-CSRF-Token"] = token
+
+
+def test_verify_upload_api(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    raw, _ = sample_csv()
+    url = f"{BASE}/verify-upload"
+    ok = client.post(
+        url, files={"file": ("narxlar.csv", raw, "text/csv")}, data={"data_class": "observed_public"}
+    )
+    assert ok.status_code == 200, ok.text
+    body = ok.json()
+    assert body["rows_accepted"] == 36 and body["episodes"][0]["observation_ids"][0] == "line:7"
+    assert {s["kind"] for s in body["signals"]} == {"persistent_price_increase", "abnormal_market_deviation"}
+    bad_class = client.post(url, files={"file": ("x.csv", raw, "text/csv")}, data={"data_class": "retail"})
+    assert bad_class.status_code == 422 and bad_class.json()["code"] == "invalid_data_class"
+    bad_header = client.post(
+        url, files={"file": ("x.csv", b"a,b\n1,2\n", "text/csv")}, data={"data_class": "observed_public"}
+    )
+    assert bad_header.status_code == 422 and bad_header.json()["code"] == "csv_header"
+    assert client.post(url, data={"data_class": "observed_public"}).status_code == 422  # no file
+
+
+def test_matrix_page_latency(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    """Measured, not tuned: one cold request (series computed and cached) and 30 page requests on the fixture."""
+    users.login(client, ["analyst"])
+    service.clear_cache()
+    params = {**WINDOW, "limit": 2}
+    t0 = time.perf_counter()
+    assert client.get(f"{BASE}/uzex/matrix", params=params).status_code == 200
+    cold = time.perf_counter() - t0
+    warm = []
+    for i in range(30):
+        t0 = time.perf_counter()
+        resp = client.get(f"{BASE}/uzex/matrix", params={**params, "offset": i % 4, "sort": "entity"})
+        warm.append(time.perf_counter() - t0)
+        assert resp.status_code == 200
+    p50 = statistics.median(warm)
+    p95 = sorted(warm)[int(0.95 * len(warm)) - 1]
+    print(
+        f"\nmatrix page latency (fixture, 4 series x 120 trading days): cold {cold * 1000:.0f} ms, "
+        f"warm p50 {p50 * 1000:.0f} ms, p95 {p95 * 1000:.0f} ms"
+    )
+    assert p95 < 1.0 and cold < 5.0

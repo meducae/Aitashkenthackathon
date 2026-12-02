@@ -1,0 +1,390 @@
+"""Persisted surveillance runs (ana.screening_runs, method uzex_daily_surveillance), their episodes
+(ana.price_episodes) and signals (ana.signals, shared with the cartel screens: every query here is restricted to this
+method's runs). Lists read the newest succeeded run of a dataset on the current snapshot.
+
+ana.signals mapping: metrics = observed, threshold, baseline, method, rule id and version, recommendation;
+reliability = data quality; entities = the subject series; evidence_refs = {"observation_ids": [...]}."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import Connection, Select, and_, func, or_, select
+
+from xray.contracts.surveillance import (
+    Episode,
+    EpisodeQuery,
+    SignalQuery,
+    SurveillanceRunOut,
+    SurveillanceSignal,
+)
+from xray.core.ids import uuid7
+from xray.core.schemas import Page
+from xray.core.timeutil import utcnow
+from xray.db.schema import ana
+from xray.modules.surveillance.rules import RuleSet
+from xray.modules.surveillance.service import METHOD_ID, METHOD_VERSION, Computation, episode_model
+
+CHUNK = 1000
+
+
+def create_run(
+    conn: Connection,
+    *,
+    snapshot_id: str,
+    dataset_id: str,
+    rules: RuleSet,
+    job_id: UUID | None,
+    triggered_by: UUID | None,
+) -> UUID:
+    run_id = uuid7()
+    conn.execute(
+        ana.screening_runs.insert().values(
+            id=run_id,
+            snapshot_id=snapshot_id,
+            method_id=METHOD_ID,
+            method_version=METHOD_VERSION,
+            dataset_id=dataset_id,
+            params={
+                "rule_versions": rules.versions(),
+                "rules": {r.rule_id: r.params for r in rules.as_list()},
+            },
+            status="running",
+            job_id=job_id,
+            triggered_by=triggered_by,
+            started_at=utcnow(),
+        )
+    )
+    return run_id
+
+
+def finish_run(
+    conn: Connection,
+    run_id: UUID,
+    status: str,
+    *,
+    stats: dict[str, Any] | None = None,
+    error: dict[str, Any] | None = None,
+) -> None:
+    conn.execute(
+        ana.screening_runs.update()
+        .where(ana.screening_runs.c.id == run_id)
+        .values(status=status, stats=stats or {}, error=error, finished_at=utcnow())
+    )
+
+
+def save_computation(conn: Connection, run_id: UUID, comp: Computation) -> dict[str, int]:
+    episodes: list[dict[str, Any]] = []
+    for r in comp.results:
+        s = r.series
+        for span in r.episodes:
+            e = episode_model(r, span, comp.params, comp.rules)
+            episodes.append(
+                {
+                    "id": uuid7(),
+                    "run_id": run_id,
+                    "episode_key": e.episode_key,
+                    "dataset_id": e.dataset_id,
+                    "data_class": e.data_class,
+                    "series_key": e.series_key,
+                    "entity_id": e.entity_id,
+                    "owner_id": s.owner_id,
+                    "product_key": e.product_key,
+                    "price_type": e.price_type,
+                    "mode": e.mode,
+                    "before_date": e.before_date,
+                    "start_date": e.start_date,
+                    "end_date": e.end_date,
+                    "before_price": e.before_price,
+                    "end_price": e.end_price,
+                    "cumulative_pct": e.cumulative_pct,
+                    "increases": e.increases,
+                    "observed_days": e.observed_days,
+                    "calendar_days": e.calendar_days,
+                    "missing_trading_days": e.missing_trading_days,
+                    "status": e.status,
+                    "rule_version": e.rule_version,
+                    "evidence_refs": {
+                        "observation_ids": e.observation_ids,
+                        "entity_label": s.entity_label,
+                        "spec_label": s.spec_label,
+                        "price_unit_label": s.price_unit_label,
+                    },
+                }
+            )
+    for i in range(0, len(episodes), CHUNK):
+        conn.execute(ana.price_episodes.insert(), episodes[i : i + CHUNK])
+    signals: list[dict[str, Any]] = []
+    for rank, d in enumerate(comp.signals, start=1):
+        signals.append(
+            {
+                "id": uuid7(),
+                "run_id": run_id,
+                "signal_key": d.signal_key,
+                "kind": d.kind,
+                "dataset_id": d.dataset_id,
+                "provenance": d.data_class,
+                "product_key": d.product_key,
+                "region_id": None,
+                "direction": d.direction,
+                "period_start": d.start_date,
+                "period_end": d.end_date,
+                "selected_date": None,
+                "title": d.title,
+                "metrics": {
+                    "observed": d.observed,
+                    "threshold": d.threshold,
+                    "baseline": d.baseline,
+                    "method": d.method,
+                    "rule_id": d.rule_id,
+                    "rule_version": d.rule_version,
+                    "recommendation_uz": d.recommendation_uz,
+                    "series_key": d.series_key,
+                    "price_type": d.price_type,
+                },
+                "entities": (
+                    [
+                        {
+                            "entity_id": d.entity_id,
+                            "entity_label": d.entity_label,
+                            "series_key": d.series_key,
+                            "price_type": d.price_type,
+                            "role": "subject",
+                        }
+                    ]
+                    if d.entity_id
+                    else []
+                ),
+                "priority_rank": rank,
+                "priority_tier": d.priority_tier,
+                "priority_components": {
+                    "tier": d.priority_tier,
+                    "tier_basis": f"{d.kind}: {d.rule_id} v{d.rule_version}",
+                    "magnitude": d.magnitude,
+                    "note": "Tartib — daraja, so‘ng kattalik; ehtimol emas.",
+                },
+                "reliability": d.data_quality,
+                "alternatives": d.alternatives,
+                "evidence_refs": {"observation_ids": d.evidence_ids},
+            }
+        )
+    for i in range(0, len(signals), CHUNK):
+        conn.execute(ana.signals.insert(), signals[i : i + CHUNK])
+    return comp.counts()
+
+
+def latest_run_id(conn: Connection, dataset_id: str, snapshot_id: str) -> UUID | None:
+    r = ana.screening_runs.c
+    return conn.execute(
+        select(r.id)
+        .where(
+            r.method_id == METHOD_ID,
+            r.dataset_id == dataset_id,
+            r.snapshot_id == snapshot_id,
+            r.status == "succeeded",
+        )
+        .order_by(r.finished_at.desc(), r.id.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+
+
+def active_run_job(conn: Connection, dataset_id: str) -> Any:
+    """A queued or running surveillance job of this dataset, if any (a second request returns it, not a duplicate)."""
+    from xray.db.schema.ops import jobs
+
+    return conn.execute(
+        select(jobs.c.id, jobs.c.status)
+        .where(
+            jobs.c.kind == "surveillance.run",
+            jobs.c.status.in_(("queued", "running")),
+            jobs.c.payload["dataset_id"].astext == dataset_id,
+        )
+        .order_by(jobs.c.created_at.desc())
+        .limit(1)
+    ).first()
+
+
+def list_runs(conn: Connection, dataset_id: str, limit: int = 20) -> list[SurveillanceRunOut]:
+    r = ana.screening_runs.c
+    rows = (
+        conn.execute(
+            select(ana.screening_runs)
+            .where(r.method_id == METHOD_ID, r.dataset_id == dataset_id)
+            .order_by(r.created_at.desc(), r.id.desc())
+            .limit(limit)
+        )
+        .mappings()
+        .all()
+    )
+    return [
+        SurveillanceRunOut(
+            id=str(row["id"]),
+            dataset_id=row["dataset_id"],
+            status=row["status"],
+            snapshot_id=row["snapshot_id"],
+            rule_versions=dict((row["params"] or {}).get("rule_versions", {})),
+            counts={k: int(v) for k, v in (row["stats"] or {}).items() if isinstance(v, int)},
+            started_at=row["started_at"].isoformat() if row["started_at"] else None,
+            finished_at=row["finished_at"].isoformat() if row["finished_at"] else None,
+        )
+        for row in rows
+    ]
+
+
+def _episode(row: Any) -> Episode:
+    refs = row["evidence_refs"] or {}
+    return Episode(
+        id=str(row["id"]),
+        episode_key=row["episode_key"],
+        dataset_id=row["dataset_id"],
+        data_class=row["data_class"],
+        series_key=row["series_key"],
+        entity_id=row["entity_id"],
+        entity_label=refs.get("entity_label", row["entity_id"]),
+        product_key=row["product_key"],
+        price_type=row["price_type"],
+        mode=row["mode"],
+        before_date=row["before_date"],
+        start_date=row["start_date"],
+        end_date=row["end_date"],
+        before_price=row["before_price"],
+        end_price=row["end_price"],
+        cumulative_pct=row["cumulative_pct"],
+        increases=row["increases"],
+        observed_days=row["observed_days"],
+        calendar_days=row["calendar_days"],
+        missing_trading_days=row["missing_trading_days"],
+        status=row["status"],
+        rule_version=row["rule_version"],
+        observation_ids=list(refs.get("observation_ids", [])),
+    )
+
+
+def _page(conn: Connection, stmt: Select[Any], limit: int, offset: int) -> tuple[list[Any], int]:
+    total = conn.execute(select(func.count()).select_from(stmt.order_by(None).subquery())).scalar_one()
+    rows = conn.execute(stmt.limit(limit).offset(offset)).mappings().all()
+    return list(rows), int(total)
+
+
+def episodes_page(conn: Connection, run_id: UUID | None, q: EpisodeQuery) -> Page[Episode]:
+    if run_id is None:
+        return Page[Episode](items=[], total=0, limit=q.limit, offset=q.offset)
+    e = ana.price_episodes.c
+    cond = [e.run_id == run_id]
+    if q.product_key:
+        cond.append(e.product_key.in_(q.product_key))
+    if q.entity_id:
+        cond.append(e.entity_id.in_(q.entity_id))
+    if q.status:
+        cond.append(e.status == q.status)
+    if q.min_cumulative_pct is not None:
+        cond.append(e.cumulative_pct >= q.min_cumulative_pct)
+    if q.date_from:
+        cond.append(e.end_date >= q.date_from)
+    if q.date_to:
+        cond.append(e.start_date <= q.date_to)
+    stmt = (
+        select(ana.price_episodes)
+        .where(and_(*cond))
+        .order_by(e.start_date.desc(), e.cumulative_pct.desc(), e.series_key)
+    )
+    rows, total = _page(conn, stmt, q.limit, q.offset)
+    return Page[Episode](items=[_episode(r) for r in rows], total=total, limit=q.limit, offset=q.offset)
+
+
+def _signal(row: Any) -> SurveillanceSignal:
+    m = row["metrics"] or {}
+    entity = (row["entities"] or [{}])[0] if row["entities"] else {}
+    return SurveillanceSignal(
+        id=str(row["id"]),
+        signal_key=row["signal_key"],
+        kind=row["kind"],
+        data_class=row["provenance"],
+        title=row["title"],
+        entity_id=entity.get("entity_id"),
+        entity_label=entity.get("entity_label"),
+        series_key=m.get("series_key"),
+        price_type=m.get("price_type"),
+        product_key=row["product_key"],
+        start_date=row["period_start"],
+        end_date=row["period_end"],
+        observed=m.get("observed", {}),
+        threshold=m.get("threshold", {}),
+        baseline=m.get("baseline", {}),
+        method=m.get("method", ""),
+        rule_version=f"{m.get('rule_id')} v{m.get('rule_version')}",
+        data_quality=row["reliability"] or {},
+        alternatives=row["alternatives"] or [],
+        recommendation_uz=m.get("recommendation_uz", ""),
+        evidence_observation_ids=list((row["evidence_refs"] or {}).get("observation_ids", [])),
+        priority_tier=row["priority_tier"],
+    )
+
+
+def signals_page(conn: Connection, run_id: UUID | None, q: SignalQuery) -> Page[SurveillanceSignal]:
+    if run_id is None:
+        return Page[SurveillanceSignal](items=[], total=0, limit=q.limit, offset=q.offset)
+    s = ana.signals.c
+    cond = [s.run_id == run_id]
+    if q.kind:
+        cond.append(s.kind.in_(q.kind))
+    if q.product_key:
+        cond.append(s.product_key.in_(q.product_key))
+    if q.entity_id:
+        cond.append(or_(*[s.entities.contains([{"entity_id": e}]) for e in q.entity_id]))
+    if q.tier:
+        cond.append(s.priority_tier == q.tier)
+    if q.date_from:
+        cond.append(s.period_end >= q.date_from)
+    if q.date_to:
+        cond.append(s.period_start <= q.date_to)
+    stmt = select(ana.signals).where(and_(*cond)).order_by(s.priority_rank, s.id)
+    rows, total = _page(conn, stmt, q.limit, q.offset)
+    return Page[SurveillanceSignal](
+        items=[_signal(r) for r in rows], total=total, limit=q.limit, offset=q.offset
+    )
+
+
+def get_signal(conn: Connection, signal_id: UUID) -> SurveillanceSignal | None:
+    row = (
+        conn.execute(
+            select(ana.signals)
+            .join(ana.screening_runs, ana.screening_runs.c.id == ana.signals.c.run_id)
+            .where(ana.signals.c.id == signal_id, ana.screening_runs.c.method_id == METHOD_ID)
+        )
+        .mappings()
+        .first()
+    )
+    return _signal(row) if row else None
+
+
+def resolve_ids(
+    conn: Connection, run_id: UUID | None, episode_keys: Sequence[str], signal_keys: Sequence[str]
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Stored ids of live-computed episodes and signals, so the enterprise page links to the persisted records."""
+    if run_id is None:
+        return {}, {}
+    eps = {}
+    if episode_keys:
+        eps = {
+            k: str(i)
+            for k, i in conn.execute(
+                select(ana.price_episodes.c.episode_key, ana.price_episodes.c.id).where(
+                    ana.price_episodes.c.run_id == run_id,
+                    ana.price_episodes.c.episode_key.in_(list(episode_keys)),
+                )
+            ).all()
+        }
+    sigs = {}
+    if signal_keys:
+        sigs = {
+            k: str(i)
+            for k, i in conn.execute(
+                select(ana.signals.c.signal_key, ana.signals.c.id).where(
+                    ana.signals.c.run_id == run_id, ana.signals.c.signal_key.in_(list(signal_keys))
+                )
+            ).all()
+        }
+    return eps, sigs
