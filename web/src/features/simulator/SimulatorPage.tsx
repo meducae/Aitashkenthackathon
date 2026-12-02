@@ -120,6 +120,11 @@ export default function SimulatorPage() {
               onCancel={canRun ? (id) => cancel.mutate(id) : undefined}
               cancelling={cancel.isPending}
             />
+            {cancel.isError && (
+              <p className={styles.formError} role="alert">
+                {problemMessage(cancel.error)}
+              </p>
+            )}
           </Section>
           {canRun ? (
             <Section title="Ssenariy muharriri" level={2} description={scenario ? `Asos: ${scenario.name}` : 'Yangi ssenariy'}>

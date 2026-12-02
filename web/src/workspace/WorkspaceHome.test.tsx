@@ -32,23 +32,24 @@ function renderHome() {
   )
 }
 
-describe('WorkspaceHome (/ish)', () => {
+describe('WorkspaceHome (/ish)', { timeout: 20_000 }, () => {
   it('shows the observed and the simulated panel side by side, each with its own class', async () => {
     permissions.add('market.read')
     renderHome()
-    expect(screen.getByRole('heading', { level: 1, name: 'Bozor holati' })).toBeTruthy()
+    // The page body is a lazy chunk; its first import compiles the design-system modules, slow under a full test run.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bozor holati' }, { timeout: 10_000 })).toBeTruthy()
     const observed = screen.getByRole('region', { name: 'Kuzatilgan bozor' })
     expect(observed.textContent).toContain('Kuzatilgan · ochiq manba')
     expect(observed.textContent).not.toContain('Simulyatsiya')
     expect(screen.getByRole('link', { name: 'Monitoring markazini ochish' }).getAttribute('href')).toBe('/monitoring')
-    expect((await screen.findByRole('region', { name: 'Bozor simulyatsiyasi' })).textContent).toBe('faqat ko‘rish')
+    expect((await screen.findByRole('region', { name: 'Bozor simulyatsiyasi' }, { timeout: 10_000 })).textContent).toBe('faqat ko‘rish')
   })
 
   it('lets a user with simulation.run start runs from the panel', async () => {
     permissions.add('market.read')
     permissions.add('simulation.run')
     renderHome()
-    expect((await screen.findByRole('region', { name: 'Bozor simulyatsiyasi' })).textContent).toBe('ishga tushirish mumkin')
+    expect((await screen.findByRole('region', { name: 'Bozor simulyatsiyasi' }, { timeout: 10_000 })).textContent).toBe('ishga tushirish mumkin')
   })
 
   it('sends a user who may read neither panel to their first area, as before', () => {

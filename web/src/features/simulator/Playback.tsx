@@ -209,7 +209,7 @@ export function Playback({ scenario, baseline, compare, product, startDate, shoc
         <p className={styles.diffLine}>
           Shu kuni ssenariy − bazaviy (juftlangan replikatsiyalar):{' '}
           <strong>{formatCell(numOf(diffTable, diffRow, 'diff_pct'), columnOf(diffTable, 'diff_pct'), 2)}</strong>
-          {', 95% oraliq '}
+          {', replikatsiya oralig‘i '}
           {formatInterval(numOf(diffTable, diffRow, 'diff_pct_lo'), numOf(diffTable, diffRow, 'diff_pct_hi'), columnOf(diffTable, 'diff_pct'), 2)}
         </p>
       )}

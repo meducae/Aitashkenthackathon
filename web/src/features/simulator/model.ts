@@ -290,6 +290,8 @@ export interface CalibrationEstimate {
   consistent: boolean | null
   /** price-level estimates: the observed month and value in the source's unit */
   as_of?: string | null
+  /** set when the estimate failed validation and was kept out of the parameter sets ("validation_failed: …") */
+  rejected?: string[] | null
   observed?: number | null
   observed_unit?: string | null
 }

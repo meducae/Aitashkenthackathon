@@ -173,7 +173,14 @@ export function CalibrationEstimates({ estimates, layout = 'auto' }: { estimates
       id: 'consistent',
       header: 'Tekshiruv oynasi',
       cell: (e) =>
-        e.consistent === null ? (
+        e.rejected?.length ? (
+          <span className={styles.sourceCell}>
+            <Badge tone="warning" icon="warning" size="sm">
+              Rad etildi
+            </Badge>
+            <span className={styles.muted}>{e.rejected.join('; ')}</span>
+          </span>
+        ) : e.consistent === null ? (
           <span className={styles.muted}>tekshirilmaydi</span>
         ) : e.consistent ? (
           <Badge tone="success" icon="check" size="sm">
@@ -204,7 +211,11 @@ type ParamRecord = {
   identifiability: string
   source: string
   uncertainty?: Record<string, number> | null
+  /** calibrated values: the check on the independent window (passed | not_validated) */
+  validation?: { status: string; z?: number | null } | null
 }
+
+const VALIDATION_UZ: Record<string, string> = { passed: 'O‘tdi', not_validated: 'Tekshirilmagan' }
 
 function ParameterTable({ parameters }: { parameters: ParameterSet }) {
   const rows = parameters.parameters as unknown as ParamRecord[]
@@ -220,6 +231,14 @@ function ParameterTable({ parameters }: { parameters: ParameterSet }) {
           ? Object.entries(p.uncertainty)
               .map(([k, v]) => `${k}: ${formatNumber(v, 3)}`)
               .join(', ')
+          : '–',
+    },
+    {
+      id: 'validation',
+      header: 'Tekshiruv',
+      cell: (p) =>
+        p.validation
+          ? `${VALIDATION_UZ[p.validation.status] ?? p.validation.status}${typeof p.validation.z === 'number' ? ` (z ${formatNumber(p.validation.z, 2)})` : ''}`
           : '–',
     },
     { id: 'source', header: 'Manba', cell: (p) => <span className={styles.sourceText}>{p.source}</span> },

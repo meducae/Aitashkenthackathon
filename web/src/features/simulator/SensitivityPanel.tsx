@@ -141,7 +141,7 @@ export function SensitivityPanel({
         return typeof f?.value === 'number' ? `${formatNumber(f.value, 2)}%` : '–'
       },
     },
-    { id: 'interval', header: '95% oraliq', cell: ({ i }) => factOf(compares[i]?.data, 'final_period_diff_pct')?.note ?? '–' },
+    { id: 'interval', header: 'Oraliq (server izohi)', cell: ({ i }) => factOf(compares[i]?.data, 'final_period_diff_pct')?.note ?? '–' },
   ]
 
   return (

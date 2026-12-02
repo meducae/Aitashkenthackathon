@@ -84,7 +84,9 @@ export async function fetchCalibratedRuns(product: string, signal?: AbortSignal)
   const items: RunList[] = []
   let total = 0
   for (let page = 0; page < RUN_PAGES_MAX; page++) {
-    const query = { calibrated: true, product_key: product, status: 'succeeded', limit: RUN_PAGE, offset: page * RUN_PAGE }
+    // evaluation=false (session/simulation 7d3f99f) leaves detector-evaluation runs out; older servers ignore it and
+    // the paging below still finds the pair.
+    const query = { calibrated: true, evaluation: false, product_key: product, status: 'succeeded', limit: RUN_PAGE, offset: page * RUN_PAGE }
     const got = await getSignal<Page<RunList>>(`${SIM}/runs`, query, signal ?? new AbortController().signal)
     items.push(...got.items)
     total = got.total

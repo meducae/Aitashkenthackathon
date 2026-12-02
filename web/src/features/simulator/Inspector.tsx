@@ -123,7 +123,7 @@ function RegionView({ scenarioRun, baselineRun, scenarioResults, baselineResults
               id: 'basket',
               term: 'Qat’iy savat farqi',
               description: formatCell(numOf(impactTable, impactRow, 'fixed_basket_diff'), col),
-              note: `95% oraliq: ${formatInterval(numOf(impactTable, impactRow, 'fixed_basket_diff_lo'), numOf(impactTable, impactRow, 'fixed_basket_diff_hi'), col)}`,
+              note: `Replikatsiya oralig‘i: ${formatInterval(numOf(impactTable, impactRow, 'fixed_basket_diff_lo'), numOf(impactTable, impactRow, 'fixed_basket_diff_hi'), col)}`,
             },
             {
               id: 'unit',

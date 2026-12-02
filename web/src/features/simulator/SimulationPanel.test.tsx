@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
 import { formatNumber } from '../../lib/format'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
-import { REC, SCENARIO_RUN, recorded, stubApi } from './fixtures.test-helpers'
+import { CALIBRATION_ID, REC, SCENARIO_RUN, recorded, stubApi } from './fixtures.test-helpers'
 import { columnOf, factOf, formatCell, isEvaluationRun, numOf, periodsOf, rowAt, SIM_LABEL, tableOf } from './model'
 import { SimulationPanel } from './SimulationPanel'
 
@@ -112,5 +112,17 @@ describe('SimulationPanel (recorded calibrated sugar-market run)', () => {
     expect(await screen.findByRole('link', { name: /Simulyatorda ochish/ })).toBeTruthy()
     const offsets = calls.filter((c) => c.url.pathname.endsWith('/simulation/runs')).map((c) => c.url.searchParams.get('offset'))
     expect(offsets).toEqual(['0', '200'])
+  })
+
+  it('names an estimate the server rejected on validation (server change 7d3f99f: rejected, not stored)', async () => {
+    // The recorded calibration with its seasonal estimate marked the way the newer server reports a rejection.
+    const results = REC.calibration.results as { estimates: { parameter: string; rejected?: string[] }[] }
+    const estimates = results.estimates.map((e) =>
+      e.parameter === 'seasonal_amplitude_pct' ? { ...e, consistent: null, rejected: ['validation_failed: z outside ±2'] } : e,
+    )
+    const calibration = { ...REC.calibration, results: { ...results, estimates } }
+    stubApi((call) => (call.url.pathname.endsWith(`/calibration/runs/${CALIBRATION_ID}`) ? { body: calibration } : recorded(call)))
+    renderPanel()
+    expect(await screen.findByText(/mos kelmadi: .*Mavsumiy amplituda, %/)).toBeTruthy()
   })
 })

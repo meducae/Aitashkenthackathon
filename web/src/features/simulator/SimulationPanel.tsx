@@ -128,7 +128,7 @@ function CalibratedRun({ pair, calibrationFallback }: { pair: RunPair; calibrati
   )
   const lastPeriod = periodsOf(sPaths, DASHBOARD_PRODUCT).at(-1) ?? null
   const finalDiff = factOf(cmp.data, 'final_period_diff_pct')
-  const failed = calibrationEstimates(calibration.data ?? null).filter((e) => e.consistent === false)
+  const failed = calibrationEstimates(calibration.data ?? null).filter((e) => e.consistent === false || Boolean(e.rejected?.length))
 
   return (
     <div className={styles.stackLg}>

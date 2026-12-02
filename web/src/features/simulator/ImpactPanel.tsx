@@ -52,7 +52,7 @@ export function ImpactPanel({ scenarioRunId, hasBaseline }: { scenarioRunId: str
   )
 }
 
-/** The totals as the server reports them: value and the 95% interval note it attached. */
+/** The totals as the server reports them: value and the replicate-interval note it attached (its wording, unchanged). */
 export function ImpactFacts({ result, compact = false }: { result: AnalyticResult; compact?: boolean }) {
   const facts = FACTS.map((name) => factOf(result, name)).filter((f) => f !== undefined)
   return (
@@ -80,7 +80,7 @@ function MonthChart({ result }: { result: AnalyticResult }) {
     { id: 'diff', header: 'Qat’iy savat farqi', numeric: true, cell: (r) => formatCell(numOf(table, r, 'fixed_basket_diff'), col) },
     {
       id: 'interval',
-      header: '95% oraliq',
+      header: 'Replikatsiya oralig‘i',
       numeric: true,
       cell: (r) => formatInterval(numOf(table, r, 'fixed_basket_diff_lo'), numOf(table, r, 'fixed_basket_diff_hi'), col),
     },
