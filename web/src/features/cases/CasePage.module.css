@@ -1,0 +1,175 @@
+/* One investigation: main column (summary, signals, evidence, notes) and a side column (facts, members, reports,
+   history) that stacks under the main column below 1100 px. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-width: 0;
+}
+
+/* The global `code` rule belongs to the intro's dark theme; workspace codes are light chips. */
+.page code {
+  padding: 1px 4px;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-weight-regular) var(--tz-text-xs) / 1.4 var(--tz-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  gap: var(--tz-space-6);
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.main,
+.side,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-5);
+  min-width: 0;
+}
+
+.stack {
+  gap: var(--tz-space-3);
+}
+
+.muted {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.summary {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--tz-space-3);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--tz-space-2);
+}
+
+.signals,
+.notes,
+.members,
+.reports,
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.signal,
+.note,
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+  padding-bottom: var(--tz-space-3);
+  border-bottom: 1px solid var(--tz-color-border-subtle);
+  min-width: 0;
+}
+
+.signalHead,
+.noteHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tz-space-2);
+}
+
+.noteHead {
+  justify-content: flex-start;
+}
+
+.noteBody {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.superseded .noteBody {
+  color: var(--tz-color-ink-3);
+}
+
+.factor {
+  margin: 0;
+  font-size: var(--tz-text-sm);
+}
+
+.member {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  font-size: var(--tz-text-sm);
+}
+
+.member > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  gap: var(--tz-space-1);
+  font-size: var(--tz-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.hash {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2);
+  margin: 0;
+  font-size: var(--tz-text-sm);
+}
+
+.timelineMeta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2);
+}

@@ -3278,14 +3278,16 @@
     "tags": [
      "surveillance"
     ],
-    "summary": "Namuna CSV v1 fayli (uzex.uz shakar, 508 qator, observed_public)",
-    "description": "The reference file as stored (data/reference/SOURCES.md gives its source and checksum); upload it as-is with\ndata_class observed_public.",
+    "summary": "Namuna fayl (olib tashlangan)",
+    "description": "Withdrawn (README decision 13): no reference file is served. The route stays so old links get the reason.",
     "operationId": "get_upload_sample_api_v1_surveillance_upload_sample_get",
     "responses": {
      "200": {
       "description": "Successful Response",
       "content": {
-       "text/csv": {}
+       "application/json": {
+        "schema": {}
+       }
       }
      }
     }
@@ -7972,6 +7974,917 @@
     }
    }
   },
+  "/api/v1/cases": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruvlar navbati",
+    "operationId": "get_cases_api_v1_cases_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "open",
+         "in_review",
+         "awaiting_evidence",
+         "escalated",
+         "closed_no_action",
+         "closed_referred"
+        ],
+        "type": "string"
+       },
+       "default": [],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "priority",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "high",
+         "medium",
+         "low"
+        ],
+        "type": "string"
+       },
+       "default": [],
+       "title": "Priority"
+      }
+     },
+     {
+      "name": "assignee",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Assignee"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_CaseSummary_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruv ochish",
+    "operationId": "post_case_api_v1_cases_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CaseCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/assignable-users": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tayinlash mumkin bo‘lgan foydalanuvchilar",
+    "operationId": "get_assignable_users_api_v1_cases_assignable_users_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/UserRef"
+         },
+         "type": "array",
+         "title": "Response Get Assignable Users Api V1 Cases Assignable Users Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruv",
+    "operationId": "get_case_api_v1_cases__case_id__get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruvni tahrirlash",
+    "operationId": "patch_case_api_v1_cases__case_id__patch",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CasePatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/status": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Holatni o‘zgartirish",
+    "operationId": "post_status_api_v1_cases__case_id__status_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StatusChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/members": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "A’zo tayinlash",
+    "operationId": "post_member_api_v1_cases__case_id__members_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MemberAdd"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/members/{user_id}": {
+   "delete": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "A’zoni olib tashlash",
+    "operationId": "delete_member_api_v1_cases__case_id__members__user_id__delete",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     },
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/notes": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Izoh qo‘shish",
+    "operationId": "post_note_api_v1_cases__case_id__notes_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NoteCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoteOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/signals": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Signal bog‘lash",
+    "operationId": "post_signal_api_v1_cases__case_id__signals_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SignalLink"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/evidence": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Dalil qo‘shish",
+    "operationId": "post_evidence_api_v1_cases__case_id__evidence_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EvidenceCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvidenceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/attachments": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Ilova fayl",
+    "description": "Authorisation and the declared size are checked before the multipart body is parsed; the type is sniffed\nfrom the bytes.",
+    "operationId": "post_attachment_api_v1_cases__case_id__attachments_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvidenceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/evidence/{evidence_id}": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Dalil (muzlatilgan nusxa)",
+    "operationId": "get_evidence_api_v1_cases__case_id__evidence__evidence_id__get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     },
+     {
+      "name": "evidence_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Evidence Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvidenceDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/evidence/{evidence_id}/download": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Ilova faylni yuklab olish",
+    "operationId": "download_evidence_api_v1_cases__case_id__evidence__evidence_id__download_get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     },
+     {
+      "name": "evidence_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Evidence Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/events": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruv tarixi",
+    "operationId": "get_events_api_v1_cases__case_id__events_get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/CaseEventOut"
+         },
+         "title": "Response Get Events Api V1 Cases  Case Id  Events Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/reports": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Hisobot tuzish",
+    "operationId": "post_report_api_v1_cases__case_id__reports_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruv hisobotlari",
+    "operationId": "get_reports_api_v1_cases__case_id__reports_get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ReportOut"
+         },
+         "title": "Response Get Reports Api V1 Cases  Case Id  Reports Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reports/{report_id}/download": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Hisobotni yuklab olish",
+    "operationId": "download_report_api_v1_reports__report_id__download_get",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Report Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/public/highlights": {
    "get": {
     "tags": [
@@ -9187,6 +10100,651 @@
      "created_at"
     ],
     "title": "CalibrationRunOut"
+   },
+   "CaseCreate": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Title"
+     },
+     "summary": {
+      "type": "string",
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Summary"
+     },
+     "priority": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "high",
+         "medium",
+         "low"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Priority"
+     },
+     "signal_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Signal Ids"
+     },
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "period_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period Start"
+     },
+     "period_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period End"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "summary"
+    ],
+    "title": "CaseCreate"
+   },
+   "CaseDetail": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "number": {
+      "type": "string",
+      "title": "Number"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "in_review",
+       "awaiting_evidence",
+       "escalated",
+       "closed_no_action",
+       "closed_referred"
+      ],
+      "title": "Status"
+     },
+     "priority": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ],
+      "title": "Priority"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "lead": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UserRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "signal_count": {
+      "type": "integer",
+      "title": "Signal Count"
+     },
+     "evidence_count": {
+      "type": "integer",
+      "title": "Evidence Count"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "priority_assessment": {
+      "$ref": "#/components/schemas/PriorityAssessment"
+     },
+     "summary": {
+      "type": "string",
+      "title": "Summary"
+     },
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "period_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period Start"
+     },
+     "period_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period End"
+     },
+     "outcome_rationale": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Outcome Rationale"
+     },
+     "closed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closed At"
+     },
+     "members": {
+      "items": {
+       "$ref": "#/components/schemas/MemberOut"
+      },
+      "type": "array",
+      "title": "Members"
+     },
+     "signals": {
+      "items": {
+       "$ref": "#/components/schemas/CaseSignalOut"
+      },
+      "type": "array",
+      "title": "Signals"
+     },
+     "data_classes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Data Classes"
+     },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/EvidenceOut"
+      },
+      "type": "array",
+      "title": "Evidence"
+     },
+     "notes": {
+      "items": {
+       "$ref": "#/components/schemas/NoteOut"
+      },
+      "type": "array",
+      "title": "Notes"
+     },
+     "allowed_transitions": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "open",
+        "in_review",
+        "awaiting_evidence",
+        "escalated",
+        "closed_no_action",
+        "closed_referred"
+       ]
+      },
+      "type": "array",
+      "title": "Allowed Transitions"
+     },
+     "permissions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Permissions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "title",
+     "status",
+     "priority",
+     "product_key",
+     "region_id",
+     "lead",
+     "signal_count",
+     "evidence_count",
+     "updated_at",
+     "created_at",
+     "priority_assessment",
+     "summary",
+     "dataset_id",
+     "period_start",
+     "period_end",
+     "outcome_rationale",
+     "closed_at",
+     "members",
+     "signals",
+     "data_classes",
+     "evidence",
+     "notes",
+     "allowed_transitions",
+     "permissions"
+    ],
+    "title": "CaseDetail"
+   },
+   "CaseEventOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "At"
+     },
+     "actor": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UserRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "type": {
+      "type": "string",
+      "title": "Type"
+     },
+     "data": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Data"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "at",
+     "actor",
+     "type",
+     "data"
+    ],
+    "title": "CaseEventOut"
+   },
+   "CasePatch": {
+    "properties": {
+     "title": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 3
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 20000,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary"
+     },
+     "priority": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "high",
+         "medium",
+         "low"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Priority"
+     }
+    },
+    "type": "object",
+    "title": "CasePatch"
+   },
+   "CaseSignalOut": {
+    "properties": {
+     "signal_key": {
+      "type": "string",
+      "title": "Signal Key"
+     },
+     "signal_id": {
+      "type": "string",
+      "title": "Signal Id"
+     },
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "linked_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Linked At"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "engine": {
+      "type": "string",
+      "title": "Engine"
+     },
+     "priority_tier": {
+      "type": "string",
+      "title": "Priority Tier"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "price_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Type"
+     },
+     "period_start": {
+      "type": "string",
+      "format": "date",
+      "title": "Period Start"
+     },
+     "period_end": {
+      "type": "string",
+      "format": "date",
+      "title": "Period End"
+     }
+    },
+    "type": "object",
+    "required": [
+     "signal_key",
+     "signal_id",
+     "snapshot_id",
+     "title",
+     "kind",
+     "linked_at",
+     "data_class",
+     "dataset_id",
+     "engine",
+     "priority_tier",
+     "product_key",
+     "entity_id",
+     "price_type",
+     "period_start",
+     "period_end"
+    ],
+    "title": "CaseSignalOut"
+   },
+   "CaseSummary": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "number": {
+      "type": "string",
+      "title": "Number"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "in_review",
+       "awaiting_evidence",
+       "escalated",
+       "closed_no_action",
+       "closed_referred"
+      ],
+      "title": "Status"
+     },
+     "priority": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ],
+      "title": "Priority"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "lead": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UserRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "signal_count": {
+      "type": "integer",
+      "title": "Signal Count"
+     },
+     "evidence_count": {
+      "type": "integer",
+      "title": "Evidence Count"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "priority_assessment": {
+      "$ref": "#/components/schemas/PriorityAssessment"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "title",
+     "status",
+     "priority",
+     "product_key",
+     "region_id",
+     "lead",
+     "signal_count",
+     "evidence_count",
+     "updated_at",
+     "created_at",
+     "priority_assessment"
+    ],
+    "title": "CaseSummary"
    },
    "ChartBlock": {
     "properties": {
@@ -11240,6 +12798,23 @@
       },
       "type": "array",
       "title": "Observation Ids"
+     },
+     "last_observation_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Observation Date"
+     },
+     "stale": {
+      "type": "boolean",
+      "title": "Stale",
+      "default": false
      }
     },
     "type": "object",
@@ -11476,6 +13051,285 @@
      "refs"
     ],
     "title": "EvidenceBlock"
+   },
+   "EvidenceCreate": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "observation_set",
+       "analysis_result",
+       "chart",
+       "signal_snapshot"
+      ],
+      "title": "Kind"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "service": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service"
+     },
+     "params": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Params"
+     },
+     "deal_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 500,
+      "title": "Deal Ids"
+     },
+     "signal_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signal Id"
+     },
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "observation_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 500,
+      "title": "Observation Ids"
+     },
+     "result_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result Id"
+     },
+     "chart": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Chart"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "title"
+    ],
+    "title": "EvidenceCreate"
+   },
+   "EvidenceDetail": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "content_sha256": {
+      "type": "string",
+      "title": "Content Sha256"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "media_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Media Type"
+     },
+     "created_by": {
+      "$ref": "#/components/schemas/UserRef"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Payload"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "data_class",
+     "title",
+     "description",
+     "content_sha256",
+     "snapshot_id",
+     "media_type",
+     "created_by",
+     "created_at",
+     "payload"
+    ],
+    "title": "EvidenceDetail"
+   },
+   "EvidenceOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "content_sha256": {
+      "type": "string",
+      "title": "Content Sha256"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "media_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Media Type"
+     },
+     "created_by": {
+      "$ref": "#/components/schemas/UserRef"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "data_class",
+     "title",
+     "description",
+     "content_sha256",
+     "snapshot_id",
+     "media_type",
+     "created_by",
+     "created_at"
+    ],
+    "title": "EvidenceOut"
    },
    "ExplanationOut": {
     "properties": {
@@ -13315,6 +15169,23 @@
      "episodes_in_window": {
       "type": "integer",
       "title": "Episodes In Window"
+     },
+     "last_observation_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Observation Date"
+     },
+     "stale": {
+      "type": "boolean",
+      "title": "Stale",
+      "default": false
      }
     },
     "type": "object",
@@ -13339,6 +15210,59 @@
      "episodes_in_window"
     ],
     "title": "MatrixRow"
+   },
+   "MemberAdd": {
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "title": "User Id"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "lead",
+       "analyst",
+       "reviewer",
+       "observer"
+      ],
+      "title": "Role"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user_id",
+     "role"
+    ],
+    "title": "MemberAdd"
+   },
+   "MemberOut": {
+    "properties": {
+     "user": {
+      "$ref": "#/components/schemas/UserRef"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "lead",
+       "analyst",
+       "reviewer",
+       "observer"
+      ],
+      "title": "Role"
+     },
+     "added_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Added At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user",
+     "role",
+     "added_at"
+    ],
+    "title": "MemberOut"
    },
    "MethodInfo": {
     "properties": {
@@ -13547,6 +15471,155 @@
      "text"
     ],
     "title": "NarrativeBlock"
+   },
+   "NoteCreate": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "note",
+       "alternative_explanation",
+       "decision_rationale",
+       "review_comment"
+      ],
+      "title": "Kind",
+      "default": "note"
+     },
+     "supersedes_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Supersedes Id"
+     },
+     "body": {
+      "type": "string",
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Body"
+     },
+     "factor": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 80
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Factor"
+     },
+     "factor_status": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "tested",
+         "supported",
+         "unavailable",
+         "unresolved",
+         "rejected"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Factor Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "body"
+    ],
+    "title": "NoteCreate"
+   },
+   "NoteOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "note",
+       "alternative_explanation",
+       "decision_rationale",
+       "review_comment"
+      ],
+      "title": "Kind"
+     },
+     "body": {
+      "type": "string",
+      "title": "Body"
+     },
+     "factor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Factor"
+     },
+     "factor_status": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "tested",
+         "supported",
+         "unavailable",
+         "unresolved",
+         "rejected"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Factor Status"
+     },
+     "supersedes_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Supersedes Id"
+     },
+     "created_by": {
+      "$ref": "#/components/schemas/UserRef"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "body",
+     "factor",
+     "factor_status",
+     "supersedes_id",
+     "created_by",
+     "created_at"
+    ],
+    "title": "NoteOut"
    },
    "ObservationDatasetOut": {
     "properties": {
@@ -13919,6 +15992,54 @@
      "limit"
     ],
     "title": "Page[CalibrationRunOut]"
+   },
+   "Page_CaseSummary_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/CaseSummary"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[CaseSummary]"
    },
    "Page_DetectorEvaluationOut_": {
     "properties": {
@@ -14785,6 +16906,154 @@
     "type": "object",
     "title": "PricingSpec"
    },
+   "PriorityAssessment": {
+    "properties": {
+     "tier": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "high",
+         "medium",
+         "low"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tier"
+     },
+     "rule_version": {
+      "type": "string",
+      "title": "Rule Version"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons"
+     },
+     "contributors": {
+      "items": {
+       "$ref": "#/components/schemas/PriorityContributor"
+      },
+      "type": "array",
+      "title": "Contributors"
+     },
+     "reliability": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reliability"
+     },
+     "note": {
+      "type": "string",
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tier",
+     "rule_version",
+     "reasons",
+     "contributors",
+     "reliability",
+     "note"
+    ],
+    "title": "PriorityAssessment",
+    "description": "Transparent case priority (01 module G): the tier, the rule lines that decided it and every contributor. Data\nreliability is a separate dimension and never folded into the tier. Never a probability."
+   },
+   "PriorityContributor": {
+    "properties": {
+     "engine": {
+      "type": "string",
+      "title": "Engine"
+     },
+     "signal_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signal Id"
+     },
+     "signal_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signal Key"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "tier": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ],
+      "title": "Tier"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "period_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period Start"
+     },
+     "period_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period End"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "engine",
+     "signal_id",
+     "signal_key",
+     "kind",
+     "tier",
+     "data_class",
+     "period_start",
+     "period_end",
+     "reason"
+    ],
+    "title": "PriorityContributor"
+   },
    "ProductMismatchSpec": {
     "properties": {
      "agents": {
@@ -15533,6 +17802,68 @@
      "all"
     ],
     "title": "Reliability"
+   },
+   "ReportOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "html",
+       "zip"
+      ],
+      "title": "Format"
+     },
+     "data_classes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Data Classes"
+     },
+     "sha256": {
+      "type": "string",
+      "title": "Sha256"
+     },
+     "bytes": {
+      "type": "integer",
+      "title": "Bytes"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "generated_by": {
+      "$ref": "#/components/schemas/UserRef"
+     },
+     "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Generated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "format",
+     "data_classes",
+     "sha256",
+     "bytes",
+     "snapshot_id",
+     "generated_by",
+     "generated_at"
+    ],
+    "title": "ReportOut"
    },
    "RequirementOut": {
     "properties": {
@@ -17169,6 +19500,19 @@
     ],
     "title": "ShockSpec"
    },
+   "SignalLink": {
+    "properties": {
+     "signal_id": {
+      "type": "string",
+      "title": "Signal Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "signal_id"
+    ],
+    "title": "SignalLink"
+   },
    "SignalOut": {
     "properties": {
      "id": {
@@ -18043,6 +20387,34 @@
      "provenance"
     ],
     "title": "SourceRef"
+   },
+   "StatusChange": {
+    "properties": {
+     "to": {
+      "type": "string",
+      "enum": [
+       "open",
+       "in_review",
+       "awaiting_evidence",
+       "escalated",
+       "closed_no_action",
+       "closed_referred"
+      ],
+      "title": "To"
+     },
+     "rationale": {
+      "type": "string",
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Rationale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "to",
+     "rationale"
+    ],
+    "title": "StatusChange"
    },
    "StoredResult": {
     "properties": {
@@ -19249,6 +21621,29 @@
      "must_change_password"
     ],
     "title": "UserOut"
+   },
+   "UserRef": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "username": {
+      "type": "string",
+      "title": "Username"
+     },
+     "display_name": {
+      "type": "string",
+      "title": "Display Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "username",
+     "display_name"
+    ],
+    "title": "UserRef"
    },
    "ValidationError": {
     "properties": {

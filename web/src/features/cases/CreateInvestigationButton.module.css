@@ -1,0 +1,24 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--tz-space-2);
+}
+
+.signals ul {
+  margin: var(--tz-space-1) 0 0;
+  padding-left: var(--tz-space-5);
+  font-size: var(--tz-text-sm);
+}
+
+.muted {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}

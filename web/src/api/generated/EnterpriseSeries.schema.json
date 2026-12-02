@@ -188,6 +188,24 @@
      },
      "title": "Observation Ids",
      "type": "array"
+    },
+    "last_observation_date": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Last Observation Date"
+    },
+    "stale": {
+     "default": false,
+     "title": "Stale",
+     "type": "boolean"
     }
    },
    "required": [

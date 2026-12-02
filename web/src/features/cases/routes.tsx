@@ -1,14 +1,13 @@
 /**
- * Routes of this workspace area (owned by the area's implementer). Paths are relative to the workspace layout.
- * Replace PendingArea with lazy-loaded pages and set `ready = true` only when every screen here shows real computed
- * results; keep the exported names and the paths.
+ * Routes of the investigation workspace (/tekshiruvlar). `ready` stays false until the queue and the case page are
+ * verified against the real snapshot at 1440, 768 and 390 px.
  */
 import type { RouteObject } from 'react-router'
-import { PendingArea } from '../../workspace/PendingArea'
+import { CaseRoute, CasesRoute } from './pages'
 
 export const ready = false
 
 export const casesRoutes: RouteObject[] = [
-  { path: 'tekshiruvlar', element: <PendingArea title="Tekshiruvlar" /> },
-  { path: 'tekshiruvlar/:caseId', element: <PendingArea title="Tekshiruv" /> },
+  { path: 'tekshiruvlar', element: <CasesRoute /> },
+  { path: 'tekshiruvlar/:caseId', element: <CaseRoute /> },
 ]

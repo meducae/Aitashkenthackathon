@@ -595,6 +595,8 @@ export interface MatrixRow {
   period_change_pct: number | null;
   current_episode: EpisodeSummary | null;
   episodes_in_window: number;
+  last_observation_date?: string | null;
+  stale?: boolean;
 }
 export interface MatrixCell {
   date: string;
@@ -676,6 +678,8 @@ export interface Episode {
   status: "ongoing" | "closed";
   rule_version: string;
   observation_ids: string[];
+  last_observation_date?: string | null;
+  stale?: boolean;
 }
 
 export interface SurveillanceSignal {
