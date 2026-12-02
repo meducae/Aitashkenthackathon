@@ -40,7 +40,10 @@ FREQ_LABEL_UZ = {"day": "kun", "week": "hafta", "month": "oy"}
 AGGREGATE_ENTITY_TYPES = frozenset({"market_aggregate", "district_aggregate", "city_aggregate"})
 MIN_DAILY_COVERAGE = 0.5  # below this share of trading days observed, a daily series is analysed weekly
 MIN_WEEKLY_COVERAGE = 0.5
-POSTED_PRICE_TYPES = frozenset({"initial_offered", "listed", "range_min", "range_max", "retail_shelf"})
+POSTED_PRICE_TYPES = frozenset({"initial_offered", "listed", "retail_shelf"})
+# Published daily bounds (uzex.uz): the source does not say whether they bound deals or offers, and a daily min or
+# max also moves with the lot mix, so they are not a seller's posted price.
+RANGE_BOUND_PRICE_TYPES = frozenset({"range_min", "range_max"})
 TRANSACTION_PRICE_TYPES = frozenset({"executed", "avg_transaction", "weighted_avg", "receipt_line"})
 AVERAGE_PRICE_TYPES = frozenset({"average_market", "district_average"})
 _EPOCH_MONDAY = date(2000, 1, 3)

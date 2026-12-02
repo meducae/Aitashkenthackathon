@@ -19,7 +19,7 @@ from xray.core.errors import NotFound, UnprocessableData
 from xray.core.ids import uuid7
 from xray.core.schemas import DataContext, Page, Provenance
 from xray.db.schema import ana
-from xray.modules.market_dna.estimate import Estimator, ProfileDraft
+from xray.modules.market_dna.estimate import MODEL_VERSION, Estimator, ProfileDraft
 from xray.modules.market_dna.labels import label_for
 from xray.modules.screening.stats.common import REGISTRY_SAMPLE, REGISTRY_SAMPLE_LABEL
 from xray.modules.screening.stats.obs_series import DatasetInfo, entities, require_dataset
@@ -121,7 +121,7 @@ def store_profiles(
                 observation_freq=draft.observation_freq,
                 input_datasets=draft.input_datasets,
                 data_class=draft.data_class.value,
-                model_version=draft.parameters[0].model_version if draft.parameters else "market_dna/1.0.0",
+                model_version=draft.parameters[0].model_version if draft.parameters else MODEL_VERSION,
                 snapshot_id=snapshot_id,
                 job_id=job_id,
                 created_by=created_by,

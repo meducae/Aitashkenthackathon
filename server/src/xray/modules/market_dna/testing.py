@@ -383,6 +383,24 @@ def build_twin_world(path: Path) -> WorldTruth:
     return TRUTH
 
 
+def add_posted_copy(path: Path, dataset_id: str, source_type: str, posted_type: str) -> int:
+    """Copy one price type of a built test snapshot as a posted price type (same rows and prices), so rigidity is
+    exercised on a daily posted series. Returns the rows added."""
+    con = duckdb.connect(str(path))
+    con.execute(
+        "INSERT INTO obs.price_observations SELECT * REPLACE (? || ':' || observation_id AS observation_id,"
+        " ? AS price_type) FROM obs.price_observations WHERE dataset_id = ? AND price_type = ?",
+        [posted_type, posted_type, dataset_id, source_type],
+    )
+    added = con.execute(
+        "SELECT count(*) FROM obs.price_observations WHERE dataset_id = ? AND price_type = ?",
+        [dataset_id, posted_type],
+    ).fetchone()
+    con.close()
+    assert added is not None and added[0] > 0, (dataset_id, posted_type)
+    return int(added[0])
+
+
 def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
     if path.exists():
         path.unlink()

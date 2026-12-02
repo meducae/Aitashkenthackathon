@@ -75,7 +75,7 @@ except `rejected` ones.
 | `analysis_limitations` | `analysis_limitations` | Prerequisites per topic (general, fiscal receipts, retail prices, ownership, regional retail, forecast, concentration), each met / partial / missing with counted evidence and the missing source. |
 | `detection_methods` | — | The method registry (this file's methods), stats and signals, as a plain list of `MethodOut` (id, version, owner, name, description, thresholds, prerequisites, references). Metadata, not data: no `DataContext`, no data class, no snapshot read; unknown `method_id` → 422 `unknown_method`. |
 
-## 3. Market DNA (`modules/market_dna`, model `market_dna/1.0.0`)
+## 3. Market DNA (`modules/market_dna`, model `market_dna/1.1.0`)
 
 **Unit**: one entity × `product_key` × price type × window in one dataset, with the entity's verified owner (if any) and
 geography (`region_id`, `district`). `profile_type`: `aggregate` for market/city/district averages, else `retail` or
@@ -95,17 +95,18 @@ as a job (`market_dna.estimate`) on the snapshot pinned at enqueue time. `GET /m
 | Component | Parameter | Method | Prerequisite |
 |---|---|---|---|
 | price behaviour | `observation_coverage` | observed / grid periods | — |
-| | `price_change_frequency` | changes / valid consecutive intervals at the stated frequency, change = \|Δlog p\| > 1e-6; Wilson 95 % CI | ≥ 10 valid intervals |
+| | `price_change_frequency` | changes / valid consecutive intervals at the stated frequency, change = \|Δlog p\| > 1e-6; Wilson 95 % CI | ≥ 10 valid intervals; not for published range bounds |
+| | `bound_change_frequency` | the same, for a published daily bound (`range_min`, `range_max`): the change frequency of the bound, reported under this name only and never as a price change or rigidity | ≥ 10 valid intervals |
 | | `median_positive_change`, `median_negative_change` | median observed Δlog, as 100(e^x − 1) | ≥ 1 change of that sign |
-| | `median_unchanged_duration` | median completed spell between two changes with no gap inside; censored spells counted in validation | ≥ 1 completed spell |
 | | `volatility` | 100 × sd of valid Δlog | ≥ 10 intervals |
 | | `upward_episodes` | maximal runs of ≥ 2 consecutive increases | ≥ 10 intervals |
 | | `structural_change_frequency` | PELT breaks (as `detect_structural_changes`) per 100 periods | ≥ 16 periods |
 | | `price_level_dispersion` | 100 × 1.4826 × MAD(log p) | ≥ 10 periods |
 | | `level_vs_benchmark` | median over periods of log(p / median of other independent units); moving-block bootstrap CI (block n^{1/3}, 499 draws, seeded) | ≥ 2 other units in ≥ 8 periods |
-| rigidity | `implied_price_duration` | −1 / ln(1 − f) in the series' own periods (Bils & Klenow 2004) | non-aggregate, posted price type, analysed at source frequency, 0 < f < 1 |
+| rigidity | `implied_price_duration` | −1 / ln(1 − f) in the series' own periods (Bils & Klenow 2004): the mean duration under a constant hazard; the Kaplan–Meier median below needs no such assumption, and a large gap between the two means changes come in clusters | non-aggregate, posted price type (`initial_offered`, `listed`, `retail_shelf`), analysed at source frequency, 0 < f < 1 |
 | | `small_change_share` | share of changes with \|Δ\| < ln 1.01 | ≥ 5 changes |
 | | `round_price_share` | share of prices that are multiples of 10^{⌊lg p⌋−2} | as `implied_price_duration` |
+| | `median_unchanged_duration` | Kaplan–Meier median of spells that start at an observed change: a spell ends at the next change (all intervals between valid) or is right-censored at the periods it was seen unchanged when a gap or the window end cuts it; spells whose start is unknown (before the window or a gap) are left out. Completed and censored counts in validation. If S(t) stays above 0.5 the median is longer than every spell and is `not_identifiable` | as `implied_price_duration`; ≥ 5 changes and ≥ 1 completed spell |
 | sensitivity | `fx_long_run`, `fx_response_lag`, `fx_asymmetry` | §1.3 with USD/UZS of a compatible class | guards of §1.3 and out-of-sample skill > 0 (not evaluable, e.g. a price that never changed → `not_identifiable`) |
 | pass-through | `wholesale_long_run`, `wholesale_response_lag`, `wholesale_asymmetry` | §1.3 with a wholesale index: per period, the median over sellers (each seller's period median first; sellers never pooled with aggregate rows — sellers if any, else aggregates) of one exchange/wholesale price type of the same `product_id` (priority executed > weighted_avg > avg_transaction > range_min > range_max > initial_offered > exchange_quote) | retail series only; both levels observed |
 | competition | `independent_competitors` | other independent units observed (one verified owner = one unit) — coverage, not a market count | non-aggregate |
@@ -116,13 +117,17 @@ as a job (`market_dna.estimate`) on the snapshot pinned at enqueue time. `GET /m
 | local | `local_competitors_observed`, `local_relative_position` | independent units in the same district of the same region (else the same region) and the median log gap to them; a unit enters with its entities inside the area only (a chain's branch elsewhere is not a local price) | non-aggregate, geography known |
 
 **Guards**: aggregates are compared only with aggregates and get no rigidity, competition, chain or local parameters;
-transaction prices (executed, averages) and exchange quotations (`exchange_quote`: the source does not say whether
-it is an offer or a transaction price) are labelled "not a seller-posted price" and get no rigidity; a sensitivity
+transaction prices (executed, averages), exchange quotations (`exchange_quote`: the source does not say whether
+it is an offer or a transaction price) and published daily bounds (`range_min`, `range_max`: the source does not say
+whether they bound deals or offers, and a daily minimum or maximum also moves with the lot mix) are labelled "not a
+seller-posted price" and get no rigidity or duration parameters (a bound's changes are `bound_change_frequency`; the
+median increase and decrease, volatility and upward episodes of a bound describe the bound and carry its note);
+a sensitivity
 whose in-sample estimate fails the out-of-sample test (skill ≤ 0) is `not_identifiable`, with the in-sample estimate
 and CI quoted in the note (in the test world the monthly city average showed an FX "elasticity" of 0.65 with CI
 excluding 0 while the truth is 0; the gate removes it).
 
-## 4. Price explanation (`modules/explanation/engine.py`, model `price_explanation/1.0.0`)
+## 4. Price explanation (`modules/explanation/engine.py`, model `price_explanation/1.1.0`)
 
 Request: dataset, product key, entity (or none for the market median), price type (required when the series has more
 than one), event window, optional signal/episode ids, drivers (default USD/UZS, wholesale price, seasonality, common
@@ -145,7 +150,10 @@ market shock).
    benchmark; its residuals (also deseasonalized) are the common shock. The candidate's loading γ comes from regressing
    its residuals on the benchmark residuals in training (HAC SE). Contribution = γ × the benchmark's residual over the
    event, SE = |shock| × SE(γ). When γ cannot be estimated (no model, < 24 overlapping rows, flat benchmark), a
-   direction-and-size cross-check is reported instead, without a contribution.
+   direction-and-size cross-check is reported instead, without a contribution: `consistent` when the benchmark moved
+   the same way by at least half the candidate's move (or the move is immaterial), `contradicted` when it moved the
+   other way or stayed flat (< 10 % of the move: the market-wide move this explanation needs did not happen),
+   `insufficient_evidence` otherwise.
 6. **No double counting.** Order: macro drivers → seasonality (on their residuals) → common shock (the benchmark's
    residual after the same drivers and seasonality). A benchmark that moved because wholesale moved contributes
    nothing extra (test: week-90 shock). Retail benchmarks are not added again as a driver. Correlated macro drivers
@@ -156,14 +164,18 @@ market shock).
    seasonal and shock variances; σ_innov = in-sample sd of the final residual × max(1, out-of-sample RMSE / in-sample
    σ of the macro model). The 95 % interval is reported for the expected change (`se` in log units, bounds in %);
    `residual_z` = residual / sd.
-9. **Evidence states** (95 % interval [lo, hi] of a contribution c, aligned with the sign of m):
+9. **Evidence states** (the five of directive 04; 95 % interval [lo, hi] of a contribution c, both aligned with the
+   sign of m, so a factor pushing the price the way it moved is positive):
+   * `contradicted_by_available_data`: hi < 0, the whole interval on the other side of the move;
    * `supported_by_available_data`: lo > 0 and c ≥ 10 % of |m|;
-   * `contradicted_by_available_data`: hi < 0, or hi < 10 % of |m| (the factor cannot explain the move);
-   * `consistent_with_available_data`: c > 0 but the interval includes 0;
-   * `insufficient_evidence`: otherwise, or the factor could not be modelled with these data;
+   * `consistent_with_available_data`: lo > 0 with c < 10 % of |m|, or the interval includes 0 and c > 0. When c is
+     below 10 % of |m|, `details.minor_contribution` = c / |m| (the share of the move) and the screen shows "kichik
+     hissa" under this state: the factor acted the move's way, but explains little of it;
+   * `insufficient_evidence`: the interval includes 0 and c ≤ 0, or the factor could not be modelled with these data;
    * `not_evaluated`: not requested, or no source exists.
    For an immaterial move (|m| < 0.01) a factor is contradicted when its whole 95 % interval lies beyond ±0.01 (it
-   alone predicts a material move); otherwise it is consistent.
+   alone predicts a material move that did not happen); otherwise it is consistent, with no share (there is no move
+   to share). Each boundary is a case of `test_evidence_state_rule`.
 10. **Unavailable variables** are listed with the exact missing source: procurement costs, inventory, operating costs,
     distribution costs, chain pricing policy (no source connected), promotions (`promo` empty), CPI and fuel (no
     factor series), supply (`obs.supply_observations` empty), market structure (volumes and the full seller list).
@@ -200,7 +212,7 @@ with observed prices; id = `<region-slug>.<district-slug>`. A district is always
 
 | Source (data/reference) | Class | Supports | Does not support |
 |---|---|---|---|
-| uzex.uz sugar TS-2 daily min/max, 2 sellers (2024) | observed_public | change frequency (Angren minimum: 12 changes in 160 intervals), durations, rigidity at daily frequency | benchmarks or competition (needs ≥ 2 other independent units), FX sensitivity (3 CBU days) |
+| uzex.uz sugar TS-2 daily min/max, 2 sellers (2024) | observed_public | the bound's change frequency (Angren minimum: 12 changes in 141 valid intervals on the live snapshot `uzex_monitoring`, whose weekday calendar leaves gaps on days without a publication; 160 in the reference file, loaded without a calendar) | rigidity and durations (published bounds are not posted prices), benchmarks or competition (needs ≥ 2 other independent units), FX sensitivity (3 CBU days) |
 | CBU USD/UZS (3 days) | observed_public | factor lineage | any slope (< 24 changes) |
 | SIAT 3780 monthly Tashkent averages | aggregated_observations | aggregate monthly behaviour (sugar: 58 months from 2022-01; earlier zero cells are missing values) | enterprise behaviour, rigidity; sugar pass-through (9 months overlap with the exchange series) |
 | narxtahlil weekly district prices (3 weeks) | aggregated_observations | district comparisons | any change-based parameter (2 intervals) |
