@@ -7,7 +7,7 @@
   min-width: 0;
   padding: var(--tz-space-5);
   border: var(--tz-border-width) solid var(--tz-color-border);
-  border-radius: var(--tz-radius-2xl);
+  border-radius: var(--tz-radius-panel);
   background: var(--tz-color-surface);
 }
 
