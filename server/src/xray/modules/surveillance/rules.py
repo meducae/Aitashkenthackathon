@@ -402,8 +402,14 @@ def legend(
         (
             "below_min_move",
             "Ahamiyatsiz o‘zgarish",
-            f"0 < |r| < {min_move_pct:g} % (eng kichik siljish chegarasi, {ep}); aniq o‘zgarish katakda ko‘rsatiladi, "
-            "o‘sish yoki epizod hisoblanmaydi. Chegara 0 qilinsa, har qanday o‘zgarish hisobga olinadi (xom jadval)",
+            (
+                f"0 < |r| < {min_move_pct:g} % (eng kichik siljish chegarasi, {ep}); aniq o‘zgarish katakda "
+                "ko‘rsatiladi, o‘sish yoki epizod hisoblanmaydi. Chegara 0 qilinsa, har qanday o‘zgarish hisobga "
+                "olinadi (xom jadval)"
+                if min_move_pct > 0
+                else f"chegara 0 ({ep}): har qanday o‘zgarish o‘sish yoki pasayish hisoblanadi (xom jadval); bu belgi "
+                "qo‘yilmaydi"
+            ),
             None,
         ),
         (

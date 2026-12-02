@@ -453,6 +453,19 @@ def _window(
     return date_from, date_to, defaulted
 
 
+def applied_window(con: Any, req: MatrixRequest, rules: RuleSet) -> tuple[date, date]:
+    """The date window a matrix request applies (its own dates, or the default window ending at the coverage end)."""
+    meta = data.require_dataset(con, req.dataset_id)
+    date_from, date_to, _ = _window(
+        meta,
+        data.load_calendar(con, meta),
+        req.date_from,
+        req.date_to,
+        rules.i("matrix_view", "max_window_days"),
+    )
+    return date_from, date_to
+
+
 def _as_of(meta: DatasetMeta, calendar: TradingCalendar, date_to: date) -> date:
     """Episode status is judged at the end of the data, never past it (an episode is not 'ongoing' in a future with
     no observations)."""
@@ -715,7 +728,7 @@ def matrix(
         row.model_copy(
             update={"cells": series_cells(md.results[row.series_key], md.calendar, md.dates, rules)}
         )
-        for row in (rows if all_rows else rows[req.offset : req.offset + req.limit])
+        for row in (rows[:EXPORT_MAX_ROWS] if all_rows else rows[req.offset : req.offset + req.limit])
     ]
     calendar = {
         d.isoformat(): bool(t)

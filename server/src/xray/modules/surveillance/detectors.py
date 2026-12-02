@@ -223,8 +223,9 @@ def _price_alternatives(
         },
         {
             "explanation": "Ma’lumot xatosi",
-            "status": "tested",
-            "detail": "Dalil qatorlari sifat tekshiruvidan o‘tgan (eligible); xom qatorni manbada solishtiring.",
+            "status": "unresolved",
+            "detail": "Dalil qatorlari sifat tekshiruvidan o‘tgan (eligible), lekin bu xatoni istisno qilmaydi; xom "
+            "qatorni manbada solishtiring.",
         },
         {
             "explanation": "Mahsulot spetsifikatsiyasi yoki sifati o‘zgargan",
@@ -412,7 +413,9 @@ def persistent_signals(
                     "benchmark_series": bench.members if bench else 0,
                 },
                 method="Epizod: oxirgi o‘smagan kundan keyingi birinchi o‘sishdan oxirgi o‘sishgacha "
-                f"(rejim {mode}); R = 100 × (P_oxirgi / P_oldin − 1), kunlik foizlar yig‘indisi emas.",
+                f"(rejim {mode}); R = 100 × (P_oxirgi / P_oldin − 1), kunlik foizlar yig‘indisi emas. Ma’lum cheklov: "
+                "uzun bo‘shliqdan keyingi o‘sish yangi epizodni boshlashi mumkin; bo‘shliq missing_trading_days da "
+                "ko‘rsatiladi.",
                 data_quality=_quality(
                     series,
                     calendar,
@@ -529,11 +532,9 @@ def swing_signals(
         peak = max(run, key=lambda s: s.rise_pct)
         first, last = run[0], run[-1]
         bench = benchmark.change(series, peak.ref_date, peak.obs_date) if benchmark else None
-        ids = _ids(series.points, first.ref_index, first.ref_index)
-        for s in run:
-            ids.extend(series.points[s.index].observation_ids)
-        if peak.ref_index != first.ref_index:
-            ids.extend(series.points[peak.ref_index].observation_ids)
+        # every row the decision used: each flagged day and its own reference observation, in date order
+        used = sorted({i for s in run for i in (s.ref_index, s.index)})
+        ids = [oid for i in used for oid in series.points[i].observation_ids]
         out.append(
             SignalDraft(
                 kind="sharp_price_swing",
@@ -571,11 +572,13 @@ def swing_signals(
                     "benchmark_median_pct": _r(bench.median_pct) if bench else None,
                     "benchmark_series": bench.members if bench else 0,
                 },
-                method=f"30 kunlik o‘sish = 100 × (P_t / P_(t−{window} kun) − 1) ≥ shu kuni amalda bo‘lgan Markaziy "
-                f"bank asosiy stavkasi ({basis}). {APPLICATION_716_UZ}",
+                method=f"{window} kunlik o‘sish = 100 × (P_t / P_(t−{window} kun) − 1) ≥ shu kuni amalda bo‘lgan "
+                f"Markaziy bank asosiy stavkasi ({basis}). {APPLICATION_716_UZ} Ma’lum cheklov: oyna uzunligi "
+                "reg.monitoring_requirements dan olinadi va u o‘zgarganda qoida versiyasi o‘zgarmaydi; har bir hisob "
+                "qo‘llangan parametrlarni saqlaydi.",
                 data_quality=_quality(series, calendar, first.ref_date, last.obs_date),
                 alternatives=_price_alternatives(series, bench, peak.rise_pct, dev_pp),
-                recommendation_uz="30 kunlik o‘sish asosiy stavkadan oshgan: vakolatli organ tahlili uchun manba "
+                recommendation_uz=f"{window} kunlik o‘sish asosiy stavkadan oshgan: vakolatli organ tahlili uchun manba "
                 "qatorlari, boshqa sotuvchilar dinamikasi va ta’minot ma’lumotlarini tayyorlang. Bu mezonni tahliliy "
                 "qo‘llash; qoidabuzarlik xulosasi emas.",
                 evidence_ids=list(dict.fromkeys(ids))[:MAX_EVIDENCE],

@@ -44,7 +44,9 @@ def build_workbook(
     source_url: str | None,
     exported_rows: int,
     generated_at: datetime,
+    window: tuple[date, date],
 ) -> bytes:
+    """window: the applied date_from and date_to (the filter, not the first and last displayed dates)."""
     wb = Workbook()
     ws = wb.active
     assert ws is not None
@@ -77,18 +79,13 @@ def build_workbook(
             "price_type",
             f"{price_type} ({price_type_label(price_type)})" + ("" if req.price_type else " — standart"),
         ),
+        ("date_from", window[0].isoformat() + ("" if req.date_from else " — standart oyna")),
+        ("date_to", window[1].isoformat() + ("" if req.date_to else " — ma’lumot oxiri")),
+        ("mode", resp.mode),
         (
-            "date_from",
-            resp.dates[0].isoformat()
-            if resp.dates
-            else (req.date_from.isoformat() if req.date_from else "—"),
+            "min_move_pct",
+            resp.min_move_pct if req.min_move_pct is not None else f"{resp.min_move_pct:g} — qoida",
         ),
-        (
-            "date_to",
-            resp.dates[-1].isoformat() if resp.dates else (req.date_to.isoformat() if req.date_to else "—"),
-        ),
-        ("mode", req.mode),
-        ("min_move_pct", req.min_move_pct),
         ("sort", req.sort),
     ]
     r = 1

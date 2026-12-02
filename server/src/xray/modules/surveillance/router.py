@@ -93,14 +93,23 @@ def get_matrix_xlsx(
 ) -> Response:
     rules, rates = _rules_and_rates(conn)
     con = ctx.duck()
-    resp = service.matrix(con, ctx.snapshot_id, req, rules, rates, all_rows=True)
+    resp = service.matrix(
+        con, ctx.snapshot_id, req, rules, rates, all_rows=True
+    )  # cells for EXPORT_MAX_ROWS rows
     exported = resp.rows[: service.EXPORT_MAX_ROWS]
+    window = service.applied_window(con, req, rules)
     meta = data.require_dataset(con, req.dataset_id)
     price_type = next(
         (t for t in (req.price_type, *data.daily_price_types(con, req.dataset_id)) if t is not None), "—"
     )
     body = export.build_workbook(
-        resp.model_copy(update={"rows": exported}), req, price_type, meta.source_url, len(exported), utcnow()
+        resp.model_copy(update={"rows": exported}),
+        req,
+        price_type,
+        meta.source_url,
+        len(exported),
+        utcnow(),
+        window,
     )
     audit.record(
         conn,
