@@ -33,12 +33,14 @@ export function UploadPanel() {
   const inputId = useId()
   const fileRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
-  const [dataClass, setDataClass] = useState<DataClass>('observed_public')
+  // No default: the class is what the file's owner declares, so the reviewer states it (a preset would label any file
+  // as official public observations). The server does not verify it.
+  const [dataClass, setDataClass] = useState<DataClass | null>(null)
   const verify = useVerifyUpload()
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (file) verify.mutate({ file, dataClass })
+    if (file && dataClass) verify.mutate({ file, dataClass })
   }
 
   return (
@@ -83,13 +85,19 @@ export function UploadPanel() {
           )}
         </div>
         <Select
-          label="E’lon qilingan maʼlumot sinfi"
+          label="Fayl e’lon qilgan maʼlumot sinfi"
+          placeholder="Sinfni tanlang"
+          isRequired
           options={UPLOAD_CLASSES.map((c) => ({ id: c, label: DATA_CLASS_LABELS_UZ[c] }))}
           selectedKey={dataClass}
-          onSelectionChange={(key) => key !== null && setDataClass(String(key) as DataClass)}
-          description="Fayl shu sinf bilan tekshiriladi; sinflar bir tahlilda aralashtirilmaydi."
+          onSelectionChange={(key) => {
+            if (key === null) return
+            setDataClass(String(key) as DataClass)
+            verify.reset()
+          }}
+          description="Sinfni fayl egasi e’lon qiladi, server uni tekshirmaydi. Sinflar bir tahlilda aralashtirilmaydi."
         />
-        <Button type="submit" variant="primary" iconStart="export" isLoading={verify.isPending} isDisabled={!file}>
+        <Button type="submit" variant="primary" iconStart="export" isLoading={verify.isPending} isDisabled={!file || !dataClass}>
           Tekshirish
         </Button>
       </form>
@@ -194,7 +202,10 @@ function VerificationCard({ result, fileName }: { result: UploadVerification; fi
     <article className={styles.card} aria-label="Tekshiruv natijasi">
       <header className={styles.cardHead}>
         <h3 className={styles.sectionTitle}>{fileName ?? 'Yuklangan fayl'}</h3>
-        <DataClassBadge value={result.data_class} />
+        <span className={styles.declared}>
+          <DataClassBadge value={result.data_class} />
+          <span className={styles.muted}>fayl e’lon qilgan sinf</span>
+        </span>
       </header>
       <dl className={styles.factsRow}>
         <div>

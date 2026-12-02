@@ -1,0 +1,20 @@
+/* <ResultLimitations>: small muted notes under a chart; warnings in ink, limitations muted. */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+  min-width: 0;
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: var(--tz-space-5);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.warning {
+  color: var(--tz-color-ink-2);
+}

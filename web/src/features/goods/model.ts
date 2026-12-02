@@ -215,3 +215,17 @@ export function primaryPriceType(dataset: Pick<ObservationDatasetOut, 'price_typ
 }
 
 export { seriesChart } from '../shared/seriesChart'
+
+/**
+ * The unit of an observed series: its price column's unit once the series is loaded ("birlik ko‘rsatilmagan" when
+ * the source states none). Before that, the dataset's label when all its keys share one; otherwise undefined (not
+ * known yet, so nothing is claimed).
+ */
+export function seriesUnit(result: AnalyticResult | undefined, datasetUnit: string | null): string | undefined {
+  const table = result?.tables?.find((t) => t.name === 'series') ?? result?.tables?.[0]
+  if (table) {
+    const price = table.columns.find((c) => c.role === 'measure' && (c.type === 'decimal' || c.type === 'number'))
+    if (price) return price.unit ?? 'birlik ko‘rsatilmagan'
+  }
+  return datasetUnit ?? undefined
+}
