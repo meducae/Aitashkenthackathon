@@ -12,7 +12,9 @@ uv run xray snapshot build --wait                                              #
 ```
 
 API: `POST /api/v1/sources/{source_id}/refresh` (permission `sources.manage`, audited) returns the queued
-`source.refresh` job, or the one already queued or running for that source. 409 `network_disabled` when the flag is
+`source.refresh` job, or the one already queued or running for that source. A refresh that starts while another run of the
+same source holds its lock (for example the daily collector, `DAILY_COLLECTION.md`) records no run and fails with
+`refresh_running`; the worker retries the job twice (15 s, 30 s), then it stays failed: run it again afterwards. 409 `network_disabled` when the flag is
 off; 422 `not_refreshable` for the sources below that have no fetcher.
 
 ## What each refresh does
@@ -20,8 +22,8 @@ off; 422 `not_refreshable` for the sources below that have no fetcher.
 | Source | Requests | Checkpoint (`src.checkpoints.cursor`) | Config (`src.sources.config`) |
 |---|---|---|---|
 | `cbu_rates` | one JSON per day, from the day after the checkpoint (or `backfill_from`) to today | `last_date` | `backfill_from`, `max_days_per_run` |
-| `uzex_monitoring` | one page per configured contract, from its checkpoint minus 7 days but never before today − 28 days (the open window, below), to tomorrow (the end is exclusive) | `contracts: {id: last date}` | `contract_ids` (numeric, chosen by analysts). A `window_start` left in an older database's config is ignored |
-| `uzex_contracts` | listing pages of 1,000 until a short page or `max_pages` | `last_listing`, `pages` | `page_length`, `max_pages` |
+| `uzex_monitoring` | one page per contract, from its checkpoint minus 7 days but never before today − 28 days (the open window, below), to tomorrow (the end is exclusive). Configured ids every run, then ids discovered in the deal register (`DAILY_COLLECTION.md`) not fetched within `refetch_days` | `contracts: {id: last date}`, `fetched: {id: day}` | `contract_ids` (numeric, chosen by analysts), `discover_registry`, `discover_traded_within_days`, `refetch_days`, `max_discovered_per_run`. A `window_start` left in an older database's config is ignored |
+| `uzex_contracts` | listing pages of 1,000 until a short page or `max_pages`, then deal register (`/Trade/List`) pages of 1,000 until a short page or `max_register_pages` | `last_listing`, `pages`, `last_register`, `register_pages`, `register: {id: grade, unit, newest deal}` (90 days) | `page_length`, `max_pages`, `max_register_pages`; the daily collector's cadence `listing_every_days`, `register_every_days` |
 | `uzex_weekly_quotes` | the import periods offered on the page and not fetched before (at most 8 per run), 100 rows per page | `imports_done` | — |
 | `siat_3780` | the dataset CSV | `last_fetch` | `csv_url` |
 
@@ -57,8 +59,8 @@ reference file (`data/reference/`); a live refresh adds to it only for the confi
 | Source | Configured scope | Stored without network |
 |---|---|---|
 | `cbu_rates` | USD/UZS, every day from `backfill_from` 2024-01-01, at most 400 days per run | 3 days, 08.07–10.07.2024 (`usd-iyul-2024.csv`) |
-| `uzex_monitoring` | `contract_ids` 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags, the open 28 days only. No other id is configured. Ids are never taken from the contract listing or invented; a non-numeric id is skipped | 17065: prices on 161 days, 18.03–26.12.2024; 2374: prices on 93 days, 18.03–02.08.2024 (`uzex-shakar-2024.csv`, 508 rows) |
-| `uzex_contracts` | active-contract listing, 1,000 rows per page, at most 30 pages per run (the listing had about 10 pages on 2026-12-02). Used for units, not to choose monitoring ids | nothing: the source shows "Ma’lumot yo‘q" until refreshed |
+| `uzex_monitoring` | `contract_ids` 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags, the open 28 days only. Plus contracts the exchange published in its deal register for in-force Registry A goods (717 on 2026-12-03), each at most once a week, 150 per run. Ids are never invented; a non-numeric id is skipped | 17065: prices on 161 days, 18.03–26.12.2024; 2374: prices on 93 days, 18.03–02.08.2024 (`uzex-shakar-2024.csv`, 508 rows) |
+| `uzex_contracts` | active-contract listing, 1,000 rows per page, at most 30 pages per run (the listing had about 10 pages on 2026-12-02), and the deal register (8 pages, 7,426 deals over 5 trading days, 1,220 contracts on 2026-12-03). The listing gives units and names with sellers; the register gives units and which contracts trade | nothing: the source shows "Ma’lumot yo‘q" until refreshed |
 | `uzex_weekly_quotes` | the import periods the page offers (only the last 4 weeks are public), at most 8 per run, 100 rows per page (the largest length the page offers) | nothing: history starts from the first refresh |
 | `siat_3780` | the dataset CSV at `csv_url`; unit from the dataset page ("1 kg so‘mda") | 41 product rows, monthly, 01.2013–10.2026 (`siat-3780-2026-11-16.csv`) |
 | `narxstat_weekly` | no fetch: narx.stat.uz builds its file from `/api/`, which robots.txt closes to bots. A person downloads each week's file and runs `xray sources ingest <file> --source narxstat_weekly` (`docs/data/NARXSTAT.md`) | nothing committed; 9 weeks (30.09–25.11.2026, 62,094 rows) when the user's downloads are ingested |

@@ -293,6 +293,7 @@ def parse_deals_html(data: bytes) -> Parsed:
             base_price=None,
             warehouse="",
             product_id=product_for_name(row[4]),
+            last_deal=day,
         )
         if row[3] not in newest or day > newest[row[3]][0]:
             newest[row[3]] = (day, record)
