@@ -332,6 +332,15 @@ def series_count(con: Any, dataset_id: str) -> int:
     return int(row[0]) if row else 0
 
 
+def supply_rows_without_quantity(con: Any, dataset_id: str) -> int:
+    """Supply rows whose offered quantity is not published (NULL): the supply rule cannot use them."""
+    row = con.execute(
+        "SELECT count(*) FROM obs.supply_observations WHERE dataset_id = ? AND offered_qty IS NULL",
+        [dataset_id],
+    ).fetchone()
+    return int(row[0]) if row else 0
+
+
 def load_supply(con: Any, dataset_id: str) -> dict[tuple[str, str, str, str], list[SupplyPoint]]:
     rows = con.execute(
         """

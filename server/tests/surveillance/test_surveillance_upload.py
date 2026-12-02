@@ -304,3 +304,14 @@ def test_upload_lists_are_capped_with_totals(monkeypatch: pytest.MonkeyPatch) ->
     assert capped.signals[0].signal_key == full.signals[0].signal_key  # the ranked head is kept
     assert sum("jami" in x for x in capped.limitations) == 2
     assert any("e’lon qilgan" in x for x in capped.limitations)  # the declared class is a caveat
+
+
+def test_upload_series_are_capped_before_computing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review M6 residual: the work grows with the series, so a file with more than MAX_SERIES is refused."""
+    raw, _ = sample_csv()  # three sellers, one series each
+    monkeypatch.setattr(upload, "MAX_SERIES", 3)
+    assert verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES).series == 3
+    monkeypatch.setattr(upload, "MAX_SERIES", 2)
+    with pytest.raises(UnprocessableData) as exc:
+        verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    assert exc.value.code == "upload_too_many_series" and exc.value.extra == {"max_series": 2, "series": 3}

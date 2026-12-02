@@ -83,6 +83,7 @@ LIMIT_NO_RATE = (
     "Markaziy bank asosiy stavkasi saqlanmagan: 716-son qaror bilan tasdiqlangan Nizomning 3-bandi mezoni "
     "hisoblanmadi (stavka taxmin qilinmaydi)."
 )
+LIMIT_SUPPLY_NO_QTY = "Taklif hajmi qisqarishi mezoni baholanmadi: bu to‘plamda taklif qilingan hajm (offered_qty) e’lon qilinmagan."
 LIMIT_SYNTHETIC = (
     "Sintetik ma’lumot: narxlar bozor yoki chakana narx emas; sotuvchilar kod bilan ko‘rsatiladi."
 )
@@ -373,13 +374,12 @@ def compute_dataset(
     )
     if rate_signal is not None:
         drafts.append(rate_signal)
+    supply_unpublished = False
     if market_signals:
         labels = {k: v[0] for k, v in data.load_entities(con, meta.dataset_id).items()}
-        drafts.extend(
-            supply_signals(
-                meta.dataset_id, meta.provenance.value, data.load_supply(con, meta.dataset_id), labels, rules
-            )
-        )
+        supply = data.load_supply(con, meta.dataset_id)
+        supply_unpublished = not supply and data.supply_rows_without_quantity(con, meta.dataset_id) > 0
+        drafts.extend(supply_signals(meta.dataset_id, meta.provenance.value, supply, labels, rules))
         drafts.extend(
             premium_signals(
                 meta.dataset_id,
@@ -390,6 +390,8 @@ def compute_dataset(
             )
         )
     limitations = series_limitations(meta, calendar, series, rates, scope)
+    if supply_unpublished:
+        limitations.append(LIMIT_SUPPLY_NO_QTY)
     return Computation(meta, calendar, params, rules, results, rank_signals(drafts), limitations, as_of)
 
 
