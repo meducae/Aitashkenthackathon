@@ -39,13 +39,23 @@ function renderPage(path = `/simulyator/${SCENARIO_RUN}`) {
 
 const scenarioName = REC.scenarios.items.find((s) => s.id === SCENARIO_ID)!.name
 const days = periodsOf(tableOf(REC.resultsDayScenario, 'price_paths'), 'shakar')
+const weeks = periodsOf(tableOf(REC.resultsWeekScenario, 'price_paths'), 'shakar')
 
 describe('SimulatorPage (recorded calibrated run)', () => {
-  it('plays back stored days only, one step per stored day', async () => {
-    stubApi()
+  it('plays back the stored weeks first and loads the day tables only when «Kunlik» is picked (§17)', async () => {
+    const calls = stubApi()
     renderPage()
     expect(await screen.findByRole('heading', { level: 2, name: scenarioName })).toBeTruthy()
-    const transport = await screen.findByRole('group', { name: 'Hisoblangan holatlarni ijro etish' })
+    let transport = await screen.findByRole('group', { name: 'Hisoblangan holatlarni ijro etish' })
+    expect(within(transport).getByText(formatDate(weeks[0]))).toBeTruthy()
+    fireEvent.click(within(transport).getByRole('button', { name: 'Keyingi hafta' }))
+    expect(within(transport).getByText(formatDate(weeks[1]))).toBeTruthy()
+    const isDay = (c: (typeof calls)[number]) => c.url.searchParams.get('freq') === 'day' || (c.body as { freq?: string } | null)?.freq === 'day'
+    expect(calls.filter(isDay)).toEqual([])
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Kunlik' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Keyingi kun' })).toBeTruthy())
+    transport = screen.getByRole('group', { name: 'Hisoblangan holatlarni ijro etish' })
     expect(within(transport).getByText(formatDate(days[0]))).toBeTruthy()
     fireEvent.click(within(transport).getByRole('button', { name: 'Keyingi kun' }))
     expect(within(transport).getByText(formatDate(days[1]))).toBeTruthy()
@@ -53,6 +63,7 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     const slider = within(transport).getByRole('slider')
     fireEvent.change(slider, { target: { value: String(days.length - 1) } })
     expect(within(transport).getByText(formatDate(days.at(-1)!))).toBeTruthy()
+    expect(calls.filter(isDay).map((c) => c.url.pathname.split('/').at(-1))).toEqual(expect.arrayContaining(['results', 'compare']))
     expect(screen.getAllByText('Simulyatsiya natijasi — kuzatuv emas').length).toBeGreaterThan(0)
   })
 
