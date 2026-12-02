@@ -284,6 +284,36 @@ def district_dispersion(con: Any, window: Window) -> Target:
     return target
 
 
+def price_level(con: Any, observed_product_key: str, window: Window) -> Target:
+    """The latest observed monthly average market price of one product in the window (an initial condition for the
+    run's price level, not a fitted moment: it is not validated)."""
+    frame = _prices(con, ("average_market",), "month", window)
+    frame = frame[frame["product_key"] == observed_product_key]
+    target = Target(
+        f"price_level:{observed_product_key}", window, "insufficient", unit="so‘m per published unit"
+    )
+    if frame.empty:
+        target.reason = f"{observed_product_key}: oylik o‘rtacha bozor narxi oynada yo‘q"
+        return target
+    monthly = frame.groupby("obs_date")["price_value"].mean().sort_index()
+    target.__dict__.update(_lineage(frame))
+    target.status = "ok"
+    target.n = len(monthly)
+    target.value = float(monthly.iloc[-1])
+    last = monthly.iloc[-3:]
+    target.extra = {
+        "as_of": monthly.index[-1].isoformat(),
+        "last_months": {d.isoformat(): float(v) for d, v in last.items()},
+        "unit": str(
+            con.execute(
+                "SELECT any_value(unit) FROM obs.price_observations WHERE product_key = ? AND price_type = 'average_market'",
+                [observed_product_key],
+            ).fetchone()[0]
+        ),
+    }
+    return target
+
+
 TARGETS = {
     "monthly_price_growth": monthly_growth,
     "seasonal_amplitude": seasonality,

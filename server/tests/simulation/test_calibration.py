@@ -9,6 +9,7 @@ import pytest
 from reference_snapshot import register
 from test_runs_api import API, drain
 
+from xray.modules.ops import jobs
 from xray.modules.simulation.calibration.targets import Window, all_targets
 
 WINDOWS: dict[str, Any] = {
@@ -56,6 +57,14 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
     ref = resp.json()
     assert drain(engine, "simulation.calibration") == ["succeeded"]
     run = client.get(f"{API}/calibration/runs/{ref['calibration_run_id']}").json()
+    # a repeated job for the same run never executes it twice (no second set of parameter sets)
+    with engine.begin() as conn:
+        jobs.enqueue(
+            conn, "simulation.calibration", {"calibration_run_id": ref["calibration_run_id"]}, max_attempts=1
+        )
+    assert drain(engine, "simulation.calibration") == ["failed"]
+    again = client.get(f"{API}/calibration/runs/{ref['calibration_run_id']}").json()
+    assert again["status"] == "succeeded" and again["results"] == run["results"]
     assert run["status"] == "succeeded" and run["data_class"] == "estimated_parameters"
 
     targets = {t["name"]: t for t in run["targets"]["calibration"]}
