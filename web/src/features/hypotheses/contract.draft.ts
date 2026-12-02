@@ -1,7 +1,7 @@
 /*
- * Types of the hypotheses contract DRAFT (server/src/xray/contracts/hypotheses.py at session/hypotheses 04b4275),
- * generated with the gen:api tool chain (Pydantic JSON Schema -> json-schema-to-typescript). Not hand-written.
- * Replaced by src/api/generated/contracts.ts once the lead approves the contract and it lands on platform/v1.
+ * Types of the hypotheses contract (server/src/xray/contracts/hypotheses.py, merged on platform/v1 at 33a3fb8; the
+ * generated output is identical to revision 04b4275), generated with the gen:api tool chain (Pydantic JSON Schema ->
+ * json-schema-to-typescript). Not hand-written. Replaced by src/api/generated once cli.py exports these models.
  */
 
 /**
