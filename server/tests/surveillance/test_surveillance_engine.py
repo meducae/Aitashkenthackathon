@@ -228,3 +228,40 @@ def test_sharp_swing_reference_too_old_is_skipped() -> None:
         DayPoint(date(2024, 2, 20), Decimal("130"), ("b",)),
     ]
     assert sharp_swings(points, RateTable(((date(2020, 1, 1), None, 10.0, None),)), 30, 7) == []
+
+
+@pytest.mark.parametrize("mode", ["non_decreasing", "flat_interrupted"])
+def test_small_decreases_cannot_drift_an_episode_downwards(mode: str) -> None:
+    """Review M1 (min_move 1 %): +1.5 %, then eight -0.9 % days (each below the minimum move), then +1.95 %. The
+    second -0.9 % takes the price 1.79 % below the episode's high, which ends it; no episode has R <= 0."""
+    prices = [Decimal("100"), Decimal("101.5")]
+    for _ in range(8):
+        prices.append((prices[-1] * Decimal("0.991")).quantize(Decimal("0.0001")))
+    prices.append((prices[-1] * Decimal("1.0195")).quantize(Decimal("0.0001")))
+    days = weekdays(len(prices))
+    points = pts(days, [str(p) for p in prices])
+    cal = calendar_for(days)
+    params = EpisodeParams(mode=mode, min_move_pct=1.0, max_flat_run=20)  # type: ignore[arg-type]
+    eps = find_episodes(points, compute_changes(points, cal, 1.0), cal, params, as_of=days[-1])
+    assert all(e.cumulative_pct > 0 for e in eps)
+    first = eps[0]
+    assert (first.start_date, first.end_date, first.increases, first.status) == (
+        days[1],
+        days[1],
+        1,
+        "closed",
+    )
+    assert first.cumulative_pct == pytest.approx(1.5)
+    assert eps[-1].start_date == days[-1] and eps[-1].cumulative_pct == pytest.approx(1.95, abs=1e-3)
+
+
+def test_dips_within_the_minimum_move_are_tolerated() -> None:
+    days = weekdays(5)
+    points = pts(
+        days, ["100", "102", "101.5", "101.2", "103"]
+    )  # dips of 0.49 % and 0.30 % from the high of 102
+    cal = calendar_for(days)
+    params = EpisodeParams(mode="non_decreasing", min_move_pct=1.0)
+    [e] = find_episodes(points, compute_changes(points, cal, 1.0), cal, params, as_of=days[-1])
+    assert (e.start_date, e.end_date, e.increases) == (days[1], days[4], 2)
+    assert e.cumulative_pct == pytest.approx(3.0)

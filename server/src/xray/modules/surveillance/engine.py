@@ -15,6 +15,9 @@ Episode modes (min_move m: an increase needs r > 0 and r >= m; |r| < m is "below
   strict            any non-increase ends the episode.
   non_decreasing    no-move changes do not end it; a decrease does.
   flat_interrupted  up to max_flat_run no-move changes in a row are tolerated; one more, or a decrease, ends it.
+In both tolerant modes small moves are tolerated only while the price stays within m % of the episode's running high:
+a drift of m % or more below it ends the episode (so several below-minimum decreases cannot turn an upward episode
+into a fall, and R stays positive).
 In every mode a change across more than max_gap_trading_days missing trading days ends the running episode (such a
 change may still start a new one, whose missing days are recorded). An episode is `ongoing` when nothing has ended it
 by the evaluation date, and the series has at most max_gap_trading_days missing trading days after its last point."""
@@ -218,11 +221,20 @@ def find_episodes(
             cur = None
         if c.kind == "up":
             if cur is None:
-                cur = {"before": c.index - 1, "start": c.index, "last_up": c.index, "increases": 1, "flat": 0}
+                cur = {
+                    "before": c.index - 1,
+                    "start": c.index,
+                    "last_up": c.index,
+                    "increases": 1,
+                    "flat": 0,
+                    "high": c.index,
+                }
             else:
                 cur["last_up"] = c.index
                 cur["increases"] += 1
                 cur["flat"] = 0
+                if c.price > points[cur["high"]].price:
+                    cur["high"] = c.index
         elif c.kind == "down":
             if cur is not None:
                 close(cur, "closed")
@@ -233,7 +245,9 @@ def find_episodes(
                 cur = None
             else:
                 cur["flat"] += 1
-                if params.mode == "flat_interrupted" and cur["flat"] > params.max_flat_run:
+                floor = points[cur["high"]].price * (1 - Decimal(str(params.min_move_pct)) / 100)
+                drifted = params.min_move_pct > 0 and c.price <= floor
+                if drifted or (params.mode == "flat_interrupted" and cur["flat"] > params.max_flat_run):
                     close(cur, "closed")
                     cur = None
     if cur is not None:
