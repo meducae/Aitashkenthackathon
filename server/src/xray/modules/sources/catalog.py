@@ -107,6 +107,12 @@ SOURCES: tuple[SourceSpec, ...] = (
                     "Barcha yozuvlar o‘ylab topilgan (tashkilotchi README). Bozor yoki chakana narx emas.",
                     "Eksport bitimlari reyestrning o‘z (sintetik) USD kurslari bilan so‘mga o‘girilgan, MB kursi bilan "
                     "emas.",
+                    "Har bir mahsulot kaliti bitta auksion turiga tegishli (ingliz, teskari, ikki tomonlama): auksion "
+                    "turlari bir qatorga aralashtirilmaydi.",
+                    "Teskari auksionda boshlang‘ich narx xaridorning yuqori chegarasi, sotuvchi taklifi emas: bunday "
+                    "bitimlar uchun initial_offered qatori yozilmaydi.",
+                    "Reyestrda faqat bitimlar bor, sotilmagan takliflar yo‘q: taklif qilingan hajm noma’lum (offered_qty "
+                    "bo‘sh); sold_qty bitim hajmi.",
                 ),
             ),
         ),
@@ -350,6 +356,7 @@ SOURCES: tuple[SourceSpec, ...] = (
                 "cbu_json",
                 "json",
                 ("Ccy", "Rate", "Date"),
+                column_patterns=(r"^(id|Code|Nominal|Diff|CcyNm_[A-Z]{2,3})$",),  # the API's other keys
                 name_pattern=r"^cbu_usd_.*\.json$",
             ),
         ),
@@ -373,7 +380,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         homepage_url="https://cbu.uz/uz/monetary-policy/refinancing-rate/",
         license="Rasmiy ma’lumot (cbu.uz)",
         file_kinds=(),
-        datasets=(Dataset("cbu_base_rate", "MB asosiy stavkasi (% yillik)", "exchange_rates", "day"),),
+        datasets=(Dataset("cbu_base_rate", "MB asosiy stavkasi (% yillik)", "interest_rates", "day"),),
     ),
     SourceSpec(
         id="price_observation_csv",
@@ -392,6 +399,29 @@ SOURCES: tuple[SourceSpec, ...] = (
         license=None,
         file_kinds=(FileKind("price_observation_csv_v1", "csv", PRICE_CSV_V1, name_pattern=r".*\.csv$"),),
         datasets=(),
+    ),
+    SourceSpec(
+        id="soliq_fiscal",
+        name="Soliq: fiskal cheklar (FAIR PRICE, keshbek)",
+        kind="authorized_api",
+        provenance="observed_authorized",
+        adapter="none",
+        adapter_version="0",
+        description=(
+            "Onlayn nazorat-kassa mashinalarining fiskal cheklari: chek satrlari, birlik narxi va miqdor. Faqat "
+            "ruxsat etilgan kirish bilan olinadi."
+        ),
+        integration_state="awaiting_authorization",
+        expected_cadence="P1D",
+        homepage_url=None,
+        license=None,
+        file_kinds=(),
+        datasets=(),
+        integration_note=(
+            "Integratsiya yo‘q: ruxsat etilgan Soliq / FAIR PRICE ma’lumoti mavjud emas, shuning uchun hech qanday "
+            "chek ko‘rsatilmaydi. Shart: Soliq bilan ma’lumot almashish kelishuvi va API kirish huquqi. Shu shartsiz "
+            "fiskal cheklar yaxlitligi (GAPS 01.F7) va keshbek namunasining siljishi (01.D6) baholanmaydi."
+        ),
     ),
 )
 SOURCES_BY_ID = {s.id: s for s in SOURCES}

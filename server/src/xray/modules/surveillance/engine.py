@@ -15,6 +15,9 @@ Episode modes (min_move m: an increase needs r > 0 and r >= m; |r| < m is "below
   strict            any non-increase ends the episode.
   non_decreasing    no-move changes do not end it; a decrease does.
   flat_interrupted  up to max_flat_run no-move changes in a row are tolerated; one more, or a decrease, ends it.
+In both tolerant modes small moves are tolerated only while the price stays within m % of the episode's running high:
+a drift of m % or more below it ends the episode (so several below-minimum decreases cannot turn an upward episode
+into a fall, and R stays positive).
 In every mode a change across more than max_gap_trading_days missing trading days ends the running episode (such a
 change may still start a new one, whose missing days are recorded). An episode is `ongoing` when nothing has ended it
 by the evaluation date, and the series has at most max_gap_trading_days missing trading days after its last point."""
@@ -30,6 +33,7 @@ from typing import Literal
 from xray.contracts.surveillance import EpisodeMode
 
 ChangeKind = Literal["up", "down", "unchanged", "below_min"]
+WEEKDAY_RULE = "weekday_rule"  # calendar basis when no official schedule is stored
 EpisodeStatus = Literal["ongoing", "closed"]
 HUNDRED = Decimal(100)
 
@@ -43,20 +47,25 @@ class SeriesKey:
     unit: str
     market_type: str
     contract_type: str | None
+    region_id: str | None = (
+        None  # a seller's regional rows are separate series, never a median across regions
+    )
+    district: str | None = None
 
     @property
     def key(self) -> str:
-        return "|".join(
-            (
-                self.dataset_id,
-                self.entity_id,
-                self.product_key,
-                self.price_type,
-                self.unit,
-                self.market_type,
-                self.contract_type or "-",
-            )
-        )
+        parts = [
+            self.dataset_id,
+            self.entity_id,
+            self.product_key,
+            self.price_type,
+            self.unit,
+            self.market_type,
+            self.contract_type or "-",
+        ]
+        if self.region_id is not None or self.district is not None:
+            parts += [self.region_id or "-", self.district or "-"]  # national series keep their shorter key
+        return "|".join(parts)
 
 
 @dataclass(frozen=True)
@@ -76,7 +85,8 @@ class Series:
     spec_label: str
     price_unit_label: str
     points: list[DayPoint]
-    excluded_rows: int = 0
+    excluded_rows: int = 0  # ineligible rows, and rows with a price <= 0 (never divided by)
+    region_label: str | None = None
 
 
 class TradingCalendar:
@@ -91,16 +101,18 @@ class TradingCalendar:
         self.end = max(days) if days else None
 
     @classmethod
-    def from_activity(cls, dates: set[date], calendar_id: str | None = None) -> TradingCalendar:
-        """Observed activity: a day with any observation is a trading day; other days in the span are not."""
-        if not dates:
-            return cls({}, "observed_activity", calendar_id)
+    def weekday_rule(cls, observed: set[date]) -> TradingCalendar:
+        """Fallback when no official schedule is stored: over the observed span, Monday to Friday and every day with an
+        observation are trading days. A weekday without any row is therefore *missing*, never non-trading (a public
+        holiday is counted as missing too, which overstates gaps rather than hiding them)."""
+        if not observed:
+            return cls({}, WEEKDAY_RULE, None)
         days: dict[date, bool] = {}
-        d, last = min(dates), max(dates)
+        d, last = min(observed), max(observed)
         while d <= last:
-            days[d] = d in dates
+            days[d] = d.weekday() < 5 or d in observed
             d += timedelta(days=1)
-        return cls(days, "observed_activity", calendar_id)
+        return cls(days, WEEKDAY_RULE, None)
 
     def is_trading(self, d: date) -> bool | None:
         return self.days.get(d)
@@ -149,9 +161,16 @@ def classify(new: Decimal, old: Decimal, min_move_pct: float) -> ChangeKind:
 
 
 def compute_changes(points: list[DayPoint], calendar: TradingCalendar, min_move_pct: float) -> list[Change]:
+    """One change per pair of consecutive observed points; the kind is classify()'s, with the ratio computed once."""
     changes: list[Change] = []
+    kind: ChangeKind
     for i in range(1, len(points)):
         prev, cur = points[i - 1], points[i]
+        if cur.price == prev.price:
+            pct, kind = 0.0, "unchanged"
+        else:
+            pct = pct_change(cur.price, prev.price)
+            kind = "below_min" if abs(pct) < min_move_pct else ("up" if pct > 0 else "down")
         changes.append(
             Change(
                 index=i,
@@ -159,10 +178,10 @@ def compute_changes(points: list[DayPoint], calendar: TradingCalendar, min_move_
                 prev_date=prev.obs_date,
                 price=cur.price,
                 prev_price=prev.price,
-                pct=pct_change(cur.price, prev.price),
+                pct=pct,
                 abs_change=cur.price - prev.price,
                 missing_between=calendar.trading_between(prev.obs_date, cur.obs_date),
-                kind=classify(cur.price, prev.price, min_move_pct),
+                kind=kind,
             )
         )
     return changes
@@ -174,6 +193,17 @@ class EpisodeParams:
     min_move_pct: float = 0.0
     max_gap_trading_days: int = 2
     max_flat_run: int = 2
+
+
+def resets_episodes(c: Change, params: EpisodeParams) -> bool:
+    """After this change find_episodes' state no longer depends on earlier points: a decrease or a gap always ends an
+    episode (and a gap followed by an increase starts one at this change), and in strict mode so does any non-increase.
+    A bounded load is exact for every episode that starts at or after such a change."""
+    return (
+        c.kind == "down"
+        or c.missing_between > params.max_gap_trading_days
+        or (params.mode == "strict" and c.kind != "up")
+    )
 
 
 @dataclass(frozen=True)
@@ -215,11 +245,20 @@ def find_episodes(
             cur = None
         if c.kind == "up":
             if cur is None:
-                cur = {"before": c.index - 1, "start": c.index, "last_up": c.index, "increases": 1, "flat": 0}
+                cur = {
+                    "before": c.index - 1,
+                    "start": c.index,
+                    "last_up": c.index,
+                    "increases": 1,
+                    "flat": 0,
+                    "high": c.index,
+                }
             else:
                 cur["last_up"] = c.index
                 cur["increases"] += 1
                 cur["flat"] = 0
+                if c.price > points[cur["high"]].price:
+                    cur["high"] = c.index
         elif c.kind == "down":
             if cur is not None:
                 close(cur, "closed")
@@ -230,7 +269,9 @@ def find_episodes(
                 cur = None
             else:
                 cur["flat"] += 1
-                if params.mode == "flat_interrupted" and cur["flat"] > params.max_flat_run:
+                floor = points[cur["high"]].price * (1 - Decimal(str(params.min_move_pct)) / 100)
+                drifted = params.min_move_pct > 0 and c.price <= floor
+                if drifted or (params.mode == "flat_interrupted" and cur["flat"] > params.max_flat_run):
                     close(cur, "closed")
                     cur = None
     if cur is not None:

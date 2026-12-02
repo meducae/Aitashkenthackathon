@@ -72,13 +72,13 @@ def parse_siat_csv(data: bytes, url: str | None = None) -> Parsed:
         product_id = SIAT_PRODUCTS.get(code)
         for i, period in months:
             raw = row[i].strip()
-            if raw in ("", "0", "0.0", "0,0"):
-                out.missing.append((f"siat_3780:{code}", period, raw, line))
-                continue  # zero is a missing value in this dataset, never a price
             try:
-                value = Decimal(raw.replace(",", "."))
-            except InvalidOperation:
+                value = parse_decimal(raw) if raw else Decimal(0)
+            except ValueError:
                 out.errors.append(RecordError(line, "invalid_value", f"{header[i]}: {raw!r}"))
+                continue
+            if value == 0:  # an empty or zero cell (any spelling) is a missing value here, never a price
+                out.missing.append((f"siat_3780:{code}", period, raw, line))
                 continue
             if value < 0:
                 out.errors.append(RecordError(line, "negative_value", f"{header[i]}: {raw}"))
@@ -205,8 +205,8 @@ def parse_cbu_json(data: bytes, url: str | None = None) -> Parsed:
         return out
     if isinstance(items, dict):
         items = [items]
-    if items:
-        out.columns = sorted(items[0].keys())
+    if items and isinstance(items[0], dict):
+        out.columns = list(items[0].keys())  # as published
     for line, item in enumerate(items, start=1):
         out.rows += 1
         try:
@@ -214,8 +214,8 @@ def parse_cbu_json(data: bytes, url: str | None = None) -> Parsed:
                 continue
             day = datetime.strptime(item["Date"], "%d.%m.%Y").date()  # noqa: DTZ007
             value = parse_decimal(str(item["Rate"])) / Decimal(str(item.get("Nominal", "1")))
-        except (KeyError, ValueError, InvalidOperation) as exc:
-            out.errors.append(RecordError(line, "invalid_record", str(exc)))
+        except (KeyError, TypeError, ValueError, InvalidOperation, ZeroDivisionError) as exc:
+            out.errors.append(RecordError(line, "invalid_record", str(exc)[:200]))
             continue
         out.factors.append(FactorRecord(line, "usd_uzs", day, value, "UZS per USD", url))
     return out

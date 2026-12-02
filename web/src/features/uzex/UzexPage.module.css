@@ -227,6 +227,13 @@
 }
 
 /* Inspector. */
+.inspectorBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  min-width: 0;
+}
+
 .inspector {
   display: flex;
   flex-direction: column;
@@ -630,4 +637,12 @@
 .disclaimer {
   color: var(--tz-color-ink-3);
   font-size: var(--tz-text-xs);
+}
+
+/* Upload result: the class badge with "fayl e’lon qilgan sinf" (the uploader's declaration, not verified). */
+.declared {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2);
 }

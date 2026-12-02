@@ -77,4 +77,32 @@ describe('buildOption', () => {
     expect(formatValue(1234567, table.columns[2])).toBe('1 234 567 so‘m/t')
     expect(formatValue('2025-01-06', table.columns[0])).toBe('06.01.2025')
   })
+
+  it('lists only drawn series in the legend, never a band\'s helper series', () => {
+    const banded: TableLike = {
+      columns: [
+        ...table.columns,
+        { name: 'lo', type: 'number', role: 'measure', label_uz: 'Quyi' },
+        { name: 'hi', type: 'number', role: 'measure', label_uz: 'Yuqori' },
+      ],
+      rows: table.rows.map((r) => [...r, 900, 1100]),
+    }
+    const option = buildOption({ ...base, series: [{ y_column: 'price_median', group_by: 'seller', band: ['lo', 'hi'] }] }, banded, theme, {}) as {
+      series: { name: string }[]
+      legend: { show: boolean; type: string; data: string[] }
+    }
+    // Two groups, each with a band: six series drawn, two in the legend.
+    expect(option.series).toHaveLength(6)
+    expect(option.legend).toMatchObject({ show: true, type: 'scroll', data: ['A', 'B'] })
+  })
+
+  it('sets a boolean boundaryGap on category axes only', () => {
+    const time = buildOption({ ...base, chart_type: 'bar' }, table, theme, {}) as { xAxis: { type: string; boundaryGap?: unknown } }
+    expect(time.xAxis.type).toBe('time')
+    expect(time.xAxis.boundaryGap).toEqual(['2%', '2%'])
+    const line = buildOption(base, table, theme, {}) as { xAxis: { boundaryGap?: unknown } }
+    expect('boundaryGap' in line.xAxis).toBe(false)
+    const category = buildOption({ ...base, chart_type: 'bar', x_axis: { column: 'seller' } }, table, theme, {}) as { xAxis: { type: string; boundaryGap?: unknown } }
+    expect(category.xAxis).toMatchObject({ type: 'category', boundaryGap: true })
+  })
 })

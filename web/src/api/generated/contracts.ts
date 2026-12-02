@@ -543,7 +543,15 @@ export interface StoredResult {
     [k: string]: unknown;
   };
   created_at: string;
+  kind?: string;
+  title?: string;
+  table?: string | null;
+  eligibility?: Eligibility | null;
+  truncated?: boolean;
 }
+/**
+ * Whether a calculation's prerequisites hold, and why not when they do not.
+ */
 /**
  * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
  *
@@ -554,6 +562,8 @@ export interface StoredResult {
  */
 export interface MatrixResponse {
   context: DataContext;
+  mode: "strict" | "non_decreasing" | "flat_interrupted";
+  min_move_pct: number;
   dates: string[];
   calendar: {
     [k: string]: boolean;
@@ -576,6 +586,8 @@ export interface MatrixRow {
   spec_label: string;
   price_type: string;
   price_unit_label: string;
+  region_id: string | null;
+  region_label: string | null;
   cells: MatrixCell[];
   last_price: string | null;
   last_change_pct: number | null;
@@ -711,14 +723,19 @@ export interface SurveillanceSignal {
  */
 export interface UploadVerification {
   data_class: Provenance;
+  data_class_label: string;
   file_sha256: string;
   rows_read: number;
   rows_accepted: number;
   rejected: RejectedRow[];
+  rejected_total: number;
   series: number;
   episodes: Episode[];
+  episodes_total: number;
   signals: SurveillanceSignal[];
+  signals_total: number;
   rules: MonitoringRule[];
+  limitations: string[];
 }
 export interface RejectedRow {
   line: number;
@@ -813,7 +830,7 @@ export interface MatrixRequest {
   date_from?: string | null;
   date_to?: string | null;
   mode?: "strict" | "non_decreasing" | "flat_interrupted";
-  min_move_pct?: number;
+  min_move_pct?: number | null;
   sort?: "cumulative_desc" | "consecutive_desc" | "last_change_desc" | "entity";
   limit?: number;
   offset?: number;
@@ -1240,6 +1257,7 @@ export interface ObservationProductKey {
   product_key: string;
   label: string;
   spec_label?: string | null;
+  price_unit_label?: string | null;
 }
 export interface ObservationPriceType {
   price_type: string;

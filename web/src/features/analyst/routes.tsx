@@ -1,14 +1,13 @@
 /**
- * Routes of this workspace area (owned by the area's implementer). Paths are relative to the workspace layout.
- * Replace PendingArea with lazy-loaded pages and set `ready = true` only when every screen here shows real computed
- * results; keep the exported names and the paths.
+ * Routes of the AI analyst (stage G). Answers are built only from validated blocks over stored analytical results;
+ * a turn needs ANTHROPIC_API_KEY on the server (or the development replay), and the page says so when it is missing.
  */
 import type { RouteObject } from 'react-router'
-import { PendingArea } from '../../workspace/PendingArea'
+import { AnalystRoute } from './pages'
 
-export const ready = false
+export const ready = true
 
 export const analystRoutes: RouteObject[] = [
-  { path: 'ai-analyst', element: <PendingArea title="AI tahlilchi" /> },
-  { path: 'ai-analyst/:sessionId', element: <PendingArea title="AI tahlilchi" /> },
+  { path: 'ai-analyst', element: <AnalystRoute /> },
+  { path: 'ai-analyst/:sessionId', element: <AnalystRoute /> },
 ]

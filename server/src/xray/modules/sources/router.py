@@ -13,18 +13,18 @@ from uuid import UUID
 
 import duckdb
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
-from sqlalchemy import Connection
+from sqlalchemy import Connection, text
 
 from xray.core.db import DB
-from xray.core.errors import ApiError, UnprocessableData
+from xray.core.errors import ApiError, Conflict, UnprocessableData
 from xray.core.objectstore import LocalObjectStore, ObjectTooLarge
 from xray.core.schemas import JobRef, Page, Provenance
 from xray.modules.audit import service as audit
 from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
 from xray.modules.ops import jobs
-from xray.modules.sources import catalog, ingest, service
-from xray.modules.sources.files import guard_archive, sniff
+from xray.modules.sources import catalog, fetch, ingest, service
+from xray.modules.sources.files import guard_archive, sniff_file
 from xray.modules.sources.schemas import (
     DatasetInventoryOut,
     DatasetQualityOut,
@@ -205,6 +205,9 @@ def post_snapshot(
     principal: Principal = Depends(require("snapshots.build")),
     conn: Connection = DB,
 ) -> JobRef:
+    conn.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext('xray.snapshot.build'))")
+    )  # one check-then-enqueue
     active = service.active_build_job(conn)
     if active is not None:  # one build at a time: a second request returns the queued or running job
         return JobRef(job_id=str(active.id), status=active.status, kind=active.kind)
@@ -247,6 +250,40 @@ def post_promote(
 
 
 # ------------------------------------------------------------------------------------------------ dynamic paths
+@router.post(
+    "/{source_id}/refresh", response_model=JobRef, status_code=202, summary="Manbani tarmoqdan yangilash"
+)
+def post_refresh(
+    source_id: str,
+    request: Request,
+    principal: Principal = Depends(require("sources.manage")),
+    conn: Connection = DB,
+) -> JobRef:
+    """Queue a live fetch (source.refresh). 409 network_disabled unless XRAY_ALLOW_NETWORK_SOURCES; 422 for sources
+    without a fetcher (registry, uploads, narxtahlil by robots.txt, base rate via /regulatory). One refresh per
+    source at a time: a second request returns the queued or running job."""
+    service.get_source(conn, None, source_id)
+    fetch.check_refreshable(source_id)
+    conn.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"xray.source.refresh:{source_id}"}
+    )
+    active = service.active_refresh_job(conn, source_id)
+    if active is not None:
+        return JobRef(job_id=str(active.id), status=active.status, kind=active.kind)
+    job_id = jobs.enqueue(conn, "source.refresh", {"source_id": source_id}, created_by=principal.user_id)
+    audit.record(
+        conn,
+        action="sources.refresh",
+        actor_id=str(principal.user_id),
+        actor_username=principal.username,
+        ip=client_ip(request),
+        resource_type="source",
+        resource_id=source_id,
+        details={"job_id": str(job_id)},
+    )
+    return JobRef(job_id=str(job_id), status="queued", kind="source.refresh")
+
+
 @router.get("/{source_id}", response_model=SourceOut, summary="Manba")
 def get_source(
     source_id: str,
@@ -281,25 +318,40 @@ def post_file(
     if source_id in NO_UPLOAD_SOURCES:
         raise UnprocessableData(NO_UPLOAD_SOURCES[source_id], code="registry_in_place")
     name = (file.filename or "upload").rsplit("/", 1)[-1][:200]
-    if catalog.detect_kind(source_id, name) is None:
+    kind_name = catalog.detect_kind(source_id, name)
+    if kind_name is None:
         raise UnprocessableData(f"Fayl turi aniqlanmadi: {name}", code="unknown_file_kind")
+    if spec.kind == "upload_contract" and data_class is None:
+        raise UnprocessableData("Fayl ma’lumot sinfini e’lon qilishi kerak.", code="data_class_required")
     settings = get_settings()
-    store = LocalObjectStore(settings.objects_dir)
-    try:
-        stored = store.put_stream(file.file, max_bytes=settings.max_upload_mb * 1024 * 1024)
-    except ObjectTooLarge as exc:
-        raise ApiError(
-            f"Fayl {settings.max_upload_mb} MB dan katta.", code="upload_too_large", status=413
-        ) from exc
-    with store.open(stored.key) as fh:
-        head = fh.read()
-    detected = sniff(head)
+    cap = settings.max_upload_mb * 1024 * 1024
+    too_large = ApiError(f"Fayl {settings.max_upload_mb} MB dan katta.", code="upload_too_large", status=413)
+    if file.size is not None and file.size > cap:
+        raise too_large
+    # Every check runs on the spooled upload before anything is stored, so a refused file leaves no object behind.
+    detected = sniff_file(file.file)
     if detected in ("xlsx", "zip"):
-        guard_archive(head)
-    kind = catalog.file_kind(source_id, catalog.detect_kind(source_id, name) or "")
+        guard_archive(file.file)
+    kind = catalog.file_kind(source_id, kind_name)
     allowed = {kind.format} | ({"xlsx"} if kind.kind == "price_observation_csv_v1" else set())
     if detected not in allowed:
         raise UnprocessableData(f"Fayl formati {detected}, kutilgan {kind.format}.", code="format_mismatch")
+    store = LocalObjectStore(settings.objects_dir)
+    file.file.seek(0)
+    try:
+        stored = store.put_stream(file.file, max_bytes=cap)
+    except ObjectTooLarge as exc:
+        raise too_large from exc
+    existing = ingest.find_file(conn, source_id, stored.sha256)
+    if (
+        existing is not None
+        and data_class is not None
+        and existing.data_class not in (None, data_class.value)
+    ):
+        raise Conflict(
+            f"Bu fayl avval {existing.data_class} sinfi bilan yuklangan; sinf o‘zgartirilmaydi.",
+            code="data_class_conflict",
+        )
     row, created = ingest.register_file(
         conn,
         store,

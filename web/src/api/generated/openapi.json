@@ -115,6 +115,7 @@
      "auth"
     ],
     "summary": "Session",
+    "description": "The signed-in session, or 204 No Content for an anonymous visitor. Public pages ask on every visit, and having\nno session is an answer here, not an error. A stale or revoked cookie is cleared.",
     "operationId": "session_api_v1_auth_session_get",
     "responses": {
      "200": {
@@ -126,6 +127,9 @@
         }
        }
       }
+     },
+     "204": {
+      "description": "No active session (anonymous visitor). Protected routes still answer 401."
      }
     }
    }
@@ -1724,6 +1728,49 @@
     }
    }
   },
+  "/api/v1/sources/{source_id}/refresh": {
+   "post": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Manbani tarmoqdan yangilash",
+    "description": "Queue a live fetch (source.refresh). 409 network_disabled unless XRAY_ALLOW_NETWORK_SOURCES; 422 for sources\nwithout a fetcher (registry, uploads, narxtahlil by robots.txt, base rate via /regulatory). One refresh per\nsource at a time: a second request returns the queued or running job.",
+    "operationId": "post_refresh_api_v1_sources__source_id__refresh_post",
+    "parameters": [
+     {
+      "name": "source_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Source Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/sources/{source_id}": {
    "get": {
     "tags": [
@@ -2342,10 +2389,16 @@
       "in": "query",
       "required": false,
       "schema": {
-       "type": "number",
-       "maximum": 50.0,
-       "minimum": 0.0,
-       "default": 0.0,
+       "anyOf": [
+        {
+         "type": "number",
+         "maximum": 50.0,
+         "minimum": 0.0
+        },
+        {
+         "type": "null"
+        }
+       ],
        "title": "Min Move Pct"
       }
      },
@@ -2546,10 +2599,16 @@
       "in": "query",
       "required": false,
       "schema": {
-       "type": "number",
-       "maximum": 50.0,
-       "minimum": 0.0,
-       "default": 0.0,
+       "anyOf": [
+        {
+         "type": "number",
+         "maximum": 50.0,
+         "minimum": 0.0
+        },
+        {
+         "type": "null"
+        }
+       ],
        "title": "Min Move Pct"
       }
      },
@@ -3214,13 +3273,31 @@
     }
    }
   },
+  "/api/v1/surveillance/upload-sample": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Namuna CSV v1 fayli (uzex.uz shakar, 508 qator, observed_public)",
+    "description": "The reference file as stored (data/reference/SOURCES.md gives its source and checksum); upload it as-is with\ndata_class observed_public.",
+    "operationId": "get_upload_sample_api_v1_surveillance_upload_sample_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "text/csv": {}
+      }
+     }
+    }
+   }
+  },
   "/api/v1/analysis/anomalies": {
    "get": {
     "tags": [
      "screening"
     ],
     "summary": "Robust outliers in a market or seller series.",
-    "operationId": "get_anomalies_api_v1_analysis_anomalies_get",
+    "operationId": "detect_anomalies_api_v1_analysis_anomalies_get",
     "parameters": [
      {
       "name": "dataset_id",
@@ -3402,7 +3479,7 @@
      "screening"
     ],
     "summary": "Change points (PELT or CUSUM) with segment levels.",
-    "operationId": "get_structural_changes_api_v1_analysis_structural_changes_get",
+    "operationId": "detect_structural_changes_api_v1_analysis_structural_changes_get",
     "parameters": [
      {
       "name": "dataset_id",
@@ -3548,6 +3625,852 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analysis/benchmarks": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Exchange prices against public reference series where the mapping is defensible.",
+    "operationId": "market_benchmarks_api_v1_analysis_benchmarks_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "uzex_registry_sample",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 10,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 14,
+       "title": "Region Id"
+      }
+     },
+     {
+      "name": "seller_inn",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 50,
+       "title": "Seller Inn"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "reliability",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Reliability",
+       "default": "eligible"
+      }
+     },
+     {
+      "name": "freq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Freq",
+       "default": "month"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analysis/economic-context": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Tested drivers: exchange rate, seasonality, common shocks, reference prices.",
+    "operationId": "economic_context_api_v1_analysis_economic_context_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "uzex_registry_sample",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 10,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 14,
+       "title": "Region Id"
+      }
+     },
+     {
+      "name": "seller_inn",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 50,
+       "title": "Seller Inn"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "reliability",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Reliability",
+       "default": "eligible"
+      }
+     },
+     {
+      "name": "freq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Freq",
+       "default": "month"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analysis/shock-indicators": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Breadth of moves across sellers: market-wide versus group-specific.",
+    "operationId": "market_shock_indicators_api_v1_analysis_shock_indicators_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "uzex_registry_sample",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 10,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 14,
+       "title": "Region Id"
+      }
+     },
+     {
+      "name": "seller_inn",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 50,
+       "title": "Seller Inn"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "reliability",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Reliability",
+       "default": "eligible"
+      }
+     },
+     {
+      "name": "freq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Freq",
+       "default": "week"
+      }
+     },
+     {
+      "name": "min_move_pct",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 50.0,
+       "minimum": 0.5,
+       "default": 3.0,
+       "title": "Min Move Pct"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analysis/forecast": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Forecast with intervals and a rolling-origin backtest, only when the history is long enough.",
+    "operationId": "forecast_prices_api_v1_analysis_forecast_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "uzex_registry_sample",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 10,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 14,
+       "title": "Region Id"
+      }
+     },
+     {
+      "name": "seller_inn",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 50,
+       "title": "Seller Inn"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "reliability",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Reliability",
+       "default": "eligible"
+      }
+     },
+     {
+      "name": "freq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Freq",
+       "default": "month"
+      }
+     },
+     {
+      "name": "horizon",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 12,
+       "minimum": 1,
+       "default": 3,
+       "title": "Horizon"
+      }
+     },
+     {
+      "name": "min_history",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 120,
+       "minimum": 12,
+       "default": 24,
+       "title": "Min History"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analysis/contamination": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Results with and without excluded or low-quality records.",
+    "operationId": "data_contamination_api_v1_analysis_contamination_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "uzex_registry_sample",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 10,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 14,
+       "title": "Region Id"
+      }
+     },
+     {
+      "name": "seller_inn",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 50,
+       "title": "Seller Inn"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "reliability",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Reliability",
+       "default": "eligible"
+      }
+     },
+     {
+      "name": "measure",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/PriceMeasure",
+       "default": "unit_price"
+      }
+     },
+     {
+      "name": "freq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Freq",
+       "default": "month"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analysis/limitations": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Missing prerequisites for a topic, stated precisely.",
+    "operationId": "analysis_limitations_api_v1_analysis_limitations_get",
+    "parameters": [
+     {
+      "name": "topic",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "general",
+        "fiscal_receipts",
+        "retail_prices",
+        "ownership",
+        "regional_retail",
+        "forecast",
+        "concentration"
+       ],
+       "type": "string",
+       "default": "general",
+       "title": "Topic"
+      }
+     },
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "uzex_registry_sample",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analysis/methods": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Definitions, thresholds and versions of every method.",
+    "operationId": "detection_methods_api_v1_analysis_methods_get",
+    "parameters": [
+     {
+      "name": "method_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Method Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MethodOut"
+         },
+         "title": "Response Detection Methods Api V1 Analysis Methods Get"
         }
        }
       }
@@ -3732,6 +4655,1474 @@
        "minimum": 0.5,
        "default": 3.0,
        "title": "Min Gap Pp"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analysis/residual-correlation": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Seller-pair co-movement after removing the market move; circular-shift test with FDR.",
+    "operationId": "get_residual_correlation_api_v1_analysis_residual_correlation_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "uzex_registry_sample",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 10,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 14,
+       "title": "Region Id"
+      }
+     },
+     {
+      "name": "seller_inn",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 50,
+       "title": "Seller Inn"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "reliability",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Reliability",
+       "default": "eligible"
+      }
+     },
+     {
+      "name": "measure",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/PriceMeasure",
+       "default": "start_price"
+      }
+     },
+     {
+      "name": "min_overlap",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 260,
+       "minimum": 10,
+       "default": 26,
+       "title": "Min Overlap"
+      }
+     },
+     {
+      "name": "permutations",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 4999,
+       "minimum": 99,
+       "default": 499,
+       "title": "Permutations"
+      }
+     },
+     {
+      "name": "fdr",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 0.2,
+       "exclusiveMinimum": 0.0,
+       "default": 0.05,
+       "title": "Fdr"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analysis/parallel-movements": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Episodes of group-specific moves and their repetition.",
+    "operationId": "get_repeated_parallel_movements_api_v1_analysis_parallel_movements_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "uzex_registry_sample",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 10,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 14,
+       "title": "Region Id"
+      }
+     },
+     {
+      "name": "seller_inn",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 50,
+       "title": "Seller Inn"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "reliability",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/Reliability",
+       "default": "eligible"
+      }
+     },
+     {
+      "name": "measure",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/PriceMeasure",
+       "default": "start_price"
+      }
+     },
+     {
+      "name": "min_move_pct",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 50.0,
+       "minimum": 0.5,
+       "default": 3.0,
+       "title": "Min Move Pct"
+      }
+     },
+     {
+      "name": "max_spread_pp",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 20.0,
+       "minimum": 0.1,
+       "default": 2.0,
+       "title": "Max Spread Pp"
+      }
+     },
+     {
+      "name": "min_group",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 20,
+       "minimum": 2,
+       "default": 3,
+       "title": "Min Group"
+      }
+     },
+     {
+      "name": "min_control",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 50,
+       "minimum": 1,
+       "default": 3,
+       "title": "Min Control"
+      }
+     },
+     {
+      "name": "min_gap_pp",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 50.0,
+       "minimum": 0.5,
+       "default": 3.0,
+       "title": "Min Gap Pp"
+      }
+     },
+     {
+      "name": "repeat_window_weeks",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 52,
+       "minimum": 2,
+       "default": 8,
+       "title": "Repeat Window Weeks"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analysis/retail-synchronization": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "AI-11: daily retail shelf-price synchronization.",
+    "operationId": "get_retail_synchronization_api_v1_analysis_retail_synchronization_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 120,
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 50,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "search_region",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 14,
+       "title": "Search Region"
+      }
+     },
+     {
+      "name": "control_region",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 14,
+       "title": "Control Region"
+      }
+     },
+     {
+      "name": "owner_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 50,
+       "title": "Owner Id"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "evidence",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 20,
+       "minimum": 0,
+       "default": 5,
+       "title": "Evidence"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/screening/runs": {
+   "post": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Start Screening Run",
+    "operationId": "start_screening_run_api_v1_screening_runs_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScreeningRunRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScreeningRunRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "List Screening Runs",
+    "operationId": "list_screening_runs_api_v1_screening_runs_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 120
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_ScreeningRunOut_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/screening/runs/{run_id}": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Get Screening Run",
+    "operationId": "get_screening_run_api_v1_screening_runs__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScreeningRunOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/signals": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "List Signals",
+    "operationId": "list_signals_api_v1_signals_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "uzex_registry_sample",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "group_sync",
+         "repeated_parallel_movement",
+         "price_similarity",
+         "single_jump",
+         "dispersion_drop",
+         "concentration",
+         "auction_competition"
+        ],
+        "type": "string"
+       },
+       "title": "Kind"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "tier",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "high",
+         "medium",
+         "low",
+         "info"
+        ],
+        "type": "string"
+       },
+       "title": "Tier"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "new",
+         "reviewing",
+         "dismissed",
+         "escalated"
+        ],
+        "type": "string"
+       },
+       "title": "Status"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_SignalOut_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/signals/{signal_id}": {
+   "get": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Get Signal",
+    "operationId": "get_signal_api_v1_signals__signal_id__get",
+    "parameters": [
+     {
+      "name": "signal_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Signal Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignalOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/signals/{signal_id}/triage": {
+   "post": {
+    "tags": [
+     "screening"
+    ],
+    "summary": "Triage Signal",
+    "operationId": "triage_signal_api_v1_signals__signal_id__triage_post",
+    "parameters": [
+     {
+      "name": "signal_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Signal Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TriageRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignalOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/market-dna/profiles": {
+   "get": {
+    "tags": [
+     "market_dna"
+    ],
+    "summary": "Market DNA profiles (latest by default)",
+    "operationId": "list_profiles_api_v1_market_dna_profiles_get",
+    "parameters": [
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Price Type"
+      }
+     },
+     {
+      "name": "latest",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": true,
+       "title": "Latest"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_DnaProfileOut_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/market-dna/profiles/{profile_id}": {
+   "get": {
+    "tags": [
+     "market_dna"
+    ],
+    "summary": "One profile with its parameters",
+    "operationId": "get_profile_api_v1_market_dna_profiles__profile_id__get",
+    "parameters": [
+     {
+      "name": "profile_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Profile Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DnaProfileOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/market-dna/estimate": {
+   "post": {
+    "tags": [
+     "market_dna"
+    ],
+    "summary": "Estimate profiles as a job",
+    "operationId": "estimate_api_v1_market_dna_estimate_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DnaEstimateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/market-dna/{entity_id}": {
+   "get": {
+    "tags": [
+     "market_dna"
+    ],
+    "summary": "Latest profiles of an entity",
+    "operationId": "entity_profiles_api_v1_market_dna__entity_id__get",
+    "parameters": [
+     {
+      "name": "entity_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Dataset Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/DnaProfileOut"
+         },
+         "title": "Response Entity Profiles Api V1 Market Dna  Entity Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/price-explanations": {
+   "post": {
+    "tags": [
+     "explanation"
+    ],
+    "summary": "Explain a price change",
+    "operationId": "create_explanation_api_v1_price_explanations_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExplanationRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExplanationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/price-explanations/{run_id}": {
+   "get": {
+    "tags": [
+     "explanation"
+    ],
+    "summary": "A stored price explanation",
+    "operationId": "get_explanation_api_v1_price_explanations__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExplanationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/geographic-markets": {
+   "get": {
+    "tags": [
+     "explanation"
+    ],
+    "summary": "Districts with observed prices",
+    "operationId": "list_geographic_markets_api_v1_geographic_markets_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Region Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/geographic-markets/{market_id}/competitors": {
+   "get": {
+    "tags": [
+     "explanation"
+    ],
+    "summary": "District price comparison over time (observed units only; no market shares)",
+    "operationId": "geographic_market_competitors_api_v1_geographic_markets__market_id__competitors_get",
+    "parameters": [
+     {
+      "name": "market_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Market Id"
+      }
+     },
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Price Type"
       }
      }
     ],
@@ -4022,6 +6413,95 @@
       }
      },
      {
+      "name": "calibrated",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Calibrated"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "queued",
+          "running",
+          "succeeded",
+          "failed",
+          "cancelled"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "evaluation",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Evaluation"
+      }
+     },
+     {
+      "name": "showcase",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 80
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Showcase"
+      }
+     },
+     {
       "name": "limit",
       "in": "query",
       "required": false,
@@ -4052,6 +6532,89 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Page_RunList_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/runs/{run_id}/agents": {
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Get Run Agents",
+    "operationId": "get_run_agents_api_v1_simulation_runs__run_id__agents_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 80
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Region Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 1000,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentPage"
         }
        }
       }
@@ -4896,6 +7459,584 @@
      }
     }
    }
+  },
+  "/api/v1/analyst/sessions": {
+   "post": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Yangi tahlil sessiyasi",
+    "operationId": "create_session_api_v1_analyst_sessions_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SessionCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Tahlil sessiyalari (qidiruv bilan)",
+    "operationId": "list_sessions_api_v1_analyst_sessions_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 120
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 30,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_SessionSummary_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/sessions/{session_id}": {
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Sessiya va uning savollari",
+    "operationId": "get_session_api_v1_analyst_sessions__session_id__get",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Sessiya nomi yoki doirasi",
+    "operationId": "patch_session_api_v1_analyst_sessions__session_id__patch",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SessionPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Sessiyani o‘chirish",
+    "operationId": "delete_session_api_v1_analyst_sessions__session_id__delete",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/sessions/{session_id}/turns": {
+   "post": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Savol berish: javob SSE oqimi (run.started, tool.*, block, run.finished|failed|cancelled)",
+    "operationId": "ask_api_v1_analyst_sessions__session_id__turns_post",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TurnCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "text/event-stream": {}
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/runs/{run_id}/cancel": {
+   "post": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Tahlilni to‘xtatish",
+    "operationId": "cancel_run_api_v1_analyst_runs__run_id__cancel_post",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/runs/{run_id}": {
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Tahlil hisobi: holat, vaqt, tokenlar",
+    "operationId": "get_run_api_v1_analyst_runs__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/runs/{run_id}/export": {
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Tahlil eksporti: bloklar, natija jadvallari va manbalar",
+    "operationId": "export_run_api_v1_analyst_runs__run_id__export_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "csv",
+        "json",
+        "html"
+       ],
+       "type": "string",
+       "default": "json",
+       "title": "Format"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/results/{result_id}": {
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Saqlangan tahlil natijasi",
+    "operationId": "get_result_api_v1_analyst_results__result_id__get",
+    "parameters": [
+     {
+      "name": "result_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Result Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StoredResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/status": {
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "AI tahlilchi sozlamalari va bugungi sarf",
+    "operationId": "get_status_api_v1_analyst_status_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalystStatus"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/analyst/suggestions": {
+   "get": {
+    "tags": [
+     "analyst"
+    ],
+    "summary": "Mavjud ma’lumotga mos savollar",
+    "operationId": "get_suggestions_api_v1_analyst_suggestions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Suggestion"
+         },
+         "type": "array",
+         "title": "Response Get Suggestions Api V1 Analyst Suggestions Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/highlights": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Kuzatilgan ma’lumotlar: bosh sahifa ko‘rsatkichlari",
+    "operationId": "get_highlights_api_v1_public_highlights_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicHighlights"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/registry-coverage": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Ijtimoiy ahamiyatga ega mahsulotlar (VMQ-716, 1-ilova) va ularning kuzatuv qamrovi",
+    "operationId": "get_registry_coverage_api_v1_public_registry_coverage_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicRegistryCoverage"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/simulation-teaser": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Simulyatsiya natijasi (kuzatuv emas): oxirgi kalibrlangan hisob",
+    "operationId": "get_simulation_teaser_api_v1_public_simulation_teaser_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicSimulationTeaser"
+        }
+       }
+      }
+     },
+     "204": {
+      "description": "Kalibrlangan simulyatsiya hisobi hali yo‘q"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -5084,6 +8225,314 @@
     "type": "object",
     "title": "AdminUserPatch"
    },
+   "AgentOut": {
+    "properties": {
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "region_id": {
+      "type": "string",
+      "title": "Region Id"
+     },
+     "owner_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Id"
+     },
+     "branch_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Branch Id"
+     },
+     "owner_disclosed": {
+      "type": "boolean",
+      "title": "Owner Disclosed"
+     },
+     "entrant": {
+      "type": "boolean",
+      "title": "Entrant"
+     },
+     "active_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Active From"
+     },
+     "active_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Active Until"
+     },
+     "behaviour_withheld": {
+      "type": "boolean",
+      "title": "Behaviour Withheld"
+     },
+     "strategy": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Strategy"
+     },
+     "adjustment_speed": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Adjustment Speed"
+     },
+     "response_lag_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Response Lag Days"
+     },
+     "markup": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "number"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Markup"
+     },
+     "procurement_multiplier": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "number"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Procurement Multiplier"
+     },
+     "demand_weight": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Demand Weight"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entity_id",
+     "region_id",
+     "owner_id",
+     "branch_id",
+     "owner_disclosed",
+     "entrant",
+     "active_from",
+     "active_until",
+     "behaviour_withheld",
+     "strategy",
+     "adjustment_speed",
+     "response_lag_days",
+     "markup",
+     "procurement_multiplier",
+     "demand_weight"
+    ],
+    "title": "AgentOut"
+   },
+   "AgentPage": {
+    "properties": {
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AgentOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/BehaviourSource"
+      },
+      "type": "array",
+      "title": "Sources"
+     },
+     "notes_uz": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Notes Uz"
+     },
+     "data_class": {
+      "type": "string",
+      "const": "simulation_output",
+      "title": "Data Class",
+      "default": "simulation_output"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "role",
+     "items",
+     "total",
+     "limit",
+     "offset",
+     "sources",
+     "notes_uz"
+    ],
+    "title": "AgentPage"
+   },
+   "AlternativeExplanationBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "alternative_explanation",
+      "title": "Type",
+      "default": "alternative_explanation"
+     },
+     "factor": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Factor"
+     },
+     "status": {
+      "$ref": "#/components/schemas/FactorStatus"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "refs": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRef"
+      },
+      "type": "array",
+      "title": "Refs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "factor",
+     "status",
+     "text"
+    ],
+    "title": "AlternativeExplanationBlock"
+   },
+   "AnalystStatus": {
+    "properties": {
+     "configured": {
+      "type": "boolean",
+      "title": "Configured"
+     },
+     "provider": {
+      "type": "string",
+      "const": "anthropic",
+      "title": "Provider",
+      "default": "anthropic"
+     },
+     "models": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Models"
+     },
+     "models_verified": {
+      "type": "boolean",
+      "title": "Models Verified"
+     },
+     "missing": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Missing"
+     },
+     "daily_token_budget": {
+      "type": "integer",
+      "title": "Daily Token Budget"
+     },
+     "used_tokens_today": {
+      "type": "integer",
+      "title": "Used Tokens Today"
+     }
+    },
+    "type": "object",
+    "required": [
+     "configured",
+     "models",
+     "models_verified",
+     "daily_token_budget",
+     "used_tokens_today"
+    ],
+    "title": "AnalystStatus"
+   },
    "AnalyticResult": {
     "properties": {
      "kind": {
@@ -5149,6 +8598,68 @@
      "computed_at"
     ],
     "title": "AnalyticResult"
+   },
+   "Annotation": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "point",
+       "vline",
+       "band",
+       "marker"
+      ],
+      "title": "Kind"
+     },
+     "x": {
+      "type": "string",
+      "title": "X"
+     },
+     "x_end": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "X End"
+     },
+     "y_column": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Y Column"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "severity": {
+      "type": "string",
+      "enum": [
+       "info",
+       "notable",
+       "significant"
+      ],
+      "title": "Severity",
+      "default": "info"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "x",
+     "label"
+    ],
+    "title": "Annotation"
    },
    "AuditEventOut": {
     "properties": {
@@ -5257,6 +8768,163 @@
     ],
     "title": "AuditEventOut"
    },
+   "AxisScale": {
+    "type": "string",
+    "enum": [
+     "time",
+     "category",
+     "linear",
+     "log"
+    ],
+    "title": "AxisScale"
+   },
+   "AxisSpec": {
+    "properties": {
+     "column": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,62}$",
+      "title": "Column"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "scale": {
+      "$ref": "#/components/schemas/AxisScale",
+      "default": "linear"
+     },
+     "zero_based": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Zero Based"
+     }
+    },
+    "type": "object",
+    "required": [
+     "column"
+    ],
+    "title": "AxisSpec"
+   },
+   "BehaviourSource": {
+    "properties": {
+     "field": {
+      "type": "string",
+      "title": "Field"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "base": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Base"
+     },
+     "base_source": {
+      "type": "string",
+      "title": "Base Source"
+     },
+     "dispersion_parameter": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dispersion Parameter"
+     },
+     "dispersion_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dispersion Value"
+     },
+     "identifiability": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Identifiability"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     }
+    },
+    "type": "object",
+    "required": [
+     "field",
+     "label_uz",
+     "base",
+     "base_source",
+     "dispersion_parameter",
+     "dispersion_value",
+     "identifiability",
+     "source"
+    ],
+    "title": "BehaviourSource"
+   },
+   "BenchmarkRef": {
+    "properties": {
+     "result_id": {
+      "type": "string",
+      "title": "Result Id"
+     },
+     "y_column": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,62}$",
+      "title": "Y Column"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "result_id",
+     "y_column",
+     "label"
+    ],
+    "title": "BenchmarkRef"
+   },
    "Body_post_file_api_v1_sources__source_id__files_post": {
     "properties": {
      "file": {
@@ -5331,7 +8999,14 @@
    "CalibrationRef": {
     "properties": {
      "job_id": {
-      "type": "string",
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Job Id"
      },
      "status": {
@@ -5390,6 +9065,14 @@
       },
       "type": "object",
       "title": "Target Windows"
+     },
+     "price_levels": {
+      "items": {
+       "$ref": "#/components/schemas/PriceLevelIn"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "title": "Price Levels"
      },
      "agents_per_district": {
       "type": "integer",
@@ -5504,6 +9187,284 @@
      "created_at"
     ],
     "title": "CalibrationRunOut"
+   },
+   "ChartBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "chart",
+      "title": "Type",
+      "default": "chart"
+     },
+     "chart": {
+      "$ref": "#/components/schemas/ChartDescriptor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "chart"
+    ],
+    "title": "ChartBlock"
+   },
+   "ChartDescriptor": {
+    "properties": {
+     "protocol_version": {
+      "type": "string",
+      "const": "chart.v1",
+      "title": "Protocol Version",
+      "default": "chart.v1"
+     },
+     "chart_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Chart Id"
+     },
+     "analysis_run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Analysis Run Id"
+     },
+     "chart_type": {
+      "$ref": "#/components/schemas/ChartType"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 600
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "query_result_id": {
+      "type": "string",
+      "title": "Query Result Id"
+     },
+     "table": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table"
+     },
+     "x_axis": {
+      "$ref": "#/components/schemas/AxisSpec"
+     },
+     "y_axes": {
+      "items": {
+       "$ref": "#/components/schemas/AxisSpec"
+      },
+      "type": "array",
+      "maxItems": 2,
+      "minItems": 1,
+      "title": "Y Axes"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/SeriesSpec"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Series"
+     },
+     "annotations": {
+      "items": {
+       "$ref": "#/components/schemas/Annotation"
+      },
+      "type": "array",
+      "maxItems": 40,
+      "title": "Annotations"
+     },
+     "benchmark_reference": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/BenchmarkRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "filters": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Filters"
+     },
+     "aggregation_method": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Aggregation Method"
+     },
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "units": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Units"
+     },
+     "currency": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "source_references": {
+      "items": {
+       "$ref": "#/components/schemas/SourceRef"
+      },
+      "type": "array",
+      "title": "Source References"
+     },
+     "data_quality_notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Data Quality Notes"
+     },
+     "export_configuration": {
+      "$ref": "#/components/schemas/ExportConfig"
+     }
+    },
+    "type": "object",
+    "required": [
+     "chart_type",
+     "title",
+     "query_result_id",
+     "x_axis",
+     "y_axes",
+     "series"
+    ],
+    "title": "ChartDescriptor"
+   },
+   "ChartSelection": {
+    "properties": {
+     "result_id": {
+      "type": "string",
+      "title": "Result Id"
+     },
+     "x": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "X"
+     },
+     "x_end": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "X End"
+     },
+     "series": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Series"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "explain_movement",
+       "compare_previous_period",
+       "inspect_sellers",
+       "show_observations",
+       "check_quality",
+       "investigate_anomaly",
+       "custom"
+      ],
+      "title": "Action",
+      "default": "custom"
+     }
+    },
+    "type": "object",
+    "required": [
+     "result_id"
+    ],
+    "title": "ChartSelection",
+    "description": "A chart point or range the user selected, sent with a follow-up action."
+   },
+   "ChartType": {
+    "type": "string",
+    "enum": [
+     "line",
+     "bar",
+     "stacked_bar",
+     "volume",
+     "histogram",
+     "boxplot",
+     "scatter",
+     "heatmap",
+     "benchmark",
+     "region_map",
+     "network"
+    ],
+    "title": "ChartType"
    },
    "ColumnProfileOut": {
     "properties": {
@@ -5646,6 +9607,39 @@
     ],
     "title": "CompareRequest"
    },
+   "ContextFactor": {
+    "properties": {
+     "factor": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Factor"
+     },
+     "status": {
+      "$ref": "#/components/schemas/FactorStatus"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "refs": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRef"
+      },
+      "type": "array",
+      "title": "Refs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "factor",
+     "status",
+     "text"
+    ],
+    "title": "ContextFactor"
+   },
    "CoordinationTest": {
     "properties": {
      "owners": {
@@ -5775,6 +9769,79 @@
      "provenance"
     ],
     "title": "DataContext"
+   },
+   "DataTableBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "data_table",
+      "title": "Type",
+      "default": "data_table"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title"
+     },
+     "result_id": {
+      "type": "string",
+      "title": "Result Id"
+     },
+     "table": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table"
+     },
+     "columns": {
+      "items": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]{0,62}$"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Columns"
+     },
+     "max_rows": {
+      "type": "integer",
+      "maximum": 200.0,
+      "minimum": 1.0,
+      "title": "Max Rows",
+      "default": 20
+     },
+     "sort_by": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sort By"
+     },
+     "sort_desc": {
+      "type": "boolean",
+      "title": "Sort Desc",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "result_id",
+     "columns"
+    ],
+    "title": "DataTableBlock"
    },
    "DatasetBrief": {
     "properties": {
@@ -6218,6 +10285,354 @@
     ],
     "title": "DetectorEvaluationRequest"
    },
+   "DnaEstimateRequest": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "entity_id": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 200,
+      "title": "Entity Id"
+     },
+     "product_key": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 30,
+      "title": "Product Key"
+     },
+     "window_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Window Start"
+     },
+     "window_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Window End"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "dataset_id"
+    ],
+    "title": "DnaEstimateRequest"
+   },
+   "DnaParameterOut": {
+    "properties": {
+     "parameter_id": {
+      "type": "string",
+      "title": "Parameter Id"
+     },
+     "component": {
+      "type": "string",
+      "enum": [
+       "price_behavior",
+       "sensitivity",
+       "pass_through",
+       "rigidity",
+       "competition",
+       "chain",
+       "local"
+      ],
+      "title": "Component"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     },
+     "method": {
+      "type": "string",
+      "title": "Method"
+     },
+     "source_dataset": {
+      "type": "string",
+      "title": "Source Dataset"
+     },
+     "period_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period Start"
+     },
+     "period_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period End"
+     },
+     "n_obs": {
+      "type": "integer",
+      "title": "N Obs"
+     },
+     "coverage": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coverage"
+     },
+     "uncertainty": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Uncertainty"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "validation": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Validation"
+     },
+     "model_version": {
+      "type": "string",
+      "title": "Model Version"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "observed",
+       "estimated",
+       "assumed_for_simulation",
+       "not_identifiable"
+      ],
+      "title": "Status"
+     },
+     "note_uz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "parameter_id",
+     "component",
+     "label_uz",
+     "value",
+     "unit",
+     "method",
+     "source_dataset",
+     "period_start",
+     "period_end",
+     "n_obs",
+     "coverage",
+     "uncertainty",
+     "validation",
+     "model_version",
+     "status"
+    ],
+    "title": "DnaParameterOut"
+   },
+   "DnaProfileOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "context": {
+      "$ref": "#/components/schemas/DataContext"
+     },
+     "entity_type": {
+      "type": "string",
+      "title": "Entity Type"
+     },
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     },
+     "owner_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Id"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "market_type": {
+      "type": "string",
+      "title": "Market Type"
+     },
+     "geography": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Geography"
+     },
+     "profile_type": {
+      "type": "string",
+      "enum": [
+       "wholesale",
+       "retail",
+       "aggregate"
+      ],
+      "title": "Profile Type"
+     },
+     "observation_freq": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ],
+      "title": "Observation Freq"
+     },
+     "window_start": {
+      "type": "string",
+      "format": "date",
+      "title": "Window Start"
+     },
+     "window_end": {
+      "type": "string",
+      "format": "date",
+      "title": "Window End"
+     },
+     "parameters": {
+      "items": {
+       "$ref": "#/components/schemas/DnaParameterOut"
+      },
+      "type": "array",
+      "title": "Parameters"
+     },
+     "missing_components": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Missing Components"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "context",
+     "entity_type",
+     "entity_id",
+     "entity_label",
+     "owner_id",
+     "product_key",
+     "price_type",
+     "market_type",
+     "geography",
+     "profile_type",
+     "observation_freq",
+     "window_start",
+     "window_end",
+     "parameters",
+     "missing_components"
+    ],
+    "title": "DnaProfileOut"
+   },
    "DocumentOut": {
     "properties": {
      "slug": {
@@ -6331,6 +10746,30 @@
      "amendments"
     ],
     "title": "DocumentVersionOut"
+   },
+   "EconomicContextBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "economic_context",
+      "title": "Type",
+      "default": "economic_context"
+     },
+     "factors": {
+      "items": {
+       "$ref": "#/components/schemas/ContextFactor"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Factors"
+     }
+    },
+    "type": "object",
+    "required": [
+     "factors"
+    ],
+    "title": "EconomicContextBlock"
    },
    "Eligibility": {
     "properties": {
@@ -6995,6 +11434,305 @@
     ],
     "title": "EvaluationRef"
    },
+   "EvidenceBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "evidence",
+      "title": "Type",
+      "default": "evidence"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "refs": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRef"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Refs"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/SourceRef"
+      },
+      "type": "array",
+      "title": "Sources"
+     }
+    },
+    "type": "object",
+    "required": [
+     "refs"
+    ],
+    "title": "EvidenceBlock"
+   },
+   "ExplanationOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "context": {
+      "$ref": "#/components/schemas/DataContext"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "entity_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Label"
+     },
+     "event_start": {
+      "type": "string",
+      "format": "date",
+      "title": "Event Start"
+     },
+     "event_end": {
+      "type": "string",
+      "format": "date",
+      "title": "Event End"
+     },
+     "observed_change_pct": {
+      "type": "number",
+      "title": "Observed Change Pct"
+     },
+     "expected_change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Change Pct"
+     },
+     "residual_change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Residual Change Pct"
+     },
+     "prediction_interval": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Uncertainty"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "decomposition_valid": {
+      "type": "boolean",
+      "title": "Decomposition Valid"
+     },
+     "factors": {
+      "items": {
+       "$ref": "#/components/schemas/FactorOut"
+      },
+      "type": "array",
+      "title": "Factors"
+     },
+     "unavailable_variables": {
+      "items": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Unavailable Variables"
+     },
+     "benchmark": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Benchmark"
+     },
+     "diagnostics": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Diagnostics"
+     },
+     "model_version": {
+      "type": "string",
+      "title": "Model Version"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "context",
+     "product_key",
+     "entity_label",
+     "event_start",
+     "event_end",
+     "observed_change_pct",
+     "expected_change_pct",
+     "residual_change_pct",
+     "prediction_interval",
+     "decomposition_valid",
+     "factors",
+     "unavailable_variables",
+     "benchmark",
+     "diagnostics",
+     "model_version",
+     "limitations"
+    ],
+    "title": "ExplanationOut"
+   },
+   "ExplanationRequest": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "price_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Type"
+     },
+     "event_start": {
+      "type": "string",
+      "format": "date",
+      "title": "Event Start"
+     },
+     "event_end": {
+      "type": "string",
+      "format": "date",
+      "title": "Event End"
+     },
+     "signal_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signal Id"
+     },
+     "episode_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Episode Id"
+     },
+     "drivers": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "usd_uzs",
+        "wholesale_price",
+        "seasonality",
+        "common_market_shock",
+        "retail_benchmark",
+        "inflation",
+        "fuel"
+       ]
+      },
+      "type": "array",
+      "title": "Drivers"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "product_key",
+     "event_start",
+     "event_end"
+    ],
+    "title": "ExplanationRequest"
+   },
+   "ExportConfig": {
+    "properties": {
+     "formats": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "csv",
+        "json",
+        "png"
+       ]
+      },
+      "type": "array",
+      "title": "Formats"
+     }
+    },
+    "type": "object",
+    "title": "ExportConfig"
+   },
    "Fact": {
     "properties": {
      "name": {
@@ -7062,6 +11800,108 @@
     ],
     "title": "Fact"
    },
+   "FactorOut": {
+    "properties": {
+     "factor": {
+      "type": "string",
+      "title": "Factor"
+     },
+     "factor_class": {
+      "type": "string",
+      "enum": [
+       "external",
+       "internal",
+       "competition"
+      ],
+      "title": "Factor Class"
+     },
+     "evidence_state": {
+      "type": "string",
+      "enum": [
+       "supported_by_available_data",
+       "consistent_with_available_data",
+       "insufficient_evidence",
+       "contradicted_by_available_data",
+       "not_evaluated"
+      ],
+      "title": "Evidence State"
+     },
+     "contribution_log": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contribution Log"
+     },
+     "contribution_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contribution Pct"
+     },
+     "interval": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Uncertainty"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "details": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Details"
+     }
+    },
+    "type": "object",
+    "required": [
+     "factor",
+     "factor_class",
+     "evidence_state",
+     "contribution_log",
+     "contribution_pct",
+     "interval",
+     "details"
+    ],
+    "title": "FactorOut"
+   },
+   "FactorStatus": {
+    "type": "string",
+    "enum": [
+     "tested",
+     "supported",
+     "unavailable",
+     "unresolved",
+     "rejected"
+    ],
+    "title": "FactorStatus"
+   },
    "FileKindOut": {
     "properties": {
      "kind": {
@@ -7106,6 +11946,118 @@
      "column_patterns"
     ],
     "title": "FileKindOut"
+   },
+   "FindingBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "finding",
+      "title": "Type",
+      "default": "finding"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "significance": {
+      "type": "string",
+      "enum": [
+       "info",
+       "notable",
+       "significant"
+      ],
+      "title": "Significance",
+      "default": "info"
+     },
+     "epistemic_status": {
+      "type": "string",
+      "enum": [
+       "observed_fact",
+       "calculated_finding",
+       "plausible_interpretation",
+       "unresolved_hypothesis",
+       "missing_evidence"
+      ],
+      "title": "Epistemic Status"
+     },
+     "refs": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRef"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Refs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "text",
+     "epistemic_status",
+     "refs"
+    ],
+    "title": "FindingBlock"
+   },
+   "FollowUpAction": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Label"
+     },
+     "question": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Question"
+     },
+     "context": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "question"
+    ],
+    "title": "FollowUpAction"
+   },
+   "FollowUpBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "follow_up",
+      "title": "Type",
+      "default": "follow_up"
+     },
+     "actions": {
+      "items": {
+       "$ref": "#/components/schemas/FollowUpAction"
+      },
+      "type": "array",
+      "maxItems": 6,
+      "minItems": 1,
+      "title": "Actions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "actions"
+    ],
+    "title": "FollowUpBlock"
    },
    "Freq": {
     "type": "string",
@@ -7685,6 +12637,101 @@
     ],
     "title": "JobRef"
    },
+   "KeyMetricBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "key_metric",
+      "title": "Type",
+      "default": "key_metric"
+     },
+     "label": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Label"
+     },
+     "ref": {
+      "$ref": "#/components/schemas/ResultRef"
+     },
+     "format": {
+      "$ref": "#/components/schemas/ValueFormat",
+      "default": "number"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     },
+     "comparison": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ResultRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "comparison_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comparison Label"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "comparison_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comparison Value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "ref"
+    ],
+    "title": "KeyMetricBlock"
+   },
    "LegendItem": {
     "properties": {
      "flag": {
@@ -7738,6 +12785,48 @@
      "condition"
     ],
     "title": "LegendItem"
+   },
+   "LimitationBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "limitation",
+      "title": "Type",
+      "default": "limitation"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "missing_prerequisite": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Missing Prerequisite"
+     },
+     "severity": {
+      "type": "string",
+      "enum": [
+       "info",
+       "material",
+       "blocking"
+      ],
+      "title": "Severity",
+      "default": "info"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "LimitationBlock"
    },
    "LineageOut": {
     "properties": {
@@ -8016,6 +13105,19 @@
      "context": {
       "$ref": "#/components/schemas/DataContext"
      },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "strict",
+       "non_decreasing",
+       "flat_interrupted"
+      ],
+      "title": "Mode"
+     },
+     "min_move_pct": {
+      "type": "number",
+      "title": "Min Move Pct"
+     },
      "dates": {
       "items": {
        "type": "string",
@@ -8075,6 +13177,8 @@
     "type": "object",
     "required": [
      "context",
+     "mode",
+     "min_move_pct",
      "dates",
      "calendar",
      "rows",
@@ -8131,6 +13235,28 @@
      "price_unit_label": {
       "type": "string",
       "title": "Price Unit Label"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "region_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Label"
      },
      "cells": {
       "items": {
@@ -8202,6 +13328,8 @@
      "spec_label",
      "price_type",
      "price_unit_label",
+     "region_id",
+     "region_label",
      "cells",
      "last_price",
      "last_change_pct",
@@ -8246,6 +13374,87 @@
      "description_uz"
     ],
     "title": "MethodInfo"
+   },
+   "MethodOut": {
+    "properties": {
+     "method_id": {
+      "type": "string",
+      "title": "Method Id"
+     },
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "owner": {
+      "type": "string",
+      "title": "Owner"
+     },
+     "name_uz": {
+      "type": "string",
+      "title": "Name Uz"
+     },
+     "description_uz": {
+      "type": "string",
+      "title": "Description Uz"
+     },
+     "thresholds": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Thresholds"
+     },
+     "prerequisites": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Prerequisites"
+     },
+     "references": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "References"
+     }
+    },
+    "type": "object",
+    "required": [
+     "method_id",
+     "version",
+     "owner",
+     "name_uz",
+     "description_uz"
+    ],
+    "title": "MethodOut",
+    "description": "One entry of GET /analysis/methods. The registry is metadata from code, not data: no dataset, data class or\nsnapshot (lead decision: no DataContext)."
+   },
+   "MethodologyBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "methodology",
+      "title": "Type",
+      "default": "methodology"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "method_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Method Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "MethodologyBlock"
    },
    "MonitoringRule": {
     "properties": {
@@ -8310,6 +13519,34 @@
      "active"
     ],
     "title": "MonitoringRule"
+   },
+   "NarrativeBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "narrative",
+      "title": "Type",
+      "default": "narrative"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "refs": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRef"
+      },
+      "type": "array",
+      "title": "Refs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "NarrativeBlock"
    },
    "ObservationDatasetOut": {
     "properties": {
@@ -8519,6 +13756,17 @@
        }
       ],
       "title": "Spec Label"
+     },
+     "price_unit_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Unit Label"
      }
     },
     "type": "object",
@@ -8719,6 +13967,54 @@
      "limit"
     ],
     "title": "Page[DetectorEvaluationOut]"
+   },
+   "Page_DnaProfileOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/DnaProfileOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[DnaProfileOut]"
    },
    "Page_Episode_": {
     "properties": {
@@ -9008,6 +14304,150 @@
     ],
     "title": "Page[ScenarioWithMechanisms]"
    },
+   "Page_ScreeningRunOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ScreeningRunOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[ScreeningRunOut]"
+   },
+   "Page_SessionSummary_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SessionSummary"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[SessionSummary]"
+   },
+   "Page_SignalOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SignalOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[SignalOut]"
+   },
    "Page_SurveillanceSignal_": {
     "properties": {
      "items": {
@@ -9237,6 +14677,42 @@
     "type": "object",
     "title": "PriceLeadershipSpec"
    },
+   "PriceLevelIn": {
+    "properties": {
+     "product_key": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Product Key"
+     },
+     "observed_product_key": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Observed Product Key"
+     },
+     "unit_divisor": {
+      "type": "number",
+      "exclusiveMinimum": 0.0,
+      "title": "Unit Divisor",
+      "default": 1.0
+     },
+     "unit": {
+      "type": "string",
+      "maxLength": 40,
+      "title": "Unit",
+      "default": "so‘m/birlik"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "product_key",
+     "observed_product_key"
+    ],
+    "title": "PriceLevelIn",
+    "description": "Initial price level of one scenario product from an observed monthly average (e.g. SIAT), converted."
+   },
    "PriceMeasure": {
     "type": "string",
     "enum": [
@@ -9398,6 +14874,226 @@
     ],
     "title": "Provenance",
     "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage."
+   },
+   "PublicHighlight": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "headline",
+       "sugar_daily_range",
+       "usd_uzs"
+      ],
+      "title": "Kind"
+     },
+     "title_uz": {
+      "type": "string",
+      "title": "Title Uz"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "data_class_label": {
+      "type": "string",
+      "title": "Data Class Label"
+     },
+     "period_start": {
+      "type": "string",
+      "format": "date",
+      "title": "Period Start"
+     },
+     "period_end": {
+      "type": "string",
+      "format": "date",
+      "title": "Period End"
+     },
+     "source_label": {
+      "type": "string",
+      "title": "Source Label"
+     },
+     "source_url": {
+      "type": "string",
+      "title": "Source Url"
+     },
+     "result": {
+      "$ref": "#/components/schemas/AnalyticResult"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "title_uz",
+     "data_class",
+     "data_class_label",
+     "period_start",
+     "period_end",
+     "source_label",
+     "source_url",
+     "result"
+    ],
+    "title": "PublicHighlight"
+   },
+   "PublicHighlights": {
+    "properties": {
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Generated At"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PublicHighlight"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "snapshot_id",
+     "generated_at",
+     "items"
+    ],
+    "title": "PublicHighlights"
+   },
+   "PublicRegistryCoverage": {
+    "properties": {
+     "registry_id": {
+      "type": "string",
+      "title": "Registry Id"
+     },
+     "title_uz": {
+      "type": "string",
+      "title": "Title Uz"
+     },
+     "legal_basis": {
+      "type": "string",
+      "title": "Legal Basis"
+     },
+     "source_url": {
+      "type": "string",
+      "title": "Source Url"
+     },
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PublicRegistryItem"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "registry_id",
+     "title_uz",
+     "legal_basis",
+     "source_url",
+     "snapshot_id",
+     "items"
+    ],
+    "title": "PublicRegistryCoverage"
+   },
+   "PublicRegistryItem": {
+    "properties": {
+     "entry_id": {
+      "type": "string",
+      "title": "Entry Id"
+     },
+     "position": {
+      "type": "integer",
+      "title": "Position"
+     },
+     "name_uz": {
+      "type": "string",
+      "title": "Name Uz"
+     },
+     "coverage": {
+      "type": "string",
+      "enum": [
+       "observed",
+       "not_observed"
+      ],
+      "title": "Coverage"
+     },
+     "datasets": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Datasets"
+     },
+     "latest_observation": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Observation"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entry_id",
+     "position",
+     "name_uz",
+     "coverage",
+     "datasets",
+     "latest_observation"
+    ],
+    "title": "PublicRegistryItem"
+   },
+   "PublicSimulationTeaser": {
+    "properties": {
+     "data_class": {
+      "type": "string",
+      "const": "simulation_output",
+      "title": "Data Class"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "scenario_label": {
+      "type": "string",
+      "title": "Scenario Label"
+     },
+     "calibration_targets": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Calibration Targets"
+     },
+     "result": {
+      "$ref": "#/components/schemas/AnalyticResult"
+     }
+    },
+    "type": "object",
+    "required": [
+     "data_class",
+     "label_uz",
+     "run_id",
+     "scenario_label",
+     "calibration_targets",
+     "result"
+    ],
+    "title": "PublicSimulationTeaser"
    },
    "QualityReport": {
     "properties": {
@@ -9953,6 +15649,31 @@
     ],
     "title": "ResultColumn"
    },
+   "ResultRef": {
+    "properties": {
+     "result_id": {
+      "type": "string",
+      "title": "Result Id"
+     },
+     "path": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^(facts\\.[a-z][a-z0-9_]{0,62}|rows\\.\\d{1,5}\\.[a-z][a-z0-9_]{0,62}|column\\.[a-z][a-z0-9_]{0,62}\\.(min|max|first|last|sum|mean|median))$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Path"
+     }
+    },
+    "type": "object",
+    "required": [
+     "result_id"
+    ],
+    "title": "ResultRef"
+   },
    "ResultTable": {
     "properties": {
      "name": {
@@ -10287,6 +16008,141 @@
     ],
     "title": "RunList"
    },
+   "RunOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "session_id": {
+      "type": "string",
+      "title": "Session Id"
+     },
+     "turn_id": {
+      "type": "string",
+      "title": "Turn Id"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "standard",
+       "deep"
+      ],
+      "title": "Mode"
+     },
+     "model": {
+      "type": "string",
+      "title": "Model"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "queued",
+       "running",
+       "succeeded",
+       "failed",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "first_output_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First Output At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "tool_call_count": {
+      "type": "integer",
+      "title": "Tool Call Count"
+     },
+     "usage": {
+      "$ref": "#/components/schemas/Usage"
+     },
+     "error_category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error Category"
+     },
+     "error_detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error Detail"
+     },
+     "cancel_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancel Reason"
+     },
+     "stages": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Stages"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "session_id",
+     "turn_id",
+     "mode",
+     "model",
+     "status",
+     "started_at",
+     "first_output_at",
+     "finished_at",
+     "tool_call_count",
+     "usage"
+    ],
+    "title": "RunOut"
+   },
    "RunRequest": {
     "properties": {
      "scenario_id": {
@@ -10607,6 +16463,339 @@
     ],
     "title": "SchemaMappingOut"
    },
+   "ScreeningRunOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "method_id": {
+      "type": "string",
+      "title": "Method Id"
+     },
+     "method_version": {
+      "type": "string",
+      "title": "Method Version"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "params": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Params"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "job_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job Id"
+     },
+     "stats": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Stats"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "snapshot_id",
+     "method_id",
+     "method_version",
+     "dataset_id",
+     "params",
+     "status",
+     "job_id",
+     "stats",
+     "error",
+     "created_at",
+     "started_at",
+     "finished_at"
+    ],
+    "title": "ScreeningRunOut"
+   },
+   "ScreeningRunRef": {
+    "properties": {
+     "job_id": {
+      "type": "string",
+      "title": "Job Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "job_id",
+     "status",
+     "kind",
+     "run_id"
+    ],
+    "title": "ScreeningRunRef"
+   },
+   "ScreeningRunRequest": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id",
+      "default": "uzex_registry_sample"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "screens": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "group_sync",
+        "repeated_parallel_movement",
+        "price_similarity",
+        "single_jump",
+        "dispersion_drop",
+        "concentration",
+        "auction_competition"
+       ]
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Screens"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ScreeningRunRequest"
+   },
+   "SeriesRole": {
+    "type": "string",
+    "enum": [
+     "primary",
+     "group",
+     "control",
+     "benchmark",
+     "muted"
+    ],
+    "title": "SeriesRole"
+   },
+   "SeriesSpec": {
+    "properties": {
+     "y_column": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,62}$",
+      "title": "Y Column"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "group_by": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group By"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "line",
+       "bar",
+       "area",
+       "scatter"
+      ],
+      "title": "Kind",
+      "default": "line"
+     },
+     "axis": {
+      "type": "string",
+      "enum": [
+       "left",
+       "right"
+      ],
+      "title": "Axis",
+      "default": "left"
+     },
+     "role": {
+      "$ref": "#/components/schemas/SeriesRole",
+      "default": "primary"
+     },
+     "band": {
+      "anyOf": [
+       {
+        "prefixItems": [
+         {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,62}$"
+         },
+         {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,62}$"
+         }
+        ],
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Band"
+     }
+    },
+    "type": "object",
+    "required": [
+     "y_column"
+    ],
+    "title": "SeriesSpec"
+   },
+   "SessionCreate": {
+    "properties": {
+     "title": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "state": {
+      "$ref": "#/components/schemas/SessionState"
+     }
+    },
+    "type": "object",
+    "title": "SessionCreate"
+   },
+   "SessionDetail": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "state": {
+      "$ref": "#/components/schemas/SessionState"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "turns": {
+      "items": {
+       "$ref": "#/components/schemas/TurnOut"
+      },
+      "type": "array",
+      "title": "Turns"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "state",
+     "created_at",
+     "updated_at",
+     "turns"
+    ],
+    "title": "SessionDetail"
+   },
    "SessionInfo": {
     "properties": {
      "user": {
@@ -10635,6 +16824,225 @@
      "csrf_token"
     ],
     "title": "SessionInfo"
+   },
+   "SessionOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "state": {
+      "$ref": "#/components/schemas/SessionState"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "state",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "SessionOut"
+   },
+   "SessionPatch": {
+    "properties": {
+     "title": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 160
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SessionState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "title": "SessionPatch"
+   },
+   "SessionState": {
+    "properties": {
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "product_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "title": "Product Keys"
+     },
+     "market_type": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "exchange_wholesale",
+         "retail",
+         "fiscal_retail",
+         "reference_statistics"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Market Type"
+     },
+     "region_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 14,
+      "title": "Region Ids"
+     },
+     "period_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period Start"
+     },
+     "period_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period End"
+     },
+     "seller_inns": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Seller Inns"
+     },
+     "reliability": {
+      "type": "string",
+      "enum": [
+       "eligible",
+       "all"
+      ],
+      "title": "Reliability",
+      "default": "eligible"
+     },
+     "language": {
+      "type": "string",
+      "enum": [
+       "uz",
+       "uz-Cyrl",
+       "ru",
+       "en"
+      ],
+      "title": "Language",
+      "default": "uz"
+     }
+    },
+    "type": "object",
+    "title": "SessionState",
+    "description": "Structured context a follow-up question inherits unless the user changes it."
+   },
+   "SessionSummary": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "product_labels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Product Labels"
+     },
+     "turn_count": {
+      "type": "integer",
+      "title": "Turn Count"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "dataset_id",
+     "turn_count",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "SessionSummary"
    },
    "ShockSpec": {
     "properties": {
@@ -10760,6 +17168,213 @@
      "start_day"
     ],
     "title": "ShockSpec"
+   },
+   "SignalOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "signal_key": {
+      "type": "string",
+      "title": "Signal Key"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "kind_label_uz": {
+      "type": "string",
+      "title": "Kind Label Uz"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "provenance": {
+      "type": "string",
+      "title": "Provenance"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "direction": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Direction"
+     },
+     "period_start": {
+      "type": "string",
+      "format": "date",
+      "title": "Period Start"
+     },
+     "period_end": {
+      "type": "string",
+      "format": "date",
+      "title": "Period End"
+     },
+     "selected_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Selected Date"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "metrics": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Metrics"
+     },
+     "entities": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Entities"
+     },
+     "priority_rank": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Priority Rank"
+     },
+     "priority_tier": {
+      "type": "string",
+      "title": "Priority Tier"
+     },
+     "priority_components": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Priority Components"
+     },
+     "reliability": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Reliability"
+     },
+     "alternatives": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Alternatives"
+     },
+     "evidence_refs": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Evidence Refs"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "new",
+       "reviewing",
+       "dismissed",
+       "escalated"
+      ],
+      "title": "Status",
+      "default": "new"
+     },
+     "status_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status Reason"
+     },
+     "status_updated_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status Updated At"
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz",
+      "default": "Signal — tahlilchi uchun yo‘nalish, qoidabuzarlik xulosasi emas. Tartib — ehtimol emas."
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "run_id",
+     "signal_key",
+     "kind",
+     "kind_label_uz",
+     "dataset_id",
+     "provenance",
+     "product_key",
+     "region_id",
+     "direction",
+     "period_start",
+     "period_end",
+     "selected_date",
+     "title",
+     "metrics",
+     "entities",
+     "priority_rank",
+     "priority_tier",
+     "priority_components",
+     "reliability",
+     "alternatives",
+     "evidence_refs"
+    ],
+    "title": "SignalOut"
    },
    "SimObservation": {
     "properties": {
@@ -11418,6 +18033,204 @@
     ],
     "title": "SourceRef"
    },
+   "StoredResult": {
+    "properties": {
+     "result_id": {
+      "type": "string",
+      "title": "Result Id"
+     },
+     "tool": {
+      "type": "string",
+      "title": "Tool"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "dataset_label": {
+      "type": "string",
+      "title": "Dataset Label"
+     },
+     "provenance": {
+      "type": "string",
+      "title": "Provenance"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "params": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Params"
+     },
+     "columns": {
+      "items": {
+       "$ref": "#/components/schemas/ResultColumn"
+      },
+      "type": "array",
+      "title": "Columns"
+     },
+     "rows": {
+      "items": {
+       "items": {},
+       "type": "array"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "row_count": {
+      "type": "integer",
+      "title": "Row Count"
+     },
+     "facts": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Facts"
+     },
+     "source_refs": {
+      "items": {
+       "$ref": "#/components/schemas/SourceRef"
+      },
+      "type": "array",
+      "title": "Source Refs"
+     },
+     "quality": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Quality"
+     },
+     "method": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Method"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind",
+      "default": ""
+     },
+     "title": {
+      "type": "string",
+      "title": "Title",
+      "default": ""
+     },
+     "table": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table"
+     },
+     "eligibility": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Eligibility"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "truncated": {
+      "type": "boolean",
+      "title": "Truncated",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "result_id",
+     "tool",
+     "dataset_id",
+     "dataset_label",
+     "provenance",
+     "snapshot_id",
+     "params",
+     "columns",
+     "rows",
+     "row_count",
+     "facts",
+     "source_refs",
+     "quality",
+     "method",
+     "created_at"
+    ],
+    "title": "StoredResult"
+   },
+   "Suggestion": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "question": {
+      "type": "string",
+      "title": "Question"
+     },
+     "state": {
+      "$ref": "#/components/schemas/SessionState"
+     },
+     "requires": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Requires"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "question",
+     "state"
+    ],
+    "title": "Suggestion"
+   },
+   "SummaryBlock": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "const": "summary",
+      "title": "Type",
+      "default": "summary"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "refs": {
+      "items": {
+       "$ref": "#/components/schemas/ResultRef"
+      },
+      "type": "array",
+      "title": "Refs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "SummaryBlock"
+   },
    "SurveillanceDataset": {
     "properties": {
      "dataset_id": {
@@ -11585,15 +18398,19 @@
    "SurveillanceRunRequest": {
     "properties": {
      "dataset_id": {
-      "type": "string",
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Dataset Id"
      }
     },
     "additionalProperties": false,
     "type": "object",
-    "required": [
-     "dataset_id"
-    ],
     "title": "SurveillanceRunRequest"
    },
    "SurveillanceSignal": {
@@ -11931,6 +18748,290 @@
     ],
     "title": "TrajectoryPoint"
    },
+   "TriageRequest": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "new",
+       "reviewing",
+       "dismissed",
+       "escalated"
+      ],
+      "title": "Status"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "TriageRequest"
+   },
+   "TurnCreate": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "standard",
+       "deep"
+      ],
+      "title": "Mode",
+      "default": "standard"
+     },
+     "state": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SessionState"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "selection": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ChartSelection"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "TurnCreate"
+   },
+   "TurnOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "seq": {
+      "type": "integer",
+      "title": "Seq"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "user",
+       "assistant"
+      ],
+      "title": "Role"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     },
+     "blocks": {
+      "items": {
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/SummaryBlock"
+        },
+        {
+         "$ref": "#/components/schemas/NarrativeBlock"
+        },
+        {
+         "$ref": "#/components/schemas/KeyMetricBlock"
+        },
+        {
+         "$ref": "#/components/schemas/FindingBlock"
+        },
+        {
+         "$ref": "#/components/schemas/ChartBlock"
+        },
+        {
+         "$ref": "#/components/schemas/DataTableBlock"
+        },
+        {
+         "$ref": "#/components/schemas/EvidenceBlock"
+        },
+        {
+         "$ref": "#/components/schemas/MethodologyBlock"
+        },
+        {
+         "$ref": "#/components/schemas/LimitationBlock"
+        },
+        {
+         "$ref": "#/components/schemas/EconomicContextBlock"
+        },
+        {
+         "$ref": "#/components/schemas/AlternativeExplanationBlock"
+        },
+        {
+         "$ref": "#/components/schemas/FollowUpBlock"
+        }
+       ],
+       "discriminator": {
+        "propertyName": "type",
+        "mapping": {
+         "alternative_explanation": "#/components/schemas/AlternativeExplanationBlock",
+         "chart": "#/components/schemas/ChartBlock",
+         "data_table": "#/components/schemas/DataTableBlock",
+         "economic_context": "#/components/schemas/EconomicContextBlock",
+         "evidence": "#/components/schemas/EvidenceBlock",
+         "finding": "#/components/schemas/FindingBlock",
+         "follow_up": "#/components/schemas/FollowUpBlock",
+         "key_metric": "#/components/schemas/KeyMetricBlock",
+         "limitation": "#/components/schemas/LimitationBlock",
+         "methodology": "#/components/schemas/MethodologyBlock",
+         "narrative": "#/components/schemas/NarrativeBlock",
+         "summary": "#/components/schemas/SummaryBlock"
+        }
+       }
+      },
+      "type": "array",
+      "title": "Blocks"
+     },
+     "context": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Context"
+     },
+     "mode": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "standard",
+         "deep"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mode"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "seq",
+     "role",
+     "created_at"
+    ],
+    "title": "TurnOut"
+   },
+   "Uncertainty": {
+    "properties": {
+     "se": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Se"
+     },
+     "ci_low": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ci Low"
+     },
+     "ci_high": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ci High"
+     },
+     "level": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Level"
+     },
+     "method": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Method"
+     }
+    },
+    "type": "object",
+    "title": "Uncertainty"
+   },
    "UploadOut": {
     "properties": {
      "file": {
@@ -11976,6 +19077,10 @@
      "data_class": {
       "$ref": "#/components/schemas/Provenance"
      },
+     "data_class_label": {
+      "type": "string",
+      "title": "Data Class Label"
+     },
      "file_sha256": {
       "type": "string",
       "title": "File Sha256"
@@ -11995,6 +19100,10 @@
       "type": "array",
       "title": "Rejected"
      },
+     "rejected_total": {
+      "type": "integer",
+      "title": "Rejected Total"
+     },
      "series": {
       "type": "integer",
       "title": "Series"
@@ -12006,6 +19115,10 @@
       "type": "array",
       "title": "Episodes"
      },
+     "episodes_total": {
+      "type": "integer",
+      "title": "Episodes Total"
+     },
      "signals": {
       "items": {
        "$ref": "#/components/schemas/SurveillanceSignal"
@@ -12013,27 +19126,74 @@
       "type": "array",
       "title": "Signals"
      },
+     "signals_total": {
+      "type": "integer",
+      "title": "Signals Total"
+     },
      "rules": {
       "items": {
        "$ref": "#/components/schemas/MonitoringRule"
       },
       "type": "array",
       "title": "Rules"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
      }
     },
     "type": "object",
     "required": [
      "data_class",
+     "data_class_label",
      "file_sha256",
      "rows_read",
      "rows_accepted",
      "rejected",
+     "rejected_total",
      "series",
      "episodes",
+     "episodes_total",
      "signals",
-     "rules"
+     "signals_total",
+     "rules",
+     "limitations"
     ],
     "title": "UploadVerification"
+   },
+   "Usage": {
+    "properties": {
+     "input_tokens": {
+      "type": "integer",
+      "title": "Input Tokens",
+      "default": 0
+     },
+     "output_tokens": {
+      "type": "integer",
+      "title": "Output Tokens",
+      "default": 0
+     },
+     "cache_read_tokens": {
+      "type": "integer",
+      "title": "Cache Read Tokens",
+      "default": 0
+     },
+     "cache_write_tokens": {
+      "type": "integer",
+      "title": "Cache Write Tokens",
+      "default": 0
+     },
+     "estimated_cost_usd": {
+      "type": "number",
+      "title": "Estimated Cost Usd",
+      "default": 0.0
+     }
+    },
+    "type": "object",
+    "title": "Usage"
    },
    "UserOut": {
     "properties": {
@@ -12203,6 +19363,17 @@
      "assumptions"
     ],
     "title": "ValidationReport"
+   },
+   "ValueFormat": {
+    "type": "string",
+    "enum": [
+     "number",
+     "integer",
+     "percent",
+     "percent_points",
+     "money"
+    ],
+    "title": "ValueFormat"
    },
    "WindowIn": {
     "properties": {

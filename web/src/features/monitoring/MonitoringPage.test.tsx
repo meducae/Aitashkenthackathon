@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
-import { RATES, seriesResult } from '../goods/fixtures.test-helpers'
+import { RATES, REQUIREMENTS, seriesResult } from '../goods/fixtures.test-helpers'
 import { DATASETS, episode, signal } from '../uzex/fixtures.test-helpers'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import MonitoringPage from './MonitoringPage'
@@ -83,6 +83,7 @@ const routes: Handler = (url) => {
     }
   }
   if (p.endsWith('/regulatory/reference-rates')) return { body: RATES }
+  if (p.endsWith('/regulatory/requirements')) return { body: REQUIREMENTS }
   return { status: 404, body: { title: 'Not found', status: 404, detail: p, code: 'not_found' } }
 }
 
@@ -112,6 +113,8 @@ describe('MonitoringPage', () => {
     expect(screen.getByText(/2 \/ 40 ko‘rsatilgan/)).toBeTruthy()
 
     const episodes = await screen.findByRole('table', { name: 'Davom etayotgan o‘sish epizodlari' })
+    // Ongoing means not closed by the end of the data: the panel states that date.
+    expect(screen.getByText(/Holat: .*maʼlumot oxiri/)).toBeTruthy()
     expect(plain(within(episodes).getByText(/3,10/).textContent)).toBe('+3,10%')
     expect(calls.find((u) => u.pathname.endsWith('/price-episodes'))?.searchParams.get('status')).toBe('ongoing')
 
@@ -121,6 +124,8 @@ describe('MonitoringPage', () => {
     expect(plain((await screen.findByText(/12 861,45/)).textContent)).toMatch(/^12 861,45 so‘m/)
     expect(screen.getByRole('img', { name: /USD\/UZS rasmiy kursi/ })).toBeTruthy()
     expect(plain(screen.getByText(/% yillik/).textContent)).toBe('13,50% yillik')
+    // The window and clause of the sharp-increase rule come from the stored requirement, not from the client.
+    expect(await screen.findByText(/30 kunlik keskin o‘sish chegarasi \(Nizom, 3-band\)/)).toBeTruthy()
 
     const freshness = await screen.findByRole('table', { name: 'Maʼlumot yangiligi' })
     expect(within(freshness).getByText('Hisoblangan')).toBeTruthy()

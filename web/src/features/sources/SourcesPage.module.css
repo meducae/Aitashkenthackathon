@@ -1,0 +1,81 @@
+/* Ma’lumot va metodologiya: flat panels, hairlines, compact density, tabular figures. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-width: 0;
+}
+
+/* The global `code` rule belongs to the intro's dark theme; workspace codes are light chips. */
+.page code,
+.stack code {
+  padding: 1px 4px;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-weight-regular) var(--tz-text-xs) / 1.4 var(--tz-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-width: 0;
+}
+
+.cellStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tz-space-1);
+  min-width: 0;
+}
+
+.muted {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tz-space-3);
+}
+
+.filter {
+  min-width: 14rem;
+}
+
+.inlineList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-1) var(--tz-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--tz-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.plainList {
+  margin: 0;
+  padding-inline-start: var(--tz-space-4);
+}
+
+/* Long source descriptions: three lines in the table, the whole text in the title. */
+.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+/* Previous rows while the next page or filter loads: visibly stale, announced as busy. */
+.busy {
+  opacity: 0.55;
+  transition: opacity var(--tz-duration-2) var(--tz-ease-standard);
+}

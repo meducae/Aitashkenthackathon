@@ -13,6 +13,8 @@ Detector development and test splits derive their scenario seeds from disjoint s
 
 from __future__ import annotations
 
+import hashlib
+
 import numpy as np
 
 RUN_COMPONENTS = (
@@ -32,8 +34,9 @@ SPLITS = {"development": 0, "test": 1}
 
 
 def _key(name: str) -> int:
-    # Stable small integer per component name (not Python's randomized hash).
-    return int.from_bytes(name.encode("utf-8")[:8].ljust(8, b"\0"), "little") % (2**31)
+    """Stable integer per component name from its whole UTF-8 text (not Python's randomized hash); distinct for
+    every listed component (checked at import and in tests)."""
+    return int.from_bytes(hashlib.sha256(name.encode("utf-8")).digest()[:4], "little") & 0x7FFFFFFF
 
 
 def run_stream(seed: int, component: str) -> np.random.Generator:
@@ -54,3 +57,9 @@ def split_seed(base_seed: int, split: str, index: int) -> int:
         2, np.uint32
     )
     return int(state[0]) << 32 | int(state[1])
+
+
+if len({_key(c) for c in RUN_COMPONENTS + REPLICATE_COMPONENTS}) != len(
+    RUN_COMPONENTS + REPLICATE_COMPONENTS
+):
+    raise RuntimeError("random-stream keys collide")  # pragma: no cover

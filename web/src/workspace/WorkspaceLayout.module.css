@@ -107,8 +107,26 @@
 
 .navItemCurrent,
 .navItemCurrent:hover {
-  background: var(--tz-color-primary-soft);
+  background: transparent;
   color: var(--tz-color-primary);
+}
+
+/* The current section's background: one shared-layout element that moves between items (WorkspaceLayout.tsx). */
+.navItem {
+  position: relative;
+  isolation: isolate;
+}
+
+.navMarker {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--tz-color-primary-soft);
+}
+
+.page {
+  min-width: 0;
 }
 
 .navItem:focus-visible,
