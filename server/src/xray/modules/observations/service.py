@@ -41,7 +41,7 @@ from xray.contracts.results import (
 from xray.core.errors import NotFound, UnprocessableData
 from xray.core.schemas import DataContext, Eligibility, Provenance
 from xray.core.timeutil import utcnow
-from xray.modules.sources import catalog
+from xray.modules.sources import catalog, products
 from xray.modules.sources.adapters.common import UNKNOWN_UNIT
 
 METHOD_VERSION = "1.0"
@@ -55,6 +55,12 @@ STALE_AFTER_DAYS = {
     "week": 28,
     "month": 75,
 }  # a series ending earlier than this before the build says so
+
+
+def _product_label(product_id: str) -> str:
+    """The product's Uzbek name for display; the id itself only when the catalogue does not know it."""
+    product = products.BY_ID.get(product_id)
+    return product.uz if product else product_id
 
 
 def _coverage_note(con: duckdb.DuckDBPyConnection, last: date | None, freq: str) -> str | None:
@@ -463,7 +469,7 @@ def series(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: ObservationSer
             Fact(name="periods", label_uz="Davrlar", value=len(rows), unit="davr"),
             Fact(name="periods_with_data", label_uz="Kuzatuvi bor davrlar", value=with_data, unit="davr"),
             Fact(name="observations", label_uz="Kuzatuvlar", value=eligible_total, unit="kuzatuv"),
-            Fact(name="product_id", label_uz="Mahsulot", value=product_id),
+            Fact(name="product", label_uz="Mahsulot", value=_product_label(product_id)),
         ],
         quality=QualityReport(
             eligible_observations=eligible_total,
