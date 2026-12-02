@@ -1,0 +1,158 @@
+"""Simulated moments for the parameters that only the model links to an observed aggregate.
+
+District dispersion: narxtahlil publishes district averages, not store prices. In the model the cross-district
+coefficient of variation of district mean prices depends on the agent-level dispersion of markups and procurement
+costs and on how many stores a district average covers (a scenario assumption). One observed moment cannot separate
+the two dispersion parameters: the method scans a grid, keeps every point whose distance to the target is within the
+chi-square(1) 95 % bound, and returns several plausible parameter sets along that ridge instead of a single winner.
+The same seed is used at every grid point (common random numbers), so the objective is smooth in the parameters."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import date
+from typing import Any
+
+import numpy as np
+
+from xray.contracts.simulation import PopulationSpec, ScenarioSpecV1
+from xray.modules.simulation.engine import simulate_replicate
+from xray.modules.simulation.parameters import ResolvedParameters, resolve
+from xray.modules.simulation.plan import compile_plan
+from xray.modules.simulation.population import build_population
+
+CHI2_1_95 = 3.841
+MARKUP_GRID = (0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.15, 0.20)
+PROCUREMENT_GRID = (0.0, 0.02, 0.04, 0.06, 0.08, 0.10)
+HORIZON_DAYS = 84
+QUIET_EXTERNAL = {"fx_vol_daily_pct": 0.0, "fuel_vol_daily_pct": 0.0, "import_price_vol_daily_pct": 0.0}
+
+
+@dataclass(frozen=True)
+class GridPoint:
+    markup_sd: float
+    procurement_sd: float
+    moment: float
+    distance: float  # ((moment - target) / se)^2
+    plausible: bool
+
+
+def simulated_dispersion(
+    base: ResolvedParameters,
+    markup_sd: float,
+    procurement_sd: float,
+    *,
+    regions: int,
+    agents_per_region: int,
+    seed: int,
+) -> float:
+    """Median over weeks of the cross-region coefficient of variation of region mean shelf prices."""
+    records = [dict(r) for r in base.records]
+    values = {
+        "markup_dispersion_sd": markup_sd,
+        "procurement_dispersion_sd": procurement_sd,
+        **QUIET_EXTERNAL,
+    }
+    for r in records:
+        if r["name"] in values:
+            r["value"] = values[r["name"]]
+    params = resolve(records)
+    spec = ScenarioSpecV1(
+        name="calibration: district dispersion",
+        products=["x"],
+        start_date=date(2025, 1, 6),
+        horizon_days=HORIZON_DAYS,
+        population=PopulationSpec(
+            owners=regions * agents_per_region,
+            branches_per_owner=[1],
+            regions=[f"d{i}" for i in range(regions)],
+        ),
+        seed=seed,
+        replicates=1,
+    )
+    population = build_population(spec, params, None)
+    plan = compile_plan(spec, params, None, population, with_baseline=False)
+    trace = simulate_replicate(plan, 0, trace=True).trace
+    assert trace is not None
+    price = trace.price[:, 0, :, 0].astype(float)  # (T, N)
+    active = trace.active[:, 0, :]
+    region = population.region_idx
+    weekly = []
+    for w in range(HORIZON_DAYS // 7):
+        days = slice(7 * w, 7 * w + 7)
+        means = []
+        for g in range(regions):
+            members = (region == g)[None, :] & active[days]
+            if members.any():
+                means.append(float(price[days][members].mean()))
+        if len(means) >= 3:
+            weekly.append(float(np.std(means, ddof=1) / np.mean(means)))
+    return float(np.median(weekly)) if weekly else float("nan")
+
+
+def grid_search(
+    base: ResolvedParameters,
+    target: float,
+    se: float,
+    *,
+    regions: int,
+    agents_per_region: int,
+    seed: int,
+    markup_grid: Sequence[float] = MARKUP_GRID,
+    procurement_grid: Sequence[float] = PROCUREMENT_GRID,
+    check: Callable[[], None] | None = None,
+) -> list[GridPoint]:
+    points = []
+    for m in markup_grid:
+        for p in procurement_grid:
+            if check is not None:
+                check()
+            moment = simulated_dispersion(
+                base, m, p, regions=regions, agents_per_region=agents_per_region, seed=seed
+            )
+            distance = ((moment - target) / se) ** 2 if np.isfinite(moment) else float("inf")
+            points.append(GridPoint(m, p, moment, float(distance), bool(distance <= CHI2_1_95)))
+    return points
+
+
+def plausible_sets(points: Sequence[GridPoint], limit: int = 3) -> list[GridPoint]:
+    """The best point and the two ends of the plausible ridge (by markup dispersion), without duplicates."""
+    ok = [p for p in points if p.plausible]
+    if not ok:
+        return []
+    best = min(ok, key=lambda p: (p.distance, p.markup_sd, p.procurement_sd))
+    low = min(ok, key=lambda p: (p.markup_sd, p.distance))
+    high = max(ok, key=lambda p: (p.markup_sd, -p.distance))
+    chosen: list[GridPoint] = []
+    for p in (best, low, high):
+        if p not in chosen:
+            chosen.append(p)
+    return chosen[:limit]
+
+
+def summary(points: Sequence[GridPoint]) -> dict[str, Any]:
+    ok = [p for p in points if p.plausible]
+    best = min(ok, key=lambda p: (p.distance, p.markup_sd, p.procurement_sd)) if ok else None
+    edges_m = (min(p.markup_sd for p in points), max(p.markup_sd for p in points)) if points else (0.0, 0.0)
+    edges_p = (
+        (min(p.procurement_sd for p in points), max(p.procurement_sd for p in points))
+        if points
+        else (0.0, 0.0)
+    )
+    on_boundary = best is not None and (best.markup_sd in edges_m or best.procurement_sd in edges_p)
+    return {
+        "grid": [p.__dict__ for p in points],
+        "grid_points": len(points),
+        "plausible_count": len(ok),
+        "best_on_grid_boundary": on_boundary,
+        "identification_uz": (
+            "Kuchsiz: panjaraning katta qismi maqsadga mos keladi"
+            if points and len(ok) > len(points) / 2
+            else "Faqat juftlik cheklangan (bitta momentda ikki parametr)"
+        ),
+        "markup_range": [min(p.markup_sd for p in ok), max(p.markup_sd for p in ok)] if ok else None,
+        "procurement_range": [min(p.procurement_sd for p in ok), max(p.procurement_sd for p in ok)]
+        if ok
+        else None,
+    }
