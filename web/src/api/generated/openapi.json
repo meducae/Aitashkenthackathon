@@ -751,6 +751,1685 @@
     }
    }
   },
+  "/api/v1/regulatory/registries": {
+   "get": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Get Registries",
+    "operationId": "get_registries_api_v1_regulatory_registries_get",
+    "parameters": [
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RegistryOut"
+         },
+         "title": "Response Get Registries Api V1 Regulatory Registries Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/regulatory/products": {
+   "get": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Get Products",
+    "operationId": "get_products_api_v1_regulatory_products_get",
+    "parameters": [
+     {
+      "name": "registry_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "exchange_listed",
+          "essential_goods"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Registry Id"
+      }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/EntryOut"
+         },
+         "title": "Response Get Products Api V1 Regulatory Products Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/regulatory/documents": {
+   "get": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Get Documents",
+    "operationId": "get_documents_api_v1_regulatory_documents_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/DocumentOut"
+         },
+         "type": "array",
+         "title": "Response Get Documents Api V1 Regulatory Documents Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/regulatory/requirements": {
+   "get": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Get Requirements",
+    "operationId": "get_requirements_api_v1_regulatory_requirements_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/RequirementOut"
+         },
+         "type": "array",
+         "title": "Response Get Requirements Api V1 Regulatory Requirements Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/regulatory/reference-rates": {
+   "get": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Get Reference Rates",
+    "operationId": "get_reference_rates_api_v1_regulatory_reference_rates_get",
+    "parameters": [
+     {
+      "name": "rate_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Rate Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ReferenceRateOut"
+         },
+         "title": "Response Get Reference Rates Api V1 Regulatory Reference Rates Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/regulatory/documents/{slug}/refresh": {
+   "post": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Refresh Document",
+    "operationId": "refresh_document_api_v1_regulatory_documents__slug__refresh_post",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/regulatory/entries/{entry_id}/products": {
+   "post": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Map Entry Product",
+    "operationId": "map_entry_product_api_v1_regulatory_entries__entry_id__products_post",
+    "parameters": [
+     {
+      "name": "entry_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Entry Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MapEntryIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EntryProductOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/observations/datasets": {
+   "get": {
+    "tags": [
+     "observations"
+    ],
+    "summary": "Mahsulot bo‘yicha kuzatuv to‘plamlari va ularning qatorlari",
+    "operationId": "get_datasets_api_v1_observations_datasets_get",
+    "parameters": [
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Id"
+      }
+     },
+     {
+      "name": "data_class",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Provenance"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Data Class"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ObservationDatasetOut"
+         },
+         "title": "Response Get Datasets Api V1 Observations Datasets Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/observations/series": {
+   "get": {
+    "tags": [
+     "observations"
+    ],
+    "summary": "Bitta kuzatilgan narx qatori",
+    "operationId": "get_series_api_v1_observations_series_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Price Type"
+      }
+     },
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "freq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "day",
+          "week",
+          "month"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Freq"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/observations/factors": {
+   "get": {
+    "tags": [
+     "observations"
+    ],
+    "summary": "Iqtisodiy omil qatori (MB kursi, asosiy stavka)",
+    "operationId": "get_factors_api_v1_observations_factors_get",
+    "parameters": [
+     {
+      "name": "factor_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Factor Id"
+      }
+     },
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "freq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "day",
+        "week",
+        "month"
+       ],
+       "type": "string",
+       "default": "day",
+       "title": "Freq"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 20000,
+       "minimum": 1,
+       "default": 2000,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/datasets": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Kunlik narx qatorlari bor ma’lumotlar to‘plamlari",
+    "operationId": "get_datasets_api_v1_surveillance_datasets_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/SurveillanceDataset"
+         },
+         "type": "array",
+         "title": "Response Get Datasets Api V1 Surveillance Datasets Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/uzex/matrix": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Korxona × sana narx matritsasi",
+    "operationId": "get_matrix_api_v1_surveillance_uzex_matrix_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "registry_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "exchange_listed",
+          "essential_goods"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Registry Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 200,
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Price Type"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "mode",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "strict",
+        "non_decreasing",
+        "flat_interrupted"
+       ],
+       "type": "string",
+       "default": "strict",
+       "title": "Mode"
+      }
+     },
+     {
+      "name": "min_move_pct",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 50.0,
+       "minimum": 0.0,
+       "default": 0.0,
+       "title": "Min Move Pct"
+      }
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "cumulative_desc",
+        "consecutive_desc",
+        "last_change_desc",
+        "entity"
+       ],
+       "type": "string",
+       "default": "consecutive_desc",
+       "title": "Sort"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MatrixResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/uzex/matrix.xlsx": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Matritsa Excel faylida (qo‘llangan filtrlar bilan)",
+    "operationId": "get_matrix_xlsx_api_v1_surveillance_uzex_matrix_xlsx_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "registry_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "exchange_listed",
+          "essential_goods"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Registry Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 200,
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Price Type"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "mode",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "strict",
+        "non_decreasing",
+        "flat_interrupted"
+       ],
+       "type": "string",
+       "default": "strict",
+       "title": "Mode"
+      }
+     },
+     {
+      "name": "min_move_pct",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 50.0,
+       "minimum": 0.0,
+       "default": 0.0,
+       "title": "Min Move Pct"
+      }
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "cumulative_desc",
+        "consecutive_desc",
+        "last_change_desc",
+        "entity"
+       ],
+       "type": "string",
+       "default": "consecutive_desc",
+       "title": "Sort"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/uzex/enterprises/{entity_id}": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Korxona narx qatori",
+    "operationId": "get_enterprise_api_v1_surveillance_uzex_enterprises__entity_id__get",
+    "parameters": [
+     {
+      "name": "entity_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Price Type"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EnterpriseSeries"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/price-episodes": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Narx o‘sish epizodlari (oxirgi hisob)",
+    "operationId": "get_episodes_api_v1_surveillance_price_episodes_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 200,
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "ongoing",
+          "closed"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "min_cumulative_pct",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Min Cumulative Pct"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_Episode_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/signals": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Kuzatuv signallari (oxirgi hisob)",
+    "operationId": "get_signals_api_v1_surveillance_signals_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "title": "Kind"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 200,
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "tier",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "high",
+          "medium",
+          "low",
+          "info"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tier"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_SurveillanceSignal_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/signals/{signal_id}": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Signal va uning dalil qatorlari",
+    "operationId": "get_signal_api_v1_surveillance_signals__signal_id__get",
+    "parameters": [
+     {
+      "name": "signal_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Signal Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SurveillanceSignal"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/rules": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Kuzatuv qoidalari va versiyalari",
+    "operationId": "get_rules_api_v1_surveillance_rules_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/MonitoringRule"
+         },
+         "type": "array",
+         "title": "Response Get Rules Api V1 Surveillance Rules Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/runs": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Kuzatuv hisoblari (eng yangisi birinchi)",
+    "operationId": "get_runs_api_v1_surveillance_runs_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200,
+       "title": "Dataset Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/SurveillanceRunOut"
+         },
+         "title": "Response Get Runs Api V1 Surveillance Runs Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Epizod va signallarni hisoblash",
+    "operationId": "post_run_api_v1_surveillance_runs_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SurveillanceRunRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/verify-upload": {
+   "post": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Yuklangan CSV bo‘yicha qayta hisoblash",
+    "operationId": "post_verify_upload_api_v1_surveillance_verify_upload_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_post_verify_upload_api_v1_surveillance_verify_upload_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UploadVerification"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/analysis/anomalies": {
    "get": {
     "tags": [
@@ -1295,6 +2974,1144 @@
      }
     }
    }
+  },
+  "/api/v1/simulation/scenarios": {
+   "post": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Create Scenario",
+    "operationId": "create_scenario_api_v1_simulation_scenarios_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScenarioSpecIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScenarioWithMechanisms"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "List Scenarios",
+    "operationId": "list_scenarios_api_v1_simulation_scenarios_get",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_ScenarioWithMechanisms_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/scenarios/{scenario_id}": {
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Get Scenario",
+    "operationId": "get_scenario_api_v1_simulation_scenarios__scenario_id__get",
+    "parameters": [
+     {
+      "name": "scenario_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Scenario Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScenarioWithMechanisms"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/scenarios/{scenario_id}/validate": {
+   "post": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Validate Scenario",
+    "operationId": "validate_scenario_api_v1_simulation_scenarios__scenario_id__validate_post",
+    "parameters": [
+     {
+      "name": "scenario_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Scenario Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ValidationReport"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/runs": {
+   "post": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Start Run",
+    "operationId": "start_run_api_v1_simulation_runs_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RunRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "List Runs",
+    "operationId": "list_runs_api_v1_simulation_runs_get",
+    "parameters": [
+     {
+      "name": "scenario_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Scenario Id"
+      }
+     },
+     {
+      "name": "job_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Job Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_RunList_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/runs/{run_id}": {
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Get Run",
+    "operationId": "get_run_api_v1_simulation_runs__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunList"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/runs/{run_id}/results": {
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Get Results",
+    "operationId": "get_results_api_v1_simulation_runs__run_id__results_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 30,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "freq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "day",
+        "week"
+       ],
+       "type": "string",
+       "default": "week",
+       "title": "Freq"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/runs/{run_id}/observations": {
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Get Observations",
+    "operationId": "get_observations_api_v1_simulation_runs__run_id__observations_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "replicate",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Replicate"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Region Id"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 1000,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ObservationPage"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/runs/{run_id}/cancel": {
+   "post": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Cancel Run",
+    "operationId": "cancel_run_api_v1_simulation_runs__run_id__cancel_post",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunList"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/compare": {
+   "post": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Compare",
+    "operationId": "compare_api_v1_simulation_compare_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CompareRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/runs/{run_id}/consumer-impact": {
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Get Consumer Impact",
+    "operationId": "get_consumer_impact_api_v1_simulation_runs__run_id__consumer_impact_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 30,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "region_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 14,
+       "title": "Region Id"
+      }
+     },
+     {
+      "name": "day_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Day From"
+      }
+     },
+     {
+      "name": "day_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Day To"
+      }
+     },
+     {
+      "name": "group_by",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "product",
+        "region",
+        "month",
+        "product_region",
+        "total"
+       ],
+       "type": "string",
+       "default": "product",
+       "title": "Group By"
+      }
+     },
+     {
+      "name": "illustrative_units_per_day",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "number",
+       "maximum": 1000000.0,
+       "exclusiveMinimum": 0.0,
+       "default": 1.0,
+       "title": "Illustrative Units Per Day"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/parameters": {
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Get Parameters",
+    "operationId": "get_parameters_api_v1_simulation_parameters_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ParameterSetOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulation/runs/{run_id}/cards": {
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Get Cards",
+    "operationId": "get_cards_api_v1_simulation_runs__run_id__cards_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/detector-evaluations": {
+   "post": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Start Evaluation",
+    "operationId": "start_evaluation_api_v1_detector_evaluations_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DetectorEvaluationRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvaluationRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "List Evaluations",
+    "operationId": "list_evaluations_api_v1_detector_evaluations_get",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_DetectorEvaluationOut_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/detector-evaluations/{evaluation_id}": {
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Get Evaluation",
+    "operationId": "get_evaluation_api_v1_detector_evaluations__evaluation_id__get",
+    "parameters": [
+     {
+      "name": "evaluation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Evaluation Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DetectorEvaluationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/calibration/runs": {
+   "post": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Start Calibration",
+    "operationId": "start_calibration_api_v1_calibration_runs_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CalibrationRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CalibrationRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "List Calibrations",
+    "operationId": "list_calibrations_api_v1_calibration_runs_get",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_CalibrationRunOut_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/calibration/runs/{run_id}": {
+   "get": {
+    "tags": [
+     "simulation"
+    ],
+    "summary": "Get Calibration",
+    "operationId": "get_calibration_api_v1_calibration_runs__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CalibrationRunOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -1656,6 +4473,202 @@
     ],
     "title": "AuditEventOut"
    },
+   "Body_post_verify_upload_api_v1_surveillance_verify_upload_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file",
+     "data_class"
+    ],
+    "title": "Body_post_verify_upload_api_v1_surveillance_verify_upload_post"
+   },
+   "CalibrationRef": {
+    "properties": {
+     "job_id": {
+      "type": "string",
+      "title": "Job Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "calibration_run_id": {
+      "type": "string",
+      "title": "Calibration Run Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "job_id",
+     "status",
+     "kind",
+     "calibration_run_id"
+    ],
+    "title": "CalibrationRef"
+   },
+   "CalibrationRequest": {
+    "properties": {
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "calibration_window": {
+      "$ref": "#/components/schemas/WindowIn"
+     },
+     "validation_window": {
+      "$ref": "#/components/schemas/WindowIn"
+     },
+     "target_windows": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/WindowPair"
+      },
+      "propertyNames": {
+       "enum": [
+        "monthly_price_growth",
+        "seasonal_amplitude",
+        "exchange_daily_moves",
+        "usd_uzs_path",
+        "district_dispersion"
+       ]
+      },
+      "type": "object",
+      "title": "Target Windows"
+     },
+     "agents_per_district": {
+      "type": "integer",
+      "maximum": 100.0,
+      "minimum": 3.0,
+      "title": "Agents Per District",
+      "default": 10
+     },
+     "seed": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Seed",
+      "default": 20261202
+     },
+     "activate": {
+      "type": "boolean",
+      "title": "Activate",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "calibration_window",
+     "validation_window"
+    ],
+    "title": "CalibrationRequest"
+   },
+   "CalibrationRunOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "method": {
+      "type": "string",
+      "title": "Method"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "job_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job Id"
+     },
+     "input_parameter_set_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Input Parameter Set Id"
+     },
+     "output_parameter_set_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Output Parameter Set Id"
+     },
+     "windows": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Windows"
+     },
+     "targets": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Targets"
+     },
+     "results": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Results"
+     },
+     "created_at": {
+      "title": "Created At"
+     },
+     "data_class": {
+      "type": "string",
+      "const": "estimated_parameters",
+      "title": "Data Class",
+      "default": "estimated_parameters"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "method",
+     "status",
+     "job_id",
+     "input_parameter_set_id",
+     "output_parameter_set_id",
+     "windows",
+     "targets",
+     "results",
+     "created_at"
+    ],
+    "title": "CalibrationRunOut"
+   },
    "ColumnRole": {
     "type": "string",
     "enum": [
@@ -1678,6 +4691,96 @@
      "boolean"
     ],
     "title": "ColumnType"
+   },
+   "CompareRequest": {
+    "properties": {
+     "baseline_run_id": {
+      "type": "string",
+      "title": "Baseline Run Id"
+     },
+     "scenario_run_id": {
+      "type": "string",
+      "title": "Scenario Run Id"
+     },
+     "product_key": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 30,
+      "title": "Product Key"
+     },
+     "freq": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week"
+      ],
+      "title": "Freq",
+      "default": "week"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "baseline_run_id",
+     "scenario_run_id"
+    ],
+    "title": "CompareRequest"
+   },
+   "CoordinationTest": {
+    "properties": {
+     "owners": {
+      "type": "integer",
+      "maximum": 20.0,
+      "minimum": 2.0,
+      "title": "Owners"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "start_day": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Start Day"
+     },
+     "duration_days": {
+      "type": "integer",
+      "maximum": 365.0,
+      "minimum": 1.0,
+      "title": "Duration Days"
+     },
+     "move_pct": {
+      "type": "number",
+      "maximum": 50.0,
+      "minimum": 0.1,
+      "title": "Move Pct"
+     },
+     "repeat_every_days": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 2.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Repeat Every Days"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "owners",
+     "product_key",
+     "start_day",
+     "duration_days",
+     "move_pct"
+    ],
+    "title": "CoordinationTest",
+    "description": "Synthetic coordinated pricing for detector validation only (recorded in the hidden truth table)."
    },
    "DataContext": {
     "properties": {
@@ -1755,6 +4858,330 @@
     ],
     "title": "DataContext"
    },
+   "DatasetEntityOut": {
+    "properties": {
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entity_id",
+     "entity_label"
+    ],
+    "title": "DatasetEntityOut"
+   },
+   "DatasetProductOut": {
+    "properties": {
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "registry_ids": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "exchange_listed",
+        "essential_goods"
+       ]
+      },
+      "type": "array",
+      "title": "Registry Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_key",
+     "label",
+     "registry_ids"
+    ],
+    "title": "DatasetProductOut"
+   },
+   "DemandSpec": {
+    "properties": {
+     "model": {
+      "type": "string",
+      "enum": [
+       "constant_elasticity",
+       "logit"
+      ],
+      "title": "Model",
+      "default": "constant_elasticity"
+     },
+     "elasticity": {
+      "type": "number",
+      "maximum": 0.0,
+      "minimum": -5.0,
+      "title": "Elasticity",
+      "default": -0.3
+     },
+     "elasticity_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Elasticity Ref"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "DemandSpec"
+   },
+   "DetectorEvaluationOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "detector": {
+      "type": "string",
+      "title": "Detector"
+     },
+     "detector_version": {
+      "type": "string",
+      "title": "Detector Version"
+     },
+     "split": {
+      "type": "string",
+      "title": "Split"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "job_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job Id"
+     },
+     "run_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Run Ids"
+     },
+     "params": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Params"
+     },
+     "metrics": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Metrics"
+     },
+     "created_at": {
+      "title": "Created At"
+     },
+     "data_class": {
+      "type": "string",
+      "const": "simulation_output",
+      "title": "Data Class",
+      "default": "simulation_output"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz",
+      "default": "Sintetik baholash: virtual bozorda detektorlar xatti-harakati. Haqiqiy kartel aniqlash aniqligi emas; ball — tartib, ehtimol emas."
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "detector",
+     "detector_version",
+     "split",
+     "status",
+     "job_id",
+     "run_ids",
+     "params",
+     "metrics",
+     "created_at"
+    ],
+    "title": "DetectorEvaluationOut"
+   },
+   "DetectorEvaluationRequest": {
+    "properties": {
+     "scenario_id": {
+      "type": "string",
+      "title": "Scenario Id"
+     },
+     "split": {
+      "type": "string",
+      "enum": [
+       "development",
+       "test"
+      ],
+      "title": "Split",
+      "default": "development"
+     },
+     "runs": {
+      "type": "integer",
+      "maximum": 20.0,
+      "minimum": 1.0,
+      "title": "Runs",
+      "default": 3
+     },
+     "detectors": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "minItems": 1,
+      "title": "Detectors"
+     },
+     "sweep": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SweepSpec"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "scenario_id"
+    ],
+    "title": "DetectorEvaluationRequest"
+   },
+   "DocumentOut": {
+    "properties": {
+     "slug": {
+      "type": "string",
+      "title": "Slug"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "doc_type": {
+      "type": "string",
+      "title": "Doc Type"
+     },
+     "number": {
+      "type": "string",
+      "title": "Number"
+     },
+     "adopted_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Adopted On"
+     },
+     "issuer": {
+      "type": "string",
+      "title": "Issuer"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "versions": {
+      "items": {
+       "$ref": "#/components/schemas/DocumentVersionOut"
+      },
+      "type": "array",
+      "title": "Versions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "slug",
+     "title",
+     "doc_type",
+     "number",
+     "adopted_on",
+     "issuer",
+     "url",
+     "versions"
+    ],
+    "title": "DocumentOut"
+   },
+   "DocumentVersionOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "edition_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Edition Date"
+     },
+     "retrieved_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Retrieved At"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "sha256": {
+      "type": "string",
+      "title": "Sha256"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "current",
+       "superseded"
+      ],
+      "title": "Status"
+     },
+     "amendments": {
+      "items": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Amendments"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "edition_date",
+     "retrieved_at",
+     "url",
+     "sha256",
+     "status",
+     "amendments"
+    ],
+    "title": "DocumentVersionOut"
+   },
    "Eligibility": {
     "properties": {
      "eligible": {
@@ -1782,6 +5209,641 @@
     ],
     "title": "Eligibility",
     "description": "Whether a calculation's prerequisites hold, and why not when they do not."
+   },
+   "EnterpriseSeries": {
+    "properties": {
+     "context": {
+      "$ref": "#/components/schemas/DataContext"
+     },
+     "series_key": {
+      "type": "string",
+      "title": "Series Key"
+     },
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     },
+     "owner_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Id"
+     },
+     "owner_verified": {
+      "type": "boolean",
+      "title": "Owner Verified"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "spec_label": {
+      "type": "string",
+      "title": "Spec Label"
+     },
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "price_unit_label": {
+      "type": "string",
+      "title": "Price Unit Label"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixCell"
+      },
+      "type": "array",
+      "title": "Points"
+     },
+     "episodes": {
+      "items": {
+       "$ref": "#/components/schemas/Episode"
+      },
+      "type": "array",
+      "title": "Episodes"
+     },
+     "signals": {
+      "items": {
+       "$ref": "#/components/schemas/SurveillanceSignal"
+      },
+      "type": "array",
+      "title": "Signals"
+     }
+    },
+    "type": "object",
+    "required": [
+     "context",
+     "series_key",
+     "entity_id",
+     "entity_label",
+     "owner_id",
+     "owner_verified",
+     "product_key",
+     "spec_label",
+     "price_type",
+     "price_unit_label",
+     "points",
+     "episodes",
+     "signals"
+    ],
+    "title": "EnterpriseSeries"
+   },
+   "EntryCoverage": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "data_class",
+     "label"
+    ],
+    "title": "EntryCoverage"
+   },
+   "EntryOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "registry_id": {
+      "type": "string",
+      "enum": [
+       "exchange_listed",
+       "essential_goods"
+      ],
+      "title": "Registry Id"
+     },
+     "position": {
+      "type": "string",
+      "title": "Position"
+     },
+     "official_name": {
+      "type": "string",
+      "title": "Official Name"
+     },
+     "name_uz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name Uz"
+     },
+     "name_uzc": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name Uzc"
+     },
+     "name_ru": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name Ru"
+     },
+     "classification_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Classification Code"
+     },
+     "applicability": {
+      "type": "string",
+      "enum": [
+       "wholesale",
+       "retail",
+       "both"
+      ],
+      "title": "Applicability"
+     },
+     "units": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Units"
+     },
+     "footnotes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Footnotes"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "verified_from_source",
+       "team_list_unverified",
+       "expired",
+       "superseded"
+      ],
+      "title": "Status"
+     },
+     "effective_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effective From"
+     },
+     "effective_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effective To"
+     },
+     "document_slug": {
+      "type": "string",
+      "title": "Document Slug"
+     },
+     "edition_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Edition Date"
+     },
+     "product_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Product Ids"
+     },
+     "coverage": {
+      "items": {
+       "$ref": "#/components/schemas/EntryCoverage"
+      },
+      "type": "array",
+      "title": "Coverage"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "registry_id",
+     "position",
+     "official_name",
+     "name_uz",
+     "name_uzc",
+     "name_ru",
+     "classification_code",
+     "applicability",
+     "units",
+     "footnotes",
+     "status",
+     "effective_from",
+     "effective_to",
+     "document_slug",
+     "edition_date",
+     "product_ids",
+     "coverage"
+    ],
+    "title": "EntryOut"
+   },
+   "EntryProductOut": {
+    "properties": {
+     "entry_id": {
+      "type": "string",
+      "title": "Entry Id"
+     },
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "method": {
+      "type": "string",
+      "title": "Method"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "confidence": {
+      "type": "string",
+      "title": "Confidence"
+     },
+     "reviewed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewed At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entry_id",
+     "product_id",
+     "method",
+     "status",
+     "confidence",
+     "reviewed_at"
+    ],
+    "title": "EntryProductOut"
+   },
+   "Episode": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "episode_key": {
+      "type": "string",
+      "title": "Episode Key"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "series_key": {
+      "type": "string",
+      "title": "Series Key"
+     },
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "strict",
+       "non_decreasing",
+       "flat_interrupted"
+      ],
+      "title": "Mode"
+     },
+     "before_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Before Date"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date"
+     },
+     "before_price": {
+      "type": "string",
+      "title": "Before Price"
+     },
+     "end_price": {
+      "type": "string",
+      "title": "End Price"
+     },
+     "cumulative_pct": {
+      "type": "number",
+      "title": "Cumulative Pct"
+     },
+     "increases": {
+      "type": "integer",
+      "title": "Increases"
+     },
+     "observed_days": {
+      "type": "integer",
+      "title": "Observed Days"
+     },
+     "calendar_days": {
+      "type": "integer",
+      "title": "Calendar Days"
+     },
+     "missing_trading_days": {
+      "type": "integer",
+      "title": "Missing Trading Days"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "ongoing",
+       "closed"
+      ],
+      "title": "Status"
+     },
+     "rule_version": {
+      "type": "string",
+      "title": "Rule Version"
+     },
+     "observation_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Observation Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "episode_key",
+     "dataset_id",
+     "data_class",
+     "series_key",
+     "entity_id",
+     "entity_label",
+     "product_key",
+     "price_type",
+     "mode",
+     "before_date",
+     "start_date",
+     "end_date",
+     "before_price",
+     "end_price",
+     "cumulative_pct",
+     "increases",
+     "observed_days",
+     "calendar_days",
+     "missing_trading_days",
+     "status",
+     "rule_version",
+     "observation_ids"
+    ],
+    "title": "Episode"
+   },
+   "EpisodeSummary": {
+    "properties": {
+     "episode_key": {
+      "type": "string",
+      "title": "Episode Key"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date"
+     },
+     "before_price": {
+      "type": "string",
+      "title": "Before Price"
+     },
+     "end_price": {
+      "type": "string",
+      "title": "End Price"
+     },
+     "cumulative_pct": {
+      "type": "number",
+      "title": "Cumulative Pct"
+     },
+     "increases": {
+      "type": "integer",
+      "title": "Increases"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "ongoing",
+       "closed"
+      ],
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "episode_key",
+     "start_date",
+     "end_date",
+     "before_price",
+     "end_price",
+     "cumulative_pct",
+     "increases",
+     "status"
+    ],
+    "title": "EpisodeSummary"
+   },
+   "EvaluationMechanisms": {
+    "properties": {
+     "independent_jump_rate_per_year": {
+      "type": "number",
+      "maximum": 52.0,
+      "minimum": 0.0,
+      "title": "Independent Jump Rate Per Year",
+      "default": 0.0
+     },
+     "independent_jump_pct": {
+      "type": "number",
+      "maximum": 100.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Independent Jump Pct",
+      "default": 8.0
+     },
+     "promotion": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PromotionSpec"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "price_leadership": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PriceLeadershipSpec"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "missing_rate": {
+      "type": "number",
+      "maximum": 0.5,
+      "minimum": 0.0,
+      "title": "Missing Rate",
+      "default": 0.0
+     },
+     "missing_blocks": {
+      "type": "integer",
+      "maximum": 200.0,
+      "minimum": 0.0,
+      "title": "Missing Blocks",
+      "default": 0
+     },
+     "product_mismatch": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProductMismatchSpec"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "contaminated_rate": {
+      "type": "number",
+      "maximum": 0.05,
+      "minimum": 0.0,
+      "title": "Contaminated Rate",
+      "default": 0.0
+     },
+     "ownership_disclosed_share": {
+      "type": "number",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Ownership Disclosed Share",
+      "default": 1.0
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "EvaluationMechanisms"
+   },
+   "EvaluationRef": {
+    "properties": {
+     "job_id": {
+      "type": "string",
+      "title": "Job Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "evaluation_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Evaluation Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "job_id",
+     "status",
+     "kind",
+     "evaluation_ids"
+    ],
+    "title": "EvaluationRef"
    },
    "Fact": {
     "properties": {
@@ -1975,6 +6037,83 @@
     ],
     "title": "JobOut"
    },
+   "JobRef": {
+    "properties": {
+     "job_id": {
+      "type": "string",
+      "title": "Job Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     }
+    },
+    "type": "object",
+    "required": [
+     "job_id",
+     "status",
+     "kind"
+    ],
+    "title": "JobRef"
+   },
+   "LegendItem": {
+    "properties": {
+     "flag": {
+      "type": "string",
+      "enum": [
+       "increase",
+       "decrease",
+       "unchanged",
+       "consecutive_increase",
+       "episode_start",
+       "episode",
+       "sudden_increase",
+       "sharp_price_swing",
+       "below_min_move"
+      ],
+      "title": "Flag"
+     },
+     "tone": {
+      "type": "string",
+      "enum": [
+       "neutral",
+       "flag"
+      ],
+      "title": "Tone"
+     },
+     "meaning_uz": {
+      "type": "string",
+      "title": "Meaning Uz"
+     },
+     "condition": {
+      "type": "string",
+      "title": "Condition"
+     },
+     "legal_basis": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Legal Basis"
+     }
+    },
+    "type": "object",
+    "required": [
+     "flag",
+     "tone",
+     "meaning_uz",
+     "condition"
+    ],
+    "title": "LegendItem"
+   },
    "LoginIn": {
     "properties": {
      "username": {
@@ -1997,6 +6136,321 @@
      "password"
     ],
     "title": "LoginIn"
+   },
+   "MapEntryIn": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Product Id"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "confirmed",
+       "needs_review",
+       "rejected"
+      ],
+      "title": "Status",
+      "default": "confirmed"
+     },
+     "rationale": {
+      "type": "string",
+      "maxLength": 2000,
+      "minLength": 3,
+      "title": "Rationale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "rationale"
+    ],
+    "title": "MapEntryIn"
+   },
+   "MatrixCell": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "observed",
+       "missing",
+       "non_trading"
+      ],
+      "title": "Status"
+     },
+     "price": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price"
+     },
+     "change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct"
+     },
+     "change_abs": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Abs"
+     },
+     "flags": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "increase",
+        "decrease",
+        "unchanged",
+        "consecutive_increase",
+        "episode_start",
+        "episode",
+        "sudden_increase",
+        "sharp_price_swing",
+        "below_min_move"
+       ]
+      },
+      "type": "array",
+      "title": "Flags"
+     },
+     "observation_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Observation Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "status"
+    ],
+    "title": "MatrixCell"
+   },
+   "MatrixResponse": {
+    "properties": {
+     "context": {
+      "$ref": "#/components/schemas/DataContext"
+     },
+     "dates": {
+      "items": {
+       "type": "string",
+       "format": "date"
+      },
+      "type": "array",
+      "title": "Dates"
+     },
+     "calendar": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "type": "object",
+      "title": "Calendar"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "total_rows": {
+      "type": "integer",
+      "title": "Total Rows"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset"
+     },
+     "rules": {
+      "items": {
+       "$ref": "#/components/schemas/MonitoringRule"
+      },
+      "type": "array",
+      "title": "Rules"
+     },
+     "legend": {
+      "items": {
+       "$ref": "#/components/schemas/LegendItem"
+      },
+      "type": "array",
+      "title": "Legend"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "context",
+     "dates",
+     "calendar",
+     "rows",
+     "total_rows",
+     "limit",
+     "offset",
+     "rules",
+     "legend",
+     "limitations"
+    ],
+    "title": "MatrixResponse"
+   },
+   "MatrixRow": {
+    "properties": {
+     "series_key": {
+      "type": "string",
+      "title": "Series Key"
+     },
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     },
+     "owner_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Id"
+     },
+     "owner_verified": {
+      "type": "boolean",
+      "title": "Owner Verified"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "spec_label": {
+      "type": "string",
+      "title": "Spec Label"
+     },
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "price_unit_label": {
+      "type": "string",
+      "title": "Price Unit Label"
+     },
+     "cells": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixCell"
+      },
+      "type": "array",
+      "title": "Cells"
+     },
+     "last_price": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Price"
+     },
+     "last_change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Change Pct"
+     },
+     "consecutive_increases": {
+      "type": "integer",
+      "title": "Consecutive Increases"
+     },
+     "period_change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period Change Pct"
+     },
+     "current_episode": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EpisodeSummary"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "episodes_in_window": {
+      "type": "integer",
+      "title": "Episodes In Window"
+     }
+    },
+    "type": "object",
+    "required": [
+     "series_key",
+     "entity_id",
+     "entity_label",
+     "owner_id",
+     "owner_verified",
+     "product_key",
+     "spec_label",
+     "price_type",
+     "price_unit_label",
+     "cells",
+     "last_price",
+     "last_change_pct",
+     "consecutive_increases",
+     "period_change_pct",
+     "current_episode",
+     "episodes_in_window"
+    ],
+    "title": "MatrixRow"
    },
    "MethodInfo": {
     "properties": {
@@ -2032,6 +6486,287 @@
      "description_uz"
     ],
     "title": "MethodInfo"
+   },
+   "MonitoringRule": {
+    "properties": {
+     "rule_id": {
+      "type": "string",
+      "title": "Rule Id"
+     },
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "params": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Params"
+     },
+     "description_uz": {
+      "type": "string",
+      "title": "Description Uz"
+     },
+     "legal_basis": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Legal Basis"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rule_id",
+     "version",
+     "params",
+     "description_uz",
+     "legal_basis",
+     "active"
+    ],
+    "title": "MonitoringRule"
+   },
+   "ObservationDatasetOut": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "market_type": {
+      "type": "string",
+      "enum": [
+       "exchange",
+       "wholesale",
+       "retail"
+      ],
+      "title": "Market Type"
+     },
+     "entity_level": {
+      "type": "string",
+      "enum": [
+       "seller",
+       "product"
+      ],
+      "title": "Entity Level"
+     },
+     "geography": {
+      "type": "string",
+      "enum": [
+       "national",
+       "region",
+       "city",
+       "district"
+      ],
+      "title": "Geography"
+     },
+     "freq": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ],
+      "title": "Freq"
+     },
+     "product_keys": {
+      "items": {
+       "$ref": "#/components/schemas/ObservationProductKey"
+      },
+      "type": "array",
+      "title": "Product Keys"
+     },
+     "price_types": {
+      "items": {
+       "$ref": "#/components/schemas/ObservationPriceType"
+      },
+      "type": "array",
+      "title": "Price Types"
+     },
+     "price_unit_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Unit Label"
+     },
+     "coverage_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coverage Start"
+     },
+     "coverage_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coverage End"
+     },
+     "source_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "label",
+     "data_class",
+     "market_type",
+     "entity_level",
+     "geography",
+     "freq",
+     "product_keys",
+     "price_types",
+     "price_unit_label",
+     "coverage_start",
+     "coverage_end",
+     "source_url"
+    ],
+    "title": "ObservationDatasetOut"
+   },
+   "ObservationPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SimObservation"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset"
+     },
+     "data_class": {
+      "type": "string",
+      "const": "simulation_output",
+      "title": "Data Class",
+      "default": "simulation_output"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "ObservationPage"
+   },
+   "ObservationPriceType": {
+    "properties": {
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "primary": {
+      "type": "boolean",
+      "title": "Primary"
+     }
+    },
+    "type": "object",
+    "required": [
+     "price_type",
+     "label_uz",
+     "primary"
+    ],
+    "title": "ObservationPriceType"
+   },
+   "ObservationProductKey": {
+    "properties": {
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "spec_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Spec Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_key",
+     "label"
+    ],
+    "title": "ObservationProductKey"
    },
    "Page_AdminUserOut_": {
     "properties": {
@@ -2129,6 +6864,150 @@
     ],
     "title": "Page[AuditEventOut]"
    },
+   "Page_CalibrationRunOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/CalibrationRunOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[CalibrationRunOut]"
+   },
+   "Page_DetectorEvaluationOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/DetectorEvaluationOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[DetectorEvaluationOut]"
+   },
+   "Page_Episode_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Episode"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[Episode]"
+   },
    "Page_JobOut_": {
     "properties": {
      "items": {
@@ -2177,6 +7056,237 @@
     ],
     "title": "Page[JobOut]"
    },
+   "Page_RunList_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RunList"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[RunList]"
+   },
+   "Page_ScenarioWithMechanisms_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ScenarioWithMechanisms"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[ScenarioWithMechanisms]"
+   },
+   "Page_SurveillanceSignal_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SurveillanceSignal"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[SurveillanceSignal]"
+   },
+   "ParameterSetOut": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "registry_version": {
+      "type": "string",
+      "title": "Registry Version"
+     },
+     "calibration_run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Calibration Run Id"
+     },
+     "parameters": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Parameters"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Counts"
+     },
+     "data_class": {
+      "type": "string",
+      "const": "estimated_parameters",
+      "title": "Data Class",
+      "default": "estimated_parameters"
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "version",
+     "status",
+     "registry_version",
+     "calibration_run_id",
+     "parameters",
+     "counts",
+     "note_uz"
+    ],
+    "title": "ParameterSetOut"
+   },
    "PasswordChangeIn": {
     "properties": {
      "current_password": {
@@ -2217,6 +7327,60 @@
     ],
     "title": "PermissionOut"
    },
+   "PopulationSpec": {
+    "properties": {
+     "owners": {
+      "type": "integer",
+      "maximum": 2000.0,
+      "minimum": 1.0,
+      "title": "Owners"
+     },
+     "branches_per_owner": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Branches Per Owner"
+     },
+     "regions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 14,
+      "title": "Regions"
+     },
+     "strategy_mix": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Strategy Mix"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "owners"
+    ],
+    "title": "PopulationSpec"
+   },
+   "PriceLeadershipSpec": {
+    "properties": {
+     "follower_lag_days": {
+      "type": "integer",
+      "maximum": 30.0,
+      "minimum": 1.0,
+      "title": "Follower Lag Days",
+      "default": 2
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "PriceLeadershipSpec"
+   },
    "PriceMeasure": {
     "type": "string",
     "enum": [
@@ -2224,6 +7388,147 @@
      "start_price"
     ],
     "title": "PriceMeasure"
+   },
+   "PriceTypeOut": {
+    "properties": {
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "primary": {
+      "type": "boolean",
+      "title": "Primary"
+     }
+    },
+    "type": "object",
+    "required": [
+     "price_type",
+     "label_uz",
+     "primary"
+    ],
+    "title": "PriceTypeOut"
+   },
+   "PricingSpec": {
+    "properties": {
+     "rule": {
+      "type": "string",
+      "const": "partial_adjustment",
+      "title": "Rule",
+      "default": "partial_adjustment"
+     },
+     "adjustment_speed": {
+      "type": "number",
+      "maximum": 1.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Adjustment Speed",
+      "default": 0.3
+     },
+     "menu_cost_threshold_pct": {
+      "type": "number",
+      "maximum": 20.0,
+      "minimum": 0.0,
+      "title": "Menu Cost Threshold Pct",
+      "default": 1.0
+     },
+     "asymmetry": {
+      "type": "number",
+      "maximum": 5.0,
+      "minimum": 0.2,
+      "title": "Asymmetry",
+      "default": 1.0
+     },
+     "markup": {
+      "type": "number",
+      "maximum": 2.0,
+      "minimum": 0.0,
+      "title": "Markup",
+      "default": 0.12
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "PricingSpec"
+   },
+   "ProductMismatchSpec": {
+    "properties": {
+     "agents": {
+      "type": "integer",
+      "maximum": 200.0,
+      "minimum": 1.0,
+      "title": "Agents",
+      "default": 4
+     },
+     "day": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Day",
+      "default": 200
+     },
+     "size_ratio": {
+      "type": "number",
+      "exclusiveMaximum": 2.0,
+      "exclusiveMinimum": 0.1,
+      "title": "Size Ratio",
+      "default": 0.9
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ProductMismatchSpec"
+   },
+   "PromotionSpec": {
+    "properties": {
+     "discount_pct": {
+      "type": "number",
+      "maximum": 60.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Discount Pct",
+      "default": 10.0
+     },
+     "duration_days": {
+      "type": "integer",
+      "maximum": 60.0,
+      "minimum": 1.0,
+      "title": "Duration Days",
+      "default": 7
+     },
+     "every_days": {
+      "type": "integer",
+      "maximum": 365.0,
+      "minimum": 2.0,
+      "title": "Every Days",
+      "default": 28
+     },
+     "synchronized_end": {
+      "type": "boolean",
+      "title": "Synchronized End",
+      "default": true
+     },
+     "first_start_day": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "First Start Day",
+      "default": 10
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "PromotionSpec"
    },
    "Provenance": {
     "type": "string",
@@ -2280,6 +7585,132 @@
     "type": "object",
     "title": "QualityReport"
    },
+   "ReferenceRateOut": {
+    "properties": {
+     "rate_id": {
+      "type": "string",
+      "title": "Rate Id"
+     },
+     "value": {
+      "type": "string",
+      "title": "Value"
+     },
+     "effective_from": {
+      "type": "string",
+      "format": "date",
+      "title": "Effective From"
+     },
+     "effective_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effective To"
+     },
+     "source_url": {
+      "type": "string",
+      "title": "Source Url"
+     },
+     "retrieved_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Retrieved At"
+     },
+     "sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sha256"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rate_id",
+     "value",
+     "effective_from",
+     "effective_to",
+     "source_url",
+     "retrieved_at",
+     "sha256"
+    ],
+    "title": "ReferenceRateOut"
+   },
+   "RegistryOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "enum": [
+       "exchange_listed",
+       "essential_goods"
+      ],
+      "title": "Id"
+     },
+     "name_uz": {
+      "type": "string",
+      "title": "Name Uz"
+     },
+     "description_uz": {
+      "type": "string",
+      "title": "Description Uz"
+     },
+     "document_slug": {
+      "type": "string",
+      "title": "Document Slug"
+     },
+     "entries_in_force": {
+      "type": "integer",
+      "title": "Entries In Force"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name_uz",
+     "description_uz",
+     "document_slug",
+     "entries_in_force"
+    ],
+    "title": "RegistryOut"
+   },
+   "RejectedRow": {
+    "properties": {
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "column": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Column"
+     }
+    },
+    "type": "object",
+    "required": [
+     "line",
+     "reason"
+    ],
+    "title": "RejectedRow"
+   },
    "Reliability": {
     "type": "string",
     "enum": [
@@ -2287,6 +7718,61 @@
      "all"
     ],
     "title": "Reliability"
+   },
+   "RequirementOut": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "clause": {
+      "type": "string",
+      "title": "Clause"
+     },
+     "description_uz": {
+      "type": "string",
+      "title": "Description Uz"
+     },
+     "parameters": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "number"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Parameters"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "verified_from_source",
+       "interpretation_needs_review"
+      ],
+      "title": "Status"
+     },
+     "document_slug": {
+      "type": "string",
+      "title": "Document Slug"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "clause",
+     "description_uz",
+     "parameters",
+     "status",
+     "document_slug"
+    ],
+    "title": "RequirementOut"
    },
    "ResultColumn": {
     "properties": {
@@ -2449,6 +7935,474 @@
     ],
     "title": "RolesMatrix"
    },
+   "RunList": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "scenario_id": {
+      "type": "string",
+      "title": "Scenario Id"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "baseline",
+       "scenario"
+      ],
+      "title": "Role"
+     },
+     "paired_run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paired Run Id"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "queued",
+       "running",
+       "succeeded",
+       "failed",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "seed": {
+      "type": "string",
+      "title": "Seed"
+     },
+     "replicates": {
+      "type": "integer",
+      "title": "Replicates"
+     },
+     "horizon_days": {
+      "type": "integer",
+      "title": "Horizon Days"
+     },
+     "n_agents": {
+      "type": "integer",
+      "title": "N Agents"
+     },
+     "n_products": {
+      "type": "integer",
+      "title": "N Products"
+     },
+     "engine_version": {
+      "type": "string",
+      "title": "Engine Version"
+     },
+     "artifact_sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Artifact Sha256"
+     },
+     "progress": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Progress"
+     },
+     "metrics": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Metrics"
+     },
+     "data_class": {
+      "type": "string",
+      "const": "simulation_output",
+      "title": "Data Class",
+      "default": "simulation_output"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "job_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job Id"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "summary": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Summary"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "scenario_id",
+     "role",
+     "paired_run_id",
+     "status",
+     "seed",
+     "replicates",
+     "horizon_days",
+     "n_agents",
+     "n_products",
+     "engine_version",
+     "artifact_sha256",
+     "progress",
+     "metrics",
+     "created_at"
+    ],
+    "title": "RunList"
+   },
+   "RunRequest": {
+    "properties": {
+     "scenario_id": {
+      "type": "string",
+      "title": "Scenario Id"
+     },
+     "with_baseline": {
+      "type": "boolean",
+      "title": "With Baseline",
+      "default": true
+     },
+     "run_detectors": {
+      "type": "boolean",
+      "title": "Run Detectors",
+      "default": true
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "scenario_id"
+    ],
+    "title": "RunRequest"
+   },
+   "ScenarioSpecIn": {
+    "properties": {
+     "spec_version": {
+      "type": "string",
+      "const": "scenario.v1",
+      "title": "Spec Version",
+      "default": "scenario.v1"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 160,
+      "minLength": 3,
+      "title": "Name"
+     },
+     "products": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 30,
+      "minItems": 1,
+      "title": "Products"
+     },
+     "regions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 14,
+      "title": "Regions"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+     },
+     "horizon_days": {
+      "type": "integer",
+      "maximum": 1095.0,
+      "minimum": 7.0,
+      "title": "Horizon Days"
+     },
+     "parameter_set_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parameter Set Id"
+     },
+     "population": {
+      "$ref": "#/components/schemas/PopulationSpec"
+     },
+     "demand": {
+      "$ref": "#/components/schemas/DemandSpec"
+     },
+     "pricing": {
+      "$ref": "#/components/schemas/PricingSpec"
+     },
+     "shocks": {
+      "items": {
+       "$ref": "#/components/schemas/ShockSpec"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Shocks"
+     },
+     "coordination_tests": {
+      "items": {
+       "$ref": "#/components/schemas/CoordinationTest"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "title": "Coordination Tests"
+     },
+     "seed": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Seed",
+      "default": 20261202
+     },
+     "replicates": {
+      "type": "integer",
+      "maximum": 500.0,
+      "minimum": 1.0,
+      "title": "Replicates",
+      "default": 20
+     },
+     "evaluation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EvaluationMechanisms"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "products",
+     "start_date",
+     "horizon_days",
+     "population"
+    ],
+    "title": "ScenarioSpecIn",
+    "description": "ScenarioSpecV1 plus the evaluation mechanisms (module-local until the contract carries the field)."
+   },
+   "ScenarioSpecV1": {
+    "properties": {
+     "spec_version": {
+      "type": "string",
+      "const": "scenario.v1",
+      "title": "Spec Version",
+      "default": "scenario.v1"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 160,
+      "minLength": 3,
+      "title": "Name"
+     },
+     "products": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 30,
+      "minItems": 1,
+      "title": "Products"
+     },
+     "regions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 14,
+      "title": "Regions"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+     },
+     "horizon_days": {
+      "type": "integer",
+      "maximum": 1095.0,
+      "minimum": 7.0,
+      "title": "Horizon Days"
+     },
+     "parameter_set_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parameter Set Id"
+     },
+     "population": {
+      "$ref": "#/components/schemas/PopulationSpec"
+     },
+     "demand": {
+      "$ref": "#/components/schemas/DemandSpec"
+     },
+     "pricing": {
+      "$ref": "#/components/schemas/PricingSpec"
+     },
+     "shocks": {
+      "items": {
+       "$ref": "#/components/schemas/ShockSpec"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Shocks"
+     },
+     "coordination_tests": {
+      "items": {
+       "$ref": "#/components/schemas/CoordinationTest"
+      },
+      "type": "array",
+      "maxItems": 10,
+      "title": "Coordination Tests"
+     },
+     "seed": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Seed",
+      "default": 20261202
+     },
+     "replicates": {
+      "type": "integer",
+      "maximum": 500.0,
+      "minimum": 1.0,
+      "title": "Replicates",
+      "default": 20
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "products",
+     "start_date",
+     "horizon_days",
+     "population"
+    ],
+    "title": "ScenarioSpecV1"
+   },
+   "ScenarioWithMechanisms": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "spec": {
+      "$ref": "#/components/schemas/ScenarioSpecV1"
+     },
+     "validation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ValidationReport"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "evaluation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EvaluationMechanisms"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "spec",
+     "validation",
+     "created_at"
+    ],
+    "title": "ScenarioWithMechanisms"
+   },
    "SessionInfo": {
     "properties": {
      "user": {
@@ -2477,6 +8431,255 @@
      "csrf_token"
     ],
     "title": "SessionInfo"
+   },
+   "ShockSpec": {
+    "properties": {
+     "target": {
+      "type": "string",
+      "enum": [
+       "usd_uzs",
+       "inflation",
+       "wholesale_price",
+       "offered_supply",
+       "import_cost",
+       "fuel_transport",
+       "tax_tariff",
+       "seasonal_demand",
+       "local_demand",
+       "competitor_entry",
+       "competitor_exit",
+       "pricing_behavior"
+      ],
+      "title": "Target"
+     },
+     "unit": {
+      "type": "string",
+      "enum": [
+       "percent_change",
+       "percentage_points",
+       "absolute",
+       "count",
+       "trajectory"
+      ],
+      "title": "Unit"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "trajectory": {
+      "items": {
+       "$ref": "#/components/schemas/TrajectoryPoint"
+      },
+      "type": "array",
+      "maxItems": 1000,
+      "title": "Trajectory"
+     },
+     "start_day": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Start Day"
+     },
+     "end_day": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End Day"
+     },
+     "product_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 30,
+      "title": "Product Keys"
+     },
+     "regions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 14,
+      "title": "Regions"
+     },
+     "channel": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "costs",
+         "demand",
+         "wholesale",
+         "fx_pass_through",
+         "supply",
+         "structure",
+         "behavior"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Channel"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 400
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "target",
+     "unit",
+     "start_day"
+    ],
+    "title": "ShockSpec"
+   },
+   "SimObservation": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "observation_id": {
+      "type": "string",
+      "title": "Observation Id"
+     },
+     "obs_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Obs Date"
+     },
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "owner_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Id"
+     },
+     "branch_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Branch Id"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "price_value": {
+      "type": "number",
+      "title": "Price Value"
+     },
+     "price_unit_label": {
+      "type": "string",
+      "title": "Price Unit Label"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quantity"
+     },
+     "promo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Promo"
+     },
+     "source_file_id": {
+      "type": "string",
+      "title": "Source File Id"
+     },
+     "source_line": {
+      "type": "integer",
+      "title": "Source Line"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "data_class",
+     "observation_id",
+     "obs_date",
+     "entity_id",
+     "owner_id",
+     "branch_id",
+     "product_key",
+     "region_id",
+     "price_type",
+     "price_value",
+     "price_unit_label",
+     "quantity",
+     "promo",
+     "source_file_id",
+     "source_line"
+    ],
+    "title": "SimObservation"
    },
    "SourceFileRef": {
     "properties": {
@@ -2611,6 +8814,448 @@
     ],
     "title": "SourceRef"
    },
+   "SurveillanceDataset": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "price_types": {
+      "items": {
+       "$ref": "#/components/schemas/PriceTypeOut"
+      },
+      "type": "array",
+      "title": "Price Types"
+     },
+     "products": {
+      "items": {
+       "$ref": "#/components/schemas/DatasetProductOut"
+      },
+      "type": "array",
+      "title": "Products"
+     },
+     "entities": {
+      "items": {
+       "$ref": "#/components/schemas/DatasetEntityOut"
+      },
+      "type": "array",
+      "title": "Entities"
+     },
+     "coverage_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coverage Start"
+     },
+     "coverage_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coverage End"
+     },
+     "series_count": {
+      "type": "integer",
+      "title": "Series Count"
+     },
+     "source_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "label",
+     "data_class",
+     "price_types",
+     "products",
+     "entities",
+     "coverage_start",
+     "coverage_end",
+     "series_count",
+     "source_url"
+    ],
+    "title": "SurveillanceDataset"
+   },
+   "SurveillanceRunOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "queued",
+       "running",
+       "succeeded",
+       "failed",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "rule_versions": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Rule Versions"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Counts"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "dataset_id",
+     "status",
+     "snapshot_id",
+     "rule_versions",
+     "counts",
+     "started_at",
+     "finished_at"
+    ],
+    "title": "SurveillanceRunOut"
+   },
+   "SurveillanceRunRequest": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "dataset_id"
+    ],
+    "title": "SurveillanceRunRequest"
+   },
+   "SurveillanceSignal": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "signal_key": {
+      "type": "string",
+      "title": "Signal Key"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Label"
+     },
+     "series_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Series Key"
+     },
+     "price_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Type"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date"
+     },
+     "observed": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Observed"
+     },
+     "threshold": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Threshold"
+     },
+     "baseline": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Baseline"
+     },
+     "method": {
+      "type": "string",
+      "title": "Method"
+     },
+     "rule_version": {
+      "type": "string",
+      "title": "Rule Version"
+     },
+     "data_quality": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Data Quality"
+     },
+     "alternatives": {
+      "items": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Alternatives"
+     },
+     "recommendation_uz": {
+      "type": "string",
+      "title": "Recommendation Uz"
+     },
+     "evidence_observation_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Evidence Observation Ids"
+     },
+     "priority_tier": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low",
+       "info"
+      ],
+      "title": "Priority Tier"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "signal_key",
+     "kind",
+     "data_class",
+     "title",
+     "entity_label",
+     "product_key",
+     "start_date",
+     "end_date",
+     "observed",
+     "threshold",
+     "baseline",
+     "method",
+     "rule_version",
+     "data_quality",
+     "alternatives",
+     "recommendation_uz",
+     "evidence_observation_ids",
+     "priority_tier"
+    ],
+    "title": "SurveillanceSignal"
+   },
+   "SweepSpec": {
+    "properties": {
+     "field": {
+      "type": "string",
+      "enum": [
+       "missing_rate",
+       "contaminated_rate",
+       "ownership_disclosed_share",
+       "independent_jump_rate_per_year",
+       "parameter"
+      ],
+      "title": "Field"
+     },
+     "parameter": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parameter"
+     },
+     "values": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array",
+      "maxItems": 6,
+      "minItems": 1,
+      "title": "Values"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "field",
+     "values"
+    ],
+    "title": "SweepSpec"
+   },
    "SystemStatus": {
     "properties": {
      "version": {
@@ -2661,6 +9306,90 @@
      "job_kinds"
     ],
     "title": "SystemStatus"
+   },
+   "TrajectoryPoint": {
+    "properties": {
+     "day": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Day"
+     },
+     "value": {
+      "type": "number",
+      "title": "Value"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "day",
+     "value"
+    ],
+    "title": "TrajectoryPoint"
+   },
+   "UploadVerification": {
+    "properties": {
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "file_sha256": {
+      "type": "string",
+      "title": "File Sha256"
+     },
+     "rows_read": {
+      "type": "integer",
+      "title": "Rows Read"
+     },
+     "rows_accepted": {
+      "type": "integer",
+      "title": "Rows Accepted"
+     },
+     "rejected": {
+      "items": {
+       "$ref": "#/components/schemas/RejectedRow"
+      },
+      "type": "array",
+      "title": "Rejected"
+     },
+     "series": {
+      "type": "integer",
+      "title": "Series"
+     },
+     "episodes": {
+      "items": {
+       "$ref": "#/components/schemas/Episode"
+      },
+      "type": "array",
+      "title": "Episodes"
+     },
+     "signals": {
+      "items": {
+       "$ref": "#/components/schemas/SurveillanceSignal"
+      },
+      "type": "array",
+      "title": "Signals"
+     },
+     "rules": {
+      "items": {
+       "$ref": "#/components/schemas/MonitoringRule"
+      },
+      "type": "array",
+      "title": "Rules"
+     }
+    },
+    "type": "object",
+    "required": [
+     "data_class",
+     "file_sha256",
+     "rows_read",
+     "rows_accepted",
+     "rejected",
+     "series",
+     "episodes",
+     "signals",
+     "rules"
+    ],
+    "title": "UploadVerification"
    },
    "UserOut": {
     "properties": {
@@ -2745,6 +9474,129 @@
      "type"
     ],
     "title": "ValidationError"
+   },
+   "ValidationIssue": {
+    "properties": {
+     "path": {
+      "type": "string",
+      "title": "Path"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "message_uz": {
+      "type": "string",
+      "title": "Message Uz"
+     },
+     "severity": {
+      "type": "string",
+      "enum": [
+       "error",
+       "warning"
+      ],
+      "title": "Severity"
+     }
+    },
+    "type": "object",
+    "required": [
+     "path",
+     "code",
+     "message_uz",
+     "severity"
+    ],
+    "title": "ValidationIssue"
+   },
+   "ValidationReport": {
+    "properties": {
+     "valid": {
+      "type": "boolean",
+      "title": "Valid"
+     },
+     "issues": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationIssue"
+      },
+      "type": "array",
+      "title": "Issues"
+     },
+     "causal_graph": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Causal Graph"
+     },
+     "assumptions": {
+      "items": {
+       "additionalProperties": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Assumptions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "valid",
+     "issues",
+     "causal_graph",
+     "assumptions"
+    ],
+    "title": "ValidationReport"
+   },
+   "WindowIn": {
+    "properties": {
+     "start": {
+      "type": "string",
+      "format": "date",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date",
+      "title": "End"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "start",
+     "end"
+    ],
+    "title": "WindowIn"
+   },
+   "WindowPair": {
+    "properties": {
+     "calibration_window": {
+      "$ref": "#/components/schemas/WindowIn"
+     },
+     "validation_window": {
+      "$ref": "#/components/schemas/WindowIn"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "calibration_window",
+     "validation_window"
+    ],
+    "title": "WindowPair"
    }
   }
  }

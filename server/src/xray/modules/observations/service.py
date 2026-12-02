@@ -1,0 +1,613 @@
+"""Observed series and economic factors from the current snapshot's obs.* layer (contract: contracts/observations.py).
+
+One response = one dataset, one product_key, one price type, one frequency, one data class. Within an entity and a
+period the value is the median of its observations (a range bound is the period's envelope: the lowest minimum and
+the highest maximum); at product level each price column is the median across the entities, and the entity count is
+stated. Nothing is averaged across datasets, price types or classes, and a frequency is never finer than the source's.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from decimal import Decimal
+from typing import Any, Literal
+
+import duckdb
+
+from xray.contracts.observations import (
+    RANGE_PAIR,
+    SERIES_TABLE,
+    FactorSeriesRequest,
+    ObservationDatasetOut,
+    ObservationPriceType,
+    ObservationProductKey,
+    ObservationSeriesRequest,
+)
+from xray.contracts.results import (
+    MAX_INLINE_ROWS,
+    MAX_OBSERVATION_IDS,
+    AnalyticResult,
+    ColumnRole,
+    ColumnType,
+    Fact,
+    MethodInfo,
+    QualityReport,
+    ResultColumn,
+    ResultTable,
+    SourceFileRef,
+    SourceRef,
+)
+from xray.core.errors import NotFound, UnprocessableData
+from xray.core.schemas import DataContext, Eligibility, Provenance
+from xray.core.timeutil import utcnow
+from xray.modules.sources import catalog
+from xray.modules.sources.adapters.common import UNKNOWN_UNIT
+
+METHOD_VERSION = "1.0"
+FREQ_ORDER = {"day": 0, "week": 1, "month": 2}
+TRUNC = {"day": "day", "week": "week", "month": "month"}
+STEP = {"day": "INTERVAL 1 DAY", "week": "INTERVAL 7 DAY", "month": "INTERVAL 1 MONTH"}
+NON_OBSERVED = (Provenance.synthetic_evaluation.value, Provenance.simulation_output.value)
+AGGREGATE_ENTITIES = ("market_aggregate", "district_aggregate", "city_aggregate")
+Geography = Literal["national", "region", "city", "district"]
+GEOGRAPHY: dict[str, Geography] = {
+    "uzex_registry_sample": "national",
+    "uzex_monitoring": "national",
+    "uzex_weekly_quotes": "national",
+    "siat_3780": "city",
+    "narxtahlil_districts": "district",
+}
+PRICE_TYPE_LABELS = {
+    RANGE_PAIR: "Narx oralig‘i (minimal – maksimal)",
+    "range_min": "Minimal narx",
+    "range_max": "Maksimal narx",
+    "executed": "Bitim narxi",
+    "initial_offered": "Boshlang‘ich (taklif) narxi",
+    "exchange_quote": "Birja kotirovkasi (joriy narx)",
+    "average_market": "O‘rtacha bozor narxi",
+    "district_average": "Tuman o‘rtacha narxi",
+    "retail_shelf": "Javondagi narx",
+    "receipt_line": "Chekdagi narx",
+    "listed": "E’lon qilingan narx",
+    "avg_transaction": "O‘rtacha bitim narxi",
+    "weighted_avg": "Hajm bo‘yicha o‘rtacha narx",
+    "simulated": "Simulyatsiya narxi",
+}
+PRIMARY_ORDER = (
+    RANGE_PAIR, "executed", "exchange_quote", "average_market", "district_average", "retail_shelf", "receipt_line",
+    "listed", "avg_transaction", "weighted_avg", "initial_offered", "simulated",
+)  # fmt: skip
+FACTOR_UNITS = {"UZS per USD": "so‘m / 1 USD", "% yillik": "% yillik"}
+CALENDAR_TEXT = {
+    "official_schedule": "Kunlik qator birjaning e’lon qilingan savdo jadvali bo‘yicha savdo kunlarini ko‘rsatadi.",
+    "weekday_rule": (
+        "Kunlik qator savdo kunlarini ko‘rsatadi: dushanba–juma va kuzatuv e’lon qilingan boshqa kunlar. Bayramlar "
+        "belgilanmagan (tasdiqlangan birja jadvali yo‘q), shuning uchun bayram kuni yetishmayotgan kuzatuv sifatida "
+        "ko‘rinadi."
+    ),
+    "observed_activity": (
+        "Kunlik qator manbada kamida bitta yozuv bo‘lgan kunlarni savdo kuni deb oladi (to‘liq bitimlar reyestri)."
+    ),
+}
+
+
+def _dec(value: Any) -> str | None:
+    if value is None:
+        return None
+    return format(Decimal(str(value)).normalize(), "f")  # exact, no exponent, no trailing zeros
+
+
+def _dataset_meta(con: duckdb.DuckDBPyConnection, dataset_id: str) -> tuple[Any, ...]:
+    row = con.execute(
+        "SELECT dataset_id, source_id, label, provenance, observation_kind, coverage_start, coverage_end, notes, "
+        "calendar_id FROM meta.datasets WHERE dataset_id = ?",
+        [dataset_id],
+    ).fetchone()
+    if row is None:
+        raise UnprocessableData(f"Ma’lumotlar to‘plami topilmadi: {dataset_id}", code="unknown_dataset")
+    return row
+
+
+def _source_url(source_id: str) -> str | None:
+    spec = catalog.SOURCES_BY_ID.get(source_id)
+    return spec.homepage_url if spec else None
+
+
+def _primary(types: set[str]) -> str:
+    return next((t for t in PRIMARY_ORDER if t in types), sorted(types)[0])
+
+
+def _price_types(types: set[str]) -> set[str]:
+    out = set(types)
+    if {"range_min", "range_max"} <= out:
+        out.add(RANGE_PAIR)
+    return out
+
+
+# ------------------------------------------------------------------------------------------------------ datasets
+def datasets(
+    con: duckdb.DuckDBPyConnection, product_id: str | None = None, data_class: list[str] | None = None
+) -> list[ObservationDatasetOut]:
+    where, params = ["o.eligible"], []
+    if product_id:
+        where.append("o.product_id = ?")
+        params.append(product_id)
+    rows = con.execute(
+        f"""
+        SELECT o.dataset_id, o.product_key, o.price_type, o.freq, o.market_type, o.price_unit_label, o.unit,
+               bool_and(e.entity_type IN {AGGREGATE_ENTITIES}) AS aggregate, count(DISTINCT o.region_id),
+               min(o.obs_date), max(o.obs_date), count(*)
+        FROM obs.price_observations o
+        LEFT JOIN obs.entities e ON e.dataset_id = o.dataset_id AND e.entity_id = o.entity_id
+        WHERE {" AND ".join(where)}
+        GROUP BY ALL ORDER BY 1, 2, 3
+        """,
+        params,
+    ).fetchall()
+    by_dataset: dict[str, list[tuple[Any, ...]]] = {}
+    for r in rows:
+        by_dataset.setdefault(r[0], []).append(r)
+    out = []
+    for dataset_id, items in by_dataset.items():
+        meta = _dataset_meta(con, dataset_id)
+        if data_class and meta[3] not in data_class:
+            continue
+        keys = sorted({r[1] for r in items})
+        labels = {
+            k: (label, spec)
+            for k, label, spec in con.execute(
+                "SELECT product_key, label_uz, json_extract_string(spec, '$.spec') FROM norm.product_keys "
+                f"WHERE product_key IN ({', '.join('?' * len(keys))})",
+                keys,
+            ).fetchall()
+        }
+        types = _price_types({r[2] for r in items})
+        primary = _primary(types)
+        primary_rows = [r for r in items if r[2] in ((primary,) if primary != RANGE_PAIR else ("range_min",))]
+        market = max(
+            {r[4] for r in primary_rows}, key=lambda m: sum(x[11] for x in primary_rows if x[4] == m)
+        )
+        unit_labels = {r[5] for r in items if r[6] != UNKNOWN_UNIT}
+        geography: Geography = GEOGRAPHY.get(meta[1]) or (
+            "region" if all(r[8] == 1 for r in items) else "national"
+        )
+        out.append(
+            ObservationDatasetOut(
+                dataset_id=dataset_id,
+                label=meta[2],
+                data_class=Provenance(meta[3]),
+                market_type=market,
+                entity_level="product" if all(r[7] for r in items) else "seller",
+                geography=geography,
+                freq=max((r[3] for r in items), key=lambda f: FREQ_ORDER[f]),
+                product_keys=[
+                    ObservationProductKey(
+                        product_key=k,
+                        label=labels.get(k, (k, None))[0],
+                        spec_label=labels.get(k, (k, None))[1],
+                    )
+                    for k in keys
+                ],
+                price_types=[
+                    ObservationPriceType(
+                        price_type=t, label_uz=PRICE_TYPE_LABELS.get(t, t), primary=t == primary
+                    )
+                    for t in sorted(
+                        types,
+                        key=lambda t: (t != primary, PRIMARY_ORDER.index(t) if t in PRIMARY_ORDER else 99),
+                    )
+                ],
+                price_unit_label=sorted(unit_labels)[0] if len(unit_labels) == 1 else None,
+                coverage_start=min(r[9] for r in items),
+                coverage_end=max(r[10] for r in items),
+                source_url=_source_url(meta[1]),
+            )
+        )
+    order = {c.value: i for i, c in enumerate(Provenance)}
+    out.sort(key=lambda d: (order.get(d.data_class.value, 99), d.dataset_id))
+    return out
+
+
+# -------------------------------------------------------------------------------------------------------- series
+def _periods(con: duckdb.DuckDBPyConnection, freq: str, start: date, end: date) -> list[date]:
+    first = con.execute(f"SELECT CAST(date_trunc('{TRUNC[freq]}', ?::DATE) AS DATE)", [start]).fetchone()[0]  # type: ignore[index]
+    rows = con.execute(
+        f"SELECT CAST(unnest(generate_series(?::DATE, ?::DATE, {STEP[freq]})) AS DATE)", [first, end]
+    ).fetchall()
+    return [r[0] for r in rows]
+
+
+def series(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: ObservationSeriesRequest) -> AnalyticResult:
+    meta = _dataset_meta(con, req.dataset_id)
+    key_row = con.execute(
+        "SELECT min(obs_date), max(obs_date), any_value(product_id), any_value(price_unit_label), any_value(unit), "
+        "list(DISTINCT price_type), list(DISTINCT freq), list(DISTINCT data_class) "
+        "FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?",
+        [req.dataset_id, req.product_key],
+    ).fetchone()
+    if key_row is None or key_row[0] is None:
+        raise UnprocessableData(
+            f"Bu to‘plamda mahsulot kaliti yo‘q: {req.product_key}", code="unknown_product_key"
+        )
+    first, last, product_id, unit_label, unit, types, freqs, classes = key_row
+    if len(set(classes)) != 1 or classes[0] != meta[3]:
+        raise UnprocessableData("Qatorda ma’lumot sinflari aralashgan.", code="mixed_data_class")
+    available = _price_types(set(types))
+    if req.price_type not in available:
+        raise UnprocessableData(
+            f"Narx turi bu qatorda yo‘q: {req.price_type}. Mavjud: {', '.join(sorted(available))}",
+            code="unknown_price_type",
+        )
+    source_freq = max(freqs, key=lambda f: FREQ_ORDER[f])
+    freq = req.freq or source_freq
+    if FREQ_ORDER[freq] < FREQ_ORDER[source_freq]:
+        raise UnprocessableData(
+            f"Chastota manbanikidan mayda bo‘lishi mumkin emas: manba {source_freq}, so‘ralgan {freq}.",
+            code="freq_finer_than_source",
+        )
+    if req.entity_id is not None:
+        exists = con.execute(
+            "SELECT count(*) FROM obs.price_observations WHERE dataset_id = ? AND product_key = ? AND entity_id = ?",
+            [req.dataset_id, req.product_key, req.entity_id],
+        ).fetchone()[0]  # type: ignore[index]
+        if not exists:
+            raise NotFound("Bu qatorda bunday subyekt yo‘q.")
+    start = req.date_from or first
+    end = req.date_to or last
+    if end < start:
+        raise UnprocessableData("date_to date_from dan oldin.", code="bad_window")
+
+    calendar_basis = None
+    if freq == "day" and meta[8]:
+        calendar_basis = con.execute(
+            "SELECT any_value(basis) FROM obs.trading_calendar WHERE calendar_id = ?", [meta[8]]
+        ).fetchone()[0]  # type: ignore[index]
+        periods = [
+            r[0]
+            for r in con.execute(
+                "SELECT cal_date FROM obs.trading_calendar WHERE calendar_id = ? AND is_trading_day "
+                "AND cal_date BETWEEN ? AND ? ORDER BY 1",
+                [meta[8], start, end],
+            ).fetchall()
+        ]
+    else:
+        periods = _periods(con, freq, start, end)
+    if len(periods) > MAX_INLINE_ROWS:
+        raise UnprocessableData(
+            f"Oyna juda uzun: {len(periods)} davr (eng ko‘pi {MAX_INLINE_ROWS}). Oynani qisqartiring yoki chastotani "
+            "kattalashtiring.",
+            code="window_too_long",
+        )
+
+    is_range = req.price_type == RANGE_PAIR
+    wanted = ["range_min", "range_max"] if is_range else [req.price_type]
+    filters = ["dataset_id = ?", "product_key = ?", f"price_type IN ({', '.join('?' * len(wanted))})"]
+    params: list[Any] = [req.dataset_id, req.product_key, *wanted]
+    filters.append("obs_date BETWEEN ? AND ?")
+    params += [start, end]
+    if req.entity_id is not None:
+        filters.append("entity_id = ?")
+        params.append(req.entity_id)
+    where = " AND ".join(filters)
+    excluded = dict(
+        con.execute(
+            f"SELECT reliability_state, count(*) FROM obs.price_observations WHERE {where} AND NOT eligible GROUP BY 1",
+            params,
+        ).fetchall()
+    )
+    trunc = f"CAST(date_trunc('{TRUNC[freq]}', obs_date) AS DATE)"
+    if is_range:
+        # Only (entity, day) pairs that publish both bounds; per entity and period the envelope; then the median.
+        sql = f"""
+            WITH rows AS (SELECT entity_id, obs_date, observation_id, price_type, price FROM obs.price_observations
+                          WHERE {where} AND eligible),
+                 pairs AS (SELECT entity_id, obs_date FROM rows GROUP BY 1, 2 HAVING count(DISTINCT price_type) = 2),
+                 used AS (SELECT r.* FROM rows r JOIN pairs USING (entity_id, obs_date)),
+                 per_entity AS (
+                    SELECT {trunc} AS period, entity_id, min(price) FILTER (WHERE price_type = 'range_min') AS lo,
+                           max(price) FILTER (WHERE price_type = 'range_max') AS hi, count(DISTINCT obs_date) AS n
+                    FROM used GROUP BY 1, 2)
+            SELECT period, median(lo), median(hi), sum(n), count(*) FROM per_entity GROUP BY 1 ORDER BY 1
+        """
+        ids_sql = f"""
+            WITH rows AS (SELECT entity_id, obs_date, observation_id, price_type FROM obs.price_observations
+                          WHERE {where} AND eligible),
+                 pairs AS (SELECT entity_id, obs_date FROM rows GROUP BY 1, 2 HAVING count(DISTINCT price_type) = 2)
+            SELECT r.observation_id FROM rows r JOIN pairs USING (entity_id, obs_date) ORDER BY 1
+        """
+    else:
+        sql = f"""
+            WITH per_entity AS (
+                SELECT {trunc} AS period, entity_id, median(price) AS v, count(*) AS n
+                FROM obs.price_observations WHERE {where} AND eligible GROUP BY 1, 2)
+            SELECT period, median(v), NULL, sum(n), count(*) FROM per_entity GROUP BY 1 ORDER BY 1
+        """
+        ids_sql = f"SELECT observation_id FROM obs.price_observations WHERE {where} AND eligible ORDER BY 1"
+    values = {r[0]: r for r in con.execute(sql, params).fetchall()}
+    ids = [r[0] for r in con.execute(ids_sql, params).fetchall()]
+    rows: list[list[Any]] = []
+    for p in periods:
+        v = values.get(p)
+        if is_range:
+            rows.append([p.isoformat(), _dec(v[1]) if v else None, _dec(v[2]) if v else None,
+                         int(v[3]) if v else 0, int(v[4]) if v else 0])  # fmt: skip
+        else:
+            rows.append(
+                [p.isoformat(), _dec(v[1]) if v else None, int(v[3]) if v else 0, int(v[4]) if v else 0]
+            )
+    unit_out = None if unit == UNKNOWN_UNIT else unit_label
+    product_label = con.execute(
+        "SELECT label_uz FROM norm.product_keys WHERE product_key = ?", [req.product_key]
+    ).fetchone()
+    title_label = product_label[0] if product_label else req.product_key
+    product_level = req.entity_id is None
+    price_cols = (
+        [
+            ResultColumn(name="value_min", type=ColumnType.decimal, role=ColumnRole.measure, label_uz="Minimal narx",
+                         unit=unit_out, currency="UZS"),
+            ResultColumn(name="value_max", type=ColumnType.decimal, role=ColumnRole.measure, label_uz="Maksimal narx",
+                         unit=unit_out, currency="UZS"),
+        ]
+        if is_range
+        else [
+            ResultColumn(name="value", type=ColumnType.decimal, role=ColumnRole.measure,
+                         label_uz=PRICE_TYPE_LABELS.get(req.price_type, req.price_type), unit=unit_out, currency="UZS")
+        ]
+    )  # fmt: skip
+    table = ResultTable(
+        name=SERIES_TABLE,
+        title_uz=f"{title_label}: {PRICE_TYPE_LABELS.get(req.price_type, req.price_type)}",
+        columns=[
+            ResultColumn(name="period", type=ColumnType.date, role=ColumnRole.dimension, label_uz="Davr"),
+            *price_cols,
+            ResultColumn(name="observations", type=ColumnType.integer, role=ColumnRole.measure,
+                         label_uz="Kuzatuvlar", unit="kuzatuv"),
+            ResultColumn(name="entities", type=ColumnType.integer, role=ColumnRole.measure, label_uz="Subyektlar",
+                         unit="subyekt"),
+        ],
+        rows=rows,
+        row_count=len(rows),
+    )  # fmt: skip
+    with_data = sum(1 for r in rows if r[-2] > 0)
+    limitations: list[str] = []
+    if calendar_basis:
+        limitations.append(CALENDAR_TEXT.get(calendar_basis, f"Savdo kalendari asosi: {calendar_basis}."))
+    elif freq == "day":
+        limitations.append("Bu to‘plam uchun savdo kalendari yo‘q: har bir kalendar kuni ko‘rsatiladi.")
+    if unit == UNKNOWN_UNIT:
+        limitations.append(
+            "Manba narx birligini ko‘rsatmaydi (birlik ko‘rsatilmagan); birlik taxmin qilinmagan."
+        )
+    if product_level:
+        limitations.append(
+            "Mahsulot darajasi: har bir davrda har bir subyektning qiymati (davrdagi kuzatuvlari medianasi), so‘ng "
+            "subyektlar bo‘yicha mediana; subyektlar soni ko‘rsatilgan."
+        )
+    if is_range:
+        limitations.append(
+            "Minimal va maksimal narx manbada e’lon qilingan; ular bitim yoki taklif chegarasi ekanligi "
+            "ko‘rsatilmagan. Faqat ikkala chegara e’lon qilingan kunlar olinadi; davr ichida eng past minimal va "
+            "eng yuqori maksimal."
+        )
+    if freq != source_freq:
+        limitations.append(f"Manba chastotasi {source_freq}; qator {freq} bo‘yicha yig‘ilgan.")
+    if meta[3] == Provenance.synthetic_evaluation.value:
+        limitations.append("Sintetik baholash — tashkilotchi namunasi: bozor yoki chakana narx emas.")
+    if meta[3] == Provenance.simulation_output.value:
+        limitations.append("Simulyatsiya natijasi: kuzatilgan ma’lumot emas.")
+    files = con.execute(
+        f"""SELECT DISTINCT f.file_id, f.name, f.sha256 FROM obs.price_observations o
+            JOIN meta.source_files f ON f.file_id = o._file_id WHERE {" AND ".join("o." + c for c in filters)}
+            ORDER BY 1""",
+        params,
+    ).fetchall()
+    built_at = con.execute("SELECT built_at FROM meta.snapshot").fetchone()
+    eligible_total = len(ids)
+    return AnalyticResult(
+        kind="observations.series",
+        title_uz=table.title_uz,
+        context=DataContext(
+            dataset_id=req.dataset_id,
+            dataset_label=meta[2],
+            provenance=Provenance(meta[3]),
+            snapshot_id=snapshot_id,
+            coverage_start=meta[5],
+            coverage_end=meta[6],
+            as_of=built_at[0] if built_at else None,
+            notes=list(json.loads(meta[7])),
+        ),
+        params={
+            **req.model_dump(mode="json"),
+            "freq": freq,
+            "date_from": start.isoformat(),
+            "date_to": end.isoformat(),
+        },
+        eligibility=Eligibility(
+            eligible=eligible_total > 0,
+            reasons=[] if eligible_total else ["Tanlangan oynada qabul qilingan kuzatuv yo‘q."],
+        ),
+        tables=[table],
+        facts=[
+            Fact(name="periods", label_uz="Davrlar", value=len(rows), unit="davr"),
+            Fact(name="periods_with_data", label_uz="Kuzatuvi bor davrlar", value=with_data, unit="davr"),
+            Fact(name="observations", label_uz="Kuzatuvlar", value=eligible_total, unit="kuzatuv"),
+            Fact(name="product_id", label_uz="Mahsulot", value=product_id),
+        ],
+        quality=QualityReport(
+            eligible_observations=eligible_total,
+            excluded_observations=sum(excluded.values()),
+            exclusion_reasons={str(k): int(v) for k, v in excluded.items()},
+            coverage={"periods_with_data": with_data, "periods": len(rows), "calendar_basis": calendar_basis},
+            limitations=limitations,
+        ),
+        method=MethodInfo(
+            method_id="observations.series",
+            version=METHOD_VERSION,
+            description_uz=(
+                "Kuzatilgan narx qatori: bitta to‘plam, mahsulot kaliti, narx turi, chastota va ma’lumot sinfi. "
+                "Mahsulot darajasida subyektlar bo‘yicha mediana."
+            ),
+            parameters={
+                "aggregation": "median_of_entity_medians",
+                "range": "envelope_then_median",
+                "freq": freq,
+            },
+        ),
+        source_refs=[
+            SourceRef(
+                dataset_id=req.dataset_id,
+                provenance=Provenance(meta[3]),
+                snapshot_id=snapshot_id,
+                table="obs.price_observations",
+                observation_ids=ids[:MAX_OBSERVATION_IDS],
+                observation_count=eligible_total,
+                period_start=start,
+                period_end=end,
+                filters={k: v for k, v in req.model_dump(mode="json").items() if v is not None},
+                method_id="observations.series",
+                method_version=METHOD_VERSION,
+                source_files=[SourceFileRef(file_id=f[0], name=f[1], sha256=f[2]) for f in files],
+            )
+        ],
+        computed_at=utcnow(),
+    )
+
+
+# ------------------------------------------------------------------------------------------------------- factors
+def default_factor_dataset(con: duckdb.DuckDBPyConnection, factor_id: str) -> str:
+    rows = con.execute(
+        "SELECT dataset_id, any_value(data_class) FROM obs.factor_observations WHERE factor_id = ? GROUP BY 1 "
+        "ORDER BY 1",
+        [factor_id],
+    ).fetchall()
+    observed = [r for r in rows if r[1] not in NON_OBSERVED]
+    if not observed:
+        raise UnprocessableData(
+            f"Bu omil uchun kuzatilgan rasmiy manba yo‘q: {factor_id}", code="no_observed_factor_source"
+        )
+    official = [r for r in observed if r[1] == Provenance.observed_public.value]
+    return (official or observed)[0][0]
+
+
+def factors(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: FactorSeriesRequest) -> AnalyticResult:
+    dataset_id = req.dataset_id or default_factor_dataset(con, req.factor_id)
+    meta = _dataset_meta(con, dataset_id)
+    span = con.execute(
+        "SELECT min(obs_date), max(obs_date), any_value(unit), list(DISTINCT data_class), any_value(freq) "
+        "FROM obs.factor_observations WHERE dataset_id = ? AND factor_id = ?",
+        [dataset_id, req.factor_id],
+    ).fetchone()
+    if span is None or span[0] is None:
+        raise UnprocessableData(f"To‘plamda bu omil yo‘q: {req.factor_id}", code="unknown_factor")
+    first, last, unit, classes, source_freq = span
+    if len(classes) != 1:
+        raise UnprocessableData("Omil qatorida ma’lumot sinflari aralashgan.", code="mixed_data_class")
+    if FREQ_ORDER[req.freq] < FREQ_ORDER.get(source_freq, 0):
+        raise UnprocessableData(
+            "Chastota manbanikidan mayda bo‘lishi mumkin emas.", code="freq_finer_than_source"
+        )
+    start, end = req.date_from or first, req.date_to or last
+    trunc = f"CAST(date_trunc('{TRUNC[req.freq]}', obs_date) AS DATE)"
+    rows = con.execute(
+        f"""SELECT {trunc} AS period, arg_max(value, obs_date), count(*), max(obs_date)
+            FROM obs.factor_observations WHERE dataset_id = ? AND factor_id = ? AND obs_date BETWEEN ? AND ?
+            GROUP BY 1 ORDER BY 1""",
+        [dataset_id, req.factor_id, start, end],
+    ).fetchall()
+    truncated = len(rows) > req.limit
+    rows = rows[-req.limit :]
+    unit_label = FACTOR_UNITS.get(unit, unit)
+    table = ResultTable(
+        name=SERIES_TABLE,
+        title_uz=f"{meta[2]}",
+        columns=[
+            ResultColumn(name="period", type=ColumnType.date, role=ColumnRole.dimension, label_uz="Davr"),
+            ResultColumn(name="value", type=ColumnType.number, role=ColumnRole.measure, label_uz=meta[2],
+                         unit=unit_label),
+            ResultColumn(name="observations", type=ColumnType.integer, role=ColumnRole.measure,
+                         label_uz="Kuzatuvlar", unit="kuzatuv"),
+            ResultColumn(name="as_of", type=ColumnType.date, role=ColumnRole.annotation,
+                         label_uz="Qiymat sanasi"),
+        ],
+        rows=[[r[0].isoformat(), float(r[1]), int(r[2]), r[3].isoformat()] for r in rows],
+        row_count=len(rows),
+        truncated=truncated,
+    )  # fmt: skip
+    limitations = []
+    if req.freq != "day":
+        limitations.append(
+            "Har bir davr uchun davrdagi oxirgi e’lon qilingan qiymat olinadi (o‘rtacha emas)."
+        )
+    if req.factor_id == "cbu_base_rate":
+        limitations.append(
+            "Asosiy stavka cbu.uz jadvalidagi amal qilish davrlaridan kunlik qatorga yoyilgan; yangi qaror bo‘lmagan "
+            "kunlarda oldingi qiymat amal qiladi."
+        )
+    if truncated:
+        limitations.append(f"Faqat oxirgi {req.limit} davr ko‘rsatilgan.")
+    if classes[0] in NON_OBSERVED:
+        limitations.append("Sintetik baholash to‘plamining o‘z kursi: rasmiy MB kursi emas.")
+    files = con.execute(
+        "SELECT DISTINCT f.file_id, f.name, f.sha256 FROM obs.factor_observations o JOIN meta.source_files f "
+        "ON f.file_id = o._file_id WHERE o.dataset_id = ? AND o.factor_id = ? ORDER BY 1",
+        [dataset_id, req.factor_id],
+    ).fetchall()
+    built_at = con.execute("SELECT built_at FROM meta.snapshot").fetchone()
+    count = sum(int(r[2]) for r in rows)
+    return AnalyticResult(
+        kind="observations.factors",
+        title_uz=meta[2],
+        context=DataContext(
+            dataset_id=dataset_id,
+            dataset_label=meta[2],
+            provenance=Provenance(classes[0]),
+            snapshot_id=snapshot_id,
+            coverage_start=meta[5],
+            coverage_end=meta[6],
+            as_of=built_at[0] if built_at else None,
+            notes=list(json.loads(meta[7])),
+        ),
+        params={
+            **req.model_dump(mode="json"),
+            "dataset_id": dataset_id,
+            "date_from": start.isoformat(),
+            "date_to": end.isoformat(),
+        },  # fmt: skip
+        eligibility=Eligibility(
+            eligible=bool(rows), reasons=[] if rows else ["Tanlangan oynada qiymat yo‘q."]
+        ),
+        tables=[table],
+        facts=[
+            Fact(
+                name="last_value",
+                label_uz="Oxirgi qiymat",
+                value=float(rows[-1][1]) if rows else None,
+                unit=unit_label,
+            ),
+            Fact(name="last_date", label_uz="Oxirgi sana", value=rows[-1][3].isoformat() if rows else None),
+        ],  # fmt: skip
+        quality=QualityReport(eligible_observations=count, limitations=limitations),
+        method=MethodInfo(
+            method_id="observations.factors",
+            version=METHOD_VERSION,
+            description_uz="Iqtisodiy omil qatori (rasmiy kuzatilgan manba sukut bo‘yicha); davr oxiridagi qiymat.",
+            parameters={"freq": req.freq, "aggregation": "last_in_period"},
+        ),
+        source_refs=[
+            SourceRef(
+                dataset_id=dataset_id,
+                provenance=Provenance(classes[0]),
+                snapshot_id=snapshot_id,
+                table="obs.factor_observations",
+                observation_count=count,
+                period_start=start,
+                period_end=end,
+                filters={"factor_id": req.factor_id},
+                method_id="observations.factors",
+                method_version=METHOD_VERSION,
+                source_files=[SourceFileRef(file_id=f[0], name=f[1], sha256=f[2]) for f in files],
+            )
+        ],
+        computed_at=utcnow(),
+    )

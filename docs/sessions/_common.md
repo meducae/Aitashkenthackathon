@@ -52,6 +52,16 @@ migrations and `docs/architecture/CONTRACTS.md`, and reviews and merges your bra
   presented as finished, no invented endpoints, credentials or legal facts.
 - Statistical signals are leads for analysts, not findings of wrongdoing. Scores are ranks, not probabilities.
 
+## Commits
+- Commit only when every check passed, in the same command that commits. Join the checks with `&&`, never `;`, and
+  set `set -o pipefail` whenever a check is piped (`uv run pytest | tail -1` alone hides a failure). From the
+  worktree root:
+  `set -o pipefail && (cd server && uv run ruff format --check src tests && uv run ruff check src tests && uv run mypy && uv run pytest) && (cd web && npm run typecheck && npm run lint && npm test && npm run build) && git add <paths> && git commit -m "<message>"`
+- Iterate with the checks your change touches; run the full set before every commit.
+- The lead merges a branch only through a gate that runs every server and web check on the merge result.
+- A lead contract change that needs your implementation arrives on a `lead/<area>-contract` branch: merge it into
+  your branch, implement, and both land in one merge.
+
 ## Done means
 Implemented, tested (exact commands and counts in your final message), lint and types clean, committed on your
 branch. Then send the lead a short message: commits, what works, what does not, schema or contract requests. Before

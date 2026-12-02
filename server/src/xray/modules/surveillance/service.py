@@ -1,0 +1,753 @@
+"""Surveillance services over one snapshot: the full computation (runs and uploads), the matrix, datasets and the
+enterprise series. Every number comes from obs.* rows of the snapshot or of an uploaded file."""
+
+from __future__ import annotations
+
+import threading
+from collections import OrderedDict
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from typing import Any
+
+from xray.contracts.surveillance import (
+    CellStatus,
+    DatasetEntityOut,
+    DatasetProductOut,
+    EnterpriseSeries,
+    Episode,
+    EpisodeMode,
+    EpisodeSummary,
+    MatrixCell,
+    MatrixRequest,
+    MatrixResponse,
+    MatrixRow,
+    PriceTypeOut,
+    SurveillanceDataset,
+    SurveillanceSignal,
+)
+from xray.core.errors import UnprocessableData
+from xray.core.ids import stable_key
+from xray.core.schemas import DataContext
+from xray.core.timeutil import tashkent_today, utcnow
+from xray.modules.surveillance import data
+from xray.modules.surveillance.data import DatasetMeta, SeriesFilter
+from xray.modules.surveillance.detectors import (
+    Benchmark,
+    SignalDraft,
+    deviation_signals,
+    episode_benchmarks,
+    insufficient_series_signals,
+    missing_rate_signal,
+    persistent_signals,
+    premium_signals,
+    price_type_label,
+    rank_signals,
+    structural_signals,
+    sudden_signals,
+    supply_signals,
+    swing_signals,
+)
+from xray.modules.surveillance.engine import (
+    Change,
+    EpisodeParams,
+    EpisodeSpan,
+    RateTable,
+    Series,
+    SwingPoint,
+    TradingCalendar,
+    compute_changes,
+    find_episodes,
+    sharp_swings,
+)
+from xray.modules.surveillance.rules import RuleSet, legend
+
+METHOD_ID = "uzex_daily_surveillance"
+METHOD_VERSION = "1"
+DEFAULT_WINDOW_DAYS = 92
+EXPORT_MAX_ROWS = 2000
+
+LIMIT_LEAD = (
+    "Belgilar va signallar — tahlil uchun yo‘nalish, qoidabuzarlik isboti emas; ustuvorlik ehtimol emas."
+)
+LIMIT_MISSING = (
+    "Kuzatilmagan savdo kuni «kuzatilmagan» deb ko‘rsatiladi, «o‘zgarmagan» emas; dam olish va bayram kunlari "
+    "barqaror narx kuni hisoblanmaydi; qiymatlar oldinga to‘ldirilmaydi."
+)
+LIMIT_RANGE = (
+    "Minimal va maksimal narx alohida qatorlar; ularning o‘rtachasi bitim narxi sifatida hisoblanmaydi. Manba ular "
+    "bitim yoki taklif chegarasi ekanini aytmaydi."
+)
+LIMIT_NO_RATE = (
+    "Markaziy bank asosiy stavkasi saqlanmagan: 716-son qaror bilan tasdiqlangan Nizomning 3-bandi mezoni "
+    "hisoblanmadi (stavka taxmin qilinmaydi)."
+)
+LIMIT_SYNTHETIC = (
+    "Sintetik ma’lumot: narxlar bozor yoki chakana narx emas; sotuvchilar kod bilan ko‘rsatiladi."
+)
+LIMIT_MULTI = (
+    "Bir kunda bir nechta kuzatuv bo‘lsa, kun qiymati: range_min uchun eng kichigi, range_max uchun eng kattasi, "
+    "boshqa turlar uchun mediana (hajm bo‘yicha o‘rtacha emas). Barcha kuzatuv identifikatorlari saqlanadi."
+)
+
+
+def calendar_limitation(calendar: TradingCalendar) -> str:
+    if calendar.basis == "observed_activity" and calendar.calendar_id is None:
+        return (
+            "Savdo kalendari biriktirilmagan: ma’lumotlar to‘plamida kamida bitta kuzatuv bo‘lgan kun savdo kuni deb "
+            "olindi (observed_activity). Bu rasmiy jadval emas."
+        )
+    return f"Savdo kalendari: {calendar.calendar_id} (asos: {calendar.basis})."
+
+
+def series_limitations(
+    meta: DatasetMeta, calendar: TradingCalendar, series: list[Series], rates: RateTable
+) -> list[str]:
+    out = [LIMIT_LEAD, LIMIT_MISSING, calendar_limitation(calendar)]
+    if any(s.key.price_type in ("range_min", "range_max") for s in series):
+        out.append(LIMIT_RANGE)
+    if data.multi_observation_days(series):
+        out.append(LIMIT_MULTI)
+    if rates.empty:
+        out.append(LIMIT_NO_RATE)
+    if meta.provenance in data.NON_OBSERVED:
+        out.append(LIMIT_SYNTHETIC)
+    return out
+
+
+def data_context(meta: DatasetMeta, snapshot_id: str | None) -> DataContext:
+    notes: list[str] = []
+    if meta.provenance in data.NON_OBSERVED:
+        notes.append(LIMIT_SYNTHETIC)
+    if meta.source_url:
+        notes.append(f"Manba: {meta.source_url}")
+    return DataContext(
+        dataset_id=meta.dataset_id,
+        dataset_label=meta.display_label,
+        provenance=meta.provenance,
+        snapshot_id=snapshot_id,
+        coverage_start=meta.coverage_start,
+        coverage_end=meta.coverage_end,
+        as_of=utcnow(),
+        notes=notes,
+    )
+
+
+def episode_params(
+    rules: RuleSet, mode: EpisodeMode | None = None, min_move_pct: float | None = None
+) -> EpisodeParams:
+    return EpisodeParams(
+        mode=mode or rules.mode(),
+        min_move_pct=rules.f("price_episode", "min_move_pct") if min_move_pct is None else min_move_pct,
+        max_gap_trading_days=rules.i("price_episode", "max_gap_trading_days"),
+        max_flat_run=rules.i("price_episode", "max_flat_run"),
+    )
+
+
+@dataclass
+class SeriesResult:
+    series: Series
+    changes: list[Change]
+    episodes: list[EpisodeSpan]
+    swings: list[SwingPoint]
+
+
+def analyse(
+    series: Series,
+    calendar: TradingCalendar,
+    params: EpisodeParams,
+    rules: RuleSet,
+    rates: RateTable,
+    as_of: date | None,
+) -> SeriesResult:
+    changes = compute_changes(series.points, calendar, params.min_move_pct)
+    episodes = find_episodes(series.points, changes, calendar, params, as_of)
+    swings = sharp_swings(
+        series.points,
+        rates,
+        rules.i("sharp_price_swing", "window_days"),
+        rules.i("sharp_price_swing", "max_reference_lag_days"),
+    )
+    return SeriesResult(series, changes, episodes, swings)
+
+
+def episode_key(series_key: str, start: date, params: EpisodeParams, rules: RuleSet) -> str:
+    return stable_key(
+        "episode", series_key, start.isoformat(), rules.tag("price_episode"), params.mode, params.min_move_pct
+    )
+
+
+def episode_model(
+    r: SeriesResult, span: EpisodeSpan, params: EpisodeParams, rules: RuleSet, id_: str | None = None
+) -> Episode:
+    s = r.series
+    key = episode_key(s.key.key, span.start_date, params, rules)
+    return Episode(
+        id=id_ or key,
+        episode_key=key,
+        dataset_id=s.key.dataset_id,
+        data_class=s.data_class,
+        series_key=s.key.key,
+        entity_id=s.key.entity_id,
+        entity_label=s.entity_label,
+        product_key=s.key.product_key,
+        price_type=s.key.price_type,
+        mode=params.mode,
+        before_date=span.before_date,
+        start_date=span.start_date,
+        end_date=span.end_date,
+        before_price=span.before_price,
+        end_price=span.end_price,
+        cumulative_pct=round(span.cumulative_pct, 6),
+        increases=span.increases,
+        observed_days=span.observed_days,
+        calendar_days=span.calendar_days,
+        missing_trading_days=span.missing_trading_days,
+        status=span.status,
+        rule_version=rules.version("price_episode"),
+        observation_ids=list(span.observation_ids),
+    )
+
+
+def signal_model(d: SignalDraft, id_: str | None = None) -> SurveillanceSignal:
+    return SurveillanceSignal(
+        id=id_ or d.signal_key,
+        signal_key=d.signal_key,
+        kind=d.kind,
+        data_class=d.data_class,
+        title=d.title,
+        entity_id=d.entity_id,
+        entity_label=d.entity_label,
+        series_key=d.series_key,
+        price_type=d.price_type,
+        product_key=d.product_key,
+        start_date=d.start_date,
+        end_date=d.end_date,
+        observed=d.observed,
+        threshold=d.threshold,
+        baseline=d.baseline,
+        method=d.method,
+        rule_version=f"{d.rule_id} v{d.rule_version}",
+        data_quality=d.data_quality,
+        alternatives=d.alternatives,
+        recommendation_uz=d.recommendation_uz,
+        evidence_observation_ids=d.evidence_ids,
+        priority_tier=d.priority_tier,  # type: ignore[arg-type]
+    )
+
+
+def series_signals(
+    r: SeriesResult,
+    calendar: TradingCalendar,
+    rules: RuleSet,
+    params: EpisodeParams,
+    benchmark: Benchmark | None,
+) -> list[SignalDraft]:
+    s = r.series
+    benches = episode_benchmarks(s, r.episodes, benchmark)
+    return [
+        *sudden_signals(s, r.changes, calendar, rules, benchmark),
+        *persistent_signals(s, r.episodes, benches, calendar, rules, params.mode),
+        *deviation_signals(s, r.episodes, benches, calendar, rules),
+        *swing_signals(s, r.swings, calendar, rules, benchmark),
+        *structural_signals(s, calendar, rules, benchmark),
+    ]
+
+
+@dataclass
+class Computation:
+    meta: DatasetMeta
+    calendar: TradingCalendar
+    params: EpisodeParams
+    rules: RuleSet
+    results: list[SeriesResult]
+    signals: list[SignalDraft]
+    limitations: list[str]
+    as_of: date | None
+    stats: dict[str, int] = field(default_factory=dict)
+
+    def episodes(self) -> list[Episode]:
+        return [episode_model(r, e, self.params, self.rules) for r in self.results for e in r.episodes]
+
+    def counts(self) -> dict[str, int]:
+        counts = {"series": len(self.results), "episodes": sum(len(r.episodes) for r in self.results)}
+        counts["signals"] = len(self.signals)
+        for s in self.signals:
+            counts[f"signals.{s.kind}"] = counts.get(f"signals.{s.kind}", 0) + 1
+        return counts
+
+
+def compute_dataset(
+    con: Any,
+    meta: DatasetMeta,
+    rules: RuleSet,
+    rates: RateTable,
+    *,
+    market_signals: bool = True,
+    progress: Callable[[str], None] | None = None,
+) -> Computation:
+    """Episodes and every signal of a dataset (all price types), as a run or an upload verification stores them."""
+    calendar = data.load_calendar(con, meta)
+    series = [s for s in data.load_series(con, meta, SeriesFilter()) if s.points]
+    as_of = max((s.points[-1].obs_date for s in series), default=None)
+    params = episode_params(rules)
+    benchmark = Benchmark(
+        series,
+        calendar,
+        rules.i("price_episode", "max_gap_trading_days"),
+        rules.i("abnormal_market_deviation", "min_benchmark_series"),
+    )
+    results: list[SeriesResult] = []
+    drafts: list[SignalDraft] = []
+    missing_rate: list[tuple[Series, SwingPoint]] = []
+    for n, s in enumerate(series):
+        r = analyse(s, calendar, params, rules, rates, as_of)
+        results.append(r)
+        drafts.extend(series_signals(r, calendar, rules, params, benchmark))
+        missing_rate.extend((s, sp) for sp in r.swings if sp.base_rate is None)
+        if progress and n % 200 == 0:
+            progress(f"{n}/{len(series)}")
+    drafts.extend(insufficient_series_signals(series, calendar, rules, as_of))
+    rate_signal = missing_rate_signal(
+        meta.dataset_id, meta.provenance.value, missing_rate, rates.empty, rules
+    )
+    if rate_signal is not None:
+        drafts.append(rate_signal)
+    if market_signals:
+        labels = {k: v[0] for k, v in data.load_entities(con, meta.dataset_id).items()}
+        drafts.extend(
+            supply_signals(
+                meta.dataset_id, meta.provenance.value, data.load_supply(con, meta.dataset_id), labels, rules
+            )
+        )
+        drafts.extend(
+            premium_signals(
+                meta.dataset_id,
+                meta.provenance.value,
+                data.load_auction_deals(con, meta.dataset_id),
+                labels,
+                rules,
+            )
+        )
+    limitations = series_limitations(meta, calendar, series, rates)
+    return Computation(meta, calendar, params, rules, results, rank_signals(drafts), limitations, as_of)
+
+
+# ------------------------------------------------------------------------------------------------------ matrix
+
+_CACHE_LOCK = threading.Lock()
+_CACHE: OrderedDict[tuple[Any, ...], _MatrixData] = OrderedDict()
+_CACHE_SIZE = 16
+
+
+@dataclass
+class _MatrixData:
+    meta: DatasetMeta
+    price_type: str
+    calendar: TradingCalendar
+    dates: list[date]
+    rows: list[MatrixRow]
+    limitations: list[str]
+    date_from: date
+    date_to: date
+
+
+def clear_cache() -> None:
+    with _CACHE_LOCK:
+        _CACHE.clear()
+
+
+def _resolve_price_type(con: Any, meta: DatasetMeta, requested: str | None) -> str | None:
+    types = data.daily_price_types(con, meta.dataset_id)
+    if requested is not None:
+        if requested not in types:
+            raise UnprocessableData(
+                f"Bu ma’lumotlar to‘plamida «{requested}» narx turi yo‘q. Mavjud: {', '.join(types) or '—'}",
+                code="unknown_price_type",
+            )
+        return requested
+    return types[0] if types else None
+
+
+def _window(
+    meta: DatasetMeta, calendar: TradingCalendar, req_from: date | None, req_to: date | None
+) -> tuple[date, date, bool]:
+    date_to = req_to or meta.coverage_end or calendar.end or tashkent_today()
+    defaulted = req_from is None
+    date_from = req_from or date_to - timedelta(days=DEFAULT_WINDOW_DAYS - 1)
+    if date_from > date_to:
+        raise UnprocessableData("date_from date_to dan keyin bo‘lishi mumkin emas.", code="invalid_window")
+    return date_from, date_to, defaulted
+
+
+def _window_dates(
+    calendar: TradingCalendar, results: list[SeriesResult], date_from: date, date_to: date
+) -> list[date]:
+    shown: set[date] = set()
+    d = date_from
+    while d <= date_to:
+        trading = calendar.is_trading(d)
+        if trading or (trading is False and d.weekday() < 5):
+            shown.add(
+                d
+            )  # trading days, and holidays on weekdays (shown as non-trading, never as stable days)
+        d += timedelta(days=1)
+    for r in results:
+        shown.update(p.obs_date for p in r.series.points if date_from <= p.obs_date <= date_to)
+    return sorted(shown)
+
+
+KIND_FLAG = {"up": "increase", "down": "decrease", "unchanged": "unchanged", "below_min": "below_min_move"}
+
+
+def series_cells(
+    r: SeriesResult, calendar: TradingCalendar, dates: list[date], rules: RuleSet
+) -> list[MatrixCell]:
+    points = r.series.points
+    by_date = {p.obs_date: i for i, p in enumerate(points)}
+    episode_at: dict[int, EpisodeSpan] = {}
+    for e in r.episodes:
+        for i in range(e.start_index, e.end_index + 1):
+            episode_at[i] = e
+    swing_flag = {s.index for s in r.swings if s.flagged}
+    min_inc = rules.i("persistent_price_increase", "min_increases")
+    sudden_pct = rules.f("sudden_price_increase", "min_change_pct")
+    sudden_gap = rules.i("sudden_price_increase", "max_gap_trading_days")
+    cells: list[MatrixCell] = []
+    for d in dates:
+        found = by_date.get(d)
+        if found is None:
+            status: CellStatus = "non_trading" if calendar.is_trading(d) is False else "missing"
+            cells.append(MatrixCell(date=d, status=status))
+            continue
+        i = found
+        flags: list[str] = []
+        change = r.changes[i - 1] if i >= 1 else None
+        if change is not None:
+            flags.append(KIND_FLAG[change.kind])
+        ep = episode_at.get(i)
+        if ep is not None:
+            if i == ep.start_index:
+                flags.append("episode_start")
+            flags.append("episode")
+            if ep.increases >= min_inc and change is not None and change.kind == "up":
+                flags.append("consecutive_increase")
+        if (
+            change is not None
+            and change.pct > 0
+            and change.pct >= sudden_pct
+            and change.missing_between <= sudden_gap
+        ):
+            flags.append("sudden_increase")
+        if i in swing_flag:
+            flags.append("sharp_price_swing")
+        cells.append(
+            MatrixCell(
+                date=d,
+                status="observed",
+                price=points[i].price,
+                change_pct=round(change.pct, 4) if change else None,
+                change_abs=change.abs_change if change else None,
+                flags=flags,  # type: ignore[arg-type]
+                observation_ids=list(points[i].observation_ids),
+            )
+        )
+    return cells
+
+
+def _summary(r: SeriesResult, e: EpisodeSpan, params: EpisodeParams, rules: RuleSet) -> EpisodeSummary:
+    return EpisodeSummary(
+        episode_key=episode_key(r.series.key.key, e.start_date, params, rules),
+        start_date=e.start_date,
+        end_date=e.end_date,
+        before_price=e.before_price,
+        end_price=e.end_price,
+        cumulative_pct=round(e.cumulative_pct, 6),
+        increases=e.increases,
+        status=e.status,
+    )
+
+
+def matrix_row(
+    r: SeriesResult,
+    calendar: TradingCalendar,
+    dates: list[date],
+    rules: RuleSet,
+    params: EpisodeParams,
+    date_from: date,
+) -> MatrixRow:
+    s = r.series
+    in_window = [i for i, p in enumerate(s.points) if date_from <= p.obs_date]
+    last = in_window[-1] if in_window else None
+    first = in_window[0] if in_window else None
+    ongoing = [e for e in r.episodes if e.status == "ongoing"]
+    current = ongoing[-1] if ongoing else None
+    return MatrixRow(
+        series_key=s.key.key,
+        entity_id=s.key.entity_id,
+        entity_label=s.entity_label,
+        owner_id=s.owner_id,
+        owner_verified=s.owner_verified,
+        product_key=s.key.product_key,
+        spec_label=s.spec_label,
+        price_type=s.key.price_type,
+        price_unit_label=s.price_unit_label,
+        cells=series_cells(r, calendar, dates, rules),
+        last_price=s.points[last].price if last is not None else None,
+        last_change_pct=round(r.changes[last - 1].pct, 4) if last else None,
+        consecutive_increases=current.increases if current else 0,
+        period_change_pct=(
+            round(float((s.points[last].price / s.points[first].price - 1) * 100), 4)
+            if first is not None and last is not None
+            else None
+        ),
+        current_episode=_summary(r, current, params, rules) if current else None,
+        episodes_in_window=sum(1 for e in r.episodes if e.end_date >= date_from),
+    )
+
+
+def _matrix_data(
+    con: Any, snapshot_id: str, req: MatrixRequest, rules: RuleSet, rates: RateTable
+) -> _MatrixData | None:
+    meta = data.require_dataset(con, req.dataset_id)
+    price_type = _resolve_price_type(con, meta, req.price_type)
+    calendar = data.load_calendar(con, meta)
+    date_from, date_to, defaulted = _window(meta, calendar, req.date_from, req.date_to)
+    if price_type is None:
+        return None
+    key = (
+        snapshot_id,
+        meta.dataset_id,
+        price_type,
+        tuple(req.product_key),
+        tuple(req.entity_id),
+        req.registry_id,
+        date_from,
+        date_to,
+        req.mode,
+        req.min_move_pct,
+        tuple(sorted((r.rule_id, r.version, str(sorted(r.params.items()))) for r in rules.as_list())),
+        rates.rows,
+    )
+    with _CACHE_LOCK:
+        hit = _CACHE.get(key)
+        if hit is not None:
+            _CACHE.move_to_end(key)
+            return hit
+    params = episode_params(rules, req.mode, req.min_move_pct)
+    series = data.load_series(
+        con,
+        meta,
+        SeriesFilter(
+            price_types=(price_type,),
+            product_keys=tuple(req.product_key),
+            entity_ids=tuple(req.entity_id),
+            registry_id=req.registry_id,
+            date_to=date_to,
+        ),
+    )
+    results = [analyse(s, calendar, params, rules, rates, date_to) for s in series if s.points]
+    dates = _window_dates(calendar, results, date_from, date_to)
+    rows = [matrix_row(r, calendar, dates, rules, params, date_from) for r in results]
+    limitations = series_limitations(meta, calendar, series, rates)
+    if defaulted:
+        limitations.append(
+            f"Sana oralig‘i berilmagan: {date_from.isoformat()} — {date_to.isoformat()} ko‘rsatildi."
+        )
+    md = _MatrixData(meta, price_type, calendar, dates, rows, limitations, date_from, date_to)
+    with _CACHE_LOCK:
+        _CACHE[key] = md
+        while len(_CACHE) > _CACHE_SIZE:
+            _CACHE.popitem(last=False)
+    return md
+
+
+def _sort_key(sort: str) -> Callable[[MatrixRow], tuple[Any, ...]]:
+    neg_inf = float("-inf")
+    if sort == "cumulative_desc":
+        return lambda r: (
+            -(r.current_episode.cumulative_pct if r.current_episode else neg_inf),
+            -(r.period_change_pct if r.period_change_pct is not None else neg_inf),
+            r.series_key,
+        )
+    if sort == "last_change_desc":
+        return lambda r: (-(r.last_change_pct if r.last_change_pct is not None else neg_inf), r.series_key)
+    if sort == "entity":
+        return lambda r: (r.entity_label, r.spec_label, r.price_type, r.series_key)
+    return lambda r: (
+        -r.consecutive_increases,
+        -(r.current_episode.cumulative_pct if r.current_episode else neg_inf),
+        r.series_key,
+    )
+
+
+def matrix(
+    con: Any,
+    snapshot_id: str,
+    req: MatrixRequest,
+    rules: RuleSet,
+    rates: RateTable,
+    *,
+    all_rows: bool = False,
+) -> MatrixResponse:
+    md = _matrix_data(con, snapshot_id, req, rules, rates)
+    if md is None:
+        meta = data.require_dataset(con, req.dataset_id)
+        return MatrixResponse(
+            context=data_context(meta, snapshot_id),
+            dates=[],
+            calendar={},
+            rows=[],
+            total_rows=0,
+            limit=req.limit,
+            offset=req.offset,
+            rules=rules.as_list(),
+            legend=legend(rules, req.mode, req.min_move_pct, not rates.empty),
+            limitations=[LIMIT_LEAD, "Bu ma’lumotlar to‘plamida kunlik narx qatorlari yo‘q."],
+        )
+    rows = sorted(md.rows, key=_sort_key(req.sort))
+    page = rows if all_rows else rows[req.offset : req.offset + req.limit]
+    calendar = {
+        d.isoformat(): bool(t)
+        for d, t in sorted(md.calendar.days.items())
+        if md.date_from <= d <= md.date_to and t is not None
+    }
+    return MatrixResponse(
+        context=data_context(md.meta, snapshot_id),
+        dates=md.dates,
+        calendar=calendar,
+        rows=page,
+        total_rows=len(rows),
+        limit=req.limit,
+        offset=req.offset,
+        rules=rules.as_list(),
+        legend=legend(rules, req.mode, req.min_move_pct, not rates.empty),
+        limitations=[*md.limitations, f"Narx turi: {md.price_type} ({price_type_label(md.price_type)})."],
+    )
+
+
+# ---------------------------------------------------------------------------------------------------- datasets
+
+
+def datasets(con: Any) -> list[SurveillanceDataset]:
+    out: list[SurveillanceDataset] = []
+    for dataset_id in data.daily_datasets(con):
+        meta = data.dataset_meta(con, dataset_id)
+        if meta is None:
+            continue
+        types = data.daily_price_types(con, dataset_id)
+        entities = data.load_entities(con, dataset_id)
+        used = {
+            str(r[0])
+            for r in con.execute(
+                "SELECT DISTINCT entity_id FROM obs.price_observations WHERE dataset_id = ? AND freq = 'day' AND eligible",
+                [dataset_id],
+            ).fetchall()
+        }
+        out.append(
+            SurveillanceDataset(
+                dataset_id=dataset_id,
+                label=meta.display_label,
+                data_class=meta.provenance,
+                price_types=[
+                    PriceTypeOut(price_type=t, label_uz=price_type_label(t), primary=(i == 0))
+                    for i, t in enumerate(types)
+                ],
+                products=[
+                    DatasetProductOut(product_key=k, label=label, registry_ids=regs)  # type: ignore[arg-type]
+                    for k, label, regs in data.load_products(con, dataset_id)
+                ],
+                entities=sorted(
+                    (
+                        DatasetEntityOut(entity_id=e, entity_label=entities.get(e, (e, None, False))[0])
+                        for e in used
+                    ),
+                    key=lambda x: (x.entity_label, x.entity_id),
+                ),
+                coverage_start=meta.coverage_start,
+                coverage_end=meta.coverage_end,
+                series_count=data.series_count(con, dataset_id),
+                source_url=meta.source_url,
+            )
+        )
+    return out
+
+
+# ------------------------------------------------------------------------------------------- enterprise series
+
+
+def enterprise_series(
+    con: Any,
+    snapshot_id: str,
+    dataset_id: str,
+    entity_id: str,
+    product_key: str | None,
+    price_type: str | None,
+    rules: RuleSet,
+    rates: RateTable,
+    resolve_ids: Callable[[list[str], list[str]], tuple[dict[str, str], dict[str, str]]] | None = None,
+) -> EnterpriseSeries:
+    meta = data.require_dataset(con, dataset_id)
+    pt = _resolve_price_type(con, meta, price_type)
+    if pt is None:
+        raise UnprocessableData(
+            "Bu ma’lumotlar to‘plamida kunlik narx qatorlari yo‘q.", code="no_daily_series"
+        )
+    calendar = data.load_calendar(con, meta)
+    peers = [
+        s
+        for s in data.load_series(
+            con, meta, SeriesFilter(price_types=(pt,), product_keys=(product_key,) if product_key else ())
+        )
+        if s.points
+    ]
+    own = [s for s in peers if s.key.entity_id == entity_id]
+    if not own:
+        raise UnprocessableData(
+            "Bu korxona uchun tanlangan narx turi bo‘yicha qator topilmadi.", code="unknown_series"
+        )
+    products = sorted({s.key.product_key for s in own})
+    if len(products) > 1:
+        raise UnprocessableData(
+            f"Korxonada bir nechta mahsulot bor; product_key ni tanlang: {', '.join(products)}",
+            code="product_required",
+        )
+    if len(own) > 1:
+        raise UnprocessableData(
+            "Bir nechta qator (birlik yoki bozor turi bo‘yicha) mos keldi; ma’lumot tuzilmasini tekshiring.",
+            code="ambiguous_series",
+        )
+    series = own[0]
+    peers = [s for s in peers if s.key.product_key == series.key.product_key]
+    as_of = max(s.points[-1].obs_date for s in peers)
+    params = episode_params(rules)
+    r = analyse(series, calendar, params, rules, rates, as_of)
+    benchmark = Benchmark(
+        peers,
+        calendar,
+        rules.i("price_episode", "max_gap_trading_days"),
+        rules.i("abnormal_market_deviation", "min_benchmark_series"),
+    )
+    drafts = rank_signals(series_signals(r, calendar, rules, params, benchmark))
+    episodes = [episode_model(r, e, params, rules) for e in r.episodes]
+    ep_ids, sig_ids = (
+        resolve_ids([e.episode_key for e in episodes], [d.signal_key for d in drafts])
+        if resolve_ids
+        else ({}, {})
+    )
+    span_dates = _window_dates(calendar, [r], series.points[0].obs_date, as_of)
+    return EnterpriseSeries(
+        context=data_context(meta, snapshot_id),
+        entity_id=entity_id,
+        entity_label=series.entity_label,
+        series_key=series.key.key,
+        owner_id=series.owner_id,
+        owner_verified=series.owner_verified,
+        product_key=series.key.product_key,
+        spec_label=series.spec_label,
+        price_type=pt,
+        price_unit_label=series.price_unit_label,
+        points=series_cells(r, calendar, span_dates, rules),
+        episodes=[e.model_copy(update={"id": ep_ids.get(e.episode_key, e.id)}) for e in episodes],
+        signals=[signal_model(d, sig_ids.get(d.signal_key)) for d in drafts],
+    )

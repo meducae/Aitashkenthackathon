@@ -1,0 +1,102 @@
+/**
+ * One surveillance signal with everything directive 04 requires it to carry: observed values, threshold, baseline,
+ * method and rule version, data quality, alternative explanations and the recommendation. A signal is a lead for an
+ * analyst, never a finding of a violation; the card says so.
+ */
+import { Badge, Disclosure } from '../../design-system/components'
+import { formatDate } from '../../lib/format'
+import { DataClassBadge } from '../shared/DataClassBadge'
+import { PRIORITY, formatValue } from './present'
+import type { SurveillanceSignal } from './types'
+import styles from './UzexPage.module.css'
+
+/** How far the engine could check an alternative explanation (surveillance module vocabulary). */
+const ALTERNATIVE_STATUS: Record<string, string> = {
+  supported: 'maʼlumot qo‘llaydi',
+  tested: 'tekshirilgan',
+  unresolved: 'hal qilinmagan',
+  unavailable: 'tekshirish uchun maʼlumot yo‘q',
+}
+const SHOWN_KEYS = new Set(['explanation', 'status', 'detail'])
+
+function KeyValues({ title, values }: { title: string; values: Record<string, number | string | null> }) {
+  const entries = Object.entries(values)
+  if (!entries.length) return null
+  return (
+    <div className={styles.kv}>
+      <p className={styles.kvTitle}>{title}</p>
+      <dl>
+        {entries.map(([key, value]) => (
+          <div key={key}>
+            <dt>
+              <code>{key}</code>
+            </dt>
+            <dd>{formatValue(value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+export function SignalCard({ signal, lineage, headingLevel = 4 }: { signal: SurveillanceSignal; lineage?: string; headingLevel?: 3 | 4 }) {
+  const priority = PRIORITY[signal.priority_tier]
+  const Heading = `h${headingLevel}` as const
+  return (
+    <article className={styles.signal} aria-label={signal.title}>
+      <header className={styles.signalHead}>
+        <Heading className={styles.signalTitle}>{signal.title}</Heading>
+        <div className={styles.badges}>
+          <Badge tone={priority.tone} size="sm">
+            {priority.label}
+          </Badge>
+          <DataClassBadge value={signal.data_class} size="sm" />
+        </div>
+      </header>
+      <p className={styles.muted}>
+        <code>{signal.kind}</code> · {signal.entity_label ?? '–'} · {signal.product_key ?? '–'} · {formatDate(signal.start_date)} –{' '}
+        {formatDate(signal.end_date)}
+      </p>
+      <div className={styles.kvGrid}>
+        <KeyValues title="Kuzatilgan qiymatlar" values={signal.observed} />
+        <KeyValues title="Chegara" values={signal.threshold} />
+        <KeyValues title="Taqqoslash bazasi" values={signal.baseline} />
+        <KeyValues title="Maʼlumot sifati" values={signal.data_quality} />
+      </div>
+      <p className={styles.method}>
+        <strong>Usul:</strong> {signal.method} <code>{signal.rule_version}</code>
+      </p>
+      {signal.alternatives.length > 0 && (
+        <Disclosure title={`Muqobil izohlar (${signal.alternatives.length})`} headingLevel={4}>
+          <ul className={styles.alternatives}>
+            {signal.alternatives.map((alt, i) => (
+              <li key={i}>
+                <span>
+                  <strong>{alt.explanation ?? `Izoh ${i + 1}`}</strong>
+                  {alt.status && <span className={styles.muted}> · {ALTERNATIVE_STATUS[alt.status] ?? alt.status}</span>}
+                </span>
+                {alt.detail && <span className={styles.muted}>{alt.detail}</span>}
+                {Object.entries(alt)
+                  .filter(([k]) => !SHOWN_KEYS.has(k))
+                  .map(([k, v]) => (
+                    <span key={k} className={styles.muted}>
+                      <code>{k}</code>: {v}
+                    </span>
+                  ))}
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      )}
+      <p className={styles.recommendation}>
+        <strong>Tavsiya:</strong> {signal.recommendation_uz}
+      </p>
+      {lineage !== undefined && (
+        <p className={styles.muted}>
+          Dalil qatorlari: <code>{lineage || '–'}</code>
+        </p>
+      )}
+      <p className={styles.disclaimer}>Signal — tahlilchi uchun yo‘nalish, huquqbuzarlik xulosasi emas.</p>
+    </article>
+  )
+}
