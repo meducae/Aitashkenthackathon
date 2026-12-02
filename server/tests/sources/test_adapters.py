@@ -107,6 +107,70 @@ def test_price_csv_rejects_a_changed_header() -> None:
     assert not parsed.prices and parsed.errors[0].code == "header" and parsed.errors[0].line == 1
 
 
+def test_price_csv_conflicting_prices_reject_every_row_of_the_key() -> None:
+    """Parity with surveillance's verify-upload: one key with different prices rejects all its rows, the first
+    included ("Zid narx"); the same price again is an exact duplicate, of which only the later row is rejected."""
+    rows = [
+        HEADER,
+        "2026-11-02,Do‘kon,,sugar,1 kg,kg,retail_shelf,14900,,,",  # 2: conflicts with 4 and 6
+        "2026-11-02,Do‘kon,,sugar,1 kg,kg,retail_shelf,14900.00,,,",  # 3: the same price as 2 -> duplicate
+        "2026-11-02,Do‘kon,,sugar,1 kg,kg,retail_shelf,15100,,,",  # 4
+        "2026-11-02,Do‘kon,,sugar,5 kg,kg,retail_shelf,15100,,,",  # 5: another spec, another key: kept
+        "2026-11-02,Do‘kon,,sugar,1 kg,kg,retail_shelf,15300,,,",  # 6
+        "2026-11-03,Do‘kon,,sugar,1 kg,kg,retail_shelf,14900,,,",  # 7: another day: kept
+    ]
+    parsed = parse_price_csv("\n".join(rows).encode(), "observed_authorized", date(2026, 12, 1))
+    assert sorted(p.line for p in parsed.prices) == [5, 7]
+    assert [(e.line, e.code) for e in parsed.errors] == [
+        (2, "conflicting_price"), (3, "invalid_row"), (4, "conflicting_price"), (6, "conflicting_price"),
+    ]  # fmt: skip
+    by_line = {e.line: e.message for e in parsed.errors}
+    assert by_line[2] == "Zid narx: 4, 6-qatorlar bilan bir kalit, narxlar farq qiladi"
+    assert by_line[4] == "Zid narx: 2, 6-qatorlar bilan bir kalit, narxlar farq qiladi"
+    assert "2-qatorda bor" in by_line[3]
+    two = parse_price_csv("\n".join(rows[:2] + rows[3:4]).encode(), "observed_authorized", date(2026, 12, 1))
+    assert [e.message for e in two.errors][0] == "Zid narx: 3-qator bilan bir kalit, narxlar farq qiladi"
+
+
+def test_price_csv_rejects_control_characters_and_keeps_line_numbers() -> None:
+    rows = [
+        HEADER,
+        "2026-11-02,Do‘kon\x00,,sugar,1 kg,kg,retail_shelf,14900,,,",  # 2: NUL in entity
+        '2026-11-02,"Do‘kon\nikki",,sugar,1 kg,kg,retail_shelf,14901,,,',  # 3-4: a line break inside a cell
+        "2026-11-02,Do‘kon,,sugar,1\tkg,kg,retail_shelf,14902,,,",  # 5: a tab is allowed
+        "2026-11-02,Do‘kon,,sugar,1 kg\x1b,kg,retail_shelf,14903,,,",  # 6: ESC in spec
+    ]
+    parsed = parse_price_csv("\n".join(rows).encode(), "observed_authorized", date(2026, 12, 1))
+    assert [(e.line, e.code) for e in parsed.errors] == [
+        (2, "invalid_text"),
+        (3, "invalid_text"),
+        (6, "invalid_text"),
+    ]
+    assert "U+0000" in parsed.errors[0].message and "U+000A" in parsed.errors[1].message
+    assert [p.line for p in parsed.prices] == [5]  # the line where the row starts, as lineage reads it
+
+
+def test_price_csv_v1_1_events_need_a_note_and_its_source() -> None:
+    header = HEADER + ",omil_turi,omil_izohi,omil_manbasi"
+    rows = [
+        header,
+        "2026-11-02,Do‘kon,,sugar,1 kg,kg,retail_shelf,14900,,,,aksiya,Hafta oxiri chegirmasi,do‘kon e’loni 02.11",
+        "2026-11-03,Do‘kon,,sugar,1 kg,kg,retail_shelf,15900,,,,aksiya,Chegirma tugadi,",  # no source: dropped
+        "2026-11-04,Do‘kon,,sugar,1 kg,kg,retail_shelf,15900,,,,,,",  # no event
+        "2026-11-05,Do‘kon,,sugar,1 kg,kg,retail_shelf,15900,,,",  # too few columns for v1.1
+    ]
+    parsed = parse_price_csv("\n".join(rows).encode(), "observed_authorized", date(2026, 12, 1))
+    assert [(e.line, e.code) for e in parsed.errors] == [(5, "row_width")]
+    first, second, third = parsed.prices
+    assert (first.event_type, first.event_note, first.event_source) == (
+        "aksiya", "Hafta oxiri chegirmasi", "do‘kon e’loni 02.11",
+    )  # fmt: skip
+    assert second.event_type is second.event_note is second.event_source is None and third.event_note is None
+    assert parsed.meta["events_without_source"] == "1"
+    partial = parse_price_csv((HEADER + ",omil_turi\n").encode(), "observed_authorized", date(2026, 12, 1))
+    assert partial.errors[0].code == "header"
+
+
 def test_split_seller_and_units() -> None:
     assert split_seller("Сахар ТС-2, ООО «ANGREN SHAKAR»")[1].endswith("ANGREN SHAKAR»")
     assert price_per_normalized_unit(Decimal("14900"), "kg") == (Decimal("14900000"), "t")

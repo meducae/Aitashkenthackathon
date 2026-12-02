@@ -157,18 +157,19 @@ export const RUN: IngestionRunDetail = {
   mapping: { file_kind: 'cbu_csv', version: 1, status: 'active', expected_columns: ['Date', 'Rate'] },
 }
 
+// PQ-3386 and its two stored editions as data/reference/regulatory/manifest.json records them (hashes shortened)
 export const DOCUMENTS: DocumentOut[] = [
   {
-    slug: 'vmq-716',
-    title: '716-son qaror',
-    doc_type: 'resolution',
-    number: '716',
-    adopted_on: '2022-12-19',
-    issuer: 'Vazirlar Mahkamasi',
-    url: 'https://lex.uz/docs/6324876',
+    slug: 'pq-3386',
+    title: 'PQ-3386-son qaror',
+    doc_type: 'presidential_resolution',
+    number: 'PQ-3386',
+    adopted_on: '2017-11-14',
+    issuer: 'Oʻzbekiston Respublikasi Prezidenti',
+    url: 'https://lex.uz/uz/docs/3409608',
     versions: [
-      { id: 'v-2', edition_date: '2024-12-28', retrieved_at: '2026-12-02T08:18:00Z', url: 'https://lex.uz/docs/6324876', sha256: '14cc01e89174' + '0'.repeat(52), status: 'current', amendments: [] },
-      { id: 'v-1', edition_date: '2024-09-11', retrieved_at: '2026-12-02T08:18:00Z', url: 'https://lex.uz/docs/6324876', sha256: '4a6ffe531652' + '0'.repeat(52), status: 'superseded', amendments: [] },
+      { id: 'v-2', edition_date: '2024-12-28', retrieved_at: '2026-12-02T08:17:59Z', url: 'https://lex.uz/uz/docs/3409608', sha256: '7f2f8c6ff77a' + '0'.repeat(52), status: 'current', amendments: [] },
+      { id: 'v-1', edition_date: '2024-09-11', retrieved_at: '2026-12-02T08:18:02Z', url: 'https://lex.uz/uz/docs/3409608?ONDATE=11.09.2024%2000', sha256: '4a6ffe531652' + '0'.repeat(52), status: 'superseded', amendments: [] }
     ],
   },
 ]

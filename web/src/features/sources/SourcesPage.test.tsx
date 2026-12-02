@@ -160,10 +160,10 @@ describe('SourcesPage', () => {
   it('lists each regulatory document’s stored editions with their hash', async () => {
     stubApi()
     renderAt('/manbalar?tab=hujjatlar')
-    expect(await screen.findByText('716-son qaror')).toBeTruthy()
+    expect(await screen.findByText('PQ-3386-son qaror')).toBeTruthy()
     expect(screen.getByText('Amaldagi')).toBeTruthy()
     expect(screen.getByText('Eskirgan tahrir')).toBeTruthy()
-    expect(screen.getByText('14cc01e89174')).toBeTruthy()
+    expect(screen.getByText('7f2f8c6ff77a')).toBeTruthy()
   })
 
   it('shows parameter provenance and says calibration has not run', async () => {
