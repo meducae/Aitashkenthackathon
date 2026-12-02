@@ -12,7 +12,7 @@ from xray.core.errors import UnprocessableData
 from xray.core.schemas import DataContext, Provenance
 
 REGISTRY_DATASET = "uzex_registry_sample"
-LABEL_ORGANIZER = "Tashkilotchi namunasi — fiktiv ma’lumot"
+LABEL_ORGANIZER = "Sintetik baholash — tashkilotchi namunasi"
 LABEL_SYNTHETIC = "Sun’iy sinov ma’lumoti"
 NOTE_WHOLESALE = "Birja (ulgurji) bitimlari: narxlar chakana narx emas."
 
@@ -40,7 +40,7 @@ def dataset_info(con: Any, dataset_id: str) -> DatasetInfo | None:
 
 def display_label(info: DatasetInfo) -> str:
     """The label every surface shows (docs/architecture/CONTRACTS.md, data honesty rules)."""
-    if info.dataset_id == REGISTRY_DATASET or info.provenance == Provenance.organizer_fictional:
+    if info.dataset_id == REGISTRY_DATASET:
         return LABEL_ORGANIZER
     if info.provenance == Provenance.synthetic_evaluation:
         return LABEL_SYNTHETIC
