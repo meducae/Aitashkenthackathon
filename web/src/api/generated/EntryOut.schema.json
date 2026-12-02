@@ -1,4 +1,41 @@
 {
+ "$defs": {
+  "EntryCoverage": {
+   "properties": {
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    }
+   },
+   "required": [
+    "dataset_id",
+    "data_class",
+    "label"
+   ],
+   "title": "EntryCoverage",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  }
+ },
  "properties": {
   "id": {
    "title": "Id",
@@ -144,11 +181,11 @@
    "title": "Product Ids",
    "type": "array"
   },
-  "observed_datasets": {
+  "coverage": {
    "items": {
-    "type": "string"
+    "$ref": "#/$defs/EntryCoverage"
    },
-   "title": "Observed Datasets",
+   "title": "Coverage",
    "type": "array"
   }
  },
@@ -170,7 +207,7 @@
   "document_slug",
   "edition_date",
   "product_ids",
-  "observed_datasets"
+  "coverage"
  ],
  "title": "EntryOut",
  "type": "object"

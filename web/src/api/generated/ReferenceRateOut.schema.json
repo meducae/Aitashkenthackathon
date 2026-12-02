@@ -1,0 +1,60 @@
+{
+ "properties": {
+  "rate_id": {
+   "title": "Rate Id",
+   "type": "string"
+  },
+  "value": {
+   "title": "Value",
+   "type": "string"
+  },
+  "effective_from": {
+   "format": "date",
+   "title": "Effective From",
+   "type": "string"
+  },
+  "effective_to": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Effective To"
+  },
+  "source_url": {
+   "title": "Source Url",
+   "type": "string"
+  },
+  "retrieved_at": {
+   "format": "date-time",
+   "title": "Retrieved At",
+   "type": "string"
+  },
+  "sha256": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Sha256"
+  }
+ },
+ "required": [
+  "rate_id",
+  "value",
+  "effective_from",
+  "effective_to",
+  "source_url",
+  "retrieved_at",
+  "sha256"
+ ],
+ "title": "ReferenceRateOut",
+ "type": "object"
+}

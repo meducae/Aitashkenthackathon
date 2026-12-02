@@ -53,7 +53,8 @@ function stripFieldTitles(schema, isModel) {
 const names = [
   'BlockEnvelope', 'ChartDescriptor', 'AnalyticResult', 'RunEvent', 'SessionDetail', 'StoredResult',
   'MatrixResponse', 'Episode', 'SurveillanceSignal', 'UploadVerification', 'SurveillanceDataset', 'SurveillanceRunOut', 'EnterpriseSeries', 'MatrixRequest', 'EpisodeQuery', 'SignalQuery', 'ScenarioSpecV1', 'ValidationReport',
-  'RunOut', 'DnaProfileOut', 'ExplanationOut', 'EntryOut', 'RegistryOut',
+  'RunOut', 'DnaProfileOut', 'ExplanationOut', 'EntryOut', 'RegistryOut', 'DocumentOut',
+  'DocumentVersionOut', 'RequirementOut', 'ReferenceRateOut', 'ObservationSeriesRequest', 'FactorSeriesRequest',
 ]
 let combined = header
 const seen = new Map() // declaration name -> normalised text (models shared across schemas must be identical)
