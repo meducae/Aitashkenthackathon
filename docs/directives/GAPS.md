@@ -34,6 +34,28 @@ table on 2026-12-02 (read-only) and checked the evidence it cites. Update a row 
 | 05.7 | Current percentages from current data, provable; a real product (item 7) | in progress. Done: open-window snapshot with current weekly quotes and base rate; CBU USD/UZS backfilled to 02.12.2026; landing numbers with stable `number_id`, `GET /public/evidence/{id}`, deterministic packs and `xray verify` (all three landing numbers confirmed from stored raw pages on snp_20261202T122955_35ed57); "holati" dates, stale flags and `#dalil` evidence on /monitoring and /uzex; hackathon wording removed. Open: the user's narx.stat.uz files in the shared snapshot, the scheduled daily refresh, Registry A exchange coverage | xray-landing, xray-web, xray-data, lead | 42ea6b0 (landing ce27b3b, a860bd4); 00f6304 (web 0cd7373); ac98fe0, dfb0172 (data) |
 | 05.8 | Fiscal receipts as the production retail-price input (user context) | in progress: connector merged (canonical receipt and item model, integrity rules and reliability states, MXIK mapping with receipt evidence, authorized export import ready for access, manual receipt entry with link evidence) and `/cheklar` (ready=false); open: the snapshot hook and catalog row (data), real receipts entered by the user for the browser check | xray-fiscal | e15a8c9, a1c4cd1; `docs/data/FISCAL_RECEIPTS.md`; `server/tests/fiscal` |
 
+## 08: UI/UX repositioning
+
+| # | Requirement | Status | Owner | Evidence |
+|---|---|---|---|---|
+| 08.SYS | Visual system: layout with asymmetric, content-aware regions; disciplined shapes; typography with tabular numerals; flat analytical surfaces | in progress: assigned, lands first | xray-web (tokens reviewed by the lead) | README decisions 28, 36 |
+| 08.PAL | Palette derived from the FairTech site, with its URL and date recorded | in progress | xray-web | README decision 29 |
+| 08.S1 | Monitoring Center as a market intelligence command center (KPI strip, regional heat, dominant chart, live signals and investigations, UZEX and comparison panels) | not started: follows the visual system | xray-web; region boundaries from xray-atlas; counts from xray-surveillance; freshness from xray-data | README decisions 27, 35 |
+| 08.S2 | UZEX Surveillance as a dense operational matrix | in progress: matrix and episode jump exist; density pass follows the visual system | xray-web | 3cfedac |
+| 08.S3 | Essential Goods, chart-first | in progress: `/tovarlar` ready on real data; redesign follows the visual system | xray-web | session report (slice on snp_20261202T153817_b0302f) |
+| 08.S4 | Enterprises / Market DNA as a structured profile workspace | in progress: screens built on the old system; redesign planned (master-detail, dominant series with decision markers, lineage inspector, parameter matrix) | xray-dna | 09b7f18 |
+| 08.S5 | Price Explanation as evidence plus model comparison | not started: planned (observed against expected with its band, contribution waterfall, evidence states, missing-evidence queue), sharing components with the hypotheses workspace | xray-dna, xray-hypweb (shared blocks) |  |
+| 08.S6 | Local Market Intelligence, map-led | in progress: `/hududlar` built; a real-stack defect (wrong price type) being fixed; region boundaries for the command center | xray-atlas | 9c90729; lead check on the shared stack |
+| 08.S7 | Market Simulator as a laboratory control room | in progress: simulator works on the shared stack (checked by the lead); control-room layout planned | xray-simweb, xray-simulation | lead check on the shared stack |
+| 08.S8 | Investigations as a case workspace | in progress: queue and case page built on the old system; triage desk and case file planned; hypotheses workspace inside the case | xray-surveillance, xray-hypweb | 2f4d731, 4943fe2 |
+| 08.S9 | AI Analyst as a generative research canvas (layout by analysis type, inspector, orchestration strip, command bar) | not started: planned | xray-analyst | README decision 32 |
+| 08.S10 | Data & Methodology | in progress: `/manbalar` ready on the old system; provenance and lineage workbench planned after the data queue | xray-data | 4516e3c |
+| 08.GEN | Generative UI architecture: typed registry and validated render pipeline with the ten block types | in progress: 12 validated block types exist; new types to be added as additive contract changes | xray-analyst (contract reviewed by the lead), xray-hypweb and xray-dna (shared components) | 697d5b5; README decision 32 |
+| 08.MAS | Redesigned 3D mascot integrated in the AI Analyst | not started: assigned; source is UZEX-final's procedural KUBI, to be ported and fully re-art-directed | xray-landing (component), xray-analyst (integration) | README decisions 30, 31 |
+| 08.MOT | Motion as an amplifier of meaning | in progress: workspace functional motion exists; tool-to-result continuity and simulation playback motion follow the screens | each screen owner | b698b44 |
+| 08.VER | Verification in a real browser with screenshots, desktop and mobile, chart, layout, blocks, mascot and performance | not started for the redesign | each owner; xray-review (number provenance and screenshots); lead and supervisor on the shared stack |  |
+| 08.DOD | Definition of done (ten points) | not started | all; judged by the supervisor and the user |  |
+
 ## 07: Investigation Hypothesis Engine
 
 | # | Requirement | Status | Owner | Evidence |
