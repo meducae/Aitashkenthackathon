@@ -202,6 +202,10 @@ class Episode(ApiModel):
     observation_ids: list[str]
     last_observation_date: date | None = None  # of the episode's series, as in MatrixRow
     stale: bool = False
+    # Stored ids of the run's signals on the same series whose period lies inside [start_date, end_date] (a
+    # persistent increase is the episode itself; a sudden increase is one of its steps). Empty when the episode was
+    # not stored (an uploaded file) or was stored before this field existed.
+    signal_ids: list[str] = Field(default_factory=list)
 
 
 class SurveillanceSignal(ApiModel):

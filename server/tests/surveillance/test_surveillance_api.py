@@ -271,6 +271,21 @@ def test_run_job_stores_episodes_and_signals(client, users, engine, current_snap
     assert {e["id"] for e in series["episodes"]} <= stored  # the live series links to the stored records
     assert series["signals"] and {s["id"] for s in series["signals"]} <= {s["id"] for s in sig["items"]}
 
+    # Episode.signal_ids: the stored signals on the episode's series inside its period, the same live and stored
+    by_id = {x["id"]: x for x in sig["items"]}
+    all_eps = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS, "limit": 500}).json()["items"]
+    for e in all_eps:
+        for i in e["signal_ids"]:
+            x = by_id[i]
+            assert x["series_key"] == e["series_key"]
+            assert e["start_date"] <= x["start_date"] and x["end_date"] <= e["end_date"]
+    persistent = [x for x in sig["items"] if x["kind"] == "persistent_price_increase"]
+    assert persistent and all(
+        sum(x["id"] in e["signal_ids"] for e in all_eps) == 1 for x in persistent
+    )  # a persistent increase is exactly one episode
+    stored_links = {e["id"]: e["signal_ids"] for e in all_eps}
+    assert all(e["signal_ids"] == stored_links[e["id"]] for e in series["episodes"])
+
     users.login(client, ["admin"])  # no signals.read
     assert client.get(f"{BASE}/signals", params={"dataset_id": DS}).status_code == 403
 

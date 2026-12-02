@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import threading
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
@@ -278,6 +278,27 @@ def episode_model(
         last_observation_date=last_seen,
         stale=freshness.stale(last_seen),
     )
+
+
+def episode_signal_ids(
+    drafts: Iterable[SignalDraft], ids: Mapping[str, str]
+) -> Callable[[Episode], list[str]]:
+    """For an episode, the stored ids (ids: signal_key -> id) of the signals on its series whose period lies inside
+    the episode's [start_date, end_date]. Market-wide signals have no series and belong to no episode."""
+    by_series: dict[str, list[tuple[date, date, str]]] = {}
+    for d in drafts:
+        stored = ids.get(d.signal_key)
+        if d.series_key and stored:
+            by_series.setdefault(d.series_key, []).append((d.start_date, d.end_date, stored))
+
+    def of(e: Episode) -> list[str]:
+        return [
+            i
+            for start, end, i in by_series.get(e.series_key, ())
+            if e.start_date <= start and end <= e.end_date
+        ]
+
+    return of
 
 
 def signal_model(d: SignalDraft, id_: str | None = None) -> SurveillanceSignal:
@@ -974,6 +995,7 @@ def enterprise_series(
         else ({}, {})
     )
     span_dates = _window_dates(calendar, [r], series.points[0].obs_date, as_of)
+    signal_ids_of = episode_signal_ids(drafts, sig_ids)
     return EnterpriseSeries(
         context=data_context(meta, snapshot_id),
         entity_id=entity_id,
@@ -986,6 +1008,9 @@ def enterprise_series(
         price_type=pt,
         price_unit_label=series.price_unit_label,
         points=series_cells(r, calendar, span_dates, rules),
-        episodes=[e.model_copy(update={"id": ep_ids.get(e.episode_key, e.id)}) for e in episodes],
+        episodes=[
+            e.model_copy(update={"id": ep_ids.get(e.episode_key, e.id), "signal_ids": signal_ids_of(e)})
+            for e in episodes
+        ],
         signals=[signal_model(d, sig_ids.get(d.signal_key)) for d in drafts],
     )
