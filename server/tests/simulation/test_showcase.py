@@ -51,6 +51,14 @@ def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine,
     assert "rejected" not in level and 5_000 < level["estimate"] < 30_000  # so‘m/kg, the SIAT sugar average
 
     users.login(client, ["analyst"])
+    # the dispersion target: Tashkent city's 11 districts of the narx.stat.uz-shaped block, recorded in the summary
+    scen = client.get(f"{API}/simulation/runs/{first['runs']['scenario']['id']}").json()
+    assert scen["summary"]["dispersion"] == {
+        "region_id": "toshkent_shahri",
+        "observed_districts": 11,
+        "virtual_regions": 11,
+        "agents_per_virtual_region": 10,
+    }
     scenario_run = first["runs"]["scenario"]["id"]
     run = client.get(f"{API}/simulation/runs/{scenario_run}").json()
     assert run["summary"]["showcase"] == "sugar_market"
