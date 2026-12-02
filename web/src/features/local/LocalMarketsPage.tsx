@@ -11,7 +11,7 @@ import { DATA_CLASS_LABELS_UZ } from '../shared/dataClass'
 import { AsOf, StaleNotice } from '../shared/AsOf'
 import { ResultLimitations } from '../shared/ResultLimitations'
 import { freshnessOf, useFreshness } from '../shared/sourcesApi'
-import { DEFAULT_PRODUCT_ID, mapDataset, primaryPriceType, useAllDatasets, useDistrictObservations, useProductDatasets } from './api'
+import { DEFAULT_PRODUCT_ID, mapDataset, useAllDatasets, useDistrictObservations, useProductDatasets } from './api'
 import { CityContext } from './CityContext'
 import { DateStrip } from './DateStrip'
 import { decimalToNumber } from './decimal'
@@ -41,11 +41,10 @@ export default function LocalMarketsPage() {
     defaultKey ??
     (defaults.isPending ? null : (dataset?.product_keys[0]?.product_key ?? null))
   const product = dataset?.product_keys.find((k) => k.product_key === productKey)
-  const priceType = primaryPriceType(dataset)
-  // The dataset lists no product or price type: nothing to ask for (the query stays disabled, so say so).
-  const nothingToShow = Boolean(dataset) && !defaults.isPending && (!productKey || !priceType)
+  // The dataset lists no product: nothing to ask for (the query stays disabled, so say so).
+  const nothingToShow = Boolean(dataset) && !defaults.isPending && !productKey
 
-  const observations = useDistrictObservations(dataset?.dataset_id ?? null, productKey, priceType)
+  const observations = useDistrictObservations(dataset?.dataset_id ?? null, productKey)
   const rows = useMemo(() => observations.data?.rows ?? [], [observations.data])
   const periods = useMemo(() => periodsOf(rows), [rows])
   const period = resolvePeriod(selection.period, periods)
@@ -165,7 +164,7 @@ export default function LocalMarketsPage() {
         <StaleNotice freshness={freshness} label={dataset.label} />
 
         {nothingToShow ? (
-          <EmptyState icon="location" title="Bu to‘plamda mahsulot yoki narx turi yo‘q" description="Tuman kuzatuvlari so‘ralmadi." />
+          <EmptyState icon="location" title="Bu to‘plamda mahsulot yo‘q" description="Tuman kuzatuvlari so‘ralmadi." />
         ) : observations.isPending ? (
           <Skeleton shape="block" height="28rem" />
         ) : observations.isError ? (
@@ -190,6 +189,7 @@ export default function LocalMarketsPage() {
                   datasetLabel={dataset.label}
                   dataClass={dataset.data_class}
                   productLabel={shortProduct}
+                  productKey={productKey}
                   district={selectedKey}
                   row={selectedRow}
                   series={series}
