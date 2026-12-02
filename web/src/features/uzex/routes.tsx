@@ -4,11 +4,13 @@
  * episode by keyboard and the CSV recompute of the server sample (508/508); no console errors, no overflow.
  */
 import type { RouteObject } from 'react-router'
-import { SeriesRoute, UzexRoute } from './pages'
+import { JumpRoute, SeriesRoute, UzexRoute } from './pages'
 
 export const ready = false
 
 export const uzexRoutes: RouteObject[] = [
   { path: 'uzex', element: <UzexRoute /> },
+  // One product's sellers side by side over the chosen days (the episode jump); a static path, ranked above :entityId.
+  { path: 'uzex/davr', element: <JumpRoute /> },
   { path: 'uzex/:entityId', element: <SeriesRoute /> },
 ]
