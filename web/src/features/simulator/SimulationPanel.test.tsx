@@ -125,4 +125,18 @@ describe('SimulationPanel (recorded calibrated sugar-market run)', () => {
     renderPanel()
     expect(await screen.findByText(/mos kelmadi: .*Mavsumiy amplituda, %/)).toBeTruthy()
   })
+
+  it('describes the stress by its published price bound when the server reports one (9d001e8)', async () => {
+    const runs = {
+      ...REC.runsCalibrated,
+      items: REC.runsCalibrated.items.map((r) =>
+        r.id === SCENARIO_RUN
+          ? { ...r, summary: { ...r.summary, stress: { ...(r.summary?.stress as object), bound: 'range_max', dataset_id: 'sugar~99742f62' } } }
+          : r,
+      ),
+    }
+    stubApi((call) => (call.url.pathname.endsWith('/simulation/runs') ? { body: runs } : recorded(call)))
+    renderPanel()
+    expect(await screen.findByText(/e’lon qilingan maksimal narxi bo‘yicha .* savdo kunidagi eng katta o‘sish .*manba sugar~99742f62/)).toBeTruthy()
+  })
 })
