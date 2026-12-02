@@ -1,0 +1,213 @@
+{
+ "roles": [
+  {
+   "code": "admin",
+   "name": "Administrator",
+   "description": "Foydalanuvchilar, rollar, audit va tizim holati. Tahliliy ma’lumotni faqat o‘qiydi.",
+   "permissions": [
+    "admin.audit",
+    "admin.system",
+    "admin.users",
+    "market.read",
+    "sources.read"
+   ]
+  },
+  {
+   "code": "analyst",
+   "name": "Tahlilchi",
+   "description": "Bozor tahlili, signallar, AI tahlilchi va tekshiruv ochish.",
+   "permissions": [
+    "ai.use",
+    "cases.create",
+    "cases.edit",
+    "cases.read",
+    "market.export",
+    "market.read",
+    "signals.read",
+    "signals.triage",
+    "simulation.run",
+    "sources.read"
+   ]
+  },
+  {
+   "code": "investigator",
+   "name": "Tergovchi",
+   "description": "Tahlilchi huquqlari, tayinlash, eksport va fiskal ma’lumotni o‘qish.",
+   "permissions": [
+    "ai.use",
+    "cases.assign",
+    "cases.create",
+    "cases.edit",
+    "cases.export",
+    "cases.read",
+    "fiscal.read",
+    "market.export",
+    "market.read",
+    "signals.read",
+    "signals.triage",
+    "simulation.run",
+    "sources.read"
+   ]
+  },
+  {
+   "code": "reviewer",
+   "name": "Nazoratchi",
+   "description": "Barcha tekshiruvlarni ko‘radi, yakuniy qaror va fiskal ishonchlilik qarori.",
+   "permissions": [
+    "ai.use",
+    "cases.decide",
+    "cases.edit",
+    "cases.export",
+    "cases.read",
+    "cases.read_all",
+    "fiscal.read",
+    "fiscal.review",
+    "market.read",
+    "signals.read",
+    "sources.read"
+   ]
+  },
+  {
+   "code": "data_operator",
+   "name": "Ma’lumot operatori",
+   "description": "Manbalar, yuklamalar, karantin, snapshot va skrining hisoblari.",
+   "permissions": [
+    "entities.review",
+    "fiscal.import",
+    "market.read",
+    "ownership.manage",
+    "quarantine.review",
+    "regulatory.manage",
+    "screening.run",
+    "signals.read",
+    "simulation.run",
+    "snapshots.build",
+    "sources.manage",
+    "sources.read"
+   ]
+  },
+  {
+   "code": "auditor",
+   "name": "Auditor",
+   "description": "Audit jurnali va barcha tekshiruvlarni faqat o‘qish.",
+   "permissions": [
+    "admin.audit",
+    "cases.read",
+    "cases.read_all",
+    "market.read",
+    "signals.read",
+    "sources.read"
+   ]
+  }
+ ],
+ "permissions": [
+  {
+   "code": "market.read",
+   "description": "Bozor tahlillari va kuzatuvlarini ko‘rish"
+  },
+  {
+   "code": "market.export",
+   "description": "Kuzatuv va tahlil natijalarini eksport qilish"
+  },
+  {
+   "code": "signals.read",
+   "description": "Skrining signallari va sinxronlik tahlilini ko‘rish"
+  },
+  {
+   "code": "signals.triage",
+   "description": "Signal holatini o‘zgartirish"
+  },
+  {
+   "code": "screening.run",
+   "description": "Skrining hisobini ishga tushirish"
+  },
+  {
+   "code": "cases.read",
+   "description": "A’zo bo‘lgan tekshiruvlarni ko‘rish"
+  },
+  {
+   "code": "cases.read_all",
+   "description": "Barcha tekshiruvlarni ko‘rish"
+  },
+  {
+   "code": "cases.create",
+   "description": "Tekshiruv ochish"
+  },
+  {
+   "code": "cases.edit",
+   "description": "Tekshiruvga izoh, dalil va muqobil izoh qo‘shish"
+  },
+  {
+   "code": "cases.assign",
+   "description": "Tekshiruvga a’zo tayinlash"
+  },
+  {
+   "code": "cases.decide",
+   "description": "Tekshiruv holatini yakuniy o‘zgartirish (yopish, yuqoriga uzatish)"
+  },
+  {
+   "code": "cases.export",
+   "description": "Tekshiruv hisoboti va dalillar to‘plamini yuklab olish"
+  },
+  {
+   "code": "fiscal.read",
+   "description": "Fiskal cheklar (taxallusli) va yaxlitlik signallarini ko‘rish"
+  },
+  {
+   "code": "fiscal.review",
+   "description": "Fiskal yozuvlar bo‘yicha ishonchlilik qarori"
+  },
+  {
+   "code": "fiscal.import",
+   "description": "Ruxsat etilgan fiskal eksportni yuklash"
+  },
+  {
+   "code": "sources.read",
+   "description": "Manbalar, yuklamalar va sifat hisobotlarini ko‘rish"
+  },
+  {
+   "code": "sources.manage",
+   "description": "Manbalarni boshqarish, fayl yuklash va yangilash"
+  },
+  {
+   "code": "snapshots.build",
+   "description": "Tahliliy snapshot qurish"
+  },
+  {
+   "code": "quarantine.review",
+   "description": "Karantindagi yozuvlar bo‘yicha qaror"
+  },
+  {
+   "code": "entities.review",
+   "description": "Mahsulot va korxona moslashtirishni tasdiqlash"
+  },
+  {
+   "code": "ownership.manage",
+   "description": "Hujjatlangan egalik aloqalarini kiritish"
+  },
+  {
+   "code": "ai.use",
+   "description": "AI tahlilchidan foydalanish"
+  },
+  {
+   "code": "simulation.run",
+   "description": "Bozor simulyatsiyasi, kalibrlash va detektor baholashini ishga tushirish"
+  },
+  {
+   "code": "regulatory.manage",
+   "description": "Normativ reyestr hujjatlarini yangilash va mahsulot moslashtirishni tasdiqlash"
+  },
+  {
+   "code": "admin.users",
+   "description": "Foydalanuvchilar va rollarni boshqarish"
+  },
+  {
+   "code": "admin.audit",
+   "description": "Audit jurnalini ko‘rish"
+  },
+  {
+   "code": "admin.system",
+   "description": "Tizim holati va sozlamalarini ko‘rish"
+  }
+ ]
+}
