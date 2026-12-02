@@ -79,13 +79,15 @@ override the directive text where the two conflict.
       nothing derived from it.
     - **Persona:** "Raqobat qo‘mitasi tahlilchisi" is the user persona, not branding: no committee or state identity
       in the UI.
-13. **uzex.uz monitoring: only the open 4-week window (until the user decides otherwise).** uzex.uz states that the
+13. **uzex.uz monitoring: only the open 4-week window (final: the user's decision of 2026-12-02 ~16:18, verbatim: "ochiq
+    4 haftalik ma'lumot bilan davom eting yana malumotlarni topla imkoni bolsa yoki nimadir qil").** uzex.uz states that the
     last 4 weeks are open to all and older data is a paid subscription. Fetches never reach back further than 28 days;
     a document retrieved on day D admits only observations from D − 28 days onward; older rows already stored
-    (including `data/reference/uzex-shakar-2024.csv`, fetched on 2026-12-02 for a 2024 window) are kept but
-    quarantined from every snapshot and surface. History accumulates forward from the open window, archived daily
-    with sha256 and fetch date. Directive 06 frame 3 («Birjada shakar · 8–10-iyul 2024») waits for the user's decision
-    on a subscription or permission.
+    (including `data/reference/uzex-shakar-2024.csv`, fetched on 2026-12-02 for a 2024 window) are
+    excluded from every snapshot and surface; the 2024 file and its derivative leave the repository (removal recorded in
+    `data/reference/SOURCES.md`; history is not rewritten). There is no subscription. History accumulates forward from
+    the open window, archived daily with sha256 and fetch date, and more open sources are collected (data's queue).
+    Directive 06 frame 3 uses the most recent open-window episode, or says that none exists.
 
 ## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
 
