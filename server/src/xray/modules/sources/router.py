@@ -23,7 +23,7 @@ from xray.modules.audit import service as audit
 from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
 from xray.modules.ops import jobs
-from xray.modules.sources import catalog, ingest, service
+from xray.modules.sources import catalog, fetch, ingest, service
 from xray.modules.sources.files import guard_archive, sniff_file
 from xray.modules.sources.schemas import (
     DatasetInventoryOut,
@@ -250,6 +250,40 @@ def post_promote(
 
 
 # ------------------------------------------------------------------------------------------------ dynamic paths
+@router.post(
+    "/{source_id}/refresh", response_model=JobRef, status_code=202, summary="Manbani tarmoqdan yangilash"
+)
+def post_refresh(
+    source_id: str,
+    request: Request,
+    principal: Principal = Depends(require("sources.manage")),
+    conn: Connection = DB,
+) -> JobRef:
+    """Queue a live fetch (source.refresh). 409 network_disabled unless XRAY_ALLOW_NETWORK_SOURCES; 422 for sources
+    without a fetcher (registry, uploads, narxtahlil by robots.txt, base rate via /regulatory). One refresh per
+    source at a time: a second request returns the queued or running job."""
+    service.get_source(conn, None, source_id)
+    fetch.check_refreshable(source_id)
+    conn.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"xray.source.refresh:{source_id}"}
+    )
+    active = service.active_refresh_job(conn, source_id)
+    if active is not None:
+        return JobRef(job_id=str(active.id), status=active.status, kind=active.kind)
+    job_id = jobs.enqueue(conn, "source.refresh", {"source_id": source_id}, created_by=principal.user_id)
+    audit.record(
+        conn,
+        action="sources.refresh",
+        actor_id=str(principal.user_id),
+        actor_username=principal.username,
+        ip=client_ip(request),
+        resource_type="source",
+        resource_id=source_id,
+        details={"job_id": str(job_id)},
+    )
+    return JobRef(job_id=str(job_id), status="queued", kind="source.refresh")
+
+
 @router.get("/{source_id}", response_model=SourceOut, summary="Manba")
 def get_source(
     source_id: str,

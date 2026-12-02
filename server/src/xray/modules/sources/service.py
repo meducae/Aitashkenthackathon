@@ -746,6 +746,21 @@ def active_build_job(conn: Connection) -> Any:
     ).first()
 
 
+def active_refresh_job(conn: Connection, source_id: str) -> Any:
+    return conn.execute(
+        select(ops.jobs.c.id, ops.jobs.c.status, ops.jobs.c.kind)
+        .where(
+            and_(
+                ops.jobs.c.kind == "source.refresh",
+                ops.jobs.c.status.in_(("queued", "running")),
+                ops.jobs.c.payload["source_id"].astext == source_id,
+            )
+        )
+        .order_by(ops.jobs.c.created_at)
+        .limit(1)
+    ).first()
+
+
 def promote(snapshot_id: str) -> SnapshotOut:
     """Make a ready snapshot current in its own transaction, then drop the cached current snapshot, so no request
     can cache the previous one after the switch."""
