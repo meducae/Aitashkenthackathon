@@ -3,6 +3,7 @@
  * layout with compact density. Each area exports its routes from src/features/<area>/routes.tsx, owned by its
  * implementer, so this file does not change when an area lands.
  */
+import { lazy } from 'react'
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import App from '../App'
 import { adminRoutes } from '../features/admin/routes'
@@ -19,11 +20,13 @@ import { sourcesRoutes } from '../features/sources/routes'
 import { uzexRoutes } from '../features/uzex/routes'
 import { DesignPageLazy } from '../pages/DesignPageLazy'
 import { HomePage } from '../pages/HomePage'
-import { LoginPage } from '../pages/LoginPage'
 import { MethodPage } from '../pages/MethodPage'
 import { WorkspaceHome } from '../workspace/WorkspaceHome'
-import { WorkspaceLayout } from '../workspace/WorkspaceLayout'
-import { RequireAuth } from './auth'
+import { Boot } from './Boot'
+
+// The workspace (providers, guard, shell) and the login page load lazily so the public intro page stays light.
+const WorkspaceRoot = lazy(() => import('../workspace/WorkspaceRoot'))
+const LoginPage = lazy(() => import('../pages/LoginPage').then((m) => ({ default: m.LoginPage })))
 
 export const routes: RouteObject[] = [
   {
@@ -35,12 +38,19 @@ export const routes: RouteObject[] = [
       { path: 'dizayn', element: <DesignPageLazy /> },
     ],
   },
-  { path: '/kirish', element: <LoginPage /> },
+  {
+    path: '/kirish',
+    element: (
+      <Boot>
+        <LoginPage />
+      </Boot>
+    ),
+  },
   {
     element: (
-      <RequireAuth>
-        <WorkspaceLayout />
-      </RequireAuth>
+      <Boot>
+        <WorkspaceRoot />
+      </Boot>
     ),
     children: [
       { path: '/ish', element: <WorkspaceHome /> },
