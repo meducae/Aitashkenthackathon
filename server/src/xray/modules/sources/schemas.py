@@ -84,6 +84,7 @@ class SourceFileOut(ApiModel):
     status: str  # received | ingested | rejected
     row_count: int | None
     columns: list[str] | None
+    received_by: str | None = None  # username of the uploader; None for fetched and registered files
 
 
 class IngestionRunOut(ApiModel):

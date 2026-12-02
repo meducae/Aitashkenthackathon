@@ -26335,6 +26335,17 @@
        }
       ],
       "title": "Columns"
+     },
+     "received_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Received By"
      }
     },
     "type": "object",
