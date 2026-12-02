@@ -18,6 +18,9 @@ vi.mock('../../charts/Chart', () => ({
 }))
 
 beforeAll(() => installLayoutStubs())
+
+/** Waiting time for states behind requests and router transitions under a loaded full-suite run. */
+const SLOW = 5000
 afterEach(() => vi.unstubAllGlobals())
 
 type Handler = (url: URL) => { status?: number; body: unknown }
@@ -102,9 +105,11 @@ describe('UzexPage', () => {
   it('shows an empty state with a way back when no row matches', async () => {
     stubApi((url) => (url.pathname.endsWith('/uzex/matrix') ? { body: matrix([]) } : routes(url)))
     renderAt('/uzex?product=sugar')
-    expect(await screen.findByText('Filtrlarga mos qator yo‘q')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Filtrlarni tozalash' }))
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/uzex'))
+    // Each step waits for its state (the empty state, then the URL after the router transition), with room for a
+    // loaded full-suite run, instead of relying on the 1 s default.
+    expect(await screen.findByText('Filtrlarga mos qator yo‘q', undefined, { timeout: SLOW })).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Filtrlarni tozalash' }, { timeout: SLOW }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/uzex'), { timeout: SLOW })
   })
 
   it('shows the API problem and a retry when the matrix fails', async () => {
