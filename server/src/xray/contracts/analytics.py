@@ -9,10 +9,11 @@ SERVICES lists every service with its owner, path and request model. Owners impl
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import ConfigDict, Field
 
@@ -539,7 +540,7 @@ SERVICES: tuple[ServiceSpec, ...] = (
 SERVICES_BY_NAME = {s.name: s for s in SERVICES}
 
 
-def resolve_service(name: str):  # type: ignore[no-untyped-def]
+def resolve_service(name: str) -> Callable[..., Any] | None:
     """The implementation of a contract service, or None while its owner has not implemented it.
 
     Used by the analyst tool registry so a tool is registered only when its service exists."""
