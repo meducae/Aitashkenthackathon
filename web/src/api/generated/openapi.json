@@ -115,6 +115,7 @@
      "auth"
     ],
     "summary": "Session",
+    "description": "The signed-in session, or 204 No Content for an anonymous visitor. Public pages ask on every visit, and having\nno session is an answer here, not an error. A stale or revoked cookie is cleared.",
     "operationId": "session_api_v1_auth_session_get",
     "responses": {
      "200": {
@@ -126,6 +127,9 @@
         }
        }
       }
+     },
+     "204": {
+      "description": "No active session (anonymous visitor). Protected routes still answer 401."
      }
     }
    }

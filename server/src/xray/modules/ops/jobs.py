@@ -22,13 +22,23 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Engine, select, text, update
 
-from xray.core.errors import Conflict, NotFound
+from xray.core.errors import ApiError, Conflict, NotFound
 from xray.core.ids import uuid7
 from xray.core.logging import job_id_var, log_event, request_id_var
 from xray.core.timeutil import utcnow
 from xray.db.schema.ops import jobs
 
 log = logging.getLogger("xray.jobs")
+
+
+def public_error_message(exc: BaseException) -> str:
+    """What the jobs API may show about a failure. An ApiError's detail is written for users; any other exception's
+    text can carry server paths or data, so only a fixed note is stored (log.exception keeps the full error)."""
+    if isinstance(exc, ApiError):
+        return str(exc.detail)[:500]
+    return "Ichki xato: tafsilotlar server jurnalida (vazifa identifikatori bo‘yicha)."
+
+
 WORKER_ID = f"{socket.gethostname()}:{os.getpid()}"
 STALE_AFTER = timedelta(minutes=5)
 
@@ -222,7 +232,7 @@ def run_one(engine: Engine, row: dict[str, Any]) -> str:
                             error={
                                 "reason": "exception",
                                 "type": type(exc).__name__,
-                                "message": str(exc)[:500],
+                                "message": public_error_message(exc),
                                 "attempt": row["attempts"],
                             },
                         )
@@ -232,7 +242,11 @@ def run_one(engine: Engine, row: dict[str, Any]) -> str:
                 engine,
                 job_id,
                 "failed",
-                error={"reason": "exception", "type": type(exc).__name__, "message": str(exc)[:500]},
+                error={
+                    "reason": "exception",
+                    "type": type(exc).__name__,
+                    "message": public_error_message(exc),
+                },
             )
             return "failed"
         _finish(engine, job_id, "succeeded", result=result)
