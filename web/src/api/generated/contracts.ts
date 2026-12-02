@@ -1196,8 +1196,7 @@ export interface ReferenceRateOut {
 
 export interface ObservationSeriesRequest {
   dataset_id: string;
-  product_key?: string | null;
-  product_id?: string | null;
+  product_key: string;
   price_type: string;
   entity_id?: string | null;
   freq?: ("day" | "week" | "month") | null;
