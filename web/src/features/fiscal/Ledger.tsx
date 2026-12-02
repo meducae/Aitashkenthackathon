@@ -1,8 +1,9 @@
-/** The receipt ledger of one path (one data class), newest first, with a reliability-state filter and paging. */
+/** The receipt ledger of one path or of the synthetic sample (one data class), newest first, with a reliability-state
+ * filter and paging. */
 import { useState } from 'react'
 import { Button, Pagination, Select, Table, type TableColumn } from '../../design-system/components'
 import { formatDateTime, formatNumber } from '../../lib/format'
-import { RECEIPTS_PAGE_SIZE, useReceipts, type ReceiptSummary, type SourceId } from './api'
+import { RECEIPTS_PAGE_SIZE, useReceipts, type ReceiptSummary, type ViewSource } from './api'
 import { money, STATE_LOOK } from './model'
 import { queryState } from './QueryState'
 import { StateBadge } from './ReceiptInspector'
@@ -15,7 +16,7 @@ export function Ledger({
   openId,
   onOpen,
 }: {
-  source: SourceId
+  source: ViewSource
   openId: string | null
   onOpen: (id: string) => void
 }) {

@@ -34,7 +34,7 @@ from sqlalchemy import Connection, func, select
 from xray.core.timeutil import TASHKENT
 from xray.db.schema import fiscal, ref, src
 from xray.modules.fiscal.canon import PRICE_KIND, merchant_code, normalize_unit
-from xray.modules.fiscal.mxik import DATASET_BY_SOURCE, MAPPING_DATASET
+from xray.modules.fiscal.mxik import DATASET_BY_SOURCE, DEMO_SOURCE, MAPPING_DATASET
 from xray.modules.sources import products
 from xray.modules.sources.adapters.common import unit_label
 from xray.warehouse.build.observed import DatasetOut, insert_rows
@@ -43,6 +43,7 @@ Q4 = Decimal("0.0001")
 LABELS = {
     "soliq_receipt_check": "Ochiq chek tekshiruvi: tahlilchi yuborgan cheklar (namuna, to‘liq qamrov emas)",
     "soliq_fiscal": "Ruxsatli fiskal eksport (Soliq)",
+    DEMO_SOURCE: "Namuna ma’lumot: sintetik cheklar (haqiqiy emas)",
 }
 NOTES = {
     "soliq_receipt_check": (
@@ -51,6 +52,10 @@ NOTES = {
         "qayta tekshiriladi. Sotuvchilar kalitli kodlar (M-…), STIR saqlanmaydi.",
     ),
     "soliq_fiscal": ("Ruxsatli eksport fayllaridan (fiscal_export v1).",),
+    DEMO_SOURCE: (
+        "Sintetik namuna (modules/fiscal/demo.py): haqiqiy chek emas, bozor haqida hech narsa demaydi; kuzatilgan "
+        "ma’lumot bilan aralashtirilmaydi.",
+    ),
 }
 PRODUCT_LABELS = {p.id: (p.uz, p.ru) for p in products.PRODUCTS}
 
@@ -241,9 +246,15 @@ def _entity(line: FiscalLine) -> str:
     return f"{line.merchant}/{line.branch_code}" if line.branch_code else line.merchant
 
 
-def write(con: duckdb.DuckDBPyConnection, inputs: FiscalInputs) -> list[DatasetOut]:
+def write(
+    con: duckdb.DuckDBPyConnection, inputs: FiscalInputs, datasets_by_source: dict[str, str] | None = None
+) -> list[DatasetOut]:
+    """Project `inputs` into `con`, one dataset per source of `datasets_by_source` (the observed paths by default;
+    the synthetic sample passes its own source, into a snapshot of its own)."""
     datasets: list[DatasetOut] = []
-    for source_id, dataset_id in sorted(DATASET_BY_SOURCE.items(), key=lambda kv: kv[1]):
+    for source_id, dataset_id in sorted(
+        (datasets_by_source or DATASET_BY_SOURCE).items(), key=lambda kv: kv[1]
+    ):
         lines = [x for x in inputs.lines if x.source_id == source_id]
         if not lines:
             continue

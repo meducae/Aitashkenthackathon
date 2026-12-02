@@ -245,6 +245,25 @@ verified against tasnif.soliq.uz, so no catalogue mapping is seeded: every mappi
 line (`GET /fiscal/mxik`). This is a stated limitation. Before tasnif.soliq.uz is used as a reference, its robots and
 terms are checked and recorded here.
 
+### Product identity of a receipt line (directive 09, sections 6.2 and 6.3)
+
+- **Price class.** A receipt line is an executed transaction price (`price_type = receipt_line`): what a buyer paid
+  at a till for one product on one receipt. It is never put in one series with a listed price (a shelf, catalogue or
+  promotion price); the retail engine keeps listed prices apart.
+- **Identifiers, deterministic first.** A line can carry a GTIN (the "ShT kod" of the authorized export) and an MXIK
+  code. The printed name is kept exactly as printed and is never used to match.
+- **Relationship to a registry good.** The goods of Registries A and B are commodity classes ("Shakar"), not SKUs.
+  - A confirmed MXIK mapping (the `manual` mapping above, with its receipt evidence) puts a line in that class. It is
+    compared with other lines of the class per normalized unit (so‘m/kg, so‘m/l, so‘m/dona): **COMPARABLE_UNIT_PRICE**,
+    never an exact product match. Different brands and pack sizes of sugar are comparable per kilogram; they are not
+    the same product.
+  - A line without a confirmed mapping is **UNRESOLVED_MATCH**. It stays in its receipt and never enters a series.
+- **Exact matches.** **EXACT_PRODUCT_MATCH** between two lines needs the same GTIN with a valid GS1 check digit.
+  - The GTIN is not validated yet. That check comes with the retail identity engine (`modules/retail`), which owns the
+    relationship types and their review queue.
+  - Equal MXIK codes are not treated as an exact match until the catalogue's structure is verified against
+    tasnif.soliq.uz (see the limitation above).
+
 ## 6. Series in the snapshot
 
 `snapshot.py` (`gather` / `write`; called by the snapshot builder) writes, per dataset:
@@ -300,7 +319,82 @@ Results over the snapshot:
 - `GET /fiscal/impact`;
 - `GET /fiscal/sampling`: coverage by region, merchants, branches, days and SKUs, with the sampling-bias limitation.
 
-## 7. Directive status (GAPS)
+## 7. The model provider (decision 43)
+
+`xray.modules.fiscal.privacy.model_safe(con, snapshot_id, dataset_id, period="week" | "month")` is the only fiscal data
+that may go to an external model provider. The analyst's tool calls it. The engines and `/cheklar` keep reading the
+full data under `fiscal.read`; this rule governs only what leaves for the provider.
+
+- **Dataset.** Only the public receipt check (`fiscal_receipt_check`).
+  - The authorized export returns an ineligible result with no table and no facts.
+  - The synthetic sample (`demo_fiscal`, section 8) is refused the same way (decisions 43 and 53).
+  - No sharing terms exist yet, and none are assumed to cover a third-party model provider.
+- **Cells.** Eligible receipt lines mapped to a registry good, grouped by period and product key.
+  - The period is an ISO week (from Monday) or a calendar month.
+  - A cell is shown when it holds at least 5 lines from at least 3 receipts and 2 merchants.
+  - Smaller cells are only counted (`cells_suppressed`), never shown.
+- **Prices.** The 25th percentile, median and 75th percentile per normalized unit (so‘m/kg, so‘m/l, so‘m/dona).
+  - The minimum and maximum are not given, because each one is a single receipt's price.
+  - The line minimum keeps the quartiles from giving prices back. With 3 lines, p25, median and p75 would give back
+    all three prices. With 5 or more, the quartiles interpolate between interior prices only, so the cheapest and
+    dearest lines never enter what is shown (tested by `test_a_cell_never_gives_back_its_prices`).
+- **Allowlist.**
+  - Columns (`MODEL_SAFE_COLUMNS`): `period_start`, `product_key`, `product_label` (the registry good's name),
+    `price_unit`, `receipts`, `merchants`, `lines`, `price_p25`, `price_median`, `price_p75`, `discounted_lines`.
+  - Facts: `cells_shown`, `cells_suppressed`, `min_receipts`, `min_merchants`, `min_lines`.
+- **Never sent.**
+  - Receipt lines and receipt identity: FM number, receipt number, fiscal sign, QR link, purchase time.
+  - STIR, JSHSHIR and their keyed codes: merchant `M-…`, branch and entity codes.
+  - Printed product names, payments, the district, and source file references.
+  - The MXIK code. The product is named by its registry good, which keeps the scan's digit rule strict.
+- **Residual risk.** The size rule is the usual minimum in statistical disclosure control, not a guarantee. Someone
+  who already knows most of a cell's prices can narrow down the rest from the quartiles. Raising the thresholds is a
+  one-line change (`MIN_LINES`, `MIN_RECEIPTS`, `MIN_MERCHANTS`) if the sample grows.
+- **Payload scan.** `find_fiscal_identifiers(payload)` finds three things: receipt links (`*.soliq.uz/…`), merchant
+  codes, and runs of 9 or more digits (STIR, fiscal sign, JSHSHIR, FM digits).
+  - The analyst's provider-payload test runs it over every payload.
+  - It is deliberately conservative: a bare amount of 9 or more digits fails it too.
+
+Tests: `server/tests/fiscal/test_fiscal_privacy.py`.
+
+## 8. Namuna ma’lumot: the synthetic sample (decision 53)
+
+A path that holds no receipts does not show an empty state. /cheklar shows the same workspace over a synthetic sample,
+under a banner that says it is synthetic and not real. The real entry action stays beside it (on the export path, the
+awaited access is stated instead). The first real receipt of the path replaces the sample.
+
+- **Source.** `xray.modules.fiscal.demo`, served by `GET /fiscal/demo` (fiscal.read): source and dataset
+  `demo_fiscal`, class `synthetic_evaluation` on every record and result, generator version 1, seed 20261201.
+- **What is real is the processing.** The generator builds canonical receipts. Then the real code runs on them:
+  - the integrity engine (`integrity.evaluate`, `state_for`) gives the signals and states;
+  - the integrity summary comes from the same builder as for stored receipts (`service.integrity_result`);
+  - `snapshot.write` projects the sale lines into an in-memory DuckDB snapshot of their own;
+  - the fiscal analytics (`series`, `sampling`, `impact`) compute the price band from that snapshot.
+- **Never mixed, never sent.**
+  - Nothing is written to `fiscal.*`, the object store or the shared analytical snapshot.
+  - The router's dataset pattern keeps `demo_fiscal` off the shared snapshot's endpoints.
+  - The dataset is not in `MODEL_SAFE_DATASETS`, so nothing of it reaches the model provider (decision 43).
+- **Plainly synthetic identifiers.**
+  - Merchant, terminal (FM), receipt number and fiscal sign start with `NAMUNA-`, and printed names start with `NAMUNA`.
+  - No shown identifier holds 9 or more digits in a row.
+  - The MXIK codes are six-digit placeholders starting with `000`, not catalogue codes.
+  - There are no QR links, tax numbers or VAT figures.
+- **Planted cases, each found by the real engine.**
+  - FV04, JAMI differs from the lines: quarantined.
+  - FV08, purchased after delivery: rejected.
+  - FC02, one FM and number with two signs: both quarantined.
+  - FS01, a sugar price far off the rest: accepted with limitations.
+  - FS02, a 50 kg bag among 1–2 kg packs: accepted with limitations.
+  - A full refund reverses its sale.
+  - A three-day printed promotion on one seller's sunflower oil gives `promo = yes`.
+  - A receipt-level discount separates the effective unit price from the printed one.
+- **Web.** The same hooks serve the sample under the view source `demo_fiscal` (one cached request, read through
+  `select`).
+  - The inspector is read-only for sample receipts.
+  - The MXIK panel, which shows real mappings, is hidden over the sample.
+- **Tests.** `server/tests/fiscal/test_fiscal_demo.py` and the sample tests in `web/src/features/fiscal/FiscalPage.test.tsx`.
+
+## 9. Directive status (GAPS)
 
 | Item | Status | Evidence |
 |---|---|---|

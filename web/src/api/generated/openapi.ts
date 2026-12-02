@@ -2220,6 +2220,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fiscal/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Namuna ma’lumot: sintetik cheklar (haqiqiy emas, qaror 53)
+         * @description The synthetic sample a path without receipts shows: computed by the real integrity engine and analytics, never
+         *     stored, never mixed with observed receipts (modules/fiscal/demo.py).
+         */
+        get: operations["get_demo_api_v1_fiscal_demo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fiscal/contract": {
         parameters: {
             query?: never;
@@ -3661,6 +3682,19 @@ export interface components {
             /** Elasticity Ref */
             elasticity_ref?: string | null;
         };
+        /** DemoGeneratorOut */
+        DemoGeneratorOut: {
+            /** Generator Id */
+            generator_id: string;
+            /** Version */
+            version: string;
+            /** Seed */
+            seed: number;
+            /** Identifier Prefix */
+            identifier_prefix: string;
+            /** Note Uz */
+            note_uz: string;
+        };
         /** DetectorEvaluationOut */
         DetectorEvaluationOut: {
             /** Id */
@@ -4582,8 +4616,26 @@ export interface components {
             mappings: components["schemas"]["MappingVersion"][];
         };
         /**
+         * FiscalDemoOut
+         * @description Namuna ma’lumot (decision 53): the synthetic receipt sample a path without receipts shows on /cheklar, class
+         *     synthetic_evaluation throughout. Receipts are generated; their signals, states, integrity summary and price band
+         *     are computed by the real engine and analytics (modules/fiscal/demo.py). Never stored, never mixed with observed
+         *     receipts, never sent to the model provider.
+         */
+        FiscalDemoOut: {
+            generator: components["schemas"]["DemoGeneratorOut"];
+            source: components["schemas"]["FiscalSourceOut"];
+            /** Receipts */
+            receipts: components["schemas"]["ReceiptDetailOut"][];
+            integrity: components["schemas"]["AnalyticResult"];
+            series: components["schemas"]["AnalyticResult"];
+            sampling: components["schemas"]["AnalyticResult"];
+            impact: components["schemas"]["AnalyticResult"];
+        };
+        /**
          * FiscalSourceOut
-         * @description One input path: its data class and integration state, and the real counts in the operational store.
+         * @description One input path: its data class and integration state, and the real counts in the operational store. Path
+         *     `demo` is the synthetic sample (FiscalDemoOut.source), counted from the sample itself.
          */
         FiscalSourceOut: {
             /** Source Id */
@@ -4592,7 +4644,7 @@ export interface components {
              * Path
              * @enum {string}
              */
-            path: "authorized_export" | "receipt_check";
+            path: "authorized_export" | "receipt_check" | "demo";
             /** Dataset Id */
             dataset_id: string;
             provenance: components["schemas"]["Provenance"];
@@ -8241,6 +8293,7 @@ export type DatasetQualityOut = components['schemas']['DatasetQualityOut'];
 export type DecisionHistoryOut = components['schemas']['DecisionHistoryOut'];
 export type DecisionRow = components['schemas']['DecisionRow'];
 export type DemandSpec = components['schemas']['DemandSpec'];
+export type DemoGeneratorOut = components['schemas']['DemoGeneratorOut'];
 export type DetectorEvaluationOut = components['schemas']['DetectorEvaluationOut'];
 export type DetectorEvaluationRequest = components['schemas']['DetectorEvaluationRequest'];
 export type DnaEstimateRequest = components['schemas']['DnaEstimateRequest'];
@@ -8278,6 +8331,7 @@ export type FieldDefinition = components['schemas']['FieldDefinition'];
 export type FileKindOut = components['schemas']['FileKindOut'];
 export type FindingBlock = components['schemas']['FindingBlock'];
 export type FiscalContract = components['schemas']['FiscalContract'];
+export type FiscalDemoOut = components['schemas']['FiscalDemoOut'];
 export type FiscalSourceOut = components['schemas']['FiscalSourceOut'];
 export type FiscalStatus = components['schemas']['FiscalStatus'];
 export type FollowUpAction = components['schemas']['FollowUpAction'];
@@ -13019,6 +13073,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FiscalSourceOut"][];
+                };
+            };
+        };
+    };
+    get_demo_api_v1_fiscal_demo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalDemoOut"];
                 };
             };
         };

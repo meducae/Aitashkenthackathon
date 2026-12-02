@@ -9498,6 +9498,28 @@
     }
    }
   },
+  "/api/v1/fiscal/demo": {
+   "get": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Namuna ma’lumot: sintetik cheklar (haqiqiy emas, qaror 53)",
+    "description": "The synthetic sample a path without receipts shows: computed by the real integrity engine and analytics, never\nstored, never mixed with observed receipts (modules/fiscal/demo.py).",
+    "operationId": "get_demo_api_v1_fiscal_demo_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FiscalDemoOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/fiscal/contract": {
    "get": {
     "tags": [
@@ -14115,6 +14137,39 @@
     "type": "object",
     "title": "DemandSpec"
    },
+   "DemoGeneratorOut": {
+    "properties": {
+     "generator_id": {
+      "type": "string",
+      "title": "Generator Id"
+     },
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "seed": {
+      "type": "integer",
+      "title": "Seed"
+     },
+     "identifier_prefix": {
+      "type": "string",
+      "title": "Identifier Prefix"
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "generator_id",
+     "version",
+     "seed",
+     "identifier_prefix",
+     "note_uz"
+    ],
+    "title": "DemoGeneratorOut"
+   },
    "DetectorEvaluationOut": {
     "properties": {
      "id": {
@@ -16805,6 +16860,47 @@
     ],
     "title": "FiscalContract"
    },
+   "FiscalDemoOut": {
+    "properties": {
+     "generator": {
+      "$ref": "#/components/schemas/DemoGeneratorOut"
+     },
+     "source": {
+      "$ref": "#/components/schemas/FiscalSourceOut"
+     },
+     "receipts": {
+      "items": {
+       "$ref": "#/components/schemas/ReceiptDetailOut"
+      },
+      "type": "array",
+      "title": "Receipts"
+     },
+     "integrity": {
+      "$ref": "#/components/schemas/AnalyticResult"
+     },
+     "series": {
+      "$ref": "#/components/schemas/AnalyticResult"
+     },
+     "sampling": {
+      "$ref": "#/components/schemas/AnalyticResult"
+     },
+     "impact": {
+      "$ref": "#/components/schemas/AnalyticResult"
+     }
+    },
+    "type": "object",
+    "required": [
+     "generator",
+     "source",
+     "receipts",
+     "integrity",
+     "series",
+     "sampling",
+     "impact"
+    ],
+    "title": "FiscalDemoOut",
+    "description": "Namuna ma’lumot (decision 53): the synthetic receipt sample a path without receipts shows on /cheklar, class\nsynthetic_evaluation throughout. Receipts are generated; their signals, states, integrity summary and price band\nare computed by the real engine and analytics (modules/fiscal/demo.py). Never stored, never mixed with observed\nreceipts, never sent to the model provider."
+   },
    "FiscalSourceOut": {
     "properties": {
      "source_id": {
@@ -16815,7 +16911,8 @@
       "type": "string",
       "enum": [
        "authorized_export",
-       "receipt_check"
+       "receipt_check",
+       "demo"
       ],
       "title": "Path"
      },
@@ -16929,7 +17026,7 @@
      "last_received_at"
     ],
     "title": "FiscalSourceOut",
-    "description": "One input path: its data class and integration state, and the real counts in the operational store."
+    "description": "One input path: its data class and integration state, and the real counts in the operational store. Path\n`demo` is the synthetic sample (FiscalDemoOut.source), counted from the sample itself."
    },
    "FiscalStatus": {
     "properties": {
