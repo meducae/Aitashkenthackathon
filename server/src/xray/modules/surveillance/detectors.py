@@ -80,11 +80,20 @@ class SignalDraft:
     product_key: str | None = None
     direction: str | None = None
     extra_entities: list[dict[str, str]] = field(default_factory=list)
+    subject_key: str | None = (
+        None  # what the signal is about when it is not one price series (supply, premium)
+    )
 
     @property
     def signal_key(self) -> str:
-        """Stable across runs: kind + dataset + subject (series or product group) + start date."""
-        subject = self.series_key or f"{self.product_key}|{self.price_type}"
+        """Stable across runs and unique within one: kind + dataset + subject + start date. The subject is the
+        series, the builder's own subject (entity x product x unit x market for supply, entity x product x ISO week for
+        the premium), or the product group with its entity."""
+        subject = (
+            self.subject_key
+            or self.series_key
+            or f"{self.product_key}|{self.price_type}|{self.entity_id or '-'}"
+        )
         return stable_key("surveillance", self.kind, self.dataset_id, subject, self.start_date.isoformat())
 
 
@@ -820,6 +829,7 @@ def supply_signals(
                     rule_version=rules.version(rid),
                     dataset_id=dataset_id,
                     data_class=data_class,
+                    subject_key=f"{entity_id}|{product_key}|{unit}|{market}",
                     entity_id=entity_id,
                     entity_label=label,
                     product_key=product_key,
@@ -918,7 +928,7 @@ def premium_signals(
             if p >= min_premium and z >= zmin:
                 iso = d.obs_date.isocalendar()
                 groups[(d.entity_id, iso.year, iso.week)].append((d, p, z))
-        for (entity_id, _, _), flagged in sorted(groups.items()):
+        for (entity_id, iso_year, iso_week), flagged in sorted(groups.items()):
             top = max(flagged, key=lambda x: x[1])
             label = labels.get(entity_id, entity_id)
             dates = [d.obs_date for d, _, _ in flagged]
@@ -929,6 +939,7 @@ def premium_signals(
                     rule_version=rules.version(rid),
                     dataset_id=dataset_id,
                     data_class=data_class,
+                    subject_key=f"{entity_id}|{product_key}|{iso_year}-W{iso_week:02d}",
                     entity_id=entity_id,
                     entity_label=label,
                     product_key=product_key,

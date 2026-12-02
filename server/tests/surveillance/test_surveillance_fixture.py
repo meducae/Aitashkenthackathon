@@ -313,6 +313,7 @@ def test_registry_dataset_runs_supply_and_auction_rules(con, rules) -> None:  # 
     meta = data.require_dataset(con, TRUTH.dataset_id)
     comp = service.compute_dataset(con, meta, rules, NO_RATES)
     assert {r.series.key.price_type for r in comp.results} == {"executed", "initial_offered"}
+    assert len({s.signal_key for s in comp.signals}) == len(comp.signals)  # review M4: keys never collide
     supply = [s for s in comp.signals if s.kind == "offered_supply_reduction"]
     assert supply and all(s.data_class == "synthetic_evaluation" for s in comp.signals)
     assert all(s.evidence_ids and s.evidence_ids[0].startswith("supply:") for s in supply)
