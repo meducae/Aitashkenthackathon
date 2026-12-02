@@ -36,6 +36,7 @@ from xray.contracts.analytics import StrictModel
 from xray.core.schemas import ApiModel, Provenance
 
 SERIES_TABLE = "series"
+REGIONS_TABLE = "regions"  # GET /observations/regions: one period of one series across regions or districts
 RANGE_PAIR = "range"  # price_type for a dataset's range_min/range_max pair: columns value_min and value_max
 
 
@@ -49,6 +50,16 @@ class ObservationSeriesRequest(StrictModel):
     )
     date_from: date | None = None
     date_to: date | None = None
+
+
+class ObservationRegionsRequest(StrictModel):
+    """One period of one series across the geographic units its price type is published for (region or district),
+    e.g. narx.stat.uz average_market for all 14 regions in one week: the command center's regional map."""
+
+    dataset_id: str
+    product_key: str
+    price_type: str  # a price type whose geography is region or district (the min/max pair is not mapped)
+    period: date | None = None  # any day of the period in the dataset's frequency; None: the newest with data
 
 
 class FactorSeriesRequest(StrictModel):

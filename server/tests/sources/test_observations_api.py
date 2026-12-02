@@ -345,3 +345,47 @@ def test_data_freshness_and_exchange_coverage(
     sugar = next(i for i in cov["items"] if i["product_id"] == "sugar")
     assert sugar["product_label"] and sugar["contracts_listed"] is None  # no listing stored: unknown, not 0
     assert "wheat" in cov["not_checked"] and "sugar" not in cov["not_checked"]  # not checked is not absent
+
+
+def test_regions_one_week_across_regions_and_districts(client: Any, users: Any, snapshot: str) -> None:
+    """GET /observations/regions over the narx.stat.uz excerpts: sugar in the weeks of 16.11 and 23.11, Toshkent shahri
+    (viloyat row) and Yashnobod (tuman row)."""
+    users.login(client, ["analyst"])
+    ds = _sugar(client)["narxstat_weekly"]
+    [key] = [k["product_key"] for k in ds["product_keys"]]
+    params = {"dataset_id": "narxstat_weekly", "product_key": key}
+    out = client.get(f"{BASE}/regions", params={**params, "price_type": "average_market"}).json()
+    assert (out["context"]["provenance"], out["params"]["level"]) == ("aggregated_observations", "region")
+    assert (out["params"]["period"], out["params"]["previous_period"]) == ("2026-11-23", "2026-11-16")
+    table = out["tables"][0]
+    assert [c["name"] for c in table["columns"]][:3] == ["region_id", "region", "value"]
+    rows = {r[0]: r for r in table["rows"]}
+    assert len(rows) == 14  # every region, empty where the source gives no value
+    tsh = rows["toshkent_shahri"]  # so‘m/kg from the source x 1000 = so‘m/t
+    assert (tsh[2], tsh[3], tsh[4], tsh[5]) == ("12419264.0693", "12335930.7359", "83333.3334", "0.68")
+    assert rows["andijon"][2] is None and rows["andijon"][6] == 0
+    facts = {f["name"]: f["value"] for f in out["facts"]}
+    assert (facts["units_with_data"], facts["available_from"]) == (1, "2026-11-30")
+    assert any("13 ta hududda" in s for s in out["quality"]["limitations"])
+    # the same number as the region's series for that week
+    series = client.get(
+        f"{BASE}/series", params={**params, "price_type": "average_market", "date_from": "2026-11-23"}
+    ).json()
+    assert series["tables"][0]["rows"][-1][1] == tsh[2]
+    # district level: one row per district entity, with its region
+    out = client.get(
+        f"{BASE}/regions", params={**params, "price_type": "district_average", "period": "2026-11-25"}
+    ).json()
+    assert (out["params"]["level"], out["params"]["period"]) == ("district", "2026-11-23")
+    [yashnobod] = [r for r in out["tables"][0]["rows"] if "Yashnobod" in r[1]]
+    assert (yashnobod[2], yashnobod[4], yashnobod[5], yashnobod[7]) == (
+        "toshkent_shahri", "12916666.6667", "13000000", "-0.64",
+    )  # fmt: skip
+    # exchange quotes are one national market: not mapped by region
+    quote = _sugar(client)["uzex_weekly_quotes"]
+    r = client.get(
+        f"{BASE}/regions",
+        params={"dataset_id": "uzex_weekly_quotes", "product_key": quote["product_keys"][0]["product_key"],
+                "price_type": "exchange_quote"},
+    )  # fmt: skip
+    assert r.status_code == 422 and r.json()["code"] == "not_regional"
