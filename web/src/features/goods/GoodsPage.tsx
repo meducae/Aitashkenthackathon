@@ -80,7 +80,8 @@ export default function GoodsPage() {
   const header = (
     <PageHeader
       title="Muhim tovarlar"
-      description="Huquqiy hujjatlarda belgilangan ikki ro‘yxat: birja savdolari orqali sotiladigan tovarlar va ijtimoiy ahamiyatga ega mahsulotlar. Pozitsiyalar saqlangan hujjat matnidan olinadi."
+      description="Birja tovarlari va ijtimoiy ahamiyatga ega mahsulotlar: ikki huquqiy ro‘yxat."
+      details={<p>Pozitsiyalar saqlangan hujjat matnidan olinadi; har biri o‘z hujjati va tahririga bog‘langan.</p>}
       meta={
         <span className={styles.meta}>
           <Icon name="calendar" size={16} /> {filters.asOf ? `${formatDate(filters.asOf)} holatiga` : 'Bugungi holat'}

@@ -101,16 +101,6 @@
 }
 
 /* An area not yet verified on real data: a quiet tag, not a second label competing with the section's name. */
-.navPending {
-  margin-left: auto;
-  padding: 0 var(--tz-space-1);
-  border: 1px solid var(--tz-shell-rule);
-  border-radius: var(--tz-radius-xs);
-  font: var(--tz-type-meta);
-  font-variant-numeric: tabular-nums;
-  color: var(--tz-shell-text-2);
-}
-
 .navItemCurrent,
 .navItemCurrent:hover {
   background: transparent;

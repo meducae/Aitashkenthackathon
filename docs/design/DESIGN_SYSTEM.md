@@ -98,6 +98,12 @@ The call to action is the primary blue (it was the UZEX green). The UZEX brandbo
   same services, marked by one small neutral badge, "Namuna maʼlumot" with a flask glyph (`<DemoBadge>` in
   components; `<Panel demo>` puts it in a panel head, `<Kpi demo>` under a figure). It sits beside the data class
   badge, never replaces it, and a panel shows real or demo data, never both.
+- Less text (decision 56): a page header has its title and one short description line; longer copy goes behind the
+  header's "Batafsil" toggle (`PageHeader details`), never as a paragraph under the heading. The rail shows section
+  names only, no status tags.
+- Chart axes: every x axis thins its labels to the chart's width, about one date per 88 px (`charts/axisLabels.ts`;
+  `Chart` passes its size to the option builder), keeps edge dates inside the plot and hides any label that would
+  still collide; time axes carry no axis name.
 - The shell: a deep navy rail (`--tz-shell-*`) with white and blue-grey text and a slim accent bar on the current item,
   beside the light canvas; a 48 px top bar (`--tz-ws-topbar-height`). The phone drawer uses the same navy.
 
