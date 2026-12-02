@@ -29,6 +29,15 @@ migrations and `docs/architecture/CONTRACTS.md`, and reviews and merges your bra
 - The organizer registry is read-only at `/Users/mac/Desktop/UZEX(saralash)/uzex_spot_data`. Set
   `XRAY_REGISTRY_DIR` to that path to enable tests marked `dataset`.
 
+## Backend patterns (enforced by tests)
+- Database access in routes: `conn: Connection = DB` from `xray.core.db`, never `Depends(get_conn)`. `DB` commits before
+  the response is sent; `tests/test_foundation.py::test_every_route_commits_before_responding` fails otherwise.
+- Permissions: `Depends(require("<permission>"))`. Every route declares one.
+- Analytical results: `AnalyticResult` with `DataContext` (label, data class, snapshot). Result column names cannot
+  start with `_`; lineage columns are `source_file_id` and `source_line`.
+- When a scripted text edit replaces code, assert that it matched. The formatter rewraps lines, and silent misses
+  have already happened once.
+
 ## Guardrails
 - These folders are READ-ONLY: `~/Desktop/hackathonuzdec2`, `~/Desktop/UZEX(saralash)`, `~/Desktop/UZEX-final`,
   `~/Desktop/IntroGerib`. Never write, move or delete there, and never copy the organizer's CSVs into git.
