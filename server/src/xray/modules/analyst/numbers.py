@@ -7,9 +7,10 @@ results hold or that follows deterministically from them:
                   median, sum) and their changes last - first and max - min; cells cited with a ref path
                   rows.<i>.<column>; every cell of a result with at most SMALL_RESULT_ROWS rows.
   percentages     ("%", "foiz", "percent", "p.p."): percent facts and percent columns (with their changes in
-                  percentage points), share or ratio values x 100, and the relative changes first -> last and
-                  min -> max of a measure column. A count never supports a percentage. A direction word in the same clause
-                  (oshdi / tushdi, rose / fell) or a minus sign must match the sign of the value.
+                  percentage points), share or ratio values x 100, and the relative changes of a measure column
+                  from first to last and between its extremes (from the earlier extreme to the later one, so the
+                  sign is the direction). A count never supports a percentage. A direction word in the same
+                  clause (oshdi / tushdi, rose / fell) or a minus sign must match the sign of the value.
   multiples       ("N marta", "N times"): last / first and max / min of a measure column, ratio facts.
 
 A percentage written in words ("o'n besh foiz") is refused: it cannot be checked, and digits cost nothing. Other
@@ -276,7 +277,10 @@ def pool_of(stored: Stored, cited_paths: Iterable[str] = ()) -> NumberPool:
             statistics.median(values),
             math.fsum(values),
         ]
-        target += [last - first, high - low]  # for a percent column: the change in percentage points
+        # The change between the extremes keeps its direction: from the extreme that comes first to the one that comes
+        # later (row order, i.e. time order in a series), so a fall from an early maximum never supports "rose".
+        start, end = (low, high) if values.index(low) <= values.index(high) else (high, low)
+        target += [last - first, end - start]  # for a percent column: the changes in percentage points
         if percent:
             continue
         if _SHARE_NAME.search(col.name):
@@ -285,8 +289,9 @@ def pool_of(stored: Stored, cited_paths: Iterable[str] = ()) -> NumberPool:
         if first:
             pool.percent.append((last - first) / abs(first) * 100)
             pool.multiple.append(last / first)
+        if start > 0:
+            pool.percent.append((end - start) / start * 100)
         if low > 0:
-            pool.percent.append((high - low) / low * 100)
             pool.multiple.append(high / low)
     for path in cited_paths:
         try:
@@ -346,7 +351,7 @@ def problems_in(
         elif number.kind == "percent":
             sign = {"up": " with an increase", "down": " with a decrease"}.get(number.direction or "", "")
             problems.append(
-                f"{label}: the percentage '{number.text}'{sign} is not a percent value or a first-to-last / min-to-max "
+                f"{label}: the percentage '{number.text}'{sign} is not a percent value or a first-to-last / extreme-to-extreme "
                 f"change of {source} at that precision"
             )
         elif number.kind == "multiple":

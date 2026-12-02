@@ -182,6 +182,16 @@ def test_a_count_never_supports_a_percentage_and_direction_must_match() -> None:
     assert not _ok("Narx o‘n besh foiz oshdi.", A)  # a percentage in words cannot be checked
 
 
+def test_the_change_between_extremes_keeps_its_direction() -> None:
+    # A falling series whose maximum comes first: 9 500 000 -> 8 600 000 is -9,47 %; the spread is +10,47 %.
+    rows = [["2025-01-06", "9500000", "E1"], ["2025-01-13", "9100000", "E1"], ["2025-01-20", "8600000", "E1"]]
+    falling = stored("res-fall", rows=rows, facts={})
+    assert _ok("Narx 9,5 % ga tushdi.", falling)
+    assert not _ok("Narx 10,5 % ga oshdi.", falling) and not _ok("Narx 9,5 % ga oshdi.", falling)
+    rising = stored("res-rise", rows=list(reversed(rows)), facts={})
+    assert _ok("Narx 10,5 % ga oshdi.", rising) and not _ok("Narx 10,5 % ga tushdi.", rising)
+
+
 # ------------------------------------------------------------------------------------------------ one class per block
 
 
