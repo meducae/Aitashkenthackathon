@@ -237,7 +237,10 @@ def create_runs(
     *,
     seed_override: int | None = None,
     extra_summary: dict[str, Any] | None = None,
+    job_id: UUID | None = None,
 ) -> tuple[UUID, list[RunList]]:
+    """Create the scenario run and its matched baseline. Without job_id a simulation.run job is enqueued; with one,
+    the caller (the detector evaluation job) executes the runs itself."""
     try:
         scenario_id = UUID(req.scenario_id)
     except ValueError as exc:
@@ -286,13 +289,14 @@ def create_runs(
     conn.execute(
         sim.runs.insert().values(id=scenario_run, role="scenario", paired_run_id=baseline_run, **common)
     )
-    job_id = jobs.enqueue(
-        conn,
-        JOB_KIND,
-        {"scenario_run_id": str(scenario_run)},
-        created_by=user_id,
-        max_attempts=2,
-    )
+    if job_id is None:
+        job_id = jobs.enqueue(
+            conn,
+            JOB_KIND,
+            {"scenario_run_id": str(scenario_run)},
+            created_by=user_id,
+            max_attempts=2,
+        )
     ids = [i for i in (baseline_run, scenario_run) if i is not None]
     conn.execute(update(sim.runs).where(sim.runs.c.id.in_(ids)).values(job_id=job_id))
     return job_id, [run_out(get_run_row(conn, i)) for i in ids]
@@ -326,12 +330,21 @@ def build_plan(conn: Connection, scenario_row: dict[str, Any], with_baseline: bo
     spec_row = get_scenario_row(conn, scenario_row["scenario_id"])
     spec, mech = split_spec(spec_row["spec"])
     spec = spec.model_copy(update={"seed": int(scenario_row["seed"])})
-    params = resolve_parameters(conn, spec)
+    params = run_parameters(conn, spec, scenario_row)
     population = build_population(spec, params, mech)
     return compile_plan(spec, params, mech, population, with_baseline=with_baseline)
 
 
-Detector = Callable[[RunPlan, Any, str], dict[str, Any]]
+def run_parameters(conn: Connection, spec: ScenarioSpecV1, run_row: dict[str, Any]) -> ResolvedParameters:
+    """The parameter set recorded on the run at creation (a set activated later never changes an existing run)."""
+    if run_row["parameter_set_id"] is None:
+        return resolve()
+    return resolve_parameters(
+        conn, spec.model_copy(update={"parameter_set_id": str(run_row["parameter_set_id"])})
+    )
+
+
+Detector = Callable[[Any], dict[str, Any]]  # open artefact connection -> detection summary (obs.* only)
 
 
 def execute_runs(
@@ -372,6 +385,9 @@ def execute_runs(
             "horizon_days": plan.T,
             "fraction": round((replicate + day / plan.T) / replicates, 4),
         }
+        publish(fields)
+
+    def publish(fields: dict[str, Any]) -> None:
         with engine.begin() as conn:
             conn.execute(
                 update(sim.runs).where(sim.runs.c.id.in_(list(ids.values()))).values(progress=fields)
@@ -402,9 +418,13 @@ def execute_runs(
                     checks[key] = checks.get(key, 0.0) + value / replicates
             if check_cancelled is not None:
                 check_cancelled()
-        detection_summary: dict[str, Any] = {}
+        detection: dict[str, dict[str, Any]] = {name: {} for name in writers}
         if run_detectors and detectors is not None:
-            detection_summary = detectors(plan, writers["scenario"].con, str(ids["scenario"]))
+            for name, writer in writers.items():
+                if check_cancelled is not None:
+                    check_cancelled()
+                publish({"stage": "screening", "variant": name, "fraction": 1.0})
+                detection[name] = detectors(writer.con)
         stored = {}
         for name, writer in writers.items():
             path = writer.finalize(
@@ -432,7 +452,7 @@ def execute_runs(
                     artifact_key=obj.key,
                     artifact_sha256=obj.sha256,
                     artifact_rows=rows,
-                    metrics={**metrics, "detections": detection_summary if name == "scenario" else {}},
+                    metrics={**metrics, "detections": detection[name]},
                     summary={
                         **(scenario["summary"] or {}),
                         "observation_replicates": obs_reps,

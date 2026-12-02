@@ -16,6 +16,12 @@ from xray.core.schemas import JobRef, Page
 from xray.modules.iam.deps import require
 from xray.modules.iam.service import Principal
 from xray.modules.simulation import runs
+from xray.modules.simulation.evaluation import service as evaluation
+from xray.modules.simulation.evaluation.service import (
+    DetectorEvaluationOut,
+    DetectorEvaluationRequest,
+    EvaluationRef,
+)
 from xray.modules.simulation.impact import ImpactQuery, consumer_impact
 from xray.modules.simulation.parameters_api import ParameterSetOut, current_parameters
 from xray.modules.simulation.results import (
@@ -25,6 +31,7 @@ from xray.modules.simulation.results import (
     ResultsQuery,
     compare_runs,
     observations_page,
+    run_cards,
     run_results,
 )
 from xray.modules.simulation.runs import RunList, ScenarioSpecIn, ScenarioWithMechanisms
@@ -144,6 +151,36 @@ def get_consumer_impact(
 @router.get("/simulation/parameters", response_model=ParameterSetOut)
 def get_parameters(_: Principal = Depends(require(READ)), conn: Connection = DB) -> ParameterSetOut:
     return current_parameters(conn)
+
+
+@router.get("/simulation/runs/{run_id}/cards", response_model=AnalyticResult)
+def get_cards(run_id: UUID, _: Principal = Depends(require(READ)), conn: Connection = DB) -> AnalyticResult:
+    return run_cards(runs.get_run_row(conn, run_id))
+
+
+@router.post("/detector-evaluations", response_model=EvaluationRef, status_code=202)
+def start_evaluation(
+    req: DetectorEvaluationRequest, principal: Principal = Depends(require(WRITE)), conn: Connection = DB
+) -> EvaluationRef:
+    return evaluation.create_evaluation(conn, req, principal.user_id)
+
+
+@router.get("/detector-evaluations", response_model=Page[DetectorEvaluationOut])
+def list_evaluations(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    _: Principal = Depends(require(READ)),
+    conn: Connection = DB,
+) -> Page[DetectorEvaluationOut]:
+    items, total = evaluation.list_evaluations(conn, limit, offset)
+    return Page(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/detector-evaluations/{evaluation_id}", response_model=DetectorEvaluationOut)
+def get_evaluation(
+    evaluation_id: UUID, _: Principal = Depends(require(READ)), conn: Connection = DB
+) -> DetectorEvaluationOut:
+    return evaluation.get_evaluation(conn, evaluation_id)
 
 
 def _uuid(value: str) -> UUID:

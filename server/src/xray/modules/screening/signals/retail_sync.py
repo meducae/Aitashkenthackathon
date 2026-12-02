@@ -35,6 +35,7 @@ A result for a date uses only observations up to that date."""
 from __future__ import annotations
 
 import math
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -53,7 +54,6 @@ from xray.modules.screening.signals.grouping import (
     Thresholds,
     assess,
     find_group,
-    median,
 )
 
 METHOD_ID = "retail_daily_sync"
@@ -204,14 +204,18 @@ def prepare(frame: pd.DataFrame, data_class: str | None) -> tuple[pd.DataFrame, 
     ]
     key = ["entity_id", "product_key", "obs_date"]
     identity = [*key, "price", "promo", "region_id", "owner_id"]
-    record = df.groupby(identity, dropna=False, sort=False).ngroup()
-    refs = df.groupby(record, sort=False)["source_refs"].agg(lambda v: sorted(set(v)))
+    dup_any = df.duplicated(identity, keep=False)
     dup_mask = df.duplicated(identity, keep="first")
     # A re-imported identical file repeats the same source line: no quality row for that, just one record.
     same_line = df.duplicated([*identity, "source_refs"], keep="first")
     flag(df[dup_mask & ~same_line], "duplicate")
-    df = df[~dup_mask].copy()
-    df["source_refs"] = [refs[g] for g in record[~dup_mask]]
+    refs = pd.Series([[r] for r in df["source_refs"]], index=df.index, dtype=object)
+    if dup_any.any():
+        dups = df[dup_any]
+        record = dups.groupby(identity, dropna=False, sort=False).ngroup()
+        merged = dups.groupby(record, sort=False)["source_refs"].agg(lambda v: sorted(set(v)))
+        refs.loc[dups.index] = [merged[g] for g in record]
+    df = df.assign(source_refs=refs)[~dup_mask].copy()
     conflict = df.duplicated(key, keep=False)
     flag(df[conflict], "conflict")
     df = df[~conflict]
@@ -353,15 +357,13 @@ def detect(
             owner_days[(product, label)] = {
                 d: set(map(str, g["owner_id"])) for d, g in in_search.groupby("obs_date", sort=False)
             }
-            for day, rows in in_search.groupby("obs_date", sort=True):
+            search_by_day = _owner_values_by_day(in_search)
+            control_by_day = _owner_values_by_day(in_control) if in_control is not None else None
+            for day in sorted(search_by_day):
                 if date_from is not None and day < date_from:
                     continue
-                search_moves = _owner_values(rows)
-                control_pool = (
-                    _owner_values(in_control[in_control["obs_date"] == day])
-                    if in_control is not None
-                    else None
-                )
+                search_moves = search_by_day[day]
+                control_pool = control_by_day.get(day, {}) if control_by_day is not None else None
                 for direction in DIRECTIONS:
                     group = find_group(
                         search_moves,
@@ -405,9 +407,15 @@ def detect(
     )
 
 
-def _owner_values(rows: pd.DataFrame) -> dict[str, float]:
-    # An owner present in several regions of the set gives one value: the median of its region values.
-    return {str(o): float(median(list(g["r"]))) for o, g in rows.groupby("owner_id")}
+def _owner_values_by_day(rows: pd.DataFrame) -> dict[date, dict[str, float]]:
+    # An owner present in several regions of the set gives one value per day: the median of its region values.
+    out: dict[date, dict[str, float]] = {}
+    if rows.empty:
+        return out
+    values = rows.groupby(["obs_date", "owner_id"], sort=True)["r"].median()
+    for (day, owner), r in values.items():
+        out.setdefault(day, {})[str(owner)] = float(r)
+    return out
 
 
 def _activity(obs: pd.DataFrame) -> dict[str, list[date]]:
@@ -532,49 +540,66 @@ def _episodes(
 def _single_jumps(
     moves: pd.DataFrame, params: RetailParams, date_from: date | None
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Per owner and SKU, one value per day (median over regions); the history of day t is every value on the
+    calendar days t-28 .. t-1. Vectorised over a calendar grid; empty days are NaN and never count as history."""
     jumps: list[dict[str, Any]] = []
     reasons: list[dict[str, Any]] = []
-    for (owner, product), rows in moves.groupby(["owner_id", "product_key"], sort=True):
-        per_day = rows.groupby("obs_date")["r"].median().sort_index()
-        days = list(per_day.index)
-        values = per_day.to_numpy(float)
-        for i, day in enumerate(days):
-            if date_from is not None and day < date_from:
-                continue
-            start = day - timedelta(days=params.jump_window_days)
-            hist = [values[j] for j in range(i) if start <= days[j] < day]
-            r = float(values[i])
-            if len(hist) < params.jump_min_history:
-                if abs(r) >= params.jump_min_pp:
-                    reasons.append(
-                        {
-                            "owner_id": owner,
-                            "product_key": product,
-                            "obs_date": day,
-                            "r": r,
-                            "history": len(hist),
-                            "reason_uz": f"Oldingi {params.jump_window_days} kunda {len(hist)} ta yaroqli o‘zgarish "
-                            f"(kamida {params.jump_min_history} kerak)",
-                        }
-                    )
-                continue
-            m = float(np.median(hist))
-            mad = float(np.median(np.abs(np.array(hist) - m)))
-            limit = max(params.jump_min_pp, params.jump_mad_k * 1.4826 * mad)
-            if abs(r - m) >= limit - EPS:
-                jumps.append(
-                    {
-                        "owner_id": owner,
-                        "product_key": product,
-                        "obs_date": day,
-                        "r": r,
-                        "median": m,
-                        "mad": mad,
-                        "limit": limit,
-                        "direction": "up" if r - m > 0 else "down",
-                        "card": None,
-                    }
-                )
+    if moves.empty:
+        return jumps, reasons
+    w = params.jump_window_days
+    for product, part in moves.groupby("product_key", sort=True):
+        per = part.groupby(["owner_id", "obs_date"], sort=True)["r"].median()
+        owners = sorted({str(o) for o in per.index.get_level_values(0)})
+        first = min(per.index.get_level_values(1))
+        last = max(per.index.get_level_values(1))
+        n_days = (last - first).days + 1
+        grid = np.full((len(owners), n_days), np.nan)
+        row_of = {o: i for i, o in enumerate(owners)}
+        for (owner, day), r in per.items():
+            grid[row_of[str(owner)], (day - first).days] = r
+        padded = np.concatenate([np.full((len(owners), w), np.nan), grid], axis=1)
+        windows = np.lib.stride_tricks.sliding_window_view(padded, w, axis=1)[:, :n_days]
+        count = np.sum(~np.isnan(windows), axis=-1)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN windows: no history
+            m = np.nanmedian(windows, axis=-1)
+            mad = np.nanmedian(np.abs(windows - m[..., None]), axis=-1)
+        limit = np.maximum(params.jump_min_pp, params.jump_mad_k * 1.4826 * mad)
+        current = ~np.isnan(grid)
+        if date_from is not None:
+            current[:, : max(0, (date_from - first).days)] = False
+        enough = count >= params.jump_min_history
+        is_jump = current & enough & (np.abs(grid - m) >= limit - EPS)
+        short = current & ~enough & (np.abs(grid) >= params.jump_min_pp)
+        for i, j in zip(*np.nonzero(is_jump), strict=True):
+            r, med = float(grid[i, j]), float(m[i, j])
+            jumps.append(
+                {
+                    "owner_id": owners[i],
+                    "product_key": product,
+                    "obs_date": first + timedelta(days=int(j)),
+                    "r": r,
+                    "median": med,
+                    "mad": float(mad[i, j]),
+                    "limit": float(limit[i, j]),
+                    "direction": "up" if r - med > 0 else "down",
+                    "card": None,
+                }
+            )
+        for i, j in zip(*np.nonzero(short), strict=True):
+            reasons.append(
+                {
+                    "owner_id": owners[i],
+                    "product_key": product,
+                    "obs_date": first + timedelta(days=int(j)),
+                    "r": float(grid[i, j]),
+                    "history": int(count[i, j]),
+                    "reason_uz": f"Oldingi {w} kunda {int(count[i, j])} ta yaroqli o‘zgarish "
+                    f"(kamida {params.jump_min_history} kerak)",
+                }
+            )
+    jumps.sort(key=lambda j: (j["owner_id"], j["product_key"], j["obs_date"]))
+    reasons.sort(key=lambda j: (j["owner_id"], j["product_key"], j["obs_date"]))
     return jumps, reasons
 
 

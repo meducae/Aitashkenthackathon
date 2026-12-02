@@ -5,15 +5,18 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import update
+
+from xray.db.schema import sim
 from xray.modules.ops.jobs import JobCancelled, JobContext, handler
+from xray.modules.simulation.evaluation import service as evaluation
+from xray.modules.simulation.evaluation.detect import run_detectors_on_artifact
 from xray.modules.simulation.runs import JOB_KIND, execute_runs, mark_finished
 
 
 @handler(JOB_KIND)
 def run_simulation(ctx: JobContext) -> dict[str, Any]:
     run_id = UUID(str(ctx.payload["scenario_run_id"]))
-    from xray.modules.simulation.evaluation.pipeline import run_detectors_on_artifact
-
     try:
         return execute_runs(
             ctx.engine,
@@ -32,4 +35,26 @@ def run_simulation(ctx: JobContext) -> dict[str, Any]:
             "failed",
             {"reason": "exception", "type": type(exc).__name__, "message": str(exc)[:500]},
         )
+        raise
+
+
+@handler(evaluation.JOB_KIND)
+def run_detector_evaluation(ctx: JobContext) -> dict[str, Any]:
+    ids = [UUID(i) for i in ctx.payload["evaluation_ids"]]
+    try:
+        return evaluation.execute_evaluation(
+            ctx.engine,
+            ctx.payload,
+            ctx.job_id,
+            progress=lambda fields: ctx.progress(**fields),
+            check_cancelled=ctx.check_cancelled,
+        )
+    except BaseException as exc:
+        status = "cancelled" if isinstance(exc, JobCancelled) else "failed"
+        with ctx.engine.begin() as conn:
+            conn.execute(
+                update(sim.detector_evaluations)
+                .where(sim.detector_evaluations.c.id.in_(ids))
+                .values(status=status, metrics={"error": type(exc).__name__, "message": str(exc)[:500]})
+            )
         raise

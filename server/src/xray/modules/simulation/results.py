@@ -4,7 +4,7 @@ model, so a result is reproducible from the stored outputs and their sha256."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Literal
 
 import numpy as np
@@ -455,4 +455,68 @@ def observations_page(run_row: dict[str, Any], q: ObservationsQuery) -> Observat
         total=total,
         limit=q.limit,
         offset=q.offset,
+    )
+
+
+def run_cards(run_row: dict[str, Any]) -> AnalyticResult:
+    """Detector cards stored in the run artefact (detector output only; the truth is never part of an artefact)."""
+    from xray.modules.simulation.evaluation.detect import read_cards
+
+    key = _require_artifact(run_row)
+    con = open_artifact(key)
+    try:
+        cards = read_cards(con)
+        start = con.execute("SELECT CAST(min(obs_date) AS DATE) FROM sim.dates").fetchone()
+    finally:
+        con.close()
+    first = start[0] if start else None
+    rows = [
+        [
+            r["detector"],
+            int(r["replicate"]),
+            int(r["rank"]),
+            r["product_key"],
+            r["direction"],
+            first + timedelta(days=int(r["start_day"])) if first else None,
+            first + timedelta(days=int(r["end_day"])) if first else None,
+            len(r["units"]),
+            ", ".join(r["units"]),
+            r["d_pp"],
+            bool(r["control_moved"]),
+            bool(r["repeated"]),
+        ]
+        for r in cards.to_dict("records")
+    ]
+    columns = [
+        col("detector", ColumnType.string, ColumnRole.dimension, "Detektor"),
+        col("replicate", ColumnType.integer, ColumnRole.dimension, "Replikatsiya"),
+        col("rank", ColumnType.integer, ColumnRole.annotation, "Navbat o‘rni"),
+        col("product_key", ColumnType.string, ColumnRole.identifier, "Mahsulot"),
+        col("direction", ColumnType.string, ColumnRole.dimension, "Yo‘nalish"),
+        col("start_date", ColumnType.date, ColumnRole.dimension, "Boshlanish"),
+        col("end_date", ColumnType.date, ColumnRole.dimension, "Tugash"),
+        col("units", ColumnType.integer, ColumnRole.measure, "Birliklar soni", "ta"),
+        col("unit_ids", ColumnType.string, ColumnRole.annotation, "Birliklar (virtual kodlar)"),
+        col("d_pp", ColumnType.number, ColumnRole.measure, "d (guruh − nazorat)", "f.p."),
+        col("control_moved", ColumnType.boolean, ColumnRole.annotation, "Nazorat ham siljigan"),
+        col("repeated", ColumnType.boolean, ColumnRole.annotation, "Takroriy"),
+    ]
+    return AnalyticResult(
+        kind="simulation.cards",
+        title_uz="Simulyatsiya: detektor kartalari",
+        context=sim_context(run_row),
+        params={},
+        eligibility=Eligibility(eligible=True),
+        tables=[table("cards", "Detektor kartalari (tartib — ehtimol emas)", columns, rows)],
+        facts=[Fact(name="cards", label_uz="Kartalar", value=len(rows), unit="ta")],
+        quality=QualityReport(
+            eligible_observations=len(rows),
+            limitations=[
+                NOTE_VIRTUAL,
+                "Statistik signal — tahlilchi uchun yo‘nalish, qoidabuzarlik xulosasi emas.",
+            ],
+        ),
+        method=RUN_METHOD,
+        source_refs=[_ref(run_row, "eval.cards", len(rows))],
+        computed_at=utcnow(),
     )
