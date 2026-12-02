@@ -29,12 +29,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
-from sqlalchemy import Connection, select
+from sqlalchemy import Connection, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from xray.contracts.surveillance import CellFlag, EpisodeMode, LegendItem, MonitoringRule
 from xray.db.schema import ana, reg
 from xray.modules.surveillance.engine import RateTable
+
+METHOD_ID = "uzex_daily_surveillance"  # ana.screening_runs.method_id of surveillance runs
 
 EPISODE_MODES = ("strict", "non_decreasing", "flat_interrupted")
 LEGAL_BASIS_716 = "716-son qaror bilan tasdiqlangan Nizomning 3-bandi"
@@ -57,7 +59,9 @@ DEFAULTS: tuple[RuleDefault, ...] = (
     RuleDefault(
         "price_episode",
         "1",
-        {"mode": "strict", "min_move_pct": 0.0, "max_gap_trading_days": 2, "max_flat_run": 2},
+        # 0.01 %: uzex.uz range_max carries 1-so‘m rounding jitter (13 601 999 -> 13 602 000); smaller changes show as
+        # below_min_move with their exact value, and min_move_pct = 0 reproduces the raw spreadsheet.
+        {"mode": "strict", "min_move_pct": 0.01, "max_gap_trading_days": 2, "max_flat_run": 2},
         "Narx o‘sish epizodi: oxirgi o‘smagan kundan keyingi birinchi o‘sishdan boshlanadi. strict — faqat "
         "ketma-ket o‘sishlar; non_decreasing — o‘zgarmagan kunlar epizodni uzmaydi; flat_interrupted — ko‘pi bilan "
         "max_flat_run o‘zgarmagan kun. Epizod max_gap_trading_days dan ko‘p kuzatilmagan savdo kunidan o‘tmaydi. "
@@ -183,10 +187,44 @@ def default_rules() -> RuleSet:
     )
 
 
+def _version_used(conn: Connection, rule_id: str, version: str) -> bool:
+    """Whether a stored surveillance run recorded this rule version (its params are then immutable)."""
+    runs = ana.screening_runs
+    used = conn.execute(
+        select(func.count())
+        .select_from(runs)
+        .where(runs.c.method_id == METHOD_ID, runs.c.params["rule_versions"][rule_id].astext == version)
+    ).scalar_one()
+    return bool(used)
+
+
 def seed_default_rules(conn: Connection) -> int:
-    """Insert version 1 of every rule when absent; a rule with no active version gets its default activated."""
+    """Insert version 1 of every rule when absent; a rule with no active version gets its default activated.
+
+    A stored default version whose params differ from the code's default is refreshed only while no run has recorded
+    that version; once a run used it, it stays as stored (a change then needs a new version)."""
     inserted = 0
     for d in DEFAULTS:
+        stored = conn.execute(
+            select(
+                ana.monitoring_rules.c.params,
+                ana.monitoring_rules.c.description_uz,
+                ana.monitoring_rules.c.legal_basis,
+            ).where(ana.monitoring_rules.c.rule_id == d.rule_id, ana.monitoring_rules.c.version == d.version)
+        ).first()
+        if (
+            stored is not None
+            and (dict(stored.params), stored.description_uz, stored.legal_basis)
+            != (d.params, d.description_uz, d.legal_basis)
+            and not _version_used(conn, d.rule_id, d.version)
+        ):
+            conn.execute(
+                ana.monitoring_rules.update()
+                .where(
+                    ana.monitoring_rules.c.rule_id == d.rule_id, ana.monitoring_rules.c.version == d.version
+                )
+                .values(params=d.params, description_uz=d.description_uz, legal_basis=d.legal_basis)
+            )
         result = conn.execute(
             insert(ana.monitoring_rules)
             .values(
@@ -345,7 +383,8 @@ def legend(
         (
             "below_min_move",
             "Ahamiyatsiz o‘zgarish",
-            f"0 < |r| < {min_move_pct:g} % (eng kichik siljish chegarasi)",
+            f"0 < |r| < {min_move_pct:g} % (eng kichik siljish chegarasi, {ep}); aniq o‘zgarish katakda ko‘rsatiladi, "
+            "o‘sish yoki epizod hisoblanmaydi. Chegara 0 qilinsa, har qanday o‘zgarish hisobga olinadi (xom jadval)",
             None,
         ),
         (

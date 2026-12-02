@@ -5,15 +5,24 @@ from __future__ import annotations
 
 import csv
 import io
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from surveillance_helpers import NO_RATES
 
+from xray.contracts.surveillance import MatrixRequest
 from xray.core.schemas import Provenance
+from xray.modules.surveillance import service
 from xray.modules.surveillance.rules import default_rules
-from xray.modules.surveillance.upload import CSV_COLUMNS, verify_upload
+from xray.modules.surveillance.upload import (
+    CSV_COLUMNS,
+    UPLOAD_DATASET,
+    load_into_duckdb,
+    parse_csv,
+    verify_upload,
+)
 
 SOURCE = Path(__file__).resolve().parents[3] / "data" / "reference" / "uzex-shakar-2024.csv"
 PRICE_TYPE = {"Minimum": "range_min", "Maksimum": "range_max"}
@@ -98,3 +107,58 @@ def test_sudden_increases_are_recomputable_from_their_lines(converted) -> None: 
         pct = float((Decimal(cur["price"]) / Decimal(prev["price"]) - 1) * 100)
         assert s.observed["change_pct"] == pytest.approx(pct, abs=1e-4) and pct >= 5.0
         assert cur["date"] == s.start_date.isoformat() and s.observed["previous_date"] == prev["date"]
+
+
+def _angren_max_matrix(converted, min_move_pct: float):  # type: ignore[no-untyped-def]
+    raw, _ = converted
+    rows, rejected, _ = parse_csv(raw)
+    assert rejected == []
+    con = load_into_duckdb(rows, Provenance.observed_public)
+    try:
+        service.clear_cache()
+        req = MatrixRequest(
+            dataset_id=UPLOAD_DATASET,
+            entity_id=["Angren Shakar"],
+            price_type="range_max",
+            date_from=date(2024, 3, 18),
+            date_to=date(2024, 12, 26),
+            min_move_pct=min_move_pct,
+        )
+        resp = service.matrix(con, "upload-reference", req, default_rules(), NO_RATES)
+    finally:
+        con.close()
+        service.clear_cache()
+    [row] = resp.rows
+    return resp, [c for c in row.cells if c.status == "observed"]
+
+
+def test_rounding_jitter_is_not_painted_at_the_default_floor(converted) -> None:  # type: ignore[no-untyped-def]
+    """Angren range_max moves by single so‘m (e.g. 13 601 999 -> 13 602 000). At the rule's default floor those changes
+    are shown with their exact value as below_min_move and start no episode; at 0 they count as increases."""
+    floor = default_rules().f("price_episode", "min_move_pct")
+    assert floor == 0.01
+    resp, cells = _angren_max_matrix(converted, floor)
+
+    def exact_pct(c):  # type: ignore[no-untyped-def]
+        return (c.change_abs / (c.price - c.change_abs)) * 100
+
+    jitter = [c for c in cells if c.change_abs and abs(exact_pct(c)) < floor]
+    assert len([c for c in jitter if c.change_abs > 0]) == 24  # of 37 increases in the file
+    assert all(
+        c.change_pct != 0 for c in jitter
+    )  # shown to 6 decimals: a 1-so‘m step is not displayed as 0 %
+    painted = {"increase", "decrease", "consecutive_increase", "episode", "episode_start", "sudden_increase"}
+    for c in jitter:
+        assert "below_min_move" in c.flags and not painted & set(c.flags), (c.date, c.flags)
+        assert c.change_abs is not None and c.change_abs != 0  # the exact change is still shown
+    below = next(i for i in resp.legend if i.flag == "below_min_move")
+    assert "0.01 %" in below.condition and "price_episode v1" in below.condition and below.tone == "neutral"
+
+    raw_resp, raw_cells = _angren_max_matrix(converted, 0.0)
+    by_date = {c.date: c for c in raw_cells}
+    rising = [by_date[c.date] for c in jitter if c.change_abs > 0]
+    assert all("increase" in c.flags and "below_min_move" not in c.flags for c in rising)
+    red = sum("consecutive_increase" in c.flags for c in raw_cells)
+    red_jitter = sum("consecutive_increase" in c.flags for c in rising)
+    assert red_jitter > 0  # at 0, rounding noise is painted red as consecutive increases
+    assert sum("consecutive_increase" in c.flags for c in cells) < red

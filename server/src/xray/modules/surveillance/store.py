@@ -24,8 +24,8 @@ from xray.core.ids import uuid7
 from xray.core.schemas import Page
 from xray.core.timeutil import utcnow
 from xray.db.schema import ana
-from xray.modules.surveillance.rules import RuleSet
-from xray.modules.surveillance.service import METHOD_ID, METHOD_VERSION, Computation, episode_model
+from xray.modules.surveillance.rules import METHOD_ID, RuleSet
+from xray.modules.surveillance.service import METHOD_VERSION, Computation, episode_model
 
 CHUNK = 1000
 

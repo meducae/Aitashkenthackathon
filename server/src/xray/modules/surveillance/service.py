@@ -62,7 +62,6 @@ from xray.modules.surveillance.engine import (
 )
 from xray.modules.surveillance.rules import RuleSet, legend
 
-METHOD_ID = "uzex_daily_surveillance"
 METHOD_VERSION = "1"
 DEFAULT_WINDOW_DAYS = 92
 EXPORT_MAX_ROWS = 2000
@@ -446,7 +445,9 @@ def series_cells(
                 date=d,
                 status="observed",
                 price=points[i].price,
-                change_pct=round(change.pct, 4) if change else None,
+                change_pct=round(change.pct, 6)
+                if change
+                else None,  # 6 decimals: a 1-so‘m step stays non-zero
                 change_abs=change.abs_change if change else None,
                 flags=flags,  # type: ignore[arg-type]
                 observation_ids=list(points[i].observation_ids),
@@ -494,7 +495,7 @@ def matrix_row(
         price_unit_label=s.price_unit_label,
         cells=series_cells(r, calendar, dates, rules),
         last_price=s.points[last].price if last is not None else None,
-        last_change_pct=round(r.changes[last - 1].pct, 4) if last else None,
+        last_change_pct=round(r.changes[last - 1].pct, 6) if last else None,
         consecutive_increases=current.increases if current else 0,
         period_change_pct=(
             round(float((s.points[last].price / s.points[first].price - 1) * 100), 4)
