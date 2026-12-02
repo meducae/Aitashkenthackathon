@@ -316,3 +316,35 @@ def test_chain_paths_agents_and_run_filters(analyst, engine) -> None:  # type: i
     assert ids[True] | ids[False] == {run["id"], base["id"]} and not ids[True] & ids[False]
     if run["summary"].get("parameter_set_id") is None:
         assert ids[False] == {run["id"], base["id"]}
+
+
+def test_only_the_run_owner_may_cancel(analyst, users, engine, app) -> None:  # type: ignore[no-untyped-def]
+    from fastapi.testclient import TestClient
+
+    job = start(analyst, create(analyst)["id"])
+    scen = runs_of(analyst, job["job_id"])["scenario"]
+    with TestClient(app) as other:
+        users.login(other, ["analyst"])
+        resp = other.post(f"{API}/simulation/runs/{scen['id']}/cancel")
+        assert resp.status_code == 403 and "not_run_owner" in resp.text
+    drain(engine, "simulation.run")
+    assert {r["status"] for r in runs_of(analyst, job["job_id"]).values()} == {"succeeded"}
+
+
+def test_unpaired_runs_must_share_everything_but_the_treatment() -> None:
+    from xray.modules.simulation.results import comparability_differences
+
+    spec = {"products": ["a"], "start_date": "2025-01-06", "population": {"owners": 5}, "shocks": [1]}
+    run = {
+        "seed": "7",
+        "horizon_days": 60,
+        "n_agents": 5,
+        "n_products": 1,
+        "parameter_set_id": None,
+        "engine_version": "sim-engine.2",
+        "scenario_spec": spec,
+    }
+    other = run | {"scenario_spec": spec | {"shocks": [2]}}
+    assert comparability_differences(run, other) == []  # only the shocks differ
+    changed = other | {"parameter_set_id": "x", "scenario_spec": spec | {"population": {"owners": 6}}}
+    assert comparability_differences(run, changed) == ["parameter_set_id", "spec.population"]

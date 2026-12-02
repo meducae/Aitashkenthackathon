@@ -36,7 +36,7 @@ import numpy as np
 from xray.modules.simulation.plan import RunPlan
 from xray.modules.simulation.seeds import replicate_stream
 
-ENGINE_VERSION = "sim-engine.1"
+ENGINE_VERSION = "sim-engine.2"  # 2: random-stream keys from sha256 of the whole component name
 
 PD_FIELDS = (
     "n_active",

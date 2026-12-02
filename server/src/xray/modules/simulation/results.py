@@ -33,6 +33,21 @@ NOTE_NOT_FORECAST = (
     "Kontrfaktual ssenariy: mustaqil tasdiqlanmagan bashorat modeli emas, kelajak narxlari prognozi sifatida "
     "talqin qilinmaydi."
 )
+MIN_REPLICATES_95 = 40
+NOTE_MONTE_CARLO = (
+    "Oraliqlar — replikatsiyalar orasidagi 2,5–97,5 persentil: faqat Monte-Karlo shovqini, parametrlar noaniqligi "
+    f"kiritilmagan; «95% oraliq» deb faqat kamida {MIN_REPLICATES_95} replikatsiyada ataladi."
+)
+
+
+def interval_label(replicates: int) -> str:
+    return (
+        "95% oraliq (Monte-Karlo)"
+        if replicates >= MIN_REPLICATES_95
+        else f"{replicates} replikatsiya oralig‘i"
+    )
+
+
 NOTE_CHANGE_FREQ = (
     "Kunlik narx o‘zgarish chastotasi kunlik sotuvchi ma’lumoti bilan tasdiqlanmagan: ssenariy farazi."
 )
@@ -332,7 +347,8 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
         ],
         facts=facts,
         quality=QualityReport(
-            eligible_observations=len(frame), limitations=[NOTE_VIRTUAL, NOTE_NOT_FORECAST, NOTE_CHANGE_FREQ]
+            eligible_observations=len(frame),
+            limitations=[NOTE_VIRTUAL, NOTE_NOT_FORECAST, NOTE_CHANGE_FREQ, NOTE_MONTE_CARLO],
         ),
         method=RUN_METHOD,
         source_refs=[_ref(run_row, "sim.product_day", len(frame))],
@@ -414,20 +430,27 @@ def _ref(run_row: dict[str, Any], tbl: str, count: int) -> SourceRef:
     )
 
 
+RUN_FIELDS_EQUAL = ("seed", "horizon_days", "n_agents", "n_products", "parameter_set_id", "engine_version")
+SPEC_FIELDS_EQUAL = ("products", "regions", "start_date", "population", "demand", "pricing", "replicates")
+
+
+def comparability_differences(base_row: dict[str, Any], scen_row: dict[str, Any]) -> list[str]:
+    """What differs between two unpaired runs besides the treatment (shocks, coordination tests)."""
+    out = [k for k in RUN_FIELDS_EQUAL if str(base_row.get(k)) != str(scen_row.get(k))]
+    b, s = base_row.get("scenario_spec") or {}, scen_row.get("scenario_spec") or {}
+    return out + [f"spec.{k}" for k in SPEC_FIELDS_EQUAL if b.get(k) != s.get(k)]
+
+
 def compare_runs(base_row: dict[str, Any], scen_row: dict[str, Any], req: CompareRequest) -> AnalyticResult:
     """Scenario minus baseline per product and period, paired by replicate (common random numbers)."""
     for row in (base_row, scen_row):
         _require_artifact(row)
     paired = scen_row["paired_run_id"] == base_row["id"]
-    same = (
-        base_row["seed"] == scen_row["seed"]
-        and base_row["horizon_days"] == scen_row["horizon_days"]
-        and base_row["n_agents"] == scen_row["n_agents"]
-        and base_row["n_products"] == scen_row["n_products"]
-    )
-    if not (paired or same):
+    differences = [] if paired else comparability_differences(base_row, scen_row)
+    if differences:
         raise UnprocessableData(
-            "Hisoblar taqqoslanmaydi: urug‘, gorizont va populyatsiya bir xil bo‘lishi kerak.",
+            "Hisoblar taqqoslanmaydi: faqat zarbalar va sinov mexanizmlari farq qilishi mumkin; farq: "
+            + ", ".join(differences),
             code="runs_not_comparable",
         )
     base, _ = _product_day(base_row["artifact_key"], req.product_key)
@@ -490,6 +513,7 @@ def compare_runs(base_row: dict[str, Any], scen_row: dict[str, Any], req: Compar
     d_last, lo_last, hi_last = (
         _interval(last.groupby("replicate")["diff_pct"].mean()) if not last.empty else (None, None, None)
     )
+    n_rep = int(last["replicate"].nunique()) if not last.empty else 0
     return AnalyticResult(
         kind="simulation.compare",
         title_uz="Bazaviy va ssenariy farqi",
@@ -504,13 +528,14 @@ def compare_runs(base_row: dict[str, Any], scen_row: dict[str, Any], req: Compar
                 label_uz="Oxirgi davrdagi narx farqi",
                 value=d_last,
                 unit="%",
-                note=f"95% oraliq: {lo_last:.3f} … {hi_last:.3f}"
+                note=f"{interval_label(n_rep)}: {lo_last:.3f} … {hi_last:.3f}"
                 if lo_last is not None and hi_last is not None
                 else None,
             ),
         ],
         quality=QualityReport(
-            eligible_observations=len(merged), limitations=[NOTE_VIRTUAL, NOTE_NOT_FORECAST]
+            eligible_observations=len(merged),
+            limitations=[NOTE_VIRTUAL, NOTE_NOT_FORECAST, NOTE_MONTE_CARLO],
         ),
         method=RUN_METHOD,
         source_refs=[

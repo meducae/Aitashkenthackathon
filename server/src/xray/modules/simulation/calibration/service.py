@@ -212,14 +212,23 @@ def list_calibrations(conn: Connection, limit: int, offset: int) -> tuple[list[C
     return [_out(r) for r in rows], total
 
 
+Z_LIMIT = 2.0
+
+
 def _agree(
     cal: float | None, cal_se: float | None, val: float | None, val_se: float | None
 ) -> dict[str, Any]:
-    if cal is None or val is None or cal_se is None or val_se is None:
-        return {"z": None, "consistent": None}
+    if (
+        cal is None
+        or val is None
+        or cal_se is None
+        or val_se is None
+        or not (math.isfinite(cal_se) and math.isfinite(val_se))
+    ):
+        return {"z": None, "consistent": None, "validation_value": val}
     denom = math.sqrt(cal_se**2 + val_se**2)
     z = (val - cal) / denom if denom > 0 else (0.0 if val == cal else math.inf)
-    return {"z": z, "consistent": bool(abs(z) <= 2.0)}
+    return {"z": z, "consistent": bool(abs(z) <= Z_LIMIT), "validation_value": val}
 
 
 def estimates(
@@ -242,6 +251,28 @@ def estimates(
                 {"parameter": name, "target": target.name, "estimate": value, "rejected": problems, **v}
             )
             return
+        if v.get("consistent") is False:  # fails the independent window: stays an assumption, never activated
+            checks.append(
+                {
+                    "parameter": name,
+                    "target": target.name,
+                    "estimate": value,
+                    "rejected": [f"validation_failed: |z| = {abs(v['z']):.1f} > {Z_LIMIT:g}"],
+                    **v,
+                }
+            )
+            return
+        record["validation"] = {
+            "status": "passed" if v.get("consistent") else "not_validated",
+            "z": v.get("z"),
+            "validation_value": v.get("validation_value"),
+            "validation_window": {
+                "start": val[target.name].window.start.isoformat(),
+                "end": val[target.name].window.end.isoformat(),
+            }
+            if target.name in val
+            else None,
+        }
         records.append(record)
         checks.append({"parameter": name, "target": target.name, "estimate": value, **v})
 
@@ -256,7 +287,8 @@ def estimates(
             "inflation_annual_pct",
             pct,
             growth,
-            "mean monthly log growth x 12",
+            "SIAT Tashkent market food categories: equal-weighted mean monthly log growth x 12 "
+            "(a proxy for the general price level, not the CPI); SE clustered by year",
             {"lo": lo, "hi": hi},
             _agree(
                 growth.value, growth.se, val["monthly_price_growth"].value, val["monthly_price_growth"].se

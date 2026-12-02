@@ -349,3 +349,13 @@ def test_promotions_discount_the_shelf_price_and_end_together() -> None:
     assert out.trace.promo[10:15, promo].all() and not out.trace.promo[15, promo].any()
     ends = [e for e in plan.truth["baseline"] if e["mechanism"] == "promotion_end"]
     assert ends and ends[0]["start_day"] == 15
+
+
+def test_component_streams_are_distinct_even_with_a_shared_prefix() -> None:
+    from xray.modules.simulation import seeds
+
+    a = seeds.run_stream(7, "missing").random(8)
+    b = seeds.run_stream(7, "missing_sparse").random(8)
+    assert not np.allclose(a, b)
+    names = seeds.RUN_COMPONENTS + seeds.REPLICATE_COMPONENTS
+    assert len({seeds._key(n) for n in names}) == len(names)

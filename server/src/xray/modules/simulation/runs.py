@@ -20,7 +20,7 @@ from pydantic import Field
 from sqlalchemy import Connection, Engine, desc, func, or_, select, update
 
 from xray.contracts.simulation import RunOut, RunRequest, ScenarioOut, ScenarioSpecV1, ValidationReport
-from xray.core.errors import Conflict, NotFound, UnprocessableData
+from xray.core.errors import Conflict, Forbidden, NotFound, UnprocessableData
 from xray.core.ids import uuid7
 from xray.core.timeutil import utcnow
 from xray.db.schema import sim
@@ -324,8 +324,11 @@ def create_runs(
     return job_id, [run_out(get_run_row(conn, i)) for i in ids]
 
 
-def cancel_run(conn: Connection, run_id: UUID) -> RunList:
+def cancel_run(conn: Connection, run_id: UUID, user_id: UUID) -> RunList:
+    """Only the user who started a run may cancel it (a run is one user's compute, not a shared resource)."""
     row = get_run_row(conn, run_id)
+    if row["created_by"] != user_id:
+        raise Forbidden("Hisobni faqat uni boshlagan foydalanuvchi to‘xtata oladi.", code="not_run_owner")
     if row["status"] in ("succeeded", "failed", "cancelled"):
         raise Conflict("Hisob allaqachon yakunlangan.", code="run_finished")
     pair = [run_id] + ([row["paired_run_id"]] if row["paired_run_id"] else [])
@@ -531,4 +534,13 @@ def runs_for_compare(
     for row in (base, scen):
         if row["status"] != "succeeded" or not row["artifact_key"]:
             raise UnprocessableData("Hisob hali tugallanmagan.", code="run_not_ready")
+    specs = dict(
+        conn.execute(
+            select(sim.scenarios.c.id, sim.scenarios.c.spec).where(
+                sim.scenarios.c.id.in_([base["scenario_id"], scen["scenario_id"]])
+            )
+        ).all()
+    )
+    base["scenario_spec"] = specs.get(base["scenario_id"]) or {}
+    scen["scenario_spec"] = specs.get(scen["scenario_id"]) or {}
     return base, scen

@@ -12,7 +12,8 @@ Per replicate, product, region and day the engine stored, over agents active in 
                     -A (P_s^(e+1) - P_b^(e+1)) / (e+1), A = Q_s / P_s^e  (e = -1: -A ln(P_s / P_b)); not defined for the
                     logit model (reported as unavailable)
 
-Reported per group with the mean across replicates and a 95 % interval (2.5th-97.5th percentile across replicates).
+Reported per group with the mean across replicates and the 2.5th-97.5th percentile across replicates: Monte Carlo
+noise only (parameters fixed); labelled a 95 % interval only with at least MIN_REPLICATES_95 replicates.
 Per-unit impact = fixed_basket_diff / q_ref. The illustrative basket multiplies the per-unit impact by an explicitly
 stated number of units per day; it is labelled illustrative, not a household consumption estimate.
 
@@ -46,7 +47,7 @@ from xray.core.timeutil import utcnow
 from xray.db.schema import sim
 from xray.modules.screening.signals.common import col, table
 from xray.modules.simulation.artifacts import open_artifact
-from xray.modules.simulation.results import sim_context
+from xray.modules.simulation.results import NOTE_MONTE_CARLO, interval_label, sim_context
 
 METHOD = MethodInfo(
     method_id="consumer_impact",
@@ -69,6 +70,7 @@ LIMITATIONS = [
     "Iste’mol kamayishi zarar kamayishi degani emas: miqdor va iste’molchi ortiqchaligi alohida ko‘rsatiladi.",
     "Iste’molchi ortiqchaligi talab egri chizig‘ida (zaxira tugashi cheklovisiz) hisoblanadi.",
     "Ikkala hisobda ham faol bo‘lgan agentlar qatnashadi; bozorga kirgan yoki chiqqan agentlar savatda yo‘q.",
+    NOTE_MONTE_CARLO,
 ]
 FIELDS = ("q_ref", "fixed_basket_diff", "exp_baseline", "exp_scenario", "q_baseline", "q_scenario", "dcs")
 
@@ -324,7 +326,7 @@ def _interval(row: dict[str, Any], name: str) -> str | None:
     lo, hi = row.get(f"{name}_lo"), row.get(f"{name}_hi")
     if lo is None or hi is None:
         return None
-    return f"95% oraliq: {lo:,.2f} … {hi:,.2f}"
+    return f"{interval_label(int(row.get('replicates') or 0))}: {lo:,.2f} … {hi:,.2f}"
 
 
 def persist_summary(conn: Connection, baseline_id: UUID, scenario_id: UUID, artifact_key: str) -> int:

@@ -148,8 +148,8 @@ def get_observations(
 
 
 @router.post("/simulation/runs/{run_id}/cancel", response_model=RunList)
-def cancel_run(run_id: UUID, _: Principal = Depends(require(WRITE)), conn: Connection = DB) -> RunList:
-    return runs.cancel_run(conn, run_id)
+def cancel_run(run_id: UUID, me: Principal = Depends(require(WRITE)), conn: Connection = DB) -> RunList:
+    return runs.cancel_run(conn, run_id, me.user_id)
 
 
 @router.post("/simulation/compare", response_model=AnalyticResult)

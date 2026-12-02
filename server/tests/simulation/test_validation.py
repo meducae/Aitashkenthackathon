@@ -107,3 +107,13 @@ def test_zero_elasticity_unknown_strategy_and_oversized_coordination_are_rejecte
             ]
         )
     )
+
+
+def test_replicates_are_part_of_the_work_cap() -> None:
+    big = {
+        "products": [f"p{i}" for i in range(30)],
+        "horizon_days": 730,
+        "population": PopulationSpec(owners=300, branches_per_owner=[1], regions=["r1"]),
+    }
+    assert "too_large" not in codes(make_spec(**big, replicates=100))  # the 300 x 30 x 730 benchmark size
+    assert "too_large" in codes(make_spec(**big, replicates=500))

@@ -11,6 +11,8 @@ from xray.modules.simulation.parameters import ResolvedParameters
 from xray.modules.simulation.units import RULES, causal_graph, value_range
 
 MAX_CELLS = 60_000_000  # agents x products x days of one variant (memory and artefact bound)
+# agents x products x days x replicates x 2 variants of one run (compute bound): 300 x 30 x 730 allows 114 replicates
+MAX_RUN_CELL_DAYS = 1_500_000_000
 VIRTUAL_REGION = "virtual_1"
 
 
@@ -172,6 +174,15 @@ def validate_spec(
                 "population",
                 "too_large",
                 f"agentlar × mahsulotlar × kunlar = {cells:,} > {MAX_CELLS:,}. Ssenariyni kichraytiring.",
+            )
+        )
+    elif cells * spec.replicates * 2 > MAX_RUN_CELL_DAYS:
+        issues.append(
+            _issue(
+                "replicates",
+                "too_large",
+                f"agentlar × mahsulotlar × kunlar × replikatsiyalar × 2 = {cells * spec.replicates * 2:,} > "
+                f"{MAX_RUN_CELL_DAYS:,}. Replikatsiyalarni kamaytiring.",
             )
         )
 
