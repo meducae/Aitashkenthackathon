@@ -56,6 +56,7 @@ _ANALYST = frozenset(
         "cases.edit",
         "sources.read",
         "ai.use",
+        "simulation.run",
     }
 )
 
@@ -111,6 +112,8 @@ ROLES: dict[str, Role] = {
                     "ownership.manage",
                     "fiscal.import",
                     "signals.read",
+                    "regulatory.manage",
+                    "simulation.run",
                 }
             ),
         ),

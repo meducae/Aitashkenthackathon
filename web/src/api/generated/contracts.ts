@@ -947,6 +947,7 @@ export type Flag =
   | "sudden_increase"
   | "sharp_price_swing"
   | "below_min_move";
+export type Tone = "neutral" | "flag";
 export type MeaningUz = string;
 export type Condition = string;
 export type LegalBasis1 = string | null;
@@ -1013,6 +1014,7 @@ export interface MonitoringRule {
 }
 export interface LegendItem {
   flag: Flag;
+  tone: Tone;
   meaning_uz: MeaningUz;
   condition: Condition;
   legal_basis?: LegalBasis1;
@@ -1064,7 +1066,10 @@ export interface SurveillanceSignal {
   kind: Kind;
   data_class: DataClass;
   title: Title;
+  entity_id?: EntityId;
   entity_label: EntityLabel;
+  series_key?: SeriesKey;
+  price_type?: PriceType;
   product_key: ProductKey;
   start_date: StartDate;
   end_date: EndDate;
@@ -1107,7 +1112,10 @@ export type Line = number;
 export type Rejected = RejectedRow[];
 export type Episodes = Episode[];
 export type DataClass1 = string;
+export type EntityId1 = string | null;
 export type EntityLabel1 = string | null;
+export type SeriesKey1 = string | null;
+export type PriceType1 = string | null;
 export type ProductKey1 = string | null;
 export type StartDate1 = string;
 export type EndDate1 = string;
@@ -1162,6 +1170,88 @@ export interface DatasetProductOut {
 export interface DatasetEntityOut {
   entity_id: EntityId;
   entity_label: EntityLabel;
+}
+
+export interface SurveillanceRunOut {
+  id: Id;
+  dataset_id: DatasetId;
+  status: Status;
+  snapshot_id: SnapshotId;
+  rule_versions: RuleVersions;
+  counts: Counts;
+  started_at: StartedAt;
+  finished_at: FinishedAt;
+}
+export interface RuleVersions {
+  [k: string]: string;
+}
+export interface Counts {
+  [k: string]: number;
+}
+
+export type Points = MatrixCell[];
+export type ObservationIds1 = string[];
+export type EntityId2 = string | null;
+export type EntityLabel2 = string | null;
+export type PriceType2 = string | null;
+export type ProductKey2 = string | null;
+export interface EnterpriseSeries {
+  context: DataContext;
+  entity_id: EntityId;
+  entity_label: EntityLabel;
+  product_key: ProductKey;
+  price_type: PriceType;
+  points: Points;
+  episodes: Episodes;
+  signals: Signals;
+}
+export type RegistryId = ("exchange_listed" | "essential_goods") | null;
+/**
+ * @maxItems 20
+ */
+export type DateFrom = string | null;
+export type DateTo = string | null;
+export type MinMovePct = number;
+export type Sort = "cumulative_desc" | "consecutive_desc" | "last_change_desc" | "entity";
+export interface MatrixRequest {
+  dataset_id: DatasetId;
+  registry_id?: RegistryId;
+  product_key?: ProductKey;
+  entity_id?: EntityId;
+  price_type?: PriceType;
+  date_from?: DateFrom;
+  date_to?: DateTo;
+  mode?: Mode;
+  min_move_pct?: MinMovePct;
+  sort?: Sort;
+  limit?: Limit;
+  offset?: Offset;
+}
+
+export type MinCumulativePct = number | null;
+export interface EpisodeQuery {
+  dataset_id: DatasetId;
+  product_key?: ProductKey;
+  entity_id?: EntityId;
+  status?: Status;
+  min_cumulative_pct?: MinCumulativePct;
+  date_from?: DateFrom;
+  date_to?: DateTo;
+  limit?: Limit;
+  offset?: Offset;
+}
+
+export type Tier = ("high" | "medium" | "low" | "info") | null;
+export interface SignalQuery {
+  dataset_id: DatasetId;
+  kind?: Kind;
+  product_key?: ProductKey;
+  entity_id?: EntityId;
+  tier?: Tier;
+  date_from?: DateFrom;
+  date_to?: DateTo;
+  limit?: Limit;
+  offset?: Offset;
 }
 
 export type SpecVersion = "scenario.v1";
@@ -1688,7 +1778,6 @@ export interface Diagnostics {
   [k: string]: number | string | null;
 }
 
-export type RegistryId = "exchange_listed" | "essential_goods";
 export type Position = string;
 export type OfficialName = string;
 export type NameUz = string | null;

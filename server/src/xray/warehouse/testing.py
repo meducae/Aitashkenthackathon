@@ -277,7 +277,7 @@ def build_fixture_snapshot(path: Path) -> FixtureTruth:
     assert n is not None
     con.execute(
         "INSERT INTO meta.datasets VALUES (?, 'fixture', 'Sinov uchun sun’iy reyestr', 'synthetic_evaluation',"
-        " 'executed_transactions', ?, ?, ?, ?)",
+        " 'executed_transactions', ?, ?, ?, ?, NULL)",
         [DATASET, n[1], n[2], n[0], json.dumps(["Faqat avtomatik testlar uchun sun’iy ma’lumot."])],
     )
     con.execute(
@@ -370,7 +370,7 @@ def _add_obs_layer(con: duckdb.DuckDBPyConnection) -> None:
         d += timedelta(days=1)
     con.execute(
         "INSERT INTO meta.datasets VALUES (?, 'fixture', 'Sinov: kunlik narx oralig‘i (sun’iy)',"
-        " 'synthetic_evaluation', 'exchange_price_range', ?, ?, 0, ?)",
+        " 'synthetic_evaluation', 'exchange_price_range', ?, ?, 0, ?, 'fixture_exchange')",
         [t.daily_dataset, days[0], days[-1], json.dumps(["Faqat avtomatik testlar uchun sun’iy ma’lumot."])],
     )
     bases = {"E1": 12_000_000.0, "E2": 12_400_000.0, "E3": 12_200_000.0, "E4": 12_600_000.0}

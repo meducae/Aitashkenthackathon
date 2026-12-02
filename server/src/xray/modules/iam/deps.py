@@ -9,7 +9,7 @@ from collections.abc import Callable
 from fastapi import Depends, Request
 from sqlalchemy import Connection
 
-from xray.core.db import get_conn, get_engine
+from xray.core.db import DB, get_engine
 from xray.core.errors import Forbidden
 from xray.core.logging import log_event, user_id_var
 from xray.modules.audit import service as audit
@@ -46,7 +46,7 @@ def _record_denial(
         log.exception("could not audit a denial")
 
 
-def current_principal(request: Request, conn: Connection = Depends(get_conn)) -> Principal:
+def current_principal(request: Request, conn: Connection = DB) -> Principal:
     settings = get_settings()
     principal = resolve_session(conn, settings, request.cookies.get(settings.cookie_name))
     user_id_var.set(str(principal.user_id))

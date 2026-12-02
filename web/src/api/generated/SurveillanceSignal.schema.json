@@ -20,6 +20,18 @@
    "title": "Title",
    "type": "string"
   },
+  "entity_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Entity Id"
+  },
   "entity_label": {
    "anyOf": [
     {
@@ -30,6 +42,30 @@
     }
    ],
    "title": "Entity Label"
+  },
+  "series_key": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Series Key"
+  },
+  "price_type": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Price Type"
   },
   "product_key": {
    "anyOf": [

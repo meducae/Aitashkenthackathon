@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import Connection, func, select
 
-from xray.core.db import get_conn, get_engine
+from xray.core.db import DB, get_engine
 from xray.core.errors import NotFound
 from xray.core.schemas import Page
 from xray.db.schema import audit as audit_schema
@@ -80,7 +80,7 @@ def login(body: LoginIn, request: Request, response: Response) -> SessionInfo:
 def logout(
     response: Response,
     principal: Principal = Depends(current_principal),
-    conn: Connection = Depends(get_conn),
+    conn: Connection = DB,
 ) -> Response:
     service.logout(conn, principal)
     settings = get_settings()
@@ -98,7 +98,7 @@ def session(principal: Principal = Depends(current_principal)) -> SessionInfo:
 def change_password(
     body: PasswordChangeIn,
     principal: Principal = Depends(current_principal),
-    conn: Connection = Depends(get_conn),
+    conn: Connection = DB,
 ) -> Response:
     service.change_own_password(
         conn, principal=principal, current=body.current_password, new=body.new_password
@@ -133,7 +133,7 @@ def list_users(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     _: Principal = Depends(require("admin.users")),
-    conn: Connection = Depends(get_conn),
+    conn: Connection = DB,
 ) -> Page[AdminUserOut]:
     conds = [iam.users.c.username.ilike(f"%{q.strip().lower()}%")] if q.strip() else []
     total = conn.execute(select(func.count()).select_from(iam.users).where(*conds)).scalar_one()
@@ -151,7 +151,7 @@ def list_users(
 def create_user(
     body: AdminUserCreate,
     actor: Principal = Depends(require("admin.users")),
-    conn: Connection = Depends(get_conn),
+    conn: Connection = DB,
 ) -> AdminUserOut:
     user_id = service.create_user(
         conn,
@@ -171,7 +171,7 @@ def patch_user(
     user_id: UUID,
     body: AdminUserPatch,
     actor: Principal = Depends(require("admin.users")),
-    conn: Connection = Depends(get_conn),
+    conn: Connection = DB,
 ) -> AdminUserOut:
     _admin_user(conn, user_id)
     if body.roles is not None:
@@ -186,7 +186,7 @@ def reset_password(
     user_id: UUID,
     body: AdminPasswordReset,
     actor: Principal = Depends(require("admin.users")),
-    conn: Connection = Depends(get_conn),
+    conn: Connection = DB,
 ) -> Response:
     service.reset_password(conn, user_id=user_id, new_password=body.new_password, actor=actor)
     return Response(status_code=204)
@@ -213,7 +213,7 @@ def audit_events(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     _: Principal = Depends(require("admin.audit")),
-    conn: Connection = Depends(get_conn),
+    conn: Connection = DB,
 ) -> Page[AuditEventOut]:
     e = audit_schema.events
     conds = []
@@ -251,7 +251,5 @@ def audit_events(
 
 
 @admin_router.get("/audit/verify")
-def audit_verify(
-    _: Principal = Depends(require("admin.audit")), conn: Connection = Depends(get_conn)
-) -> dict:
+def audit_verify(_: Principal = Depends(require("admin.audit")), conn: Connection = DB) -> dict:
     return audit.verify(conn)

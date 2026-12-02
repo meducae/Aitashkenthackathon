@@ -9,7 +9,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import Connection, func, select
 
 from xray import __version__
-from xray.core.db import get_conn, ping
+from xray.core.db import DB, ping
 from xray.core.schemas import ApiModel, Page
 from xray.db.schema import ana
 from xray.db.schema.ops import jobs as jobs_table
@@ -91,7 +91,7 @@ def list_jobs(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     _: Principal = Depends(require_any("admin.system", "sources.manage", "snapshots.build", "screening.run")),
-    conn: Connection = Depends(get_conn),
+    conn: Connection = DB,
 ) -> Page[JobOut]:
     conds = []
     if kind:
@@ -111,7 +111,7 @@ def get_job(
     _: Principal = Depends(
         require_any("admin.system", "sources.manage", "snapshots.build", "screening.run", "market.read")
     ),
-    conn: Connection = Depends(get_conn),
+    conn: Connection = DB,
 ) -> JobOut:
     return job_out(jobs.get(conn, job_id))
 
@@ -120,7 +120,7 @@ def get_job(
 def cancel_job(
     job_id: UUID,
     _: Principal = Depends(require_any("admin.system", "sources.manage", "snapshots.build", "screening.run")),
-    conn: Connection = Depends(get_conn),
+    conn: Connection = DB,
 ) -> JobOut:
     return job_out(jobs.request_cancel(conn, job_id))
 
@@ -135,9 +135,7 @@ class SystemStatus(ApiModel):
 
 
 @router.get("/admin/system", response_model=SystemStatus)
-def system_status(
-    _: Principal = Depends(require("admin.system")), conn: Connection = Depends(get_conn)
-) -> SystemStatus:
+def system_status(_: Principal = Depends(require("admin.system")), conn: Connection = DB) -> SystemStatus:
     counts: dict[str, int] = dict(
         conn.execute(select(jobs_table.c.status, func.count()).group_by(jobs_table.c.status)).all()
     )

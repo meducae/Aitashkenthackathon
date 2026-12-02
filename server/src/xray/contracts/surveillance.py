@@ -15,7 +15,9 @@ Endpoints (/api/v1), permission market.read unless stated:
   GET  /surveillance/signals                        SignalQuery -> Page[SurveillanceSignal]   (signals.read)
   GET  /surveillance/signals/{id}                   SurveillanceSignal with evidence rows      (signals.read)
   GET  /surveillance/rules                          list[MonitoringRule] (versions, params, legal basis)
-  POST /surveillance/runs                           {dataset_id} -> JobRef (screening.run): episodes + signals
+  POST /surveillance/runs                           SurveillanceRunRequest -> JobRef (screening.run): episodes + signals
+  GET  /surveillance/runs?dataset_id=               list[SurveillanceRunOut], newest first, so the UI can say
+                                                    "not computed yet" instead of showing an empty list
   POST /surveillance/verify-upload                  multipart form: `file` (price observation CSV v1) and
                                                     `data_class` (form string, a Provenance value) -> UploadVerification:
                                                     the same engine on the uploaded rows only, with line-level lineage
@@ -109,6 +111,9 @@ class MatrixRow(ApiModel):
 
 class LegendItem(ApiModel):
     flag: CellFlag
+    tone: Literal[
+        "neutral", "flag"
+    ]  # "flag" = a documented monitoring condition: drawn red, always with text
     meaning_uz: str
     condition: str  # the exact rule, with thresholds and their version
     legal_basis: str | None = None
@@ -148,6 +153,18 @@ class EpisodeQuery(StrictModel):
     offset: int = Field(default=0, ge=0)
 
 
+class SignalQuery(StrictModel):
+    dataset_id: str
+    kind: list[str] = Field(default_factory=list, max_length=20)
+    product_key: list[str] = Field(default_factory=list, max_length=20)
+    entity_id: list[str] = Field(default_factory=list, max_length=200)
+    tier: Literal["high", "medium", "low", "info"] | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+    limit: int = Field(default=50, ge=1, le=500)
+    offset: int = Field(default=0, ge=0)
+
+
 class Episode(ApiModel):
     id: str
     episode_key: str
@@ -180,7 +197,10 @@ class SurveillanceSignal(ApiModel):
     kind: str  # sudden_price_increase | persistent_price_increase | sharp_price_swing | ...
     data_class: str
     title: str
+    entity_id: str | None = None
     entity_label: str | None
+    series_key: str | None = None
+    price_type: str | None = None
     product_key: str | None
     start_date: date
     end_date: date
@@ -205,6 +225,21 @@ class EnterpriseSeries(ApiModel):
     points: list[MatrixCell]
     episodes: list[Episode]
     signals: list[SurveillanceSignal]
+
+
+class SurveillanceRunRequest(StrictModel):
+    dataset_id: str
+
+
+class SurveillanceRunOut(ApiModel):
+    id: str
+    dataset_id: str
+    status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
+    snapshot_id: str
+    rule_versions: dict[str, str]  # rule_id -> version used
+    counts: dict[str, int]  # series, episodes, signals by kind
+    started_at: str | None
+    finished_at: str | None
 
 
 class PriceTypeOut(ApiModel):

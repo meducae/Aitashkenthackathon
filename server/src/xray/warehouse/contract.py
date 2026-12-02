@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import duckdb
 
-CONTRACT_VERSION = "2.0.0"
+CONTRACT_VERSION = "2.1.0"
 
 SCHEMAS = ("meta", "raw", "norm", "ana", "ref", "retail", "fiscal", "obs")
 
@@ -40,7 +40,8 @@ DDL: tuple[str, ...] = (
         code_version VARCHAR NOT NULL, contract_version VARCHAR NOT NULL, inputs JSON NOT NULL, params JSON NOT NULL)""",
     """CREATE TABLE meta.datasets (dataset_id VARCHAR PRIMARY KEY, source_id VARCHAR NOT NULL, label VARCHAR NOT NULL,
         provenance VARCHAR NOT NULL, observation_kind VARCHAR NOT NULL, coverage_start DATE, coverage_end DATE,
-        rows BIGINT NOT NULL, notes JSON NOT NULL)""",
+        rows BIGINT NOT NULL, notes JSON NOT NULL, calendar_id VARCHAR)""",
+    # calendar_id (2.1.0): the obs.trading_calendar that governs this dataset's daily series; NULL when none applies.
     # observation_kind: executed_transactions | posted_offer_prices | average_market_prices | exchange_price_range
     #                   | district_retail_prices | exchange_rates | retail_observations | fiscal_line_items
     """CREATE TABLE meta.source_files (file_id VARCHAR PRIMARY KEY, dataset_id VARCHAR NOT NULL, name VARCHAR NOT NULL,

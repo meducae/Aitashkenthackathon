@@ -151,6 +151,14 @@
      "title": "Flag",
      "type": "string"
     },
+    "tone": {
+     "enum": [
+      "neutral",
+      "flag"
+     ],
+     "title": "Tone",
+     "type": "string"
+    },
     "meaning_uz": {
      "title": "Meaning Uz",
      "type": "string"
@@ -174,6 +182,7 @@
    },
    "required": [
     "flag",
+    "tone",
     "meaning_uz",
     "condition"
    ],

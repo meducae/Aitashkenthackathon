@@ -219,3 +219,32 @@ def test_migrations_match_metadata(engine) -> None:
         )
         diff = compare_metadata(ctx, metadata)
     assert diff == [], f"schema drift between migrations and metadata: {diff[:5]}"
+
+
+def test_every_route_commits_before_responding(app) -> None:
+    """Every route that touches the database gets get_conn with function scope (see xray.core.db.DB)."""
+    from fastapi.routing import APIRoute
+
+    from xray.core.db import get_conn
+
+    offenders: list[str] = []
+
+    def walk(dependant, path: str) -> None:  # type: ignore[no-untyped-def]
+        for dep in dependant.dependencies:
+            if dep.call is get_conn and dep.scope != "function":
+                offenders.append(path)
+            walk(dep, path)
+
+    # FastAPI 0.165 keeps included routers as wrappers; each effective context carries the full dependant
+    # (router-level dependencies included).
+    checked = 0
+    for entry in app.routes:
+        contexts = entry.effective_route_contexts() if hasattr(entry, "effective_route_contexts") else [entry]
+        for ctx in contexts:
+            route = getattr(ctx, "original_route", ctx)
+            dependant = getattr(ctx, "dependant", None)
+            if isinstance(route, APIRoute) and dependant is not None:
+                walk(dependant, f"{sorted(route.methods)} {route.path}")
+                checked += 1
+    assert checked > 10
+    assert offenders == [], f"routes using Depends(get_conn) without function scope: {offenders}"

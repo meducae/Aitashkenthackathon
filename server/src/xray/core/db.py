@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
 
+from fastapi import Depends
 from sqlalchemy import Connection, Engine, create_engine, event, text
 
 from xray.settings import Settings, get_settings
@@ -40,10 +41,17 @@ def get_engine() -> Engine:
 
 
 def get_conn() -> Iterator[Connection]:
-    """FastAPI dependency: a transactional connection for one request."""
+    """A transactional connection for one request. Use it through `DB`, never `Depends(get_conn)` directly."""
     engine = get_engine()
     with engine.begin() as conn:
         yield conn
+
+
+# Function scope: the transaction commits (or rolls back) when the endpoint returns, BEFORE the response is sent.
+# FastAPI's default for dependencies with `yield` is request scope, whose exit runs after the response, which would
+# send a 2xx before its writes are durable and keep the transaction (and its row locks) open for a whole SSE stream.
+# tests/test_foundation.py::test_every_route_commits_before_responding enforces this for every route.
+DB = Depends(get_conn, scope="function")
 
 
 @contextmanager
