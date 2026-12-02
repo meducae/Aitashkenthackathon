@@ -53,7 +53,7 @@ const HEADER_H = 44
 const WEEKDAYS = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh']
 const METRICS = [
   { id: 'spark', label: 'Dinamika', width: 72, sort: null },
-  { id: 'last', label: 'Oxirgi', width: 68, sort: 'last_change_desc' },
+  { id: 'last', label: 'Oxirgi', width: 84, sort: 'last_change_desc' },
   { id: 'consecutive', label: 'Ketma-ket', width: 80, sort: 'consecutive_desc' },
   { id: 'episode', label: 'Epizod R', width: 84, sort: 'cumulative_desc' },
 ] as const satisfies readonly { id: string; label: string; width: number; sort: MatrixSort | null }[]
@@ -452,6 +452,8 @@ interface MetricCellsProps {
 function MetricCells({ row, cells, r, cellId, firstCol, colIndexBase, active, onSelect, onOpen }: MetricCellsProps) {
   const isActive = (i: number) => active?.row === r && active.col === firstCol + i
   const observed = cells.filter((c) => c?.status === 'observed').length
+  // The as-of date of the last change: the row's latest observation in the window.
+  const lastDate = cells.findLast((c) => c?.status === 'observed')?.date
   const ep = row.current_episode
   const common = (i: number) => ({
     role: 'gridcell' as const,
@@ -467,9 +469,10 @@ function MetricCells({ row, cells, r, cellId, firstCol, colIndexBase, active, on
         aria-label={`Narx chizig‘i, oynada ${observed} kuzatuv`}>
         <Sparkline cells={cells} />
       </div>
-      <div {...common(1)} className={cx(styles.metric, styles.num, isActive(1) && styles.active)}
-        aria-label={`Oxirgi o‘zgarish ${formatPercent(row.last_change_pct, 2)}`}>
-        {formatPercent(row.last_change_pct, 1)}
+      <div {...common(1)} className={cx(styles.metric, styles.num, styles.lastMetric, isActive(1) && styles.active)}
+        aria-label={`Oxirgi o‘zgarish ${formatPercent(row.last_change_pct, 2)}${lastDate ? `, holati ${formatDate(lastDate)}` : ''}`}>
+        <span>{formatPercent(row.last_change_pct, 1)}</span>
+        {lastDate && <span className={styles.lastDate}>{formatDate(lastDate)}</span>}
       </div>
       <div {...common(2)} className={cx(styles.metric, styles.num, isActive(2) && styles.active)}
         aria-label={`Ketma-ket o‘sishlar: ${row.consecutive_increases}`}>

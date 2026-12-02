@@ -9,6 +9,7 @@ unavailable | unresolved; evidence_refs = {"observation_ids": deal ids (at most 
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -18,11 +19,11 @@ from sqlalchemy import Connection, and_, desc, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from xray.contracts.analytics import DEFAULT_DATASET, StrictModel
-from xray.core.errors import NotFound, UnprocessableData
+from xray.core.errors import Conflict, NotFound, UnprocessableData
 from xray.core.ids import uuid7
 from xray.core.schemas import ApiModel, Page
 from xray.core.timeutil import utcnow
-from xray.db.schema import ana
+from xray.db.schema import ana, inv
 from xray.modules.ops import jobs
 from xray.modules.screening.signals.screening_run import (
     KIND_LABELS_UZ,
@@ -115,6 +116,7 @@ class SignalOut(ApiModel):
     status: TriageStatus = "new"
     status_reason: str | None = None
     status_updated_at: datetime | None = None
+    case_id: str | None = None  # the investigation case that set or follows this state (kept after it closes)
     note_uz: str = NOTE_LEAD_UZ
 
 
@@ -326,6 +328,7 @@ def _signal_out(row: Any) -> SignalOut:
         status=row["state_status"] or "new",
         status_reason=row["state_reason"],
         status_updated_at=row["state_updated_at"],
+        case_id=str(row["state_case_id"]) if row["state_case_id"] else None,
     )
 
 
@@ -336,6 +339,7 @@ def _signals_select() -> Any:
         st.c.status.label("state_status"),
         st.c.reason.label("state_reason"),
         st.c.updated_at.label("state_updated_at"),
+        st.c.case_id.label("state_case_id"),
     ).select_from(
         s.join(r, and_(r.c.id == s.c.run_id, r.c.method_id == METHOD_ID)).outerjoin(
             st, st.c.signal_key == s.c.signal_key
@@ -371,8 +375,25 @@ def get_signal(conn: Connection, signal_id: UUID) -> SignalOut:
     return _signal_out(row)
 
 
+def _open_case(conn: Connection, signal_key: str) -> str | None:
+    """The number of the open investigation case that holds this signal's state, if any."""
+    st, c = ana.signal_states, inv.cases
+    return conn.execute(
+        select(c.c.number)
+        .select_from(st.join(c, c.c.id == st.c.case_id))
+        .where(st.c.signal_key == signal_key, c.c.status.not_in(CLOSED_CASE_STATUSES))
+    ).scalar()
+
+
 def triage(conn: Connection, signal_id: UUID, req: TriageRequest, user_id: UUID) -> SignalOut:
+    """Manual triage. Refused while an open investigation case holds the signal: its state follows the case."""
     current = get_signal(conn, signal_id)
+    case_number = _open_case(conn, current.signal_key)
+    if case_number is not None:
+        raise Conflict(
+            f"Signal ochiq ish ({case_number}) ostida: holati ish orqali o‘zgaradi.",
+            code="signal_under_open_case",
+        )
     st = ana.signal_states
     values = {
         "signal_key": current.signal_key,
@@ -390,3 +411,52 @@ def triage(conn: Connection, signal_id: UUID, req: TriageRequest, user_id: UUID)
         )
     )
     return get_signal(conn, signal_id)
+
+
+CASE_TRIAGE_STATUSES = ("reviewing", "escalated", "dismissed")
+CLOSED_CASE_STATUSES = tuple(c for c in inv.CASE_STATUSES if c.startswith("closed_"))
+
+
+def set_case_state(
+    conn: Connection,
+    signal_keys: Iterable[str],
+    *,
+    status: Literal["reviewing", "escalated", "dismissed"],
+    case_id: UUID,
+    user_id: UUID,
+    reason: str | None,
+) -> None:
+    """Investigations only: the triage state of the signals that follow a case (the single writer of
+    ana.signal_states besides triage()). Upserts status, reason, case_id, updated_by and updated_at per signal key;
+    the case id stays after the case closes, so the state says which case decided it. Any signal key is accepted
+    (cartel screens and daily surveillance signals share the table). The caller holds the per-key locks. As in
+    triage(), dismissing or escalating needs a reason."""
+    if status not in CASE_TRIAGE_STATUSES:
+        raise ValueError(f"status must be one of {CASE_TRIAGE_STATUSES}")
+    text = (reason or "").strip() or None
+    if status in ("dismissed", "escalated") and text is None:
+        raise ValueError("a reason is required to dismiss or escalate a signal")
+    keys = sorted({k for k in signal_keys if k})
+    if not keys:
+        return
+    st = ana.signal_states
+    now = utcnow()
+    stmt = insert(st).values(
+        [
+            {
+                "signal_key": k,
+                "status": status,
+                "reason": text,
+                "case_id": case_id,
+                "updated_by": user_id,
+                "updated_at": now,
+            }
+            for k in keys
+        ]
+    )
+    conn.execute(
+        stmt.on_conflict_do_update(
+            index_elements=[st.c.signal_key],
+            set_={c: stmt.excluded[c] for c in ("status", "reason", "case_id", "updated_by", "updated_at")},
+        )
+    )

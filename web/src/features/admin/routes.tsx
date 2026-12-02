@@ -1,13 +1,11 @@
 /**
- * Routes of this workspace area (owned by the area's implementer). Paths are relative to the workspace layout.
- * Replace PendingArea with lazy-loaded pages and set `ready = true` only when every screen here shows real computed
- * results; keep the exported names and the paths.
+ * Routes of Boshqaruv (administration). Ready: verified in a real-stack browser check (platform/v1 75e99fd, real
+ * /admin/* and /ops/jobs API on a throwaway database, 1440/768/390 px and reduced motion; a role change confirmed and
+ * reverted, the audit chain check run).
  */
 import type { RouteObject } from 'react-router'
-import { PendingArea } from '../../workspace/PendingArea'
+import { AdminRoute } from './pages'
 
-export const ready = false
+export const ready = true
 
-export const adminRoutes: RouteObject[] = [
-  { path: 'boshqaruv', element: <PendingArea title="Boshqaruv" /> },
-]
+export const adminRoutes: RouteObject[] = [{ path: 'boshqaruv', element: <AdminRoute /> }]

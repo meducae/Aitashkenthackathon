@@ -261,8 +261,8 @@ function AgentSources({ sources }: { sources: AgentFieldSource[] }) {
       header: 'Tarqoqlik',
       cell: (s) => (s.dispersion_parameter ? `${s.dispersion_parameter} = ${s.dispersion_value === null ? '–' : formatNumber(s.dispersion_value, 3)}` : '–'),
     },
-    { id: 'status', header: 'Aniqlanuvchanlik', cell: (s) => IDENTIFIABILITY_UZ[s.identifiability] ?? s.identifiability },
-    { id: 'source', header: 'Manba', cell: (s) => <span className={styles.sourceText}>{`${s.base_source}; ${s.source}`}</span> },
+    { id: 'status', header: 'Aniqlanuvchanlik', cell: (s) => (s.identifiability ? (IDENTIFIABILITY_UZ[s.identifiability] ?? s.identifiability) : '–') },
+    { id: 'source', header: 'Manba', cell: (s) => <span className={styles.sourceText}>{[s.base_source, s.source].filter(Boolean).join('; ')}</span> },
   ]
   return <Table caption="Agent xususiyatlari qayerdan olingan" columns={columns} rows={sources} getRowId={(s) => s.field} layout="stacked" />
 }

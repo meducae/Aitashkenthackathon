@@ -13,7 +13,7 @@ from xray.db.schema import ana
 from xray.modules.regulatory import service as regulatory
 from xray.modules.regulatory.cli import reference_dir
 from xray.modules.regulatory.reference import read_reference
-from xray.modules.sources import ingest
+from xray.modules.sources import ingest, products
 from xray.settings import get_settings
 from xray.warehouse.access import invalidate_cache
 from xray.warehouse.build import build_snapshot
@@ -111,6 +111,8 @@ def test_range_series_on_trading_days_with_gaps(client: Any, users: Any, snapsho
     assert gap[1:] == [None, None, 0, 0]  # a trading day without observations is a gap, not unchanged
     assert any("dushanba–juma" in text for text in body["quality"]["limitations"])
     assert table["columns"][1]["unit"] == "so‘m/t" and table["columns"][1]["currency"] == "UZS"
+    facts = {f["name"]: f["value"] for f in body["facts"]}
+    assert facts["product"] == products.BY_ID["sugar"].uz  # the Uzbek name, never the raw id
     assert body["source_refs"][0]["source_files"]
 
 

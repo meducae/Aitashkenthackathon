@@ -72,7 +72,11 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
         assert set(t["data_classes"]) <= {"observed_public"}  # the poisoned synthetic copy never enters
     assert targets["monthly_price_growth"]["status"] == "ok"
     assert targets["seasonal_amplitude"]["status"] == "ok"
-    assert targets["exchange_daily_moves"]["status"] == "ok"
+    # the 2024 uzex.uz rows are quarantined (README decision 13): without exchange data the target says so
+    assert (
+        targets["exchange_daily_moves"]["status"] == "insufficient"
+        and targets["exchange_daily_moves"]["reason"]
+    )
     assert targets["district_dispersion"]["status"] == "ok"
     assert (
         targets["usd_uzs_path"]["status"] == "insufficient" and "kamida" in targets["usd_uzs_path"]["reason"]
@@ -80,7 +84,8 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
 
     results = run["results"]
     estimated = {e["parameter"]: e for e in results["estimates"]}
-    assert {"inflation_annual_pct", "seasonal_amplitude_pct", "wholesale_change_prob_daily"} <= set(estimated)
+    assert {"inflation_annual_pct", "seasonal_amplitude_pct"} <= set(estimated)
+    assert "wholesale_change_prob_daily" in results["assumptions_kept"]
     assert all("consistent" in e for e in estimated.values())
     assert "fx_vol_daily_pct" in results["assumptions_kept"]  # no usable CBU history: stays an assumption
     assert any(
@@ -97,7 +102,7 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
     assert results["activated"] is True and results["activation_refused"] is None
     by_name = {p["name"]: p for p in params["parameters"]}
     validated = {p["name"]: p["validation"]["status"] for p in params["parameters"] if "validation" in p}
-    assert validated and set(validated.values()) <= {"passed", "not_tested"}
+    assert validated and set(validated.values()) <= {"passed", "passed_low_power", "not_tested"}
     assert validated["seasonal_peak_day_of_year"] == "not_tested"
     assert by_name["inflation_annual_pct"]["identifiability"] == "estimated_from_data"
     assert snapshot_id in by_name["inflation_annual_pct"]["source"]
@@ -130,17 +135,15 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
     assert {r["summary"]["parameter_set_id"] for r in runs} == {sets[0]["parameter_set_id"]}
     assert drain(engine, "simulation.run") == ["succeeded"]
 
-    # an exchange validation window without data: the estimates cannot be validated, so the set is never activated
-    empty = {**WINDOWS["target_windows"]["exchange_daily_moves"]}
-    empty["validation_window"] = {"start": "2025-01-01", "end": "2025-12-31"}
-    req = {**WINDOWS, "target_windows": {**WINDOWS["target_windows"], "exchange_daily_moves": empty}}
+    # a validation window without data: the estimates cannot be validated, so the set is never activated
+    req = {**WINDOWS, "validation_window": {"start": "2030-01-01", "end": "2030-12-31"}}
     ref2 = client.post(
         f"{API}/calibration/runs", json={"snapshot_id": snapshot_id, "activate": True, **req}
     ).json()
     assert drain(engine, "simulation.calibration") == ["succeeded"]
     refused = client.get(f"{API}/calibration/runs/{ref2['calibration_run_id']}").json()["results"]
     assert refused["activated"] is False
-    assert "wholesale_change_prob_daily" in refused["activation_refused"]["parameters"]
+    assert "inflation_annual_pct" in refused["activation_refused"]["parameters"]
     assert client.get(f"{API}/simulation/parameters").json()["id"] == sets[0]["parameter_set_id"]
 
 
@@ -269,3 +272,18 @@ def test_an_estimate_failing_validation_is_never_stored() -> None:
         sd["validation"]["status"] == "passed"
         and sd["validation"]["validation_window"]["start"] == "2020-01-01"
     )
+
+
+def test_a_pass_without_power_is_labelled_low_power() -> None:
+    from xray.modules.simulation.calibration.service import _agree
+
+    # the dev snapshot's inflation: 0.0120 log/month (SE 0.0035) against 0.00156 (SE 0.0042): |z| < 2, but the
+    # test cannot tell the estimate from one eight times smaller
+    weak = _agree(0.01204, 0.00347, 0.00156, 0.00415)
+    assert weak["consistent"] and weak["low_power"]
+    assert weak["validation_interval"][0] < 0.00156 < weak["validation_interval"][1]
+    strong = _agree(0.0120, 0.0005, 0.0115, 0.0006)
+    assert strong["consistent"] and not strong["low_power"]
+    # the boundary: a detectable difference of exactly half the estimate is not low power; above it is
+    assert not _agree(1.0, 0.0, 1.0, 0.25)["low_power"] and _agree(1.0, 0.0, 1.0, 0.26)["low_power"]
+    assert _agree(0.0, 0.001, 0.0005, 0.001)["low_power"]  # nothing is detectable relative to a zero estimate

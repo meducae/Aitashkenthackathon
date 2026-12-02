@@ -6,9 +6,10 @@ streams the run's events; the run writes its own progress in short transactions.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy import Connection
 
@@ -28,14 +29,15 @@ from xray.core.db import DB, get_engine
 from xray.core.errors import Forbidden, NotFound, ServiceUnavailable, TooManyRequests
 from xray.core.logging import request_id_var
 from xray.core.schemas import Page
-from xray.core.timeutil import tashkent_today
+from xray.core.timeutil import tashkent_today, utcnow
 from xray.modules.analyst import export, results, store, suggestions
 from xray.modules.analyst.config import AnalystConfig, get_analyst_config
 from xray.modules.analyst.prompt import history_text
 from xray.modules.analyst.provider import LLMClient, ModelCatalog, client_for, provider_status, user_ref
 from xray.modules.analyst.runner import AnalystRun, RunInput, cancel_active, sse_lines
 from xray.modules.analyst.tools import all_tools
-from xray.modules.iam.deps import require
+from xray.modules.audit import service as audit
+from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
 from xray.settings import get_settings
 
@@ -148,6 +150,7 @@ def ask(
             extra={"daily_token_budget": cfg.daily_token_budget, "used_tokens_today": used},
         )
     session = store.get_session(conn, owner, session_id)
+    _check_active_runs(conn, cfg, owner, str(session.id))
     state = store.merge_state(session.state, body.state)
     if body.selection is not None and not results.load_results(conn, owner, [body.selection.result_id]):
         raise NotFound("Tanlangan grafik natijasi topilmadi.", code="result_not_found")
@@ -204,6 +207,27 @@ def ask(
     )
 
 
+def _check_active_runs(conn: Connection, cfg: AnalystConfig, owner: str, session_id: str) -> None:
+    """One run per session and cfg.max_active_runs_per_user per user; the lock holds until this request's
+    transaction commits the new run, so parallel requests see each other."""
+    store.lock_owner_runs(conn, owner)
+    window = max(cfg.limits("standard").timeout_s, cfg.limits("deep").timeout_s) + 120
+    active = store.active_runs(conn, owner, utcnow() - timedelta(seconds=window))
+    same = [run_id for run_id, sid in active if sid == session_id]
+    if same:
+        raise TooManyRequests(
+            "Bu sessiyada tahlil hali davom etmoqda. U tugashini kuting yoki uni to‘xtating.",
+            code="run_in_progress",
+            extra={"run_id": same[0]},
+        )
+    if len(active) >= cfg.max_active_runs_per_user:
+        raise TooManyRequests(
+            f"Bir vaqtda ko‘pi bilan {cfg.max_active_runs_per_user} ta tahlil bajariladi. Boshqasi tugashini kuting.",
+            code="too_many_active_runs",
+            extra={"limit": cfg.max_active_runs_per_user, "active": len(active)},
+        )
+
+
 def _block_result_ids(block: dict[str, Any]) -> list[str]:
     ids = [ref.get("result_id") for ref in block.get("refs") or []]
     if block.get("type") == "key_metric":
@@ -233,6 +257,7 @@ def get_run(run_id: str, principal: Principal = Depends(require(USE)), conn: Con
 @router.get("/runs/{run_id}/export", summary="Tahlil eksporti: bloklar, natija jadvallari va manbalar")
 def export_run(
     run_id: str,
+    request: Request,
     format: Literal["csv", "json", "html"] = "json",
     principal: Principal = Depends(require(USE)),
     conn: Connection = DB,
@@ -241,7 +266,18 @@ def export_run(
         raise Forbidden(
             "Eksport uchun ruxsatingiz yo‘q.", code="permission_denied", extra={"permission": "market.export"}
         )
-    return export.export_run(conn, str(principal.user_id), run_id, format)
+    response = export.export_run(conn, str(principal.user_id), run_id, format)
+    audit.record(
+        conn,
+        action="analyst.run_export",
+        actor_id=str(principal.user_id),
+        actor_username=principal.username,
+        ip=client_ip(request),
+        resource_type="analysis_run",
+        resource_id=run_id,
+        details={"format": format, "bytes": len(response.body)},
+    )
+    return response
 
 
 _TOOL_PERMISSION = {spec.name: spec.permission for spec, _ in all_tools()}
