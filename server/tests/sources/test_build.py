@@ -3,6 +3,7 @@ The organizer-registry reconciliation is in test_reconciliation.py (marked `data
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import duckdb
@@ -198,3 +199,31 @@ def test_promote_sets_current(engine: Any, inputs: None, settings: Any) -> None:
                     update(ana.snapshots).where(ana.snapshots.c.id == previous).values(is_current=True)
                 )
         invalidate_cache()
+
+
+def test_quarantined_and_out_of_window_rows_never_reach_a_snapshot(
+    engine: Any, inputs: None, settings: Any, monkeypatch: Any
+) -> None:
+    """The 2024 sugar file (fetched 02.12.2026 for a subscription-only period) is stored but contributes nothing; the
+    dataset says which file was held back, how many records and why. Other sources are untouched."""
+    monkeypatch.setattr(ingest, "ENFORCE_ENTITLEMENT", True)
+    enforced = build_snapshot(engine, promote=False, settings=settings)
+    assert _q(
+        enforced.path, "SELECT count(*) FROM obs.price_observations WHERE dataset_id = 'uzex_monitoring'"
+    ) == [(0,)]
+    assert _q(
+        enforced.path, "SELECT count(*) FROM ref.observations WHERE series_id LIKE 'uzex_monitoring:%'"
+    ) == [(0,)]
+    notes = " ".join(
+        json.loads(
+            _q(enforced.path, "SELECT notes FROM meta.datasets WHERE dataset_id = 'uzex_monitoring'")[0][0]
+        )
+    )
+    assert "uzex-shakar-2024.csv: 508 ta yozuv kiritilmadi. Karantin:" in notes and "pulli obuna" in notes
+    assert (
+        _q(enforced.path, "SELECT count(*) FROM obs.price_observations WHERE dataset_id = 'siat_3780'")[0][0]
+        > 0
+    )
+    assert _q(
+        enforced.path, "SELECT sha256 FROM meta.source_files WHERE name = 'uzex-shakar-2024.csv'"
+    )  # still listed

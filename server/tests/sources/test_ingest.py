@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+from datetime import UTC, date, datetime
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import func, select
@@ -187,3 +190,35 @@ def test_unknown_kind_and_wrong_format_are_refused(
             select(src.ingestion_errors.c.code).where(src.ingestion_errors.c.run_id == out["run_id"])
         ).scalar_one()
         assert code == "format_mismatch"
+
+
+def _stored(data: bytes, kind: str, received: datetime) -> ingest.FileRow:
+    return ingest.FileRow(
+        id=uuid4(), source_id="uzex_monitoring", sha256=hashlib.sha256(data).hexdigest(), bytes=len(data),
+        original_name="m.csv", storage_key="", origin="fetch", origin_ref=None, file_kind=kind, data_class=None,
+        received_at=received, status="ingested", columns=None, row_count=None,
+    )  # fmt: skip
+
+
+def test_entitlement_quarantine_and_open_window(monkeypatch: Any) -> None:
+    monkeypatch.setattr(ingest, "ENFORCE_ENTITLEMENT", True)
+    sugar = (get_settings().reference_dir / "uzex-shakar-2024.csv").read_bytes()
+    held = ingest.parse_stored(_stored(sugar, "monitoring_csv", datetime(2026, 12, 2, 6, tzinfo=UTC)), sugar)
+    assert held.prices == [] and held.rows == 508 and held.meta["quarantined_records"] == "508"
+    assert "13-qaror" in held.meta["quarantined"]
+
+    # The same rows in any other file are limited by the open window of the day the file was received (Tashkent).
+    copy = sugar + b"\n"
+    late = ingest.parse_stored(_stored(copy, "monitoring_csv", datetime(2026, 12, 2, 6, tzinfo=UTC)), copy)
+    assert late.prices == [] and late.meta["outside_open_window"] == "508"
+    received = datetime(2024, 12, 26, 20, 30, tzinfo=UTC)  # already 27.12.2024 in Tashkent
+    timely = ingest.parse_stored(_stored(copy, "monitoring_csv", received), copy)
+    assert timely.meta["open_window_start"] == "2024-11-29"
+    every = ingest._parse(_stored(copy, "monitoring_csv", received), copy, contracts=None, data_class=None)
+    assert {p.obs_date for p in timely.prices} == {
+        p.obs_date for p in every.prices if p.obs_date >= date(2024, 11, 29)
+    }
+    assert timely.prices and min(p.obs_date for p in timely.prices) >= date(2024, 11, 29)
+
+    monkeypatch.setattr(ingest, "ENFORCE_ENTITLEMENT", False)  # only tests do this
+    assert len(ingest.parse_stored(_stored(sugar, "monitoring_csv", received), sugar).prices) == 508

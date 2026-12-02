@@ -1,11 +1,11 @@
 /**
- * Routes of the market simulator area. `ready` stays false until the screen is verified on a real calibrated run in a
- * browser; production navigation lists an area only when it is ready.
+ * Routes of the market simulator area. Ready: verified in a real-stack browser check (platform/v1 75e99fd, calibrated
+ * sugar-market showcase run on snapshot data, 1440/768/390 px and reduced motion).
  */
 import type { RouteObject } from 'react-router'
 import { SimulatorRoute } from './pages'
 
-export const ready = false
+export const ready = true
 
 export const simulatorRoutes: RouteObject[] = [
   { path: 'simulyator', element: <SimulatorRoute /> },

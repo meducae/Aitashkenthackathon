@@ -3,6 +3,7 @@ reference real columns of their result, references resolve, and server-owned fie
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -10,14 +11,10 @@ import pytest
 
 from xray.contracts.results import ColumnRole, ColumnType, ResultColumn, SourceRef
 from xray.core.schemas import Eligibility, Provenance
+from xray.modules.analyst.numbers import NumberPool, supported, written_numbers
+from xray.modules.analyst.prompt import MAX_SUMMARY_CHARS, tool_result_text
 from xray.modules.analyst.results import RefError, Stored, aggregate, resolve_path
-from xray.modules.analyst.validation import (
-    BlockRejected,
-    BlockScope,
-    number_supported,
-    validate_block,
-    written_numbers,
-)
+from xray.modules.analyst.validation import BlockRejected, BlockScope, block_provenance, validate_block
 
 D, N, S = ColumnType.date, ColumnType.decimal, ColumnType.string
 
@@ -118,17 +115,113 @@ def test_numbers_must_match_cited_results(text: str, ok: bool) -> None:
     if ok:
         assert validate_block(raw, scope(A)).text == text
     else:
-        assert any("not found" in r or "number" in r for r in rejected(raw, A))
+        assert any("is not a" in r for r in rejected(raw, A))
 
 
-def test_written_number_readings_and_tolerance() -> None:
+def test_written_number_readings_and_precision() -> None:
     [n] = written_numbers("1,234")
-    assert set(n.values) == {1.234, 1234.0}
+    assert {r.value for r in n.readings} == {1.234, 1234.0}
     [m] = written_numbers("12,6 mln")
-    assert m.values == (12_600_000.0,) and number_supported(m, [12_600_000.0])
-    [p] = written_numbers("5 %")
-    assert p.percent and number_supported(p, [0.05])
-    assert not number_supported(written_numbers("5,2")[0], [5.4])
+    assert [r.value for r in m.readings] == [12_600_000.0] and m.readings[0].precision == 50_000
+    assert supported(m, NumberPool(plain=[12_640_000.0])) and not supported(
+        m, NumberPool(plain=[12_660_000.0])
+    )
+    [full] = written_numbers("12 600 001")
+    assert not supported(full, NumberPool(plain=[12_600_000.0]))  # written in full digits: read as exact
+    [p] = written_numbers("narx 5 % ga tushdi")
+    assert p.kind == "percent" and p.direction == "down"
+    assert supported(p, NumberPool(percent=[-5.0])) and not supported(
+        p, NumberPool(percent=[5.0], plain=[5.0])
+    )
+    [x] = written_numbers("1,5 marta oshdi")
+    assert (
+        x.kind == "multiple"
+        and supported(x, NumberPool(multiple=[1.52]))
+        and not supported(x, NumberPool(plain=[1.5]))
+    )
+
+
+def _series(n: int) -> Stored:
+    prices = [12_300_000 + (i * 7_919_993) % 1_833_500 for i in range(n)]
+    rows = [[f"2025-{1 + i // 28:02d}-{1 + i % 28:02d}", str(p), "E1"] for i, p in enumerate(prices)]
+    facts = {"observations": {"name": "observations", "value": 10, "unit": "kuzatuv"}}
+    return stored("res-long", rows=rows, row_count=n, facts=facts)
+
+
+def _ok(text: str, *items: Stored, refs: list[str] | None = None) -> bool:
+    raw = {
+        "type": "summary",
+        "text": text,
+        "refs": [{"result_id": r} for r in (refs or [items[0].result_id])],
+    }
+    try:
+        validate_block(raw, scope(*items))
+    except BlockRejected:
+        return False
+    return True
+
+
+def test_prices_inside_the_range_are_not_supported_by_magnitude_alone() -> None:
+    long = _series(41)
+    prices = [12_300_000 + i * (1_833_500 // 400) for i in range(400)]
+    accepted = [p for p in prices if _ok(f"Narx {p:,} so‘m.".replace(",", " "), long)]
+    assert len(accepted) <= 4  # only the column's first, last, min, max, mean or median
+    values = [float(v) for v in long.values("price")]
+    middle = values[17]
+    assert middle not in (values[0], values[-1], min(values), max(values))
+    cell = f"Narx {int(middle):,} so‘m.".replace(",", " ")
+    assert not _ok(cell, long)
+    cited = {"type": "summary", "text": cell, "refs": [{"result_id": "res-long", "path": "rows.17.price"}]}
+    assert validate_block(cited, scope(long)).text == cell  # a cell is quotable when its path is cited
+
+
+def test_a_count_never_supports_a_percentage_and_direction_must_match() -> None:
+    long = _series(41)
+    assert _ok("10 ta kuzatuv.", long) and not _ok("Narx 10 % ga oshdi.", long)
+    assert _ok("Narx 2,4 % ga oshdi.", A) and not _ok("Narx 2,4 % ga tushdi.", A)
+    assert _ok("Narx 2,4 % ga oshdi, lekin hajm kamaydi.", A)
+    assert not _ok("Narx −2,4 % o‘zgardi.", A)
+    assert not _ok("Narx o‘n besh foiz oshdi.", A)  # a percentage in words cannot be checked
+
+
+# ------------------------------------------------------------------------------------------------ one class per block
+
+
+def test_numbers_need_refs_and_one_class_with_a_badge() -> None:
+    observed = stored("res-obs", rows=[["2025-01-06", "12300000", "E1"]], facts={})
+    synthetic = stored(
+        "res-syn", provenance="synthetic_evaluation", rows=[["2025-01-06", "956792", "S-1"]], facts={}
+    )
+    mixed = "Bozor narxi 956 792 so‘m/t, kuzatilgan narx esa 12 300 000 so‘m/t"
+    reasons = rejected({"type": "summary", "text": mixed}, observed, synthetic)
+    assert any("needs a source" in r for r in reasons)
+    reasons = rejected(
+        {"type": "narrative", "text": mixed, "refs": [{"result_id": "res-obs"}]}, observed, synthetic
+    )
+    assert any("956 792" in r for r in reasons)
+    assert rejected(
+        {"type": "summary", "text": mixed, "refs": [{"result_id": "res-obs"}, {"result_id": "res-syn"}]},
+        observed,
+        synthetic,
+    )
+    block = validate_block(
+        {"type": "summary", "text": "Kuzatilgan narx 12 300 000 so‘m/t.", "refs": [{"result_id": "res-obs"}]},
+        scope(observed, synthetic),
+    )
+    assert block_provenance(block, scope(observed, synthetic)) == "observed_public"
+    plain = validate_block({"type": "summary", "text": "Narx barqaror."}, scope(observed, synthetic))
+    assert block_provenance(plain, scope(observed, synthetic)) is None  # states no data, so no badge
+
+
+def test_tool_results_are_trimmed_by_whole_results_into_valid_json() -> None:
+    wide = [
+        stored(f"res-{i}", rows=[["2025-01-06", str(12_300_000 + j), "E" * 400] for j in range(30)], facts={})
+        for i in range(12)
+    ]
+    text = tool_result_text(wide)
+    assert len(text) <= MAX_SUMMARY_CHARS * 2
+    payload = json.loads(text)
+    assert payload["results"] and len(payload["results"]) + len(payload.get("omitted_results", [])) == 12
 
 
 def test_markup_is_rejected() -> None:
@@ -244,3 +337,38 @@ def test_data_table_columns_exist() -> None:
         {"type": "data_table", "title": "Jadval", "result_id": "res-a", "columns": ["period", "secret"]}, A
     )
     assert any("secret" in r for r in reasons)
+
+
+def test_blocks_carry_at_most_50_observation_ids_with_the_total() -> None:
+    ids = [f"obs-{i}" for i in range(120)]
+    ref = SourceRef(
+        dataset_id="ds_observed_public",
+        provenance=Provenance.observed_public,
+        observation_ids=ids,
+        observation_count=120,
+    )
+    many = stored("res-many", source_refs=[ref])
+    chart = validate_block(
+        {"type": "chart", "chart": {**CHART, "query_result_id": "res-many"}}, scope(many)
+    ).chart
+    evidence = validate_block({"type": "evidence", "refs": [{"result_id": "res-many"}]}, scope(many))
+    for shown in (chart.source_references[0], evidence.sources[0]):
+        assert shown.observation_ids == ids[:50] and shown.observation_count == 120
+    assert len(many.source_refs[0].observation_ids) == 120  # the stored result keeps the full list
+
+
+def test_replay_is_refused_at_production_startup(monkeypatch: pytest.MonkeyPatch) -> None:
+    import xray.settings
+    from xray.modules.analyst import config
+
+    class Prod:
+        env = "prod"
+
+    monkeypatch.setattr(xray.settings, "get_settings", lambda: Prod())
+    monkeypatch.setenv("XRAY_ANALYST_REPLAY_DIR", "/tmp/replay")
+    config.get_analyst_config.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="not allowed in production"):
+            config.check_production_config()
+    finally:
+        config.get_analyst_config.cache_clear()

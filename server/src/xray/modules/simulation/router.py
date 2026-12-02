@@ -27,6 +27,7 @@ from xray.modules.simulation.evaluation.service import (
 )
 from xray.modules.simulation.impact import ImpactQuery, consumer_impact
 from xray.modules.simulation.parameters_api import ParameterSetOut, current_parameters
+from xray.modules.simulation.price_scenario import PriceScenarioRequest, price_scenario
 from xray.modules.simulation.results import (
     CompareRequest,
     ObservationPage,
@@ -38,6 +39,7 @@ from xray.modules.simulation.results import (
     run_results,
 )
 from xray.modules.simulation.runs import RunList, ScenarioSpecIn, ScenarioWithMechanisms
+from xray.warehouse.access import AnalyticsContextImpl, analytics_context
 
 router = APIRouter(tags=["simulation"])
 
@@ -180,6 +182,17 @@ def get_consumer_impact(
 @router.get("/simulation/parameters", response_model=ParameterSetOut)
 def get_parameters(_: Principal = Depends(require(READ)), conn: Connection = DB) -> ParameterSetOut:
     return current_parameters(conn)
+
+
+@router.post("/simulation/price-scenario", response_model=AnalyticResult)
+def post_price_scenario(
+    req: PriceScenarioRequest,
+    _: Principal = Depends(require(READ)),
+    conn: Connection = DB,
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> AnalyticResult:
+    """A deterministic one-month conditional price scenario per observed seller (nothing is stored)."""
+    return price_scenario(ctx, conn, req)
 
 
 @router.get("/simulation/runs/{run_id}/cards", response_model=AnalyticResult)
