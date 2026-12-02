@@ -107,6 +107,10 @@ class PriceRecord:
     # The source's own words for the product when spec_label adds ours (narxtahlil: the column header). None:
     # spec_label is the source's text. Display labels are made from it (sources/labels.py).
     source_text: str | None = None
+    # Where in the source the value sits, when the source states it (obs.observation_evidence, contract 2.4.0): the
+    # territory code it gives (narx.stat.uz saoto) and the column the value was read from.
+    soato: str | None = None
+    source_column: str | None = None
 
 
 @dataclass

@@ -5,6 +5,7 @@ synthetic uzex.uz monitoring fixture, the synthetic weekly quotes page and the n
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import date
 from typing import Any
 
 import pytest
@@ -18,7 +19,8 @@ from xray.modules.regulatory.cli import reference_dir
 from xray.modules.regulatory.reference import read_reference
 from xray.modules.sources import ingest, products
 from xray.settings import get_settings
-from xray.warehouse.access import invalidate_cache
+from xray.warehouse import asof
+from xray.warehouse.access import context_for, invalidate_cache
 from xray.warehouse.build import build_snapshot
 
 BASE = "/api/v1/observations"
@@ -233,3 +235,66 @@ def test_a_snapshot_built_before_label_bases_keeps_its_label() -> None:
     """norm.product_keys without source_label and label_basis (built before them): label as stored, no basis."""
     key = observations._product_key("sugar~0", ("Shakar · Shakar", "Shakar", None, None))
     assert (key.label, key.source_label, key.label_basis) == ("Shakar · Shakar", "Shakar", None)
+
+
+def test_contract_2_4_tables_in_a_built_snapshot(snapshot: str) -> None:
+    ctx = context_for(None)
+    try:
+        con = ctx.duck()
+        assert con.execute("SELECT contract_version FROM meta.snapshot").fetchone() == ("2.4.0",)
+        publication = {
+            r[0]: r[1:]
+            for r in con.execute(
+                "SELECT dataset_id, publication_lag_days, lag_kind FROM meta.dataset_publication"
+            ).fetchall()
+        }
+        assert set(publication) == {
+            r[0] for r in con.execute("SELECT dataset_id FROM meta.datasets").fetchall()
+        }
+        assert publication["narxstat_weekly"] == (2, "lower_bound")
+        assert publication["siat_3780"] == (46, "observed")
+        assert publication["uzex_monitoring"] == (0, "lower_bound")
+        no_receipt = con.execute(
+            "SELECT f.name FROM meta.source_files f ANTI JOIN meta.source_file_receipts r USING (file_id) "
+            "WHERE f.dataset_id <> 'cbu_base_rate'"  # the base rate comes from reg.reference_rates, not a file row
+        ).fetchall()
+        assert no_receipt == []
+        stated = con.execute(
+            "SELECT count(*), count(DISTINCT e.soato), any_value(e.source_column) FROM obs.price_observations o "
+            "JOIN obs.observation_evidence e USING (dataset_id, observation_id) WHERE o.dataset_id = 'narxstat_weekly'"
+        ).fetchone()
+        total = con.execute(
+            "SELECT count(*) FROM obs.price_observations WHERE dataset_id = 'narxstat_weekly'"
+        ).fetchone()
+        assert stated is not None and total is not None
+        assert stated[0] == total[0] > 0 and stated[2] == "narx_som"
+        # as of: the narx.stat.uz week of 16.11 counts from the next Monday, and says it is a reconstruction
+        week = con.execute(
+            f"SELECT DISTINCT {asof.available_from_sql()}, {asof.retrospective_sql()} FROM obs.price_observations o "
+            f"{asof.publication_join()} WHERE o.dataset_id = 'narxstat_weekly' AND o.obs_date = DATE '2026-11-16'"
+        ).fetchall()
+        assert week == [(date(2026, 11, 23), True)]
+        coverage = dict(con.execute("SELECT product_id, status FROM obs.exchange_coverage").fetchall())
+        # exchange prices from the synthetic monitoring and weekly page; no listing is stored, so nothing is absent
+        assert coverage == {"sugar": "observed", "cement": "observed"}
+    finally:
+        ctx.close()
+
+
+def test_registry_entries_carry_periods_and_the_exchange_check(
+    client: Any, users: Any, snapshot: str
+) -> None:
+    users.login(client, ["analyst"])
+    listed = client.get("/api/v1/regulatory/products", params={"registry_id": "exchange_listed"}).json()
+    sugar = [e for e in listed if "sugar" in e["product_ids"]]
+    assert sugar, "a Registry A entry is mapped to sugar"
+    check = sugar[0]["exchange_check"]
+    assert check["status"] == "observed" and check["contracts_listed"] is None  # no listing stored: unknown
+    assert "uzex_monitoring" in check["note_uz"] and "uzex_weekly_quotes" in check["note_uz"]
+    others = [e for e in listed if e["product_ids"] and not {"sugar", "cement"} & set(e["product_ids"])]
+    assert others and all(e["exchange_check"] is None for e in others)  # not checked, never "absent"
+    goods = client.get("/api/v1/regulatory/products", params={"registry_id": "essential_goods"}).json()
+    assert all(e["exchange_check"] is None for e in goods)  # exchange_listed entries only
+    shakar = next(e for e in goods if "sugar" in e["product_ids"])
+    periods = {c["dataset_id"]: (c["period_start"], c["period_end"]) for c in shakar["coverage"]}
+    assert periods["narxstat_weekly"] == ("2026-11-16", "2026-11-23")
