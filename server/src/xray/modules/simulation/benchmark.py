@@ -1,7 +1,7 @@
 """Benchmark of the simulation lab at a stated size (default 300 agents x 30 products x 730 days), stage by stage.
 
     uv run python -m xray.modules.simulation.benchmark [--agents 300] [--products 30] [--days 730] [--replicates 3]
-                                                      [--detectors] [--out FILE.json]
+                                                      [--detectors all|NAME,NAME] [--out FILE.json]
 
 The stages are the code the simulation.run job calls, in the job's order, without the PostgreSQL bookkeeping:
   plan                build_population + compile_plan (baseline and scenario variants, common random numbers)
@@ -9,10 +9,13 @@ The stages are the code the simulation.run job calls, in the job's order, withou
   per replicate       simulate_replicate (engine), then write_replicate to both variants (persistence), then the
                       output is released; replicates below observation_replicates() also trace every agent's daily
                       state (the observation layer), the rest keep aggregates only, as in the job
-  detectors           run_detectors_on_artifact on each variant (only with --detectors; the job runs them when the
-                      run asks for detectors)
+  detectors           per variant, the calls run_detectors_on_artifact makes, timed one by one: load_observations
+                      per observation replicate, then detect_cards for each detector (with the job's surveillance
+                      series cap); only the final eval.cards insert is left out. Only with --detectors (the job runs
+                      them when the run asks for detectors).
   store               finalize each DuckDB file and put it into a LocalObjectStore (sha256 + copy), as store_artifact
-Timings: time.perf_counter, no tracing. Memory: the process's maximum resident set size (ru_maxrss) after each stage;
+With --out the JSON is rewritten after every stage ("complete": false until the end), so a run stopped early keeps
+what it measured. Timings: time.perf_counter, no tracing. Memory: the process's maximum resident set size (ru_maxrss) after each stage;
 it is monotone over the process and includes NumPy, pandas and DuckDB. The numbers are one run on one machine, not a
 throughput guarantee."""
 
@@ -77,10 +80,77 @@ def benchmark_spec(
     )
 
 
-def run(agents: int, products: int, days: int, replicates: int, detectors: bool) -> dict[str, Any]:
+FAST_FIRST = ("naive_comovement", "exchange_weekly_sync", "retail_daily_sync", "daily_surveillance")
+
+
+def time_detectors(
+    con: duckdb.DuckDBPyConnection, detectors: tuple[str, ...], flush: Callable[[], None]
+) -> dict:
+    from xray.modules.simulation.evaluation import detect
+
+    start = detect.calendar_start(con)
+    out: dict[str, Any] = {"replicates": [], "skipped": {}}
+    for replicate in detect.observation_replicates(con):
+        t0 = time.perf_counter()
+        obs = detect.load_observations(con, replicate)
+        rep: dict[str, Any] = {
+            "replicate": replicate,
+            "observations": len(obs),
+            "load_seconds": round(time.perf_counter() - t0, 3),
+            "detectors": {},
+        }
+        out["replicates"].append(rep)
+        n_series = detect.series_count(obs)
+        for name in detectors:
+            if name == "daily_surveillance" and n_series > detect.SURVEILLANCE_MAX_SERIES:
+                out["skipped"][name] = (
+                    f"{n_series} series > {detect.SURVEILLANCE_MAX_SERIES}: not screened in-run"
+                )
+                continue
+            t0 = time.perf_counter()
+            cards = detect.detect_cards(obs, start, replicate, (name,))
+            rep["detectors"][name] = {
+                "seconds": round(time.perf_counter() - t0, 3),
+                "cards": len(cards),
+                "maxrss_mb_after": round(_maxrss_mb(), 1),
+            }
+            flush()
+        del obs
+    return out
+
+
+def run(
+    agents: int,
+    products: int,
+    days: int,
+    replicates: int,
+    detectors: tuple[str, ...],
+    out_path: Path | None = None,
+) -> dict[str, Any]:
     spec = benchmark_spec(agents, products, days, replicates)
     params = resolve()
     stages: dict[str, dict[str, Any]] = {"start": {"seconds": 0.0, "maxrss_mb_after": round(_maxrss_mb(), 1)}}
+    result: dict[str, Any] = {
+        "complete": False,
+        "size": {
+            "agents": agents,
+            "products": products,
+            "days": days,
+            "agent_product_days": agents * products * days,
+        },
+        "replicates": replicates,
+        "engine_version": ENGINE_VERSION,
+        "detectors_requested": list(detectors),
+        "stages": stages,
+        "machine": _machine(),
+    }
+
+    def flush() -> None:
+        if out_path is not None:
+            out_path.write_text(
+                json.dumps(result, indent=2, ensure_ascii=False, default=str) + "\n", encoding="utf-8"
+            )
+
     population = _stage("plan_population", lambda: build_population(spec, params, None), stages)
     plan = _stage(
         "plan_compile", lambda: compile_plan(spec, params, None, population, with_baseline=True), stages
@@ -88,6 +158,9 @@ def run(agents: int, products: int, days: int, replicates: int, detectors: bool)
     if plan.population.n != agents:
         raise SystemExit(f"population has {plan.population.n} agents, expected {agents}")
     obs_reps = observation_replicates(plan)
+    result["observation_replicates"] = obs_reps
+    result["variants"] = list(plan.variants)
+    flush()
     per_replicate: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory() as tmp:
         writers = _stage(
@@ -123,14 +196,12 @@ def run(agents: int, products: int, days: int, replicates: int, detectors: bool)
             "maxrss_mb_after": round(_maxrss_mb(), 1),
             "per_replicate": per_replicate,
         }
-        detections: dict[str, Any] = {}
+        flush()
         if detectors:
-            from xray.modules.simulation.evaluation.detect import run_detectors_on_artifact
-
             for name, w in writers.items():
-                detections[name] = _stage(
-                    f"detectors_{name}", partial(run_detectors_on_artifact, w.con), stages
-                )
+                timing = _stage(f"detectors_{name}", partial(time_detectors, w.con, detectors, flush), stages)
+                stages[f"detectors_{name}"].update(timing)
+                flush()
         store = LocalObjectStore(Path(tmp) / "store")
 
         def finalize_and_store() -> dict[str, Any]:
@@ -142,34 +213,22 @@ def run(agents: int, products: int, days: int, replicates: int, detectors: bool)
             return files
 
         files = _stage("store", finalize_and_store, stages)
+    result["artefacts"] = files
+    result["total_seconds"] = round(sum(v["seconds"] for v in stages.values()), 3)
+    result["complete"] = True
+    flush()
+    return result
+
+
+def _machine() -> dict[str, Any]:
     return {
-        "size": {
-            "agents": agents,
-            "products": products,
-            "days": days,
-            "agent_product_days": agents * products * days,
-        },
-        "replicates": replicates,
-        "observation_replicates": obs_reps,
-        "variants": list(plan.variants),
-        "engine_version": ENGINE_VERSION,
-        "total_seconds": round(sum(v["seconds"] for v in stages.values()), 3),
-        "stages": stages,
-        "artefacts": files,
-        "detections": {
-            name: {k: v for k, v in d.items() if isinstance(v, int | float | str)}
-            for name, d in detections.items()
-        }
-        or None,
-        "machine": {
-            "platform": platform.platform(),
-            "machine": platform.machine(),
-            "processor": platform.processor(),
-            "cpu_count": os.cpu_count(),
-            "python": platform.python_version(),
-            "numpy": np.__version__,
-            "duckdb": duckdb.__version__,
-        },
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "processor": platform.processor(),
+        "cpu_count": os.cpu_count(),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "duckdb": duckdb.__version__,
     }
 
 
@@ -182,15 +241,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--days", type=int, default=730)
     parser.add_argument("--replicates", type=int, default=3)
     parser.add_argument(
-        "--detectors", action="store_true", help="also run the production detectors on the scenario"
+        "--detectors",
+        default="",
+        help="'all' or a comma list of detectors to time on both variants (default: none)",
     )
     parser.add_argument("--out", type=Path, default=None, help="write the JSON result to this file as well")
     args = parser.parse_args(argv)
-    result = run(args.agents, args.products, args.days, args.replicates, args.detectors)
-    text = json.dumps(result, indent=2, ensure_ascii=False)
-    if args.out is not None:
-        args.out.write_text(text + "\n", encoding="utf-8")
-    print(text)
+    from xray.modules.simulation.evaluation.detect import DETECTORS
+
+    names = FAST_FIRST if args.detectors == "all" else tuple(n for n in args.detectors.split(",") if n)
+    unknown = [n for n in names if n not in DETECTORS]
+    if unknown:
+        parser.error(f"unknown detectors: {', '.join(unknown)} (known: {', '.join(DETECTORS)})")
+    result = run(args.agents, args.products, args.days, args.replicates, names, args.out)
+    print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
     return 0
 
 

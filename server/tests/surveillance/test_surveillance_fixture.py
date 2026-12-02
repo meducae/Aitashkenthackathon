@@ -510,3 +510,26 @@ def test_enterprise_series_swing_on_observed_data(observed_con, rules) -> None: 
         observed_con, "snp_fixture_observed", TRUTH.daily_dataset, "E1", None, None, rules, rates(5.0)
     )
     assert "sharp_price_swing" in {s.kind for s in es.signals}
+
+
+def test_unpublished_supply_quantity_is_a_stated_limitation(surveillance_snapshot, rules, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """The rebuilt registry publishes no offered_qty: the supply rule yields nothing and says why."""
+    import shutil
+
+    import duckdb
+
+    path = tmp_path / "no_qty.duckdb"
+    shutil.copyfile(surveillance_snapshot, path)
+    with duckdb.connect(str(path)) as c:
+        c.execute(
+            "UPDATE obs.supply_observations SET offered_qty = NULL WHERE dataset_id = ?", [TRUTH.dataset_id]
+        )
+    with duckdb.connect(str(path), read_only=True) as c:
+        comp = service.compute_dataset(c, data.require_dataset(c, TRUTH.dataset_id), rules, NO_RATES)
+    assert not [s for s in comp.signals if s.kind == "offered_supply_reduction"]
+    assert service.LIMIT_SUPPLY_NO_QTY in comp.limitations
+
+
+def test_published_supply_quantity_has_no_supply_limitation(con, rules) -> None:  # type: ignore[no-untyped-def]
+    comp = service.compute_dataset(con, data.require_dataset(con, TRUTH.dataset_id), rules, NO_RATES)
+    assert service.LIMIT_SUPPLY_NO_QTY not in comp.limitations

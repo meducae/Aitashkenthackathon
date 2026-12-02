@@ -231,3 +231,96 @@ def test_case_state_writer_and_the_open_case_guard(
     assert closed["status"] == "dismissed" and closed["case_id"] == str(case_id)  # the deciding case stays
     reopened = client.post(f"/api/v1/signals/{first['id']}/triage", json={"status": "reviewing"})
     assert reopened.status_code == 200 and reopened.json()["case_id"] == str(case_id)
+
+
+def test_triage_and_case_state_take_the_signal_lock(
+    client, users, engine, current_fixture_snapshot: str
+) -> None:  # type: ignore[no-untyped-def]
+    """Two connections: whichever writer holds a signal key's lock first, the other waits for its commit, so a
+    triage never overwrites the state of a case that attached the signal concurrently."""
+    import threading
+    from uuid import UUID, uuid4
+
+    from sqlalchemy import select
+
+    from xray.core.errors import Conflict
+    from xray.db.schema import iam, inv
+    from xray.modules.screening.signals import store
+
+    users.login(client, ["data_operator"])
+    client.post("/api/v1/screening/runs", json={"dataset_id": DATASET})  # every screen: enough signals
+    assert _drain(engine, "screening.run") == ["succeeded"]
+    name = users.create(["investigator"])
+    users.login(client, ["analyst"])
+    items = client.get("/api/v1/signals", params={"dataset_id": DATASET, "limit": 200}).json()["items"]
+    free = [i for i in items if i["case_id"] is None and i["status"] == "new"]
+    assert len(free) >= 2
+    first, second = free[0], free[1]
+    with engine.begin() as conn:
+        uid = conn.execute(select(iam.users.c.id).where(iam.users.c.username == name)).scalar_one()
+
+    def new_case(conn) -> UUID:  # type: ignore[no-untyped-def]
+        case_id = uuid4()
+        conn.execute(
+            inv.cases.insert().values(
+                id=case_id,
+                number=f"TK-L-{case_id.hex[:6]}",
+                title="t",
+                summary="s",
+                status="open",
+                priority="medium",
+                created_by=uid,
+            )
+        )
+        return case_id
+
+    def in_thread(fn) -> tuple[threading.Thread, dict]:  # type: ignore[no-untyped-def]
+        out: dict = {}
+
+        def body() -> None:
+            with engine.begin() as conn:
+                try:
+                    fn(conn)
+                    out["outcome"] = "written"
+                except Conflict as exc:
+                    out["outcome"] = exc.code
+
+        thread = threading.Thread(target=body)
+        thread.start()
+        return thread, out
+
+    # 1. a case attach holds the lock; a triage started meanwhile waits, then sees the open case and is refused
+    with engine.connect() as attach:
+        tx = attach.begin()
+        case_a = new_case(attach)
+        store.set_case_state(
+            attach, [first["signal_key"]], status="reviewing", case_id=case_a, user_id=uid, reason=None
+        )
+        req = store.TriageRequest(status="dismissed", reason="x")
+        thread, out = in_thread(lambda c: store.triage(c, UUID(first["id"]), req, uid))
+        thread.join(timeout=1.5)
+        assert thread.is_alive()  # waiting on the signal key's lock
+        tx.commit()
+    thread.join(timeout=20)
+    assert not thread.is_alive() and out["outcome"] == "signal_under_open_case"
+    state = client.get(f"/api/v1/signals/{first['id']}").json()
+    assert state["status"] == "reviewing" and state["case_id"] == str(case_a)
+
+    # 2. a triage holds the lock; a case attach started meanwhile waits, then writes the case's state over it
+    with engine.connect() as triaging:
+        tx = triaging.begin()
+        store.triage(triaging, UUID(second["id"]), store.TriageRequest(status="reviewing"), uid)
+        with engine.begin() as conn:
+            case_b = new_case(conn)
+        thread, out = in_thread(
+            lambda c: store.set_case_state(
+                c, [second["signal_key"]], status="escalated", case_id=case_b, user_id=uid, reason="ish"
+            )
+        )
+        thread.join(timeout=1.5)
+        assert thread.is_alive()  # set_case_state takes the lock itself
+        tx.commit()
+    thread.join(timeout=20)
+    assert not thread.is_alive() and out["outcome"] == "written"
+    state = client.get(f"/api/v1/signals/{second['id']}").json()
+    assert state["status"] == "escalated" and state["case_id"] == str(case_b)

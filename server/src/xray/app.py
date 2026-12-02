@@ -30,6 +30,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.require_pseudonym_key()
         if not settings.cookie_secure:
             raise RuntimeError("XRAY_COOKIE_SECURE must be true in production")
+        from xray.modules.analyst.config import check_production_config
+
+        check_production_config()  # recorded model replay is a development tool only
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

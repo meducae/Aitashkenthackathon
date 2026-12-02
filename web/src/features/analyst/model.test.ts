@@ -1,10 +1,10 @@
 /**
- * SSE parsing and the run reducer over a recorded stream: uzex_sugar.sse was captured from the real API (current
+ * SSE parsing and the run reducer over a recorded stream: real_stack.sse was captured from the real API (current
  * snapshot, real tools and validation) with the recorded provider, so the events are exactly what the server sends.
  */
 import { describe, expect, it } from 'vitest'
 import type { RunEvent } from '../../api/generated/contracts'
-import recorded from './fixtures/uzex_sugar.sse?raw'
+import recorded from './fixtures/real_stack.sse?raw'
 import { blockResultIds, connectionFailed, reduceRun, startRun, turnResultIds } from './model'
 import { parseSse, toRunEvent } from './sse'
 
@@ -63,7 +63,7 @@ describe('reduceRun', () => {
       ['list_available_datasets', 'succeeded'],
       ['get_observed_price_series', 'succeeded'],
     ])
-    expect(run.tools[1].rowCount).toBe(41)
+    expect(run.tools[1].rowCount).toBe(5) // weekly periods of the open window
     expect(run.blocks.map((b) => b.block.type)).toEqual([
       'summary',
       'key_metric',

@@ -119,6 +119,24 @@ def test_estimate_store_and_read_versions(client, users, engine, world_snapshot:
     assert {p["id"] for p in history["items"]} == {profile["id"], latest["items"][0]["id"]}
 
 
+def test_profiles_are_filtered_on_their_dataset_column(client, users, engine, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    """New profiles store dataset_id (migration 0005); a profile stored before it (NULL) is still found by the
+    dataset of its first input."""
+    users.login(client, ["data_operator"])
+    _estimate(client, engine, ["R2"])
+    params = {"dataset_id": TRUTH.dataset_id, "entity_id": "R2"}
+    stored = client.get(f"{BASE}/profiles", params=params).json()["items"][0]
+    with engine.begin() as conn:
+        row = conn.execute(
+            select(ana.dna_profiles).where(ana.dna_profiles.c.id == uuid.UUID(stored["id"]))
+        ).one()
+        assert row.dataset_id == TRUTH.dataset_id
+        conn.execute(update(ana.dna_profiles).where(ana.dna_profiles.c.id == row.id).values(dataset_id=None))
+    legacy = client.get(f"{BASE}/profiles", params=params).json()
+    assert [p["id"] for p in legacy["items"]] == [stored["id"]]
+    assert client.get(f"{BASE}/profiles", params={**params, "dataset_id": "other"}).json()["total"] == 0
+
+
 def test_estimate_needs_screening_run(client, users, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
     users.login(client, ["analyst"])
     resp = client.post(f"{BASE}/estimate", json={"dataset_id": TRUTH.dataset_id})
@@ -162,3 +180,22 @@ def test_unknown_profile_is_404(client, users, world_snapshot: str) -> None:  # 
 def test_unknown_query_parameter_is_422(client, users, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
     users.login(client, ["analyst"])
     assert client.get(f"{BASE}/profiles", params={"owner": "x"}).status_code == 422
+
+
+def test_decision_history_route(client, users, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    """Declared before /market-dna/{entity_id}: the path is never read as an entity id."""
+    users.login(client, ["analyst"])
+    url = f"{BASE}/decision-history"
+    params = {"dataset_id": TRUTH.dataset_id, "entity_id": "R1", "product_key": TRUTH.retail_key}
+    resp = client.get(url, params=params)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["context"]["snapshot_id"] == world_snapshot and body["series_kind"] == "posted"
+    assert body["origin"] == "synthetic_test" and body["decisions"] and body["decisions"][0]["rows"]
+    aggregate = client.get(url, params={**params, "entity_id": TRUTH.district_aggregate})
+    assert aggregate.status_code == 422 and aggregate.json()["code"] == "aggregate_not_a_store"
+    assert (
+        client.get(url, params={"dataset_id": TRUTH.dataset_id}).status_code == 422
+    )  # entity and product required
+    users.login(client, [])
+    assert client.get(url, params=params).status_code == 403

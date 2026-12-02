@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
-from xray.contracts.dna import CompetitorsQuery, MarketsQuery
+from xray.contracts.dna import CompetitorsQuery, DistrictObservationsQuery, MarketsQuery
 from xray.core.errors import NotFound, UnprocessableData
 from xray.core.schemas import Provenance
 from xray.modules.explanation.local_markets import (
@@ -12,6 +14,7 @@ from xray.modules.explanation.local_markets import (
     CATCHMENT_NOTE,
     NO_SHARES_NOTE,
     district_competitors,
+    district_observations,
     geographic_markets,
     market_id,
 )
@@ -130,3 +133,169 @@ def test_district_is_identified_with_its_region(twin: AnalyticsContextImpl) -> N
     assert first["district_price"] == pytest.approx(21_000, abs=1)  # median of 21 000, 20 400, 22 200
     other = rows(district_competitors(twin, samarqand, q), "periods")[0]
     assert other["units_in_district"] == 1 and other["district_price"] == pytest.approx(1.5 * 21_600, abs=1)
+
+
+YASHNOBOD = market_id("toshkent_shahri", "Yashnobod")
+
+
+def _sugar(ctx: AnalyticsContextImpl) -> str:
+    row = (
+        ctx.duck()
+        .execute(
+            "SELECT DISTINCT product_key FROM obs.price_observations WHERE dataset_id = ? AND product_id = 'sugar'",
+            [NARX],
+        )
+        .fetchone()
+    )
+    assert row is not None
+    return str(row[0])
+
+
+def test_district_observations_recompute_the_published_change(reference: AnalyticsContextImpl) -> None:
+    """Directive 06 acceptance: Yashnobod sugar 13 000, 13 000, 12 917 so‘m on 11, 18 and 25 November: −83."""
+    result = district_observations(reference, DistrictObservationsQuery(product_key=_sugar(reference)))
+    assert result.kind == "local_markets.district_observations"
+    assert result.context.provenance == Provenance.aggregated_observations
+    table = rows(result, "observations")
+    assert [r["district"] for r in table] == sorted(r["district"] for r in table)  # district, then period
+    yashnobod = [r for r in table if r["market_id"] == YASHNOBOD]
+    assert [r["period"] for r in yashnobod] == ["2026-11-09", "2026-11-16", "2026-11-23"]  # ISO Mondays
+    assert [r["source_date"] for r in yashnobod] == ["2026-11-11", "2026-11-18", "2026-11-25"]
+    assert [r["value"] for r in yashnobod] == ["13000", "13000", "12917"]  # exact decimals as text
+    first, _, last = yashnobod
+    assert first["previous_period"] is None and first["change"] is None and first["missing_periods"] is None
+    assert last["previous_period"] == "2026-11-16" and last["previous_source_date"] == "2026-11-18"
+    assert last["previous_value"] == "13000" and last["change"] == "-83" and last["missing_periods"] == 0
+    assert last["published_value"] == "12917" and last["previous_published_value"] == "13000"
+    assert last["published_change"] == "-83" and last["published_unit"] == "ko‘rsatilmagan"
+    assert last["change_pct"] == pytest.approx(100 * (12917 / 13000 - 1), abs=1e-6)
+    assert last["previous_observation_id"] == yashnobod[1]["observation_id"]
+    assert last["source_file_id"] == "tuman-kuzatuv.csv" and isinstance(last["source_line"], int)
+    assert last["source_column"] is None and last["soato"] is None  # not in this snapshot (contract 2.4.0)
+    assert any("2.4.0" in text for text in result.quality.limitations)
+    facts = {f.name: f.value for f in result.facts}
+    assert facts["districts"] == 3 and facts["periods"] == 3 and facts["latest_period"] == "2026-11-23"
+    assert facts["unit"] == "so‘m/birlik ko‘rsatilmagan"
+    value = next(c for c in result.tables[0].columns if c.name == "value")
+    assert value.type == "decimal" and value.unit == "so‘m/birlik ko‘rsatilmagan"
+
+
+def test_district_observations_window_keeps_the_previous_period(reference: AnalyticsContextImpl) -> None:
+    q = DistrictObservationsQuery(product_key=_sugar(reference), date_from=date(2026, 11, 23))
+    table = rows(district_observations(reference, q), "observations")
+    assert len(table) == 3 and {r["period"] for r in table} == {"2026-11-23"}
+    assert all(r["previous_period"] == "2026-11-16" for r in table)
+    empty = district_observations(
+        reference, DistrictObservationsQuery(product_key=_sugar(reference), region_id="samarqand")
+    )
+    assert rows(empty, "observations") == [] and not empty.eligibility.eligible
+
+
+def test_district_observations_read_the_source_columns_and_show_gaps(
+    reference_with_sources: AnalyticsContextImpl,
+) -> None:
+    result = district_observations(
+        reference_with_sources, DistrictObservationsQuery(product_key=_sugar(reference_with_sources))
+    )
+    table = rows(result, "observations")
+    last = [r for r in table if r["market_id"] == YASHNOBOD][-1]
+    assert (
+        last["source_column"] == "Шакар" and last["source_sheet"] == "Toshkent" and last["soato"] == "1726277"
+    )
+    assert last["source_url"] == "https://example.invalid/2026-11-23"
+    # The source's own text and unit (so‘m/kg) beside the snapshot's normalized value (so‘m/t); neither is converted.
+    assert last["published_value"] == "12916.666666666666" and last["previous_published_value"] == "13000"
+    assert last["published_unit"] == "so‘m/kg" and last["published_change"] == "-83.333333333334"
+    assert last["value"] == "12916666.6667" and last["change"] == "-83333.3333"
+    facts = {f.name: f.value for f in result.facts}
+    assert facts["unit"] is None and facts["published_unit"] is None  # districts differ here: no single unit
+    assert any("Birliklar har xil" in text for text in result.quality.limitations)
+    chilonzor = [r for r in table if r["district"] == "Chilonzor"]
+    assert [r["period"] for r in chilonzor] == ["2026-11-09", "2026-11-23"]
+    assert chilonzor[1]["previous_period"] == "2026-11-09" and chilonzor[1]["missing_periods"] == 1
+    assert any("missing_periods" in text for text in result.quality.limitations)
+    assert not any("2.4.0" in text for text in result.quality.limitations)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "code"),
+    [
+        ({"product_key": "sugar~nope"}, "unknown_product_key"),
+        ({"price_type": "retail_shelf"}, "unknown_price_type"),
+        ({"date_from": date(2026, 12, 1), "date_to": date(2026, 11, 1)}, "invalid_window"),
+    ],
+)
+def test_district_observations_refusals(reference: AnalyticsContextImpl, kwargs: dict, code: str) -> None:  # type: ignore[type-arg]
+    q = DistrictObservationsQuery(**{"product_key": _sugar(reference), **kwargs})
+    with pytest.raises(UnprocessableData) as err:
+        district_observations(reference, q)
+    assert err.value.code == code
+
+
+def test_several_units_in_a_district_are_never_averaged(world: AnalyticsContextImpl) -> None:
+    q = DistrictObservationsQuery(
+        dataset_id=WORLD.dataset_id, product_key=WORLD.retail_key, price_type="retail_shelf"
+    )
+    with pytest.raises(UnprocessableData) as err:
+        district_observations(world, q)
+    assert err.value.code == "several_units_per_district"  # Mirobod has OWN-A, R4 and R8: never averaged
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("13000", "13000"),
+        (" 12916.666666666666 ", "12916.666666666666"),
+        ("-83", "-83"),
+        ("12 916", None),
+        ("NaN", None),
+        ("-", None),
+        ("1e5", None),
+        ("1_000", None),
+        ("١٢", None),
+    ],
+)
+def test_published_text_is_read_exactly_or_not_at_all(text: str, expected: str | None) -> None:
+    from xray.modules.explanation.local_markets import _exact, _published
+
+    assert _exact(_published(text)) == expected
+
+
+def test_a_date_inside_a_period_selects_that_period(reference: AnalyticsContextImpl) -> None:
+    """25 November (the source date of the last week) selects the week starting on Monday 23 November."""
+    day = date(2026, 11, 25)
+    q = DistrictObservationsQuery(product_key=_sugar(reference), date_from=day, date_to=day)
+    table = rows(district_observations(reference, q), "observations")
+    assert len(table) == 3 and {r["period"] for r in table} == {"2026-11-23"}
+
+
+def test_two_observations_in_one_period_are_refused_where_used(
+    reference_duplicates: AnalyticsContextImpl,
+) -> None:
+    sugar = _sugar(reference_duplicates)
+    with pytest.raises(UnprocessableData) as err:
+        district_observations(reference_duplicates, DistrictObservationsQuery(product_key=sugar))
+    assert err.value.code == "several_observations_per_period"
+    # A window that neither shows nor pairs with the duplicated week is answered.
+    earlier = DistrictObservationsQuery(product_key=sugar, date_to=date(2026, 11, 16))
+    result = district_observations(reference_duplicates, earlier)
+    table = rows(result, "observations")
+    assert len(table) == 6 and max(r["period"] for r in table) == "2026-11-16"
+    # Mirobod's 16 November line holds two ref rows: its published text and date are not guessed.
+    mirobod = next(r for r in table if r["district"] == "Mirobod" and r["period"] == "2026-11-16")
+    assert mirobod["published_value"] is None and mirobod["source_date"] is None
+    assert mirobod["published_change"] is None and mirobod["change"] is not None  # the snapshot value stays
+    assert any("bir nechta kuzatuv bor" in text for text in result.quality.limitations)
+
+
+@pytest.mark.parametrize(
+    ("district", "expected"),
+    [
+        ("Yashnobod", "toshkent-shahri.yashnobod"),
+        ("Яшнобод", "toshkent-shahri.yashnobod"),
+        ("Юнусобод", "toshkent-shahri.yunusobod"),
+        ("Мирзо Улуғбек", "toshkent-shahri.mirzo-ulugbek"),
+    ],
+)
+def test_cyrillic_district_names_keep_distinct_ids(district: str, expected: str) -> None:
+    assert market_id("toshkent_shahri", district) == expected

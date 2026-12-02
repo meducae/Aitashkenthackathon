@@ -20,7 +20,7 @@ off; 422 `not_refreshable` for the sources below that have no fetcher.
 | Source | Requests | Checkpoint (`src.checkpoints.cursor`) | Config (`src.sources.config`) |
 |---|---|---|---|
 | `cbu_rates` | one JSON per day, from the day after the checkpoint (or `backfill_from`) to today | `last_date` | `backfill_from`, `max_days_per_run` |
-| `uzex_monitoring` | one page per configured contract, from its checkpoint minus 7 days (or `window_start`) to tomorrow (the end is exclusive) | `contracts: {id: last date}` | `contract_ids` (numeric, chosen by analysts), `window_start` |
+| `uzex_monitoring` | one page per configured contract, from its checkpoint minus 7 days but never before today − 28 days (the open window, below), to tomorrow (the end is exclusive) | `contracts: {id: last date}` | `contract_ids` (numeric, chosen by analysts). A `window_start` left in an older database's config is ignored |
 | `uzex_contracts` | listing pages of 1,000 until a short page or `max_pages` | `last_listing`, `pages` | `page_length`, `max_pages` |
 | `uzex_weekly_quotes` | the import periods offered on the page and not fetched before (at most 8 per run), 100 rows per page | `imports_done` | — |
 | `siat_3780` | the dataset CSV | `last_fetch` | `csv_url` |
@@ -30,6 +30,25 @@ Not refreshable: `narxtahlil_districts` (robots.txt disallows `/api/`), `uzex_re
 `POST /api/v1/regulatory/documents/{slug}/refresh`), `soliq_fiscal` (no authorised access to Soliq / FAIR PRICE data,
 so there is no fetcher; see "Fiscal receipts" below). A test keeps every catalog source in exactly one of the two lists.
 
+## The open window of uzex.uz monitoring (02.12.2026)
+
+The /Home/Monitoring page, fetched on 02.12.2026, says: "Tovarlarning narx diapazoni bo‘yicha so‘nggi 4 haftalik
+ma’lumotlar barcha foydalanuvchilar uchun ochiq. 4 haftadan avvalgi ma’lumotlar pulli obuna asosida taqdim etiladi."
+Only the last four weeks are open; older price ranges are a paid subscription. The site did return older rows to an
+anonymous request, but that is not an entitlement, so:
+
+- the fetcher never asks for dates before today − 28 days (`ingest.MONITORING_OPEN_DAYS`), whatever a checkpoint or an
+  old `window_start` says;
+- a page retrieved on day D (Tashkent) contributes only listing dates ≥ D − 28 to observations, reference series and
+  re-parse proofs. Older rows stay in the stored page, untouched with its sha256, and are counted per run
+  (`outside_open_window`, with the reason) and in the `uzex_monitoring` dataset note of every snapshot;
+- history grows forward from open data only, one refresh at a time.
+
+The committed `uzex-shakar-2024.csv` (2024) and its `.v1.csv` derivative are older than the open window. They are
+quarantined by sha256 (`ingest.QUARANTINED`, README decision 13): stored and verifiable, counted with the reason in run
+stats and the dataset note, never in a snapshot. Removing them from git waits on the other sessions' synthetic test
+fixtures (`data/reference/SOURCES.md`).
+
 ## Configured coverage (2026-12-02)
 
 What the catalog configures today, and what the screens show without network access. "Stored" is the committed
@@ -38,10 +57,12 @@ reference file (`data/reference/`); a live refresh adds to it only for the confi
 | Source | Configured scope | Stored without network |
 |---|---|---|
 | `cbu_rates` | USD/UZS, every day from `backfill_from` 2024-01-01, at most 400 days per run | 3 days, 08.07–10.07.2024 (`usd-iyul-2024.csv`) |
-| `uzex_monitoring` | `contract_ids` 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags, from `window_start` 2024-01-01. No other id is configured. Ids are never taken from the contract listing or invented; a non-numeric id is skipped | 17065: prices on 161 days, 18.03–26.12.2024; 2374: prices on 93 days, 18.03–02.08.2024 (`uzex-shakar-2024.csv`, 508 rows) |
+| `uzex_monitoring` | `contract_ids` 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags, the open 28 days only. No other id is configured. Ids are never taken from the contract listing or invented; a non-numeric id is skipped | 17065: prices on 161 days, 18.03–26.12.2024; 2374: prices on 93 days, 18.03–02.08.2024 (`uzex-shakar-2024.csv`, 508 rows) |
 | `uzex_contracts` | active-contract listing, 1,000 rows per page, at most 30 pages per run (the listing had about 10 pages on 2026-12-02). Used for units, not to choose monitoring ids | nothing: the source shows "Ma’lumot yo‘q" until refreshed |
 | `uzex_weekly_quotes` | the import periods the page offers (only the last 4 weeks are public), at most 8 per run, 100 rows per page (the largest length the page offers) | nothing: history starts from the first refresh |
 | `siat_3780` | the dataset CSV at `csv_url`; unit from the dataset page ("1 kg so‘mda") | 41 product rows, monthly, 01.2013–10.2026 (`siat-3780-2026-11-16.csv`) |
+| `narxstat_weekly` | no fetch: narx.stat.uz builds its file from `/api/`, which robots.txt closes to bots. A person downloads each week's file and runs `xray sources ingest <file> --source narxstat_weekly` (`docs/data/NARXSTAT.md`) | nothing committed; 9 weeks (30.09–25.11.2026, 62,094 rows) when the user's downloads are ingested |
+| `narxtahlil_districts` | no fetch (narxtahlil.uz `/api/` is closed to bots) | `tuman-kuzatuv.csv` is quarantined: no rows in a snapshot |
 
 Live checks on 2026-12-02: CBU 2026-11-27 returned 12002.10 UZS per USD; contract 17065 for 25–29.11.2024 matched the
 stored file (one day with prices, 26.11) and has no monitoring rows for November 2026, which is consistent with sugar

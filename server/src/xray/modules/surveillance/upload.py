@@ -65,12 +65,12 @@ PRICE_TYPES = frozenset(
 MAX_BYTES = 10 * 1024 * 1024
 MAX_ROWS = 100_000
 MAX_REJECTED_SHOWN = 1000
+MAX_SERIES = (
+    1000  # series per upload: the work grows with the series, so a larger file is refused before computing
+)
 MAX_EPISODES_SHOWN = 1000  # the lists are capped; the *_total fields count everything
 MAX_SIGNALS_SHOWN = 1000
 RATE_LIMIT_PER_MINUTE = 6  # successful verifications per user (router)
-# The 508 uzex.uz sugar rows in CSV v1 (data/reference/SOURCES.md), served as the upload sample; class observed_public.
-SAMPLE_FILE = "uzex-shakar-2024.v1.csv"
-SAMPLE_DATA_CLASS = Provenance.observed_public
 MAX_TEXT = 300
 UPLOAD_DATASET = "upload"
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -331,8 +331,20 @@ def _capped(name: str, total: int, shown: int) -> str | None:
     return f"{name}: jami {total} ta, javobda birinchi {shown} tasi ko‘rsatildi."
 
 
+def series_count(rows: list[Row]) -> int:
+    """Distinct series as load_into_duckdb keys them (market, contract and district are fixed for an upload)."""
+    return len({(r.entity, _product_key(r), r.price_type, r.unit, r.region) for r in rows})
+
+
 def verify_upload(raw: bytes, data_class: Provenance, rules: RuleSet, rates: RateTable) -> UploadVerification:
     rows, rejected, read = parse_csv(raw)
+    n_series = series_count(rows)
+    if n_series > MAX_SERIES:
+        raise UnprocessableData(
+            f"Faylda {n_series} ta narx qatori bor; bir tekshiruvda ko‘pi bilan {MAX_SERIES} ta. Faylni bo‘ling.",
+            code="upload_too_many_series",
+            extra={"max_series": MAX_SERIES, "series": n_series},
+        )
     sha = hashlib.sha256(raw).hexdigest()
     base_limits = [LIMIT_DECLARED, LIMIT_UPLOAD_716, LIMIT_UPLOAD_SUPPLY]
     if not rows:

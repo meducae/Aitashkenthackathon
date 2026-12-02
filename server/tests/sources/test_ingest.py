@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import func, select
@@ -15,6 +19,7 @@ from xray.modules.sources.adapters.price_csv import PRICE_CSV_V1
 from xray.settings import get_settings
 
 REF = get_settings().reference_dir
+SYNTHETIC = Path(__file__).parent / "fixtures" / "uzex-synthetic-monitoring.csv"
 
 
 @pytest.fixture(scope="module")
@@ -75,12 +80,12 @@ def test_seed_twice_is_a_no_op(engine: Any, store: LocalObjectStore, seeded: dic
 
 
 def test_reingesting_the_same_file_is_a_no_op(
-    engine: Any, store: LocalObjectStore, seeded: dict[str, Any]
+    engine: Any, store: LocalObjectStore, seeded: dict[str, Any], synthetic_monitoring: Any
 ) -> None:
-    data = (REF / "uzex-shakar-2024.csv").read_bytes()
+    data = SYNTHETIC.read_bytes()
     with engine.begin() as conn:
         row, created = ingest.register_file(
-            conn, store, "uzex_monitoring", data=data, original_name="uzex-shakar-2024.csv", origin="upload"
+            conn, store, "uzex_monitoring", data=data, original_name=SYNTHETIC.name, origin="upload"
         )
         assert not created and row.status == "ingested"
         out = ingest.ingest_file(conn, store, row.id)
@@ -90,7 +95,7 @@ def test_reingesting_the_same_file_is_a_no_op(
 
 
 def test_drift_is_reported(engine: Any, store: LocalObjectStore, seeded: dict[str, Any]) -> None:
-    lines = (REF / "uzex-shakar-2024.csv").read_text(encoding="utf-8").splitlines()
+    lines = SYNTHETIC.read_text(encoding="utf-8").splitlines()
     extra = "\n".join([lines[0] + ",izoh"] + [line + "," for line in lines[1:4]]) + "\n"
     missing = (
         "\n".join([lines[0].replace(",manba", "")] + [line.rsplit(",", 1)[0] for line in lines[1:4]]) + "\n"
@@ -187,3 +192,47 @@ def test_unknown_kind_and_wrong_format_are_refused(
             select(src.ingestion_errors.c.code).where(src.ingestion_errors.c.run_id == out["run_id"])
         ).scalar_one()
         assert code == "format_mismatch"
+
+
+def _stored(data: bytes, kind: str, received: datetime) -> ingest.FileRow:
+    return ingest.FileRow(
+        id=uuid4(), source_id="uzex_monitoring", sha256=hashlib.sha256(data).hexdigest(), bytes=len(data),
+        original_name="m.csv", storage_key="", origin="fetch", origin_ref=None, file_kind=kind, data_class=None,
+        received_at=received, status="ingested", columns=None, row_count=None,
+    )  # fmt: skip
+
+
+def test_entitlement_quarantine_and_open_window(monkeypatch: Any) -> None:
+    """On the synthetic monitoring fixture (21.09–16.10.2026, 58 rows): a quarantined sha256 contributes nothing, and a
+    document contributes only the dates in the open 28 days before the day it was received (Tashkent)."""
+    data = SYNTHETIC.read_bytes()
+    received = datetime(2026, 10, 17, 6, tzinfo=UTC)
+    monkeypatch.setitem(
+        ingest.QUARANTINED, hashlib.sha256(data).hexdigest(), "Karantin (test): sintetik hujjat."
+    )
+    held = ingest.parse_stored(_stored(data, "monitoring_csv", received), data)
+    assert held.prices == [] and held.rows == 58 and held.meta["quarantined_records"] == "58"
+    assert held.meta["quarantined"] == "Karantin (test): sintetik hujjat."
+    # the 2024 export and its v1 derivative are quarantined in code (README decision 13)
+    real = ("c340f7757b1fbc811951bd6490add90a130248954a142c779d31355b5585e3ba",
+            "1e4d2287e0e4597552d9b4a624080d757661e13823f6b7e7dbda8def83c4253b")  # fmt: skip
+    assert all("13-qaror" in ingest.QUARANTINED[h] and "pulli obuna" in ingest.QUARANTINED[h] for h in real)
+
+    # The same rows in any other file are limited by the open window of the day the file was received (Tashkent).
+    copy = data + b"\n"
+    late = ingest.parse_stored(_stored(copy, "monitoring_csv", datetime(2026, 12, 2, 6, tzinfo=UTC)), copy)
+    assert late.prices == [] and late.meta["outside_open_window"] == "58"
+    timely = ingest.parse_stored(_stored(copy, "monitoring_csv", received), copy)
+    assert timely.meta["open_window_start"] == "2026-09-19" and len(timely.prices) == 58
+    midway = datetime(2026, 10, 25, 20, 30, tzinfo=UTC)  # already 26.10.2026 in Tashkent
+    partial = ingest.parse_stored(_stored(copy, "monitoring_csv", midway), copy)
+    assert partial.meta["open_window_start"] == "2026-09-28"
+    every = ingest._parse(_stored(copy, "monitoring_csv", midway), copy, contracts=None, data_class=None)
+    assert {p.obs_date for p in partial.prices} == {
+        p.obs_date for p in every.prices if p.obs_date >= date(2026, 9, 28)
+    }
+    assert partial.meta["outside_open_window"] == "20"  # 21–25.09: 5 days x 2 sellers x Minimum/Maksimum
+    assert min(p.obs_date for p in partial.prices) == date(2026, 9, 28)
+
+    monkeypatch.setattr(ingest, "ENFORCE_ENTITLEMENT", False)  # only tests do this
+    assert len(ingest.parse_stored(_stored(data, "monitoring_csv", midway), data).prices) == 58

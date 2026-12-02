@@ -693,7 +693,10 @@ def _csv_line(conn: Connection, file_id: UUID | None, line: int) -> dict[str, st
         data = ingest.read_bytes(ingest.get_file(conn, file_id), LocalObjectStore(get_settings().objects_dir))
     except (NotFound, UnprocessableData, OSError):
         return None
-    reader = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""))
+    text = data.decode("utf-8-sig")
+    first = text.split("\n", 1)[0]
+    delimiter = ";" if first.count(";") > first.count(",") else ","  # narx.stat.uz files use ';'
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
     header = next(reader, None)
     if header is None or line < 2:
         return None

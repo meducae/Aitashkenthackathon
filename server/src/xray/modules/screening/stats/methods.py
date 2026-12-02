@@ -313,13 +313,16 @@ LIMITATIONS = MethodSpec(
 
 DNA = MethodSpec(
     method_id="market_dna",
-    version="1.0.0",
+    version="1.1.0",
     name_uz="Bozor DNK profili",
     description_uz=(
         "Egasi × korxona × taqqoslanadigan mahsulot × hudud × oyna bo‘yicha kuzatilgan narx xulqi. Har parametr "
         "qiymat, birlik, usul, manba, davr, kuzatuvlar soni, qamrov, noaniqlik, tekshiruv, model versiyasi va holat "
         "(observed, estimated, not_identifiable) bilan. Ma’lumot yetmasa parametr bo‘sh va sababi bilan qoladi; "
-        "agregat profil korxona profili sifatida ko‘rsatilmaydi; oylik ma’lumotdan kunlik qat’iylik baholanmaydi."
+        "agregat profil korxona profili sifatida ko‘rsatilmaydi; oylik ma’lumotdan kunlik qat’iylik baholanmaydi. "
+        "Qat’iylik va davomiylik faqat sotuvchi e’lon qilgan narxdan: e’lon qilingan kunlik chegara (minimal yoki "
+        "maksimal narx) uchun faqat chegaraning o‘zgarish chastotasi beriladi. O‘zgarmagan narx davomiyligi — "
+        "Kaplan–Meier medianasi (uzilish yoki oyna cheti kesgan davrlar senzura sifatida)."
     ),
     prerequisites={
         "change_frequency": "Kamida 10 ta yaroqli ketma-ket interval.",
@@ -329,12 +332,13 @@ DNA = MethodSpec(
     references=(
         "Bils, M., Klenow, P. J. (2004), Some evidence on the importance of sticky prices, JPE 112(5).",
         "Nakamura, E., Steinsson, J. (2008), Five facts about prices, QJE 123(4).",
+        "Kaplan, E. L., Meier, P. (1958), Nonparametric estimation from incomplete observations, JASA 53(282).",
     ),
 )
 
 EXPLANATION = MethodSpec(
     method_id="price_explanation",
-    version="1.0.0",
+    version="1.1.0",
     name_uz="Narx o‘zgarishini izohlash",
     description_uz=(
         "Hodisa oralig‘idagi kuzatilgan log o‘zgarish hodisagacha bo‘lgan ma’lumotda baholangan taqsimlangan lag "
@@ -342,7 +346,9 @@ EXPLANATION = MethodSpec(
         "birliklar chiqarilgan) bo‘yicha kutilgan o‘zgarish va qoldiqqa ajratiladi. Ajratish log fazoda: hissalar "
         "qo‘shiladi, foizlar alohida o‘tkaziladi va qo‘shilmaydi. Korrelyatsiyalangan omillar ikki marta "
         "hisoblanmaydi: umumiy shok benchmarkning makro omillardan keyingi qoldig‘i sifatida olinadi. Qoldiq hech "
-        "qachon kartel faoliyati deb atalmaydi."
+        "qachon kartel faoliyati deb atalmaydi. «Rad etadi» faqat hissa oralig‘i harakatga teskari tomonda bo‘lsa; "
+        "harakat tomonida, lekin o‘zgarishning 10 % idan kamini tushuntirgan omil «zid emas» va kichik hissa "
+        "ulushi bilan beriladi."
     ),
     thresholds={"min_train_rows": 24, "material_change_log": 0.01, "negligible_share": 0.1, "ci": 0.95},
     prerequisites={

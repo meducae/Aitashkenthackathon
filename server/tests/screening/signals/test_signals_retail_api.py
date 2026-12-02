@@ -33,26 +33,31 @@ def _with_retail(path: Path) -> Path:
         "VALUES (?, 'test', 'Javon narxlari (test)', 'synthetic_evaluation', 'retail_observations', ?, '{}')",
         [RETAIL, len(frame)],
     )
-    for r in frame.itertuples(index=False):
+    # the same market as receipt lines too, in the same dataset: each run reads one price type only
+    shelf_and_receipts = [
+        (r, "retail_shelf", r.row_id, r.source_file_id) for r in frame.itertuples(index=False)
+    ] + [(r, "receipt_line", f"{r.row_id}:rcpt", "receipts.csv") for r in frame.itertuples(index=False)]
+    for r, price_type, row_id, file_id in shelf_and_receipts:
         con.execute(
             "INSERT INTO obs.price_observations (dataset_id, data_class, source_id, observation_id, obs_date, freq, "
             "entity_id, owner_id, product_id, product_key, spec_label, market_type, region_id, price_type, price, "
             "price_value, currency, unit, price_unit_label, promo, reliability_state, eligible, _file_id, _line) "
             "VALUES (?, 'synthetic_evaluation', 'test', ?, ?, 'day', ?, ?, ?, ?, 'oil 1 l', 'retail', ?, "
-            "'retail_shelf', ?, ?, 'UZS', 'dona', 'so‘m/dona', ?, 'accepted', true, ?, ?)",
+            "?, ?, ?, 'UZS', 'dona', 'so‘m/dona', ?, 'accepted', true, ?, ?)",
             [
                 RETAIL,
-                r.row_id,
+                row_id,
                 r.obs_date,
                 r.entity_id,
                 r.owner_id,
                 r.sku,
                 r.product_key,
                 r.region_id,
+                price_type,
                 r.price,
                 r.price,
                 r.promo,
-                r.source_file_id,
+                file_id,
                 r.source_line,
             ],
         )
@@ -158,12 +163,15 @@ def test_route_permissions_and_validation(client, users, current_retail_snapshot
     assert body["context"]["snapshot_id"] == current_retail_snapshot and len(_table(body, "queue")) == 1
     assert client.get(URL, params={"dataset_id": "nope"}).status_code == 422
     assert client.get(URL, params={"dataset_id": RETAIL, "control_region": ["c"]}).status_code == 422
+    receipts = client.get(URL, params={"dataset_id": RETAIL, "price_type": "receipt_line"})
+    assert receipts.status_code == 200 and receipts.json()["title_uz"].endswith("(kunlik chek qatorlari)")
+    assert client.get(URL, params={"dataset_id": RETAIL, "price_type": "range_min"}).status_code == 422
 
 
 def test_loader_counts_exclusions_only_inside_the_requested_period(tmp_path: Path) -> None:
     from datetime import timedelta
 
-    from xray.modules.screening.signals.retail_service import load_shelf_prices
+    from xray.modules.screening.signals.retail_service import load_retail_prices
 
     path = _with_retail(tmp_path / "r.duckdb")
     con = duckdb.connect(str(path))
@@ -179,19 +187,40 @@ def test_loader_counts_exclusions_only_inside_the_requested_period(tmp_path: Pat
         "UPDATE obs.price_observations SET eligible = false WHERE dataset_id = ? AND obs_date = ?",
         [RETAIL, MOVE_DAY],
     )
-    all_rows = con.execute(
-        "SELECT count(*) FROM obs.price_observations WHERE dataset_id = ?", [RETAIL]
-    ).fetchone()
+    # the shelf run's rows only: the receipt lines of the same dataset are another run
+    shelf = "dataset_id = ? AND price_type = 'retail_shelf'"
+    all_rows = con.execute(f"SELECT count(*) FROM obs.price_observations WHERE {shelf}", [RETAIL]).fetchone()
     per_day = con.execute(
-        "SELECT count(*) FROM obs.price_observations WHERE dataset_id = ? AND obs_date = ?",
-        [RETAIL, MOVE_DAY],
+        f"SELECT count(*) FROM obs.price_observations WHERE {shelf} AND obs_date = ?", [RETAIL, MOVE_DAY]
     ).fetchone()
     assert all_rows is not None and per_day is not None
-    frame, excluded = load_shelf_prices(con, RetailSyncRequest(dataset_id=RETAIL))
+    frame, excluded = load_retail_prices(con, RetailSyncRequest(dataset_id=RETAIL))
     assert len(frame) == all_rows[0] - 2 * per_day[0] and excluded == {"not_eligible": 2 * per_day[0]}
     # from the move day on: the first day lies in the history window, read as input but not counted as excluded
-    _, in_period = load_shelf_prices(
+    _, in_period = load_retail_prices(
         con, RetailSyncRequest(dataset_id=RETAIL, date_from=MOVE_DAY - timedelta(0))
     )
     assert in_period == {"not_eligible": per_day[0]}
     con.close()
+
+
+def test_receipt_lines_are_a_separate_run_with_the_sample_limitation(retail_snapshot: Path) -> None:
+    ctx = fixture_context(str(retail_snapshot))
+    shelf = retail_synchronization(ctx, RetailSyncRequest(dataset_id=RETAIL)).model_dump(mode="json")
+    receipts = retail_synchronization(
+        ctx, RetailSyncRequest(dataset_id=RETAIL, price_type="receipt_line")
+    ).model_dump(mode="json")
+    # one price type per run: each reads only its own rows, never both
+    assert shelf["source_refs"][0]["filters"]["price_type"] == "retail_shelf"
+    assert receipts["source_refs"][0]["filters"]["price_type"] == "receipt_line"
+    assert receipts["quality"]["eligible_observations"] == shelf["quality"]["eligible_observations"]
+    assert all(e["source_file_id"] == "receipts.csv" for e in _table(receipts, "evidence"))
+    assert all(e["source_file_id"] != "receipts.csv" for e in _table(shelf, "evidence"))
+    assert len(_table(receipts, "queue")) == len(_table(shelf, "queue")) == 1
+    # the class and the sample limitation are carried
+    assert receipts["context"]["provenance"] == shelf["context"]["provenance"]
+    assert receipts["title_uz"].endswith("(kunlik chek qatorlari)")
+    notes = " ".join(receipts["context"]["notes"])
+    assert "census" in notes and "namuna" in notes and "chek qatorlari (receipt_line)" in notes
+    assert any("census" in x for x in receipts["quality"]["limitations"])
+    assert not any("census" in x for x in shelf["quality"]["limitations"])
