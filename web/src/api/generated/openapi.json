@@ -5965,6 +5965,23 @@
        ],
        "title": "Price Type"
       }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
      }
     ],
     "responses": {
@@ -13498,6 +13515,30 @@
       },
       "type": "array",
       "title": "Limitations"
+     },
+     "requested_as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Requested As Of"
+     },
+     "retrospective": {
+      "type": "boolean",
+      "title": "Retrospective",
+      "default": false
+     },
+     "retrospective_reasons_uz": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Retrospective Reasons Uz"
      }
     },
     "type": "object",
