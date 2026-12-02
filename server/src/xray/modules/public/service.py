@@ -472,8 +472,8 @@ def _history_item(
 def highlights(conn: Connection, con: duckdb.DuckDBPyConnection, snapshot_id: str) -> PublicHighlights:
     """The landing's current numbers. The headline is the weekly exchange quote of sugar (else of the first Registry B
     good by annex position) over the last 4 weeks, chosen by rule, never by the size of its move; it must be current.
-    Then one quote per other Registry B good, the CBU base rate with the sharp-swing rule, the USD/UZS rate, and the
-    daily sugar range of uzex.uz monitoring (observed history once its source stopped publishing)."""
+    Then one quote per other Registry B good, the CBU base rate with the sharp-swing rule, the USD/UZS rate while it
+    is current, and the daily sugar range of uzex.uz monitoring (observed history once its source stopped publishing)."""
     today = freshness_date(con)
     quotes = _quotes_by_product(numbers.weekly_changes(con), _registry_products(conn))
     hero = next((n for n in quotes if n.product_id == SUGAR), quotes[0] if quotes else None)
@@ -494,7 +494,7 @@ def highlights(conn: Connection, con: duckdb.DuckDBPyConnection, snapshot_id: st
             items.append(item)
     if (fx := numbers.fx_rate(con)) is not None:
         item = _factor_item(con, snapshot_id, fx, "usd_uzs", "usd_uzs", today)
-        if item:
+        if item and not item.stale:  # an old official rate would read as today's: shown only while current
             items.append(item)
     if (history := _history_item(con, snapshot_id, today)) is not None:
         items.append(history)

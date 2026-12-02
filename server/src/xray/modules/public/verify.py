@@ -272,11 +272,23 @@ def verify(number: Number, reader: RawReader) -> Report:
                 continue
             ours = after - before  # in the unit the page prints, like the source's own change
             ours_pct = quantize(Decimal(100) * (after / before - 1), 2)
+            # The source computes its change from unrounded prices and prints both rounded, so the printed change
+            # may differ from the difference of the printed prices by one unit of its last decimal place. uzex.uz
+            # prints the percentage without a sign (the amount carries it): then only its size is compared.
+            exponent = change.as_tuple().exponent
+            step = Decimal(1).scaleb(exponent if isinstance(exponent, int) else 0)
+            pct_text = str(notes.get("change_pct", "")).strip()
+            signed_pct = pct_text.startswith(("-", "−", "+"))
+            pct_ok = pct is None or (
+                abs(pct - ours_pct) <= Decimal("0.01")
+                if signed_pct
+                else abs(abs(pct) - abs(ours_pct)) <= Decimal("0.01")
+            )
             checks.append(
                 Check(
-                    change == ours and (pct is None or pct == ours_pct),
-                    f"manba o‘zgarishi {cur.obs_date:%d.%m.%Y}: {published} ({notes.get('change_pct')}), "
-                    f"bizniki {ours} ({ours_pct}%)",
+                    abs(change - ours) <= step and pct_ok,
+                    f"manba o‘zgarishi {cur.obs_date:%d.%m.%Y}: {published} ({pct_text}), "
+                    f"bizniki {ours} ({ours_pct}%); yaxlitlash farqi ≤ {step}",
                 )
             )
     return Report(number.number_id, number.shown, recomputed, checks)

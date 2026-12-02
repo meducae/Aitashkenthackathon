@@ -205,3 +205,49 @@ def test_a_raw_value_that_differs_fails_verification(built: Any) -> None:
     report = verify(number, _Altered())
     assert not report.ok
     assert any(not c.ok and "faylda" in c.text for c in report.checks)
+
+
+class _Published:
+    """The real uzex.uz shape: prices and changes printed rounded, the percentage printed without a sign."""
+
+    def __init__(self, notes: dict[Row, dict[str, str]]) -> None:
+        self.notes = notes
+
+    def read(self, row: Row, number: Number) -> RawValue:
+        return RawValue(row.value, row.line, "0" * 64, self.notes.get(row, {}), row.value)
+
+
+def _flour(prices: list[str]) -> Number:
+    weeks = [date(2026, 10, 26) + timedelta(weeks=i) for i in range(len(prices))]
+    roles = ["start", *["context"] * (len(prices) - 2), "end"]
+    rows = [Row(role, f"q{i}", d, FLOUR, Decimal(p), "", "f", i + 1)
+            for i, (role, d, p) in enumerate(zip(roles, weeks, prices, strict=True))]  # fmt: skip
+    value = numbers.change_pct(rows[0].value, rows[-1].value)
+    return Number(
+        number_id="uzex.wq4w.flour~test", kind="change", title_uz=FLOUR, method_id="m", formula="f",
+        dataset_id=numbers.WEEKLY_DATASET, source_id="uzex_weekly_quotes", data_class=numbers.OBSERVED[0],
+        value=value, precision=2, unit="%", as_of=weeks[-1], window_start=weeks[0], window_end=weeks[-1],
+        rows=rows, limitations=[], product_id="flour", product_key="flour~test", label=FLOUR,
+    )  # fmt: skip
+
+
+def test_the_published_change_allows_the_sources_own_rounding_and_unsigned_percent() -> None:
+    """From snp_20261202T122955_35ed57 (flour, 1-nav): the page prints −103 682,16 next to 2,51% (no sign), and
+    22 791,73 where the printed prices differ by 22 791,72 (the source subtracts unrounded prices)."""
+    number = _flour(["4125876.50", "4022194.34", "3997080.30", "4019872.02"])
+    r = number.rows
+    notes = {
+        r[1]: {"change": "-103 682,16", "change_pct": "2,51%"},
+        r[2]: {"change": "-25 114,04", "change_pct": "0,62%"},
+        r[3]: {"change": "22 791,73", "change_pct": "0,57%"},
+    }
+    report = verify(number, _Published(notes))
+    assert report.ok, "\n".join(report.lines())
+    assert sum("manba o‘zgarishi" in c.text for c in report.checks) == 3
+    # A change off by more than the last printed digit, or a signed percentage of the wrong sign, still fails.
+    for bad in (
+        {"change": "22 791,75", "change_pct": "0,57%"},
+        {"change": "22 791,73", "change_pct": "-0,57%"},
+    ):
+        report = verify(number, _Published({**notes, r[3]: bad}))
+        assert not report.ok and any(not c.ok and "manba o‘zgarishi" in c.text for c in report.checks)
