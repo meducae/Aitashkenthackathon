@@ -88,6 +88,22 @@ def rolling_origin_errors(x: np.ndarray, y: np.ndarray, min_train: int) -> np.nd
     return np.array(errors, dtype=float)
 
 
+def select_lag(errors_by_lag: dict[int, np.ndarray]) -> int:
+    """One-standard-error rule, paired: the shortest lag whose out-of-sample squared errors exceed those of the
+    lowest-MSE lag by no more than one standard error of the mean paired difference (same rolling origins, so an
+    outlier common to both models cancels). Extra lags must earn their place; a marginal out-of-sample gain from
+    noise does not lengthen the model."""
+    sq = {lag: e**2 for lag, e in errors_by_lag.items() if e.size}
+    best = min(sq, key=lambda lag: (float(np.mean(sq[lag])), lag))
+    accepted = []
+    for lag, values in sq.items():
+        diff = values - sq[best]
+        se = float(np.std(diff, ddof=1) / math.sqrt(diff.size)) if diff.size > 1 else 0.0
+        if float(np.mean(diff)) <= se:
+            accepted.append(lag)
+    return min(accepted)
+
+
 def rmse(errors: np.ndarray) -> float | None:
     return float(math.sqrt(np.mean(errors**2))) if errors.size else None
 
@@ -245,7 +261,7 @@ def fit_lag_model(
         errors_by_lag[lags] = errors
         scores[lags] = rmse(errors)
     null_errors = rolling_origin_errors(common.x[:, :1], common.y, min_train)
-    best = min((lag for lag in scores if scores[lag] is not None), key=lambda lag: (scores[lag], lag))
+    best = select_lag(errors_by_lag)
     final = lagged_design(y, drivers, best)
     if np.linalg.cond(final.x) > MAX_CONDITION:
         return "omillar orasida kuchli multikollinearlik (shart soni > 1e6): ta’sirlarni ajratib bo‘lmaydi"

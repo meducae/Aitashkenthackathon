@@ -265,7 +265,9 @@ ECONOMIC_CONTEXT = MethodSpec(
     name_uz="Iqtisodiy omillar sinovi",
     description_uz=(
         "Davr medianasi narxining log o‘zgarishi taqsimlangan lag modeli bilan USD/UZS kursining log o‘zgarishiga "
-        "regressiya qilinadi; lag soni siljuvchi boshlang‘ich nuqtali vaqt bo‘yicha tekshiruvda tanlanadi, HAC "
+        "regressiya qilinadi; lag soni siljuvchi boshlang‘ich nuqtali vaqt bo‘yicha tekshiruvda bir standart xato "
+        "qoidasi bilan tanlanadi (eng yaxshi modeldan juftlangan kvadrat xatolar farqi 1 SE ichida bo‘lgan eng "
+        "qisqa lag), HAC "
         "(Newey-West) xatolar. Omil o‘zgarishi doimiy drift yoki bitta sakrash bo‘lsa ta’sir aniqlanmaydi deb "
         "ko‘rsatiladi. Mavsumiylik: oylar bo‘yicha F-test (kamida ikki to‘liq yil). Umumiy shoklar: siljish kengligi. "
         "Tashqi narxlar: mos sinfdagi qator bilan o‘zgarishlar korrelyatsiyasi. Bu bog‘liqlik, sababiyat isboti emas."
