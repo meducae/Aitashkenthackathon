@@ -85,6 +85,8 @@ CASE_ROW_FIELDS = (
     "region_id",
     "period_start",
     "period_end",
+    "entity_ids",
+    "market_id",
 )
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 # case_classes(conn, case_id), family(data_class) and check_family(existing, new) are re-exported from service.py
@@ -114,7 +116,11 @@ def require_case(
     (read-only)."""
     _require(actor, "cases.read" if need == "read" else "cases.edit")
     row = service._accessible(conn, case_id, actor, need, lock=lock)
-    return MappingProxyType({k: row[k] for k in CASE_ROW_FIELDS})
+    out = {k: row[k] for k in CASE_ROW_FIELDS}
+    out["entity_ids"] = list(
+        out["entity_ids"] or []
+    )  # a copy: the mapping is read-only, the list is the caller's
+    return MappingProxyType(out)
 
 
 def get_case(conn: Connection, actor: Actor, case_id: UUID) -> CaseDetail:
@@ -126,8 +132,9 @@ def get_case(conn: Connection, actor: Actor, case_id: UUID) -> CaseDetail:
 def cases_for_signals(
     conn: Connection, actor: Actor, signal_keys: Sequence[str], *, open_only: bool = False
 ) -> list[CaseSummary]:
-    """The cases linked to any of these signal keys that the actor may see, open cases first (cases.read). A signal
-    is in at most one open case and may be in several closed ones."""
+    """The cases linked to any of these signal keys that the actor may see, open cases first (cases.read); each
+    summary's matched_signal_keys says which of the requested keys it holds. A signal is in at most one open case
+    and may be in several closed ones."""
     _require(actor, "cases.read")
     keys = list(dict.fromkeys(signal_keys))
     if not keys:

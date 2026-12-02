@@ -179,6 +179,15 @@ price decisions on the current snapshot. Nothing is stored, so the history alway
 * **Staleness** (directive 05 item 7): `as_of` is the last observation. `stale` when it is older than 2 × cadence
   + 7 days (day 1, week 7, month 31) at the snapshot's build date, with the reason in Uzbek. Without a build date a
   limitation says staleness was not assessed.
+* **Owners**: a verified owner is named (`owner_id`) for observed sources only; synthetic samples and simulated sellers
+  appear as codes alone. The same rule holds in the units list. `model_version` names the Market DNA model used.
+
+`GET /market-dna/units?dataset_id&product_key` (market.read) lists the units that have their own positive, eligible
+rows: their price types (whether any is a posted price), the number of products and observations and the observed
+period. District, city and region averages are left out and counted (`aggregates_left_out`), because a store's
+policy is never built from them. Each unit carries its finest frequency and `stale` by the same rule as the history (null without
+a build date); the `stale` fact, with its reason as the note, belongs to the headline latest date. The screens `/korxonalar` and `/korxonalar/:entityId` read these two routes and the
+stored profiles; every decision opens its rows through `GET /sources/lineage`.
 
 ## 4. Price explanation (`modules/explanation/engine.py`, model `price_explanation/1.1.0`)
 
@@ -294,7 +303,7 @@ with observed prices; id = `<region-slug>.<district-slug>`. A district is always
 
 | Source (data/reference) | Class | Supports | Does not support |
 |---|---|---|---|
-| uzex.uz sugar TS-2 daily min/max, 2 sellers (2024) | observed_public | the bound's change frequency (Angren minimum: 12 changes in 141 valid intervals on the live snapshot `uzex_monitoring`, whose weekday calendar leaves gaps on days without a publication; 160 in the reference file, loaded without a calendar) | rigidity and durations (published bounds are not posted prices), benchmarks or competition (needs ≥ 2 other independent units), FX sensitivity (3 CBU days) |
+| uzex.uz sugar TS-2 daily min/max, 2 sellers | observed_public | the bound's change frequency (on the 2024 file since removed from the repository under decision 13, the first seller's minimum had 12 changes in 141 valid intervals on the live snapshot, whose weekday calendar leaves gaps on days without a publication; the tests now use a synthetic uzex.uz-shaped set with the same shape) | rigidity and durations (published bounds are not posted prices), benchmarks or competition (needs ≥ 2 other independent units), FX sensitivity (3 CBU days) |
 | CBU USD/UZS (3 days) | observed_public | factor lineage | any slope (< 24 changes) |
 | SIAT 3780 monthly Tashkent averages | aggregated_observations | aggregate monthly behaviour (sugar: 58 months from 2022-01; earlier zero cells are missing values) | enterprise behaviour, rigidity; sugar pass-through (9 months overlap with the exchange series) |
 | narxtahlil weekly district prices (3 weeks) | aggregated_observations | district comparisons | any change-based parameter (2 intervals) |

@@ -5,7 +5,8 @@
 - uzex.uz monitoring data comes from a synthetic fixture (fixtures/uzex-synthetic-monitoring.csv, README there), never
   from a real export. Entitlement rules stay on: the quarantined 2024 files the seed still registers contribute
   nothing, and the fixture counts as received on 17.10.2026, so its open 28 days cover all of it.
-- narx.stat.uz rows come from two 8-row excerpts of the user's downloads (fixtures/README.md)."""
+- narx.stat.uz rows come from two 8-row excerpts of the user's downloads (fixtures/README.md).
+- uzex.uz weekly quotes come from a synthetic two-row page (fixtures/weekly_quotes_sintetik.html)."""
 
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 SYNTHETIC_MONITORING = FIXTURES / "uzex-synthetic-monitoring.csv"
 SYNTHETIC_RECEIVED = datetime(2026, 10, 17, 6, tzinfo=UTC)  # 11:00 in Tashkent: open window from 19.09.2026
 NARXSTAT_EXCERPTS = ("narxstat-2026-11-18-excerpt.csv", "narxstat-2026-11-25-excerpt.csv")
+SYNTHETIC_WEEKLY = FIXTURES / "weekly_quotes_sintetik.html"
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -73,3 +75,13 @@ def narxstat_excerpts(engine: Any) -> list[UUID]:
         return [
             _register(conn, store, "narxstat_weekly", FIXTURES / name, None) for name in NARXSTAT_EXCERPTS
         ]
+
+
+@pytest.fixture(scope="module")
+def synthetic_weekly_quotes(engine: Any) -> UUID:
+    """The synthetic uzex.uz WeeklyQuotes page: one sugar and one cement specification, invented prices."""
+    settings = get_settings().model_copy(update={"registry_dir": None})
+    store = LocalObjectStore(settings.objects_dir)
+    with engine.begin() as conn:
+        ingest.seed(conn, store, settings)
+        return _register(conn, store, "uzex_weekly_quotes", SYNTHETIC_WEEKLY, None)

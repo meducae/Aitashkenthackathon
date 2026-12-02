@@ -1,7 +1,7 @@
 """Market DNA endpoints (contracts/dna.py). Reads need market.read; estimation runs as a job (screening.run).
 
-Route order matters: /market-dna/profiles, /market-dna/profiles/{id} and /market-dna/decision-history are declared
-before /market-dna/{entity_id}."""
+Route order matters: /market-dna/profiles, /market-dna/profiles/{id}, /market-dna/units and
+/market-dna/decision-history are declared before /market-dna/{entity_id}."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from xray.contracts.dna import (
     DnaEstimateRequest,
     DnaProfileOut,
 )
+from xray.contracts.results import AnalyticResult
 from xray.core.db import DB
 from xray.core.schemas import JobRef, Page
 from xray.modules.iam.deps import require
@@ -26,6 +27,7 @@ from xray.modules.iam.service import Principal
 from xray.modules.market_dna import service
 from xray.modules.market_dna.history import decision_history
 from xray.modules.market_dna.jobs import KIND
+from xray.modules.market_dna.units import units
 from xray.modules.ops import jobs
 from xray.warehouse.access import AnalyticsContextImpl, analytics_context
 
@@ -44,6 +46,11 @@ class ProfileQuery(StrictModel):
 
 class EntityQuery(StrictModel):
     dataset_id: str | None = None
+
+
+class UnitsQuery(StrictModel):
+    dataset_id: str
+    product_key: str | None = None
 
 
 @router.get(
@@ -73,6 +80,19 @@ def get_profile(
     conn: Connection = DB,
 ) -> DnaProfileOut:
     return service.get_profile(conn, profile_id)
+
+
+@router.get(
+    "/units",
+    response_model=AnalyticResult,
+    summary="Units with their own price rows in a dataset (aggregates left out): the decision history's entry list",
+)
+def list_units(
+    q: Annotated[UnitsQuery, Query()],
+    _: Principal = Depends(require("market.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> AnalyticResult:
+    return units(ctx, q.dataset_id, q.product_key)
 
 
 @router.get(

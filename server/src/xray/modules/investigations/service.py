@@ -462,6 +462,8 @@ def create_case(conn: Connection, actor: Actor, body: CaseCreate) -> UUID:
             period_start=body.period_start or (min(s.period_start for s in signals) if signals else None),
             period_end=body.period_end or (max(s.period_end for s in signals) if signals else None),
             data_class=body.data_class,
+            entity_ids=list(dict.fromkeys(body.entity_ids)),
+            market_id=body.market_id,
             created_by=actor.user_id,
         )
     )
@@ -482,6 +484,8 @@ def create_case(conn: Connection, actor: Actor, body: CaseCreate) -> UUID:
             "priority": chosen,
             "priority_source": "analyst" if body.priority else "assessed",
             "data_class": body.data_class,
+            "entity_ids": list(dict.fromkeys(body.entity_ids)),
+            "market_id": body.market_id,
         },
     )
     return case_id
@@ -700,10 +704,20 @@ def link_signal(conn: Connection, actor: Actor, case_id: UUID, signal_id_text: s
 # --------------------------------------------------------------------------------------------------------- views
 
 
-def _summaries(conn: Connection, rows: list[Any]) -> dict[UUID, dict[str, Any]]:
+def _summaries(
+    conn: Connection, rows: list[Any], signal_keys: list[str] | None = None
+) -> dict[UUID, dict[str, Any]]:
     ids = [r["id"] for r in rows]
     if not ids:
         return {}
+    matched: dict[UUID, list[str]] = {}
+    if signal_keys:
+        for case_id, key in conn.execute(
+            select(case_signals.c.case_id, case_signals.c.signal_key)
+            .where(case_signals.c.case_id.in_(ids), case_signals.c.signal_key.in_(signal_keys))
+            .order_by(case_signals.c.case_id, case_signals.c.signal_key)
+        ):
+            matched.setdefault(case_id, []).append(key)
     leads = dict(
         conn.execute(
             select(case_members.c.case_id, case_members.c.user_id).where(
@@ -733,6 +747,7 @@ def _summaries(conn: Connection, rows: list[Any]) -> dict[UUID, dict[str, Any]]:
             "signal_count": int(n_signals.get(i, 0)),
             "evidence_count": int(n_evidence.get(i, 0)),
             "priority_assessment": case_priority.assess(linked[i]),
+            "matched_signal_keys": matched.get(i, []),
         }
         for i in ids
     }
@@ -747,6 +762,8 @@ def _summary(row: Any, extra: dict[str, Any]) -> dict[str, Any]:
         "priority": row["priority"],
         "product_key": row["product_key"],
         "region_id": row["region_id"],
+        "entity_ids": list(row["entity_ids"] or []),
+        "market_id": row["market_id"],
         "updated_at": row["updated_at"],
         "created_at": row["created_at"],
         **extra,
@@ -805,7 +822,7 @@ def list_cases(
             .offset(offset)
         ).mappings()
     )
-    extra = _summaries(conn, rows)
+    extra = _summaries(conn, rows, signal_keys)
     return Page[CaseSummary](
         items=[CaseSummary(**_summary(r, extra[r["id"]])) for r in rows],
         total=total,

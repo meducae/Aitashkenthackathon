@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import { ApiProblem } from '../../api/client'
+import { DATASETS, decision, lineage, unitsResult } from './fixtures.test-helpers'
+import { classAllowed, datasetsForMode, decisionEvidence, factValue, offeredPriceTypes, profileFor, tableRecords } from './model'
+
+describe('datasetsForMode', () => {
+  it('lists seller-level observed datasets, and the synthetic sample only in evaluation mode', () => {
+    expect(datasetsForMode(DATASETS, false).map((d) => d.dataset_id)).toEqual(['retail_shelf'])
+    expect(datasetsForMode(DATASETS, true).map((d) => d.dataset_id)).toEqual(['uzex_registry_sample'])
+  })
+})
+
+describe('classAllowed', () => {
+  it('allows observed classes always, the synthetic sample only in evaluation mode, simulations never', () => {
+    expect(classAllowed('observed_authorized', false) && classAllowed('aggregated_observations', true)).toBe(true)
+    expect(classAllowed('synthetic_evaluation', false)).toBe(false)
+    expect(classAllowed('synthetic_evaluation', true)).toBe(true)
+    expect(classAllowed('simulation_output', true) || classAllowed('estimated_parameters', true)).toBe(false)
+  })
+})
+
+describe('tableRecords and factValue', () => {
+  it('keys rows by column name and reads facts', () => {
+    const units = tableRecords(unitsResult(), 'units')
+    expect(units[0]).toMatchObject({ entity_id: 'E1', owner_id: 'OWN-A', posted: true, observations: 120 })
+    expect(units[1].district).toBeNull()
+    expect(tableRecords(unitsResult(), 'missing')).toEqual([])
+    expect(tableRecords(undefined, 'units')).toEqual([])
+    expect(factValue(unitsResult(), 'aggregates_left_out')).toBe(1)
+    expect(factValue(unitsResult(), 'nope')).toBeNull()
+  })
+})
+
+describe('offeredPriceTypes', () => {
+  it('reads the known types of a 422 price_type_required, and nothing else', () => {
+    const problem = (code: string, known?: string) =>
+      new ApiProblem({ type: 'about:blank', title: 'x', status: 422, code, detail: 'x', known } as never)
+    expect(offeredPriceTypes(problem('price_type_required', 'range_max, range_min'))).toEqual(['range_max', 'range_min'])
+    expect(offeredPriceTypes(problem('unknown_product_key', 'a, b'))).toEqual([])
+    expect(offeredPriceTypes(new Error('x'))).toEqual([])
+  })
+})
+
+describe('profileFor', () => {
+  it('matches product and price type exactly', () => {
+    const profiles = [
+      { product_key: 'sugar', price_type: 'retail_avg' },
+      { product_key: 'sugar', price_type: 'retail_shelf' },
+    ] as never[]
+    expect(profileFor(profiles, 'sugar', 'retail_shelf')).toBe(profiles[1])
+    expect(profileFor(profiles, 'oil', 'retail_shelf')).toBeUndefined()
+    expect(profileFor(undefined, 'sugar', null)).toBeUndefined()
+  })
+})
+
+describe('decisionEvidence', () => {
+  const format = { price: (v: number) => String(v), percent: (v: number) => `${v}%` }
+
+  it('marks the previous period’s rows as before and the decision period’s as end, with the formula', () => {
+    const d = decision()
+    const ev = decisionEvidence(d, d.rows.map((r) => lineage(r.observation_id)), 'market_dna/1.1.0', format)
+    expect(ev.rows.map((r) => [r.date, r.role])).toEqual([
+      ['2025-03-31', 'before'],
+      ['2025-04-01', 'end'],
+    ])
+    expect(ev.formula).toBe('Δ = 100 × (10800 / 10000 − 1) = 8%')
+    expect(ev.method).toEqual({ id: 'market_dna.decision_history', version: 'market_dna/1.1.0' })
+    expect(ev.shown).toEqual({ value: 8, precision: 2, text: '8%' })
+    expect(ev.limitations).toEqual([])
+    expect(ev.sources).toHaveLength(1)
+  })
+
+  it('states that a period price is the median of several rows', () => {
+    const d = decision({ rows: [...decision().rows, { ...decision().rows[1], observation_id: 'E1:2025-04-01b' }] })
+    const ev = decisionEvidence(d, [], 'v', format)
+    expect(ev.limitations[0]).toMatch(/medianasi/)
+  })
+})

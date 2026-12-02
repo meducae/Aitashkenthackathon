@@ -50,6 +50,14 @@ export interface CaseRef {
   signals: CaseSignalRef[]
   /** What the current user may do on this case: edit, assign, decide, export. */
   permissions: string[]
+  /** The case's scope (CaseSummary), set when it was opened from a product, period or district view. */
+  dataset_id?: string | null
+  product_key?: string | null
+  region_id?: string | null
+  period_start?: string | null
+  period_end?: string | null
+  /** The scope's sellers or district aggregates (CaseCreate.entity_ids, pending migration 0008); empty: the market. */
+  entity_ids?: string[]
 }
 
 const V1 = '/api/v1'

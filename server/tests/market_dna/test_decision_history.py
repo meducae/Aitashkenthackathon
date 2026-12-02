@@ -47,6 +47,7 @@ def test_posted_decisions_keep_the_parity_movements(history_ctx: AnalyticsContex
     """E1: +1 % on five consecutive trading days from 17 February 2025, then +8 % on 1 April (a new rise)."""
     h = _daily(history_ctx, "E1")
     assert h.series_kind == "posted" and h.origin == "synthetic_test" and h.freq == "day"
+    assert h.model_version == "market_dna/1.1.0"
     assert (h.valid_intervals, h.changes, h.ups, h.downs, h.unchanged) == (119, 6, 6, 0, 113)
     feb = [d for d in h.decisions if d.obs_date < date(2025, 3, 1)]
     assert [d.consecutive_rises for d in feb] == [1, 2, 3, 4, 5]
@@ -263,3 +264,67 @@ def test_a_store_without_rows_gets_the_empty_history_whatever_the_types(
     named = _daily(history_ctx, "E5", "range_min")  # a named type gives that type's empty history
     assert named.series_kind == "published_bound" and named.observations == 0
     assert named.limitations[0] == EMPTY_HISTORY_UZ
+
+
+def _listed(result: object) -> list[dict[str, object]]:
+    table = result.tables[0]  # type: ignore[attr-defined]
+    return [dict(zip([c.name for c in table.columns], r, strict=True)) for r in table.rows]
+
+
+def test_units_list_stores_and_leaves_averages_out(
+    world_ctx: AnalyticsContextImpl, history_ctx: AnalyticsContextImpl
+) -> None:
+    from xray.modules.market_dna.units import units
+
+    result = units(world_ctx, TRUTH.dataset_id, TRUTH.retail_key)
+    listed = _listed(result)
+    assert [u["entity_id"] for u in listed] == ["R1", "R2", "R3", "R4", "R5"]
+    assert all(u["owner_id"] is None for u in listed)  # a synthetic sample: sellers appear as codes alone
+    assert all(
+        u["posted"] and u["price_types"] == "retail_shelf" and u["observations"] == 120 for u in listed
+    )
+    facts = {f.name: f.value for f in result.facts}
+    assert facts["aggregates_left_out"] == 1 and facts["last_date"] == "2026-04-13"  # DIST-MIROBOD
+    assert result.context.provenance.value == "synthetic_evaluation"
+    assert all(
+        u["freq"] == "week" and u["stale"] for u in listed
+    )  # weekly, last 13.04.2026, built 21 days later
+    assert facts["stale"] is True
+    stale_note = next(f.note for f in result.facts if f.name == "stale")
+    assert stale_note is not None and "21 kun" in stale_note
+    everything = units(world_ctx, TRUTH.dataset_id, None)
+    assert len(everything.tables[0].rows) == 8  # W1-W3 and R1-R5; CITY and DIST-MIROBOD left out
+    daily = {u["entity_id"]: u for u in _listed(units(history_ctx, DAILY, SUGAR))}
+    assert daily["E1"]["freq"] == "day" and daily["E1"]["stale"] is False  # last 23.06.2025, built 25.06.2025
+    with pytest.raises(UnprocessableData) as err:
+        units(world_ctx, TRUTH.dataset_id, "oil~nope")
+    assert err.value.code == "unknown_product_key"
+
+
+def test_owners_are_named_for_observed_sources_only(
+    world_ctx: AnalyticsContextImpl, history_ctx: AnalyticsContextImpl, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A verified owner is named for observed sources; sample and simulated sellers appear as codes alone."""
+    from xray.modules.market_dna import units as units_mod
+
+    def with_owner(con: duckdb.DuckDBPyConnection, dataset_id: str) -> dict:  # type: ignore[type-arg]
+        known = entities(con, dataset_id)
+        known["E2"] = dataclasses.replace(known["E2"], owner_id="OWN-E", owner_verified=True)
+        return known
+
+    monkeypatch.setattr(history, "entities", with_owner)
+    assert _daily(history_ctx, "E2").owner_id is None  # the synthetic test set: a code alone
+
+    def observed(module: object):  # type: ignore[no-untyped-def]
+        real = module.require_dataset  # type: ignore[attr-defined]
+        return lambda con, dataset_id: dataclasses.replace(
+            real(con, dataset_id), provenance="observed_public"
+        )
+
+    monkeypatch.setattr(units_mod, "require_dataset", observed(units_mod))
+    monkeypatch.setattr(history, "require_dataset", observed(history))
+    listed = _listed(units_mod.units(world_ctx, TRUTH.dataset_id, TRUTH.retail_key))
+    owners = {u["entity_id"]: u["owner_id"] for u in listed}
+    assert owners["R1"] == "OWN-A" and owners["R4"] is None  # verified owner named; unverified never shown
+    h = _daily(history_ctx, "E2")
+    assert h.context.provenance.value == "observed_public" and h.owner_id == "OWN-E"

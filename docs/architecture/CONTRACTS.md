@@ -21,6 +21,7 @@ Read `docs/directives/README.md` first: its decisions override the directive tex
 | Market DNA, explanation, local markets | `server/src/xray/contracts/dna.py`, `db/schema/ana.py` | Parameter provenance and statuses, explanation factors with evidence states. |
 | Simulation lab | `server/src/xray/contracts/simulation.py`, `db/schema/sim.py` | Scenario spec v1 (units explicit), runs, truth (evaluation-only), evaluations, consumer impact, calibration, parameter registry. |
 | Investigations, fiscal, network | `server/src/xray/contracts/{investigations,fiscal,network}.py` | Wave-2 APIs (investigations kept; fiscal waits for authorized data). |
+| Investigation hypotheses (directive 07, revised after audit) | `server/src/xray/contracts/hypotheses.py` | `MarketEvent`, the versioned hypothesis registry, `HypothesisEvaluation` (two status dimensions), evidence graph, `EvidenceRequest`; section below. |
 | Permissions | `server/src/xray/modules/iam/permissions.py` | Permission codes and the six roles. |
 | Module registry | `server/src/xray/app_modules.py` | Where module routers and job handlers are discovered. |
 | Web types | `web/src/api/generated/*` (`npm run gen:api`) | TypeScript generated from the Pydantic models. Never edit by hand. |
@@ -91,3 +92,80 @@ Parallel work runs in separate Claude Code sessions, each in `.claude/worktrees/
 
 Schema changes: owners write no Alembic migrations. Propose table or column changes to the lead (SendMessage), who
 updates the contract and the migration on `platform/v1`; owners then merge `platform/v1` into their branch.
+
+## Investigation hypotheses (directive 07)
+
+Drafted by session `hypotheses` (README decision 26), audited by xray-review and revised with the lead's decisions on
+that audit. Capability matrix: `docs/architecture/HYPOTHESIS_CAPABILITY.md`. Endpoints, problem codes and rules are in
+the module docstring of `contracts/hypotheses.py`; module `server/src/xray/modules/hypotheses` (registered in
+`app_modules.py`, job kind `hypotheses.evaluate`).
+
+- **MarketEvent** (directive field list, plus `price_class`, `mode`, `observation_coverage`, `geographic_market`
+  with its definition): normalized from a stored signal (`origin: signal`; the server resolves the producing engine
+  and maps the signal kind through registry data), a surveillance episode, an analyst interval or a simulation run.
+  The full source observation set is stored (`hyp.market_event_observations`) with its sha256; responses list at most
+  500 ids plus the count. An event without source observations is refused.
+- **Registry**: `HypothesisDefinitionOut` / `HypothesisVersionOut` are data
+  (`modules/hypotheses/registry/definitions/*.json`, seeded with `content_sha256`; versions are insert-only, a changed
+  definition needs a new version, a retirement is a recorded event). Each version names `method_id`, `method_version`
+  (equal to the evaluator's code `METHOD_VERSION`, checked at seed), `methodology_version`, its requirements and the
+  evidence request templates the planner uses.
+- **HypothesisEvaluation**: `evaluation_status` (`NOT_APPLICABLE`, `NOT_EVALUATED`, `INSUFFICIENT_DATA`, `EVALUATED`,
+  `FAILED`) and `evidence_assessment` (`SUPPORTING_EVIDENCE`, `CONSISTENT_WITH_AVAILABLE_DATA`, `MIXED_EVIDENCE`,
+  `CONTRADICTING_EVIDENCE`, `INCONCLUSIVE`), set only when `EVALUATED`; `gated_by` (H07 / H14) only with
+  `NOT_EVALUATED` (validators on the evaluation and the matrix row, table checks). No probability, confidence or score:
+  validators reject such terms (English and Uzbek: ehtimol, ishonch, ball, kartel, aybdor) in property names, metric
+  names and labels, test labels and statistics, evidence values and titles. `benchmark_reference` is a
+  typed `BenchmarkDefinition`. `result_sha256` covers the canonical result without ids and timestamps.
+- **As-of and retrospective results**: a run pins its snapshot and reads only observations available by `as_of`
+  (`xray.warehouse.asof.available_from`: stated lag from `meta.dataset_publication`, otherwise the end of the
+  observation's period). Every reused method runs on that as-of view. `retrospective` and its reasons mark results that
+  relied on the period-end fallback or a lower-bound lag, on a file retrieved after `as_of`, or on an analyst record
+  entered after `as_of` (a record enters a recalculation at the parent's as_of only with that reason); each used file's sha256
+  and retrieval date are stored with the run. Runs also store `code_version` and every evaluator and reused-service
+  version; `stale` considers registry and method versions and records added or withdrawn since.
+- **Evidence graph**: `EvidenceItem` (kind, epistemic type and data class coupled by a validator: an observation is
+  observed_public, observed_authorized or aggregated_observations, an estimate over real data estimated_parameters; structured values,
+  lineage, `shared_key`, `derived_from` ancestors) and `EvidenceRelationship` (`SUPPORTS`, `CONTRADICTS`,
+  `CONSISTENT_WITH`, `REQUIRES`, `DEPENDS_ON`, `ALTERNATIVE_TO`, `DERIVED_FROM`, `UNRESOLVED`). An `EvidenceLink` is
+  `independent` only when it shares no item and no `DERIVED_FROM` ancestor (model run, signal, driver series; the
+  event's own observation set excepted) with any other link, of the same hypothesis or another one (`dependent_via`
+  names them); `shared_evidence` lists the common items.
+- **EvidenceRequest**: the directive's nine fields, an ordinal `priority_rank` with its reason and components, as an
+  append-only snapshot per run; only `review_status` (with its history) changes. Requests come only from unmet
+  prerequisites and unresolved tests.
+- **Analyst records**: typed rows (promotion, cost, ownership, location) referencing case attachment evidence created
+  by `POST /cases/{id}/attachments` (hash computed by investigations), checked against the event's entities, product
+  and period; who verified and when is stored; supersede and withdraw are recorded, never edits.
+- **Counterfactual**: issued specs are stored with their sha256; compare takes simulation run ids only and loads
+  paths and stored specs from `simulation.results.run_paths`.
+
+Schema `hyp` (migration `0009_hypotheses`, down_revision `0008`), linked to cases by id. Cases are never deleted:
+every `case_id` references `inv.cases` with ON DELETE RESTRICT. `inv.*` stays the investigations module's alone.
+
+| Table | Key columns |
+|---|---|
+| `hyp.market_events` | id, case_id → inv.cases, event_type, mode, data_class, dataset_id, product_key, observation_start, observation_end, snapshot_id, observation_count, observation_set_sha256, event (jsonb MarketEvent), content_sha256, created_by, created_at |
+| `hyp.market_event_observations` | (event_id, observation_id) pk, dataset_id |
+| `hyp.hypothesis_definitions` | hypothesis_id (pk, `^H[0-9]{2}$`), family, created_at |
+| `hyp.hypothesis_versions` | (hypothesis_id, version) pk, methodology_version, method_id, method_version, definition (jsonb), content_sha256, created_at |
+| `hyp.hypothesis_version_retirements` | (hypothesis_id, version) pk, reason, created_at |
+| `hyp.hypothesis_runs` | id, case_id, event_id → market_events, parent_run_id, trigger, mode, data_class, snapshot_id, as_of, retrospective, retrospective_reasons_uz (jsonb), source_files (jsonb: file id, sha256, retrieval date), registry_versions (jsonb), methodology_version, code_version, method_versions (jsonb), analyst_record_ids (jsonb), inherited_from (jsonb), status (succeeded/partial), job_id, created_by, created_at — inserted on completion |
+| `hyp.hypothesis_evaluations` | id, run_id → runs, case_id, event_id, hypothesis_id, hypothesis_version, evaluation_status, evidence_assessment (check: set ⇔ EVALUATED), gated (check: gated ⇒ NOT_EVALUATED), method_id, method_version, data_class, retrospective, result (jsonb), result_sha256, created_at |
+| `hyp.hypothesis_evidence` | id, case_id, run_id, kind, epistemic_type, data_class, title, body (jsonb), dataset_id, snapshot_id, period_start, period_end, method_id, method_version, shared_key, derived_from (jsonb), content_sha256, created_at |
+| `hyp.evidence_relationships` | id, run_id, source_type, source_id, target_type, target_id, relationship (check), hypothesis_id, note, created_at |
+| `hyp.evidence_requests` | id, case_id, event_id, request_key (unique per case), template_id, review_status (check), created_at, updated_at — the only mutable table (status only) |
+| `hyp.evidence_request_snapshots` | (request_id, run_id) pk, priority_rank, priority_reason, priority_components (jsonb), current_availability, body (jsonb), created_at |
+| `hyp.evidence_request_events` | id (bigserial), request_id, at, actor_id, from_status, to_status, note, record_id, run_id |
+| `hyp.analyst_records` | id, case_id, event_id, title, data_class, hypothesis_ids (jsonb), request_id, attachment_evidence_id, document_sha256, records (jsonb), verified, verified_by, verified_at, supersedes, note, content_sha256, created_by, created_at |
+| `hyp.analyst_record_events` | id (bigserial), record_id, kind (superseded/withdrawn), reason, by_record_id, actor_id, at |
+| `hyp.hypothesis_reviews` | id, evaluation_id, case_id, kind, note, created_by, created_at |
+| `hyp.counterfactual_specs` | id, evaluation_id, case_id, event_id, mechanism, spec (jsonb), spec_sha256, created_by, created_at |
+| `hyp.counterfactual_comparisons` | id, evaluation_id, case_id, spec_ids (jsonb), run_ids (jsonb), body (jsonb), created_by, created_at (class `simulation_output`) |
+
+Append-only triggers (`public.xray_reject_mutation()`, named `hyp_<table>_append_only`) on every table except
+`evidence_requests`, whose status history is `evidence_request_events`. Model estimates reuse `ana.explanation_runs`
+(an evaluation's `model_reference.id`). Reviews, request status changes, records and runs also enter the case event
+log and the audit trail through `investigations.api.record_event` (types `hypothesis.*`); case access checks and
+attachments go through `investigations.api`. Synthetic evaluation runs only in a case whose class was fixed at
+creation (`inv.cases.data_class`, migration 0007).

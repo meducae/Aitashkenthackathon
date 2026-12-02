@@ -24,6 +24,7 @@ from xray.contracts.regulatory import (
     DocumentVersionOut,
     EntryCoverage,
     EntryOut,
+    ExchangeCheck,
     RegistryOut,
     RequirementOut,
 )
@@ -626,13 +627,51 @@ def list_registries(conn: Connection, as_of: date | None = None) -> list[Registr
     return out
 
 
+def _widen(a: EntryCoverage, b: EntryCoverage) -> EntryCoverage:
+    starts = [d for d in (a.period_start, b.period_start) if d is not None]
+    ends = [d for d in (a.period_end, b.period_end) if d is not None]
+    return a.model_copy(
+        update={"period_start": min(starts) if starts else None, "period_end": max(ends) if ends else None}
+    )
+
+
+EXCHANGE_ORDER = ("observed", "listed_no_prices", "no_public_exchange_data")
+
+
+def _exchange_check(products: list[str], exchange: dict[str, ExchangeCheck]) -> ExchangeCheck | None:
+    """One check for an entry over its mapped products: observed if any product is, else listed if any is listed. A
+    "no public exchange data" reading needs every mapped product checked; otherwise there is no check (None)."""
+    checks = {p: exchange[p] for p in products if p in exchange}
+    if not checks:
+        return None
+    best = min(checks.values(), key=lambda c: EXCHANGE_ORDER.index(c.status))
+    if best.status == "no_public_exchange_data" and len(checks) < len(products):
+        return None
+    chosen = [(p, c) for p, c in sorted(checks.items()) if c.status == best.status]
+    listed = [c.contracts_listed for c in checks.values() if c.contracts_listed is not None]
+    names = {p.id: p.uz for p in catalog.PRODUCTS}
+    note = (
+        chosen[0][1].note_uz
+        if len(chosen) == 1
+        else " ".join(f"{names.get(p, p)}: {c.note_uz}" for p, c in chosen)
+    )
+    return ExchangeCheck(
+        status=best.status,
+        checked_on=max(c.checked_on for _, c in chosen),
+        contracts_listed=sum(listed) if len(listed) == len(checks) else None,
+        note_uz=note,
+    )
+
+
 def list_entries(
     conn: Connection,
     registry_id: str | None = None,
     as_of: date | None = None,
     coverage: dict[str, list[EntryCoverage]] | None = None,
+    exchange: dict[str, ExchangeCheck] | None = None,
 ) -> list[EntryOut]:
-    """Entries in force on `as_of` (default: today in Tashkent). `coverage` maps product_id -> (dataset, class) of the snapshot."""
+    """Entries in force on `as_of` (default: today in Tashkent). `coverage` maps product_id -> (dataset, class, period)
+    of the snapshot; `exchange` maps product_id -> its exchange check (exchange_listed entries only)."""
     as_of = as_of or tashkent_today()
     e = reg.entries
     query = (
@@ -659,7 +698,9 @@ def list_entries(
         seen: dict[tuple[str, str], EntryCoverage] = {}
         for p in mapped:
             for c in (coverage or {}).get(p, []):
-                seen.setdefault((c.dataset_id, c.data_class), c)
+                k = (c.dataset_id, c.data_class)
+                prev = seen.get(k)
+                seen[k] = c if prev is None else _widen(prev, c)
         covered = [seen[k] for k in sorted(seen)]
         out.append(
             EntryOut(
@@ -681,6 +722,9 @@ def list_entries(
                 edition_date=r["edition_date"],
                 product_ids=mapped,
                 coverage=covered,
+                exchange_check=(
+                    _exchange_check(mapped, exchange or {}) if r["registry_id"] == "exchange_listed" else None
+                ),
             )
         )
     return out

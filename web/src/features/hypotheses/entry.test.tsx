@@ -105,6 +105,23 @@ describe('HypothesisEntry', () => {
     expect(JSON.parse(String(calls.find((c) => c.init?.method === 'POST')?.init?.body))).toMatchObject({ data_class: 'synthetic_evaluation', signal_ids: [] })
   })
 
+  it('sends a district case’s entities and market id, and never a malformed market id', async () => {
+    permissions.add('cases.create')
+    const calls = stub([])
+    const district = { ...SCOPE, entity_ids: ['narxstat:1726290'], market_id: 'district:toshkent_shahri:1726290' }
+    const { unmount } = renderEntry({ scope: district })
+    fireEvent.click(await screen.findByRole('button', { name: 'Tekshiruv ochish' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Tekshiruv ochish' }))
+    expect(await screen.findByText('workspace')).toBeTruthy()
+    expect(JSON.parse(String(calls.find((c) => c.init?.method === 'POST')?.init?.body))).toMatchObject({ entity_ids: ['narxstat:1726290'], market_id: 'district:toshkent_shahri:1726290' })
+    unmount()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { container } = renderEntry({ scope: { ...district, market_id: 'toshkent-shahri.yashnobod' } })
+    expect(container.textContent).toBe('')
+    expect(error).toHaveBeenCalled()
+    error.mockRestore()
+  })
+
   it('opens a case from a scope without any signal lookup', async () => {
     permissions.add('cases.create')
     const calls = stub([])

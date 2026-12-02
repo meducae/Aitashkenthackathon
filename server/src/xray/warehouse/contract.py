@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import duckdb
 
-CONTRACT_VERSION = "2.3.0"
+CONTRACT_VERSION = "2.4.0"
 
 SCHEMAS = ("meta", "raw", "norm", "ana", "ref", "retail", "fiscal", "obs")
 
@@ -47,6 +47,20 @@ DDL: tuple[str, ...] = (
     """CREATE TABLE meta.source_files (file_id VARCHAR PRIMARY KEY, dataset_id VARCHAR NOT NULL, name VARCHAR NOT NULL,
         sha256 VARCHAR NOT NULL, bytes BIGINT NOT NULL, rows BIGINT NOT NULL, columns JSON NOT NULL,
         encoding VARCHAR NOT NULL, origin_ref VARCHAR)""",
+    # 2.4.0: when the file was received and how (src.source_files.received_at, origin: fetch | upload | manual).
+    # A separate table so that writers of meta.source_files keep their column list. A file without a row: unknown.
+    """CREATE TABLE meta.source_file_receipts (file_id VARCHAR PRIMARY KEY, received_at TIMESTAMPTZ NOT NULL,
+        origin VARCHAR NOT NULL)""",
+    # 2.4.0: how long after an observation's date the source makes it public (directive 07, no future data). One row
+    # per dataset; warehouse/asof.py is the one reading of it:
+    #   lag_kind stated       the source publishes a release schedule; publication_lag_days follows it
+    #            observed     measured on published releases (basis says which)
+    #            lower_bound  at least publication_lag_days; readers also wait for the end of the period
+    #            unknown      publication_lag_days NULL; readers wait for the end of the period
+    # publication_lag_days counts calendar days from obs_date (the period's first day). NULL is unknown, never 0. A
+    # dataset without a row reads as unknown. basis: Uzbek text, what the value rests on.
+    """CREATE TABLE meta.dataset_publication (dataset_id VARCHAR PRIMARY KEY, publication_lag_days INTEGER,
+        lag_kind VARCHAR NOT NULL, basis VARCHAR NOT NULL)""",
     """CREATE TABLE meta.quality_rules (rule_id VARCHAR NOT NULL, dataset_id VARCHAR NOT NULL, title VARCHAR NOT NULL,
         classification VARCHAR NOT NULL, severity VARCHAR NOT NULL, excludes BOOLEAN NOT NULL, violations BIGINT NOT NULL,
         note VARCHAR, PRIMARY KEY (rule_id, dataset_id))""",
@@ -177,7 +191,8 @@ DDL: tuple[str, ...] = (
     """CREATE TABLE obs.entities (dataset_id VARCHAR NOT NULL, entity_id VARCHAR NOT NULL, entity_type VARCHAR NOT NULL,
         display_label VARCHAR NOT NULL, owner_id VARCHAR, owner_verified BOOLEAN NOT NULL, region_id VARCHAR,
         district VARCHAR, real_identity BOOLEAN NOT NULL, PRIMARY KEY (dataset_id, entity_id))""",
-    # entity_type: enterprise | store | branch | market_aggregate | district_aggregate | city_aggregate | virtual_agent
+    # entity_type: enterprise | store | branch | market_aggregate | district_aggregate | city_aggregate |
+    #              region_aggregate (2.4.0) | virtual_agent. The *_aggregate types are statistics, never sellers.
     # display_label: the name to show. Synthetic and simulated entities get codes (S-3fa9c1, V-0042), never a name
     # that could be read as a real enterprise; real_identity=true only for observed sources that publish the name.
     # owner_id: independent economic owner when verified; owner_verified=false means independence is assumed, and
@@ -209,6 +224,18 @@ DDL: tuple[str, ...] = (
     #                     not state whether it is an offer or a transaction price; product level, never mixed (2.2.0)
     #   simulated         a simulated agent's price
     # price is exact (DECIMAL); price_value is the same number as DOUBLE for statistics.
+    # 2.4.0: what the source states about one observation beyond its price, joined by (dataset_id, observation_id):
+    #   event_type, event_note, event_source  a documented event (CSV v1.1 omil_*), kept only with a note and its
+    #                                          source; shown as the source's statement, never as a finding
+    #   soato        the territory code the source gives (narx.stat.uz saoto)
+    #   source_column  the source's column the value was read from (narxtahlil column header, SIAT month column)
+    #   source_sheet   the workbook sheet, when the source is a workbook
+    #   source_url     the page or document the observation was read from
+    # At most one row per observation, and only where the source states one of these. A missing row means "not
+    # stated", never "none happened". Readers LEFT JOIN it.
+    """CREATE TABLE obs.observation_evidence (dataset_id VARCHAR NOT NULL, observation_id VARCHAR NOT NULL,
+        event_type VARCHAR, event_note VARCHAR, event_source VARCHAR, soato VARCHAR, source_column VARCHAR,
+        source_sheet VARCHAR, source_url VARCHAR, PRIMARY KEY (dataset_id, observation_id))""",
     """CREATE TABLE obs.supply_observations (dataset_id VARCHAR NOT NULL, data_class VARCHAR NOT NULL,
         source_id VARCHAR NOT NULL, observation_id VARCHAR NOT NULL, obs_date DATE NOT NULL, freq VARCHAR NOT NULL,
         entity_id VARCHAR NOT NULL, owner_id VARCHAR, product_key VARCHAR NOT NULL, market_type VARCHAR NOT NULL,
@@ -233,6 +260,19 @@ DDL: tuple[str, ...] = (
         position VARCHAR NOT NULL, official_name VARCHAR NOT NULL, product_id VARCHAR NOT NULL,
         entry_status VARCHAR NOT NULL, document_version_id VARCHAR NOT NULL, effective_from DATE, effective_to DATE,
         PRIMARY KEY (registry_id, entry_id, product_id))""",
+    # 2.4.0: what the public exchange shows for each catalogue product, derived at build from stored documents:
+    #   status observed                 exchange prices (uzex.uz monitoring or weekly quotes) are in this snapshot
+    #          listed_no_prices         the newest complete ContractsSumNew listing (every page down to a short one)
+    #                                   has active contracts for it, and no exchange price is stored
+    #          no_public_exchange_data  that listing has no contract our name rules map to it, and no price is stored
+    #   checked_on        the listing's day (Tashkent), or for `observed` the newest receipt of the price files
+    #   contracts_listed  active contracts on that listing; NULL when no complete listing is stored (unknown)
+    #   unmapped_listed   contracts on that listing our name rules map to no product (a `no_public_exchange_data`
+    #                     reading depends on them); NULL without a complete listing
+    # A product without a row was not checked (no complete listing and no exchange price).
+    """CREATE TABLE obs.exchange_coverage (product_id VARCHAR PRIMARY KEY, status VARCHAR NOT NULL,
+        checked_on DATE NOT NULL, contracts_listed INTEGER, unmapped_listed INTEGER, observed_from DATE,
+        observed_to DATE, datasets JSON NOT NULL, note_uz VARCHAR NOT NULL)""",
 )
 
 
