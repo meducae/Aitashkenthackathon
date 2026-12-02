@@ -77,3 +77,26 @@ def test_invalid_and_unknown_input_is_422(client, users, current_fixture_snapsho
     assert client.get(URL, params={"dataset_id": DATASET, "unexpected": "x"}).status_code == 422
     unknown = client.get(URL, params={"dataset_id": "no_such_dataset"})
     assert unknown.status_code == 422 and unknown.json()["code"] == "unknown_dataset"
+
+
+@pytest.mark.parametrize(
+    ("path", "params", "table_name"),
+    [
+        ("/api/v1/analysis/residual-correlation", {"permutations": 99}, "pairs"),
+        ("/api/v1/analysis/parallel-movements", {"repeat_window_weeks": 8}, "episodes"),
+    ],
+)
+def test_residual_and_parallel_routes(
+    client, users, current_fixture_snapshot: str, path, params, table_name
+) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    resp = client.get(path, params={"dataset_id": DATASET, "product_key": [CEMENT], **params})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["context"]["snapshot_id"] == current_fixture_snapshot
+    assert body["context"]["provenance"] == "synthetic_evaluation"
+    assert body["tables"][0]["name"] == table_name and body["tables"][0]["rows"]
+    assert not any(c["name"].startswith("_") for t in body["tables"] for c in t["columns"])
+    assert client.get(path, params={"dataset_id": DATASET, "unexpected": "x"}).status_code == 422
+    users.login(client, ["admin"])  # market.read but not signals.read
+    assert client.get(path, params={"dataset_id": DATASET}).status_code == 403
