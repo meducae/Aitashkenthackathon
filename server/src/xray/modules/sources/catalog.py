@@ -488,6 +488,31 @@ SOURCES: tuple[SourceSpec, ...] = (
             "fiskal cheklar yaxlitligi (GAPS 01.F7) va keshbek namunasining siljishi (01.D6) baholanmaydi."
         ),
     ),
+    SourceSpec(
+        id="soliq_receipt_check",
+        name="Soliq ochiq chek tekshiruvi: tahlilchi yuborgan cheklar (namuna, to‘liq qamrov emas)",
+        kind="upload_contract",
+        provenance="observed_public",
+        adapter="none",
+        adapter_version="0",
+        description=(
+            "Xaridor chekidagi QR havola orqali ochiladigan ochiq ofd.soliq.uz sahifasidan tahlilchi o‘z brauzerida "
+            "ko‘chirib kiritgan chek satrlari. Bu tahlilchi yuborgan cheklar namunasi, bozorni to‘liq qamramaydi."
+        ),
+        integration_state="manual_upload",
+        expected_cadence="static",
+        homepage_url="https://ofd.soliq.uz/",
+        license="Foydalanish shartlari topilmadi (02.12.2026 tekshirildi)",
+        file_kinds=(),
+        datasets=(),
+        integration_note=(
+            "Server ofd.soliq.uz sahifalarini hech qachon ochmaydi: sahifa ma’lumoti hujjatlashtirilmagan, imzo bilan "
+            "himoyalangan so‘rovdan keladi, uni takrorlash kirish nazoratini aylanib o‘tish bo‘lardi. Tahlilchi QR "
+            "havolani joylaydi, sahifani o‘z brauzerida ochib satrlarni kiritadi va tasdiqlaydi; havola va saqlangan "
+            "ko‘chirma dalil bo‘ladi (docs/data/FISCAL_RECEIPTS.md, 3-bo‘lim; fiscal moduli). Bunday chek hech qachon "
+            "«tasdiqlangan» bo‘lmaydi: bu tahlilchining tasdig‘i, organ tekshiruvi emas."
+        ),
+    ),
 )
 SOURCES_BY_ID = {s.id: s for s in SOURCES}
 

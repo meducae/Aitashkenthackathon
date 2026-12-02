@@ -3791,6 +3791,10 @@ export interface components {
             data_class: components["schemas"]["Provenance"];
             /** Label */
             label: string;
+            /** Period Start */
+            period_start?: string | null;
+            /** Period End */
+            period_end?: string | null;
         };
         /** EntryOut */
         EntryOut: {
@@ -3839,6 +3843,7 @@ export interface components {
             product_ids: string[];
             /** Coverage */
             coverage: components["schemas"]["EntryCoverage"][];
+            exchange_check?: components["schemas"]["ExchangeCheck"] | null;
         };
         /** EntryProductOut */
         EntryProductOut: {
@@ -4102,6 +4107,28 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * ExchangeCheck
+         * @description What the public exchange shows for an exchange_listed entry, from obs.exchange_coverage of the current snapshot
+         *     (contract 2.4.0): observed (exchange prices stored), listed_no_prices (active contracts on the newest complete
+         *     uzex.uz listing, no price stored) or no_public_exchange_data (none on that listing under our name rules, no price).
+         */
+        ExchangeCheck: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "observed" | "listed_no_prices" | "no_public_exchange_data";
+            /**
+             * Checked On
+             * Format: date
+             */
+            checked_on: string;
+            /** Contracts Listed */
+            contracts_listed: number | null;
+            /** Note Uz */
+            note_uz: string;
         };
         /** ExplanationOut */
         ExplanationOut: {
@@ -5230,6 +5257,10 @@ export interface components {
             label: string;
             /** Spec Label */
             spec_label?: string | null;
+            /** Source Label */
+            source_label?: string | null;
+            /** Label Basis */
+            label_basis?: ("catalogue" | "source" | "transliteration") | null;
             /** Price Unit Label */
             price_unit_label?: string | null;
         };
@@ -7904,6 +7935,7 @@ export type EvidenceBlock = components['schemas']['EvidenceBlock'];
 export type EvidenceCreate = components['schemas']['EvidenceCreate'];
 export type EvidenceDetail = components['schemas']['EvidenceDetail'];
 export type EvidenceOut = components['schemas']['EvidenceOut'];
+export type ExchangeCheck = components['schemas']['ExchangeCheck'];
 export type ExplanationOut = components['schemas']['ExplanationOut'];
 export type ExplanationRequest = components['schemas']['ExplanationRequest'];
 export type ExportConfig = components['schemas']['ExportConfig'];

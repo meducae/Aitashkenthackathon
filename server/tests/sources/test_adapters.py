@@ -12,7 +12,12 @@ import pytest
 
 from xray.core.errors import UnprocessableData
 from xray.modules.sources.adapters import public, uzex
-from xray.modules.sources.adapters.common import UNKNOWN_UNIT, price_per_normalized_unit, split_seller
+from xray.modules.sources.adapters.common import (
+    UNKNOWN_UNIT,
+    price_per_normalized_unit,
+    product_for_name,
+    split_seller,
+)
 from xray.modules.sources.adapters.price_csv import PRICE_CSV_V1, parse_price_csv
 from xray.modules.sources.files import drift, guard_archive, sniff
 from xray.settings import get_settings
@@ -303,3 +308,12 @@ def test_narxstat_weekly_refuses_what_it_cannot_vouch_for() -> None:
         parsed.rows == 8 and parsed.prices == []
     )  # every rejected row is left out, none stored half-understood
     assert "10 ta maydon" in parsed.errors[5].message and "12 ta maydon" in parsed.errors[6].message
+
+
+def test_diesel_engine_oil_is_not_diesel_fuel() -> None:
+    """uzex.uz weekly quotes list "Dizel moyi …" (engine oil) next to "Dizel yoqilg‘isi …"; only the fuel is diesel."""
+    for name in ("Dizel moyi M10 G2K bochkalarda 205l (dona)", "Dizel moyi M14B2 kanistrlarda 20 l (litr)"):
+        assert product_for_name(name) is None
+    for name in ("Dizel yoqilg'isi EVRO EKO К-4 (litr)", "Dizel yoqilg‘isi", "Dizel yo‘ilg‘isi EVRO L-K-4",
+                 "Дизельное топливо ЕВРО"):  # fmt: skip
+        assert product_for_name(name) == "diesel"

@@ -28,6 +28,7 @@ from xray.modules.sources.adapters.common import (
     product_key,
     unit_label,
 )
+from xray.modules.sources.labels import display_label
 
 Q4 = Decimal("0.0001")
 REF_PRICE_TYPE = {
@@ -74,6 +75,63 @@ class DatasetOut:
     notes: list[str] = field(default_factory=list)
     calendar_id: str | None = None
     rows: int = 0
+
+
+# meta.dataset_publication (contract 2.4.0; warehouse/asof.py reads it): (publication_lag_days, lag_kind, basis).
+# Days count from obs_date, the period's first day. None is unknown, never 0.
+PUBLICATION: dict[str, tuple[int | None, str, str]] = {
+    "siat_3780": (
+        46, "observed",
+        "Bitta reliz kuzatilgan: 16.11.2026 da yangilangan, oxirgi oy 10.2026 (oy boshidan 46 kun).",
+    ),
+    "narxstat_weekly": (
+        2, "lower_bound",
+        "narx.stat.uz «Yangilanish kalendari» faqat kuzatuv sanalarini beradi, e’lon sanasini emas; 02.12.2026 soat "
+        "17:30 da ham 25.11 eng so‘nggisi edi. Fayldagi sana (chorshanba) haftaning dushanbasidan 2 kun keyin: e’lon "
+        "kamida shuncha kechikadi, shuning uchun hafta tugashi kutiladi.",
+    ),
+    "uzex_monitoring": (
+        0, "lower_bound",
+        "uzex.uz monitoringi kunning minimal va maksimal narxini ko‘rsatadi; kun ichida qachon chiqishi "
+        "tekshirilmagan, shuning uchun kun tugashi (keyingi kun) kutiladi.",
+    ),
+    "uzex_weekly_quotes": (
+        None, "unknown",
+        "Haftalik kotirovka qachon e’lon qilinishi ko‘rsatilmagan: kotirovka haftasi tugashi (keyingi dushanba) kutiladi.",
+    ),
+    "narxtahlil_districts": (
+        None, "unknown", "narxtahlil.uz e’lon sanasini ko‘rsatmaydi: hafta tugashi (keyingi dushanba) kutiladi.",
+    ),
+    "cbu_rates": (
+        0, "observed",
+        "cbu.uz kursni amal qilish sanasidan oldin e’lon qiladi (02.12.2026 da 03.12 kursi chiqqan edi); kurs o‘z "
+        "sanasida ma’lum.",
+    ),
+    "cbu_base_rate": (
+        0, "stated", "Asosiy stavka qaror bilan e’lon qilinadi; qatorda amal qilish sanasi bo‘yicha turadi.",
+    ),
+}  # fmt: skip
+UPLOAD_PUBLICATION = (None, "unknown", "Yuklovchi e’lon sanasini aytmaydi.")
+SYNTHETIC_PUBLICATION = (None, "unknown", "Sintetik baholash to‘plami: e’lon sanasi yo‘q.")
+UNKNOWN_PUBLICATION = (None, "unknown", "E’lon sanasi ma’lum emas.")
+
+
+def publication_for(dataset: DatasetOut) -> tuple[int | None, str, str]:
+    if dataset.dataset_id in PUBLICATION:
+        return PUBLICATION[dataset.dataset_id]
+    if dataset.data_class in ("synthetic_evaluation", "simulation_output"):
+        return SYNTHETIC_PUBLICATION
+    if dataset.source_id == "price_observation_csv":
+        return UPLOAD_PUBLICATION
+    return UNKNOWN_PUBLICATION
+
+
+def write_publication(con: duckdb.DuckDBPyConnection, dataset: DatasetOut) -> None:
+    lag, kind, basis = publication_for(dataset)
+    con.execute(
+        "INSERT OR REPLACE INTO meta.dataset_publication VALUES (?, ?, ?, ?)",
+        [dataset.dataset_id, lag, kind, basis],
+    )
 
 
 def insert_rows(con: duckdb.DuckDBPyConnection, table: str, rows: list[list[Any]]) -> None:
@@ -143,6 +201,7 @@ def write_prices(
     ref_series: dict[str, PriceRecord] = {}
     ref_rows: list[list[Any]] = []
     keys: dict[str, dict[str, Any]] = {}
+    evidence: list[list[Any]] = []
     for record, file_id in records:
         if write_ref:
             ref_series.setdefault(record.series_id, record)
@@ -177,6 +236,10 @@ def write_prices(
         observation_id = (
             ":".join([*record.key, record.price_type]) if record.key else f"{file_id}:{record.line}"
         )
+        stated = [record.event_type, record.event_note, record.event_source, record.soato, record.source_column,
+                  None, record.source_url]  # fmt: skip
+        if any(v is not None for v in stated):  # obs.observation_evidence: only what the source states
+            evidence.append([dataset.dataset_id, observation_id, *stated])
         price = record.price.quantize(Q4)
         obs_rows.append(
             [
@@ -197,9 +260,13 @@ def write_prices(
     if obs_rows:
         obs_rows.sort(key=lambda row: row[3])
         insert_rows(con, "obs.price_observations", obs_rows)
+    evidence.sort(key=lambda row: row[1])
+    insert_rows(con, "obs.observation_evidence", evidence)
     for key, info in sorted(keys.items()):
         r = info["record"]
         uz, ru = labels[info["product_id"]]
+        # The screen label in Uzbek Latin; the source's text stays verbatim beside it (sources/labels.py).
+        shown = display_label(info["product_id"], r.source_text or r.spec_label)
         notes = []
         if r.unit == UNKNOWN_UNIT:
             notes.append("Manba narx birligini ko‘rsatmaydi (birlik ko‘rsatilmagan).")
@@ -208,8 +275,9 @@ def write_prices(
         con.execute(
             "INSERT OR IGNORE INTO norm.product_keys VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                key, dataset.dataset_id, info["product_id"], f"{uz} · {r.spec_label}", f"{ru} · {r.spec_label}",
-                json.dumps({"spec": r.spec_label, "spec_key": r.spec_key}, ensure_ascii=False), r.unit,
+                key, dataset.dataset_id, info["product_id"], shown.text or uz, f"{ru} · {r.spec_label}",
+                json.dumps({"spec": r.spec_label, "spec_key": r.spec_key, "source_label": shown.source_text,
+                            "label_basis": shown.basis}, ensure_ascii=False), r.unit,
                 unit_label(r.unit), r.segment or "", "", json.dumps(sorted(info["spellings"]), ensure_ascii=False),
                 len(info["dates"]), len(info["entities"]), min(info["dates"]), max(info["dates"]),
                 json.dumps(notes, ensure_ascii=False),
@@ -238,7 +306,10 @@ def write_prices(
             latest: dict[tuple[str, date], list[Any]] = {(row[0], row[1]): row for row in ref_rows}
             insert_rows(con, "ref.observations", [latest[k] for k in sorted(latest)])
     dataset.rows = len(obs_rows)
-    return {"obs": len(obs_rows), "ref": len(ref_rows), "entities": len(entities), "product_keys": len(keys)}
+    return {
+        "obs": len(obs_rows), "ref": len(ref_rows), "entities": len(entities), "product_keys": len(keys),
+        "evidence": len(evidence),
+    }  # fmt: skip
 
 
 def write_missing(con: duckdb.DuckDBPyConnection, files: list[SourceFile]) -> int:

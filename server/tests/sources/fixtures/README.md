@@ -45,3 +45,10 @@ Line numbers differ from the full files. Rows kept, as `original line → excerp
 | 174 Shakar, Yashnobod tumani | 4522 | 4515 | 7 |
 | 1302 Kungaboqar yog'i, Yashnobod tumani | 5520 | 5513 | 8 |
 | 900004 Metan, Yashnobod tumani | 6634 | 6626 | 9 |
+
+## Synthetic uzex.uz weekly quotes page (`weekly_quotes_sintetik.html`)
+
+**Synthetic.** A page in the shape of uzex.uz/WeeklyQuotes (import period 16.11–20.11.2026, domestic) with two rows:
+`Shakar (TS-2 toifali)` at 11 111 000 and `Портландцемент PS II/A-O 42,5H (qoplarda)` at 777 000. The two names are
+specification texts as the site writes them (the second mixes Cyrillic and Latin); the prices are invented. Tests
+use it for `exchange_quote` series and for Latin display labels next to the verbatim source text.

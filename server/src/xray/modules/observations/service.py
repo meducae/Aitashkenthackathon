@@ -107,6 +107,10 @@ PRIMARY_ORDER = (
     "listed", "avg_transaction", "weighted_avg", "initial_offered", "simulated",
 )  # fmt: skip
 FACTOR_UNITS = {"UZS per USD": "so‘m / 1 USD", "% yillik": "% yillik"}
+EXCHANGE_QUOTE_TEXT = (
+    "E’lon qilingan birja kotirovkasi: manba bu taklif narximi yoki bitim narximi ekanini ko‘rsatmaydi."
+)
+LABEL_BASES = ("catalogue", "source", "transliteration")
 CALENDAR_TEXT = {
     "official_schedule": "Kunlik qator birjaning e’lon qilingan savdo jadvali bo‘yicha savdo kunlarini ko‘rsatadi.",
     "weekday_rule": (
@@ -183,10 +187,11 @@ def datasets(
             continue
         keys = sorted({r[1] for r in items})
         labels = {
-            k: (label, spec)
-            for k, label, spec in con.execute(
-                "SELECT product_key, label_uz, json_extract_string(spec, '$.spec') FROM norm.product_keys "
-                f"WHERE product_key IN ({', '.join('?' * len(keys))})",
+            row[0]: row[1:]
+            for row in con.execute(
+                "SELECT product_key, label_uz, json_extract_string(spec, '$.spec'), "
+                "json_extract_string(spec, '$.source_label'), json_extract_string(spec, '$.label_basis') "
+                f"FROM norm.product_keys WHERE product_key IN ({', '.join('?' * len(keys))})",
                 keys,
             ).fetchall()
         }
@@ -211,14 +216,7 @@ def datasets(
                 entity_level="product" if all(r[7] for r in items) else "seller",
                 geography=geography,
                 freq=max((r[3] for r in items), key=lambda f: FREQ_ORDER[f]),
-                product_keys=[
-                    ObservationProductKey(
-                        product_key=k,
-                        label=labels.get(k, (k, None))[0],
-                        spec_label=labels.get(k, (k, None))[1],
-                    )
-                    for k in keys
-                ],
+                product_keys=[_product_key(k, labels.get(k)) for k in keys],
                 price_types=[
                     ObservationPriceType(
                         price_type=t, label_uz=PRICE_TYPE_LABELS.get(t, t), primary=t == primary
@@ -237,6 +235,21 @@ def datasets(
     order = {c.value: i for i, c in enumerate(Provenance)}
     out.sort(key=lambda d: (order.get(d.data_class.value, 99), d.dataset_id))
     return out
+
+
+def _product_key(key: str, row: tuple[Any, ...] | None) -> ObservationProductKey:
+    """label: Uzbek Latin (catalogue, the source's own Latin, or a marked transliteration); source_label: the source's
+    text verbatim. A snapshot built before labels had a basis states none (label_basis None)."""
+    if row is None:
+        return ObservationProductKey(product_key=key, label=key)
+    label, spec, source_label, basis = row
+    return ObservationProductKey(
+        product_key=key,
+        label=label,
+        spec_label=spec,
+        source_label=source_label if basis else spec,
+        label_basis=basis if basis in LABEL_BASES else None,
+    )
 
 
 # -------------------------------------------------------------------------------------------------------- series
@@ -425,6 +438,8 @@ def series(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: ObservationSer
             "ko‘rsatilmagan. Faqat ikkala chegara e’lon qilingan kunlar olinadi; davr ichida eng past minimal va "
             "eng yuqori maksimal."
         )
+    if req.price_type == "exchange_quote":
+        limitations.append(EXCHANGE_QUOTE_TEXT)
     if freq != source_freq:
         limitations.append(f"Manba chastotasi {source_freq}; qator {freq} bo‘yicha yig‘ilgan.")
     if note := _coverage_note(con, last, source_freq):

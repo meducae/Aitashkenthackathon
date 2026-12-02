@@ -1,9 +1,11 @@
 """GET /observations/datasets, /series and /factors over a snapshot built from the committed reference files, the
-synthetic uzex.uz monitoring fixture and the narx.stat.uz excerpts (tests/sources/fixtures/README.md)."""
+synthetic uzex.uz monitoring fixture, the synthetic weekly quotes page and the narx.stat.uz excerpts
+(tests/sources/fixtures/README.md)."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import date
 from typing import Any
 
 import pytest
@@ -11,19 +13,23 @@ from sqlalchemy import select, update
 
 from xray.core.objectstore import LocalObjectStore
 from xray.db.schema import ana
+from xray.modules.observations import service as observations
 from xray.modules.regulatory import service as regulatory
 from xray.modules.regulatory.cli import reference_dir
 from xray.modules.regulatory.reference import read_reference
 from xray.modules.sources import ingest, products
 from xray.settings import get_settings
-from xray.warehouse.access import invalidate_cache
+from xray.warehouse import asof
+from xray.warehouse.access import context_for, invalidate_cache
 from xray.warehouse.build import build_snapshot
 
 BASE = "/api/v1/observations"
 
 
 @pytest.fixture(scope="module")
-def snapshot(engine: Any, synthetic_monitoring: Any, narxstat_excerpts: Any) -> Iterator[str]:
+def snapshot(
+    engine: Any, synthetic_monitoring: Any, narxstat_excerpts: Any, synthetic_weekly_quotes: Any
+) -> Iterator[str]:
     settings = get_settings().model_copy(update={"registry_dir": None})
     store = LocalObjectStore(settings.objects_dir)
     pages, rates = regulatory.pages_from_reference(read_reference(reference_dir()))
@@ -93,6 +99,42 @@ def test_every_listed_combination_serves_a_series(client: Any, users: Any, snaps
                 assert body["tables"][0]["name"] == "series"
 
 
+def test_labels_are_latin_with_the_source_text_beside_them(client: Any, users: Any, snapshot: str) -> None:
+    users.login(client, ["analyst"])
+    ds = _sugar(client)
+    [quote] = ds["uzex_weekly_quotes"]["product_keys"]
+    assert (quote["label"], quote["source_label"], quote["label_basis"]) == (
+        "Shakar (TS-2 toifali)", "Shakar (TS-2 toifali)", "source",
+    )  # fmt: skip
+    stat = {k["source_label"]: k for k in ds["narxstat_weekly"]["product_keys"]}
+    assert (stat["Shakar"]["label"], stat["Shakar"]["label_basis"]) == ("Shakar", "catalogue")
+    cement = {
+        d["dataset_id"]: d for d in client.get(f"{BASE}/datasets", params={"product_id": "cement"}).json()
+    }["uzex_weekly_quotes"]
+    [key] = cement["product_keys"]
+    # Cyrillic converted letter by letter and marked; the source's Latin "H" is left as it is
+    assert key["label"] == "Portlandsement PS II/A-O 42,5H (qoplarda)"
+    assert key["source_label"] == "Портландцемент PS II/A-O 42,5H (qoplarda)"
+    assert key["label_basis"] == "transliteration"
+    assert [(t["price_type"], t["label_uz"]) for t in cement["price_types"]] == [
+        ("exchange_quote", "Birja kotirovkasi (joriy narx)")
+    ]
+
+
+def test_an_exchange_quote_series_says_the_source_does_not_tell_offer_from_deal(
+    client: Any, users: Any, snapshot: str
+) -> None:
+    users.login(client, ["analyst"])
+    key = _sugar(client)["uzex_weekly_quotes"]["product_keys"][0]["product_key"]
+    body = client.get(
+        f"{BASE}/series",
+        params={"dataset_id": "uzex_weekly_quotes", "product_key": key, "price_type": "exchange_quote"},
+    ).json()
+    assert observations.EXCHANGE_QUOTE_TEXT in body["quality"]["limitations"]
+    row = body["tables"][0]["rows"][0]
+    assert (row[0], row[1]) == ("2026-11-16", "11111000")  # the week's Monday; the price as published
+
+
 def test_range_series_on_trading_days_with_gaps(client: Any, users: Any, snapshot: str) -> None:
     users.login(client, ["analyst"])
     key = _sugar(client)["uzex_monitoring"]["product_keys"][0]["product_key"]
@@ -114,6 +156,9 @@ def test_range_series_on_trading_days_with_gaps(client: Any, users: Any, snapsho
     gap = next(r for r in table["rows"] if r[0] == "2026-10-07")
     assert gap[1:] == [None, None, 0, 0]  # a trading day without observations is a gap, not unchanged
     assert any("dushanba–juma" in text for text in body["quality"]["limitations"])
+    assert (
+        observations.EXCHANGE_QUOTE_TEXT not in body["quality"]["limitations"]
+    )  # a range is not a quotation
     assert table["columns"][1]["unit"] == "so‘m/t" and table["columns"][1]["currency"] == "UZS"
     facts = {f["name"]: f["value"] for f in body["facts"]}
     assert facts["product"] == products.BY_ID["sugar"].uz  # the Uzbek name, never the raw id
@@ -184,3 +229,72 @@ def test_window_span_is_refused_before_periods_are_generated(client: Any, users:
                 "date_from": "0001-01-01", "date_to": "9999-12-31"},
     )  # fmt: skip
     assert r.status_code == 422 and r.json()["code"] == "window_too_long"
+
+
+def test_a_snapshot_built_before_label_bases_keeps_its_label() -> None:
+    """norm.product_keys without source_label and label_basis (built before them): label as stored, no basis."""
+    key = observations._product_key("sugar~0", ("Shakar · Shakar", "Shakar", None, None))
+    assert (key.label, key.source_label, key.label_basis) == ("Shakar · Shakar", "Shakar", None)
+
+
+def test_contract_2_4_tables_in_a_built_snapshot(snapshot: str) -> None:
+    ctx = context_for(None)
+    try:
+        con = ctx.duck()
+        assert con.execute("SELECT contract_version FROM meta.snapshot").fetchone() == ("2.4.0",)
+        publication = {
+            r[0]: r[1:]
+            for r in con.execute(
+                "SELECT dataset_id, publication_lag_days, lag_kind FROM meta.dataset_publication"
+            ).fetchall()
+        }
+        assert set(publication) == {
+            r[0] for r in con.execute("SELECT dataset_id FROM meta.datasets").fetchall()
+        }
+        assert publication["narxstat_weekly"] == (2, "lower_bound")
+        assert publication["siat_3780"] == (46, "observed")
+        assert publication["uzex_monitoring"] == (0, "lower_bound")
+        no_receipt = con.execute(
+            "SELECT f.name FROM meta.source_files f ANTI JOIN meta.source_file_receipts r USING (file_id) "
+            "WHERE f.dataset_id <> 'cbu_base_rate'"  # the base rate comes from reg.reference_rates, not a file row
+        ).fetchall()
+        assert no_receipt == []
+        stated = con.execute(
+            "SELECT count(*), count(DISTINCT e.soato), any_value(e.source_column) FROM obs.price_observations o "
+            "JOIN obs.observation_evidence e USING (dataset_id, observation_id) WHERE o.dataset_id = 'narxstat_weekly'"
+        ).fetchone()
+        total = con.execute(
+            "SELECT count(*) FROM obs.price_observations WHERE dataset_id = 'narxstat_weekly'"
+        ).fetchone()
+        assert stated is not None and total is not None
+        assert stated[0] == total[0] > 0 and stated[2] == "narx_som"
+        # as of: the narx.stat.uz week of 16.11 counts from the next Monday, and says it is a reconstruction
+        week = con.execute(
+            f"SELECT DISTINCT {asof.available_from_sql()}, {asof.retrospective_sql()} FROM obs.price_observations o "
+            f"{asof.publication_join()} WHERE o.dataset_id = 'narxstat_weekly' AND o.obs_date = DATE '2026-11-16'"
+        ).fetchall()
+        assert week == [(date(2026, 11, 23), True)]
+        coverage = dict(con.execute("SELECT product_id, status FROM obs.exchange_coverage").fetchall())
+        # exchange prices from the synthetic monitoring and weekly page; no listing is stored, so nothing is absent
+        assert coverage == {"sugar": "observed", "cement": "observed"}
+    finally:
+        ctx.close()
+
+
+def test_registry_entries_carry_periods_and_the_exchange_check(
+    client: Any, users: Any, snapshot: str
+) -> None:
+    users.login(client, ["analyst"])
+    listed = client.get("/api/v1/regulatory/products", params={"registry_id": "exchange_listed"}).json()
+    sugar = [e for e in listed if "sugar" in e["product_ids"]]
+    assert sugar, "a Registry A entry is mapped to sugar"
+    check = sugar[0]["exchange_check"]
+    assert check["status"] == "observed" and check["contracts_listed"] is None  # no listing stored: unknown
+    assert "uzex_monitoring" in check["note_uz"] and "uzex_weekly_quotes" in check["note_uz"]
+    others = [e for e in listed if e["product_ids"] and not {"sugar", "cement"} & set(e["product_ids"])]
+    assert others and all(e["exchange_check"] is None for e in others)  # not checked, never "absent"
+    goods = client.get("/api/v1/regulatory/products", params={"registry_id": "essential_goods"}).json()
+    assert all(e["exchange_check"] is None for e in goods)  # exchange_listed entries only
+    shakar = next(e for e in goods if "sugar" in e["product_ids"])
+    periods = {c["dataset_id"]: (c["period_start"], c["period_end"]) for c in shakar["coverage"]}
+    assert periods["narxstat_weekly"] == ("2026-11-16", "2026-11-23")
