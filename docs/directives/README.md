@@ -162,10 +162,13 @@ override the directive text where the two conflict.
     new data work: audit, inventory and baselines first; then the canonical data and the retail engine; then their
     connection to surveillance, DNA, explanation and hypotheses; then local market, digital twin and consumer impact;
     then the investigation canvas and the analyst workspace; then the frontend and mascot; then full verification.
-38. **User's answers of 2026-12-03.** The intro's "NAMUNA" panel is hidden through one `timeline.ts` parameter, with the
-    intro tests green and nothing else in the intro changed. The words "namuna" and "sintetik" in the registry sample's
-    labels stay on every surface (CLAUDE.md): the answer concerns the intro panel only. The mascot is named **Mezon**
-    (decision 30 confirmed).
+38. **User's answers of 2026-12-03.** The mascot is named **Mezon** (decision 30 confirmed). For the intro, the user
+    chose option A, verbatim: "(A) Telefon/planshet joylashuvini tuzatish va namuna yozuvi bilan sotuvchi raqamlarini
+    birga yashirish (tavsiya etiladi)." The illustrative sample panels, the HUD caption "SINXRON SIGNAL · 3 MUSTAQIL EGA
+    · NAMUNA", the "SOTUVCHI A/B/C" labels with their invented figures and the "NAMUNA" tag are hidden together through
+    `timeline.ts` flags, and the phone and tablet layout (390 and 768 px) is fixed by one guard in the intro engine's
+    layout choice, which the user's choice approves. Nothing else in the intro changes, and the intro tests stay green.
+    The words "namuna" and "sintetik" in the registry sample's labels on workspace surfaces stay (CLAUDE.md).
 39. **FairTech palette source.** https://hackaton.fairtech.uz/ (a single-page application, dark by default). Values are
     read from computed styles in a real browser in both themes and recorded with the URL and retrieval date; nothing is
     guessed (refines decision 29).

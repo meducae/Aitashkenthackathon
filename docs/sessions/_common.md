@@ -72,6 +72,17 @@ migrations and `docs/architecture/CONTRACTS.md`, and reviews and merges your bra
 - A lead contract change that needs your implementation arrives on a `lead/<area>-contract` branch: merge it into
   your branch, implement, and both land in one merge.
 
+## Quality standard (the user's order of 2026-12-03)
+The user asked that every code-writing session work at maximum effort and quality ("mainga buyruq ber kerakli code
+yozadigan sessionlarni max ultra code da qilsin"). The effort level is set by the user in each terminal; the standard is:
+1. Think through design and correctness before editing.
+2. Every behaviour change comes with a test.
+3. Run the full gate under the gate lock before reporting done (or, after about 20 minutes in the queue, the targeted
+   tests, saying so; the lead's integration gate runs the full set).
+4. Non-trivial or risky changes get an independent code-reviewer or security-reviewer pass before they are reported done.
+5. No placeholders, mock numbers or shortcuts presented as finished.
+6. The report shows the commands run and their results, and names anything not verified.
+
 ## Verifying in a browser
 - Verify your screens on your own stack: your own API port, your own throwaway database and a snapshot built with the
   same commands as the shared one (`xray migrate`, `xray sources seed`, the ingest commands in `docs/data`,
