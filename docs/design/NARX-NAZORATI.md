@@ -177,7 +177,7 @@ the boundaries and the stored observations all come from the local server.
 | `MapArea.tsx`, `DistrictMap.tsx`, `geometry.ts`, `colors.ts` | WebGL check and lazy map; local GeoJSON checked against its sha256; feature-state fills; HTML label buttons placed inside each district; attribution. |
 | `DateStrip.tsx` | Radio group over observed periods; gaps as text. |
 | `DistrictTable.tsx` | The dated table (all 12 districts), the no-WebGL path. |
-| `EvidenceSheet.tsx` | Value, change and rounding rule, observed-weeks chart, both source rows and the row check. |
+| `EvidenceSheet.tsx` | Value, change and rounding rule, observed-weeks chart, both source rows and the row check. Under the change: hypweb's `HypothesisEntry` («Tekshiruv ochish», decision 16), hidden without `cases.create`, creating a case only after confirmation with one dataset, the region, the product key and the two periods behind the change; the district is named in the title and summary. `entity_ids` (`narxstat:<SOATO>`) and `market_id` (`district:toshkent_shahri:<SOATO>`) follow when hypweb b6bc2a4 reaches platform/v1. |
 | `CityContext.tsx` | SIAT 3780 monthly context with the period mismatch stated. |
 
 Tests: `model.test.ts` (decimals, formatting, rows, changes, joins), `districts.test.ts` (key table against the stored
