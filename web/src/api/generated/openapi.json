@@ -1724,6 +1724,49 @@
     }
    }
   },
+  "/api/v1/sources/{source_id}/refresh": {
+   "post": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Manbani tarmoqdan yangilash",
+    "description": "Queue a live fetch (source.refresh). 409 network_disabled unless XRAY_ALLOW_NETWORK_SOURCES; 422 for sources\nwithout a fetcher (registry, uploads, narxtahlil by robots.txt, base rate via /regulatory). One refresh per\nsource at a time: a second request returns the queued or running job.",
+    "operationId": "post_refresh_api_v1_sources__source_id__refresh_post",
+    "parameters": [
+     {
+      "name": "source_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Source Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/sources/{source_id}": {
    "get": {
     "tags": [
