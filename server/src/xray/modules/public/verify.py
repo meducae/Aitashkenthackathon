@@ -6,17 +6,21 @@ and the formula is recomputed from the raw values and compared with the shown st
 quotes the source's own published change is checked against ours wherever it states a change, so a parse error in the
 price cannot hide.
 
-Raw access goes through `RawReader`; the default reads files with `sources.ingest.parse_stored`. A re-parse service of
-the data session can replace it without touching the checks.
+Raw access goes through `RawReader`. `DataReparse` (the default) uses the data session's re-parse service
+(xray.modules.sources.verify): it re-reads each stored document, checks its sha256 against ingestion and the snapshot,
+re-parses it with the build's adapter and compares the record field by field. The CBU base rate is not a source file
+(the regulatory module loads its workbook), so it is read from the stored workbook here. `StoredFiles` reads the
+documents directly with the same adapters.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
+import duckdb
 from sqlalchemy import Connection
 
 from xray.core.errors import UnprocessableData
@@ -119,6 +123,70 @@ class StoredFiles:
                 return RawValue(fr.value, fr.line, sha)
         raise UnprocessableData(f"Faylda {row.line}-qator topilmadi.", code="not_in_file")
 
+    def notes(self, row: Row) -> dict[str, str]:
+        """What the page printed next to a price (the source's own change), from the stored document."""
+        parsed, _ = self._file(row.file_id)
+        p = next((p for p in parsed.prices if p.line == row.line), None)
+        return {k: str(v) for k, v in (p.notes or {}).items()} if p else {}
+
+
+class DataReparse:
+    """Raw values through the data session's re-parse service; one call per number, so each document is read once."""
+
+    def __init__(
+        self,
+        conn: Connection,
+        con: duckdb.DuckDBPyConnection,
+        store: LocalObjectStore,
+        settings: Settings | None = None,
+    ) -> None:
+        self.conn, self.con, self.store = conn, con, store
+        self.settings = settings or get_settings()
+        self.files = StoredFiles(conn, store, self.settings)  # the base-rate workbook, published notes
+        self._found: dict[tuple[str, str], Any] = {}
+
+    def prepare(self, number: Number) -> None:
+        from xray.modules.sources.verify import reparse_factors, reparse_observations
+
+        rows = [r for r in number.rows if not r.file_id.startswith(REG_PREFIX)]
+        if number.method_id == "public.fx_rate":
+            found = reparse_factors(
+                self.conn, self.con, [(number.dataset_id, "usd_uzs", r.obs_date) for r in rows],
+                store=self.store, settings=self.settings,
+            )  # fmt: skip
+        else:
+            found = reparse_observations(
+                self.conn, self.con, [(number.dataset_id, r.observation_id) for r in rows],
+                store=self.store, settings=self.settings,
+            )  # fmt: skip
+        for r in found:
+            self._found[(r.dataset_id, r.observation_id)] = r
+
+    def read(self, row: Row, number: Number) -> RawValue:
+        if row.file_id.startswith(REG_PREFIX):
+            return self.files._base_rate(row, number)
+        r = self._found.get((number.dataset_id, row.observation_id))
+        if r is None:
+            self.prepare(number)
+            r = self._found.get((number.dataset_id, row.observation_id))
+        if r is None or r.error or r.parsed is None or r.document is None:
+            code = r.error if r is not None and r.error else "reparse_failed"
+            raise UnprocessableData(f"qayta o‘qish: {code}", code=code)
+        if not r.matches:
+            raise UnprocessableData(
+                "faylda snapshotdagidan boshqa qiymat: " + ", ".join(r.differences), code="lineage_mismatch"
+            )
+        line = r.line or row.line
+        if r.kind == "factor":
+            return RawValue(Decimal(str(r.parsed["exact_value"])), line, r.document.sha256)
+        printed: Decimal | None
+        try:
+            printed = parse_decimal(str(r.parsed.get("raw_value") or ""))
+        except (InvalidOperation, ValueError):
+            printed = None
+        notes = r.parsed.get("notes") or self.files.notes(row)
+        return RawValue(Decimal(str(r.parsed["price"])), line, r.document.sha256, dict(notes), printed)
+
 
 @dataclass
 class Check:
@@ -156,6 +224,12 @@ def _published_pct(text: str) -> Decimal | None:
 def verify(number: Number, reader: RawReader) -> Report:
     checks: list[Check] = []
     raw: dict[Row, RawValue] = {}
+    prepare = getattr(reader, "prepare", None)
+    if prepare is not None:
+        try:
+            prepare(number)
+        except (UnprocessableData, OSError, ValueError) as exc:
+            checks.append(Check(False, f"xom hujjatlarni qayta o‘qib bo‘lmadi ({exc})"))
     for row in number.rows:
         try:
             r = reader.read(row, number)

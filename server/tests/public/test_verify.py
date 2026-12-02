@@ -24,7 +24,7 @@ from xray.modules.public import cli as public_cli
 from xray.modules.public import numbers, service
 from xray.modules.public import router as public_router
 from xray.modules.public.numbers import Number, Row
-from xray.modules.public.verify import RawValue, StoredFiles, verify
+from xray.modules.public.verify import DataReparse, RawValue, StoredFiles, verify
 from xray.modules.regulatory import service as regulatory
 from xray.modules.regulatory.cli import reference_dir
 from xray.modules.regulatory.reference import read_reference
@@ -150,17 +150,24 @@ def test_every_landing_number_is_confirmed_from_the_raw_files(built: Any, engine
             assert ids[0] == shown.items[0].number_id and shown.items[0].kind == "headline"
             assert shown.items[0].shown == "+0,21%" and not shown.items[0].stale
             assert {i.kind for i in shown.items} >= {"headline", "exchange_quote", "cbu_base_rate", "usd_uzs"}
-            reader = StoredFiles(conn, store, settings)
-            reports = {}
-            for number_id in ids:
-                number = numbers.find(con, number_id)
-                assert number is not None, number_id
-                reports[number_id] = verify(number, reader)
+            # The data session's re-parse service (the CLI's reader) and the direct stored-file reader must agree.
+            readers = {
+                "reparse": DataReparse(conn, con, store, settings),
+                "files": StoredFiles(conn, store, settings),
+            }
+            all_reports: dict[str, dict[str, Any]] = {name: {} for name in readers}
+            for name, reader in readers.items():
+                for number_id in ids:
+                    number = numbers.find(con, number_id)
+                    assert number is not None, number_id
+                    all_reports[name][number_id] = verify(number, reader)
     finally:
         ctx.close()
-    for number_id, report in reports.items():
-        assert report.ok, "\n".join(report.lines())
-        assert report.recomputed == next(i.shown for i in shown.items if i.number_id == number_id)
+    for reports in all_reports.values():
+        for number_id, report in reports.items():
+            assert report.ok, "\n".join(report.lines())
+            assert report.recomputed == next(i.shown for i in shown.items if i.number_id == number_id)
+    reports = all_reports["reparse"]
     by_kind = {i.kind: reports[i.number_id] for i in shown.items if i.number_id}
     # The source's own published change was checked against ours (sugar +25 000 / 0,21%; flour −41 000 / −1,00%).
     assert any("manba o‘zgarishi" in c.text for c in by_kind["headline"].checks)

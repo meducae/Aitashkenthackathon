@@ -17,7 +17,7 @@ def _run(args: argparse.Namespace) -> int:
     from xray.core.db import get_engine
     from xray.core.objectstore import LocalObjectStore
     from xray.modules.public import numbers, service
-    from xray.modules.public.verify import StoredFiles, verify
+    from xray.modules.public.verify import DataReparse, verify
     from xray.settings import get_settings
     from xray.warehouse.access import context_for
 
@@ -31,7 +31,7 @@ def _run(args: argparse.Namespace) -> int:
                 ids = [i.number_id for i in shown.items if i.number_id]
             else:
                 ids = [args.number_id]
-            reader = StoredFiles(conn, LocalObjectStore(settings.objects_dir), settings)
+            reader = DataReparse(conn, con, LocalObjectStore(settings.objects_dir), settings)
             reports = []
             for number_id in ids:
                 number = numbers.find(con, number_id)
