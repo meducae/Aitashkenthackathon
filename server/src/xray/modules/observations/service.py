@@ -48,6 +48,7 @@ METHOD_VERSION = "1.0"
 FREQ_ORDER = {"day": 0, "week": 1, "month": 2}
 TRUNC = {"day": "day", "week": "week", "month": "month"}
 STEP = {"day": "INTERVAL 1 DAY", "week": "INTERVAL 7 DAY", "month": "INTERVAL 1 MONTH"}
+DAYS_PER_PERIOD = {"day": 1, "week": 7, "month": 31}
 NON_OBSERVED = (Provenance.synthetic_evaluation.value, Provenance.simulation_output.value)
 AGGREGATE_ENTITIES = ("market_aggregate", "district_aggregate", "city_aggregate")
 Geography = Literal["national", "region", "city", "district"]
@@ -272,6 +273,11 @@ def series(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: ObservationSer
             ).fetchall()
         ]
     else:
+        if (end - start).days // DAYS_PER_PERIOD[freq] > MAX_INLINE_ROWS:  # before any period is generated
+            raise UnprocessableData(
+                f"Oyna juda uzun (eng ko‘pi {MAX_INLINE_ROWS} davr). Oynani qisqartiring yoki chastotani kattalashtiring.",
+                code="window_too_long",
+            )
         periods = _periods(con, freq, start, end)
     if len(periods) > MAX_INLINE_ROWS:
         raise UnprocessableData(

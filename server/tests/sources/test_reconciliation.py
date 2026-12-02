@@ -79,7 +79,7 @@ def test_registry_layers(built: Any) -> None:
         assert q("SELECT calendar_id FROM meta.datasets WHERE dataset_id = 'uzex_registry_sample'") == [
             ("uzex_registry_sample:observed",)
         ]
-        assert q("SELECT count(*) FROM norm.participants WHERE name NOT SIMILAR TO '[SB]-[0-9a-f]{6}'") == [
+        assert q("SELECT count(*) FROM norm.participants WHERE name NOT SIMILAR TO '[SB]-[0-9a-f]{8}'") == [
             (0,)
         ]
     finally:
@@ -125,7 +125,11 @@ def test_record_decision_applies_in_the_next_snapshot(
             "/api/v1/sources/lineage",
             params={"dataset_id": "uzex_registry_sample", "observation_id": f"{record}:executed"},
         ).json()
-        assert lineage["raw"]["ИНН продавца"].startswith("S-") and lineage["entity_label"].startswith("S-")
+        seller = lineage["raw"]["ИНН продавца"]
+        assert (
+            seller == lineage["entity_label"] and len(seller) == 10
+        )  # S- + 8 hex, the code the snapshot shows
+        assert lineage["raw"]["ИНН покупателя"].startswith("B-")
         assert lineage["file"]["name"].startswith("deals_")
 
         rebuilt = build_snapshot(engine, promote=False, settings=settings)
@@ -153,3 +157,24 @@ def test_record_decision_applies_in_the_next_snapshot(
                     update(ana.snapshots).where(ana.snapshots.c.id == previous).values(is_current=True)
                 )
         invalidate_cache()
+
+
+def test_codes_are_keyed_unique_and_no_detail_carries_an_inn(built: Any) -> None:
+    from xray.warehouse.access import open_snapshot
+
+    con = open_snapshot(built.snapshot_id, str(built.path))  # the app may hold this file open already
+    try:
+        inns, codes = con.execute(
+            "SELECT count(DISTINCT inn), count(DISTINCT name) FROM norm.participants "
+            "WHERE dataset_id = 'uzex_registry_sample'"
+        ).fetchone()
+        leaked = con.execute(
+            r"SELECT count(*) FROM meta.quality_findings WHERE regexp_matches(detail, '\d{9}')"
+        ).fetchone()[0]
+        unkeyed = con.execute(
+            "SELECT count(*) FROM norm.participants WHERE dataset_id = 'uzex_registry_sample' "
+            "AND substr(name, 3) = substr(sha256(inn), 1, 8)"
+        ).fetchone()[0]
+    finally:
+        con.close()
+    assert inns == codes == 14_392 and leaked == 0 and unkeyed == 0

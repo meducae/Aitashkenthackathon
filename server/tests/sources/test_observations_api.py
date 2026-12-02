@@ -164,3 +164,14 @@ def test_factors_default_to_the_official_source(client: Any, users: Any, snapsho
     assert [r[1] for r in rate["tables"][0]["rows"]] == [13.5, 14.0]
     missing = client.get(f"{BASE}/factors", params={"factor_id": "cpi_food"})
     assert missing.status_code == 422 and missing.json()["code"] == "no_observed_factor_source"
+
+
+def test_window_span_is_refused_before_periods_are_generated(client: Any, users: Any, snapshot: str) -> None:
+    users.login(client, ["analyst"])
+    key = _sugar(client)["uzex_monitoring"]["product_keys"][0]["product_key"]
+    r = client.get(
+        f"{BASE}/series",
+        params={"dataset_id": "uzex_monitoring", "product_key": key, "price_type": "range", "freq": "week",
+                "date_from": "0001-01-01", "date_to": "9999-12-31"},
+    )  # fmt: skip
+    assert r.status_code == 422 and r.json()["code"] == "window_too_long"

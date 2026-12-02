@@ -8,7 +8,8 @@ rules plus three class-C rules. Changes against the original, from the earlier a
     the nearest earlier rate of the same dataset so the row stays typed.
   * amount_uzs is rounded half-even to 2 decimals.
   * L07, L09 and U03 use the snapshot's last deal date instead of a fixed date.
-  * Sellers and buyers are shown as codes (S-/B- + sha256(inn)[:6]); names stay only in raw.*.
+  * Sellers and buyers are shown as codes: S-/B- + 8 hex of a keyed hash of the INN (XRAY_PSEUDONYM_KEY), so a code
+    cannot be reversed by enumerating INNs and 14k participants get distinct codes; names stay only in raw.*.
   * The dataset's own (fictional) USD rates are used, never CBU's.
 """
 
@@ -111,6 +112,24 @@ def _assert_mapped(con: duckdb.DuckDBPyConnection, sql: str, what: str) -> None:
         raise ValueError(f"unmapped {what}: {[r[0] for r in rows[:10]]}")
 
 
+CODE_HEX = 8
+
+
+def install_codes(con: duckdb.DuckDBPyConnection, key: bytes) -> None:
+    """party_code(prefix, inn): the seller/buyer code. The key lives only in this build session (a DuckDB variable and a
+    temporary macro), never in the snapshot file."""
+    con.execute("SET VARIABLE xray_party_key = ?", [key.decode()])
+    con.execute(
+        "CREATE OR REPLACE TEMP MACRO party_code(prefix, inn) AS "
+        f"prefix || substr(sha256(getvariable('xray_party_key') || inn), 1, {CODE_HEX})"
+    )
+
+
+def party_code(prefix: str, inn: str, key: bytes) -> str:
+    """The same code as the build's party_code macro (lineage masks verbatim rows with it)."""
+    return prefix + hashlib.sha256(key + inn.encode()).hexdigest()[:CODE_HEX]
+
+
 def build_dimensions(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
     """Mapping tables, norm.contracts, norm.participants, norm.brokers, norm.fx_rates and registry product keys."""
     _mapping_table(con, "map_status", STATUS)
@@ -205,12 +224,12 @@ def build_dimensions(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
         f"""
         INSERT INTO norm.participants
         SELECT {_s(DATASET)}, p."ИНН",
-               CASE p."Роль" WHEN 'Продавец' THEN 'S-' ELSE 'B-' END || substr(sha256(p."ИНН"), 1, 6) AS code,
+               party_code(CASE p."Роль" WHEN 'Продавец' THEN 'S-' ELSE 'B-' END, p."ИНН") AS code,
                r.region_id, NULLIF(p."Вид деятельности", ''),
                CASE p."Роль" WHEN 'Продавец' THEN 'seller' WHEN 'Покупатель' THEN 'buyer' ELSE 'unknown' END,
                CASE p."Плательщик НДС" WHEN 'Да' THEN true WHEN 'Нет' THEN false END,
-               CASE p."Роль" WHEN 'Продавец' THEN 'S-' ELSE 'B-' END || substr(sha256(p."ИНН"), 1, 6),
-               CASE p."Роль" WHEN 'Продавец' THEN 'S-' ELSE 'B-' END || substr(sha256(p."ИНН"), 1, 6)
+               party_code(CASE p."Роль" WHEN 'Продавец' THEN 'S-' ELSE 'B-' END, p."ИНН"),
+               party_code(CASE p."Роль" WHEN 'Продавец' THEN 'S-' ELSE 'B-' END, p."ИНН")
         FROM raw.registry_participants p LEFT JOIN map_region r ON r.raw = p."Регион"
         """
     )
@@ -327,12 +346,14 @@ def rules(last_date: str) -> tuple[Rule, ...]:
              "f.name <> 'deals_' || year(d.deal_date) || '.csv'", "f.name", True),
         Rule("S06_inn_format", "Sotuvchi va xaridor STIR 9 raqam", "A",
              r"NOT regexp_full_match(d.seller_inn, '\d{9}') OR NOT regexp_full_match(d.buyer_inn, '\d{9}')",
-             "d.seller_inn || '/' || d.buyer_inn", True),
+             "CASE WHEN NOT regexp_full_match(d.seller_inn, '\\d{9}') THEN 'sotuvchi STIR: ' || length(d.seller_inn) "
+             "|| ' belgi' ELSE 'xaridor STIR: ' || length(d.buyer_inn) || ' belgi' END", True),
         Rule("S07_broker_format", "Broker kodi BK + 3 raqam", "A",
              r"NOT regexp_full_match(d.seller_broker, 'BK\d{3}') OR NOT regexp_full_match(d.buyer_broker, 'BK\d{3}')",
              "d.seller_broker || '/' || d.buyer_broker", True),
         Rule("R01_contract_seller_matches", "Bitim sotuvchisi shartnoma sotuvchisiga teng", "A",
-             "d.seller_inn <> d.contract_seller_inn", "d.seller_inn || ' vs ' || d.contract_seller_inn", True),
+             "d.seller_inn <> d.contract_seller_inn",
+             "party_code('S-', d.seller_inn) || ' / ' || party_code('S-', d.contract_seller_inn)", True),
         Rule("R02_contract_attrs_match", "Lot, birlik, auksion, tur va shakl shartnomanikiga teng", "A",
              "d.lot_size <> d.contract_lot_size OR d.unit_raw <> d.contract_unit_raw OR "
              "d.auction_type IS DISTINCT FROM d.contract_auction_type OR d.segment <> d.contract_segment OR "
@@ -343,7 +364,7 @@ def rules(last_date: str) -> tuple[Rule, ...]:
              "p_s.role IS DISTINCT FROM 'seller' OR p_b.role IS DISTINCT FROM 'buyer'",
              "coalesce(p_s.role, '?') || '/' || coalesce(p_b.role, '?')", True),
         Rule("R05_self_trade", "Xaridor sotuvchining o‘zi emas", "A",
-             "d.seller_inn = d.buyer_inn", "d.seller_inn", True),
+             "d.seller_inn = d.buyer_inn", "party_code('S-', d.seller_inn)", True),
         Rule("R06_region_crosswalk", "Bitim hududi shartnoma va sotuvchi hududiga teng", "A",
              "d.region_id IS DISTINCT FROM d.contract_region_id OR d.region_id IS DISTINCT FROM p_s.region_id",
              "d.region_id || '/' || coalesce(d.contract_region_id, '?')", True),
@@ -578,7 +599,7 @@ def write_obs(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(
         """
         INSERT INTO obs.entities
-        SELECT 'uzex_registry_sample', d.seller_inn, 'enterprise', 'S-' || substr(sha256(d.seller_inn), 1, 6),
+        SELECT 'uzex_registry_sample', d.seller_inn, 'enterprise', party_code('S-', d.seller_inn),
                d.seller_inn, false, any_value(p.region_id), NULL, false
         FROM norm.deals d
         LEFT JOIN norm.participants p ON p.dataset_id = d.dataset_id AND p.inn = d.seller_inn
@@ -653,9 +674,18 @@ def build(
     con: duckdb.DuckDBPyConnection,
     files: list[RegistryFile],
     decisions: list[tuple[str, str, str | None, Any]],
+    key: bytes,
 ) -> dict[str, Any]:
+    install_codes(con, key)
     raw = load_raw(con, files)
     dims = build_dimensions(con)
+    codes = con.execute(
+        "SELECT count(DISTINCT inn), count(DISTINCT name) FROM norm.participants WHERE dataset_id = ?",
+        [DATASET],
+    ).fetchone()
+    assert codes is not None
+    if codes[0] != codes[1]:
+        raise ValueError(f"participant codes collide: {codes[0]} INNs, {codes[1]} codes")
     build_deals(con)
     rule_results = run_rules(con, {f.file_id: f.name for f in files})
     states = apply_states(con, decisions)
@@ -673,6 +703,7 @@ def build(
         raise ValueError(f"deal grain changed: raw {check[0]} vs norm {check[1]}")
     for table in ("_deals", "_fx", "_state", "_findings", "_decisions", "_files", "contract_attrs"):
         con.execute(f"DROP TABLE IF EXISTS {table}")
+    con.execute("RESET VARIABLE xray_party_key")
     return {
         "raw": raw,
         "dimensions": dims,
