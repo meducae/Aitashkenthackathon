@@ -127,7 +127,8 @@ monitoring_requirements = Table(
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column("document_version_id", UUID(as_uuid=True), ForeignKey("reg.document_versions.id"), nullable=False),
     Column("code", Text, nullable=False),  # e.g. sharp_price_swing_30d
-    Column("clause", Text, nullable=False),  # where in the text, e.g. "716-son qaror bilan tasdiqlangan Nizomning 3-bandi"
+    # Where in the text, e.g. "716-son qaror bilan tasdiqlangan Nizomning 3-bandi".
+    Column("clause", Text, nullable=False),
     Column("description_uz", Text, nullable=False),
     Column("parameters", JSONB, nullable=False),  # e.g. {"window_days": 30, "threshold": "cbu_base_rate"}
     Column("status", Text, nullable=False),  # verified_from_source | interpretation_needs_review
