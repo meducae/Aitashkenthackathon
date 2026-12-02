@@ -8,6 +8,7 @@ override the directive text where the two conflict.
 | `01-master-directive.md` | The whole platform: data, analytics, backend, security, frontend areas, verification. |
 | `02-motion-and-generative-analytics.md` | Motion system, landing page, dashboard motion, generative analytics UI. |
 | `03-claude-ai-market-analyst.md` | The standalone Claude-powered AI Market Analyst (`/ai-analyst`). |
+| `04-strategic-pivot-surveillance-dna-digital-twin.md` | Strategic pivot: essential-goods and UZEX daily surveillance, Market DNA and price explanation, local markets, market digital twin. Supersedes 01–03 on product logic, priorities, navigation, monitored scope and simulation. |
 
 ## User decisions that override the directives
 
@@ -24,6 +25,49 @@ override the directive text where the two conflict.
    comfortable radii.
 4. **Git.** Work integrates on `platform/v1`. Nothing is pushed to GitHub and nothing merges into `main` without
    the user's OK.
+
+## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
+
+04 supersedes 01–03 on product logic, analytical priorities, navigation, monitored scope and simulation. The user
+decisions above still override every directive. These points fill gaps that 04 leaves open; the user can change any.
+
+1. **Source folders.** 04's `uzexfinal` is two read-only folders here. `~/Desktop/UZEX-final` is the team's earlier
+   project (design kit and code, no market data). `~/Desktop/UZEX(saralash)/uzex_spot_data` holds the organizer's
+   500,000 synthetic deals, read in place through `XRAY_REGISTRY_DIR`.
+2. **Real UZEX data first.** `data/reference/uzex-shakar-2024.csv` (uzex.uz monitoring, contracts 17065 and 2374)
+   already has date, seller, specification and the daily minimum and maximum price, so the daily matrix runs on
+   observed data. Add products only through verified public uzex.uz sources: respect their terms, rate-limit, keep
+   raw files with sha256, invent no endpoints. Minimum and maximum stay separate series; their average is never shown
+   as a transaction price.
+3. **Synthetic registry.** Shown only in an explicit synthetic evaluation mode with a persistent label. Its seller
+   names are never linked to real enterprises (pseudonymise any that match a real company), and its prices are never
+   called retail or market prices.
+4. **Data classes.** The six classes of 04 extend the current provenance enum in one lead-owned contract (backend
+   enum, generated web types), not a second enum. Groups, controls and baselines stay single-class. Observed-family
+   inputs (observed public, observed authorised, aggregated) may feed one explanation with lineage; its outputs are
+   `ESTIMATED_PARAMETERS`. `SYNTHETIC_EVALUATION_DATA` and `SIMULATION_OUTPUT` never enter an observed analysis;
+   observed data enters a simulation only as calibration targets or parameters, with lineage.
+5. **Registries.** Registry A comes from the current consolidated text on lex.uz, stored with URL, retrieval date,
+   hash and version; no hard-coded product count. Registry B's ten goods are the team's list: store them with the
+   status "team list, legal source not yet verified" until a legal source is found.
+6. **Geography.** No store coordinates exist (narxtahlil is weekly district data: date, district, product, value),
+   so no PostGIS, H3, GeoPandas or MapLibre for now. District views use ECharts; a map needs a boundary file whose
+   licence allows use, with attribution, otherwise a district table. Catchments are listed in Data and Methodology as
+   a data prerequisite, not as an empty page.
+7. **Simulation engine.** Vectorised NumPy (already a dependency), not Mesa. Seeds through `numpy.random.SeedSequence`
+   streams; baseline and scenario share common random numbers; agents decide simultaneously from the previous day's
+   state. Scenario configuration, run metadata and the truth table live in PostgreSQL; bulk daily observations are
+   immutable Parquet or DuckDB artefacts with sha256. Only the evaluation service reads the truth table, enforced by a
+   module boundary and a test. Throughput claims come from a measured 300 × 30 × 730 benchmark.
+8. **Order under the 48-hour clock.** Stage A short; then B (registries and UZEX surveillance) and E (simulation
+   engine, detector evaluation, consumer impact) in parallel; then C, D and F; G after the services it calls exist;
+   H throughout. The demo spine stays: a judge uploads a CSV and the card is recomputed from its source rows. Until
+   Stage G the AI analyst stops at its core (SDK client, run lifecycle and SSE, budgets, owner-scoped sessions, a
+   registry that lists only implemented tools).
+9. **Screens.** Existing `/ish/*` routes keep working. A navigation entry appears only when its screen shows real
+   computed results; no `PendingArea` placeholder stays in the final navigation. UI copy is Uzbek Latin; class badges
+   such as "Kuzatilgan · ochiq manba", "Kuzatilgan · ruxsatli", "Agregat kuzatuv", "Baholangan", "Sintetik baholash",
+   "Simulyatsiya". Red marks a documented monitoring condition and always comes with an icon or text.
 
 ## Library decisions (from evaluating the references in 02)
 
