@@ -177,10 +177,9 @@ def build_dna_world(path: Path) -> WorldTruth:
         (TRUTH.district_aggregate, "district_aggregate", "Mirobod tumani (o‘rtacha)", None, False, "Mirobod")
     )
     entities.append(("CITY", "city_aggregate", "Toshkent shahri (o‘rtacha)", None, False, None))
-    for entity_id, kind, label, owner, verified, district in entities:
+    for row in entities:
         con.execute(
-            "INSERT INTO obs.entities VALUES (?, ?, ?, ?, ?, ?, 'toshkent_shahri', ?, false)",
-            [WORLD, entity_id, kind, label, owner, verified, district],
+            "INSERT INTO obs.entities VALUES (?, ?, ?, ?, ?, ?, 'toshkent_shahri', ?, false)", [WORLD, *row]
         )
     steps = _wholesale_steps()
     log_w = [sum(steps[: i + 1]) for i in range(WORLD_WEEKS)]
