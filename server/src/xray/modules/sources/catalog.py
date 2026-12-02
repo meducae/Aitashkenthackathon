@@ -400,6 +400,29 @@ SOURCES: tuple[SourceSpec, ...] = (
         file_kinds=(FileKind("price_observation_csv_v1", "csv", PRICE_CSV_V1, name_pattern=r".*\.csv$"),),
         datasets=(),
     ),
+    SourceSpec(
+        id="soliq_fiscal",
+        name="Soliq: fiskal cheklar (FAIR PRICE, keshbek)",
+        kind="authorized_api",
+        provenance="observed_authorized",
+        adapter="none",
+        adapter_version="0",
+        description=(
+            "Onlayn nazorat-kassa mashinalarining fiskal cheklari: chek satrlari, birlik narxi va miqdor. Faqat "
+            "ruxsat etilgan kirish bilan olinadi."
+        ),
+        integration_state="awaiting_authorization",
+        expected_cadence="P1D",
+        homepage_url=None,
+        license=None,
+        file_kinds=(),
+        datasets=(),
+        integration_note=(
+            "Integratsiya yo‘q: ruxsat etilgan Soliq / FAIR PRICE ma’lumoti mavjud emas, shuning uchun hech qanday "
+            "chek ko‘rsatilmaydi. Shart: Soliq bilan ma’lumot almashish kelishuvi va API kirish huquqi. Shu shartsiz "
+            "fiskal cheklar yaxlitligi (GAPS 01.F7) va keshbek namunasining siljishi (01.D6) baholanmaydi."
+        ),
+    ),
 )
 SOURCES_BY_ID = {s.id: s for s in SOURCES}
 
