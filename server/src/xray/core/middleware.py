@@ -7,11 +7,12 @@ import re
 import time
 import uuid
 
+from fastapi import HTTPException
 from prometheus_client import Counter, Histogram
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import Response
-from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from xray.core.errors import problem
 from xray.core.logging import log_event, request_id_var, user_id_var
@@ -42,6 +43,35 @@ SECURITY_HEADERS = {
     # The API returns JSON and files only; nothing it serves should execute scripts.
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
 }
+
+
+class StreamingBodyLimitMiddleware:
+    """Counts the request body as it streams in and stops at the limit. RequestContextMiddleware refuses a declared
+    Content-Length above the limit before anything is read; this covers bodies without one (chunked transfer), which
+    would otherwise be spooled in full before any route-level check. Raised inside body parsing, the 413 reaches the
+    app's HTTPException handler and is answered as problem+json."""
+
+    def __init__(self, app: ASGIApp, max_body_bytes: int) -> None:
+        self.app = app
+        self.max_body_bytes = max_body_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        limit = self.max_body_bytes
+        received = 0
+
+        async def limited_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    raise HTTPException(413, f"The request body exceeds {limit // (1024 * 1024)} MB.")
+            return message
+
+        await self.app(scope, limited_receive, send)
 
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
