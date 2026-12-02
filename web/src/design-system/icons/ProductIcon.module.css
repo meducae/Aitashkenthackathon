@@ -1,0 +1,67 @@
+.icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  overflow: visible;
+}
+
+/* Tarozi: the beam pivots at (12, 6); each pan hangs 7 units from the pivot, so it moves by 7·sin(7°) ≈ 0.85. */
+.beam,
+.panLeft,
+.panRight {
+  transform-box: view-box;
+  transition: transform var(--tz-duration-3) var(--tz-ease-standard);
+}
+
+.beam {
+  transform-origin: 12px 6px;
+}
+
+[data-tilt='left'] .beam {
+  transform: rotate(-7deg);
+}
+
+[data-tilt='left'] .panLeft,
+[data-tilt='right'] .panRight {
+  transform: translateY(0.85px);
+}
+
+[data-tilt='left'] .panRight,
+[data-tilt='right'] .panLeft {
+  transform: translateY(-0.85px);
+}
+
+[data-tilt='right'] .beam {
+  transform: rotate(7deg);
+}
+
+/* Weighing: a slow sway that says "comparing offers". Base.css stops it under reduced motion (back to level). */
+[data-tilt='weighing'] .beam {
+  animation: tz-weigh-beam 2.4s ease-in-out infinite alternate;
+}
+
+[data-tilt='weighing'] .panLeft {
+  animation: tz-weigh-pan 2.4s ease-in-out infinite alternate;
+}
+
+[data-tilt='weighing'] .panRight {
+  animation: tz-weigh-pan 2.4s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes tz-weigh-beam {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes tz-weigh-pan {
+  from {
+    transform: translateY(0.6px);
+  }
+  to {
+    transform: translateY(-0.6px);
+  }
+}

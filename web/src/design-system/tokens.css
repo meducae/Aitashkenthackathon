@@ -1,0 +1,403 @@
+/*
+ * NEXUS design tokens. Names keep the --tz- prefix as a fixed contract: components never hold raw colours, sizes or
+ * durations. Three layers, top to bottom (docs/DESIGN_SYSTEM.md):
+ *   1. Brand: the verified UZEX corporate colours from the official brandbook (uzex.uz/Home/CorporateStyle,
+ *      brendbookforuzex.pdf p.6 and p.9). Only these values are "official".
+ *   2. Semantic: the roles the interface needs (brand-primary, surface-secondary, status-negative, ...). Values that are
+ *      not in the brandbook are marked "proposed" and derived from the brand colours.
+ *   3. Component: the --tz-color-* names the components read, mapped onto the semantic layer.
+ * Contrast is WCAG 2.2 relative luminance on white unless stated. Breakpoints are literal media queries (custom
+ * properties cannot be used there): 360, 768, 1024, 1280, 1440.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* 1. Brand (official). Brandbook p.6, sample 2 "для электронной версии": green R0 G135 B79, blue R0 G44 B125.
+     Print equivalents: PANTONE 347 C (C100 M20 Y100 K10) and PANTONE 2945 C (C100 M80 Y0 K20). Blue, green and
+     white are the primary colours (p.9 rule 3); blue and green are never used as a plain background (p.9 rule 2).
+     The grey and the two tints are the additional colours as drawn in the brandbook artwork (p.9 panel, page
+     bands); the brandbook gives them no numbers, so their values are read from the PDF's vector fills. */
+  --tz-brand-blue: #002c7d; /* white on it 12.7:1 */
+  --tz-brand-green: #00874f; /* white on it 4.59:1 */
+  --tz-brand-white: #ffffff;
+  --tz-brand-grey: #d9dada;
+  --tz-brand-blue-tint: #4f6eb4;
+  --tz-brand-green-tint: #6ebc84;
+
+  /* 2. Semantic. */
+  --tz-brand-primary: var(--tz-brand-blue);
+  --tz-brand-secondary: var(--tz-brand-green);
+  --tz-brand-hover: #00236a; /* proposed: brand blue, darker step */
+  --tz-brand-pressed: #001b52; /* proposed */
+  --tz-brand-subtle: #ebeff7; /* proposed: brand blue at 8% on white, selected rows and chips */
+  --tz-surface-primary: #ffffff;
+  --tz-surface-secondary: #f4f6f9; /* proposed: the page canvas, a cool grey that sits with the brand blue */
+  --tz-surface-elevated: #ffffff; /* menus and dialogs: white with a border, never a shadow */
+  --tz-text-primary: #0f1a2e; /* proposed: ink tinted toward the brand blue, 17.6:1 */
+  --tz-text-secondary: #5b6577; /* proposed: 5.88:1 on white, 5.42:1 on the canvas */
+  --tz-border-default: #e4e7ec; /* proposed: dividers and panel edges */
+  --tz-border-strong: #c9ced6; /* proposed: control boundaries */
+  --tz-status-positive: #00774a; /* proposed: the brand green one step darker, 5.61:1, readable on its tint too */
+  --tz-status-negative: #c8102e; /* proposed: exchange red, 5.88:1 */
+  --tz-status-warning: #9a5200; /* proposed: amber for text, 5.87:1 */
+  --tz-status-neutral: #5b6577;
+
+  /* 3. Component. */
+  --tz-color-ink: var(--tz-text-primary);
+  --tz-color-ink-2: #344054; /* secondary emphasis, 10.3:1 */
+  --tz-color-ink-3: var(--tz-text-secondary);
+  --tz-color-ink-disabled: #98a2b3; /* disabled controls only (exempt from contrast minimums) */
+
+  --tz-color-canvas: var(--tz-surface-secondary);
+  --tz-color-surface: var(--tz-surface-primary);
+  --tz-color-surface-sunken: #f6f7fb; /* chips, wells and tiles inside a white panel */
+  --tz-color-surface-hover: #eef1f5;
+  --tz-color-surface-inverse: var(--tz-text-primary);
+  --tz-color-on-inverse: #ffffff;
+  --tz-color-on-inverse-2: #b4bccb;
+  --tz-color-border: var(--tz-border-default);
+  --tz-color-border-subtle: #eef0f3; /* table row dividers */
+  --tz-color-border-strong: var(--tz-border-strong);
+  --tz-color-border-hover: #98a2b3;
+  --tz-color-row-hover: #f7f9fc;
+  --tz-color-tab-idle: var(--tz-text-secondary);
+  --tz-color-track: #c9ced6; /* switch track when off */
+  --tz-color-tooltip: var(--tz-text-primary);
+  --tz-color-selection: var(--tz-brand-primary);
+  --tz-color-on-selection: #ffffff;
+  --tz-color-scrim: rgb(15 26 46 / 0.55); /* behind dialogs and sheets */
+
+  /* Primary actions, links, focus and selection: the brand blue. */
+  --tz-color-primary: var(--tz-brand-primary);
+  --tz-color-primary-fill: var(--tz-brand-primary);
+  --tz-color-primary-hover: var(--tz-brand-hover);
+  --tz-color-primary-pressed: var(--tz-brand-pressed);
+  --tz-color-primary-soft: var(--tz-brand-subtle);
+  --tz-color-on-primary: #ffffff;
+
+  /* The brand green: buying and the commercial action on product cards. White on it passes AA (4.59:1). */
+  --tz-color-brand-green: var(--tz-brand-green);
+  --tz-color-cta: var(--tz-brand-green);
+  --tz-color-cta-hover: #007444; /* proposed */
+  --tz-color-cta-pressed: #00603a; /* proposed */
+  --tz-color-on-cta: #ffffff;
+  --tz-color-cta-soft: #ebf5f0; /* proposed: brand green at 8% */
+
+  /* Sides. KERAK (demand, bids) buys in the brand green, BOR (supply, asks) sells in the exchange red. */
+  --tz-color-kerak: var(--tz-status-positive);
+  --tz-color-kerak-strong: var(--tz-brand-green);
+  --tz-color-kerak-soft: #ebf5f0;
+  --tz-color-bor: var(--tz-status-negative);
+  --tz-color-bor-strong: var(--tz-status-negative);
+  --tz-color-bor-soft: #fcedef;
+
+  /* Market movement. Shapes (candles, sparklines, bars) use the plain colours; text uses the -text shades. */
+  --tz-color-up: var(--tz-brand-green);
+  --tz-color-up-text: var(--tz-status-positive);
+  --tz-color-up-soft: #ebf5f0;
+  --tz-color-down: #d12c3a;
+  --tz-color-down-text: var(--tz-status-negative);
+  --tz-color-down-soft: #fcedef;
+
+  /* AI agents are marked in the brand blue. The brand stripe is the logo's own split: green over blue, flat. */
+  --tz-color-ai: var(--tz-brand-primary);
+  --tz-color-ai-text: var(--tz-brand-primary);
+  --tz-color-on-ai: #ffffff;
+  --tz-color-ai-soft: var(--tz-brand-subtle);
+  --tz-gradient-brand: linear-gradient(to bottom, var(--tz-brand-green) 0 50%, var(--tz-brand-blue) 50% 100%);
+
+  /* Status. Always paired with an icon and a word: colour alone never carries meaning. */
+  --tz-color-critical: var(--tz-status-negative);
+  --tz-color-on-critical: #ffffff;
+  --tz-color-critical-soft: #fcedef;
+  --tz-color-warning: var(--tz-status-warning); /* 5.4:1 on its soft tint */
+  --tz-color-warning-fill: #f2a531;
+  --tz-color-warning-soft: #fff4e5;
+  --tz-color-success: var(--tz-status-positive);
+  --tz-color-success-soft: #ebf5f0;
+  --tz-color-info: var(--tz-brand-primary);
+  --tz-color-info-soft: var(--tz-brand-subtle);
+  --tz-color-focus: var(--tz-brand-primary);
+
+  /* Charts: the GoInvest chart composition in UZEX colours, always drawn on white (DESIGN_REFERENCE_AUDIT, charts).
+     Read by PriceChart and the sparklines; no surface overrides them. */
+  --tz-chart-bg: #ffffff;
+  --tz-chart-grid: #e9ecf0;
+  --tz-chart-axis-text: var(--tz-text-secondary);
+  --tz-chart-crosshair: #98a2b3;
+  --tz-chart-crosshair-label: var(--tz-text-primary);
+  --tz-chart-line: var(--tz-brand-green);
+  --tz-chart-line-label: var(--tz-brand-green); /* last-price label fill: white text 4.59:1 */
+  --tz-chart-area-top: rgb(0 135 79 / 0.2);
+  --tz-chart-area-bottom: rgb(0 135 79 / 0);
+  --tz-chart-up: var(--tz-brand-green);
+  --tz-chart-up-label: var(--tz-brand-green);
+  --tz-chart-down: #d12c3a;
+  --tz-chart-down-label: var(--tz-status-negative); /* white text 5.88:1 */
+  --tz-chart-volume-up: rgb(0 135 79 / 0.32);
+  --tz-chart-volume-down: rgb(209 44 58 / 0.28);
+  --tz-chart-vwap: var(--tz-brand-blue);
+  --tz-chart-band: #98a2b3;
+  --tz-chart-flat: #98a2b3;
+
+  /* Grounds behind commodity renders: one flat wash per family, never a status and never a gradient. */
+  --tz-tile-cement: #f1f3f6;
+  --tz-tile-wheat: #fbf4e4;
+  --tz-tile-flour: #f8f4ee;
+  --tz-tile-sugar: #eef3fa;
+  --tz-tile-other: #eef5f1;
+
+  /* Execution environment bands */
+  --tz-color-sim-band: var(--tz-text-primary); /* LOCAL_SIMULATION: ink band, green label */
+  --tz-color-sim-hatch: var(--tz-text-primary);
+  --tz-color-mock-band: var(--tz-status-negative); /* MOCK adapter: louder, white label */
+  --tz-color-mock-hatch: var(--tz-status-negative);
+
+  /* Typography. Onest for every line and every figure (tabular digits in base.css), with the brandbook's Arial as
+     the metric-matched fallback; JetBrains Mono only for hashes and identifiers. */
+  --tz-font-sans: 'Onest', 'Onest Fallback', Arial, sans-serif;
+  --tz-font-display: var(--tz-font-sans);
+  --tz-font-mono: 'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, Menlo, Consolas, monospace;
+  --tz-font-numeric: var(--tz-font-sans);
+  --tz-text-2xs: 0.6875rem; /* 11 */
+  --tz-text-xs: 0.75rem; /* 12 */
+  --tz-text-sm: 0.8125rem; /* 13 */
+  --tz-text-md: 0.875rem; /* 14 */
+  --tz-text-15: 0.9375rem; /* 15 */
+  --tz-text-base: 1rem; /* 16 */
+  --tz-text-lg: 1.125rem; /* 18 */
+  --tz-text-xl: 1.25rem; /* 20 */
+  --tz-text-2xl: 1.5rem; /* 24 */
+  --tz-text-3xl: 1.75rem; /* 28 */
+  --tz-text-4xl: 2rem; /* 32 */
+  --tz-text-5xl: 2.5rem; /* 40 */
+  --tz-text-display: 3rem; /* 48 */
+  --tz-leading-tight: 1.2;
+  --tz-leading-normal: 1.5;
+  --tz-leading-relaxed: 1.6;
+  --tz-weight-regular: 400;
+  --tz-weight-medium: 500;
+  --tz-weight-semibold: 600;
+  --tz-weight-bold: 700;
+  --tz-tracking-caps: 0;
+  --tz-tracking-tight: -0.015em;
+
+  /* Type roles: use these instead of assembling size, weight and family by hand. */
+  --tz-type-display: var(--tz-weight-bold) var(--tz-text-5xl) / 1.1 var(--tz-font-display);
+  --tz-type-h1: var(--tz-weight-bold) var(--tz-text-3xl) / 1.2 var(--tz-font-sans);
+  --tz-type-h2: var(--tz-weight-bold) var(--tz-text-xl) / 1.3 var(--tz-font-sans);
+  --tz-type-h3: var(--tz-weight-semibold) var(--tz-text-base) / 1.35 var(--tz-font-sans);
+  --tz-type-body: var(--tz-weight-regular) var(--tz-text-body) / var(--tz-leading-normal) var(--tz-font-sans);
+  --tz-type-nav: var(--tz-weight-medium) var(--tz-text-md) / 1.4 var(--tz-font-sans);
+  --tz-type-caption: var(--tz-weight-regular) var(--tz-text-sm) / 1.4 var(--tz-font-sans);
+  --tz-type-label: var(--tz-weight-medium) var(--tz-text-xs) / 1.33 var(--tz-font-sans);
+  --tz-type-table: var(--tz-weight-medium) var(--tz-text-md) / 1.43 var(--tz-font-sans);
+  --tz-type-table-head: var(--tz-weight-medium) var(--tz-text-xs) / 1.33 var(--tz-font-sans);
+  --tz-type-button: var(--tz-weight-semibold) var(--tz-text-md) / 1.43 var(--tz-font-sans);
+  --tz-type-product: var(--tz-weight-medium) var(--tz-text-15) / 1.35 var(--tz-font-sans);
+  --tz-type-category: var(--tz-weight-medium) var(--tz-text-sm) / 1.3 var(--tz-font-sans);
+  --tz-type-numeric: var(--tz-weight-semibold) var(--tz-text-md) / 1.3 var(--tz-font-numeric);
+  --tz-type-numeric-lg: var(--tz-weight-bold) var(--tz-text-4xl) / 1.1 var(--tz-font-numeric);
+  --tz-type-price: var(--tz-weight-bold) var(--tz-text-xl) / 1.2 var(--tz-font-numeric);
+  --tz-type-stat: var(--tz-weight-bold) var(--tz-text-2xl) / 1.15 var(--tz-font-numeric);
+
+  /* Space (4 px base) */
+  --tz-space-1: 0.25rem;
+  --tz-space-2: 0.5rem;
+  --tz-space-3: 0.75rem;
+  --tz-space-4: 1rem;
+  --tz-space-5: 1.25rem;
+  --tz-space-6: 1.5rem;
+  --tz-space-8: 2rem;
+  --tz-space-10: 2.5rem;
+  --tz-space-12: 3rem;
+  --tz-space-16: 4rem;
+  --tz-space-20: 5rem;
+
+  /* Geometry. Five radii, each a step of the one before, measured against the references (DESIGN_REFERENCE_AUDIT):
+     GoInvest ticker chips 6, its % pills 8, buttons, fields and table frames 12 on both GoInvest and Ozon, Ozon
+     product images 14-16, Ozon panels 32 (taken down to 24 so dense tables still nest inside). */
+  --tz-radius-xs: 6px; /* ticker and code chips, small tags */
+  --tz-radius-sm: 8px; /* badges, % pills, 32 px icon buttons, tooltips */
+  --tz-radius-md: 12px; /* buttons, inputs, search, filter chips, popovers, menus, table frames */
+  --tz-radius-lg: 16px; /* product cards and their images, market widgets */
+  --tz-radius-xl: 24px; /* section panels, dialogs, sheets */
+  --tz-radius-2xl: var(--tz-radius-xl);
+  --tz-radius-button: var(--tz-radius-md);
+  --tz-radius-input: var(--tz-radius-md);
+  --tz-radius-search: var(--tz-radius-md);
+  --tz-radius-chip: var(--tz-radius-md);
+  --tz-radius-tag: var(--tz-radius-sm);
+  --tz-radius-popover: var(--tz-radius-md);
+  --tz-radius-card: var(--tz-radius-lg);
+  --tz-radius-widget: var(--tz-radius-lg);
+  --tz-radius-panel: var(--tz-radius-xl);
+  --tz-radius-dialog: var(--tz-radius-xl);
+  --tz-radius-composer: 28px; /* the agent composer only: a pill, as AI composers (ChatGPT, DeepSeek) shape theirs */
+  --tz-radius-1: var(--tz-radius-xs);
+  --tz-radius-2: var(--tz-radius-md);
+  --tz-radius-3: var(--tz-radius-lg);
+  --tz-radius-pill: 999px;
+  --tz-radius-round: 999px;
+  --tz-cut: 0px;
+  --tz-cut-lg: 0px;
+  --tz-border-width: 1px;
+  --tz-rule-heavy: 1px;
+  /* Flat: no drop shadows and no glows anywhere. Layers separate by colour and hairlines only. */
+  --tz-shadow-card: none;
+  --tz-shadow-raised: none;
+  --tz-shadow-overlay: none;
+  --tz-z-header: 100;
+  --tz-z-overlay: 1000;
+  --tz-z-toast: 1100;
+
+  /* Motion explains process only */
+  --tz-duration-1: 100ms;
+  --tz-duration-2: 160ms;
+  --tz-duration-3: 240ms;
+  --tz-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --tz-content-participant: 60rem; /* 960: reading pages */
+  --tz-content-pro: 90rem; /* 1440 */
+  --tz-content-operator: 105rem; /* 1680 */
+  --tz-content-max: 90rem; /* 1440: the shell, as on Ozon (1416 content) */
+  --tz-gutter: var(--tz-space-4); /* 16 px side gutter on phones */
+  --tz-dock-height: 4.5rem; /* the bottom agent dock */
+
+  /* Shell bars. Focused elements scroll clear of them (WCAG 2.4.11, base.css). */
+  --tz-env-bar-height: 2.25rem; /* 36: the band's 32 px persona button plus its 2 px padding */
+  --tz-header-height: 3.75rem; /* logo, search and account on a phone; 4.5rem from 768 px with the catalogue */
+  --tz-nav-height: 3rem; /* the section row under the header, from 768 px */
+  --tz-bottom-bar-height: 3.75rem;
+  --tz-scroll-padding-top: calc(var(--tz-env-bar-height) + var(--tz-header-height) + var(--tz-space-4));
+  --tz-scroll-padding-bottom: calc(var(--tz-bottom-bar-height) + var(--tz-space-4));
+}
+
+/*
+ * The dark surface, kept for subtrees that must read at night (none by default since the light redesign). Set
+ * data-surface="exchange" on a subtree and every component inside re-themes.
+ */
+[data-surface='exchange'] {
+  color-scheme: dark;
+
+  --tz-color-ink: #ffffff;
+  --tz-color-ink-2: #d3d7e2;
+  --tz-color-ink-3: #a4abbd;
+  --tz-color-ink-disabled: #5f667a;
+  --tz-color-canvas: #131927;
+  --tz-color-surface: #1a2133;
+  --tz-color-surface-sunken: #20283c;
+  --tz-color-surface-hover: #262f45;
+  --tz-color-border: #2a3248;
+  --tz-color-border-strong: #3d4660;
+  --tz-color-row-hover: #20283c;
+  --tz-color-tab-idle: #a4abbd;
+  --tz-color-primary: #7fb0ff;
+  --tz-color-primary-hover: #a3c6ff;
+  --tz-color-primary-pressed: #c2d8ff;
+  --tz-color-primary-soft: #1c2a47;
+  --tz-color-kerak: #5fd075;
+  --tz-color-kerak-soft: #17301f;
+  --tz-color-bor: #ff6b6b;
+  --tz-color-bor-soft: #3a1c22;
+  --tz-color-up-text: #5fd075;
+  --tz-color-up-soft: #17301f;
+  --tz-color-down-text: #ff6b6b;
+  --tz-color-down-soft: #3a1c22;
+  --tz-color-ai-text: #7fb0ff;
+  --tz-color-ai-soft: #1c2a47;
+  --tz-color-critical: #ff6b6b;
+  --tz-color-on-critical: #131927;
+  --tz-color-critical-soft: #3a1c22;
+  --tz-color-warning: #ffb733;
+  --tz-color-warning-soft: #33291a;
+  --tz-color-success: #5fd075;
+  --tz-color-success-soft: #17301f;
+  --tz-color-info: #7fb0ff;
+  --tz-color-info-soft: #1c2a47;
+  --tz-color-focus: #7fb0ff;
+
+  background-color: var(--tz-color-canvas);
+  color: var(--tz-color-ink);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --tz-header-height: 4.5rem;
+    --tz-scroll-padding-top: calc(var(--tz-env-bar-height) + var(--tz-header-height) + var(--tz-space-4));
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --tz-scroll-padding-bottom: 0px;
+  }
+}
+
+/* Density: one component language, three densities. Comfortable for participants, compact for pro and operator,
+   terminal for the exchange grid. */
+:root,
+[data-density='comfortable'] {
+  --tz-control-height: 2.75rem; /* 44: primary touch target */
+  --tz-row-height: 3.5rem;
+  --tz-cell-pad-x: var(--tz-space-4);
+  --tz-cell-pad-y: var(--tz-space-3);
+  --tz-density-gap: var(--tz-space-4);
+  --tz-text-body: var(--tz-text-base);
+}
+
+[data-density='compact'] {
+  --tz-control-height: 2.25rem; /* 36 */
+  --tz-row-height: 2.5rem;
+  --tz-cell-pad-x: var(--tz-space-3);
+  --tz-cell-pad-y: var(--tz-space-2);
+  --tz-density-gap: var(--tz-space-3);
+  --tz-text-body: var(--tz-text-md);
+}
+
+[data-density='terminal'] {
+  --tz-control-height: 1.75rem; /* 28 */
+  --tz-row-height: 1.5rem;
+  --tz-cell-pad-x: var(--tz-space-2);
+  --tz-cell-pad-y: 0.1875rem;
+  --tz-density-gap: var(--tz-space-2);
+  --tz-text-body: var(--tz-text-sm);
+}
+
+@media (pointer: coarse) {
+  [data-density='compact'],
+  [data-density='terminal'] {
+    --tz-control-height: 2.75rem;
+  }
+}
+
+@media (min-width: 768px) {
+  :root {
+    --tz-gutter: var(--tz-space-6);
+  }
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --tz-gutter: var(--tz-space-8);
+  }
+}
+
+/* Reduced motion: the OS preference or the user's setting (html[data-reduced-motion='true']) removes all timing. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --tz-duration-1: 0ms;
+    --tz-duration-2: 0ms;
+    --tz-duration-3: 0ms;
+    --tz-ease-standard: linear;
+  }
+}
+
+:root[data-reduced-motion='true'] {
+  --tz-duration-1: 0ms;
+  --tz-duration-2: 0ms;
+  --tz-duration-3: 0ms;
+  --tz-ease-standard: linear;
+}

@@ -1,0 +1,137 @@
+/* Light UZEX-style sheet inside the dark site: every value comes from design-system/tokens.css. */
+.sheet {
+  color-scheme: light;
+  background: var(--tz-color-canvas);
+  color: var(--tz-color-ink);
+  font-family: var(--tz-font-sans);
+  border-radius: var(--tz-radius-panel);
+  padding: var(--tz-space-6);
+  display: grid;
+  gap: var(--tz-space-6);
+}
+
+.head,
+.section {
+  background: var(--tz-color-surface);
+  border: 1px solid var(--tz-border-default);
+  border-radius: var(--tz-radius-xl);
+  padding: var(--tz-space-6);
+}
+
+.title {
+  font: var(--tz-type-h1);
+  margin: 0 0 var(--tz-space-2);
+}
+
+.lede {
+  font: var(--tz-type-body);
+  color: var(--tz-text-secondary);
+  margin: 0;
+}
+
+.h2 {
+  font: var(--tz-type-h2);
+  margin: 0 0 var(--tz-space-4);
+}
+
+.count {
+  font: var(--tz-type-label);
+  color: var(--tz-text-secondary);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--tz-space-4);
+}
+
+.row .h2 {
+  margin-right: auto;
+}
+
+.search {
+  font: var(--tz-type-body);
+  height: 44px;
+  min-width: 14rem;
+  padding: 0 var(--tz-space-4);
+  border: 1px solid var(--tz-border-strong);
+  border-radius: var(--tz-radius-input);
+  background: var(--tz-color-surface);
+  color: inherit;
+}
+
+.search:focus-visible {
+  outline: 2px solid var(--tz-brand-primary);
+  outline-offset: 2px;
+}
+
+.toggle {
+  font: var(--tz-type-nav);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+}
+
+.swatches,
+.grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--tz-space-3);
+}
+
+.swatches {
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+
+.swatch {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  column-gap: var(--tz-space-3);
+  align-items: center;
+}
+
+.chip {
+  grid-row: span 2;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--tz-radius-sm);
+  border: 1px solid var(--tz-border-default);
+}
+
+.swatchLabel {
+  font: var(--tz-type-caption);
+}
+
+.token,
+.name {
+  font-family: var(--tz-font-mono);
+  font-size: 12px;
+  color: var(--tz-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.grid {
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+}
+
+.cell {
+  display: grid;
+  justify-items: center;
+  gap: var(--tz-space-2);
+  padding: var(--tz-space-4) var(--tz-space-2);
+  border: 1px solid var(--tz-border-default);
+  border-radius: var(--tz-radius-card);
+  color: var(--tz-brand-primary);
+  text-align: center;
+}
+
+/* index.css styles <code> for the dark site; on the light sheet use the kit's own chip. */
+.sheet code {
+  font-family: var(--tz-font-mono);
+  color: var(--tz-text-secondary);
+  background: var(--tz-color-surface-sunken);
+  border-radius: var(--tz-radius-xs);
+}

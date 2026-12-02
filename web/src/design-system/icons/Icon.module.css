@@ -1,0 +1,11 @@
+.icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+@media (forced-colors: active) {
+  .icon {
+    forced-color-adjust: auto;
+  }
+}
