@@ -758,9 +758,11 @@ def list_cases(
     q: str | None,
     limit: int,
     offset: int,
+    signal_keys: list[str] | None = None,
 ) -> Page[CaseSummary]:
     """The queue: open cases first by priority, then the most recently changed. assignee is a user id or "me" (the
-    case lead)."""
+    case lead). signal_keys: only cases linked to one of these signals (inv.case_signals; a signal is in at most one
+    open case, and may be in several closed ones)."""
     c = cases.c
     cond: list[Any] = []
     if not actor.can("cases.read_all"):
@@ -777,6 +779,10 @@ def list_cases(
                     case_members.c.user_id == lead_id, case_members.c.role == "lead"
                 )
             )
+        )
+    if signal_keys:
+        cond.append(
+            c.id.in_(select(case_signals.c.case_id).where(case_signals.c.signal_key.in_(signal_keys)))
         )
     if q:
         pattern = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"

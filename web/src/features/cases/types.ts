@@ -5,6 +5,7 @@ export type {
   CaseEventOut,
   CaseSignalOut,
   CaseSummary,
+  EvidenceCreate,
   EvidenceDetail,
   EvidenceOut,
   JobRef,

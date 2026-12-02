@@ -126,6 +126,13 @@
      "default": false,
      "title": "Stale",
      "type": "boolean"
+    },
+    "signal_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Signal Ids",
+     "type": "array"
     }
    },
    "required": [

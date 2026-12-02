@@ -21,6 +21,7 @@ import { isNotFound, useCase } from './api'
 import { EvidencePanel } from './EvidencePanel'
 import { CLOSED_STATUSES, PRIORITY, STATUS } from './model'
 import { NotesPanel } from './NotesPanel'
+import { PriorityPanel } from './PriorityPanel'
 import { HistoryPanel, MembersPanel, ReportsPanel } from './SidePanels'
 import { SignalsPanel } from './SignalsPanel'
 import { StatusActions } from './StatusActions'
@@ -114,6 +115,9 @@ export default function CasePage() {
                 {detail.closed_at ? ` (${formatDateTime(detail.closed_at)})` : ''}
               </Notice>
             )}
+          </Section>
+          <Section title="Ustuvorlik asosi" level={2}>
+            <PriorityPanel detail={detail} />
           </Section>
           <Section title={`Bog‘langan signallar (${detail.signals.length})`} level={2}>
             <SignalsPanel detail={detail} />

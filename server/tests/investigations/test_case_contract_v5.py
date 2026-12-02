@@ -165,3 +165,22 @@ def test_analysis_result_evidence_by_result_id(client, users, engine) -> None:  
     ):
         r = client.post(url, json={"kind": "analysis_result", "title": "Natija", **bad})
         assert r.status_code == 422 and r.json()["code"] == code, (bad, r.text)
+
+
+def test_cases_of_a_signal(client, users, make_signal) -> None:  # type: ignore[no-untyped-def]
+    """GET /cases?signal_key=: the cases linked to a signal (inv.case_signals), with the queue's visibility."""
+    users.login(client, ["analyst"])
+    linked = make_signal()
+    case = _create(client, [linked], title="Signal bo‘yicha qidiruv")
+    key = f"test|{linked}"
+    found = client.get(f"{BASE}/cases", params={"signal_key": [key, "test|no-such-signal"]}).json()
+    assert [c["id"] for c in found["items"]] == [case["id"]] and found["total"] == 1
+    assert client.get(f"{BASE}/cases", params={"signal_key": "test|no-such-signal"}).json()["total"] == 0
+    users.login(client, ["analyst"])  # another analyst, not a member
+    assert client.get(f"{BASE}/cases", params={"signal_key": key}).json()["total"] == 0
+    users.login(client, ["reviewer"])  # cases.read_all
+    assert [c["id"] for c in client.get(f"{BASE}/cases", params={"signal_key": key}).json()["items"]] == [
+        case["id"]
+    ]
+    too_many = client.get(f"{BASE}/cases", params={"signal_key": [f"k{i}" for i in range(51)]})
+    assert too_many.status_code == 422 and too_many.json()["code"] == "too_many_signal_keys"

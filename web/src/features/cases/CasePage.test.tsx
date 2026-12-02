@@ -95,6 +95,7 @@ describe('CasePage', () => {
     expect(screen.queryByRole('button', { name: 'Tuzatish' })).toBeNull()
     expect(screen.queryByRole('group', { name: 'Holatni o‘zgartirish' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'HTML hisobot tuzish' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Dalil sifatida saqlash' })).toBeNull()
   })
 
   it('corrects a note by superseding it', async () => {
@@ -144,6 +145,45 @@ describe('CasePage', () => {
     expect((await screen.findByRole('link', { name: 'Yuklab olish' }, { timeout: 4000 })).getAttribute('href')).toBe(
       '/api/v1/reports/r-1/download',
     )
+  })
+
+  it('explains the assessed priority apart from the analyst priority and the reliability notes', async () => {
+    stubApi({ ...ROUTES, '/api/v1/cases/c-1': { body: { ...DETAIL, priority: 'low' } } })
+    renderPage()
+    expect(await screen.findByText('Hisoblangan daraja: Yuqori')).toBeTruthy()
+    expect(screen.getByText('Tahlilchi belgilagan ustuvorlik: Past', { exact: false })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Qoida asoslari' }).textContent).toContain('1-qoida')
+    expect(screen.getByText('Hissa qo‘shgan signallar (1)')).toBeTruthy()
+    expect(screen.getByText('Ma’lumot ishonchliligi (darajani o‘zgartirmaydi)')).toBeTruthy()
+    expect(screen.getByText('qoidabuzarlik ehtimoli emas', { exact: false })).toBeTruthy()
+  })
+
+  it('says when no tier could be assessed', async () => {
+    const none = {
+      tier: null,
+      rule_version: '1',
+      reasons: ['Xulq-atvor signali bog‘lanmagan.'],
+      contributors: [],
+      reliability: [],
+      note: 'Daraja — navbat uchun.',
+    }
+    stubApi({ ...ROUTES, '/api/v1/cases/c-1': { body: { ...DETAIL, priority_assessment: none } } })
+    renderPage()
+    expect(await screen.findByText('Daraja hisoblanmagan')).toBeTruthy()
+    expect(screen.queryByText('Hissa qo‘shgan signallar', { exact: false })).toBeNull()
+  })
+
+  it('pins a linked signal as frozen evidence', async () => {
+    const calls = stubApi({ ...ROUTES, 'POST /api/v1/cases/c-1/evidence': { status: 201, body: { id: 'ev-2' } } })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Dalil sifatida saqlash' }))
+    expect(await screen.findByText('Dalil sifatida saqlandi.')).toBeTruthy()
+    const post = calls.find((c) => c.method === 'POST' && c.url.pathname === '/api/v1/cases/c-1/evidence')
+    expect(post?.body).toEqual({
+      kind: 'signal_snapshot',
+      title: 'Signal: Shakar narxi 12 kunda 18% oshdi',
+      signal_id: 's-1',
+    })
   })
 
   it('says a case the user cannot see does not exist', async () => {

@@ -8056,6 +8056,20 @@
       }
      },
      {
+      "name": "signal_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 300,
+       "default": [],
+       "title": "Signal Key"
+      }
+     },
+     {
       "name": "limit",
       "in": "query",
       "required": false,
@@ -12815,6 +12829,13 @@
       "type": "boolean",
       "title": "Stale",
       "default": false
+     },
+     "signal_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Signal Ids"
      }
     },
     "type": "object",

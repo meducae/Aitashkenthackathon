@@ -9,7 +9,9 @@ import type {
   CaseDetail,
   CaseEventOut,
   CaseSummary,
+  EvidenceCreate,
   EvidenceDetail,
+  EvidenceOut,
   JobRef,
   NoteCreate,
   NoteOut,
@@ -147,6 +149,13 @@ export function useAddMember(caseId: string) {
 export function useRemoveMember(caseId: string) {
   return useCaseMutation(caseId, (userId: string) =>
     send<CaseDetail>(`${BASE}/${encodeURIComponent(caseId)}/members/${encodeURIComponent(userId)}`, 'DELETE'),
+  )
+}
+
+/** Freeze evidence on the case (the server copies it at the current snapshot; the item is never changed). */
+export function useAddEvidence(caseId: string) {
+  return useCaseMutation(caseId, (body: EvidenceCreate) =>
+    send<EvidenceOut>(`${BASE}/${encodeURIComponent(caseId)}/evidence`, 'POST', body),
   )
 }
 

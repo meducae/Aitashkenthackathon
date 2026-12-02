@@ -152,6 +152,12 @@
   overflow-wrap: anywhere;
 }
 
+.subhead {
+  margin: 0;
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-semibold);
+}
+
 .facts {
   gap: var(--tz-space-1);
   font-size: var(--tz-text-sm);

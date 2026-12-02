@@ -3373,6 +3373,8 @@ export interface components {
              * @default false
              */
             stale: boolean;
+            /** Signal Ids */
+            signal_ids?: string[];
         };
         /** EpisodeSummary */
         EpisodeSummary: {
@@ -10349,6 +10351,7 @@ export interface operations {
                 priority?: ("high" | "medium" | "low")[];
                 assignee?: string | null;
                 q?: string | null;
+                signal_key?: string[];
                 limit?: number;
                 offset?: number;
             };

@@ -42,6 +42,7 @@ from xray.settings import get_settings
 from xray.warehouse.access import AnalyticsContextImpl, analytics_context
 
 router = APIRouter(tags=["investigations"])
+MAX_SIGNAL_KEYS = 50
 
 
 def _actor(principal: Principal, request: Request) -> Actor:
@@ -67,11 +68,16 @@ def get_cases(
     priority: Annotated[list[Priority], Query()] = [],  # noqa: B006
     assignee: Annotated[str | None, Query(max_length=64)] = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
+    signal_key: Annotated[list[str], Query(max_length=300)] = [],  # noqa: B006 (cases linked to a signal)
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
     principal: Principal = Depends(require("cases.read")),
     conn: Connection = DB,
 ) -> Page[CaseSummary]:
+    if len(signal_key) > MAX_SIGNAL_KEYS:
+        raise UnprocessableData(
+            f"Bir so‘rovda ko‘pi bilan {MAX_SIGNAL_KEYS} ta signal kaliti.", code="too_many_signal_keys"
+        )
     return service.list_cases(
         conn,
         _actor(principal, request),
@@ -79,6 +85,7 @@ def get_cases(
         priority=list(priority),
         assignee=assignee,
         q=q,
+        signal_keys=list(signal_key),
         limit=limit,
         offset=offset,
     )

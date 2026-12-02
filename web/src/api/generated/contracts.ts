@@ -680,6 +680,7 @@ export interface Episode {
   observation_ids: string[];
   last_observation_date?: string | null;
   stale?: boolean;
+  signal_ids?: string[];
 }
 
 export interface SurveillanceSignal {
