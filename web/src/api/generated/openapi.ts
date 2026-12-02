@@ -5032,6 +5032,8 @@ export interface components {
             status_reason?: string | null;
             /** Status Updated At */
             status_updated_at?: string | null;
+            /** Case Id */
+            case_id?: string | null;
             /**
              * Note Uz
              * @default Signal — tahlilchi uchun yo‘nalish, qoidabuzarlik xulosasi emas. Tartib — ehtimol emas.

@@ -17343,6 +17343,17 @@
       ],
       "title": "Status Updated At"
      },
+     "case_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Case Id"
+     },
      "note_uz": {
       "type": "string",
       "title": "Note Uz",
