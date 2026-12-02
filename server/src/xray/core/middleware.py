@@ -7,6 +7,7 @@ import re
 import time
 import uuid
 
+from prometheus_client import Counter, Histogram
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import Response
@@ -14,6 +15,20 @@ from starlette.types import ASGIApp
 
 from xray.core.errors import problem
 from xray.core.logging import log_event, request_id_var, user_id_var
+
+REQUESTS = Counter("xray_http_requests_total", "HTTP requests", ["method", "route", "status"])
+LATENCY = Histogram(
+    "xray_http_request_seconds",
+    "HTTP request latency",
+    ["method", "route"],
+    buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30),
+)
+
+
+def _route_template(request: Request) -> str:
+    route = request.scope.get("route")
+    return getattr(route, "path", "unmatched")
+
 
 log = logging.getLogger("xray.http")
 _VALID_RID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
@@ -51,7 +66,11 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                 )
             else:
                 response = await call_next(request)
-            elapsed_ms = round((time.perf_counter() - start) * 1000, 1)
+            elapsed = time.perf_counter() - start
+            elapsed_ms = round(elapsed * 1000, 1)
+            template = _route_template(request)
+            REQUESTS.labels(request.method, template, str(response.status_code)).inc()
+            LATENCY.labels(request.method, template).observe(elapsed)
             response.headers["X-Request-ID"] = rid
             for key, value in SECURITY_HEADERS.items():
                 response.headers.setdefault(key, value)

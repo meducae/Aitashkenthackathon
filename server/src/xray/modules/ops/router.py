@@ -4,7 +4,8 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import Connection, func, select
 
 from xray import __version__
@@ -55,6 +56,12 @@ def job_out(row: dict[str, Any]) -> JobOut:
 @health_router.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
+
+
+@health_router.get("/metrics", include_in_schema=False)
+def metrics() -> Response:
+    """Prometheus metrics for the internal network (the bundled web proxy does not forward /metrics)."""
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 @health_router.get("/readyz")

@@ -167,7 +167,9 @@ def build_fixture_snapshot(path: Path) -> FixtureTruth:
                             DATASET,
                             deal_id,
                             deal_date,
-                            datetime(deal_date.year, deal_date.month, deal_date.day, 10, 30, tzinfo=UTC).replace(tzinfo=None),
+                            datetime(
+                                deal_date.year, deal_date.month, deal_date.day, 10, 30, tzinfo=UTC
+                            ).replace(tzinfo=None),
                             monday,
                             deal_date.replace(day=1),
                             date(deal_date.year, 3 * ((deal_date.month - 1) // 3) + 1, 1),
