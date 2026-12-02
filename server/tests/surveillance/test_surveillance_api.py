@@ -271,6 +271,21 @@ def test_run_job_stores_episodes_and_signals(client, users, engine, current_snap
     assert {e["id"] for e in series["episodes"]} <= stored  # the live series links to the stored records
     assert series["signals"] and {s["id"] for s in series["signals"]} <= {s["id"] for s in sig["items"]}
 
+    # Episode.signal_ids: the stored signals on the episode's series inside its period, the same live and stored
+    by_id = {x["id"]: x for x in sig["items"]}
+    all_eps = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS, "limit": 500}).json()["items"]
+    for e in all_eps:
+        for i in e["signal_ids"]:
+            x = by_id[i]
+            assert x["series_key"] == e["series_key"]
+            assert e["start_date"] <= x["start_date"] and x["end_date"] <= e["end_date"]
+    persistent = [x for x in sig["items"] if x["kind"] == "persistent_price_increase"]
+    assert persistent and all(
+        sum(x["id"] in e["signal_ids"] for e in all_eps) == 1 for x in persistent
+    )  # a persistent increase is exactly one episode
+    stored_links = {e["id"]: e["signal_ids"] for e in all_eps}
+    assert all(e["signal_ids"] == stored_links[e["id"]] for e in series["episodes"])
+
     users.login(client, ["admin"])  # no signals.read
     assert client.get(f"{BASE}/signals", params={"dataset_id": DS}).status_code == 403
 
@@ -305,25 +320,30 @@ def test_verify_upload_api(client, users, current_snapshot: str) -> None:  # typ
     assert client.post(url, data={"data_class": "observed_public"}).status_code == 422  # no file
 
 
-def test_upload_sample_downloads_and_verifies_completely(client, users) -> None:  # type: ignore[no-untyped-def]
-    """The served sample is the reference file itself, and every one of its 508 rows is accepted."""
-    from xray.settings import get_settings
+def test_synthetic_fixture_verifies_completely_over_http(client, users) -> None:  # type: ignore[no-untyped-def]
+    """The hand-made test fixture (not data) through the endpoint: every row accepted, its 10 hand-computed episodes."""
+    from surveillance_helpers import synthetic_fixture_bytes
 
     users.login(client, ["analyst"])
-    resp = client.get(f"{BASE}/upload-sample")
-    assert resp.status_code == 200, resp.text
-    assert resp.headers["content-type"].startswith("text/csv")
-    assert resp.headers["content-disposition"] == 'attachment; filename="uzex-shakar-2024.v1.csv"'
-    assert resp.content == (get_settings().reference_dir / "uzex-shakar-2024.v1.csv").read_bytes()
     body = client.post(
         f"{BASE}/verify-upload",
-        files={"file": ("uzex-shakar-2024.v1.csv", resp.content, "text/csv")},
-        data={"data_class": resp.headers["x-data-class"]},
+        files={"file": ("synthetic_sugar_v1.csv", synthetic_fixture_bytes(), "text/csv")},
+        data={"data_class": "observed_public"},
     ).json()
     assert body["data_class"] == "observed_public"
-    assert (body["rows_read"], body["rows_accepted"], body["rejected_total"]) == (508, 508, 0)
-    assert body["series"] == 4 and body["episodes_total"] == len(body["episodes"]) > 0
+    assert (body["rows_read"], body["rows_accepted"], body["rejected_total"]) == (68, 68, 0)
+    assert (
+        body["series"] == 4 and body["episodes_total"] == len(body["episodes"]) == 10
+    )  # see test_surveillance_recompute
     assert any("716" in x for x in body["limitations"])  # not evaluated for an upload, and says why
+
+
+def test_upload_sample_is_withdrawn(client, users) -> None:  # type: ignore[no-untyped-def]
+    """README decision 13: no reference file is served; the route answers 404 with the reason and reads no file."""
+    users.login(client, ["analyst"])
+    resp = client.get(f"{BASE}/upload-sample")
+    assert resp.status_code == 404 and resp.json()["code"] == "upload_sample_unavailable"
+    assert "uzex" not in resp.text.lower()
 
 
 def test_upload_sample_requires_login(client) -> None:  # type: ignore[no-untyped-def]

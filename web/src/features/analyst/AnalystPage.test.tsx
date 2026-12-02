@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The AI analyst page over a recorded SSE stream (fixtures/uzex_sugar.sse, captured from the real API with the
+ * The AI analyst page over a recorded SSE stream (fixtures/real_stack.sse, captured from the real API with the
  * recorded provider) and the stored result it cites. fetch is stubbed; the stream body is replayed in small chunks.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -13,8 +13,8 @@ import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import AnalystPage from './AnalystPage'
 import { BlockActionsProvider, BlockView } from './blocks'
-import recorded from './fixtures/uzex_sugar.sse?raw'
-import results from './fixtures/uzex_sugar.results.json'
+import recorded from './fixtures/real_stack.sse?raw'
+import results from './fixtures/real_stack.results.json'
 import { clearLiveRun } from './liveRun'
 import type { Block } from './model'
 
@@ -32,6 +32,11 @@ const RUN_ID = EVENTS[0].run_id
 const BLOCKS = EVENTS.filter((e) => e.type === 'block').map((e) => (e as Extract<RunEvent, { type?: 'block' }>).block)
 const SESSION_ID = '01a23621-fda8-77c3-a89a-b919ce08137a'
 const NUM = (digits: string) => new RegExp(digits.split(' ').join('[\\s\\u00a0\\u202f]'))
+// The recorded series: the key metric's last and first quotes come from it, never from constants in the test.
+const SERIES = RESULTS[SERIES_ID]
+const VALUE_AT = SERIES.columns.findIndex((c) => c.name === 'value')
+const VALUES = SERIES.rows.map((r) => r[VALUE_AT]).filter((v) => v !== null).map(Number)
+const GROUPED = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
 
 beforeAll(() => installLayoutStubs())
 afterEach(() => {
@@ -93,7 +98,7 @@ function stubApi(options: { configured?: boolean; stream?: () => ReadableStream<
         return json({
           id: SESSION_ID,
           title: 'uzex.uz bo‘yicha shakar narxi',
-          state: { dataset_id: 'uzex_monitoring', product_keys: ['sugar~99742f62'] },
+          state: { dataset_id: 'uzex_weekly_quotes', product_keys: ['sugar~3d8a3875'] },
           created_at: '2026-12-02T09:42:00Z',
           updated_at: '2026-12-02T09:42:08Z',
           turns: asked
@@ -152,35 +157,37 @@ describe('AnalystPage', () => {
     expect(await screen.findByText('Shakar narxi qanday o‘zgardi?')).toBeTruthy()
     expect(screen.getByText(/Hozircha mumkin emas: Soliq fiskal cheklari/)).toBeTruthy()
 
-    await user.type(screen.getByRole('textbox', { name: 'Savol' }), 'uzex.uz bo‘yicha shakar narxi qanday o‘zgardi?')
+    await user.type(screen.getByRole('textbox', { name: 'Savol' }), 'uzex.uz haftalik kotirovkasida shakar narxi qanday o‘zgardi?')
     await send(user)
 
-    expect(await screen.findByText(/haftalik minimal va maksimal narx darajalari ko‘rsatildi/)).toBeTruthy()
+    expect(await screen.findByText(/haftalik birja kotirovkalarida shakar \(TS-2\) narxi ko‘rsatildi/)).toBeTruthy()
     const turn = calls.find((c) => c.method === 'POST' && c.path.endsWith('/turns'))
     expect(turn?.path).toBe(`/sessions/${SESSION_ID}/turns`)
-    expect(turn?.body).toMatchObject({ text: 'uzex.uz bo‘yicha shakar narxi qanday o‘zgardi?', mode: 'standard' })
+    expect(turn?.body).toMatchObject({ text: 'uzex.uz haftalik kotirovkasida shakar narxi qanday o‘zgardi?', mode: 'standard' })
 
     const tools = screen.getByRole('list', { name: 'Tahlil vositalari' })
     await waitFor(() => expect(within(tools).getAllByText(/^Bajarildi/)).toHaveLength(2))
     expect(within(tools).getByText('get_observed_price_series')).toBeTruthy()
 
     // The key metric shows the values the server resolved from the stored result (last and first week).
-    const metric = screen.getByRole('region', { name: 'Oxirgi haftadagi maksimal narx' })
-    await waitFor(() => expect(within(metric).getByText(NUM('12 300 000'))).toBeTruthy())
-    expect(within(metric).getByText(NUM('13 603 000'))).toBeTruthy() // 13602999.5 shown as whole so‘m
+    const metric = screen.getByRole('region', { name: 'Oxirgi haftadagi kotirovka' })
+    await waitFor(() => expect(within(metric).getByText(NUM(GROUPED(VALUES[VALUES.length - 1])))).toBeTruthy())
+    expect(within(metric).getByText(NUM(GROUPED(VALUES[0])))).toBeTruthy()
     expect(within(metric).getByText('Kuzatilgan · ochiq manba')).toBeTruthy()
 
-    expect(await screen.findByRole('img', { name: /Shakar: haftalik narx oralig‘i/ })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: /Shakar \(TS-2\): haftalik birja kotirovkasi/ })).toBeTruthy()
     expect(screen.getByText('Hisoblangan natija')).toBeTruthy()
-    expect(screen.getByText(/faqat ikki korxonani qamraydi/)).toBeTruthy()
+    expect(screen.getByText(/bitta sotuvchini qamraydi/)).toBeTruthy()
 
     const evidence = screen.getByRole('complementary', { name: 'Dalillar va manbalar' })
     await waitFor(() => expect(within(evidence).getByText(SERIES_ID)).toBeTruthy())
     expect(within(evidence).getAllByText('Kuzatilgan · ochiq manba').length).toBeGreaterThan(0)
-    expect(within(evidence).getAllByText('uzex_monitoring').length).toBeGreaterThan(0)
+    expect(within(evidence).getAllByText('uzex_weekly_quotes').length).toBeGreaterThan(0)
+    // the stored result's own title (migration 0005), recorded from the real stack
+    expect(within(evidence).getByText(/Birja kotirovkasi \(joriy narx\)/)).toBeTruthy()
     for (const format of ['JSON', 'CSV', 'HTML']) expect(within(evidence).getByRole('button', { name: format })).toBeTruthy()
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Korxonalar bo‘yicha' }).hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Boshqa tovar' }).hasAttribute('disabled')).toBe(false))
     expect(screen.getByText(/2 vosita chaqiruvi/)).toBeTruthy()
     expect(screen.getByText(/Doira \(keyingi savollar uchun\)/)).toBeTruthy()
   })

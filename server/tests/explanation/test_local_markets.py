@@ -246,12 +246,56 @@ def test_several_units_in_a_district_are_never_averaged(world: AnalyticsContextI
     [
         ("13000", "13000"),
         (" 12916.666666666666 ", "12916.666666666666"),
+        ("-83", "-83"),
         ("12 916", None),
         ("NaN", None),
         ("-", None),
+        ("1e5", None),
+        ("1_000", None),
+        ("١٢", None),
     ],
 )
 def test_published_text_is_read_exactly_or_not_at_all(text: str, expected: str | None) -> None:
     from xray.modules.explanation.local_markets import _exact, _published
 
     assert _exact(_published(text)) == expected
+
+
+def test_a_date_inside_a_period_selects_that_period(reference: AnalyticsContextImpl) -> None:
+    """25 November (the source date of the last week) selects the week starting on Monday 23 November."""
+    day = date(2026, 11, 25)
+    q = DistrictObservationsQuery(product_key=_sugar(reference), date_from=day, date_to=day)
+    table = rows(district_observations(reference, q), "observations")
+    assert len(table) == 3 and {r["period"] for r in table} == {"2026-11-23"}
+
+
+def test_two_observations_in_one_period_are_refused_where_used(
+    reference_duplicates: AnalyticsContextImpl,
+) -> None:
+    sugar = _sugar(reference_duplicates)
+    with pytest.raises(UnprocessableData) as err:
+        district_observations(reference_duplicates, DistrictObservationsQuery(product_key=sugar))
+    assert err.value.code == "several_observations_per_period"
+    # A window that neither shows nor pairs with the duplicated week is answered.
+    earlier = DistrictObservationsQuery(product_key=sugar, date_to=date(2026, 11, 16))
+    result = district_observations(reference_duplicates, earlier)
+    table = rows(result, "observations")
+    assert len(table) == 6 and max(r["period"] for r in table) == "2026-11-16"
+    # Mirobod's 16 November line holds two ref rows: its published text and date are not guessed.
+    mirobod = next(r for r in table if r["district"] == "Mirobod" and r["period"] == "2026-11-16")
+    assert mirobod["published_value"] is None and mirobod["source_date"] is None
+    assert mirobod["published_change"] is None and mirobod["change"] is not None  # the snapshot value stays
+    assert any("bir nechta kuzatuv bor" in text for text in result.quality.limitations)
+
+
+@pytest.mark.parametrize(
+    ("district", "expected"),
+    [
+        ("Yashnobod", "toshkent-shahri.yashnobod"),
+        ("Яшнобод", "toshkent-shahri.yashnobod"),
+        ("Юнусобод", "toshkent-shahri.yunusobod"),
+        ("Мирзо Улуғбек", "toshkent-shahri.mirzo-ulugbek"),
+    ],
+)
+def test_cyrillic_district_names_keep_distinct_ids(district: str, expected: str) -> None:
+    assert market_id("toshkent_shahri", district) == expected

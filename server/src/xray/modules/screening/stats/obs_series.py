@@ -219,8 +219,11 @@ class Grid:
         if self.freq == "day":
             if self._positions:
                 return np.array([self._positions.get(p, -1) for p in periods], dtype=np.int64)
+            # Without a calendar: Mon-Fri. A weekend date is off the grid (-1, counted by callers) rather than given
+            # the next Monday's position, which would make two dates share one period.
             days = np.array(periods, dtype="datetime64[D]")
-            return np.busday_count(np.datetime64(_EPOCH_MONDAY, "D"), days).astype(np.int64)
+            positions = np.busday_count(np.datetime64(_EPOCH_MONDAY, "D"), days).astype(np.int64)
+            return np.where(np.is_busday(days), positions, -1).astype(np.int64)
         if self.freq == "week":
             return np.array([(p - _EPOCH_MONDAY).days // 7 for p in periods], dtype=np.int64)
         return np.array([p.year * 12 + p.month - 1 for p in periods], dtype=np.int64)

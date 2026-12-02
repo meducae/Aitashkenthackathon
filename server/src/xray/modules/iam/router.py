@@ -22,6 +22,7 @@ from xray.modules.iam.schemas import (
     AdminUserOut,
     AdminUserPatch,
     AuditEventOut,
+    AuditVerifyOut,
     LoginIn,
     PasswordChangeIn,
     PermissionOut,
@@ -269,6 +270,12 @@ def audit_events(
     return Page(items=items, total=total, limit=limit, offset=offset)
 
 
-@admin_router.get("/audit/verify")
-def audit_verify(_: Principal = Depends(require("admin.audit")), conn: Connection = DB) -> dict:
-    return audit.verify(conn)
+@admin_router.get("/audit/verify", response_model=AuditVerifyOut)
+def audit_verify(_: Principal = Depends(require("admin.audit")), conn: Connection = DB) -> AuditVerifyOut:
+    result = audit.verify(conn)
+    broken = result.get("broken_at")
+    return AuditVerifyOut(
+        ok=bool(result["ok"]),
+        checked=int(result["checked"]),
+        broken_at=None if broken is None else str(broken),
+    )

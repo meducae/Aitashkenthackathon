@@ -53,8 +53,8 @@ describe('formatParameterValue', () => {
 
 describe('freshnessText', () => {
   it('gives the coverage end, its age and the cadence', () => {
-    expect(freshnessText({ data_coverage_end: '2024-07-10', age_days: 875, expected_cadence: 'P1D' })).toBe(
-      '10.07.2024 gacha · 875 kun oldin · kunlik',
+    expect(freshnessText({ data_coverage_end: '2026-10-16', age_days: 47, expected_cadence: 'P1D' })).toBe(
+      '16.10.2026 gacha · 47 kun oldin · kunlik',
     )
   })
   it('gives only the expected cadence when there is no data', () => {

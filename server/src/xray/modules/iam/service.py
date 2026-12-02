@@ -140,7 +140,15 @@ def create_user(
         actor_id=str(created_by) if created_by else None,
         resource_type="user",
         resource_id=str(user_id),
-        details={"username": username, "roles": sorted(roles)},
+        details={
+            "username": username,
+            "roles": sorted(roles),
+            "actor_username": conn.execute(
+                select(iam.users.c.username).where(iam.users.c.id == created_by)
+            ).scalar()
+            if created_by
+            else None,
+        },
     )
     return user_id
 

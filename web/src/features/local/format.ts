@@ -1,0 +1,52 @@
+/** Display helpers of the district workspace, on top of lib/format (exact decimals, tabular figures). */
+import { formatDecimalString } from '../../lib/format'
+import { decimalSign } from './decimal'
+import type { DisplayChange } from './model'
+
+const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
+
+/** "2026-11-25" → "25-noyabr 2026". */
+export function formatDayUz(iso: string | null | undefined): string {
+  const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!m) return '–'
+  return `${Number(m[3])}-${MONTHS[Number(m[2]) - 1]} ${m[1]}`
+}
+
+/** "2026-11-25" → "25-noyabr". */
+export function formatDayMonthUz(iso: string | null | undefined): string {
+  const m = iso?.match(/^\d{4}-(\d{2})-(\d{2})/)
+  return m ? `${Number(m[2])}-${MONTHS[Number(m[1]) - 1]}` : '–'
+}
+
+/** How every price and change on this screen is rounded for display (lib/format rounds exact decimals half to even). */
+export const ROUNDING_RULE = 'butun so‘mgacha yaxlitlangan, yarmi juft songa'
+
+/** A price in whole so‘m (exact text in, rounded half to even). */
+export function formatPrice(value: string): string {
+  return formatDecimalString(value, 0)
+}
+
+/** An exact decimal as the service gave it, every digit kept; only the minus sign is typographic. */
+export function exactText(value: string): string {
+  return value.replace(/^-/, '−')
+}
+
+export const DIRECTION_MARK: Record<DisplayChange['direction'], string> = { up: '▲', down: '▼', flat: '=' }
+export const DIRECTION_WORD: Record<DisplayChange['direction'], string> = { up: 'o‘sish', down: 'pasayish', flat: 'o‘zgarmagan' }
+
+/**
+ * Signed change in whole so‘m: "+250", "−83", "0". A non-zero change that rounds to zero keeps two decimals so it is
+ * never shown as no change.
+ */
+export function formatChange(value: string): string {
+  const sign = decimalSign(value)
+  if (sign === 0) return '0'
+  let text = formatDecimalString(value, 0)
+  if (/^−?0$/.test(text)) text = formatDecimalString(value, 2)
+  return sign > 0 ? `+${text}` : text
+}
+
+/** Text for assistive technology: "pasayish, −83 so‘m/kg". */
+export function changeSpoken(change: DisplayChange): string {
+  return `${DIRECTION_WORD[change.direction]}, ${formatChange(change.value)} ${change.unit}`
+}

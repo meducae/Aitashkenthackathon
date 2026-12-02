@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { PRODUCT_CODE, PRODUCT_NAME, footer, nav } from '../content'
+import { PRODUCT_NAME, footer, nav } from '../content'
 import { useInRouterContext, useLocation } from 'react-router'
 import { Link } from './Link'
 import './SiteChrome.css'
@@ -18,8 +18,6 @@ function HeaderView({ path }: { path: string }) {
     <header className="site-header reveal-item" style={{ '--r': 'var(--reveal-nav, 1)' } as CSSProperties}>
       <Link href="/" className="wordmark" aria-label={`${PRODUCT_NAME}, bosh sahifa`}>
         <span className="wordmark__name">{PRODUCT_NAME}</span>
-        {/* A plain label, not a bordered box (directive 05). */}
-        <span className="wordmark__label">{PRODUCT_CODE}</span>
       </Link>
       <nav aria-label="Asosiy">
         <ul className="site-nav">

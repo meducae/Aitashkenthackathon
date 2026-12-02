@@ -14,7 +14,7 @@ export type ChartType =
   | "region_map"
   | "network";
 export type AxisScale = "time" | "category" | "linear" | "log";
-export type SeriesRole = "primary" | "group" | "control" | "benchmark" | "muted";
+export type SeriesRole = "primary" | "group" | "control" | "benchmark" | "muted" | "scenario";
 /**
  * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
  *
@@ -168,6 +168,7 @@ export interface SourceRef {
    */
   observation_ids?: string[];
   observation_count?: number;
+  observation_ids_truncated?: boolean;
   period_start?: string | null;
   period_end?: string | null;
   filters?: {
@@ -595,6 +596,8 @@ export interface MatrixRow {
   period_change_pct: number | null;
   current_episode: EpisodeSummary | null;
   episodes_in_window: number;
+  last_observation_date?: string | null;
+  stale?: boolean;
 }
 export interface MatrixCell {
   date: string;
@@ -676,6 +679,9 @@ export interface Episode {
   status: "ongoing" | "closed";
   rule_version: string;
   observation_ids: string[];
+  last_observation_date?: string | null;
+  stale?: boolean;
+  signal_ids?: string[];
 }
 
 export interface SurveillanceSignal {

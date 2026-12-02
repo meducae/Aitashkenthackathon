@@ -180,7 +180,7 @@ def test_monitoring_fetches_configured_contracts_from_their_checkpoints(live: An
 
 def test_monitoring_never_requests_before_the_open_window() -> None:
     """uzex.uz opens the last 4 weeks only; an old config window_start or a stale checkpoint never widens the request."""
-    cursor: dict[str, Any] = {"contracts": {"17065": "2024-08-01", "2374": "2026-11-20"}}
+    cursor: dict[str, Any] = {"contracts": {"17065": "2026-08-01", "2374": "2026-11-20"}}
     config = {"contract_ids": ["17065", "2374", "99408009"], "window_start": "2024-01-01"}
     urls = [item.url for item in fetch.plan_monitoring(cursor, config, TODAY)]
     assert urls == [

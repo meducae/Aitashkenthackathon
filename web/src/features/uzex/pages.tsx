@@ -4,6 +4,7 @@ import { LazyPage } from '../shared/PageFallback'
 
 const UzexPage = lazy(() => import('./UzexPage'))
 const SeriesPage = lazy(() => import('./SeriesPage'))
+const JumpPage = lazy(() => import('./JumpPage'))
 
 export function UzexRoute() {
   return (
@@ -17,6 +18,14 @@ export function SeriesRoute() {
   return (
     <LazyPage>
       <SeriesPage />
+    </LazyPage>
+  )
+}
+
+export function JumpRoute() {
+  return (
+    <LazyPage>
+      <JumpPage />
     </LazyPage>
   )
 }

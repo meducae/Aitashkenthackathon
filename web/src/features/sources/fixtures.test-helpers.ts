@@ -39,9 +39,9 @@ function source(id: string, over: Partial<SourceOut>): SourceOut {
       status: 'stale',
       last_received_at: null,
       last_success_at: null,
-      data_coverage_end: '2024-07-10',
-      age_days: 875,
-      note: 'Oxirgi kuzatuv 2024-07-10.',
+      data_coverage_end: '2026-10-16',
+      age_days: 47,
+      note: 'Oxirgi kuzatuv 2026-10-16.',
     },
     network_enabled: false,
     ...over,
@@ -84,12 +84,13 @@ export const DATASETS: DatasetInventoryOut[] = [
     label: 'uzex.uz narx darajalari',
     data_class: 'observed_public',
     observation_kind: 'exchange_price_range',
-    coverage_start: '2024-03-18',
-    coverage_end: '2024-12-26',
-    rows: 508,
+    coverage_start: '2026-09-21',
+    coverage_end: '2026-10-16',
+    rows: 58,
     notes: ['Kunlik minimal va maksimal narx; bitim darajasidagi ma’lumot emas.'],
-    calendar: { calendar_id: 'cal-1', basis: 'weekday_rule', days: 284, trading_days: 206 },
-    files: [{ file_id: 'f-1', name: 'uzex-shakar-2024.csv', sha256: 'c340f7757b1f' + '0'.repeat(52), bytes: 40960, rows: 508, origin_ref: 'data/reference/uzex-shakar-2024.csv' }],
+    calendar: { calendar_id: 'cal-1', basis: 'weekday_rule', days: 26, trading_days: 20 },
+    // the synthetic monitoring fixture (server/tests/sources/fixtures/README.md), not a real export
+    files: [{ file_id: 'f-1', name: 'uzex-synthetic-monitoring.csv', sha256: '47966262ade4' + '0'.repeat(52), bytes: 10542, rows: 58, origin_ref: null }],
     snapshot_id: 'snp_test',
   },
 ]
@@ -156,18 +157,19 @@ export const RUN: IngestionRunDetail = {
   mapping: { file_kind: 'cbu_csv', version: 1, status: 'active', expected_columns: ['Date', 'Rate'] },
 }
 
+// PQ-3386 and its two stored editions as data/reference/regulatory/manifest.json records them (hashes shortened)
 export const DOCUMENTS: DocumentOut[] = [
   {
-    slug: 'vmq-716',
-    title: '716-son qaror',
-    doc_type: 'resolution',
-    number: '716',
-    adopted_on: '2022-12-19',
-    issuer: 'Vazirlar Mahkamasi',
-    url: 'https://lex.uz/docs/6324876',
+    slug: 'pq-3386',
+    title: 'PQ-3386-son qaror',
+    doc_type: 'presidential_resolution',
+    number: 'PQ-3386',
+    adopted_on: '2017-11-14',
+    issuer: 'Oʻzbekiston Respublikasi Prezidenti',
+    url: 'https://lex.uz/uz/docs/3409608',
     versions: [
-      { id: 'v-2', edition_date: '2024-12-28', retrieved_at: '2026-12-02T08:18:00Z', url: 'https://lex.uz/docs/6324876', sha256: '14cc01e89174' + '0'.repeat(52), status: 'current', amendments: [] },
-      { id: 'v-1', edition_date: '2024-09-11', retrieved_at: '2026-12-02T08:18:00Z', url: 'https://lex.uz/docs/6324876', sha256: '4a6ffe531652' + '0'.repeat(52), status: 'superseded', amendments: [] },
+      { id: 'v-2', edition_date: '2024-12-28', retrieved_at: '2026-12-02T08:17:59Z', url: 'https://lex.uz/uz/docs/3409608', sha256: '7f2f8c6ff77a' + '0'.repeat(52), status: 'current', amendments: [] },
+      { id: 'v-1', edition_date: '2024-09-11', retrieved_at: '2026-12-02T08:18:02Z', url: 'https://lex.uz/uz/docs/3409608?ONDATE=11.09.2024%2000', sha256: '4a6ffe531652' + '0'.repeat(52), status: 'superseded', amendments: [] }
     ],
   },
 ]
@@ -201,7 +203,7 @@ export const SNAPSHOTS: SnapshotOut[] = [
     finished_at: '2026-12-02T10:00:30Z',
     bytes: 315_109_376,
     seconds: 16.16,
-    tables: { 'obs.price_observations': 508 },
+    tables: { 'obs.price_observations': 58 },
     datasets: [{ dataset_id: 'uzex_monitoring' }],
     error: null,
     created_by: null,

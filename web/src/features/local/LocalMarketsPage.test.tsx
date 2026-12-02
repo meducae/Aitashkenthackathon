@@ -1,0 +1,266 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { ObservationDatasetOut } from '../../api/generated/contracts'
+import '../../design-system/testing/render'
+import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
+import { NARXSTAT, NARXTAHLIL, SIAT, SIAT_SERIES, lineageOf, observationsResult } from './fixtures.test-helpers'
+import LocalMarketsPage from './LocalMarketsPage'
+import { useLocalSelection } from './selection'
+
+// jsdom has no canvas; the chart host renders its accessible name only. jsdom has no WebGL either, so the map area
+// takes its no-WebGL path and the dated table carries the selection (the fallback under test).
+vi.mock('../../charts/Chart', () => ({
+  Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
+}))
+
+beforeAll(() => installLayoutStubs())
+afterEach(() => vi.unstubAllGlobals())
+
+type Reply = { status?: number; body: unknown }
+type Handler = (url: URL) => Reply
+
+function stubApi(handler: Handler) {
+  const calls: URL[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const url = new URL(input, 'http://localhost')
+      calls.push(url)
+      const { status = 200, body } = handler(url)
+      return new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' },
+      })
+    }),
+  )
+  return calls
+}
+
+const notFound: Reply = { status: 404, body: { title: 'Not Found', status: 404, detail: 'Not Found', code: 'not_found' } }
+
+function api({ datasets = [NARXSTAT, NARXTAHLIL, SIAT], observations }: { datasets?: ObservationDatasetOut[]; observations?: Handler } = {}): Handler {
+  return (url) => {
+    const p = url.pathname
+    if (p.endsWith('/observations/datasets')) {
+      const id = url.searchParams.get('product_id')
+      return { body: id ? datasets.filter((d) => d.product_keys.some((k) => k.product_key.startsWith(`${id}~`))) : datasets }
+    }
+    if (p.endsWith('/geographic-markets/observations')) return observations ? observations(url) : { body: observationsResult() }
+    if (p.endsWith('/sources/lineage')) {
+      const lineage = lineageOf(url.searchParams.get('observation_id') ?? '')
+      return lineage ? { body: lineage } : notFound
+    }
+    if (p.endsWith('/sources/freshness')) return { body: [] }
+    if (p.endsWith('/observations/series')) return { body: SIAT_SERIES }
+    return notFound
+  }
+}
+
+function Where() {
+  const location = useLocation()
+  return <p data-testid="where">{location.search}</p>
+}
+
+function renderAt(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/hududlar" element={<LocalMarketsPage />} />
+        </Routes>
+        <Where />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+/** Text with the narrow no-break group separator as a plain space. */
+const plain = (s: string | null | undefined) => (s ?? '').replace(/ | /g, ' ').replace(/\s+/g, ' ').trim()
+const where = () => new URLSearchParams(screen.getByTestId('where').textContent ?? '')
+
+async function districtTable() {
+  return screen.findByRole('table', { name: /^Tumanlar · Shakar/ })
+}
+
+function rowOf(table: HTMLElement, district: string) {
+  return within(table).getByRole('rowheader', { name: district }).closest('tr')!
+}
+
+describe('LocalMarketsPage', () => {
+  it('opens on the latest observed week of sugar, with every Tashkent district in the dated table', async () => {
+    const calls = stubApi(api())
+    renderAt('/hududlar')
+    const table = await districtTable()
+    expect(plain(screen.getByText(/· 25-noyabr 2026/, { selector: 'p' }).textContent)).toBe('Shakar · 25-noyabr 2026')
+    expect(within(table).getAllByRole('row')).toHaveLength(1 + 12)
+    expect(plain(rowOf(table, 'Yashnobod').textContent)).toBe('Yashnobod12 917 so‘m/kg▼ −83pasayish, −83 so‘m/kg18.11.20264515-satr')
+    expect(plain(rowOf(table, 'Mirobod').textContent)).toContain('12 250 so‘m/kg= 0')
+    expect(plain(rowOf(table, 'Bektemir').textContent)).toBe('BektemirBu davrda kuzatuv yo‘q')
+    // No WebGL in jsdom: the map says so and the table carries the same selection.
+    expect(screen.getByText('Xarita ko‘rsatilmadi')).toBeTruthy()
+    expect(screen.getByText(/© OpenStreetMap contributors/)).toBeTruthy()
+    // The district rows come from the observations endpoint, product sugar of narxstat_weekly, Tashkent only.
+    const request = calls.find((u) => u.pathname.endsWith('/geographic-markets/observations'))!
+    expect(Object.fromEntries(request.searchParams)).toEqual({
+      dataset_id: 'narxstat_weekly',
+      product_key: 'sugar~0c1d2e3f',
+      price_type: 'district_average',
+      region_id: 'toshkent_shahri',
+    })
+  })
+
+  it('never reads the quarantined narxtahlil.uz dataset, its rows or its lineage', async () => {
+    const calls = stubApi(api())
+    renderAt('/hududlar?tuman=1726290')
+    await screen.findByText(/Farq shu ikki manba satridan olingan/)
+    expect(calls.some((u) => u.searchParams.get('dataset_id') === 'narxtahlil_districts')).toBe(false)
+    expect(calls.filter((u) => u.pathname.endsWith('/sources/lineage')).every((u) => u.searchParams.get('dataset_id') === 'narxstat_weekly')).toBe(true)
+  })
+
+  it('opens Yashnobod’s evidence: −83 so‘m from the service, checked against both source rows', async () => {
+    stubApi(api())
+    renderAt('/hududlar?tuman=1726290')
+    const sheet = await screen.findByRole('article', { name: 'Shakar, Yashnobod' })
+    expect(plain(within(sheet).getByText('12 917', { exact: false }).textContent)).toBe('12 917')
+    expect(within(sheet).getByText('so‘m/kg', { selector: 'span' })).toBeTruthy()
+    const change = within(sheet).getByText(/oldingi kuzatuv 18-noyabr 2026/).closest('p')!
+    // Seen: «▼ −83 so‘m · oldingi kuzatuv 18-noyabr 2026»; heard: «pasayish, −83 so‘m/kg».
+    expect(plain(change.textContent)).toBe('▼ −83 so‘mpasayish, −83 so‘m/kg · oldingi kuzatuv 18-noyabr 2026')
+    expect(plain(within(sheet).getByText(/Aniq farq/).textContent)).toBe(
+      'Aniq farq: −83.333333333334 so‘m/kg (manba qatorlaridan qayta hisoblangan); butun so‘mgacha yaxlitlangan, yarmi juft songa.',
+    )
+    // Both stored rows: file, line, sha256 and the verbatim narx_som text.
+    await within(sheet).findByText('narxtahlil-2026-11-25.csv')
+    expect(within(sheet).getByText('4515')).toBeTruthy()
+    expect(within(sheet).getByText('6da1e8441ca08dd5…')).toBeTruthy()
+    expect(await within(sheet).findByText('narxtahlil-2026-11-18.csv')).toBeTruthy()
+    expect(within(sheet).getByText('4522')).toBeTruthy()
+    const check = within(sheet).getByText(/Farq shu ikki manba satridan olingan/).closest('p')!
+    expect(check.dataset.agrees).toBe('true')
+    expect(plain(check.textContent)).toBe(
+      'Farq shu ikki manba satridan olingan: 4515-satr 12916.666666666666 − 4522-satr 13000 = −83.333333333334 so‘m/kg.',
+    )
+    const chart = within(sheet).getAllByRole('img').find((el) => el.getAttribute('aria-label')?.startsWith('Shakar, Yashnobod'))
+    expect(plain(chart?.getAttribute('aria-label'))).toBe('Shakar, Yashnobod: 11-noyabr 13 000, 18-noyabr 13 000, 25-noyabr 12 917 so‘m/kg')
+  })
+
+  it('flags a source row that does not hold the published text', async () => {
+    stubApi((url) => {
+      if (url.pathname.endsWith('/sources/lineage') && url.searchParams.get('observation_id')?.includes('2026-11-16')) {
+        const lineage = lineageOf(url.searchParams.get('observation_id')!)!
+        return { body: { ...lineage, raw: { ...lineage.raw, narx_som: '12999' } } }
+      }
+      return api()(url)
+    })
+    renderAt('/hududlar?tuman=1726290')
+    const check = await screen.findByText(/Manba satrlari xizmat farqiga mos kelmadi/)
+    expect(check.closest('p')!.dataset.agrees).toBe('false')
+  })
+
+  it('selecting another district updates the value and the source together', async () => {
+    stubApi(api())
+    renderAt('/hududlar?tuman=1726290')
+    await screen.findByText(/Farq shu ikki manba satridan olingan/)
+    fireEvent.click(within(await districtTable()).getByRole('button', { name: 'Chilonzor' }))
+    expect(where().get('tuman')).toBe('1726294')
+    const sheet = await screen.findByRole('article', { name: 'Shakar, Chilonzor' })
+    expect(plain(within(sheet).getByText(/oldingi kuzatuv/).closest('p')!.textContent)).toContain('= 0 so‘m')
+    expect(await within(sheet).findByText('4516')).toBeTruthy()
+    expect(within(sheet).queryByText('4515')).toBeNull()
+  })
+
+  it('steps the date strip between observed weeks only, by keyboard', async () => {
+    stubApi(api())
+    renderAt('/hududlar?tuman=1726290')
+    const strip = await screen.findByRole('radiogroup', { name: 'Kuzatuv sanasi' })
+    const stops = within(strip).getAllByRole('radio')
+    expect(stops.map((s) => plain(s.textContent).split(',')[0])).toEqual(['11-noyabr2026', '18-noyabr2026', '25-noyabr2026'])
+    expect(stops[2].getAttribute('aria-checked')).toBe('true')
+    expect(stops[2].tabIndex).toBe(0)
+    expect(stops[0].tabIndex).toBe(-1)
+    fireEvent.keyDown(stops[2], { key: 'ArrowLeft' })
+    expect(where().get('davr')).toBe('2026-11-16')
+    await waitFor(() => expect(plain(screen.getByText(/oldingi kuzatuv 11-noyabr 2026/).closest('p')!.textContent)).toContain('= 0 so‘m'))
+    expect(document.activeElement).toBe(within(strip).getAllByRole('radio')[1])
+    fireEvent.keyDown(within(strip).getAllByRole('radio')[1], { key: 'Home' })
+    expect(where().get('davr')).toBe('2026-11-09')
+    expect(await screen.findByText('Bu tumanning birinchi kuzatilgan davri: oldingi qiymat yo‘q.')).toBeTruthy()
+  })
+
+  it('shows a gap between observed weeks as a gap, never as a stop', async () => {
+    const rows = (await import('./fixtures.test-helpers')).SOURCE_ROWS.filter((r) => r.period !== '2026-11-16')
+    stubApi(api({ observations: () => ({ body: observationsResult({ rows }) }) }))
+    renderAt('/hududlar')
+    const strip = await screen.findByRole('radiogroup', { name: 'Kuzatuv sanasi' })
+    expect(within(strip).getAllByRole('radio')).toHaveLength(2)
+    expect(within(strip).getByText('1 hafta kuzatilmagan')).toBeTruthy()
+    expect(within(strip).getAllByRole('radio')[1].textContent).toContain('undan oldin 1 hafta kuzatilmagan')
+  })
+
+  it('states the SIAT monthly against weekly mismatch beside, never inside, the district values', async () => {
+    stubApi(api())
+    renderAt('/hududlar')
+    const panel = await screen.findByRole('region', { name: /Shahar miqyosi: SIAT/ })
+    await waitFor(() =>
+      expect(plain(within(panel).getByText(/Davrlar mos emas/).textContent)).toBe(
+        'Davrlar mos emas: bu manba oylik (oxirgi oy okt 2026), tuman narxlari haftalik (tanlangan kuzatuv: 25-noyabr 2026). Ular bitta songa birlashtirilmaydi va bir-biridan hisoblanmaydi.',
+      ),
+    )
+    // Its own class, unit and source; never a district value.
+    expect(within(panel).getByText('12 211 000', { exact: false, normalizer: plain })).toBeTruthy()
+    expect(within(panel).getAllByText('so‘m/t').length).toBeGreaterThan(0)
+  })
+
+  it('keeps the synthetic mode label above every state', async () => {
+    stubApi(api({ datasets: [SIAT] }))
+    renderAt('/hududlar?eval=1')
+    expect(await screen.findByText('Joriy snapshotda narx.stat.uz haftalik tuman narxlari yo‘q.', { exact: false })).toBeTruthy()
+    expect(screen.getByText('Sintetik baholash rejimi')).toBeTruthy()
+  })
+
+  it('shows a service refusal as an error, not as an empty map', async () => {
+    stubApi(
+      api({
+        observations: () => ({
+          status: 422,
+          body: { title: 'Unprocessable', status: 422, detail: 'Bir tumanda bir davrda ikki birlik: o‘rtacha olinmaydi.', code: 'several_units_per_district' },
+        }),
+      }),
+    )
+    renderAt('/hududlar')
+    expect(await screen.findByText('Tuman kuzatuvlari yuklanmadi')).toBeTruthy()
+    expect(screen.getByText(/ikki birlik/)).toBeTruthy()
+  })
+
+  it('keeps both of two quick selection updates (date, then district)', () => {
+    function TwoUpdates() {
+      const [, update] = useLocalSelection()
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            update({ period: '2026-11-23' })
+            update({ soato: '1726294' })
+          }}
+        >
+          ikki
+        </button>
+      )
+    }
+    render(
+      <MemoryRouter initialEntries={['/hududlar?davr=2026-11-16&tuman=1726290']}>
+        <Routes>
+          <Route path="/hududlar" element={<TwoUpdates />} />
+        </Routes>
+        <Where />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'ikki' }))
+    expect(where().get('davr')).toBe('2026-11-23')
+    expect(where().get('tuman')).toBe('1726294')
+  })
+})

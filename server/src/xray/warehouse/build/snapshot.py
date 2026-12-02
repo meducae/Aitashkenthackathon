@@ -32,7 +32,13 @@ from xray.warehouse.build import registry as registry_build
 from xray.warehouse.build.profiles import profile_tables
 from xray.warehouse.contract import CONTRACT_VERSION, contract_tables, create_contract_tables
 
-PUBLIC_SOURCES = ("uzex_monitoring", "uzex_weekly_quotes", "siat_3780", "narxtahlil_districts")
+PUBLIC_SOURCES = (
+    "uzex_monitoring",
+    "uzex_weekly_quotes",
+    "siat_3780",
+    "narxtahlil_districts",
+    "narxstat_weekly",
+)
 
 
 @dataclass

@@ -1,13 +1,11 @@
 /**
- * Routes of this workspace area (owned by the area's session). Paths are relative to the workspace layout.
- * Replace PendingArea with lazy-loaded pages and set `ready = true` only when every screen here shows real computed
- * results: production navigation lists an area only when it is ready.
+ * Routes of the local markets area (session atlas). The page and its map load lazily; MapLibre is reachable only from
+ * the map chunk. `ready` stays false until the district observations endpoint with lineage is deployed and the screen
+ * is verified in the browser against it.
  */
 import type { RouteObject } from 'react-router'
-import { PendingArea } from '../../workspace/PendingArea'
+import { LocalMarketsRoute } from './pages'
 
 export const ready = false
 
-export const localRoutes: RouteObject[] = [
-  { path: 'hududlar', element: <PendingArea title="Mahalliy bozorlar" /> },
-]
+export const localRoutes: RouteObject[] = [{ path: 'hududlar', element: <LocalMarketsRoute /> }]

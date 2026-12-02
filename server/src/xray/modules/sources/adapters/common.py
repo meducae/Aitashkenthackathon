@@ -99,6 +99,11 @@ class PriceRecord:
     source_url: str | None = None
     key: tuple[str, ...] = ()  # identity across files: the newest file wins for the same key
     notes: dict[str, str] = field(default_factory=dict)
+    # A documented event the source states for this observation (CSV v1.1 omil_turi/omil_izohi/omil_manbasi); kept
+    # only when a note and its source are both stated.
+    event_type: str | None = None
+    event_note: str | None = None
+    event_source: str | None = None
 
 
 @dataclass
