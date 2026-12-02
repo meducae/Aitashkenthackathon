@@ -12,8 +12,9 @@ Steps, all recorded in the database (sim.calibration_runs, sim.parameter_sets, s
   3. A calibration run (inline) writes draft parameter sets; the best one is pinned in the scenario (and becomes the
      active set only with --activate).
   4. Scenario "shakar": the virtual market at the calibrated price level (so‘m/kg), baseline against an observed-size
-     wholesale stress: the largest rise of the exchange range midpoint over STRESS_TRADING_DAYS consecutive observed
-     trading days, applied from STRESS_START_DAY. Without exchange data the scenario says so and uses
+     wholesale stress: the largest rise of one published exchange bound of one seller over exactly
+     STRESS_TRADING_DAYS trading days of the dataset calendar (observed_stress), applied
+     from STRESS_START_DAY. Without exchange data the scenario says so and uses
      FALLBACK_STRESS_PCT as a labelled assumption.
   5. Baseline and scenario simulated inline with common random numbers; the production detectors run on the
      scenario's observations.
@@ -30,7 +31,7 @@ from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
-import numpy as np
+import pandas as pd
 from sqlalchemy import Engine, select
 
 from xray.contracts.simulation import PopulationSpec, RunRequest, ShockSpec
@@ -38,6 +39,7 @@ from xray.core.ids import uuid7
 from xray.db.schema import iam
 from xray.modules.simulation import runs
 from xray.modules.simulation.calibration import service as calibration
+from xray.modules.simulation.calibration.targets import OBSERVED, trading_days
 from xray.modules.simulation.evaluation.detect import run_detectors_on_artifact
 
 PRODUCT_KEY = "shakar"
@@ -90,26 +92,64 @@ def _observed_key(con: Any, product_id: str, price_types: tuple[str, ...]) -> tu
     return (str(row[0]), str(row[1])) if row else None
 
 
+BOUND_UZ = {"range_min": "minimal narx", "range_max": "maksimal narx"}
+
+
 def observed_stress(con: Any, product_key: str) -> dict[str, Any] | None:
-    """Largest rise of the daily range midpoint over STRESS_TRADING_DAYS consecutive observed days of one product."""
+    """Largest observed rise of one published bound of one seller over exactly STRESS_TRADING_DAYS trading days.
+
+    Observed classes only, one dataset (the one with most rows for the product), each bound on its own (the
+    range_min/range_max pair is never averaged), each seller on its own (no envelope across sellers). Trading days
+    come from the dataset's calendar (targets.trading_days); a rise is taken only between two observed values exactly
+    STRESS_TRADING_DAYS trading days apart."""
     frame = con.execute(
-        "SELECT CAST(obs_date AS DATE) AS d, min(price_value) FILTER (WHERE price_type = 'range_min') AS lo, "
-        "max(price_value) FILTER (WHERE price_type = 'range_max') AS hi FROM obs.price_observations "
-        "WHERE product_key = ? AND price_type IN ('range_min', 'range_max') GROUP BY 1 ORDER BY 1",
-        [product_key],
+        "SELECT dataset_id, entity_id, CAST(obs_date AS DATE) AS d, price_type, min(price_value) AS lo, "
+        "max(price_value) AS hi FROM obs.price_observations WHERE product_key = ? "
+        "AND price_type IN ('range_min', 'range_max') "
+        f"AND data_class IN ({', '.join('?' * len(OBSERVED))}) GROUP BY dataset_id, entity_id, d, price_type",
+        [product_key, *OBSERVED],
     ).df()
-    frame = frame.dropna()
-    if len(frame) <= STRESS_TRADING_DAYS:
+    frame["v"] = frame["lo"].where(frame["price_type"] == "range_min", frame["hi"])
+    frame["d"] = pd.to_datetime(frame["d"]).dt.date  # python dates, as trading_days() returns
+    if frame.empty:
         return None
-    mid = ((frame["lo"] + frame["hi"]) / 2).to_numpy(float)
-    rise = mid[STRESS_TRADING_DAYS:] / mid[:-STRESS_TRADING_DAYS] - 1.0
-    i = int(np.argmax(rise))
+    dataset = str(frame.groupby("dataset_id").size().sort_values(ascending=False).index[0])
+    frame = frame[frame["dataset_id"] == dataset]
+    days, basis = trading_days(con, dataset, set(frame["d"]))
+    position = {d: i for i, d in enumerate(days)}
+    best: dict[str, Any] | None = None
+    for (entity, bound), part in frame.groupby(["entity_id", "price_type"]):
+        values = {position[d]: float(v) for d, v in zip(part["d"], part["v"], strict=True) if v > 0}
+        for pos in sorted(values):
+            v1 = values.get(pos + STRESS_TRADING_DAYS)
+            if v1 is None:
+                continue
+            rise = v1 / values[pos] - 1.0  # values are positive (filtered above)
+            # deterministic: the largest rise, then the earliest start, then seller and bound order (sorted groups)
+            if (
+                best is None
+                or round(rise, 12) > round(best["rise"], 12)
+                or (round(rise, 12) == round(best["rise"], 12) and days[pos] < best["from"])
+            ):
+                best = {
+                    "rise": rise,
+                    "from": days[pos],
+                    "to": days[pos + STRESS_TRADING_DAYS],
+                    "entity_id": str(entity),
+                    "bound": str(bound),
+                }
+    if best is None:
+        return None
     return {
-        "pct": round(100 * float(rise[i]), 2),
-        "from": frame["d"].iloc[i].isoformat(),
-        "to": frame["d"].iloc[i + STRESS_TRADING_DAYS].isoformat(),
+        "pct": round(100 * best["rise"], 2),
+        "from": best["from"].isoformat(),
+        "to": best["to"].isoformat(),
         "trading_days": STRESS_TRADING_DAYS,
+        "bound": best["bound"],
+        "entity_id": best["entity_id"],
         "product_key": product_key,
+        "dataset_id": dataset,
+        "calendar": basis,
     }
 
 
@@ -201,8 +241,8 @@ def produce(
     )  # first Monday of the month after the latest SIAT month
     stress_pct = stress["pct"] if stress and stress["pct"] > 0 else FALLBACK_STRESS_PCT
     shock_note = (
-        f"Kuzatilgan birja stressi: {stress['from']}–{stress['to']} oralig‘i o‘rtasi {stress['pct']:+.1f}% "
-        f"({STRESS_TRADING_DAYS} savdo kuni)"
+        f"Kuzatilgan birja stressi: {stress['from']}–{stress['to']}, {BOUND_UZ[stress['bound']]} "
+        f"{stress['pct']:+.1f}% ({STRESS_TRADING_DAYS} savdo kuni, bitta sotuvchi)"
         if stress and stress["pct"] > 0
         else f"Birja ma’lumoti yo‘q: {FALLBACK_STRESS_PCT:g}% — ssenariy farazi"
     )

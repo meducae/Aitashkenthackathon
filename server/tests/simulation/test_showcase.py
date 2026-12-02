@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
+import pandas as pd
 import pytest
 from reference_snapshot import register
 from sqlalchemy import select
@@ -92,3 +93,33 @@ def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine,
     assert second["parameter_set_id"] != first["parameter_set_id"]  # a new, versioned set ...
     assert second["estimates"] == first["estimates"] and second["stress"] == first["stress"]
     assert _paths(client, second["runs"]["scenario"]["id"]) == paths  # ... with the same numbers
+
+
+def test_observed_stress_is_per_bound_per_seller_observed_only_and_calendar_exact() -> None:
+    from test_calibration import _range_db
+
+    days = [d.date().isoformat() for d in pd.bdate_range("2024-01-01", periods=26)]
+    a = [
+        (d, 100.0, 110.0 * (1.1 if i >= 20 else 1.0)) for i, d in enumerate(days)
+    ]  # max bound +10 % on day 20
+    b = [(d, 100.0 * (1.05 if i >= 20 else 1.0), 120.0) for i, d in enumerate(days) if i != 21]
+    con = _range_db({"A": a, "B": b})
+    # a synthetic row of the same product never counts
+    con.execute(
+        "INSERT INTO obs.price_observations (dataset_id, data_class, source_id, observation_id, obs_date, freq, "
+        "entity_id, product_id, product_key, spec_label, market_type, price_type, price, price_value, currency, "
+        "unit, price_unit_label, reliability_state, eligible, _file_id, _line) VALUES ('syn', "
+        "'synthetic_evaluation', 'x', 's1', ?, 'day', 'A', 'sugar', 'sugar', 'shakar', 'exchange', 'range_max', "
+        "999, 999, 'UZS', 't', 'so‘m/t', 'accepted', true, 'f', 1)",
+        [days[25]],
+    )
+    stress = showcase.observed_stress(con, "sugar")
+    assert stress is not None
+    # the midpoint of A would rise 5.2 %: the bound itself rose 10 %, and the synthetic 999 is ignored
+    assert (
+        stress["pct"] == pytest.approx(10.0) and stress["bound"] == "range_max" and stress["entity_id"] == "A"
+    )
+    assert stress["from"] == days[0] and stress["to"] == days[20] and stress["dataset_id"] == "ex"
+    assert stress["calendar"].startswith("weekday_rule")
+    # with fewer than STRESS_TRADING_DAYS trading days between observations there is no stress
+    assert showcase.observed_stress(_range_db({"A": a[:20]}), "sugar") is None
