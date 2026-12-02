@@ -1,13 +1,33 @@
 /**
- * The shared analytical blocks (directive 08): the single implementation of the observed-vs-expected chart, the
- * factor waterfall, the hypothesis matrix, the evidence inspector and the investigation action queue, used by the
- * hypotheses workspace, /narx-izohi and the analyst's canvas. Props are plain data, nothing fetches inside; the
- * adapters map the API objects onto them. Import this module from a lazily loaded page only: it carries ECharts.
+ * The shared analytical blocks (directives 08 and 09): the single implementation of the observed-vs-expected chart,
+ * the factor waterfall, the hypothesis matrix, the evidence inspector, the investigation action queue, the simulation
+ * comparison, the notes history and the investigation flow, used by the hypotheses workspace, /narx-izohi, the
+ * simulator lab and the analyst's canvas. Props are plain data, nothing fetches inside; the adapters map the API
+ * objects onto them. Import this module from a lazily loaded page only: it carries ECharts.
  */
 export { ObservedExpectedBlock, type ObservedExpectedBlockProps } from './blocks/ObservedExpectedBlock'
 export { FactorWaterfallBlock, type FactorWaterfallBlockProps, type WaterfallSource } from './blocks/FactorWaterfallBlock'
 export { HypothesisMatrixBlock, type HypothesisMatrixBlockProps } from './blocks/HypothesisMatrixBlock'
 export { EvidenceInspectorBlock, type EvidenceInspectorBlockProps } from './blocks/EvidenceInspectorBlock'
 export { InvestigationActionBlock, type InvestigationActionBlockProps } from './blocks/InvestigationActionBlock'
-export { actionProps, inspectorProps, matrixProps, matrixRows, observedExpectedProps, requestViews } from './blocks/adapters'
+export { SimulationComparisonBlock, type SimulationComparisonBlockProps } from './blocks/SimulationComparisonBlock'
+export { NotesBlock, type NotesBlockProps } from './blocks/NotesBlock'
+export { InvestigationFlowBlock, type InvestigationFlowBlockProps } from './blocks/InvestigationFlowBlock'
+export {
+  actionProps,
+  counterfactualProps,
+  flowSteps,
+  fromExplanation,
+  inspectorProps,
+  matrixProps,
+  matrixRows,
+  notesFromEvaluation,
+  notesFromRecords,
+  observedExpectedProps,
+  requestViews,
+  PERCENT_FROM_BASE,
+  runPathsProps,
+  type ExplanationLike,
+  type RunPathsLike,
+} from './blocks/adapters'
 export type * from './blocks/types'

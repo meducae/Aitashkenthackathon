@@ -13,7 +13,7 @@ import { downloadFile } from '../shared/download'
 import { reportPath, useCreateRecord, useRecalculate, useRecords, useReviewRequest, useUploadAttachment, useWithdrawRecord, type CaseAttachment } from './api'
 import type { AnalystEvidenceOut, EvidenceRequest, HypothesisRunSummary, MarketEvent, RecommendedActions } from './contract.draft'
 import { actionProps, InvestigationActionBlock } from './blocks'
-import { REVIEW_STATUS_UZ, type ReviewStatus } from './model'
+import { RECORD_STATUS, REVIEW_STATUS_UZ, type ReviewStatus } from './model'
 import { QueryBlock, Region } from './parts'
 import styles from './HypothesesPage.module.css'
 
@@ -225,11 +225,6 @@ function RecalculateButton({ caseId, run }: { caseId: string; run: HypothesisRun
   )
 }
 
-const RECORD_STATUS: Record<AnalystEvidenceOut['status'], { label: string; tone: 'neutral' | 'info' }> = {
-  active: { label: 'Faol', tone: 'info' },
-  superseded: { label: 'Almashtirilgan', tone: 'neutral' },
-  withdrawn: { label: 'Qaytarib olingan', tone: 'neutral' },
-}
 
 /** The event's analyst records: what was attached, whether it was checked against its document, and its status. */
 function Records({ caseId, eventId, attachments, canWrite }: { caseId: string; eventId: string; attachments: readonly CaseAttachment[]; canWrite: boolean }) {

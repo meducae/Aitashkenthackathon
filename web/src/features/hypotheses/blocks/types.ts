@@ -143,3 +143,38 @@ export interface RequestView {
   status: ReviewStatus
   history: readonly { at: string; actor: string | null; from: ReviewStatus | null; to: ReviewStatus; note?: string | null; evidenceId?: string | null }[]
 }
+
+/** One simulated path: a run's baseline or scenario, its values and, where the run has one, its replicate band. */
+export interface SimulationSeries {
+  id: string
+  label: string
+  role: 'baseline' | 'scenario'
+  runId?: string | null
+  /** x is a day index from day 0, or an ISO date; a null value is a gap. */
+  points: readonly { x: number | string; value: number | null; low?: number | null; high?: number | null }[]
+}
+
+/** One note in an investigation's history: an analyst's review of an evaluation, or an analyst record. */
+export interface NoteView {
+  id: string
+  at: string
+  author: string | null
+  /** What kind of note it is, in words ("E’tiroz", "Tahlilchi yozuvi"). */
+  kind: string
+  text: string
+  /** What it is about (hypothesis ids, an evaluation). */
+  subject?: string | null
+  dataClass?: string | null
+  tags?: readonly { label: string; tone: 'neutral' | 'info' | 'success' | 'warning' }[]
+}
+
+export type FlowStepId = 'alert' | 'event' | 'hypotheses' | 'tests' | 'evidence' | 'missing' | 'next'
+
+/** One step of the investigation flow (directive 09 §9) with its count from the APIs; null when not known yet. */
+export interface FlowStep {
+  id: FlowStepId
+  label: string
+  count: number | null
+  /** The element id of the block that shows this step, when it is on the page. */
+  target?: string | null
+}

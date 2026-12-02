@@ -6,18 +6,16 @@
  * The comparison is the server's: it loads each run's path, checks the run's spec against one issued for this event,
  * and measures each path against the observed event (the web computes none of it).
  */
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ApiProblem, problemMessage } from '../../api/client'
-import { Chart } from '../../charts/Chart'
 import { Badge, Button, Drawer, Link, Notice } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
 import { formatDateTime, formatNumber } from '../../lib/format'
-import { DataClassBadge } from '../shared/DataClassBadge'
 import { SimLabel } from '../simulator/parts'
 import { ScenarioEditor } from '../simulator/ScenarioEditor'
 import type { ScenarioSpecIn } from '../simulator/types'
 import { useCounterfactualCompare, useCounterfactualSpec, useRegistry } from './api'
-import { buildSimulatedPaths, type SimPath } from './charts'
+import { counterfactualProps, SimulationComparisonBlock } from './blocks'
 import type { AssumptionOut, CounterfactualComparison, MatrixRow } from './contract.draft'
 import { QueryBlock } from './parts'
 import styles from './HypothesesPage.module.css'
@@ -180,21 +178,11 @@ function Compare({ evaluationId, runIds }: { evaluationId: string; runIds: reado
   )
 }
 
-function Comparison({ result }: { result: CounterfactualComparison }) {
-  const paths: SimPath[] = result.paths.map((p) => ({
-    id: p.run_id,
-    label: p.role === 'baseline' ? 'Bazaviy' : p.mechanism,
-    role: p.role,
-    // The generated tuple type is loose ([unknown, unknown, ...]); the server sends (day, percent) number pairs.
-    points: p.points.map((pt) => [Number(pt[0]), Number(pt[1])] as const),
-    low: p.low,
-    high: p.high,
-  }))
-  const bands = [...new Set(result.paths.map((p) => p.interval_label).filter((l): l is string => Boolean(l)))]
+export function Comparison({ result }: { result: CounterfactualComparison }) {
+  const props = useMemo(() => counterfactualProps(result), [result])
   return (
     <>
       <p className={styles.inline}>
-        <DataClassBadge value={result.data_class} size="sm" />
         <span className={styles.muted}>{formatDateTime(result.created_at)}</span>
       </p>
       <Notice tone="info" title="Taqqoslash — sabab emas">
@@ -205,13 +193,15 @@ function Comparison({ result }: { result: CounterfactualComparison }) {
           Kuzatilgan yo‘l bir nechta mexanizmga bir xil darajada mos keladi; simulyatsiya ulardan birini tanlab bera olmaydi.
         </Notice>
       )}
-      <Chart
-        height={280}
-        ariaLabel={`Simulyatsiya yo‘llari, 0-kundan foiz o‘zgarish: ${paths.map((p) => p.label).join(', ')}.`}
-        deps={[result]}
-        build={(theme, base) => buildSimulatedPaths(paths, theme, base)}
-      />
-      {bands.length > 0 && <p className={styles.note}>Soyali hudud: {bands.join('; ')} (simulyatsiya takrorlari oralig‘i, bashorat oralig‘i emas).</p>}
+      <SimulationComparisonBlock {...props} height={280} footer={<Fits result={result} />} />
+    </>
+  )
+}
+
+/** How each mechanism's path fits the observed event, as the server measured it. */
+function Fits({ result }: { result: CounterfactualComparison }) {
+  return (
+    <>
       <div className={styles.frame} role="region" aria-label="Mexanizmlarning kuzatilgan hodisaga mosligi" tabIndex={0}>
         <table className={styles.table}>
           <thead>

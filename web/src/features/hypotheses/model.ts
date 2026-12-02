@@ -7,7 +7,7 @@ import type { CaseRef } from './api'
 import { isMarketId } from './marketId'
 import type { Decomposition, EventMarker, MovementComparison } from './charts'
 import type { MatrixRowView } from './blocks/types'
-import type { EvidenceRequest, MarketEvent, MarketEventSource, MatrixRow, ObservedExpected } from './contract.draft'
+import type { AnalystEvidenceOut, EvidenceRequest, MarketEvent, MarketEventSource, MatrixRow, ObservedExpected } from './contract.draft'
 import { assessmentOf, EVALUATION_STATUS, isUnresolved, type EvidenceAssessment, type StatusPresentation } from './status'
 
 export type Availability = EvidenceRequest['current_availability']
@@ -261,4 +261,18 @@ export function stateTally(rows: readonly MatrixRow[]): { p: StatusPresentation;
     out.set(p.label, entry)
   }
   return [...out.values()]
+}
+
+/** Kinds of an analyst's review note on an evaluation (it never changes the evaluation's status). */
+export const REVIEW_KIND_UZ: Record<string, string> = {
+  note: 'Izoh',
+  accepted_for_case: 'Tekshiruv uchun qabul qilindi',
+  disputed: 'E’tiroz',
+  needs_rerun: 'Qayta hisoblash kerak',
+}
+
+export const RECORD_STATUS: Record<AnalystEvidenceOut['status'], { label: string; tone: 'neutral' | 'info' }> = {
+  active: { label: 'Faol', tone: 'info' },
+  superseded: { label: 'Almashtirilgan', tone: 'neutral' },
+  withdrawn: { label: 'Qaytarib olingan', tone: 'neutral' },
 }

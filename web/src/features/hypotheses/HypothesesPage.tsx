@@ -30,6 +30,7 @@ import { EventSummary } from './EventSummary'
 import { EvidenceInspector } from './EvidenceInspector'
 import { FactorRegion } from './FactorRegion'
 import { HypothesisMatrixRegion } from './HypothesisMatrixRegion'
+import { flowSteps, InvestigationFlowBlock } from './blocks'
 import { CASE_STATUS_UZ, CLOSED_STATUSES, EVENT_TYPE_UZ, eventSourceOf, scopeEventOf } from './model'
 import { ObservedExpectedRegion } from './ObservedExpectedRegion'
 import { QueryBlock, Region } from './parts'
@@ -133,7 +134,7 @@ function CaseWorkspace({ caseRef }: { caseRef: CaseRef }) {
                   }
                 />
               )}
-              <EventWorkspace key={event.event_id} caseRef={caseRef} event={event} canWrite={canWrite} />
+              <EventWorkspace key={event.event_id} caseRef={caseRef} event={event} eventCount={events.length} canWrite={canWrite} />
             </>
           )
         }}
@@ -209,7 +210,7 @@ function NoEvent({ caseRef, canWrite }: { caseRef: CaseRef; canWrite: boolean })
   )
 }
 
-function EventWorkspace({ caseRef, event, canWrite }: { caseRef: CaseRef; event: MarketEvent; canWrite: boolean }) {
+function EventWorkspace({ caseRef, event, eventCount, canWrite }: { caseRef: CaseRef; event: MarketEvent; eventCount: number; canWrite: boolean }) {
   const [params, setParams] = useSearchParams()
   const { can } = useAuth()
   const runParam = params.get('run') ?? undefined
@@ -240,6 +241,9 @@ function EventWorkspace({ caseRef, event, canWrite }: { caseRef: CaseRef; event:
   return (
     <>
       <EventSummary event={event} caseRef={caseRef} run={run} />
+      <InvestigationFlowBlock
+        steps={flowSteps({ signals: caseRef.signals.length, events: eventCount, matrix: matrixQ.data ?? null, graph: graphQ.data ?? null, actions: actionsQ.data ?? null })}
+      />
       <div className={styles.workspace}>
         <div className={styles.main}>
           <QueryBlock q={oeQ} label="Narx qatori" height="22rem">
