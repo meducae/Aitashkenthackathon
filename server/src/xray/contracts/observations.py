@@ -64,8 +64,15 @@ class FactorSeriesRequest(StrictModel):
 
 class ObservationProductKey(ApiModel):
     product_key: str
+    # Uzbek Latin. label_basis says where it comes from: catalogue (our catalogue's name), source (the source's own
+    # Latin, apostrophes typeset), transliteration (Cyrillic converted letter by letter; screens mark it). None: a
+    # snapshot built before labels had a basis.
     label: str
-    spec_label: str | None = None
+    spec_label: str | None = (
+        None  # the specification as stored with the observations (kept for existing screens)
+    )
+    source_label: str | None = None  # the source's own text, verbatim: evidence, shown as "Manbada: «…»"
+    label_basis: Literal["catalogue", "source", "transliteration"] | None = None
 
 
 class ObservationPriceType(ApiModel):

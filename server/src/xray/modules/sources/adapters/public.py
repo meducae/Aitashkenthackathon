@@ -161,6 +161,7 @@ def parse_district_csv(data: bytes) -> Parsed:
                 product_id=mapped[0] if mapped else None,
                 product_name=row["mahsulot"],
                 spec_label=f"{row['mahsulot']} ({row['manba_ustuni']})",
+                source_text=row["manba_ustuni"].strip(),
                 spec_key=f"narxtahlil {mapped[1] if mapped else spec_text(row['manba_ustuni'])}".strip(),
                 unit=UNKNOWN_UNIT,
                 price_type="district_average",

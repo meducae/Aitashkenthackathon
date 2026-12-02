@@ -104,6 +104,9 @@ class PriceRecord:
     event_type: str | None = None
     event_note: str | None = None
     event_source: str | None = None
+    # The source's own words for the product when spec_label adds ours (narxtahlil: the column header). None:
+    # spec_label is the source's text. Display labels are made from it (sources/labels.py).
+    source_text: str | None = None
 
 
 @dataclass
@@ -205,7 +208,8 @@ NAME_RULES: tuple[tuple[str, str], ...] = (
     (r"^масло хлоп", "cottonseed_oil"),
     (r"^масло подсолн", "sunflower_oil"),
     (r"^(?:а|a)vtobenzin|^автобензин|^бензин автомоб", "gasoline"),
-    (r"^дизтоплив|^дизельн\w* топлив|^dizel", "diesel"),
+    # fuel only: "Dizel moyi" (engine oil) has no catalogue product and stays unmapped (ref.* only)
+    (r"^дизтоплив|^дизельн\w* топлив|^dizel\s+yo\S{1,3}lg", "diesel"),
     (r"^мазут", "mazut"),
     (r"^сжиженн\w* (?:углеводородн\w* )?газ|^suyultirilgan", "lpg"),
     (r"^битум", "bitumen"),

@@ -28,6 +28,7 @@ from xray.modules.sources.adapters.common import (
     product_key,
     unit_label,
 )
+from xray.modules.sources.labels import display_label
 
 Q4 = Decimal("0.0001")
 REF_PRICE_TYPE = {
@@ -200,6 +201,8 @@ def write_prices(
     for key, info in sorted(keys.items()):
         r = info["record"]
         uz, ru = labels[info["product_id"]]
+        # The screen label in Uzbek Latin; the source's text stays verbatim beside it (sources/labels.py).
+        shown = display_label(info["product_id"], r.source_text or r.spec_label)
         notes = []
         if r.unit == UNKNOWN_UNIT:
             notes.append("Manba narx birligini ko‘rsatmaydi (birlik ko‘rsatilmagan).")
@@ -208,8 +211,9 @@ def write_prices(
         con.execute(
             "INSERT OR IGNORE INTO norm.product_keys VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                key, dataset.dataset_id, info["product_id"], f"{uz} · {r.spec_label}", f"{ru} · {r.spec_label}",
-                json.dumps({"spec": r.spec_label, "spec_key": r.spec_key}, ensure_ascii=False), r.unit,
+                key, dataset.dataset_id, info["product_id"], shown.text or uz, f"{ru} · {r.spec_label}",
+                json.dumps({"spec": r.spec_label, "spec_key": r.spec_key, "source_label": shown.source_text,
+                            "label_basis": shown.basis}, ensure_ascii=False), r.unit,
                 unit_label(r.unit), r.segment or "", "", json.dumps(sorted(info["spellings"]), ensure_ascii=False),
                 len(info["dates"]), len(info["entities"]), min(info["dates"]), max(info["dates"]),
                 json.dumps(notes, ensure_ascii=False),
