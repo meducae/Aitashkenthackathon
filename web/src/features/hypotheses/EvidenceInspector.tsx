@@ -7,20 +7,14 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { problemMessage } from '../../api/client'
 import { Button, Notice, Select, TextArea } from '../../design-system/components'
-import { formatDateTime } from '../../lib/format'
 import { useEvaluation, useReviewEvaluation } from './api'
-import { EvidenceInspectorBlock, inspectorProps } from './blocks'
+import { EvidenceInspectorBlock, inspectorProps, NotesBlock, notesFromEvaluation } from './blocks'
 import type { EvidenceGraph, HypothesisEvaluation, MatrixRow } from './contract.draft'
 import { CounterfactualDrawer } from './CounterfactualLab'
+import { REVIEW_KIND_UZ } from './model'
 import { QueryBlock, Region } from './parts'
 import styles from './HypothesesPage.module.css'
 
-const REVIEW_KIND_UZ: Record<string, string> = {
-  note: 'Izoh',
-  accepted_for_case: 'Tekshiruv uchun qabul qilindi',
-  disputed: 'E’tiroz',
-  needs_rerun: 'Qayta hisoblash kerak',
-}
 
 export function EvidenceInspector({
   caseId,
@@ -82,19 +76,7 @@ function Reviews({ caseId, ev, canWrite }: { caseId: string; ev: HypothesisEvalu
     <>
       <h4 className={styles.subhead}>Tahlilchi izohlari va qarorlari</h4>
       <p className={styles.note}>Izoh yoki qaror baholash holatini o‘zgartirmaydi; u tarixda saqlanadi.</p>
-      {(ev.reviews ?? []).length === 0 ? (
-        <p className={styles.muted}>Hali izoh yo‘q.</p>
-      ) : (
-        <ol className={styles.plain}>
-          {(ev.reviews ?? []).map((r) => (
-            <li key={r.id} className={styles.text}>
-              <strong>{REVIEW_KIND_UZ[r.kind] ?? r.kind}</strong> · {r.created_by.display_name} · {formatDateTime(r.created_at)}
-              <br />
-              {r.note}
-            </li>
-          ))}
-        </ol>
-      )}
+      <NotesBlock notes={notesFromEvaluation(ev)} />
       {canWrite && (
         <form
           className={styles.form}

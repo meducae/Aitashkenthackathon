@@ -4,6 +4,8 @@
  * they arrive; the hypotheses workspace uses the same functions, so all hosts render one mapping.
  */
 import type {
+  AnalystEvidenceOut,
+  CounterfactualComparison,
   EvidenceGraph,
   EvidenceItem,
   EvidenceLink,
@@ -14,8 +16,8 @@ import type {
   ObservedExpected,
   RecommendedActions,
 } from '../contract.draft'
-import { AVAILABILITY_UZ, EPISTEMIC_UZ, RELATIONSHIP_UZ, type Relationship as LinkRelationship } from '../model'
-import type { ExpectedEndPoint, EvidenceView, InspectorView, MatrixRowView, Relationship, RequestView, SeriesPoint } from './types'
+import { AVAILABILITY_UZ, EPISTEMIC_UZ, RECORD_STATUS, RELATIONSHIP_UZ, REVIEW_KIND_UZ, type Relationship as LinkRelationship } from '../model'
+import type { ExpectedEndPoint, ExpectedPathStep, EvidenceView, FlowStep, InspectorView, MatrixRowView, NoteView, Relationship, RequestView, SeriesPoint } from './types'
 
 export function matrixRows(rows: readonly MatrixRow[], requests?: ReadonlyMap<string, EvidenceRequest>): MatrixRowView[] {
   return rows.map((r) => ({
@@ -184,5 +186,202 @@ export function observedExpectedProps(oe: ObservedExpected) {
     expected,
     expectedUnavailableReason: oe.expected_unavailable_reason_uz ?? (e ? null : 'Ishonchli model moslashtirilmagan.'),
     markers: oe.event_markers.map((m) => ({ date: m.date, label: m.label_uz })),
+  }
+}
+
+/**
+ * The fields of GET /simulation/runs/{id}/paths (RunPaths, xray-simulation) the comparison reads; the generated type
+ * fits it structurally once it is in api/generated.
+ */
+export interface RunPathsLike {
+  run_id: string
+  role: string
+  freq: 'day' | 'week'
+  unit: string
+  interval_label: string
+  data_class: 'simulation_output'
+  notes: readonly string[]
+  paths: readonly {
+    product_key: string
+    period: string
+    price_wavg: number | null
+    price_wavg_lo: number | null
+    price_wavg_hi: number | null
+    change_pct: number | null
+    change_pct_lo: number | null
+    change_pct_hi: number | null
+  }[]
+}
+
+/**
+ * Runs' paths for one product onto the comparison: the cumulative change from the base period (each replicate
+ * against its own base, the server's band) or the price level with its replicate interval. Runs of one comparison
+ * share their frequency (and, for price levels, their unit); a mismatch throws rather than drawing them on one axis,
+ * so a host calls this where it can show the error (a memo with a try, not bare in render).
+ */
+export function runPathsProps(runs: readonly RunPathsLike[], opts: { productKey: string; measure?: 'change' | 'price' }) {
+  const measure = opts.measure ?? 'change'
+  const freqs = new Set(runs.map((r) => r.freq))
+  if (freqs.size > 1) throw new Error('runs of one comparison must share their frequency')
+  const units = new Set(runs.map((r) => r.unit))
+  if (measure === 'price' && units.size > 1) throw new Error('runs of one comparison must share their unit')
+  const series = runs.map((r) => {
+    const role: 'baseline' | 'scenario' = r.role === 'baseline' ? 'baseline' : 'scenario'
+    return {
+      id: r.run_id,
+      runId: r.run_id,
+      label: `${role === 'baseline' ? 'Bazaviy' : 'Stsenariy'} ${r.run_id.slice(0, 8)}`,
+      role,
+      points: r.paths
+        .filter((p) => p.product_key === opts.productKey)
+        .sort((a, b) => (a.period < b.period ? -1 : a.period > b.period ? 1 : 0))
+        .map((p) =>
+          measure === 'change'
+            ? { x: p.period, value: p.change_pct, low: p.change_pct_lo, high: p.change_pct_hi }
+            : { x: p.period, value: p.price_wavg, low: p.price_wavg_lo, high: p.price_wavg_hi },
+        ),
+    }
+  })
+  return {
+    series,
+    x: 'date' as const,
+    unit: measure === 'change' ? '% (bazaviy davrdan)' : (runs[0]?.unit ?? ''),
+    // Each run's band is its own replicate range ("n = …" differs between runs): name every distinct one.
+    intervalLabel: [...new Set(runs.map((r) => r.interval_label))].join('; ') || null,
+    notes: [...new Set(runs.flatMap((r) => r.notes))],
+  }
+}
+
+/** The hypotheses counterfactual comparison (POST …/counterfactual/compare) onto the same block. */
+export function counterfactualProps(cmp: CounterfactualComparison) {
+  return {
+    series: cmp.paths.map((p) => ({
+      id: p.run_id,
+      runId: p.run_id,
+      label: p.role === 'baseline' ? 'Bazaviy' : p.mechanism,
+      role: p.role,
+      // The generated tuple type is loose ([unknown, unknown, ...]); the server sends (day, percent) number pairs. A
+      // band is used only when both bounds align with the points; otherwise the path is drawn without one.
+      points: p.points.map((pt, i) => {
+        const band = p.low?.length === p.points.length && p.high?.length === p.points.length
+        return { x: Number(pt[0]), value: Number(pt[1]), low: band ? (p.low?.[i] ?? null) : null, high: band ? (p.high?.[i] ?? null) : null }
+      }),
+    })),
+    x: 'day' as const,
+    unit: '% (0-kundan)',
+    intervalLabel: [...new Set(cmp.paths.map((p) => p.interval_label).filter((l): l is string => Boolean(l)))].join('; ') || null,
+  }
+}
+
+/** An evaluation's review history as notes. */
+export function notesFromEvaluation(ev: HypothesisEvaluation): NoteView[] {
+  return (ev.reviews ?? []).map((r) => ({
+    id: `review:${r.id}`,
+    at: r.created_at,
+    author: r.created_by.display_name,
+    kind: REVIEW_KIND_UZ[r.kind] ?? r.kind,
+    text: r.note,
+    subject: `${ev.hypothesis_id} · v${ev.hypothesis_version}`,
+  }))
+}
+
+/** Analyst records as notes, with their state (active, superseded, withdrawn) and verification. */
+export function notesFromRecords(records: readonly AnalystEvidenceOut[]): NoteView[] {
+  return records.map((r) => ({
+    id: `record:${r.record_id}`,
+    at: r.created_at,
+    author: r.created_by.display_name,
+    kind: 'Tahlilchi yozuvi',
+    text: r.status === 'withdrawn' && r.withdrawn_reason ? `${r.title} — qaytarib olindi: ${r.withdrawn_reason}` : r.note ? `${r.title} — ${r.note}` : r.title,
+    subject: r.hypothesis_ids.join(', ') || null,
+    dataClass: r.data_class,
+    tags: [RECORD_STATUS[r.status], ...(r.verified ? [{ label: 'Tasdiqlangan', tone: 'success' as const }] : [])],
+  }))
+}
+
+const CLOSED_REVIEW: ReadonlySet<string> = new Set(['accepted', 'rejected', 'not_needed'])
+
+/**
+ * The flow's counts from what the page already loaded: the case's signals, its market events, the matrix, the run's
+ * evidence graph and its recommended actions. Missing information counts distinct unmet requirements across the
+ * hypotheses; evidence counts items once however many hypotheses use them.
+ */
+export function flowSteps(input: {
+  signals?: number | null
+  events?: number | null
+  matrix?: HypothesisMatrix | null
+  graph?: EvidenceGraph | null
+  actions?: RecommendedActions | null
+}): FlowStep[] {
+  const { matrix, graph, actions } = input
+  const missing = matrix ? new Set(matrix.rows.flatMap((r) => r.missing_data.filter((m) => !m.met).map((m) => m.requirement_id))).size : null
+  return [
+    { id: 'alert', label: 'Signal', count: input.signals ?? null },
+    { id: 'event', label: 'Bozor hodisasi', count: input.events ?? null, target: 'hodisa' },
+    { id: 'hypotheses', label: 'Gipotezalar', count: matrix ? matrix.rows.length : null, target: 'gipotezalar' },
+    { id: 'tests', label: 'Analitik testlar', count: graph ? graph.nodes.filter((n) => n.ref.node_type === 'analytical_test').length : null, target: 'dalillar' },
+    { id: 'evidence', label: 'Dalillar', count: graph ? graph.evidence.length : null, target: 'dalillar' },
+    { id: 'missing', label: 'Yetishmayotgan ma’lumot', count: missing, target: 'gipotezalar' },
+    { id: 'next', label: 'Keyingi qadam', count: actions ? actions.evidence_requests.filter((r) => !CLOSED_REVIEW.has(r.review_status)).length : null, target: 'harakatlar' },
+  ]
+}
+
+/**
+ * The fields of a price explanation (GET /price-explanations/{id}, xray-dna) the observed-vs-expected block reads,
+ * including its path: cumulative log changes from the base period (path[0] all zero; a null observed_log is a
+ * missing period; expected values are null when the decomposition is not valid). The generated ExplanationOut fits
+ * it structurally.
+ */
+export interface ExplanationLike {
+  context: { provenance: string }
+  event_start: string
+  event_end: string
+  observed_change_pct: number
+  expected_change_pct: number | null
+  residual_change_pct: number | null
+  prediction_interval: { ci_low?: number | null; ci_high?: number | null; level?: number | null } | null
+  model_version: string
+  path?: readonly { period: string; observed_log: number | null; expected_log: number | null; expected_low_log: number | null; expected_high_log: number | null }[]
+  base_price?: number | null
+  unit_label?: string | null
+}
+
+export const PERCENT_FROM_BASE = '% (bazaviy davrga nisbatan)'
+
+/**
+ * The observed-vs-expected block from a price explanation. Values are exact conversions of the path's log changes:
+ * the price level base_price·e^log when the series has one unit, otherwise the change 100·(e^log − 1) in percent
+ * from the base period. Nothing is drawn as expected when the engine reports no valid model.
+ */
+export function fromExplanation(ex: ExplanationLike) {
+  const price = ex.base_price != null && ex.base_price > 0 && ex.unit_label != null
+  const base = ex.base_price ?? 0
+  const conv = (log: number | null) => (log === null ? null : price ? base * Math.exp(log) : 100 * Math.expm1(log))
+  const path = ex.path ?? []
+  const observed: SeriesPoint[] = path.map((s) => ({ date: s.period, value: conv(s.observed_log), ref: null }))
+  const expectedPath: ExpectedPathStep[] = path.map((s) => ({ date: s.period, value: conv(s.expected_log), low: conv(s.expected_low_log), high: conv(s.expected_high_log) }))
+  const pi = ex.prediction_interval
+  const expected: ExpectedEndPoint | null =
+    ex.expected_change_pct === null
+      ? null
+      : {
+          observedPct: ex.observed_change_pct,
+          expectedPct: ex.expected_change_pct,
+          lowPct: pi?.ci_low ?? null,
+          highPct: pi?.ci_high ?? null,
+          level: pi?.level ?? null,
+          residualPct: ex.residual_change_pct,
+          baseDate: path[0]?.period ?? ex.event_start,
+          endDate: path.at(-1)?.period ?? ex.event_end,
+          model: ex.model_version,
+        }
+  return {
+    dataClass: ex.context.provenance,
+    unit: price ? (ex.unit_label as string) : PERCENT_FROM_BASE,
+    observed,
+    expectedPath: expected && expectedPath.some((s) => s.value !== null) ? expectedPath : null,
+    expected,
+    expectedUnavailableReason: expected ? null : 'Ishonchli model moslashtirilmagan: kutilgan qiymat hisoblanmadi.',
+    window: { start: ex.event_start, end: ex.event_end },
   }
 }

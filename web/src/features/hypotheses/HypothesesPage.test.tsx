@@ -130,6 +130,14 @@ describe('HypothesesPage', () => {
     await waitFor(() => expect(calls.some((c) => c.url.pathname === '/api/v1/sources/lineage' && c.url.searchParams.get('dataset_id') === 'test_dataset')).toBe(true))
   })
 
+  it('shows the investigation flow with counts from the loaded data', async () => {
+    stubApi(BASE)
+    renderPage()
+    const flow = await screen.findByRole('navigation', { name: 'Tekshiruv oqimi' }, WAIT)
+    await waitFor(() => expect(within(flow).getByRole('link', { name: new RegExp(`^${MATRIX.rows.length}\\s*Gipotezalar$`) })).toBeTruthy(), WAIT)
+    expect(within(flow).getByRole('link', { name: /Keyingi qadam/ }).getAttribute('href')).toBe('#harakatlar')
+  })
+
   it('does not carry a cancelled review note over to the next review', async () => {
     stubApi(BASE)
     renderPage()

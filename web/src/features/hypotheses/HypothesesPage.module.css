@@ -365,6 +365,60 @@
   gap: var(--tz-space-3);
 }
 
+/* The investigation flow: one line of steps with their counts. */
+.flow {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.flowList {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flowStep {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tz-space-1);
+  color: var(--tz-color-ink-3);
+}
+
+.flowLink {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--tz-space-1);
+  padding: var(--tz-space-1) var(--tz-space-2);
+  border-radius: var(--tz-radius-xs);
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+a.flowLink:hover {
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink);
+}
+
+a.flowLink:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.flowLabel {
+  color: inherit;
+}
+
+.flowCount {
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-semibold);
+}
+
 /* Shared blocks. */
 .block {
   display: grid;
