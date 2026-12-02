@@ -1,9 +1,36 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
 import { RegionMap, type RegionValue } from './RegionMap'
+import type { RegionMapCanvasProps } from './RegionMapCanvas'
 import { soatoByRegionId } from './regions'
+import { webglAvailable } from './webgl'
+
+// jsdom has no WebGL; the canvas-path tests switch this on and get the stub canvas below instead of MapLibre.
+vi.mock('./webgl', () => ({ webglAvailable: vi.fn(() => false) }))
+vi.mock('./RegionMapCanvas', () => ({
+  default: (props: RegionMapCanvasProps) => (
+    <div data-testid="canvas" data-focused={props.focused ?? ''}>
+      {props.regions.map((r) => (
+        <button key={r.soato} type="button" onClick={() => props.onSelect(r.soato)}>
+          {`xarita ${r.soato}`}
+        </button>
+      ))}
+      <button type="button" onClick={() => props.onHover('1735', { x: 900, y: 50 })}>
+        ustida 1735 yuqori o‘ngda
+      </button>
+      <button type="button" onClick={() => props.onHover('1712', { x: 100, y: 350 })}>
+        ustida 1712 pastki chapda
+      </button>
+      <button type="button" onClick={() => props.onHover(null, null)}>
+        chiqish
+      </button>
+    </div>
+  ),
+}))
+
+afterEach(() => vi.mocked(webglAvailable).mockReturnValue(false))
 
 // Values as a host would pass them (texts formatted by the host from a service's values).
 const VALUES = new Map<string, RegionValue>([
@@ -68,5 +95,58 @@ describe('RegionMap', () => {
     expect(within(section).queryByRole('heading')).toBeNull()
     expect(soatoByRegionId('qoraqalpogiston')).toBe('1735')
     expect(soatoByRegionId('nowhere')).toBeNull()
+  })
+
+  describe('with WebGL (stub canvas)', () => {
+    async function renderWithCanvas(onSelect = vi.fn()) {
+      vi.mocked(webglAvailable).mockReturnValue(true)
+      renderMap(onSelect)
+      return { onSelect, canvas: await screen.findByTestId('canvas') }
+    }
+
+    it('selects from the map only regions that have a value, as the table does', async () => {
+      const { onSelect } = await renderWithCanvas()
+      fireEvent.click(screen.getByRole('button', { name: 'xarita 1703' }))
+      expect(onSelect).toHaveBeenCalledWith('1703')
+      // Navoiy (1712) has no value: hatched on the map, no button in the table, so no selection from the map either.
+      fireEvent.click(screen.getByRole('button', { name: 'xarita 1712' }))
+      expect(onSelect).toHaveBeenCalledTimes(1)
+    })
+
+    it('opens the tooltip toward the frame’s centre, so it is never cut at an edge', async () => {
+      const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000)
+      const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+      try {
+        const { canvas } = await renderWithCanvas()
+        const frame = canvas.parentElement!
+        fireEvent.click(screen.getByRole('button', { name: 'ustida 1735 yuqori o‘ngda' }))
+        let tip = frame.querySelector<HTMLElement>('[aria-hidden="true"]')!
+        expect(tip.textContent).toBe('Qoraqalpog‘iston12 991▼ −120')
+        expect([tip.style.right, tip.style.top, tip.style.left, tip.style.bottom]).toEqual(['112px', '62px', '', ''])
+        fireEvent.click(screen.getByRole('button', { name: 'ustida 1712 pastki chapda' }))
+        tip = frame.querySelector<HTMLElement>('[aria-hidden="true"]')!
+        expect(tip.textContent).toBe('Navoiykuzatuv yo‘q')
+        expect([tip.style.left, tip.style.bottom, tip.style.right, tip.style.top]).toEqual(['112px', '62px', '', ''])
+        fireEvent.click(screen.getByRole('button', { name: 'chiqish' }))
+        expect(frame.querySelector('[aria-hidden="true"]')).toBeNull()
+      } finally {
+        width.mockRestore()
+        height.mockRestore()
+      }
+    })
+
+    it('keeps the keyboard’s highlight on the map when the pointer crosses another row', async () => {
+      const { canvas } = await renderWithCanvas()
+      const andijon = screen.getByRole('button', { name: 'Andijon' })
+      fireEvent.focus(andijon)
+      expect(canvas.dataset.focused).toBe('1703')
+      const cityRow = screen.getByRole('button', { name: 'Toshkent shahri' }).closest('tr')!
+      fireEvent.pointerEnter(cityRow)
+      expect(canvas.dataset.focused).toBe('1726')
+      fireEvent.pointerLeave(cityRow)
+      expect(canvas.dataset.focused).toBe('1703')
+      fireEvent.blur(andijon)
+      expect(canvas.dataset.focused).toBe('')
+    })
   })
 })

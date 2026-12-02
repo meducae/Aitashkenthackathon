@@ -128,9 +128,10 @@
   color: var(--tz-color-ink);
   font: var(--tz-type-meta, var(--tz-type-caption));
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  /* Opens toward the frame's centre (RegionMap's tooltipPosition), so at most half the frame is ever needed. */
+  max-width: min(16rem, 45%);
+  overflow-wrap: anywhere;
   pointer-events: none;
-  transform: translate(12px, 12px);
 }
 
 .mapFrame {
