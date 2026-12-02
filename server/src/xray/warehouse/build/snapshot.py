@@ -128,18 +128,11 @@ def _contracts_context(
     store: LocalObjectStore, inputs: Inputs, settings: Settings
 ) -> tuple[dict[str, ContractInfo], dict[str, observed.SourceFile]]:
     """Per contract: the published name and unit from the newest listing page that has it (uzex.uz ContractsSumNew)."""
-    info: dict[str, ContractInfo] = {}
-    parsed_listing: dict[str, observed.SourceFile] = {}
-    for row in inputs.files.get("uzex_contracts", []):
-        parsed = ingest.parse_stored(row, ingest.read_bytes(row, store, settings))
-        parsed_listing[str(row.id)] = observed.SourceFile(
-            str(row.id), row.original_name, parsed, sha256=row.sha256
-        )
-        stamp = row.received_at.date().isoformat()
-        for c in parsed.contracts:
-            info[c.contract_id] = ContractInfo(
-                c.contract_id, c.name, c.unit_raw, f"uzex.uz shartnomalar ro‘yxati (ContractsSumNew), {stamp}"
-            )
+    info, pages = ingest.contract_context(inputs.files.get("uzex_contracts", []), store, settings)
+    parsed_listing = {
+        str(row.id): observed.SourceFile(str(row.id), row.original_name, parsed, sha256=row.sha256)
+        for row, parsed in pages
+    }
     return info, parsed_listing
 
 

@@ -96,7 +96,8 @@ def parse_monitoring_csv(data: bytes, contracts: dict[str, ContractInfo] | None 
     text = data.decode("utf-8-sig")
     reader = csv.DictReader(io.StringIO(text))
     out = Parsed(columns=list(reader.fieldnames or []), encoding="utf-8", rows=0)
-    for line, row in enumerate(reader, start=1):
+    for row in reader:
+        line = reader.line_num  # the file's own line number (header = 1), as lineage reads it
         out.rows += 1
         try:
             day = date.fromisoformat(row["sana"])

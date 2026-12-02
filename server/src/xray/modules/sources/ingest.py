@@ -294,6 +294,25 @@ def registry_path(row: FileRow, settings: Settings | None = None) -> Path:
     return settings.registry_dir / row.origin_ref.removeprefix(REGISTRY_PREFIX)
 
 
+def contract_context(
+    rows: list[FileRow], store: LocalObjectStore, settings: Settings | None = None
+) -> tuple[dict[str, uzex.ContractInfo], list[tuple[FileRow, Parsed]]]:
+    """Per contract: the published name and unit from the newest listing page that has it (uzex.uz ContractsSumNew).
+    `rows` are uzex_contracts files oldest first, as a snapshot's inputs list them; the snapshot build and the proof
+    re-parse (sources.verify) both use this, so a monitoring page is read with the same units both times."""
+    info: dict[str, uzex.ContractInfo] = {}
+    parsed_pages: list[tuple[FileRow, Parsed]] = []
+    for row in rows:
+        parsed = parse_stored(row, read_bytes(row, store, settings))
+        parsed_pages.append((row, parsed))
+        stamp = row.received_at.date().isoformat()
+        for c in parsed.contracts:
+            info[c.contract_id] = uzex.ContractInfo(
+                c.contract_id, c.name, c.unit_raw, f"uzex.uz shartnomalar ro‘yxati (ContractsSumNew), {stamp}"
+            )
+    return info, parsed_pages
+
+
 # ------------------------------------------------------------------------------------------------------- parse
 def _registry_csv(data: bytes) -> Parsed:
     """Structure of an organizer CSV: header, row widths (record errors carry line numbers), row count. The record
