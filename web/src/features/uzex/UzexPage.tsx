@@ -1,0 +1,343 @@
+/**
+ * UZEX kuzatuvi (/uzex): the analysts' daily spreadsheet as a surveillance matrix, plus the CSV verification panel.
+ * All state is in the URL; every figure comes from the surveillance API.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { problemMessage } from '../../api/client'
+import { useAuth } from '../../app/auth'
+import {
+  Button,
+  Drawer,
+  EmptyState,
+  ErrorState,
+  Notice,
+  PageHeader,
+  Pagination,
+  SegmentedControl,
+  Skeleton,
+  Tabs,
+  useToast,
+} from '../../design-system/components'
+import { formatDate, formatNumber } from '../../lib/format'
+import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
+import { downloadFile } from '../shared/download'
+import { matrixExportHref, useDatasets, useMatrix } from './api'
+import { CellInspector } from './CellInspector'
+import {
+  EPISODE_MODES,
+  PAGE_SIZE,
+  SORTS,
+  activeFilterCount,
+  eligibleDatasets,
+  parseFilters,
+  seriesSearch,
+  toMatrixQuery,
+  toSearchParams,
+  withFilters,
+  type CellView,
+  type MatrixFilters,
+} from './filters'
+import { MatrixGrid, type GridPosition } from './MatrixGrid'
+import { MatrixLegend } from './MatrixLegend'
+import { ActiveFilterChips, MatrixFiltersForm } from './MatrixFilters'
+import { alignCells, episodeSpans, legendMap } from './matrixModel'
+import type { MatrixRow } from './types'
+import { UploadPanel } from './UploadPanel'
+import styles from './UzexPage.module.css'
+
+const VIEWS: { id: CellView; label: string }[] = [
+  { id: 'both', label: 'Narx va o‘zgarish' },
+  { id: 'price', label: 'Narx' },
+  { id: 'change', label: 'O‘zgarish' },
+]
+
+export default function UzexPage() {
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { can } = useAuth()
+  const toast = useToast()
+  const filters = useMemo(() => parseFilters(params), [params])
+  const tab = params.get('tab') === 'csv' ? 'csv' : 'matrix'
+
+  const datasetsQ = useDatasets()
+  const eligible = useMemo(() => eligibleDatasets(datasetsQ.data ?? [], filters.synthetic), [datasetsQ.data, filters.synthetic])
+  const requested = filters.dataset ? datasetsQ.data?.find((d) => d.dataset_id === filters.dataset) : undefined
+  const blocked = Boolean(requested && !eligible.includes(requested))
+  const dataset = blocked ? undefined : (requested ?? eligible[0])
+
+  const query = useMemo(
+    () => (dataset ? toMatrixQuery({ ...filters, dataset: dataset.dataset_id }) : null),
+    [filters, dataset],
+  )
+  const matrixQ = useMatrix(query)
+  const data = matrixQ.data
+  const queryKey = JSON.stringify(query)
+
+  const [active, setActive] = useState<{ key: string; pos: GridPosition } | null>(null)
+  const activePos = active?.key === queryKey ? active.pos : null
+  const onActiveChange = useCallback((pos: GridPosition) => setActive({ key: queryKey, pos }), [queryKey])
+
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
+
+  const update = useCallback(
+    (change: Partial<MatrixFilters>) => {
+      const next = toSearchParams(withFilters(filters, change))
+      if (tab === 'csv') next.set('tab', 'csv')
+      setParams(next, { replace: true })
+    },
+    [filters, tab, setParams],
+  )
+
+  const setTab = (key: string) => {
+    const next = new URLSearchParams(params)
+    if (key === 'csv') next.set('tab', 'csv')
+    else next.delete('tab')
+    setParams(next, { replace: true })
+  }
+
+  useEffect(() => {
+    document.title = 'UZEX kuzatuvi'
+  }, [])
+
+  const openSeries = useCallback(
+    (row: MatrixRow, date: string | null) => {
+      if (!dataset) return
+      navigate(`/uzex/${encodeURIComponent(row.entity_id)}?${seriesSearch(row, dataset.dataset_id, filters.synthetic, date)}`, {
+        state: { back: `${location.pathname}${location.search}` },
+      })
+    },
+    [dataset, filters.synthetic, navigate, location.pathname, location.search],
+  )
+  const onOpenEpisode = useCallback((row: MatrixRow, date: string | null) => openSeries(row, date), [openSeries])
+  const onOpenSeries = useCallback((row: MatrixRow) => openSeries(row, null), [openSeries])
+
+  const doExport = async () => {
+    if (!query) return
+    setExporting(true)
+    try {
+      const name = await downloadFile(matrixExportHref(query), `uzex-matritsa-${query.dataset_id}.xlsx`)
+      toast.show({ tone: 'success', title: 'Eksport tayyor', description: name })
+    } catch (error) {
+      toast.show({ tone: 'critical', title: 'Eksport qilinmadi', description: problemMessage(error) })
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const legend = useMemo(() => legendMap(data?.legend ?? []), [data?.legend])
+  const activeRow = activePos && data ? data.rows[activePos.row] : undefined
+  const activeDate = activePos && data && activePos.col >= 1 && activePos.col <= data.dates.length ? data.dates[activePos.col - 1] : null
+  const activeCells = useMemo(() => (activeRow && data ? alignCells(activeRow, data.dates) : []), [activeRow, data])
+  const activeCell = activeDate && data ? activeCells[data.dates.indexOf(activeDate)] : undefined
+  const activeInEpisode = activeDate && data ? episodeSpans(activeCells)[data.dates.indexOf(activeDate)] !== null : false
+
+  const filterCount = activeFilterCount(filters)
+  const mode = EPISODE_MODES.find((m) => m.id === filters.mode)
+  const sortLabel = SORTS.find((s) => s.id === filters.sort)?.label
+
+  const header = (
+    <PageHeader
+      title="UZEX kuzatuvi"
+      description="Korxona × sana matritsasi: kunlik narxlar, o‘zgarishlar va ketma-ket o‘sish epizodlari. Rang faqat hujjatlashtirilgan shartni bildiradi."
+      meta={
+        dataset ? (
+          <span className={styles.headerMeta}>
+            <DataClassBadge value={dataset.data_class} />
+            <span>
+              {dataset.label} · {formatDate(dataset.coverage_start)} – {formatDate(dataset.coverage_end)} ·{' '}
+              {formatNumber(dataset.series_count)} narx qatori
+            </span>
+            <SourceLink url={dataset.source_url} />
+          </span>
+        ) : undefined
+      }
+      actions={
+        tab === 'matrix' && can('market.export') && query ? (
+          <Button iconStart="download" onPress={doExport} isLoading={exporting} isDisabled={!data || data.total_rows === 0}>
+            Excel (.xlsx)
+          </Button>
+        ) : undefined
+      }
+    />
+  )
+
+  let matrixBody: React.ReactNode
+  if (datasetsQ.isPending) {
+    matrixBody = <MatrixSkeleton />
+  } else if (datasetsQ.isError) {
+    matrixBody = (
+      <ErrorState
+        title="Ma’lumotlar to‘plamlari yuklanmadi"
+        description={problemMessage(datasetsQ.error)}
+        onRetry={() => datasetsQ.refetch()}
+        isRetrying={datasetsQ.isFetching}
+      />
+    )
+  } else if (blocked) {
+    matrixBody = (
+      <Notice
+        tone="warning"
+        title="Bu to‘plam boshqa rejimda ochiladi"
+        action={
+          <Button size="sm" onPress={() => update({ synthetic: !filters.synthetic })}>
+            {filters.synthetic ? 'Kuzatilgan ma’lumotlarga qaytish' : 'Sintetik baholash rejimini yoqish'}
+          </Button>
+        }
+      >
+        {requested?.label}: {requested?.data_class === 'synthetic_evaluation' ? 'sintetik baholash maʼlumoti faqat o‘z rejimida ko‘rsatiladi.' : 'kuzatilgan maʼlumot sintetik rejimda ko‘rsatilmaydi.'}
+      </Notice>
+    )
+  } else if (!dataset) {
+    matrixBody = (
+      <EmptyState
+        icon="layer"
+        title={filters.synthetic ? 'Sintetik baholash to‘plami yo‘q' : 'Kunlik narx qatorlari hali yuklanmagan'}
+        description={
+          filters.synthetic
+            ? 'Joriy snapshotda sintetik baholash maʼlumotlari yo‘q.'
+            : 'Joriy snapshotda kunlik narx qatori bor maʼlumotlar to‘plami topilmadi. Manbalar yuklangach matritsa shu yerda ochiladi.'
+        }
+      />
+    )
+  } else if (matrixQ.isPending) {
+    matrixBody = <MatrixSkeleton />
+  } else if (matrixQ.isError && !data) {
+    matrixBody = (
+      <ErrorState
+        title="Matritsa yuklanmadi"
+        description={problemMessage(matrixQ.error)}
+        onRetry={() => matrixQ.refetch()}
+        isRetrying={matrixQ.isFetching}
+      />
+    )
+  } else if (data && data.rows.length === 0) {
+    matrixBody = (
+      <EmptyState
+        icon="filter"
+        title="Filtrlarga mos qator yo‘q"
+        description="Tanlangan tovar, korxona yoki sana oralig‘ida kunlik narx kuzatuvi topilmadi."
+        action={
+          filterCount > 0 ? (
+            <Button onPress={() => update({ registry: null, products: [], entities: [], from: null, to: null, minMove: 0 })}>
+              Filtrlarni tozalash
+            </Button>
+          ) : undefined
+        }
+      />
+    )
+  } else if (data) {
+    const first = data.offset + 1
+    const last = data.offset + data.rows.length
+    matrixBody = (
+      <>
+        {matrixQ.isError && (
+          <Notice tone="critical" title="Yangilab bo‘lmadi">
+            {problemMessage(matrixQ.error)} Oldingi natija ko‘rsatilmoqda.
+          </Notice>
+        )}
+        <div className={styles.matrixBar}>
+          <p className={styles.summary} aria-live="polite">
+            {formatNumber(first)}–{formatNumber(last)} / {formatNumber(data.total_rows)} qator ·{' '}
+            {formatDate(data.dates[0])} – {formatDate(data.dates.at(-1))} · {mode?.label} rejim
+            {filters.minMove > 0 ? ` · ≥ ${formatNumber(filters.minMove, 1)}%` : ''} · saralash: {sortLabel}
+            {matrixQ.isFetching ? ' · yangilanmoqda…' : ''}
+          </p>
+          <SegmentedControl label="Katakda" options={VIEWS} value={filters.view} onChange={(view) => update({ view })} size="sm" />
+        </div>
+        <div className={styles.matrixLayout}>
+          <MatrixGrid
+            data={data}
+            view={filters.view}
+            sort={filters.sort}
+            onSortChange={(sort) => update({ sort })}
+            active={activePos}
+            onActiveChange={onActiveChange}
+            onOpenEpisode={onOpenEpisode}
+            onOpenSeries={onOpenSeries}
+            caption={`Narx matritsasi: ${data.context.dataset_label}`}
+            isUpdating={matrixQ.isFetching}
+          />
+          <CellInspector
+            row={activeRow}
+            date={activeDate}
+            cell={activeCell}
+            inEpisode={activeInEpisode}
+            legend={legend}
+            onOpenEpisode={onOpenEpisode}
+            onOpenSeries={onOpenSeries}
+          />
+        </div>
+        <Pagination
+          hasPrevious={filters.page > 0}
+          hasNext={last < data.total_rows}
+          onPrevious={() => update({ page: filters.page - 1 })}
+          onNext={() => update({ page: filters.page + 1 })}
+          summary={`${formatNumber(first)}–${formatNumber(last)} / ${formatNumber(data.total_rows)}`}
+          label="Matritsa sahifalari"
+        />
+        <MatrixLegend legend={data.legend} rules={data.rules} limitations={data.limitations} />
+        <p className={styles.footnote}>
+          r = 100 × (P<sub>t</sub> / P<sub>t−1</sub> − 1) ketma-ket kuzatilgan savdo kunlari orasida; epizod R = 100 × (P
+          <sub>oxirgi</sub> / P<sub>oldingi</sub> − 1), kunlik foizlar yig‘indisi emas. Kuzatuvsiz savdo kuni o‘zgarmagan narx
+          hisoblanmaydi va oldingi narx bilan to‘ldirilmaydi. Har bir sahifada {PAGE_SIZE} tagacha qator.
+        </p>
+      </>
+    )
+  }
+
+  const filterForm = (
+    <MatrixFiltersForm filters={filters} datasets={eligible} dataset={dataset} onChange={update} />
+  )
+
+  const matrixTab = (
+    <div className={styles.stack}>
+      <NonObservedNotice value={dataset?.data_class} datasetLabel={dataset?.label} />
+      <section className={styles.filterPanel} aria-label="Filtrlar">
+        <div className={styles.filtersInline}>{filterForm}</div>
+        <div className={styles.filtersDrawer}>
+          <Drawer
+            title="Filtrlar"
+            isOpen={filtersOpen}
+            onOpenChange={setFiltersOpen}
+            trigger={
+              <Button iconStart="sliders">
+                {filterCount ? `Filtrlar (${filterCount})` : 'Filtrlar'}
+              </Button>
+            }
+          >
+            {filterForm}
+          </Drawer>
+        </div>
+        <ActiveFilterChips filters={filters} dataset={dataset} onChange={update} />
+      </section>
+      {matrixBody}
+    </div>
+  )
+
+  return (
+    <div className={styles.page}>
+      {header}
+      <Tabs
+        label="UZEX kuzatuvi bo‘limlari"
+        selectedKey={tab}
+        onSelectionChange={setTab}
+        items={[
+          { id: 'matrix', label: 'Matritsa', content: matrixTab },
+          { id: 'csv', label: 'CSV tekshiruvi', content: <UploadPanel /> },
+        ]}
+      />
+    </div>
+  )
+}
+
+function MatrixSkeleton() {
+  return (
+    <div className={styles.skeleton} role="status" aria-label="Matritsa yuklanmoqda">
+      <Skeleton shape="block" height="2.75rem" />
+      <Skeleton shape="block" height="22rem" />
+    </div>
+  )
+}

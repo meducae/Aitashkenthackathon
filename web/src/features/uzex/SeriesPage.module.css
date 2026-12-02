@@ -1,0 +1,199 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-3);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.muted {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.panel {
+  padding: var(--tz-space-3);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+}
+
+.analysis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  padding: var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+  min-width: 0;
+}
+
+.keyFigures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--tz-space-3);
+}
+
+.keyFigures > div {
+  padding: var(--tz-space-3);
+  border-radius: var(--tz-radius-card);
+  background: var(--tz-color-surface-sunken);
+}
+
+.kLabel {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+}
+
+.kValue {
+  color: var(--tz-color-ink);
+  font: var(--tz-type-stat);
+  font-size: var(--tz-text-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.formula {
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--tz-space-1) var(--tz-space-5);
+  margin: 0;
+}
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--tz-space-3);
+  padding-block: var(--tz-space-1);
+  border-bottom: var(--tz-border-width) solid var(--tz-color-border-subtle);
+  font-size: var(--tz-text-sm);
+}
+
+.facts dt {
+  color: var(--tz-color-ink-3);
+}
+
+.facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.subTitle {
+  margin-bottom: var(--tz-space-2);
+  color: var(--tz-color-ink);
+  font: var(--tz-weight-semibold) var(--tz-text-md) / 1.3 var(--tz-font-sans);
+}
+
+.rules {
+  display: grid;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ruleTitle {
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+}
+
+.params {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-1) var(--tz-space-3);
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+}
+
+.params code,
+.ruleTitle code,
+.id {
+  padding: 1px 4px;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-weight-regular) var(--tz-text-xs) / 1.4 var(--tz-font-mono);
+}
+
+.id {
+  display: inline-block;
+  margin: 1px 4px 1px 0;
+}
+
+.signals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+}
+
+.tableScroll {
+  overflow-x: auto;
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tz-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--tz-space-2) var(--tz-space-3);
+  border-bottom: var(--tz-border-width) solid var(--tz-color-border-subtle);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.table thead th {
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-table-head);
+}
+
+.table tbody th {
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-medium);
+}
+
+.table tr[data-selected] > * {
+  background: var(--tz-color-primary-soft);
+}
+
+.table tr[data-used] > th {
+  border-left: 3px solid var(--tz-color-warning-fill);
+}
+
+.table .num {
+  text-align: right;
+}
