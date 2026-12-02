@@ -5,15 +5,30 @@ import { FALLBACK, TOKENS, emissive, fromHsl, readPalette, toHsl } from './palet
 
 const tokensCss = readFileSync(fileURLToPath(new URL('../../design-system/tokens.css', import.meta.url)), 'utf8')
 
+/** A token's colour in tokens.css (its first definition, the :root one), following var() references. */
+function resolveToken(token: string, css = tokensCss, seen: string[] = []): string {
+  if (seen.includes(token)) throw new Error(`token cycle: ${[...seen, token].join(' → ')}`)
+  const match = css.match(new RegExp(`^\\s*${token}:\\s*([^;]+);`, 'm'))
+  if (!match) throw new Error(`${token} is not defined in tokens.css`)
+  const value = match[1].replace(/\/\*.*?\*\//g, '').trim()
+  const ref = value.match(/^var\((--[\w-]+)\)$/)
+  if (ref) return resolveToken(ref[1], css, [...seen, token])
+  if (!/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`${token} is not a six-digit colour: ${value}`)
+  return value.toLowerCase()
+}
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('palette', () => {
   it('the fallbacks are the tokens: no colour of its own', () => {
     for (const [key, token] of Object.entries(TOKENS)) {
-      const match = tokensCss.match(new RegExp(`${token}:\\s*(#[0-9a-fA-F]{6})`))
-      expect(match, token).not.toBeNull()
-      expect(FALLBACK[key as keyof typeof FALLBACK]).toBe(match![1].toLowerCase())
+      expect(FALLBACK[key as keyof typeof FALLBACK], token).toBe(resolveToken(token))
     }
+  })
+
+  it('resolves a token through var() references to its colour', () => {
+    expect(resolveToken('--tz-status-warning', '--tz-status-warning: var(--tz-a);\n--tz-a: var(--tz-b);\n--tz-b: #A9541F;')).toBe('#a9541f')
+    expect(() => resolveToken('--tz-x', '--tz-x: var(--tz-x);')).toThrow(/cycle/)
   })
 
   it('reads the tokens from the host element', () => {
