@@ -41,7 +41,7 @@ export function ResultChart({ descriptor, table, height = 320, events }: ResultC
       ariaLabel={descriptor.description ? `${descriptor.title}. ${descriptor.description}` : descriptor.title}
       height={height}
       events={events}
-      build={(theme, base) => buildOption(descriptor, table, theme, base)}
+      build={(theme, base, size) => buildOption(descriptor, table, theme, base, size)}
       deps={[descriptor, table]}
     />
   )
