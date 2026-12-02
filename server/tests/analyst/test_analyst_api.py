@@ -16,9 +16,12 @@ import pytest
 from analyst_helpers import BASE, SNAPSHOT_ID, analyst_config, ask, kinds, new_session, of
 from sqlalchemy import select
 
+from xray.contracts.analyst import SessionState
 from xray.core.timeutil import tashkent_today
 from xray.db.schema import ai
+from xray.db.schema.audit import events as audit_events
 from xray.modules.analyst import router as analyst_router
+from xray.modules.analyst import store
 from xray.warehouse.access import open_snapshot
 from xray.warehouse.testing import TRUTH
 
@@ -230,7 +233,7 @@ def test_session_list_search_patch_delete(client, users, replay) -> None:  # typ
     assert first not in [s["id"] for s in client.get(f"{BASE}/sessions").json()["items"]]
 
 
-def test_export_formats_carry_results_sources_and_classes(client, users, replay) -> None:  # type: ignore[no-untyped-def]
+def test_export_formats_carry_results_sources_and_classes(client, users, engine, replay) -> None:  # type: ignore[no-untyped-def]
     users.login(client, ["analyst"])
     events = ask(client, new_session(client), "Shakar narxi eksport uchun")
     run_id = of(events, "run.started")[0]["run_id"]
@@ -243,6 +246,13 @@ def test_export_formats_carry_results_sources_and_classes(client, users, replay)
     html_resp = client.get(f"{BASE}/runs/{run_id}/export", params={"format": "html"})
     assert "<script" not in html_resp.text and "Sintetik baholash" in html_resp.text
     assert html_resp.headers["content-security-policy"].startswith("default-src 'none'")
+    with engine.connect() as conn:
+        audited = conn.execute(
+            select(audit_events.c.details["format"].astext).where(
+                audit_events.c.action == "analyst.run_export", audit_events.c.resource_id == run_id
+            )
+        ).scalars()
+        assert sorted(audited) == ["csv", "html", "json"]
 
     users.login(client, ["reviewer"])  # ai.use without market.export
     assert client.get(f"{BASE}/runs/{run_id}/export").status_code in (403, 404)
@@ -287,3 +297,37 @@ def test_suggestions_come_from_snapshot_coverage(client, users) -> None:  # type
     assert answerable and all(s["state"].get("dataset_id") for s in answerable)
     fiscal = [s for s in items if s["requires"]]
     assert fiscal and "awaiting_authorization" in fiscal[0]["requires"][0]
+
+
+def test_one_active_run_per_session_and_two_per_user(client, users, engine, replay) -> None:  # type: ignore[no-untyped-def]
+    owner = users.login(client, ["analyst"])["user"]["id"]
+    sessions = [new_session(client) for _ in range(3)]
+
+    def running(session_id: str) -> str:
+        with engine.begin() as conn:
+            _u, _t, run_id = store.start_turn(
+                conn,
+                owner_id=owner,
+                session_id=session_id,
+                question="Davom etmoqda",
+                mode="standard",
+                model="claude-sonnet-5-5",
+                context={},
+                state=SessionState(),
+                snapshot_id=None,
+                request_id=None,
+            )
+        return run_id
+
+    first = running(sessions[0])
+    resp = client.post(f"{BASE}/sessions/{sessions[0]}/turns", json={"text": "Yana savol"})
+    assert (
+        resp.status_code == 429
+        and resp.json()["code"] == "run_in_progress"
+        and resp.json()["run_id"] == first
+    )
+    running(sessions[1])
+    resp = client.post(f"{BASE}/sessions/{sessions[2]}/turns", json={"text": "Uchinchi savol"})
+    assert resp.status_code == 429 and resp.json()["code"] == "too_many_active_runs"
+    assert client.post(f"{BASE}/runs/{first}/cancel").status_code == 200
+    assert kinds(ask(client, sessions[2], "Shakar narxi qanday o‘zgardi?"))[-1] == "run.finished"

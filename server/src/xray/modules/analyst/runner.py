@@ -335,7 +335,7 @@ class AnalystRun:
         nudged = False
         for _round in range(self.limits.max_rounds):
             await self._check_cancelled()
-            self._check_budgets()
+            await self._check_budgets()
             params = build_request(
                 limits=self.limits,
                 system=system,
@@ -388,12 +388,15 @@ class AnalystRun:
             self.cancel_reason = "user"
             raise asyncio.CancelledError
 
-    def _check_budgets(self) -> None:
-        spent = self.usage.budget_tokens
-        if spent >= self.limits.max_run_tokens:
+    async def _check_budgets(self) -> None:
+        if self.usage.budget_tokens >= self.limits.max_run_tokens:
             raise RunAborted("budget_exceeded", f"run token budget {self.limits.max_run_tokens} reached")
-        if self.cfg.daily_token_budget and self.inp.used_tokens_today + spent >= self.cfg.daily_token_budget:
-            raise RunAborted("budget_exceeded", "daily token budget reached")
+        if self.cfg.daily_token_budget:
+            # Re-read before every model request: the user's other runs spend from the same day (this run's own
+            # requests are already recorded there by _account).
+            used = await self._db(store.used_tokens, self.inp.owner_id, tashkent_today())
+            if used >= self.cfg.daily_token_budget:
+                raise RunAborted("budget_exceeded", "daily token budget reached")
 
     async def _account(self, turn: ModelTurn) -> None:
         self.usage = self.usage + turn.usage

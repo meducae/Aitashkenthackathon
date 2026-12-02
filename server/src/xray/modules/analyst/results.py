@@ -214,33 +214,6 @@ def resolve_path(stored: Stored, path: str) -> Any:
     raise RefError(f"invalid path: {path}")
 
 
-def candidate_numbers(stored: Stored) -> list[float]:
-    """Every number a text may quote from this result: facts, numeric cells, column aggregates, counts."""
-    out: list[float] = [float(stored.row_count), float(len(stored.rows))]
-    for fact in stored.facts.values():
-        number = as_number(fact.get("value"))
-        if number is not None:
-            out.append(number)
-    for col in stored.columns:
-        if col.type not in NUMERIC_TYPES:
-            continue
-        for value in stored.values(col.name):
-            number = as_number(value)
-            if number is not None:
-                out.append(number)
-        for agg in ("sum", "mean", "median"):
-            number = as_number(aggregate(stored, col.name, agg))
-            if number is not None:
-                out.append(number)
-    for key in ("eligible_observations", "excluded_observations"):
-        number = as_number(stored.quality.get(key))
-        if number is not None:
-            out.append(number)
-    for ref in stored.source_refs:
-        out.append(float(ref.observation_count))
-    return out
-
-
 def method_numbers(stored: Stored) -> list[float]:
     """Numbers a methodology text may quote: method parameters and request parameters."""
     out: list[float] = []

@@ -330,6 +330,24 @@ def get_run(conn: Connection, owner_id: str, run_id: str) -> RunOut:
     return run_out(row)
 
 
+def lock_owner_runs(conn: Connection, owner_id: str) -> None:
+    """Serialize run starts of one user until the transaction ends, so the active-run count cannot race."""
+    conn.execute(select(func.pg_advisory_xact_lock(func.hashtext(literal(f"analyst-runs:{owner_id}")))))
+
+
+def active_runs(conn: Connection, owner_id: str, since: datetime) -> list[tuple[str, str]]:
+    """(run_id, session_id) of the user's queued or running runs started after `since`. Older rows that still say
+    running belong to a process that stopped; they no longer count."""
+    rows = conn.execute(
+        select(r.c.id, r.c.session_id).where(
+            r.c.owner_id == _uuid(owner_id),
+            r.c.status.in_(("queued", "running")),
+            r.c.started_at >= since,
+        )
+    ).all()
+    return [(str(row.id), str(row.session_id)) for row in rows]
+
+
 def run_status(conn: Connection, run_id: str) -> str | None:
     return conn.execute(select(r.c.status).where(r.c.id == _uuid(run_id))).scalar_one_or_none()
 
