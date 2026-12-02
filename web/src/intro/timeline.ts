@@ -177,7 +177,11 @@ export const STAGES = [
   { code: '05', label: 'TEKSHIRUV NAVBATI', start: PHASE.resolve },
 ] as const
 
-/** Hero content reveal, staggered (seconds from intro start). */
+/**
+ * Hero content reveal, staggered (seconds from intro start). `light` is the hand-over from the dark stage to the
+ * light landing: it starts once the emblem rests in its final pose (travelEnd), so the page can crossfade the stage
+ * into the identical still of that pose while the hero turns light.
+ */
 export const REVEAL_ITEMS = [
   { key: 'nav', start: 6.0, length: 0.6 },
   { key: 'eyebrow', start: 6.05, length: 0.65 },
@@ -186,7 +190,14 @@ export const REVEAL_ITEMS = [
   { key: 'line3', start: 6.23, length: 0.7 },
   { key: 'lede', start: 6.37, length: 0.65 },
   { key: 'actions', start: 6.49, length: 0.65 },
+  { key: 'light', start: PHASE.travelEnd, length: DURATION - PHASE.travelEnd },
 ] as const
+
+/**
+ * Opacity of the corner brackets around the emblem in its final hero pose. 0: no frame around the emblem
+ * (directive 05: "logodagi frame kerak emas"); the stage corners (hudFrame) are already gone by then.
+ */
+export const FINAL_FRAME = 0
 
 export type RevealKey = (typeof REVEAL_ITEMS)[number]['key']
 
@@ -320,7 +331,7 @@ export function sampleTimeline(tIn: number): IntroFrame {
     hudAnchors: 1 - easeInOutCubic(win(t, P.resolve + 0.05, P.resolve + 0.35)),
     hudNetwork: easeOutCubic(win(t, P.edge2 + 0.08, P.edge2 + 0.45)),
     hudCluster: easeOutCubic(win(t, P.detect - 0.06, P.detect + 0.34)),
-    hudFinal: easeOutCubic(win(t, P.travelEnd - 0.4, P.travelEnd + 0.3)),
+    hudFinal: FINAL_FRAME * easeOutCubic(win(t, P.travelEnd - 0.4, P.travelEnd + 0.3)),
     ledger: easeOutCubic(win(t, P.edge1 + 0.05, P.edge1 + 0.3)) * (1 - easeInOutCubic(win(t, P.resolve, P.resolve + 0.35))),
     ledgerRows: LEDGER_ROWS * win(t, P.ledgerStart, P.ledgerEnd),
     ledgerChecked: LEDGER_ROWS * win(t, P.scanStart + 0.05, P.scanEnd),
