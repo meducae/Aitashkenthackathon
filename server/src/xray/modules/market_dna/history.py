@@ -37,8 +37,8 @@ from xray.contracts.dna import (
     Uncertainty,
 )
 from xray.core.errors import UnprocessableData
-from xray.core.schemas import DataContext, Provenance
-from xray.modules.market_dna.estimate import CHANGE_TOL, MIN_INTERVALS, not_posted_note, wilson
+from xray.core.schemas import OBSERVED_FAMILY, DataContext, Provenance
+from xray.modules.market_dna.estimate import CHANGE_TOL, MIN_INTERVALS, MODEL_VERSION, not_posted_note, wilson
 from xray.modules.screening.stats.common import REGISTRY_SAMPLE, REGISTRY_SAMPLE_LABEL
 from xray.modules.screening.stats.obs_series import (
     AVERAGE_PRICE_TYPES,
@@ -167,8 +167,7 @@ def _context(
     con: duckdb.DuckDBPyConnection, info: DatasetInfo, snapshot_id: str
 ) -> tuple[DataContext, date | None]:
     """The dataset's own class: decisions are observed changes, not estimates."""
-    built = con.execute("SELECT max(built_at) FROM meta.snapshot").fetchone()
-    built_at = built[0] if built else None
+    built_at, built_date = _context_built(con)
     context = DataContext(
         dataset_id=info.dataset_id,
         dataset_label=REGISTRY_SAMPLE_LABEL if info.dataset_id == REGISTRY_SAMPLE else info.label,
@@ -176,11 +175,36 @@ def _context(
         snapshot_id=snapshot_id,
         coverage_start=info.coverage_start,
         coverage_end=info.coverage_end,
-        as_of=built_at,
+        as_of=cast(datetime | None, built_at),
         notes=list(info.notes),
     )
-    built_date = built_at.date() if isinstance(built_at, datetime) else cast(date | None, built_at)
     return context, built_date
+
+
+NOT_ASSESSED_UZ = "Snapshot qurilgan sana yo‘q: kuzatuvning eskirganligi baholanmadi."
+
+
+def staleness(as_of: date, built: date, freq: str) -> tuple[bool, str | None]:
+    """Directive 05 item 7: stale when the latest observation is older than 2 × cadence + 7 days at the build date."""
+    limit = 2 * CADENCE_DAYS[freq] + 7
+    age = (built - as_of).days
+    if age <= limit:
+        return False, None
+    return (
+        True,
+        f"Oxirgi kuzatuv {as_of:%d.%m.%Y}, snapshot {built:%d.%m.%Y} da qurilgan: {age} kun (chegara {limit} kun).",
+    )
+
+
+def snapshot_built(con: duckdb.DuckDBPyConnection) -> date | None:
+    """The snapshot's build date, or None when the snapshot does not state it."""
+    return _context_built(con)[1]
+
+
+def _context_built(con: duckdb.DuckDBPyConnection) -> tuple[object, date | None]:
+    built = con.execute("SELECT max(built_at) FROM meta.snapshot").fetchone()
+    built_at = built[0] if built else None
+    return built_at, built_at.date() if isinstance(built_at, datetime) else cast(date | None, built_at)
 
 
 def _entity(known: dict[str, EntityInfo], entity_id: str, dataset_id: str) -> EntityInfo:
@@ -571,16 +595,9 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
     as_of = periods[-1].shown if periods else None
     stale, stale_reason = False, None
     if as_of is not None and built is None:
-        limitations.append("Snapshot qurilgan sana yo‘q: kuzatuvning eskirganligi baholanmadi.")
+        limitations.append(NOT_ASSESSED_UZ)
     if as_of is not None and built is not None:
-        limit = 2 * CADENCE_DAYS[freq] + 7
-        age = (built - as_of).days
-        if age > limit:
-            stale = True
-            stale_reason = (
-                f"Oxirgi kuzatuv {as_of:%d.%m.%Y}, snapshot {built:%d.%m.%Y} da qurilgan: {age} kun "
-                f"(chegara {limit} kun)."
-            )
+        stale, stale_reason = staleness(as_of, built, freq)
     return DecisionHistoryOut(
         context=context,
         origin=origin,
@@ -589,7 +606,7 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
         series_kind_label_uz=SERIES_KIND_LABELS_UZ[kind],
         entity_id=entity.entity_id,
         entity_label=entity.display_label,
-        owner_id=entity.owner_id if entity.owner_verified else None,
+        owner_id=_owner(entity, context),
         product_key=req.product_key,
         price_type=price_type,
         unit_label=unit_label,
@@ -616,8 +633,14 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
         decisions=decisions,
         events=events,
         parallel_moves=parallel,
+        model_version=MODEL_VERSION,
         limitations=limitations,
     )
+
+
+def _owner(entity: EntityInfo, context: DataContext) -> str | None:
+    """A verified owner, named for observed sources only: sample and simulated sellers appear as codes alone."""
+    return entity.owner_id if entity.owner_verified and context.provenance.value in OBSERVED_FAMILY else None
 
 
 def _no_rows(
@@ -645,7 +668,7 @@ def _no_rows(
         series_kind_label_uz="Narx turi tanlanmagan: bu birlikda mahsulot kuzatuvi yo‘q.",
         entity_id=entity.entity_id,
         entity_label=entity.display_label,
-        owner_id=entity.owner_id if entity.owner_verified else None,
+        owner_id=_owner(entity, context),
         product_key=req.product_key,
         price_type=None,
         unit_label=None,
@@ -672,6 +695,7 @@ def _no_rows(
         decisions=[],
         events=[],
         parallel_moves=[],
+        model_version=MODEL_VERSION,
         limitations=[EMPTY_HISTORY_UZ],
     )
 

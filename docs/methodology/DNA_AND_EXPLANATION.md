@@ -179,6 +179,15 @@ price decisions on the current snapshot. Nothing is stored, so the history alway
 * **Staleness** (directive 05 item 7): `as_of` is the last observation. `stale` when it is older than 2 × cadence
   + 7 days (day 1, week 7, month 31) at the snapshot's build date, with the reason in Uzbek. Without a build date a
   limitation says staleness was not assessed.
+* **Owners**: a verified owner is named (`owner_id`) for observed sources only; synthetic samples and simulated sellers
+  appear as codes alone. The same rule holds in the units list. `model_version` names the Market DNA model used.
+
+`GET /market-dna/units?dataset_id&product_key` (market.read) lists the units that have their own positive, eligible
+rows: their price types (whether any is a posted price), the number of products and observations and the observed
+period. District, city and region averages are left out and counted (`aggregates_left_out`), because a store's
+policy is never built from them. Each unit carries its finest frequency and `stale` by the same rule as the history (null without
+a build date); the `stale` fact, with its reason as the note, belongs to the headline latest date. The screens `/korxonalar` and `/korxonalar/:entityId` read these two routes and the
+stored profiles; every decision opens its rows through `GET /sources/lineage`.
 
 ## 4. Price explanation (`modules/explanation/engine.py`, model `price_explanation/1.1.0`)
 

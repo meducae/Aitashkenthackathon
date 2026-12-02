@@ -307,4 +307,5 @@ class DecisionHistoryOut(ApiModel):
     decisions: list[PriceDecision]
     events: list[DocumentedEvent]
     parallel_moves: list[ParallelMove]
+    model_version: str  # the Market DNA model the history is computed with
     limitations: list[str]
