@@ -166,7 +166,7 @@ def build_dna_world(path: Path) -> WorldTruth:
         " 'retail_observations', ?, ?, 0, ?, NULL)",
         [WORLD, WORLD_START, end, json.dumps(["Faqat avtomatik testlar uchun sun’iy ma’lumot."])],
     )
-    entities = [
+    entities: list[tuple[str, str, str, str | None, bool, str | None]] = [
         ("W1", "enterprise", "W1", "W-OWN-1", True, None),
         ("W2", "enterprise", "W2", "W-OWN-2", True, None),
         ("W3", "enterprise", "W3", "W-OWN-3", True, None),
