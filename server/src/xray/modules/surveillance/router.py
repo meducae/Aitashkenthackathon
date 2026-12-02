@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import Response
-from sqlalchemy import Connection
+from sqlalchemy import Connection, func, select
 
 from xray.contracts.analytics import StrictModel
 from xray.contracts.surveillance import (
@@ -26,9 +27,10 @@ from xray.contracts.surveillance import (
     UploadVerification,
 )
 from xray.core.db import DB
-from xray.core.errors import NotFound, UnprocessableData
+from xray.core.errors import NotFound, TooManyRequests, UnprocessableData
 from xray.core.schemas import JobRef, Page, Provenance
 from xray.core.timeutil import tashkent_today, utcnow
+from xray.db.schema.audit import events as audit_events
 from xray.modules.audit import service as audit
 from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
@@ -213,7 +215,8 @@ def post_run(
     ctx: AnalyticsContextImpl = Depends(analytics_context),
     conn: Connection = DB,
 ) -> JobRef:
-    runner.check_dataset(ctx.duck(), body.dataset_id)
+    if body.dataset_id is not None:  # None: every daily dataset of the current snapshot
+        runner.check_dataset(ctx.duck(), body.dataset_id)
     job_id, status, created = runner.enqueue_run(conn, body.dataset_id, created_by=principal.user_id)
     if not created:
         return JobRef(job_id=str(job_id), status=status, kind=JOB_KIND)
@@ -224,7 +227,7 @@ def post_run(
         actor_username=principal.username,
         ip=client_ip(request),
         resource_type="dataset",
-        resource_id=body.dataset_id,
+        resource_id=body.dataset_id or store.ALL_DAILY,
         details={"job_id": str(job_id), "snapshot_id": ctx.snapshot_id},
     )
     return JobRef(job_id=str(job_id), status="queued", kind=JOB_KIND)
@@ -247,12 +250,13 @@ def post_verify_upload(
             f"Ma’lumot sinfi noma’lum: {data_class}. Ruxsat etilgan: {', '.join(p.value for p in Provenance)}.",
             code="invalid_data_class",
         ) from exc
+    _upload_rate_limit(conn, principal)
     raw = file.file.read(upload.MAX_BYTES + 1)
     rules, rates = _rules_and_rates(conn)
     result = upload.verify_upload(raw, declared, rules, rates)
     audit.record(
         conn,
-        action="surveillance.upload_verified",
+        action=UPLOAD_ACTION,
         actor_id=str(principal.user_id),
         actor_username=principal.username,
         ip=client_ip(request),
@@ -262,8 +266,30 @@ def post_verify_upload(
             "data_class": declared.value,
             "rows_read": result.rows_read,
             "rows_accepted": result.rows_accepted,
-            "episodes": len(result.episodes),
-            "signals": len(result.signals),
+            "episodes": result.episodes_total,
+            "signals": result.signals_total,
         },
     )
     return result
+
+
+UPLOAD_ACTION = "surveillance.upload_verified"
+
+
+def _upload_rate_limit(conn: Connection, principal: Principal) -> None:
+    """At most upload.RATE_LIMIT_PER_MINUTE verifications per user per minute, counted from the audit log (so it holds
+    across API processes)."""
+    recent = conn.execute(
+        select(func.count())
+        .select_from(audit_events)
+        .where(
+            audit_events.c.action == UPLOAD_ACTION,
+            audit_events.c.actor_id == principal.user_id,
+            audit_events.c.at > func.now() - timedelta(seconds=60),
+        )
+    ).scalar_one()
+    if recent >= upload.RATE_LIMIT_PER_MINUTE:
+        raise TooManyRequests(
+            f"Daqiqasiga ko‘pi bilan {upload.RATE_LIMIT_PER_MINUTE} ta fayl tekshiriladi. Birozdan keyin urinib ko‘ring.",
+            code="upload_rate_limited",
+        )

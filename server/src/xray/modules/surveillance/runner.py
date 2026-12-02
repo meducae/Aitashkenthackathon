@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Connection, Engine
+from sqlalchemy import Connection, Engine, select
 
 from xray.core.errors import UnprocessableData
 from xray.modules.ops import jobs
@@ -66,12 +66,42 @@ def enqueue_run(
 ) -> tuple[UUID, str, bool]:
     """The queued or running job that already covers this request, or a new one: (job_id, status, created).
 
-    max_attempts=1: the computation is deterministic, and a retry would store the datasets that succeeded again."""
+    Deduplicated by the ops idempotency key (one per scope, unique in ops.jobs): a finished job releases it here, and
+    two concurrent requests cannot both insert, so the loser returns the winner's job. max_attempts=1: the computation
+    is deterministic, and a retry would store the datasets that succeeded again."""
+    from sqlalchemy import update
+    from sqlalchemy.exc import IntegrityError
+
+    from xray.db.schema.ops import jobs as jobs_table
+
     active = store.active_run_job(conn, dataset_id)
     if active is not None:
         return active.id, str(active.status), False
-    job_id = jobs.enqueue(conn, JOB_KIND, job_payload(dataset_id), created_by=created_by, max_attempts=1)
-    return job_id, "queued", True
+    key = f"{JOB_KIND}|{dataset_id or ALL_DAILY}"
+    conn.execute(
+        update(jobs_table)
+        .where(
+            jobs_table.c.idempotency_key == key, jobs_table.c.status.in_(("succeeded", "failed", "cancelled"))
+        )
+        .values(idempotency_key=None)
+    )
+    try:
+        with conn.begin_nested():
+            job_id = jobs.enqueue(
+                conn,
+                JOB_KIND,
+                job_payload(dataset_id),
+                created_by=created_by,
+                idempotency_key=key,
+                max_attempts=1,
+            )
+    except IntegrityError:  # a concurrent request inserted the same key first
+        row = conn.execute(
+            select(jobs_table.c.id, jobs_table.c.status).where(jobs_table.c.idempotency_key == key)
+        ).one()
+        return row.id, str(row.status), False
+    status = conn.execute(select(jobs_table.c.status).where(jobs_table.c.id == job_id)).scalar_one()
+    return job_id, str(status), status == "queued"
 
 
 def run_datasets(
@@ -102,6 +132,8 @@ def run_datasets(
         else:
             metas = [check_dataset(con, d) for d in dataset_ids]
         with engine.begin() as conn:
+            if job_id is not None:
+                store.fail_leftover_runs(conn, job_id)
             seed_default_rules(conn)
             rules = apply_requirements(conn, load_active_rules(conn))
             rates = load_base_rates(conn)

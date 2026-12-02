@@ -49,7 +49,7 @@ from xray.modules.surveillance.detectors import (
     swing_signals,
 )
 from xray.modules.surveillance.engine import (
-    WEEKDAY_ASSUMPTION,
+    WEEKDAY_RULE,
     Change,
     EpisodeParams,
     EpisodeSpan,
@@ -92,13 +92,20 @@ LIMIT_MULTI = (
 
 
 def calendar_limitation(calendar: TradingCalendar) -> str:
-    if calendar.basis == WEEKDAY_ASSUMPTION and calendar.calendar_id is None:
+    """The calendar basis in words (contract 2.3.0): official_schedule, weekday_rule or observed_activity."""
+    source = f"{calendar.calendar_id}" if calendar.calendar_id else "biriktirilmagan, zaxira qoida"
+    if calendar.basis == WEEKDAY_RULE:
         return (
-            "Rasmiy savdo jadvali biriktirilmagan: dushanba–juma va kuzatuv bo‘lgan har bir kun savdo kuni deb faraz "
-            "qilindi (weekday_assumption). Qatorsiz ish kuni «kuzatilmagan» hisoblanadi; bayram kunlari ham "
-            "kuzatilmagan deb sanaladi, shuning uchun kuzatilmagan kunlar soni oshib ketishi mumkin, lekin yashirilmaydi."
+            f"Savdo kalendari ({source}, asos: weekday_rule): rasmiy jadval saqlanmagan, dushanba–juma va kuzatuv "
+            "bo‘lgan har bir kun savdo kuni. Qatorsiz ish kuni «kuzatilmagan» hisoblanadi; bayramlar belgilanmagan, "
+            "shuning uchun bayram ham kuzatilmagan deb sanaladi (ehtiyotkor o‘qish)."
         )
-    return f"Savdo kalendari: {calendar.calendar_id} (asos: {calendar.basis})."
+    if calendar.basis == "observed_activity":
+        return (
+            f"Savdo kalendari ({source}, asos: observed_activity): manbada biror yozuv bo‘lgan kun savdo kuni; faqat "
+            "bozorning barcha bitimlari yozilgan to‘liq manba uchun qo‘llanadi."
+        )
+    return f"Savdo kalendari: {source} (asos: {calendar.basis})."
 
 
 @dataclass(frozen=True)
@@ -215,6 +222,11 @@ def analyse(
             if swing_on(sp.obs_date)
         ]
     return SeriesResult(series, changes, episodes, swings)
+
+
+def applied_min_move(req: MatrixRequest, rules: RuleSet) -> float:
+    """The floor a matrix request applies: its own value, or the active price_episode rule's (None in the request)."""
+    return rules.f("price_episode", "min_move_pct") if req.min_move_pct is None else req.min_move_pct
 
 
 def episode_key(series_key: str, start: date, params: EpisodeParams, rules: RuleSet) -> str:
@@ -389,14 +401,18 @@ _CACHE_SIZE = 16
 
 @dataclass
 class _MatrixData:
+    """One filter's analysed series and their row summaries (without cells); cells are built per page."""
+
     meta: DatasetMeta
     price_type: str
     calendar: TradingCalendar
     dates: list[date]
     rows: list[MatrixRow]
+    results: dict[str, SeriesResult]
     limitations: list[str]
     date_from: date
     date_to: date
+    min_move_pct: float
 
 
 def clear_cache() -> None:
@@ -417,14 +433,31 @@ def _resolve_price_type(con: Any, meta: DatasetMeta, requested: str | None) -> s
 
 
 def _window(
-    meta: DatasetMeta, calendar: TradingCalendar, req_from: date | None, req_to: date | None
+    meta: DatasetMeta,
+    calendar: TradingCalendar,
+    req_from: date | None,
+    req_to: date | None,
+    max_days: int,
 ) -> tuple[date, date, bool]:
     date_to = req_to or meta.coverage_end or calendar.end or tashkent_today()
     defaulted = req_from is None
     date_from = req_from or date_to - timedelta(days=DEFAULT_WINDOW_DAYS - 1)
     if date_from > date_to:
         raise UnprocessableData("date_from date_to dan keyin bo‘lishi mumkin emas.", code="invalid_window")
+    if (date_to - date_from).days + 1 > max_days:
+        raise UnprocessableData(
+            f"Sana oralig‘i {max_days} kundan oshmasligi kerak (matrix_view qoidasi); oraliqni qisqartiring.",
+            code="window_too_long",
+            extra={"max_window_days": max_days},
+        )
     return date_from, date_to, defaulted
+
+
+def _as_of(meta: DatasetMeta, calendar: TradingCalendar, date_to: date) -> date:
+    """Episode status is judged at the end of the data, never past it (an episode is not 'ongoing' in a future with
+    no observations)."""
+    coverage_end = meta.coverage_end or calendar.end or date_to
+    return min(date_to, coverage_end)
 
 
 def _window_dates(
@@ -520,14 +553,8 @@ def _summary(r: SeriesResult, e: EpisodeSpan, params: EpisodeParams, rules: Rule
     )
 
 
-def matrix_row(
-    r: SeriesResult,
-    calendar: TradingCalendar,
-    dates: list[date],
-    rules: RuleSet,
-    params: EpisodeParams,
-    date_from: date,
-) -> MatrixRow:
+def matrix_row(r: SeriesResult, rules: RuleSet, params: EpisodeParams, date_from: date) -> MatrixRow:
+    """The row summary used for sorting and paging; cells are added for the rows of a page only."""
     s = r.series
     in_window = [i for i, p in enumerate(s.points) if date_from <= p.obs_date]
     last = in_window[-1] if in_window else None
@@ -544,7 +571,9 @@ def matrix_row(
         spec_label=s.spec_label,
         price_type=s.key.price_type,
         price_unit_label=s.price_unit_label,
-        cells=series_cells(r, calendar, dates, rules),
+        region_id=s.key.region_id,
+        region_label=s.region_label,
+        cells=[],
         last_price=s.points[last].price if last is not None else None,
         last_change_pct=round(r.changes[last - 1].pct, 6) if last else None,
         consecutive_increases=current.increases if current else 0,
@@ -564,9 +593,12 @@ def _matrix_data(
     meta = data.require_dataset(con, req.dataset_id)
     price_type = _resolve_price_type(con, meta, req.price_type)
     calendar = data.load_calendar(con, meta)
-    date_from, date_to, defaulted = _window(meta, calendar, req.date_from, req.date_to)
+    date_from, date_to, defaulted = _window(
+        meta, calendar, req.date_from, req.date_to, rules.i("matrix_view", "max_window_days")
+    )
     if price_type is None:
         return None
+    min_move = applied_min_move(req, rules)
     key = (
         snapshot_id,
         meta.dataset_id,
@@ -577,7 +609,7 @@ def _matrix_data(
         date_from,
         date_to,
         req.mode,
-        req.min_move_pct,
+        min_move,
         tuple(sorted((r.rule_id, r.version, str(sorted(r.params.items()))) for r in rules.as_list())),
         rates.rows,
     )
@@ -586,7 +618,7 @@ def _matrix_data(
         if hit is not None:
             _CACHE.move_to_end(key)
             return hit
-    params = episode_params(rules, req.mode, req.min_move_pct)
+    params = episode_params(rules, req.mode, min_move)
     series = data.load_series(
         con,
         meta,
@@ -599,19 +631,32 @@ def _matrix_data(
         ),
     )
     scope = swing_scope(con, meta)
+    as_of = _as_of(meta, calendar, date_to)
     results = [
-        analyse(s, calendar, params, rules, rates, date_to, scope.for_product(s.key.product_key))
+        analyse(s, calendar, params, rules, rates, as_of, scope.for_product(s.key.product_key))
         for s in series
         if s.points
     ]
     dates = _window_dates(calendar, results, date_from, date_to)
-    rows = [matrix_row(r, calendar, dates, rules, params, date_from) for r in results]
+    rows = [matrix_row(r, rules, params, date_from) for r in results]
     limitations = series_limitations(meta, calendar, series, rates, scope)
+    limitations.append(f"Epizod holati (davom etmoqda / yopilgan) {as_of.isoformat()} holatiga ko‘ra.")
     if defaulted:
         limitations.append(
             f"Sana oralig‘i berilmagan: {date_from.isoformat()} — {date_to.isoformat()} ko‘rsatildi."
         )
-    md = _MatrixData(meta, price_type, calendar, dates, rows, limitations, date_from, date_to)
+    md = _MatrixData(
+        meta,
+        price_type,
+        calendar,
+        dates,
+        rows,
+        {r.series.key.key: r for r in results},
+        limitations,
+        date_from,
+        date_to,
+        min_move,
+    )
     with _CACHE_LOCK:
         _CACHE[key] = md
         while len(_CACHE) > _CACHE_SIZE:
@@ -650,6 +695,7 @@ def matrix(
     md = _matrix_data(con, snapshot_id, req, rules, rates)
     if md is None:
         meta = data.require_dataset(con, req.dataset_id)
+        min_move = applied_min_move(req, rules)
         return MatrixResponse(
             context=data_context(meta, snapshot_id),
             dates=[],
@@ -658,12 +704,19 @@ def matrix(
             total_rows=0,
             limit=req.limit,
             offset=req.offset,
+            mode=req.mode,
+            min_move_pct=min_move,
             rules=rules.as_list(),
-            legend=legend(rules, req.mode, req.min_move_pct, not rates.empty),
+            legend=legend(rules, req.mode, min_move, not rates.empty),
             limitations=[LIMIT_LEAD, "Bu ma’lumotlar to‘plamida kunlik narx qatorlari yo‘q."],
         )
     rows = sorted(md.rows, key=_sort_key(req.sort))
-    page = rows if all_rows else rows[req.offset : req.offset + req.limit]
+    page = [
+        row.model_copy(
+            update={"cells": series_cells(md.results[row.series_key], md.calendar, md.dates, rules)}
+        )
+        for row in (rows if all_rows else rows[req.offset : req.offset + req.limit])
+    ]
     calendar = {
         d.isoformat(): bool(t)
         for d, t in sorted(md.calendar.days.items())
@@ -677,8 +730,10 @@ def matrix(
         total_rows=len(rows),
         limit=req.limit,
         offset=req.offset,
+        mode=req.mode,
+        min_move_pct=md.min_move_pct,
         rules=rules.as_list(),
-        legend=legend(rules, req.mode, req.min_move_pct, not rates.empty),
+        legend=legend(rules, req.mode, md.min_move_pct, not rates.empty),
         limitations=[*md.limitations, f"Narx turi: {md.price_type} ({price_type_label(md.price_type)})."],
     )
 

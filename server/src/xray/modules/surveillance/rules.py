@@ -134,6 +134,13 @@ DEFAULTS: tuple[RuleDefault, ...] = (
         "Ma’lumot yetarli emas: qatorda kuzatuv kunlari kam yoki kuzatilmagan savdo kunlari ulushi katta; yoki "
         "mezon uchun zarur ma’lumot (masalan, asosiy stavka) saqlanmagan.",
     ),
+    RuleDefault(
+        "matrix_view",
+        "1",
+        {"max_window_days": 400},
+        "Matritsa oynasi: date_from va date_to orasida eng ko‘pi bilan max_window_days kalendar kuni ko‘rsatiladi "
+        "(kattaroq oraliq 422 window_too_long bilan rad etiladi). Signal qoidasi emas, ko‘rinish chegarasi.",
+    ),
 )
 DEFAULTS_BY_ID = {d.rule_id: d for d in DEFAULTS}
 RULE_IDS = tuple(DEFAULTS_BY_ID)

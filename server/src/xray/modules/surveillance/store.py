@@ -215,11 +215,35 @@ def active_run_job(conn: Connection, dataset_id: str | None) -> Any:
     ).first()
 
 
+def fail_leftover_runs(conn: Connection, job_id: UUID) -> int:
+    """Runs of this job still 'running' from an earlier attempt (its worker died between transactions)."""
+    r = ana.screening_runs.c
+    return (
+        conn.execute(
+            ana.screening_runs.update()
+            .where(r.method_id == METHOD_ID, r.job_id == job_id, r.status == "running")
+            .values(status="failed", error={"reason": "worker_lost"}, finished_at=utcnow())
+        ).rowcount
+        or 0
+    )
+
+
+def _effective_status(run_status: str, job_status: str | None) -> str:
+    """A run follows its job: a run left 'running' by a job that has failed or was cancelled reports the job's
+    status (the worker died between the run's two transactions)."""
+    if run_status == "running" and job_status in ("failed", "cancelled"):
+        return job_status
+    return run_status
+
+
 def list_runs(conn: Connection, dataset_id: str, limit: int = 20) -> list[SurveillanceRunOut]:
+    from xray.db.schema.ops import jobs
+
     r = ana.screening_runs.c
     rows = (
         conn.execute(
-            select(ana.screening_runs)
+            select(ana.screening_runs, jobs.c.status.label("job_status"))
+            .select_from(ana.screening_runs.outerjoin(jobs, jobs.c.id == r.job_id))
             .where(r.method_id == METHOD_ID, r.dataset_id == dataset_id)
             .order_by(r.created_at.desc(), r.id.desc())
             .limit(limit)
@@ -231,7 +255,7 @@ def list_runs(conn: Connection, dataset_id: str, limit: int = 20) -> list[Survei
         SurveillanceRunOut(
             id=str(row["id"]),
             dataset_id=row["dataset_id"],
-            status=row["status"],
+            status=_effective_status(row["status"], row["job_status"]),  # type: ignore[arg-type]
             snapshot_id=row["snapshot_id"],
             rule_versions=dict((row["params"] or {}).get("rule_versions", {})),
             counts={k: int(v) for k, v in (row["stats"] or {}).items() if isinstance(v, int)},

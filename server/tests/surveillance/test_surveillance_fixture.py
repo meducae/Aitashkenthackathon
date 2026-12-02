@@ -53,7 +53,9 @@ def test_series_never_mix_price_types(con, daily_meta) -> None:  # type: ignore[
     e1_max = next(s for s in series if s.key.entity_id == "E1" and s.key.price_type == "range_max")
     assert e1_min.points[0].price == Decimal("12000000") and e1_max.points[0].price == Decimal("12048000")
     assert e1_min.points[0].observation_ids == (f"E1:{DAYS[0].isoformat()}:range_min",)
-    assert e1_min.key.key == "fixture_uzex_daily|E1|sugar~fx000003|range_min|t|exchange|spot"
+    assert (
+        e1_min.key.key == "fixture_uzex_daily|E1|sugar~fx000003|range_min|t|exchange|spot|toshkent_viloyati|-"
+    )
     e3 = next(s for s in series if s.key.entity_id == "E3" and s.key.price_type == "range_min")
     assert len(e3.points) == 115 and not {DAYS[i] for i in TRUTH.gap_days} & {p.obs_date for p in e3.points}
 
@@ -69,9 +71,9 @@ def test_dataset_calendar_is_the_official_schedule(con, daily_meta) -> None:  # 
 def test_calendar_falls_back_to_weekdays(con) -> None:  # type: ignore[no-untyped-def]
     meta = data.require_dataset(con, TRUTH.dataset_id)  # the registry has no calendar_id
     cal = data.load_calendar(con, meta)
-    assert cal.basis == "weekday_assumption" and cal.calendar_id is None
+    assert cal.basis == "weekday_rule" and cal.calendar_id is None
     assert all(cal.is_trading(d) for d in cal.days if d.weekday() < 5)  # no weekday is ever non-trading
-    assert "weekday_assumption" in service.calendar_limitation(cal)
+    assert "weekday_rule" in service.calendar_limitation(cal)
 
 
 # ----------------------------------------------------------------------------------------------------- episodes
@@ -455,7 +457,7 @@ def test_enterprise_series(con, rules) -> None:  # type: ignore[no-untyped-def]
         con, "snp_fixture", TRUTH.daily_dataset, "E1", None, None, rules, rates(5.0)
     )
     assert (es.series_key, es.price_type, es.price_unit_label, es.owner_verified) == (
-        "fixture_uzex_daily|E1|sugar~fx000003|range_min|t|exchange|spot",
+        "fixture_uzex_daily|E1|sugar~fx000003|range_min|t|exchange|spot|toshkent_viloyati|-",
         "range_min",
         "so‘m/t",
         False,

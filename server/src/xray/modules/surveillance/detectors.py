@@ -23,6 +23,7 @@ from xray.modules.surveillance.engine import (
     DayPoint,
     EpisodeSpan,
     Series,
+    SeriesKey,
     SwingPoint,
     TradingCalendar,
     pct_change,
@@ -125,18 +126,25 @@ class BenchmarkResult:
     required: int
 
 
+def _group(k: SeriesKey) -> tuple[str, str, str, str, str | None, str | None]:
+    region = None if k.market_type == "exchange" else k.region_id
+    return (k.product_key, k.price_type, k.unit, k.market_type, k.contract_type, region)
+
+
 class Benchmark:
-    """Comparable series of one dataset: same product_key, price type, unit, market and contract type. The subject
-    entity is excluded, and so is every series of the same owner when both owners are verified."""
+    """Comparable series of one dataset: same product_key, price type, unit, market and contract type; outside the
+    exchange also the same region (a regional retail price is compared with its own region, while the exchange is one
+    national market whose region field is the seller's location). The subject entity is excluded, and so is every
+    series of the same owner when both owners are verified."""
 
     def __init__(self, series: list[Series], calendar: TradingCalendar, max_gap: int, required: int) -> None:
         self.calendar = calendar
         self.max_gap = max_gap
         self.required = required
-        self.groups: dict[tuple[str, str, str, str, str | None], list[Series]] = defaultdict(list)
+        self.groups: dict[tuple[str, str, str, str, str | None, str | None], list[Series]] = defaultdict(list)
         for s in series:
             k = s.key
-            self.groups[(k.product_key, k.price_type, k.unit, k.market_type, k.contract_type)].append(s)
+            self.groups[_group(k)].append(s)
         self.dates = {s.key.key: [p.obs_date for p in s.points] for s in series}
 
     def _price_at(self, s: Series, d: date) -> Decimal | None:
@@ -150,7 +158,7 @@ class Benchmark:
 
     def change(self, subject: Series, start: date, end: date) -> BenchmarkResult:
         k = subject.key
-        peers = self.groups.get((k.product_key, k.price_type, k.unit, k.market_type, k.contract_type), [])
+        peers = self.groups.get(_group(k), [])
         values: list[float] = []
         keys: list[str] = []
         for s in peers:

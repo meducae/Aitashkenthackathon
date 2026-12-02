@@ -33,7 +33,7 @@ from typing import Literal
 from xray.contracts.surveillance import EpisodeMode
 
 ChangeKind = Literal["up", "down", "unchanged", "below_min"]
-WEEKDAY_ASSUMPTION = "weekday_assumption"  # calendar basis when no official schedule is stored
+WEEKDAY_RULE = "weekday_rule"  # calendar basis when no official schedule is stored
 EpisodeStatus = Literal["ongoing", "closed"]
 HUNDRED = Decimal(100)
 
@@ -47,20 +47,25 @@ class SeriesKey:
     unit: str
     market_type: str
     contract_type: str | None
+    region_id: str | None = (
+        None  # a seller's regional rows are separate series, never a median across regions
+    )
+    district: str | None = None
 
     @property
     def key(self) -> str:
-        return "|".join(
-            (
-                self.dataset_id,
-                self.entity_id,
-                self.product_key,
-                self.price_type,
-                self.unit,
-                self.market_type,
-                self.contract_type or "-",
-            )
-        )
+        parts = [
+            self.dataset_id,
+            self.entity_id,
+            self.product_key,
+            self.price_type,
+            self.unit,
+            self.market_type,
+            self.contract_type or "-",
+        ]
+        if self.region_id is not None or self.district is not None:
+            parts += [self.region_id or "-", self.district or "-"]  # national series keep their shorter key
+        return "|".join(parts)
 
 
 @dataclass(frozen=True)
@@ -80,7 +85,8 @@ class Series:
     spec_label: str
     price_unit_label: str
     points: list[DayPoint]
-    excluded_rows: int = 0
+    excluded_rows: int = 0  # ineligible rows, and rows with a price <= 0 (never divided by)
+    region_label: str | None = None
 
 
 class TradingCalendar:
@@ -95,18 +101,18 @@ class TradingCalendar:
         self.end = max(days) if days else None
 
     @classmethod
-    def weekday_assumption(cls, observed: set[date]) -> TradingCalendar:
+    def weekday_rule(cls, observed: set[date]) -> TradingCalendar:
         """Fallback when no official schedule is stored: over the observed span, Monday to Friday and every day with an
         observation are trading days. A weekday without any row is therefore *missing*, never non-trading (a public
         holiday is counted as missing too, which overstates gaps rather than hiding them)."""
         if not observed:
-            return cls({}, WEEKDAY_ASSUMPTION, None)
+            return cls({}, WEEKDAY_RULE, None)
         days: dict[date, bool] = {}
         d, last = min(observed), max(observed)
         while d <= last:
             days[d] = d.weekday() < 5 or d in observed
             d += timedelta(days=1)
-        return cls(days, WEEKDAY_ASSUMPTION, None)
+        return cls(days, WEEKDAY_RULE, None)
 
     def is_trading(self, d: date) -> bool | None:
         return self.days.get(d)

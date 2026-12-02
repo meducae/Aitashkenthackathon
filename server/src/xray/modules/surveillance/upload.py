@@ -5,7 +5,7 @@ source_row. UTF-8 (a BOM is accepted), comma-separated, ISO dates. The file carr
 
 Each accepted row becomes one observation with id `line:<n>` (n = 1-based data line, header excluded) in an in-memory
 DuckDB that has the snapshot contract's tables, so the computation is exactly the one a run performs. The file has no
-official schedule, so its calendar is Monday to Friday plus every day with a row (weekday_assumption): a weekday on which
+official schedule, so its calendar is Monday to Friday plus every day with a row (weekday_rule): a weekday on which
 a series has no row is missing for that series, never a non-trading day. The benchmark is the file's other series.
 Supply and auction-premium rules need data CSV v1 does not carry and are not evaluated."""
 
@@ -25,7 +25,7 @@ import pandas as pd
 
 from xray.contracts.surveillance import RejectedRow, UploadVerification
 from xray.core.errors import UnprocessableData
-from xray.core.schemas import OBSERVED_FAMILY, Provenance
+from xray.core.schemas import DATA_CLASS_LABELS_UZ, OBSERVED_FAMILY, Provenance
 from xray.modules.surveillance import data
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import RuleSet
@@ -65,6 +65,9 @@ PRICE_TYPES = frozenset(
 MAX_BYTES = 10 * 1024 * 1024
 MAX_ROWS = 100_000
 MAX_REJECTED_SHOWN = 1000
+MAX_EPISODES_SHOWN = 1000  # the lists are capped; the *_total fields count everything
+MAX_SIGNALS_SHOWN = 1000
+RATE_LIMIT_PER_MINUTE = 6  # successful verifications per user (router)
 MAX_TEXT = 300
 UPLOAD_DATASET = "upload"
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -244,6 +247,12 @@ def entity_label(entity: str, data_class: Provenance) -> str:
     return prefix + hashlib.sha256(entity.encode()).hexdigest()[:6]
 
 
+def _ident(name: str | None, data_class: Provenance) -> str | None:
+    """The id stored for an entity or owner: the published name for observed classes, otherwise the same code as the
+    label, so a synthetic or simulated name never appears in ids, series keys or evidence."""
+    return None if name is None else entity_label(name, data_class)
+
+
 def load_into_duckdb(rows: list[Row], data_class: Provenance) -> duckdb.DuckDBPyConnection:
     con = duckdb.connect(":memory:")
     create_contract_tables(con)
@@ -257,16 +266,17 @@ def load_into_duckdb(rows: list[Row], data_class: Provenance) -> duckdb.DuckDBPy
     for r in rows:
         owners.setdefault(r.entity, r.owner)
     for entity, owner in owners.items():
+        code = _ident(entity, data_class)
         con.execute(
             "INSERT INTO obs.entities VALUES (?, ?, 'enterprise', ?, ?, false, NULL, NULL, false)",
-            [UPLOAD_DATASET, entity, entity_label(entity, data_class), owner],
+            [UPLOAD_DATASET, code, code, _ident(owner, data_class)],
         )
     frame = pd.DataFrame(
         {
             "observation_id": [f"line:{r.line}" for r in rows],
             "obs_date": [r.obs_date for r in rows],
-            "entity_id": [r.entity for r in rows],
-            "owner_id": [r.owner for r in rows],
+            "entity_id": [_ident(r.entity, data_class) for r in rows],
+            "owner_id": [_ident(r.owner, data_class) for r in rows],
             "product_id": [r.product for r in rows],
             "product_key": [_product_key(r) for r in rows],
             "spec_label": [r.spec or r.product for r in rows],
@@ -295,20 +305,52 @@ def load_into_duckdb(rows: list[Row], data_class: Provenance) -> duckdb.DuckDBPy
     return con
 
 
+LIMIT_DECLARED = (
+    "Ma’lumot sinfini fayl yuklovchi e’lon qilgan; tizim uni tekshirmaydi. Sintetik yoki modellashtirilgan sinfda "
+    "sotuvchi va egasi nomlari kod bilan almashtiriladi."
+)
+LIMIT_UPLOAD_716 = (
+    "Keskin narx tebranishi mezoni (716) yuklangan fayl uchun baholanmadi: faylda tovarning B reyestriga "
+    "(716-son qaror, 1-ilova) tegishliligi aniqlanmaydi."
+)
+LIMIT_UPLOAD_SUPPLY = (
+    "Taklif hajmi qisqarishi va auksion ustamasi mezonlari baholanmadi: CSV v1 da bu ma’lumotlar yo‘q."
+)
+
+
+def _class_label(data_class: Provenance) -> str:
+    return f"{DATA_CLASS_LABELS_UZ.get(data_class.value, data_class.value)} — yuklovchi e’lon qilgan"
+
+
+def _capped(name: str, total: int, shown: int) -> str | None:
+    if total <= shown:
+        return None
+    return f"{name}: jami {total} ta, javobda birinchi {shown} tasi ko‘rsatildi."
+
+
 def verify_upload(raw: bytes, data_class: Provenance, rules: RuleSet, rates: RateTable) -> UploadVerification:
     rows, rejected, read = parse_csv(raw)
     sha = hashlib.sha256(raw).hexdigest()
+    base_limits = [LIMIT_DECLARED, LIMIT_UPLOAD_716, LIMIT_UPLOAD_SUPPLY]
     if not rows:
         return UploadVerification(
             data_class=data_class,
+            data_class_label=_class_label(data_class),
             file_sha256=sha,
             rows_read=read,
             rows_accepted=0,
             rejected=rejected[:MAX_REJECTED_SHOWN],
+            rejected_total=len(rejected),
             series=0,
             episodes=[],
+            episodes_total=0,
             signals=[],
+            signals_total=0,
             rules=rules.as_list(),
+            limitations=[
+                *base_limits,
+                *filter(None, [_capped("Rad etilgan qatorlar", len(rejected), MAX_REJECTED_SHOWN)]),
+            ],
         )
     con = load_into_duckdb(rows, data_class)
     try:
@@ -316,14 +358,31 @@ def verify_upload(raw: bytes, data_class: Provenance, rules: RuleSet, rates: Rat
         comp = compute_dataset(con, meta, rules, rates, market_signals=False)
     finally:
         con.close()
+    episodes = comp.episodes()
+    caps = [
+        _capped("Rad etilgan qatorlar", len(rejected), MAX_REJECTED_SHOWN),
+        _capped("Epizodlar", len(episodes), MAX_EPISODES_SHOWN),
+        _capped("Signallar", len(comp.signals), MAX_SIGNALS_SHOWN),
+    ]
     return UploadVerification(
         data_class=data_class,
+        data_class_label=_class_label(data_class),
         file_sha256=sha,
         rows_read=read,
         rows_accepted=len(rows),
         rejected=rejected[:MAX_REJECTED_SHOWN],
+        rejected_total=len(rejected),
         series=len(comp.results),
-        episodes=comp.episodes(),
-        signals=[signal_model(d) for d in comp.signals],
+        episodes=episodes[:MAX_EPISODES_SHOWN],
+        episodes_total=len(episodes),
+        signals=[
+            signal_model(d) for d in comp.signals[:MAX_SIGNALS_SHOWN]
+        ],  # ranked: the most relevant first
+        signals_total=len(comp.signals),
         rules=rules.as_list(),
+        limitations=[
+            *(x for x in comp.limitations if "(716)" not in x),  # replaced by the upload-specific reason
+            *base_limits,
+            *filter(None, caps),
+        ],
     )

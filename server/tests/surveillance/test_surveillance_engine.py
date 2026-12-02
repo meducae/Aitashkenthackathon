@@ -174,11 +174,11 @@ def test_trailing_missing_days_close_an_open_episode() -> None:
     assert find_episodes(points, changes, cal, EpisodeParams(), as_of=days[7])[0].status == "closed"
 
 
-def test_weekday_assumption_calendar() -> None:
+def test_weekday_rule_calendar() -> None:
     days = weekdays(10)  # two weeks, Monday 2024-01-01 .. Friday 2024-01-12
     saturday = days[4] + timedelta(days=1)
-    cal = TradingCalendar.weekday_assumption({days[0], days[2], saturday, days[9]})
-    assert cal.basis == "weekday_assumption" and cal.calendar_id is None
+    cal = TradingCalendar.weekday_rule({days[0], days[2], saturday, days[9]})
+    assert cal.basis == "weekday_rule" and cal.calendar_id is None
     assert cal.is_trading(days[1]) is True  # a weekday without rows is a trading day, so it counts as missing
     assert cal.is_trading(saturday) is True and cal.is_trading(saturday + timedelta(days=1)) is False
     assert cal.trading_between(days[0], days[9]) == 9  # 8 weekdays + the observed Saturday

@@ -161,7 +161,7 @@ def test_enterprise_series_api(client, users, current_snapshot: str) -> None:  #
     resp = client.get(f"{BASE}/uzex/enterprises/E1", params={"dataset_id": DS, "price_type": "range_max"})
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["series_key"].endswith("|E1|sugar~fx000003|range_max|t|exchange|spot")
+    assert body["series_key"].endswith("|E1|sugar~fx000003|range_max|t|exchange|spot|toshkent_viloyati|-")
     assert body["price_unit_label"] == "so‘m/t" and body["spec_label"] == "Shakar TS-2, 50 kg (sinov)"
     assert [e["increases"] for e in body["episodes"]] == [5]
     missing = client.get(f"{BASE}/uzex/enterprises/E9", params={"dataset_id": DS})
@@ -193,7 +193,7 @@ def test_run_job_stores_episodes_and_signals(client, users, engine, current_snap
     runs = client.get(f"{BASE}/runs", params={"dataset_id": DS}).json()
     assert len(runs) == before + 1
     assert runs[0]["status"] == "succeeded" and runs[0]["snapshot_id"] == current_snapshot
-    assert len(runs[0]["rule_versions"]) == 9 and runs[0]["counts"]["episodes"] == 4
+    assert len(runs[0]["rule_versions"]) == 10 and runs[0]["counts"]["episodes"] == 4
 
     users.login(client, ["analyst"])
     eps = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS}).json()
@@ -304,7 +304,7 @@ def test_cli_run_wait_one_dataset(engine, current_snapshot: str, capsys) -> None
     assert job["status"] == "succeeded" and job["dataset_id"] == DS
     result = job["result"]
     assert result["snapshot_id"] == current_snapshot and result["scope"] == "datasets"
-    assert result["rule_versions"]["price_episode"] == "2" and len(result["rule_versions"]) == 9
+    assert result["rule_versions"]["price_episode"] == "2" and len(result["rule_versions"]) == 10
     [run] = result["runs"]
     assert run["dataset_id"] == DS and run["status"] == "succeeded" and run["counts"]["episodes"] == 4
     with engine.connect() as conn:
