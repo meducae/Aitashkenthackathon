@@ -7606,6 +7606,8 @@ export interface components {
             row_count: number | null;
             /** Columns */
             columns: string[] | null;
+            /** Received By */
+            received_by?: string | null;
         };
         /** SourceFileRef */
         SourceFileRef: {

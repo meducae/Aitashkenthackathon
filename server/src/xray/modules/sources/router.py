@@ -17,11 +17,11 @@ from sqlalchemy import Connection, text
 
 from xray.contracts.sources import DataFreshnessOut, ExchangeCoverageOut
 from xray.core.db import DB
-from xray.core.errors import ApiError, Conflict, UnprocessableData
+from xray.core.errors import ApiError, Conflict, Forbidden, UnprocessableData
 from xray.core.objectstore import LocalObjectStore, ObjectTooLarge
 from xray.core.schemas import JobRef, Page, Provenance
 from xray.modules.audit import service as audit
-from xray.modules.iam.deps import client_ip, current_principal, require
+from xray.modules.iam.deps import client_ip, current_principal, record_denial, require
 from xray.modules.iam.service import Principal
 from xray.modules.ops import jobs
 from xray.modules.sources import catalog, fetch, ingest, service
@@ -52,6 +52,10 @@ NO_UPLOAD_SOURCES = {
 # Sources an analyst may upload to with observations.submit: their own CSV v1 observations (directive 06 frame 4).
 # Every other upload needs sources.manage.
 OBSERVATION_UPLOADS = frozenset({"price_observation_csv"})
+# The classes an analyst without sources.manage may declare: their own authorized observations, or a labelled
+# synthetic test file. Declaring observed_public, aggregated_observations or estimated_parameters would put the file
+# in the real-data family of the snapshot, which only sources.manage may do (xray-review U1).
+SUBMIT_CLASSES = frozenset({Provenance.observed_authorized, Provenance.synthetic_evaluation})
 _MANAGE = require("sources.manage")
 _SUBMIT = require("observations.submit")
 
@@ -363,6 +367,22 @@ def post_file(
         raise UnprocessableData(f"Fayl turi aniqlanmadi: {name}", code="unknown_file_kind")
     if spec.kind == "upload_contract" and data_class is None:
         raise UnprocessableData("Fayl ma’lumot sinfini e’lon qilishi kerak.", code="data_class_required")
+    if not principal.can("sources.manage") and data_class not in SUBMIT_CLASSES:
+        record_denial(
+            actor_id=str(principal.user_id),
+            actor_username=principal.username,
+            resource_type="source_file",
+            resource_id=f"{source_id}:{data_class.value if data_class else 'none'}",
+            reason="data_class_not_permitted",
+            permission="sources.manage",
+            ip=client_ip(request),
+        )
+        raise Forbidden(
+            "Bu ma’lumot sinfini faqat manbalarni boshqaruvchi e’lon qiladi; o‘z kuzatuvlaringiz uchun "
+            "observed_authorized yoki sintetik test fayli uchun synthetic_evaluation tanlang.",
+            code="data_class_not_permitted",
+            extra={"permission": "sources.manage", "allowed": sorted(c.value for c in SUBMIT_CLASSES)},
+        )
     settings = get_settings()
     cap = settings.max_upload_mb * 1024 * 1024
     too_large = ApiError(f"Fayl {settings.max_upload_mb} MB dan katta.", code="upload_too_large", status=413)
@@ -427,4 +447,9 @@ def post_file(
                  "duplicate": not created, "data_class": row.data_class},
     )  # fmt: skip
     current = ingest.get_file(conn, row.id)
-    return UploadOut(file=service.file_out(current), duplicate=not created, job=job_ref, run_id=run_id)
+    return UploadOut(
+        file=service.file_out(current, service.uploader_names(conn, [current])),
+        duplicate=not created,
+        job=job_ref,
+        run_id=run_id,
+    )
