@@ -136,7 +136,12 @@ def test_full_run_lifecycle(analyst, engine) -> None:  # type: ignore[no-untyped
 
     cards = client.get(f"{API}/simulation/runs/{scen['id']}/cards").json()
     detectors = {r[0] for r in cards["tables"][0]["rows"]}
-    assert detectors <= {"exchange_weekly_sync", "retail_daily_sync", "naive_comovement"}
+    assert detectors <= {
+        "exchange_weekly_sync",
+        "retail_daily_sync",
+        "naive_comovement",
+        "daily_surveillance",
+    }
     assert scen["metrics"]["detections.replicates_screened"] >= 1
     assert scen["metrics"]["wall_seconds_total"] > 0 and scen["metrics"]["process_maxrss_mb"] > 0
 

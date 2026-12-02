@@ -214,3 +214,10 @@ def test_engine_run_screened_from_its_artefact_finds_the_coordination(tmp_path) 
     assert retail["precision_at_5"]["numerator"] == 1
     assert retail["false_same_owner_branches"]["numerator"] == 0
     assert np.isfinite(retail["delays_days"]).all()
+    # the surveillance engine screens the same observations: per-series leads, attributed to what caused them
+    surveillance = score_ranked(
+        cards[cards["detector"] == "daily_surveillance"].to_dict("records"), events, owner_of
+    )
+    assert surveillance["cards"] > 0
+    causes = surveillance["false_cards"]["by_mechanism"]
+    assert causes.get("common_shock", 0) > 0 and causes.get("target_overlap_unmatched", 0) > 0

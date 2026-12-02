@@ -12,6 +12,13 @@ Detectors (each the unchanged production code, fed through a series adapter):
                            regions, the control is the rest of the set; unknown owners have no vote.
   naive_comovement@1       a simple statistical baseline: per product and day, every agent with |r| >= 3 % in one
                            direction; a card when at least three agents moved; no spread, control or ownership rule.
+  daily_surveillance@1     the surveillance engine (modules.surveillance.service.compute_dataset, default rules, no
+                           base-rate table, no market-level supply or auction signals) on a contract-shaped scratch copy
+                           of the replicate's observations. Its signals are per-series leads (sudden moves, persistent
+                           episodes, deviations from the market): scored like cards, so group-target precision is low by
+                           construction; the attribution of its unmatched signals shows what it reacts to. Runs only up
+                           to SURVEILLANCE_MAX_SERIES entity-product series; a larger run records the skip and its
+                           reason in the detection summary.
 
 Card ranks: retail cards keep the AI-11 queue order; weekly cards are ordered by |d| desc, group size desc, then week,
 product and members; naive cards by the number of movers desc, then day and product. A rank is an order, never a
@@ -38,7 +45,10 @@ DETECTORS: dict[str, str] = {
     "exchange_weekly_sync": "1",
     "retail_daily_sync": "1",
     "naive_comovement": "1",
+    "daily_surveillance": "1",
 }
+SURVEILLANCE_MAX_SERIES = 2000
+SIM_CALENDAR = "simulation_calendar"
 NAIVE_MIN_MOVE = 3.0
 NAIVE_MIN_AGENTS = 3
 
@@ -80,9 +90,7 @@ def observation_replicates(con: duckdb.DuckDBPyConnection) -> list[int]:
 
 def load_observations(con: duckdb.DuckDBPyConnection, replicate: int) -> pd.DataFrame:
     obs = con.execute(
-        """SELECT data_class, CAST(obs_date AS DATE) AS obs_date, entity_id, owner_id, product_key, region_id,
-                  price_value, promo, eligible, observation_id, _file_id, _line
-           FROM obs.price_observations WHERE replicate = ? ORDER BY _line""",
+        "SELECT * EXCLUDE (replicate) FROM obs.price_observations WHERE replicate = ? ORDER BY _line",
         [replicate],
     ).df()
     obs["obs_date"] = pd.to_datetime(obs["obs_date"]).dt.date
@@ -139,7 +147,8 @@ def weekly_cards(obs: pd.DataFrame, start: date, replicate: int) -> list[Card]:
 
 
 def retail_frame(obs: pd.DataFrame) -> pd.DataFrame:
-    return obs.rename(
+    # the statistical DOUBLE (price_value) feeds the detector; the exact DECIMAL column is dropped
+    return obs.drop(columns=["price"], errors="ignore").rename(
         columns={
             "price_value": "price",
             "observation_id": "row_id",
@@ -232,11 +241,91 @@ def naive_cards(obs: pd.DataFrame, start: date, replicate: int) -> list[Card]:
     ]
 
 
+def surveillance_cards(obs: pd.DataFrame, start: date, replicate: int) -> list[Card]:
+    """The surveillance engine over one replicate. `obs` must carry every obs.price_observations contract column."""
+    from xray.modules.surveillance.data import dataset_meta
+    from xray.modules.surveillance.engine import RateTable
+    from xray.modules.surveillance.rules import default_rules
+    from xray.modules.surveillance.service import compute_dataset
+    from xray.warehouse.contract import create_contract_tables
+
+    if obs.empty:
+        return []
+    ds = str(obs["dataset_id"].iloc[0])
+    scratch = duckdb.connect()
+    try:
+        create_contract_tables(scratch)
+        columns = [
+            str(r[0])
+            for r in scratch.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema = 'obs' "
+                "AND table_name = 'price_observations' ORDER BY ordinal_position"
+            ).fetchall()
+        ]
+        scratch.register("o_v", obs[columns])
+        scratch.execute("INSERT INTO obs.price_observations BY NAME SELECT * FROM o_v")
+        entities = obs[["entity_id", "owner_id", "region_id"]].drop_duplicates("entity_id")
+        scratch.register("e_v", entities)
+        scratch.execute(
+            """INSERT INTO obs.entities SELECT ?, entity_id, 'virtual_agent', entity_id, owner_id,
+               owner_id IS NOT NULL, region_id, NULL, false FROM e_v""",
+            [ds],
+        )
+        last = max(obs["obs_date"])
+        scratch.register("d_v", pd.DataFrame({"cal_date": pd.date_range(start, last, freq="D").date}))
+        scratch.execute(
+            "INSERT INTO obs.trading_calendar SELECT ?, cal_date, true, 'simulation_calendar' FROM d_v",
+            [SIM_CALENDAR],
+        )
+        scratch.execute(
+            "INSERT INTO meta.datasets VALUES (?, 'simulation', 'Simulyatsiya (virtual bozor)', ?, "
+            "'retail_observations', ?, ?, ?, '{}', ?)",
+            [ds, DATA_CLASS, start, last, len(obs), SIM_CALENDAR],
+        )
+        meta = dataset_meta(scratch, ds)
+        assert meta is not None
+        comp = compute_dataset(scratch, meta, default_rules(), RateTable(()), market_signals=False)
+    finally:
+        scratch.close()
+    regions = tuple(sorted(obs["region_id"].dropna().unique()))
+    cards: list[Card] = []
+    for signal in comp.signals:  # already ranked: tier, |magnitude|, stable key
+        if not (signal.entity_id and signal.product_key and signal.direction in ("up", "down")):
+            continue
+        extra = {e["entity_id"] for e in signal.extra_entities if "entity_id" in e}
+        agents = tuple(sorted({signal.entity_id, *extra}))
+        cards.append(
+            Card(
+                detector="daily_surveillance",
+                replicate=replicate,
+                rank=len(cards) + 1,
+                product_key=signal.product_key,
+                direction=signal.direction,
+                regions=regions,
+                start_day=_day(signal.start_date, start),
+                end_day=_day(signal.end_date, start),
+                available_day=_day(signal.end_date, start),
+                agents=agents,
+                units=agents,
+                d_pp=None,
+                score=abs(signal.magnitude),
+                control_moved=False,
+                repeated=False,
+            )
+        )
+    return cards
+
+
 RUNNERS = {
     "exchange_weekly_sync": weekly_cards,
     "retail_daily_sync": retail_cards,
     "naive_comovement": naive_cards,
+    "daily_surveillance": surveillance_cards,
 }
+
+
+def series_count(obs: pd.DataFrame) -> int:
+    return int(obs[["entity_id", "product_key"]].drop_duplicates().shape[0]) if len(obs) else 0
 
 
 def detect_cards(obs: pd.DataFrame, start: date, replicate: int, detectors: tuple[str, ...]) -> list[Card]:
@@ -263,8 +352,17 @@ def run_detectors_on_artifact(
     """Screen every observation replicate of an open (not yet stored) artefact and write eval.cards."""
     start = calendar_start(con)
     cards: list[Card] = []
+    skipped: dict[str, str] = {}
     for replicate in observation_replicates(con):
-        cards.extend(detect_cards(load_observations(con, replicate), start, replicate, detectors))
+        obs = load_observations(con, replicate)
+        active = detectors
+        n_series = series_count(obs)
+        if "daily_surveillance" in detectors and n_series > SURVEILLANCE_MAX_SERIES:
+            active = tuple(d for d in detectors if d != "daily_surveillance")
+            skipped["daily_surveillance"] = (
+                f"{n_series} series > {SURVEILLANCE_MAX_SERIES}: not screened in-run"
+            )
+        cards.extend(detect_cards(obs, start, replicate, active))
     frame = cards_frame(cards)
     con.execute("CREATE SCHEMA IF NOT EXISTS eval")
     con.execute(
@@ -286,6 +384,7 @@ def run_detectors_on_artifact(
     return {
         "detectors": {d: {"version": DETECTORS[d], "cards": int(counts.get(d, 0))} for d in detectors},
         "replicates_screened": len(observation_replicates(con)),
+        "skipped": skipped,
         "data_class": DATA_CLASS,
     }
 
