@@ -53,11 +53,16 @@ SourceQuery = Annotated[str, Query(pattern="^(soliq_receipt_check|soliq_fiscal)$
 DatasetQuery = Annotated[str, Query(pattern="^(fiscal_receipt_check|fiscal_authorized_export)$")]
 
 
+DIGIT_RUN = re.compile(r"\d{9,}")
+
+
 def _safe_name(filename: str | None) -> str:
-    """The upload's base name without path separators or control characters (stored and audited)."""
+    """The upload's base name without path separators or control characters, with every run of 9 or more digits
+    masked: a TIN (9) or a personal ID (14) in a file name must not reach the stored name or the audit log."""
     base = re.split(r"[\\/]", filename or "")[-1]
     clean = "".join(ch for ch in base if ch.isprintable()).strip()
-    return clean[:200] or "eksport"
+    masked = DIGIT_RUN.sub(lambda m: "*" * len(m.group()), clean)
+    return masked[:200] or "eksport"
 
 
 def _audit(
