@@ -139,6 +139,15 @@ def test_written_number_readings_and_precision() -> None:
     )
 
 
+def test_product_codes_are_not_numbers() -> None:
+    text = "Shakar (TS-2), Avtobenzin A-92 va Dizel EVRO K-4 kotirovkalari."
+    assert [n.text for n in written_numbers(text)] == []
+    assert [n.text for n in written_numbers("Narx 5-hafta, 12-15 oralig‘ida")] == [
+        "12",
+        "15",
+    ]  # a range is checked
+
+
 def _series(n: int) -> Stored:
     prices = [9_000_000 + (i * 7_919_993) % 1_800_000 for i in range(n)]
     rows = [[f"2025-{1 + i // 28:02d}-{1 + i % 28:02d}", str(p), "E1"] for i, p in enumerate(prices)]

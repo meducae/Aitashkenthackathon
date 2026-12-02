@@ -14,8 +14,8 @@ results hold or that follows deterministically from them:
   multiples       ("N marta", "N times"): last / first and max / min of a measure column, ratio facts.
 
 A percentage written in words ("o'n besh foiz") is refused: it cannot be checked, and digits cost nothing. Other
-numbers written in words ("ikki sotuvchi", "bir marta") are not checked. Dates, years and ordinals ("5-hafta",
-"2024-yil") are not values. The check establishes that each number exists in the cited data
+numbers written in words ("ikki sotuvchi", "bir marta") are not checked. Dates, years, ordinals ("5-hafta",
+"2024-yil") and product codes ("TS-2", "A-92") are not values. The check establishes that each number exists in the cited data
 at that precision; whether the sentence attributes it correctly (which entity, which period) stays with the reader,
 who sees the cited results in the evidence panel."""
 
@@ -156,6 +156,11 @@ def written_numbers(value: str) -> list[WrittenNumber]:
         raw = match.group("num")
         after = text[match.end() : match.end() + 24]
         if re.match(r"^-[^\W\d_]", after):  # ordinal or suffix: "5-hafta", "2024-yil", "3-chorak"
+            continue
+        start = match.start()
+        if (
+            start >= 2 and text[start - 1] in "-‐" and text[start - 2].isalpha()
+        ):  # a code: "TS-2", "A-92", "K-4"
             continue
         compact = re.sub(r"[   ]", "", raw)
         if re.fullmatch(r"(19|20|21)\d{2}", compact):  # a year

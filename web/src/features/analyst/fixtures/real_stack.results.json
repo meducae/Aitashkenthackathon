@@ -1,0 +1,207 @@
+{
+ "01a236c7-bd53-7245-8310-5ac218a6b8d7": {
+  "result_id": "01a236c7-bd53-7245-8310-5ac218a6b8d7",
+  "tool": "get_observed_price_series",
+  "dataset_id": "uzex_weekly_quotes",
+  "dataset_label": "uzex.uz haftalik kotirovkalari (mahsulot darajasi)",
+  "provenance": "observed_public",
+  "snapshot_id": "snp_20261202T122955_35ed57",
+  "params": {
+   "freq": "week",
+   "date_to": "2026-11-16",
+   "date_from": "2026-10-19",
+   "entity_id": null,
+   "dataset_id": "uzex_weekly_quotes",
+   "price_type": "exchange_quote",
+   "product_key": "sugar~3d8a3875"
+  },
+  "columns": [
+   {
+    "name": "period",
+    "type": "date",
+    "role": "dimension",
+    "label_uz": "Davr",
+    "unit": null,
+    "currency": null,
+    "description": null
+   },
+   {
+    "name": "value",
+    "type": "decimal",
+    "role": "measure",
+    "label_uz": "Birja kotirovkasi (joriy narx)",
+    "unit": null,
+    "currency": "UZS",
+    "description": null
+   },
+   {
+    "name": "observations",
+    "type": "integer",
+    "role": "measure",
+    "label_uz": "Kuzatuvlar",
+    "unit": "kuzatuv",
+    "currency": null,
+    "description": null
+   },
+   {
+    "name": "entities",
+    "type": "integer",
+    "role": "measure",
+    "label_uz": "Subyektlar",
+    "unit": "subyekt",
+    "currency": null,
+    "description": null
+   }
+  ],
+  "rows": [
+   [
+    "2026-10-19",
+    "11895000",
+    1,
+    1
+   ],
+   [
+    "2026-10-26",
+    null,
+    0,
+    0
+   ],
+   [
+    "2026-11-02",
+    "11920000",
+    1,
+    1
+   ],
+   [
+    "2026-11-09",
+    "11920000",
+    1,
+    1
+   ],
+   [
+    "2026-11-16",
+    "11920000",
+    1,
+    1
+   ]
+  ],
+  "row_count": 5,
+  "facts": {
+   "periods": {
+    "name": "periods",
+    "note": null,
+    "unit": "davr",
+    "exact": false,
+    "value": 5,
+    "label_uz": "Davrlar"
+   },
+   "product_id": {
+    "name": "product_id",
+    "note": null,
+    "unit": null,
+    "exact": false,
+    "value": "sugar",
+    "label_uz": "Mahsulot"
+   },
+   "observations": {
+    "name": "observations",
+    "note": null,
+    "unit": "kuzatuv",
+    "exact": false,
+    "value": 4,
+    "label_uz": "Kuzatuvlar"
+   },
+   "periods_with_data": {
+    "name": "periods_with_data",
+    "note": null,
+    "unit": "davr",
+    "exact": false,
+    "value": 4,
+    "label_uz": "Kuzatuvi bor davrlar"
+   }
+  },
+  "source_refs": [
+   {
+    "dataset_id": "uzex_weekly_quotes",
+    "provenance": "observed_public",
+    "snapshot_id": "snp_20261202T122955_35ed57",
+    "table": "obs.price_observations",
+    "observation_ids": [
+     "domestic:shakar ts 2 toifali:2026-10-19:exchange_quote",
+     "domestic:shakar ts 2 toifali:2026-11-02:exchange_quote",
+     "domestic:shakar ts 2 toifali:2026-11-09:exchange_quote",
+     "domestic:shakar ts 2 toifali:2026-11-16:exchange_quote"
+    ],
+    "observation_count": 4,
+    "period_start": "2026-10-19",
+    "period_end": "2026-11-16",
+    "filters": {
+     "freq": "week",
+     "dataset_id": "uzex_weekly_quotes",
+     "price_type": "exchange_quote",
+     "product_key": "sugar~3d8a3875"
+    },
+    "method_id": "observations.series",
+    "method_version": "1.0",
+    "source_files": [
+     {
+      "file_id": "01a23661-dee1-7ee0-b053-4b96f3d15804",
+      "name": "weekly_quotes_114_p8.html",
+      "sha256": "26de08667f48e1e738f840ade8b41dcfdfe9d4f0d911daf46ed95f6ddc2829e3"
+     },
+     {
+      "file_id": "01a23662-1605-76cf-b54a-25814970146b",
+      "name": "weekly_quotes_110_p9.html",
+      "sha256": "c59a618cec25927a65a891d919786c0f46778ffc2b61bfe64156879429513e6d"
+     },
+     {
+      "file_id": "01a23662-4ca9-7ac1-977c-0ff2484c0fcd",
+      "name": "weekly_quotes_106_p9.html",
+      "sha256": "dfcb940a56f71a06c842015b4b4b40e58db51dc09b6777bf1cd4eeac560380f3"
+     },
+     {
+      "file_id": "01a23662-8370-7165-9ee6-8daaabfea146",
+      "name": "weekly_quotes_102_p9.html",
+      "sha256": "644a26315004a7aae8573ff4dd04d0ad45b886869876056fbf063fcd85289cf8"
+     }
+    ]
+   }
+  ],
+  "quality": {
+   "coverage": {
+    "periods": 5,
+    "calendar_basis": null,
+    "periods_with_data": 4
+   },
+   "warnings": [],
+   "limitations": [
+    "Manba narx birligini ko‘rsatmaydi (birlik ko‘rsatilmagan); birlik taxmin qilinmagan.",
+    "Mahsulot darajasi: har bir davrda har bir subyektning qiymati (davrdagi kuzatuvlari medianasi), so‘ng subyektlar bo‘yicha mediana; subyektlar soni ko‘rsatilgan."
+   ],
+   "exclusion_reasons": {},
+   "eligible_observations": 4,
+   "excluded_observations": 0
+  },
+  "method": {
+   "version": "1.0",
+   "method_id": "observations.series",
+   "parameters": {
+    "freq": "week",
+    "range": "envelope_then_median",
+    "aggregation": "median_of_entity_medians"
+   },
+   "requirements": {},
+   "description_uz": "Kuzatilgan narx qatori: bitta to‘plam, mahsulot kaliti, narx turi, chastota va ma’lumot sinfi. Mahsulot darajasida subyektlar bo‘yicha mediana."
+  },
+  "created_at": "2026-12-02T12:43:09.522983Z",
+  "kind": "observations.series",
+  "title": "Shakar · Shakar (TS-2 toifali): Birja kotirovkasi (joriy narx)",
+  "table": "series",
+  "eligibility": {
+   "eligible": true,
+   "reasons": [],
+   "requirements": {}
+  },
+  "truncated": false
+ }
+}
