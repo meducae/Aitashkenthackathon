@@ -22,9 +22,10 @@ import {
   type TableColumn,
 } from '../../design-system/components'
 import { formatDate, formatDecimalString, formatPercent } from '../../lib/format'
-import { CBU_BASE_RATE, useReferenceRates } from '../goods/api'
+import { CBU_BASE_RATE, useReferenceRates, useRequirements } from '../goods/api'
 import { rateOn, todayIso } from '../goods/model'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
+import { ResultLimitations } from '../shared/ResultLimitations'
 import { SYNTHETIC_REGISTRY_LABEL } from '../shared/dataClass'
 import { seriesChart } from '../shared/seriesChart'
 import { isNoSnapshot, useDatasets, useEpisodes, useRunsByDataset, useSignals } from '../uzex/api'
@@ -234,7 +235,11 @@ function EpisodesPanel({ dataset, synthetic }: { dataset: SurveillanceDataset; s
   return (
     <Section
       title="Davom etayotgan o‘sish epizodlari"
-      description="R = 100 × (oxirgi narx / epizoddan oldingi narx − 1), kunlik foizlar yig‘indisi emas."
+      description={
+        // Ongoing = not closed by the end of the data: the panel states that date, so it does not read as today.
+        `${dataset.coverage_end ? `Holat: ${formatDate(dataset.coverage_end)} (maʼlumot oxiri). ` : ''}` +
+        'R = 100 × (oxirgi narx / epizoddan oldingi narx − 1), kunlik foizlar yig‘indisi emas.'
+      }
     >
       {episodesQ.isPending ? (
         <Skeleton shape="block" height="14rem" />
@@ -322,6 +327,9 @@ function EconomyPanel() {
   const chart = usd ? seriesChart(usd, 'usd_uzs', 'Kurs') : null
   const last = lastObservation(usd)
   const rate = ratesQ.data ? rateOn(ratesQ.data, today) : undefined
+  // The requirement that uses the base rate as its threshold: its window and clause come from the stored legal text.
+  const requirementsQ = useRequirements()
+  const requirement = requirementsQ.data?.find((r) => r.parameters.threshold_rate_id === CBU_BASE_RATE)
   return (
     <Section title="Iqtisodiy ko‘rsatkichlar" description="Markaziy bankning rasmiy kursi va asosiy stavkasi.">
       <div className={styles.factor}>
@@ -350,6 +358,7 @@ function EconomyPanel() {
             </p>
             <ResultChart descriptor={chart.descriptor} table={chart.table} height={200} />
             <p className={styles.muted}>Manba: {usd!.context.dataset_label}</p>
+            <ResultLimitations result={usd} />
           </>
         )}
       </div>
@@ -365,10 +374,15 @@ function EconomyPanel() {
             <p className={styles.muted}>
               {formatDate(rate.effective_from)} dan · <SourceLink url={rate.source_url} />
             </p>
-            <p className={styles.muted}>
-              Ijtimoiy ahamiyatga ega mahsulotlar uchun 30 kunlik keskin o‘sish chegarasi.{' '}
-              <Link href="/tovarlar?registry=essential_goods">Talab</Link>
-            </p>
+            {requirement && (
+              <p className={styles.muted}>
+                {typeof requirement.parameters.window_days === 'number'
+                  ? `Ijtimoiy ahamiyatga ega mahsulotlar uchun ${requirement.parameters.window_days} kunlik keskin o‘sish chegarasi`
+                  : 'Ijtimoiy ahamiyatga ega mahsulotlar uchun keskin o‘sish chegarasi'}{' '}
+                ({requirement.clause}).{' '}
+                <Link href="/tovarlar?registry=essential_goods">Talab</Link>
+              </p>
+            )}
           </>
         ) : (
           <p className={styles.muted}>Bugungi sana uchun saqlangan stavka yo‘q.</p>

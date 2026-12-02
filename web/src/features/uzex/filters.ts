@@ -49,10 +49,14 @@ export const SORTS: readonly { id: MatrixSort; label: string }[] = [
   { id: 'entity', label: 'Korxona nomi' },
 ]
 
-export const REGISTRIES: readonly { id: RegistryId; label: string; short: string }[] = [
-  { id: 'exchange_listed', label: 'Birjada sotiladigan tovarlar (PQ-3386 ilovasi)', short: 'PQ-3386' },
-  { id: 'essential_goods', label: 'Ijtimoiy ahamiyatga ega tovarlar (716-son qaror, 1-ilova)', short: '716-son qaror' },
-]
+/** Registries the matrix can filter by. Their names and legal sources come from GET /regulatory/registries. */
+export const REGISTRY_IDS: readonly RegistryId[] = ['exchange_listed', 'essential_goods']
+
+/** Plain descriptions shown only until the registry API answers (no legal citation is stated from the client). */
+export const REGISTRY_FALLBACK: Record<RegistryId, string> = {
+  exchange_listed: 'Birjada sotiladigan tovarlar',
+  essential_goods: 'Ijtimoiy ahamiyatga ega tovarlar',
+}
 
 export const DEFAULT_FILTERS: MatrixFilters = {
   dataset: null,

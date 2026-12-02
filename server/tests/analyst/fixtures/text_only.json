@@ -1,0 +1,22 @@
+{
+ "name": "text_only",
+ "match": "matn bilan javob",
+ "mode": "standard",
+ "responses": [
+  {
+   "stop_reason": "end_turn",
+   "usage": {
+    "input_tokens": 1500,
+    "output_tokens": 120,
+    "cache_read": 0,
+    "cache_write": 1300
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "Shakar narxi 12 300 000 so‘m."
+    }
+   ]
+  }
+ ]
+}

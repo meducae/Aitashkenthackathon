@@ -108,6 +108,9 @@ def test_full_run_lifecycle(analyst, engine) -> None:  # type: ignore[no-untyped
     assert results["context"]["dataset_id"] == f"sim:{scen['id']}"
     paths = next(t for t in results["tables"] if t["name"] == "price_paths")
     assert paths["rows"] and all(r[3] <= r[2] <= r[4] for r in paths["rows"])  # lo <= mean <= hi
+    regions = next(t for t in results["tables"] if t["name"] == "region_paths")
+    assert regions["rows"] and all(r[4] <= r[3] <= r[5] for r in regions["rows"])
+    assert {r[1] for r in regions["rows"]} == {"r1", "r2"}
     facts = {f["name"]: f for f in results["facts"]}
     assert facts["min_price"]["value"] > 0 and facts["price_change_frequency"]["note"]
 
@@ -235,3 +238,117 @@ def test_identical_seeds_store_identical_outputs(analyst, engine) -> None:  # ty
             con.close()
         digests.append(hashlib.sha256(repr((rows, obs)).encode()).hexdigest())
     assert digests[0] == digests[1]
+
+
+def test_chain_paths_agents_and_run_filters(analyst, engine) -> None:  # type: ignore[no-untyped-def]
+    spec = {
+        **SCENARIO,
+        "name": "Zanjir va agentlar",
+        "products": ["shakar"],
+        "replicates": 1,
+        "horizon_days": 60,
+        "coordination_tests": [],
+        "population": {
+            "owners": 8,
+            "branches_per_owner": [2],
+            "regions": ["r1", "r2"],
+            "strategy_mix": {"central_chain": 1.0},
+        },
+        "evaluation": {"ownership_disclosed_share": 0.5},
+    }
+    scen = create(analyst, **spec)
+    job = analyst.post(
+        f"{API}/simulation/runs", json={"scenario_id": scen["id"], "run_detectors": False}
+    ).json()
+    assert drain(engine, "simulation.run") == ["succeeded"]
+    pair = analyst.get(f"{API}/simulation/runs", params={"job_id": job["job_id"]}).json()["items"]
+    run = next(r for r in pair if r["role"] == "scenario")
+    base = next(r for r in pair if r["role"] == "baseline")
+
+    results = analyst.get(f"{API}/simulation/runs/{run['id']}/results").json()
+    chain = next(t for t in results["tables"] if t["name"] == "chain_paths")
+    names = [c["name"] for c in chain["columns"]]
+    rows = [dict(zip(names, r, strict=True)) for r in chain["rows"]]
+    assert rows[0]["wholesale_index"] == pytest.approx(1.0, abs=0.05)
+    for r in rows:
+        parts = r["cost_procurement"] + r["cost_distribution"] + r["cost_operating"]
+        assert parts == pytest.approx(r["cost_mean"], rel=1e-6)
+        assert r["wholesale_index_lo"] <= r["wholesale_index"] <= r["wholesale_index_hi"]
+    shock_day = next(r for r in rows if r["period"] >= "2025-02-10")  # wholesale +10 % from day 30
+    assert shock_day["wholesale_index"] > rows[0]["wholesale_index"] * 1.05
+
+    page = analyst.get(f"{API}/simulation/runs/{run['id']}/agents", params={"limit": 100}).json()
+    assert page["total"] == 16 and page["data_class"] == "simulation_output"
+    shown = [a for a in page["items"] if a["owner_disclosed"]]
+    hidden = [a for a in page["items"] if not a["owner_disclosed"]]
+    assert shown and hidden and len(page["notes_uz"]) == 2
+    assert all(a["strategy"] == "central_chain" and a["markup"]["shakar"] > 0 for a in shown)
+    assert all(
+        a["owner_id"] is None
+        and a["markup"] is None
+        and a["adjustment_speed"] is None
+        and a["strategy"] is None
+        for a in hidden
+    )
+    assert all(a["entity_id"].startswith("V-") and a["active_from"] == "2025-01-06" for a in page["items"])
+    by_owner: dict[str, set[float]] = {}
+    for a in shown:
+        by_owner.setdefault(a["owner_id"], set()).add(a["markup"]["shakar"])
+    assert all(len(v) == 1 for v in by_owner.values())  # a disclosed chain's branches share the head's markup
+    assert {s["field"] for s in page["sources"]} >= {"markup", "adjustment_speed", "response_lag_days"}
+    region = analyst.get(f"{API}/simulation/runs/{base['id']}/agents", params={"region_id": "r1"}).json()
+    assert region["role"] == "baseline" and region["total"] == sum(
+        1 for a in page["items"] if a["region_id"] == "r1"
+    )
+
+    mine = analyst.get(
+        f"{API}/simulation/runs", params={"product_key": "shakar", "status": "succeeded"}
+    ).json()
+    # other tests (the showcase) may also simulate "shakar": this pair is included, other products are not
+    assert {run["id"], base["id"]} <= {r["id"] for r in mine["items"]}
+    none = analyst.get(f"{API}/simulation/runs", params={"product_key": "no-such-product"}).json()
+    assert none["total"] == 0 and none["items"] == []
+    # the filter partitions the runs by whether their recorded parameter set came from a calibration run (another
+    # test may have activated a calibrated set in this database, so the expected side is read from the run itself)
+    ids = {}
+    for flag in (True, False):
+        found = analyst.get(
+            f"{API}/simulation/runs",
+            params={"calibrated": flag, "product_key": "shakar", "scenario_id": run["scenario_id"]},
+        ).json()
+        ids[flag] = {r["id"] for r in found["items"]}
+    assert ids[True] | ids[False] == {run["id"], base["id"]} and not ids[True] & ids[False]
+    if run["summary"].get("parameter_set_id") is None:
+        assert ids[False] == {run["id"], base["id"]}
+
+
+def test_only_the_run_owner_may_cancel(analyst, users, engine, app) -> None:  # type: ignore[no-untyped-def]
+    from fastapi.testclient import TestClient
+
+    job = start(analyst, create(analyst)["id"])
+    scen = runs_of(analyst, job["job_id"])["scenario"]
+    with TestClient(app) as other:
+        users.login(other, ["analyst"])
+        resp = other.post(f"{API}/simulation/runs/{scen['id']}/cancel")
+        assert resp.status_code == 403 and "not_run_owner" in resp.text
+    drain(engine, "simulation.run")
+    assert {r["status"] for r in runs_of(analyst, job["job_id"]).values()} == {"succeeded"}
+
+
+def test_unpaired_runs_must_share_everything_but_the_treatment() -> None:
+    from xray.modules.simulation.results import comparability_differences
+
+    spec = {"products": ["a"], "start_date": "2025-01-06", "population": {"owners": 5}, "shocks": [1]}
+    run = {
+        "seed": "7",
+        "horizon_days": 60,
+        "n_agents": 5,
+        "n_products": 1,
+        "parameter_set_id": None,
+        "engine_version": "sim-engine.2",
+        "scenario_spec": spec,
+    }
+    other = run | {"scenario_spec": spec | {"shocks": [2]}}
+    assert comparability_differences(run, other) == []  # only the shocks differ
+    changed = other | {"parameter_set_id": "x", "scenario_spec": spec | {"population": {"owners": 6}}}
+    assert comparability_differences(run, changed) == ["parameter_set_id", "spec.population"]

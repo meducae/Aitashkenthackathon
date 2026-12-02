@@ -86,11 +86,18 @@
    "type": "string"
   },
   "min_move_pct": {
-   "default": 0.0,
-   "maximum": 50.0,
-   "minimum": 0.0,
-   "title": "Min Move Pct",
-   "type": "number"
+   "anyOf": [
+    {
+     "maximum": 50.0,
+     "minimum": 0.0,
+     "type": "number"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Min Move Pct"
   },
   "sort": {
    "default": "consecutive_desc",

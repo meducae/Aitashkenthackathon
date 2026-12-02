@@ -8,8 +8,9 @@ Endpoints (/api/v1), permission market.read unless stated:
   POST /market-dna/estimate                    DnaEstimateRequest -> JobRef (screening.run)
   POST /price-explanations                     ExplanationRequest -> ExplanationOut (or JobRef when long)
   GET  /price-explanations/{id}                ExplanationOut
-  GET  /geographic-markets                     district markets with observed coverage
-  GET  /geographic-markets/{id}/competitors    district comparison (observed sellers only; no market shares)
+  GET  /geographic-markets                     MarketsQuery -> AnalyticResult: district markets with observed coverage
+  GET  /geographic-markets/{id}/competitors    CompetitorsQuery -> AnalyticResult: district comparison (observed
+                                               sellers only; no market shares)
 
 Rules: every parameter carries full provenance and a status; partial profiles are allowed and fictional values are
 never filled in; aggregate profiles are never shown as an enterprise's; daily rigidity is never estimated from
@@ -151,3 +152,15 @@ class ExplanationOut(ApiModel):
     diagnostics: dict[str, float | str | None]
     model_version: str
     limitations: list[str]
+
+
+class MarketsQuery(StrictModel):
+    dataset_id: str | None = None
+    product_key: str | None = None
+    region_id: str | None = None
+
+
+class CompetitorsQuery(StrictModel):
+    dataset_id: str | None = None
+    product_key: str | None = None
+    price_type: str | None = None

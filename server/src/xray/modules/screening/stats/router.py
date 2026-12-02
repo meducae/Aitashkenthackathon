@@ -1,7 +1,8 @@
 """REST endpoints of the statistical services: GET at the contract path, request model as query parameters.
 
 Paths and permissions come from xray.contracts.analytics.SERVICES so the router cannot drift from the contract. The
-permission check runs before the snapshot is opened."""
+permission check runs before the snapshot is opened. The method registry is metadata, not data: it returns a plain
+list of MethodOut and opens no snapshot."""
 
 from collections.abc import Callable
 from typing import Annotated, Any
@@ -24,6 +25,7 @@ from xray.contracts.results import AnalyticResult
 from xray.modules.iam.deps import require
 from xray.modules.iam.service import Principal
 from xray.modules.screening.stats import service
+from xray.modules.screening.stats.methods import MethodOut
 from xray.warehouse.access import AnalyticsContextImpl, analytics_context
 
 router = APIRouter()
@@ -59,4 +61,16 @@ _route("market_shock_indicators", ShockIndicatorsRequest, service.market_shock_i
 _route("forecast_prices", ForecastRequest, service.forecast_prices)
 _route("data_contamination", ContaminationRequest, service.data_contamination)
 _route("analysis_limitations", LimitationsRequest, service.analysis_limitations)
-_route("detection_methods", MethodsRequest, service.detection_methods)
+
+_METHODS = SERVICES_BY_NAME["detection_methods"]
+assert _METHODS.request is MethodsRequest, "detection_methods: request model differs from the contract"
+
+
+@router.get(
+    _METHODS.path, response_model=list[MethodOut], summary=_METHODS.description, name="detection_methods"
+)
+def get_detection_methods(
+    req: Annotated[MethodsRequest, Query()],
+    _: Principal = Depends(require(_METHODS.permission)),
+) -> list[MethodOut]:
+    return service.detection_methods(None, req)

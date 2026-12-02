@@ -11,11 +11,15 @@ export function seriesChart(
   /** Axis name; the chart appends the column's unit ("Narx, so‘m/t"). */
   yLabel = 'Narx',
 ): { descriptor: ChartDescriptor; table: ResultTable } | null {
-  const table = result.tables?.[0]
+  // The observations contract names its table `series`; other results put the primary table first.
+  const table = result.tables?.find((t) => t.name === 'series') ?? result.tables?.[0]
   if (!table || table.rows.length === 0) return null
   const x = table.columns.find((c) => c.role === 'dimension' && (c.type === 'date' || c.type === 'datetime'))
   const ys = table.columns.filter((c) => c.role === 'measure' && (c.type === 'decimal' || c.type === 'number'))
   if (!x || ys.length === 0) return null
+  // Every period of the window is a row; one without observations has null prices (a gap). All gaps: nothing to draw.
+  const yIdx = ys.map((c) => table.columns.indexOf(c))
+  if (!table.rows.some((r) => yIdx.some((i) => r[i] !== null && r[i] !== undefined && r[i] !== ''))) return null
   const [first, ...rest] = ys.slice(0, 12)
   const spec = (c: typeof first, i: number) =>
     ({ y_column: c.name, label: c.label_uz, kind: 'line', role: i === 0 ? 'primary' : 'group' }) as const

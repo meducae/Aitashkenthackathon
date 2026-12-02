@@ -1,0 +1,122 @@
+/**
+ * Detector evaluation through the evaluation service (the only reader of the hidden truth): pooled metrics of the
+ * production detectors on derived seeds of this scenario, against its matched baselines. They measure detector
+ * behaviour on simulated data, never real-world cartel detection accuracy; a score is a rank, not a probability.
+ */
+import { useState } from 'react'
+import { problemMessage } from '../../api/client'
+import { Badge, Button, ErrorState, Notice, NumberField, SegmentedControl, Skeleton, Table, type TableColumn } from '../../design-system/components'
+import { formatDateTime, formatNumber, formatPercent } from '../../lib/format'
+import { useEvaluations, useStartEvaluation } from './api'
+import { DETECTOR_UZ, evaluationMetrics, evaluationsFor, type PooledMetrics, type Ratio } from './model'
+import { RunStatusBadge } from './parts'
+import type { DetectorEvaluation } from './types'
+import styles from './Simulator.module.css'
+
+type Split = 'development' | 'test'
+
+export function EvaluationPanel({ scenarioId, canRun }: { scenarioId: string; canRun: boolean }) {
+  const evaluations = useEvaluations()
+  const start = useStartEvaluation()
+  const [split, setSplit] = useState<Split>('development')
+  const [runs, setRuns] = useState(3)
+
+  if (evaluations.isError) return <ErrorState description={problemMessage(evaluations.error)} onRetry={() => void evaluations.refetch()} headingLevel={3} />
+  if (!evaluations.data) return <Skeleton shape="block" height="10rem" />
+  const rows = evaluationsFor(evaluations.data.items, scenarioId)
+  const label = rows[0]?.label_uz
+
+  return (
+    <div className={styles.stackLg}>
+      <Notice tone="warning" live="off" title="Sintetik baholash">
+        {label ??
+          'Virtual bozorda detektorlar xatti-harakati. Haqiqiy kartel aniqlash aniqligi emas; ball — tartib, ehtimol emas.'}
+      </Notice>
+      {canRun && (
+        <form
+          className={styles.inlineForm}
+          onSubmit={(e) => {
+            e.preventDefault()
+            start.mutate({ scenario_id: scenarioId, split, runs })
+          }}
+        >
+          <SegmentedControl
+            label="Urug‘lar to‘plami"
+            options={[
+              { id: 'development', label: 'Ishlab chiqish' },
+              { id: 'test', label: 'Sinov' },
+            ]}
+            value={split}
+            onChange={setSplit}
+            size="sm"
+          />
+          <NumberField label="Hisoblar" value={runs} onChange={(v) => setRuns(Number.isFinite(v) ? v : 1)} minValue={1} maxValue={20} />
+          <Button type="submit" variant="secondary" iconStart="target" isLoading={start.isPending}>
+            Detektorlarni baholash
+          </Button>
+          {start.isError && <p className={styles.formError}>{problemMessage(start.error)}</p>}
+        </form>
+      )}
+      {rows.length === 0 ? (
+        <p className={styles.muted}>Bu ssenariy uchun detektor baholashi hali yo‘q.</p>
+      ) : (
+        <EvaluationTable rows={rows} />
+      )}
+    </div>
+  )
+}
+
+const ratio = (r: Ratio | undefined) =>
+  r && r.value !== null ? `${formatPercent(r.value * 100, 0, false)} (${formatNumber(r.numerator)}/${formatNumber(r.denominator)})` : '–'
+
+interface Row {
+  e: DetectorEvaluation
+  value: unknown
+  scenario: PooledMetrics
+  baseline: PooledMetrics
+}
+
+function EvaluationTable({ rows }: { rows: DetectorEvaluation[] }) {
+  const flat: Row[] = rows.flatMap((e) => {
+    const m = evaluationMetrics(e)
+    return m.length ? m.map((x) => ({ e, ...x })) : [{ e, value: null, scenario: {}, baseline: {} }]
+  })
+  const columns: TableColumn<Row>[] = [
+    { id: 'detector', header: 'Detektor', isRowHeader: true, cell: (r) => DETECTOR_UZ[r.e.detector] ?? r.e.detector },
+    { id: 'status', header: 'Holat', cell: (r) => <RunStatusBadge status={r.e.status as never} /> },
+    {
+      id: 'split',
+      header: 'To‘plam',
+      cell: (r) => (
+        <Badge tone="neutral" size="sm">
+          {r.e.split === 'test' ? 'Sinov' : 'Ishlab chiqish'}
+          {r.value !== null && r.value !== undefined ? ` · ${String(r.value)}` : ''}
+        </Badge>
+      ),
+    },
+    { id: 'p5', header: 'Aniqlik@5', numeric: true, cell: (r) => ratio(r.scenario.precision_at_5) },
+    { id: 'r20', header: 'Qamrov@20', numeric: true, cell: (r) => ratio(r.scenario.recall_at_20) },
+    { id: 'ep', header: 'Hodisa aniqligi', numeric: true, cell: (r) => ratio(r.scenario.event_precision) },
+    { id: 'er', header: 'Hodisa qamrovi', numeric: true, cell: (r) => ratio(r.scenario.event_recall) },
+    {
+      id: 'delay',
+      header: 'Kechikish (median)',
+      numeric: true,
+      cell: (r) => {
+        const d = r.scenario.detection_delay_days
+        return d && d.median !== null ? `${formatNumber(d.median, 1)} kun (n=${formatNumber(d.n)})` : '–'
+      },
+    },
+    { id: 'falseBase', header: 'Bazaviyda soxta kartalar', numeric: true, cell: (r) => ratio(r.baseline.false_cards) },
+    { id: 'when', header: 'Yaratilgan', cell: (r) => formatDateTime(String(r.e.created_at)) },
+  ]
+  return (
+    <Table
+      caption="Detektorlar: ssenariy mexanizmlari va juftlangan bazaviy hisoblarda"
+      columns={columns}
+      rows={flat}
+      getRowId={(r) => `${r.e.id}:${String(r.value)}`}
+      layout="auto"
+    />
+  )
+}

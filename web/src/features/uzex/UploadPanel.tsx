@@ -7,6 +7,7 @@ import { type FormEvent, Fragment, useId, useRef, useState } from 'react'
 import { problemMessage } from '../../api/client'
 import { Button, Notice, Select } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
+import { SlidingValue } from '../../design-system/motionPrimitives'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { DATA_CLASS_LABELS_UZ, type DataClass } from '../shared/dataClass'
@@ -32,12 +33,14 @@ export function UploadPanel() {
   const inputId = useId()
   const fileRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
-  const [dataClass, setDataClass] = useState<DataClass>('observed_public')
+  // No default: the class is what the file's owner declares, so the reviewer states it (a preset would label any file
+  // as official public observations). The server does not verify it.
+  const [dataClass, setDataClass] = useState<DataClass | null>(null)
   const verify = useVerifyUpload()
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (file) verify.mutate({ file, dataClass })
+    if (file && dataClass) verify.mutate({ file, dataClass })
   }
 
   return (
@@ -82,13 +85,19 @@ export function UploadPanel() {
           )}
         </div>
         <Select
-          label="E’lon qilingan maʼlumot sinfi"
+          label="Fayl e’lon qilgan maʼlumot sinfi"
+          placeholder="Sinfni tanlang"
+          isRequired
           options={UPLOAD_CLASSES.map((c) => ({ id: c, label: DATA_CLASS_LABELS_UZ[c] }))}
           selectedKey={dataClass}
-          onSelectionChange={(key) => key !== null && setDataClass(String(key) as DataClass)}
-          description="Fayl shu sinf bilan tekshiriladi; sinflar bir tahlilda aralashtirilmaydi."
+          onSelectionChange={(key) => {
+            if (key === null) return
+            setDataClass(String(key) as DataClass)
+            verify.reset()
+          }}
+          description="Sinfni fayl egasi e’lon qiladi, server uni tekshirmaydi. Sinflar bir tahlilda aralashtirilmaydi."
         />
-        <Button type="submit" variant="primary" iconStart="export" isLoading={verify.isPending} isDisabled={!file}>
+        <Button type="submit" variant="primary" iconStart="export" isLoading={verify.isPending} isDisabled={!file || !dataClass}>
           Tekshirish
         </Button>
       </form>
@@ -193,24 +202,35 @@ function VerificationCard({ result, fileName }: { result: UploadVerification; fi
     <article className={styles.card} aria-label="Tekshiruv natijasi">
       <header className={styles.cardHead}>
         <h3 className={styles.sectionTitle}>{fileName ?? 'Yuklangan fayl'}</h3>
-        <DataClassBadge value={result.data_class} />
+        <span className={styles.declared}>
+          <DataClassBadge value={result.data_class} />
+          <span className={styles.muted}>fayl e’lon qilgan sinf</span>
+        </span>
       </header>
       <dl className={styles.factsRow}>
         <div>
           <dt>O‘qilgan qatorlar</dt>
-          <dd>{formatNumber(result.rows_read)}</dd>
+          <dd>
+            <SlidingValue text={formatNumber(result.rows_read)} value={result.rows_read} />
+          </dd>
         </div>
         <div>
           <dt>Qabul qilingan</dt>
-          <dd>{formatNumber(result.rows_accepted)}</dd>
+          <dd>
+            <SlidingValue text={formatNumber(result.rows_accepted)} value={result.rows_accepted} />
+          </dd>
         </div>
         <div>
           <dt>Rad etilgan</dt>
-          <dd>{formatNumber(result.rejected.length)}</dd>
+          <dd>
+            <SlidingValue text={formatNumber(result.rejected.length)} value={result.rejected.length} />
+          </dd>
         </div>
         <div>
           <dt>Narx qatorlari</dt>
-          <dd>{formatNumber(result.series)}</dd>
+          <dd>
+            <SlidingValue text={formatNumber(result.series)} value={result.series} />
+          </dd>
         </div>
         <div className={styles.factWide}>
           <dt>SHA-256</dt>

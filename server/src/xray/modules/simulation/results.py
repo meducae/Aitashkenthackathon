@@ -33,6 +33,21 @@ NOTE_NOT_FORECAST = (
     "Kontrfaktual ssenariy: mustaqil tasdiqlanmagan bashorat modeli emas, kelajak narxlari prognozi sifatida "
     "talqin qilinmaydi."
 )
+MIN_REPLICATES_95 = 40
+NOTE_MONTE_CARLO = (
+    "Oraliqlar — replikatsiyalar orasidagi 2,5–97,5 persentil: faqat Monte-Karlo shovqini, parametrlar noaniqligi "
+    f"kiritilmagan; «95% oraliq» deb faqat kamida {MIN_REPLICATES_95} replikatsiyada ataladi."
+)
+
+
+def interval_label(replicates: int) -> str:
+    return (
+        "95% oraliq (Monte-Karlo)"
+        if replicates >= MIN_REPLICATES_95
+        else f"{replicates} replikatsiya oralig‘i"
+    )
+
+
 NOTE_CHANGE_FREQ = (
     "Kunlik narx o‘zgarish chastotasi kunlik sotuvchi ma’lumoti bilan tasdiqlanmagan: ssenariy farazi."
 )
@@ -140,14 +155,26 @@ def _product_day(key: str, products: list[str]) -> tuple[pd.DataFrame, dict[str,
         factors = con.execute(
             "SELECT f.*, CAST(d.obs_date AS DATE) AS obs_date FROM sim.factor_day f JOIN sim.dates d ON d.day = f.day"
         ).df()
+        regions = con.execute(
+            f"SELECT p.replicate, p.product_key, p.region_id, p.price_mean, p.n_active, p.sales, "
+            f"CAST(d.obs_date AS DATE) AS obs_date FROM sim.region_day p JOIN sim.dates d ON d.day = p.day {where}",
+            params,
+        ).df()
         checks = con.execute(
             "SELECT name, min(value) AS lo, max(value) AS hi, avg(value) AS mean FROM sim.checks "
             "GROUP BY name"
+        ).df()
+        wholesale = con.execute(
+            f"SELECT p.replicate, p.product_key, p.wholesale_index, CAST(d.obs_date AS DATE) AS obs_date "
+            f"FROM sim.wholesale_day p JOIN sim.dates d ON d.day = p.day {where}",
+            params,
         ).df()
         meta = con.execute("SELECT * FROM meta.run").df().iloc[0].to_dict()
     finally:
         con.close()
     meta["factors"] = factors
+    meta["regions"] = regions
+    meta["wholesale"] = wholesale
     meta["checks"] = checks
     return frame, meta
 
@@ -239,6 +266,41 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
         ),
         col("fuel_index", ColumnType.number, ColumnRole.measure, "Yoqilg‘i va transport indeksi", "indeks"),
     ]
+    regions = _period(meta["regions"], q.freq)
+    rrows = []
+    if not regions.empty:
+        per_region = (
+            regions.groupby(["product_key", "region_id", "period", "replicate"])
+            .agg(price_mean=("price_mean", "mean"), n_active=("n_active", "mean"), sales=("sales", "sum"))
+            .reset_index()
+        )
+        for (product, region, period), part in per_region.groupby(
+            ["product_key", "region_id", "period"], sort=True
+        ):
+            mean, lo, hi = _interval(part["price_mean"])
+            rrows.append(
+                [
+                    product,
+                    region,
+                    period,
+                    mean,
+                    lo,
+                    hi,
+                    float(part["n_active"].mean()),
+                    float(part["sales"].mean()),
+                ]
+            )
+    rcols = [
+        col("product_key", ColumnType.string, ColumnRole.identifier, "Mahsulot"),
+        col("region_id", ColumnType.string, ColumnRole.dimension, "Hudud (virtual)"),
+        col("period", ColumnType.date, ColumnRole.dimension, "Hafta" if q.freq == "week" else "Kun"),
+        col("price_mean", ColumnType.number, ColumnRole.measure, "Hudud o‘rtacha narxi", unit),
+        col("price_mean_lo", ColumnType.number, ColumnRole.measure, "Hudud narxi — 2,5%", unit),
+        col("price_mean_hi", ColumnType.number, ColumnRole.measure, "Hudud narxi — 97,5%", unit),
+        col("n_active", ColumnType.number, ColumnRole.measure, "Faol agentlar", "agent"),
+        col("sales", ColumnType.number, ColumnRole.measure, "Simulyatsiya savdosi", "birlik"),
+    ]
+    crows, ccols = _chain_table(frame, meta["wholesale"], q.freq, unit)
     checks = {r["name"]: r for r in meta["checks"].to_dict("records")}
     facts = [
         Fact(name="replicates", label_uz="Replikatsiyalar", value=int(meta["replicates"]), unit="ta"),
@@ -278,15 +340,74 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
         tables=[
             table("price_paths", "Narx yo‘llari va oraliqlari", columns, rows),
             table("factors", "Tashqi omillar yo‘li", fcols, frows),
+            table("region_paths", "Hududlar bo‘yicha narx tarqalishi", rcols, rrows),
+            table(
+                "chain_paths", "Narx zanjiri: ulgurji indeks → tannarx tarkibi → javon narxi", ccols, crows
+            ),
         ],
         facts=facts,
         quality=QualityReport(
-            eligible_observations=len(frame), limitations=[NOTE_VIRTUAL, NOTE_NOT_FORECAST, NOTE_CHANGE_FREQ]
+            eligible_observations=len(frame),
+            limitations=[NOTE_VIRTUAL, NOTE_NOT_FORECAST, NOTE_CHANGE_FREQ, NOTE_MONTE_CARLO],
         ),
         method=RUN_METHOD,
         source_refs=[_ref(run_row, "sim.product_day", len(frame))],
         computed_at=utcnow(),
     )
+
+
+COST_PARTS = ("cost_procurement", "cost_distribution", "cost_operating")
+
+
+def _chain_table(
+    frame: pd.DataFrame, wholesale: pd.DataFrame, freq: str, unit: str
+) -> tuple[list[list[Any]], list[Any]]:
+    """Per product and period: wholesale index (replicate interval), the cost components as the engine forms them
+    (artefacts written before engine 1.x lack them: null), mean cost and the sales-weighted shelf price."""
+    parts = [c for c in COST_PARTS if c in frame.columns]
+    w = _period(wholesale, freq).groupby(["product_key", "period", "replicate"])["wholesale_index"].mean()
+    agg = {c: (c, "mean") for c in ("cost_mean", "price_wavg", *parts)}
+    per_rep = frame.groupby(["product_key", "period", "replicate"]).agg(**agg).join(w).reset_index()
+    rows = []
+    for (product, period), part in per_rep.groupby(["product_key", "period"], sort=True):
+        mean, lo, hi = _interval(part["wholesale_index"])
+        rows.append(
+            [
+                product,
+                period,
+                mean,
+                lo,
+                hi,
+                *[float(part[c].mean()) if c in parts else None for c in COST_PARTS],
+                float(part["cost_mean"].mean()),
+                float(part["price_wavg"].mean()),
+            ]
+        )
+    columns = [
+        col("product_key", ColumnType.string, ColumnRole.identifier, "Mahsulot"),
+        col("period", ColumnType.date, ColumnRole.dimension, "Hafta" if freq == "week" else "Kun"),
+        col(
+            "wholesale_index",
+            ColumnType.number,
+            ColumnRole.measure,
+            "Ulgurji narx indeksi (boshida 1)",
+            "indeks",
+        ),
+        col("wholesale_index_lo", ColumnType.number, ColumnRole.measure, "Ulgurji indeks — 2,5%", "indeks"),
+        col("wholesale_index_hi", ColumnType.number, ColumnRole.measure, "Ulgurji indeks — 97,5%", "indeks"),
+        col("cost_procurement", ColumnType.number, ColumnRole.measure, "Xarid tannarxi (ulgurji)", unit),
+        col(
+            "cost_distribution",
+            ColumnType.number,
+            ColumnRole.measure,
+            "Tarqatish (yoqilg‘i, transport)",
+            unit,
+        ),
+        col("cost_operating", ColumnType.number, ColumnRole.measure, "Do‘kon xarajatlari", unit),
+        col("cost_mean", ColumnType.number, ColumnRole.measure, "Jami tannarx", unit),
+        col("price_wavg", ColumnType.number, ColumnRole.measure, "Javon narxi (savdo bilan tortilgan)", unit),
+    ]
+    return rows, columns
 
 
 def _num(checks: dict[str, Any], name: str, field: str) -> float | None:
@@ -309,20 +430,27 @@ def _ref(run_row: dict[str, Any], tbl: str, count: int) -> SourceRef:
     )
 
 
+RUN_FIELDS_EQUAL = ("seed", "horizon_days", "n_agents", "n_products", "parameter_set_id", "engine_version")
+SPEC_FIELDS_EQUAL = ("products", "regions", "start_date", "population", "demand", "pricing", "replicates")
+
+
+def comparability_differences(base_row: dict[str, Any], scen_row: dict[str, Any]) -> list[str]:
+    """What differs between two unpaired runs besides the treatment (shocks, coordination tests)."""
+    out = [k for k in RUN_FIELDS_EQUAL if str(base_row.get(k)) != str(scen_row.get(k))]
+    b, s = base_row.get("scenario_spec") or {}, scen_row.get("scenario_spec") or {}
+    return out + [f"spec.{k}" for k in SPEC_FIELDS_EQUAL if b.get(k) != s.get(k)]
+
+
 def compare_runs(base_row: dict[str, Any], scen_row: dict[str, Any], req: CompareRequest) -> AnalyticResult:
     """Scenario minus baseline per product and period, paired by replicate (common random numbers)."""
     for row in (base_row, scen_row):
         _require_artifact(row)
     paired = scen_row["paired_run_id"] == base_row["id"]
-    same = (
-        base_row["seed"] == scen_row["seed"]
-        and base_row["horizon_days"] == scen_row["horizon_days"]
-        and base_row["n_agents"] == scen_row["n_agents"]
-        and base_row["n_products"] == scen_row["n_products"]
-    )
-    if not (paired or same):
+    differences = [] if paired else comparability_differences(base_row, scen_row)
+    if differences:
         raise UnprocessableData(
-            "Hisoblar taqqoslanmaydi: urug‘, gorizont va populyatsiya bir xil bo‘lishi kerak.",
+            "Hisoblar taqqoslanmaydi: faqat zarbalar va sinov mexanizmlari farq qilishi mumkin; farq: "
+            + ", ".join(differences),
             code="runs_not_comparable",
         )
     base, _ = _product_day(base_row["artifact_key"], req.product_key)
@@ -385,6 +513,7 @@ def compare_runs(base_row: dict[str, Any], scen_row: dict[str, Any], req: Compar
     d_last, lo_last, hi_last = (
         _interval(last.groupby("replicate")["diff_pct"].mean()) if not last.empty else (None, None, None)
     )
+    n_rep = int(last["replicate"].nunique()) if not last.empty else 0
     return AnalyticResult(
         kind="simulation.compare",
         title_uz="Bazaviy va ssenariy farqi",
@@ -399,13 +528,14 @@ def compare_runs(base_row: dict[str, Any], scen_row: dict[str, Any], req: Compar
                 label_uz="Oxirgi davrdagi narx farqi",
                 value=d_last,
                 unit="%",
-                note=f"95% oraliq: {lo_last:.3f} … {hi_last:.3f}"
+                note=f"{interval_label(n_rep)}: {lo_last:.3f} … {hi_last:.3f}"
                 if lo_last is not None and hi_last is not None
                 else None,
             ),
         ],
         quality=QualityReport(
-            eligible_observations=len(merged), limitations=[NOTE_VIRTUAL, NOTE_NOT_FORECAST]
+            eligible_observations=len(merged),
+            limitations=[NOTE_VIRTUAL, NOTE_NOT_FORECAST, NOTE_MONTE_CARLO],
         ),
         method=RUN_METHOD,
         source_refs=[

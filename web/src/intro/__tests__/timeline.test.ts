@@ -58,7 +58,10 @@ describe('timeline', () => {
     expect(end.travel).toBe(1)
     expect(end.stage).toBe(STAGES.length - 1)
     for (const f of ['thermal', 'glitch', 'hudAnchors', 'hudFrame', 'scanIntensity', 'ledger', 'chart', 'card'] as const) expect(end[f]).toBe(0)
-    expect(end.hudFinal).toBe(1)
+    // No frame around the emblem at rest (directive 05): neither the final brackets nor the stage corners.
+    expect(end.hudFinal).toBe(0)
+    expect(end.hudFrame).toBe(0)
+    for (const f of samples) expect(f.hudFinal).toBe(0)
     expect(Math.cos(end.yaw)).toBeGreaterThan(Math.cos((20 * Math.PI) / 180))
   })
 

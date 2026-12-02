@@ -230,7 +230,9 @@ def build_into(
         reg_rows = inputs.files.get(registry_build.SOURCE, [])
         if reg_rows:
             files = _registry_files(reg_rows, settings)
-            stats["registry"] = registry_build.build(con, files, inputs.decisions)
+            stats["registry"] = registry_build.build(
+                con, files, inputs.decisions, settings.require_pseudonym_key()
+            )
             d = observed.dataset_for(registry_build.SOURCE)
             d.rows = stats["registry"]["reconciliation"]["deals"]
             observed.write_calendar(con, d, "norm.deals", "deal_date")

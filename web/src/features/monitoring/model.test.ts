@@ -42,6 +42,12 @@ describe('monitoring model', () => {
     expect(lastObservation(seriesResult())).toEqual({ date: '2024-01-03', value: '9050000', unit: 'so‘m/t' })
     expect(lastObservation(seriesResult({ tables: [] }))).toBeNull()
     expect(lastObservation(undefined)).toBeNull()
+    // Trailing periods without observations are gaps: the last observation is the last value.
+    const gaps = seriesResult()
+    gaps.tables![0] = { ...gaps.tables![0], rows: [...gaps.tables![0].rows, ['2024-01-04', null, 0]] }
+    expect(lastObservation(gaps)?.date).toBe('2024-01-03')
+    gaps.tables![0] = { ...gaps.tables![0], rows: [['2024-01-04', null, 0]] }
+    expect(lastObservation(gaps)).toBeNull()
   })
 
   it('counts calendar days back across month and year ends', () => {

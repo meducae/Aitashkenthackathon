@@ -59,7 +59,7 @@ controls and benchmarks are single-class and single price type.
 
 ## 2. Statistical services (`/api/v1/analysis/*`, `AnalyticResult`)
 
-Conventions: unknown `dataset_id` → 422 `unknown_dataset`; unknown `product_key` → 200 with `eligible=false` and the
+Conventions (all services except `detection_methods` return `AnalyticResult`): unknown `dataset_id` → 422 `unknown_dataset`; unknown `product_key` → 200 with `eligible=false` and the
 reason; per-product services take exactly one `product_key` (else 422); `reliability=all` means every realized deal
 except `rejected` ones.
 
@@ -73,7 +73,7 @@ except `rejected` ones.
 | `market_benchmarks` | `reference_benchmark` | Exchange medians vs class-compatible external series mapped by `ref.series.product_hint`; levels only with compatible units (t ↔ kg), changes always; context, never a control group. |
 | `economic_context` | `economic_context_drivers` | USD/UZS distributed lags (§1.3), month-dummy F-test (≥ 2 full years), shock breadth, reference correlations (Fisher z). Association, not causation. |
 | `analysis_limitations` | `analysis_limitations` | Prerequisites per topic (general, fiscal receipts, retail prices, ownership, regional retail, forecast, concentration), each met / partial / missing with counted evidence and the missing source. |
-| `detection_methods` | — | The method registry (this file's methods), stats and signals. |
+| `detection_methods` | — | The method registry (this file's methods), stats and signals, as a plain list of `MethodOut` (id, version, owner, name, description, thresholds, prerequisites, references). Metadata, not data: no `DataContext`, no data class, no snapshot read; unknown `method_id` → 422 `unknown_method`. |
 
 ## 3. Market DNA (`modules/market_dna`, model `market_dna/1.0.0`)
 
@@ -169,8 +169,9 @@ market shock).
     factor series), supply (`obs.supply_observations` empty), market structure (volumes and the full seller list).
 11. **Refusals** (422): `unknown_dataset`, `unknown_product_key`, `unknown_entity`, `unknown_price_type`,
     `price_type_required`, `invalid_event_window`, `no_observations`, `no_pre_event_observation`,
-    `no_event_observation`. With fewer than 24 training changes the run is stored with
-    `decomposition_valid=false`, no expected value and no contributions (`status = insufficient_data`).
+    `no_event_observation`. With fewer than 24 training changes the run returns 200 and is stored with
+    `decomposition_valid=false`, no expected value and no contributions (`status = insufficient_data`); the reason is
+    the first entry of `limitations` (and `diagnostics.reason`).
 
 Runs are stored in `ana.explanation_runs` (event, scope, model spec incl. lags and training end, benchmark membership,
 results, inputs and classes, snapshot) and `ana.explanation_factors` (append-only). `GET /price-explanations/{id}`

@@ -9,6 +9,7 @@ import { ResultChart } from '../../charts/ResultChart'
 import { ErrorState, Notice, Select, Skeleton } from '../../design-system/components'
 import { formatDate } from '../../lib/format'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
+import { ResultLimitations } from '../shared/ResultLimitations'
 import { useObservationSeries } from './api'
 import {
   ENTITY_LEVEL,
@@ -18,6 +19,7 @@ import {
   primaryPriceType,
   seriesChart,
   seriesRequest,
+  seriesUnit,
   type ObservationDatasetOut,
 } from './model'
 import styles from './GoodsPage.module.css'
@@ -29,7 +31,10 @@ export function ProductSeries({ dataset }: { dataset: ObservationDatasetOut }) {
   const seriesQ = useObservationSeries(request)
   const result = seriesQ.data
   const chart = result ? seriesChart(result, `${dataset.dataset_id}:${productKey}:${priceType}`) : null
-  const unit = dataset.price_unit_label ?? 'birlik ko‘rsatilmagan'
+  // The unit of the series drawn (its price column); the dataset-level label is null when its keys differ in unit.
+  const unit = seriesUnit(result, dataset.price_unit_label)
+  // keepPreviousData: the previous series stays while the next one loads; it is dimmed and marked busy meanwhile.
+  const updating = seriesQ.isPlaceholderData
   const key = dataset.product_keys.find((k) => k.product_key === productKey)
   const titleId = `series-${dataset.dataset_id}`
 
@@ -58,7 +63,8 @@ export function ProductSeries({ dataset }: { dataset: ObservationDatasetOut }) {
     body = <p className={styles.muted}>Tanlangan davrda kuzatuv yo‘q.</p>
   } else {
     body = (
-      <>
+      <div className={styles.seriesBody} data-updating={updating || undefined} aria-busy={updating || undefined}>
+        {updating && <p className={styles.updating}>Tanlangan qator yuklanmoqda…</p>}
         <ResultChart descriptor={chart.descriptor} table={chart.table} height={260} />
         {(result?.facts?.length ?? 0) > 0 && (
           <dl className={styles.facts}>
@@ -74,7 +80,8 @@ export function ProductSeries({ dataset }: { dataset: ObservationDatasetOut }) {
           </dl>
         )}
         {result && <p className={styles.muted}>Usul: {result.method.description_uz}</p>}
-      </>
+        <ResultLimitations result={result} />
+      </div>
     )
   }
 
@@ -90,7 +97,8 @@ export function ProductSeries({ dataset }: { dataset: ObservationDatasetOut }) {
           </h3>
           <p className={styles.muted}>
             {key?.spec_label ? `${key.spec_label} · ` : ''}
-            {unit} · {ENTITY_LEVEL[dataset.entity_level]}
+            {unit !== undefined && `${unit} · `}
+            {ENTITY_LEVEL[dataset.entity_level]}
           </p>
         </div>
         <DataClassBadge value={dataset.data_class} size="sm" />

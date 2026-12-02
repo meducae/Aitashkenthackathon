@@ -1,4 +1,5 @@
-"""Service functions of this sub-package: fn(ctx: AnalyticsContext, req: <Request>) -> AnalyticResult.
+"""Service functions of this sub-package: fn(ctx: AnalyticsContext, req: <Request>) -> AnalyticResult, except
+detection_methods, which returns list[MethodOut] (metadata, not data; it reads no snapshot and accepts ctx=None).
 Export every implemented service name in __all__ (see xray.contracts.analytics.SERVICES)."""
 
 from xray.modules.screening.stats.anomalies import detect_anomalies

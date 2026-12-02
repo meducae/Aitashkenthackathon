@@ -475,6 +475,10 @@
   "data_class": {
    "$ref": "#/$defs/Provenance"
   },
+  "data_class_label": {
+   "title": "Data Class Label",
+   "type": "string"
+  },
   "file_sha256": {
    "title": "File Sha256",
    "type": "string"
@@ -494,6 +498,10 @@
    "title": "Rejected",
    "type": "array"
   },
+  "rejected_total": {
+   "title": "Rejected Total",
+   "type": "integer"
+  },
   "series": {
    "title": "Series",
    "type": "integer"
@@ -505,6 +513,10 @@
    "title": "Episodes",
    "type": "array"
   },
+  "episodes_total": {
+   "title": "Episodes Total",
+   "type": "integer"
+  },
   "signals": {
    "items": {
     "$ref": "#/$defs/SurveillanceSignal"
@@ -512,24 +524,40 @@
    "title": "Signals",
    "type": "array"
   },
+  "signals_total": {
+   "title": "Signals Total",
+   "type": "integer"
+  },
   "rules": {
    "items": {
     "$ref": "#/$defs/MonitoringRule"
    },
    "title": "Rules",
    "type": "array"
+  },
+  "limitations": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Limitations",
+   "type": "array"
   }
  },
  "required": [
   "data_class",
+  "data_class_label",
   "file_sha256",
   "rows_read",
   "rows_accepted",
   "rejected",
+  "rejected_total",
   "series",
   "episodes",
+  "episodes_total",
   "signals",
-  "rules"
+  "signals_total",
+  "rules",
+  "limitations"
  ],
  "title": "UploadVerification",
  "type": "object"
