@@ -5857,6 +5857,64 @@
     }
    }
   },
+  "/api/v1/market-dna/units": {
+   "get": {
+    "tags": [
+     "market_dna"
+    ],
+    "summary": "Units with their own price rows in a dataset (aggregates left out): the decision history's entry list",
+    "operationId": "list_units_api_v1_market_dna_units_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/market-dna/decision-history": {
    "get": {
     "tags": [
@@ -13430,6 +13488,10 @@
       "type": "array",
       "title": "Parallel Moves"
      },
+     "model_version": {
+      "type": "string",
+      "title": "Model Version"
+     },
      "limitations": {
       "items": {
        "type": "string"
@@ -13474,6 +13536,7 @@
      "decisions",
      "events",
      "parallel_moves",
+     "model_version",
      "limitations"
     ],
     "title": "DecisionHistoryOut"

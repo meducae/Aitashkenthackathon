@@ -1229,6 +1229,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market-dna/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Units with their own price rows in a dataset (aggregates left out): the decision history's entry list */
+        get: operations["list_units_api_v1_market_dna_units_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market-dna/decision-history": {
         parameters: {
             query?: never;
@@ -3450,6 +3467,8 @@ export interface components {
             events: components["schemas"]["DocumentedEvent"][];
             /** Parallel Moves */
             parallel_moves: components["schemas"]["ParallelMove"][];
+            /** Model Version */
+            model_version: string;
             /** Limitations */
             limitations: string[];
         };
@@ -10516,6 +10535,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DnaProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_units_api_v1_market_dna_units_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                product_key?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
                 };
             };
             /** @description Validation Error */

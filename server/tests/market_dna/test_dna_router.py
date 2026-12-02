@@ -199,3 +199,13 @@ def test_decision_history_route(client, users, world_snapshot: str) -> None:  # 
     )  # entity and product required
     users.login(client, [])
     assert client.get(url, params=params).status_code == 403
+
+
+def test_units_route(client, users, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    resp = client.get(
+        f"{BASE}/units", params={"dataset_id": TRUTH.dataset_id, "product_key": TRUTH.retail_key}
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["kind"] == "market_dna.units" and len(resp.json()["tables"][0]["rows"]) == 5
+    assert client.get(f"{BASE}/units").status_code == 422  # dataset_id required
