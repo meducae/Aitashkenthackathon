@@ -74,6 +74,16 @@ describe('CalibrationPanel', () => {
     expect(within(table).getByText(/tekshiruv oralig‘i −0,012 … 0,031 log\/oy; aniqlanadigan farq 0,022 log\/oy \(maqsad birligida\)/)).toBeTruthy()
   })
 
+  it('shows each value’s origin in this set as the server labels it (61dd2f5 record shape, recorded set unchanged)', () => {
+    const recorded = REC.parameters as unknown as ParameterSet
+    render(<CalibrationPanel calibration={REC.calibration} parameters={recorded} runParameterSetId={recorded.id} />)
+    const table = screen.getByRole('table', { name: /Parametrlar to‘plami/ })
+    expect(within(table).getByRole('columnheader', { name: 'Kelib chiqishi' })).toBeTruthy()
+    const row = (name: string) => within(table).getByRole('rowheader', { name }).closest('tr') as HTMLElement
+    expect(within(row('price_level:shakar')).getByText('shu kalibrlashda qayta baholandi')).toBeTruthy()
+    expect(within(row('wholesale_change_prob_daily')).getByText('ro‘yxatning boshlang‘ich qiymati')).toBeTruthy()
+  })
+
   it('says the run used assumptions only when no calibration produced its set', () => {
     render(<CalibrationPanel calibration={null} parameters={undefined} runParameterSetId={null} />)
     expect(screen.getByText('Bu hisob kalibrlanmagan to‘plam bilan hisoblangan')).toBeTruthy()

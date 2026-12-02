@@ -238,6 +238,9 @@ type ParamRecord = {
     detectable_difference?: number | null
     unit?: string | null
   } | null
+  /** where the value came from in this set (session/simulation 61dd2f5): re-estimated here, inherited from the active
+   * set (with the server's reason) or the registry default */
+  origin?: { status: string; label_uz: string; source?: string | null; reason_uz?: string | null } | null
 }
 
 /** record.validation.status when the server sends no label_uz (before 516ad0f); otherwise its label is shown as given. */
@@ -265,6 +268,19 @@ function ParameterTable({ parameters }: { parameters: ParameterSet }) {
     { id: 'name', header: 'Parametr', isRowHeader: true, cell: (p) => p.name },
     { id: 'value', header: 'Qiymat', numeric: true, cell: (p) => `${formatNumber(p.value, Math.abs(p.value) < 10 ? 3 : 0)} ${p.unit}` },
     { id: 'status', header: 'Aniqlanuvchanlik', cell: (p) => IDENTIFIABILITY_UZ[p.identifiability] ?? p.identifiability },
+    {
+      id: 'origin',
+      header: 'Kelib chiqishi',
+      cell: (p) =>
+        p.origin ? (
+          <span className={styles.sourceCell}>
+            <span>{p.origin.label_uz || p.origin.status}</span>
+            {p.origin.reason_uz && <span className={styles.muted}>{p.origin.reason_uz}</span>}
+          </span>
+        ) : (
+          '–'
+        ),
+    },
     {
       id: 'uncertainty',
       header: 'Noaniqlik',
