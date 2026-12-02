@@ -11611,6 +11611,29 @@
         "type": "null"
        }
       ]
+     },
+     "entity_ids": {
+      "items": {
+       "type": "string",
+       "maxLength": 200,
+       "minLength": 1
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Entity Ids"
+     },
+     "market_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Market Id"
      }
     },
     "type": "object",
@@ -11676,6 +11699,31 @@
        }
       ],
       "title": "Region Id"
+     },
+     "entity_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Entity Ids"
+     },
+     "market_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Market Id"
+     },
+     "matched_signal_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Matched Signal Keys"
      },
      "lead": {
       "anyOf": [
@@ -12111,6 +12159,31 @@
        }
       ],
       "title": "Region Id"
+     },
+     "entity_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Entity Ids"
+     },
+     "market_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Market Id"
+     },
+     "matched_signal_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Matched Signal Keys"
      },
      "lead": {
       "anyOf": [
@@ -14321,6 +14394,30 @@
      "label": {
       "type": "string",
       "title": "Label"
+     },
+     "period_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period Start"
+     },
+     "period_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period End"
      }
     },
     "type": "object",
@@ -14483,6 +14580,16 @@
       },
       "type": "array",
       "title": "Coverage"
+     },
+     "exchange_check": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ExchangeCheck"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -15201,6 +15308,48 @@
      "created_at"
     ],
     "title": "EvidenceOut"
+   },
+   "ExchangeCheck": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "observed",
+       "listed_no_prices",
+       "no_public_exchange_data"
+      ],
+      "title": "Status"
+     },
+     "checked_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Checked On"
+     },
+     "contracts_listed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contracts Listed"
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "checked_on",
+     "contracts_listed",
+     "note_uz"
+    ],
+    "title": "ExchangeCheck",
+    "description": "What the public exchange shows for an exchange_listed entry, from obs.exchange_coverage of the current snapshot\n(contract 2.4.0): observed (exchange prices stored), listed_no_prices (active contracts on the newest complete\nuzex.uz listing, no price stored) or no_public_exchange_data (none on that listing under our name rules, no price)."
    },
    "ExplanationOut": {
     "properties": {
@@ -18857,6 +19006,33 @@
        }
       ],
       "title": "Spec Label"
+     },
+     "source_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Label"
+     },
+     "label_basis": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "catalogue",
+         "source",
+         "transliteration"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label Basis"
      },
      "price_unit_label": {
       "anyOf": [

@@ -173,9 +173,12 @@ def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
             first = seen_rows.get(values["source_row"])
             if first is not None:
                 problems.append(("source_row", f"{first}-qatorda takrorlangan"))
-        key = (
+        # One observation per date, seller, product, spec, unit, price type and region: the same seller's price in two
+        # regions is two observations, never a duplicate or a conflict. The region joins the key only when the row
+        # states one, so observation ids of files without regions stay as they were.
+        key: tuple[str, ...] = (
             values["date"], values["entity"], values["product"], spec_text(values["spec"]), values["unit"],
-            values["price_type"],
+            values["price_type"], *((region_id,) if region_id else ()),
         )  # fmt: skip
         if price is not None and price in seen_prices.get(key, {}):
             problems.append(("row", f"xuddi shu kuzatuv {seen_prices[key][price]}-qatorda bor"))

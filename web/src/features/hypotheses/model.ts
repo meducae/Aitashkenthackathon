@@ -5,7 +5,7 @@
 import type { ExplanationOut } from '../../api/generated/contracts'
 import type { CaseRef } from './api'
 import type { Decomposition, EventMarker, MovementComparison } from './charts'
-import type { EvidenceRequest, HypothesisMatrix, MarketEvent, MatrixRow, ObservedExpected } from './contract.draft'
+import type { EvidenceRequest, HypothesisMatrix, MarketEvent, MarketEventSource, MatrixRow, ObservedExpected } from './contract.draft'
 import { isUnresolved, type EvidenceAssessment } from './status'
 
 export type Availability = EvidenceRequest['current_availability']
@@ -228,6 +228,25 @@ export function supportedTogether(matrix: HypothesisMatrix): string[] {
 /** Signals of the case that can become a market event (origin by the engine that produced them). */
 export function eventSourceOf(signal: CaseRef['signals'][number]): { origin: 'surveillance_signal' | 'screening_signal'; signal_id: string } {
   return { origin: signal.engine === 'surveillance' ? 'surveillance_signal' : 'screening_signal', signal_id: signal.signal_id }
+}
+
+/**
+ * The case's own scope as an analyst interval: its dataset, product, period and entities (none: the market median
+ * series). Null when the scope does not name a series and a period, or for simulation output (simulated events start
+ * from a simulation run).
+ */
+export function scopeEventOf(c: CaseRef): MarketEventSource | null {
+  if (!c.dataset_id || !c.product_key || !c.period_start || !c.period_end) return null
+  if (c.data_classes.includes('simulation_output')) return null
+  return {
+    origin: 'analyst_interval',
+    dataset_id: c.dataset_id,
+    product_key: c.product_key,
+    observation_start: c.period_start,
+    observation_end: c.period_end,
+    entity_ids: c.entity_ids ?? [],
+    mode: c.data_classes.includes('synthetic_evaluation') ? 'synthetic_evaluation' : 'observed',
+  }
 }
 
 /** A long id shortened for display (the full id stays in the API and the report). */

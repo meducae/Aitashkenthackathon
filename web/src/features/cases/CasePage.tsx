@@ -37,6 +37,17 @@ function Overview({ detail }: { detail: CaseDetail }) {
         { id: 'dataset', term: 'To‘plam', description: detail.dataset_id ? <code>{detail.dataset_id}</code> : '—' },
         { id: 'product', term: 'Mahsulot', description: detail.product_key ? <code>{detail.product_key}</code> : '—' },
         {
+          id: 'entities',
+          term: 'Sub’ektlar',
+          description: (detail.entity_ids ?? []).length ? (
+            <code>{(detail.entity_ids ?? []).join(', ')}</code>
+          ) : (
+            'Bozor (sub’ekt ko‘rsatilmagan)'
+          ),
+        },
+        // the area an aggregate covers (decision 22: a district is not a competitive market)
+        { id: 'area', term: 'Qamrov hududi', description: detail.market_id ? <code>{detail.market_id}</code> : '—' },
+        {
           id: 'period',
           term: 'Davr',
           description:

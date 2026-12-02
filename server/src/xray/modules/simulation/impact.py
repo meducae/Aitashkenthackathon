@@ -23,6 +23,7 @@ the quantity change and the consumer-surplus change are reported separately for 
 
 from __future__ import annotations
 
+import math
 from typing import Any, Literal
 from uuid import UUID
 
@@ -47,7 +48,7 @@ from xray.core.timeutil import utcnow
 from xray.db.schema import sim
 from xray.modules.screening.signals.common import col, table
 from xray.modules.simulation.artifacts import open_artifact
-from xray.modules.simulation.results import NOTE_MONTE_CARLO, interval_label, sim_context
+from xray.modules.simulation.results import NOTE_MONTE_CARLO, interval_label, interval_note, sim_context
 
 METHOD = MethodInfo(
     method_id="consumer_impact",
@@ -253,21 +254,21 @@ def consumer_impact(
             label_uz="Qat’iy savat farqi (jami)",
             value=total.get("fixed_basket_diff"),
             unit="so‘m",
-            note=_interval(total, "fixed_basket_diff"),
+            note=_interval(total, "fixed_basket_diff", "so‘m"),
         ),
         Fact(
             name="per_unit_diff",
             label_uz="Bir birlikka o‘rtacha farq",
             value=total.get("per_unit_diff"),
             unit="so‘m/birlik",
-            note=_interval(total, "per_unit_diff"),
+            note=_interval(total, "per_unit_diff", "so‘m/birlik"),
         ),
         Fact(
             name="exp_change",
             label_uz="Simulyatsiya xarajati o‘zgarishi",
             value=total.get("exp_change"),
             unit="so‘m",
-            note=_interval(total, "exp_change"),
+            note=_interval(total, "exp_change", "so‘m"),
         ),
         Fact(name="q_change_pct", label_uz="Miqdor o‘zgarishi", value=total.get("q_change_pct"), unit="%"),
         Fact(
@@ -275,7 +276,7 @@ def consumer_impact(
             label_uz="Iste’molchi ortiqchaligi o‘zgarishi",
             value=total.get("dcs"),
             unit="so‘m",
-            note="Logit modelda hisoblanmaydi." if logit else _interval(total, "dcs"),
+            note="Logit modelda hisoblanmaydi." if logit else _interval(total, "dcs", "so‘m"),
         ),
         Fact(
             name="q_reference_source",
@@ -298,6 +299,17 @@ def consumer_impact(
             eligible_observations=len(frame),
             limitations=LIMITATIONS
             + (["Logit talab modelida iste’molchi ortiqchaligi hisoblanmaydi."] if logit else []),
+            coverage={
+                "intervals": _interval_data(
+                    total,
+                    [
+                        ("fixed_basket_diff", "so‘m"),
+                        ("per_unit_diff", "so‘m/birlik"),
+                        ("exp_change", "so‘m"),
+                        *([] if logit else [("dcs", "so‘m")]),
+                    ],
+                )
+            },
         ),
         method=METHOD,
         source_refs=[
@@ -322,11 +334,34 @@ def consumer_impact(
     )
 
 
-def _interval(row: dict[str, Any], name: str) -> str | None:
+DECIMALS = {"so‘m": 0, "so‘m/birlik": 2}  # so‘m totals carry no decimals
+
+
+def _interval(row: dict[str, Any], name: str, unit: str) -> str | None:
     lo, hi = row.get(f"{name}_lo"), row.get(f"{name}_hi")
-    if lo is None or hi is None:
+    if not _finite(lo, hi):
         return None
-    return f"{interval_label(int(row.get('replicates') or 0))}: {lo:,.2f} … {hi:,.2f}"
+    return interval_note(int(row.get("replicates") or 0), float(lo), float(hi), DECIMALS[unit])  # type: ignore[arg-type]
+
+
+def _interval_data(row: dict[str, Any], names: list[tuple[str, str]]) -> dict[str, dict[str, Any]]:
+    """The facts' replicate intervals as data, for clients that format them with the unit like the values."""
+    replicates = int(row.get("replicates") or 0)
+    return {
+        name: {
+            "lo": float(row[f"{name}_lo"]),
+            "hi": float(row[f"{name}_hi"]),
+            "unit": unit,
+            "replicates": replicates,
+            "label_uz": interval_label(replicates),
+        }
+        for name, unit in names
+        if _finite(row.get(f"{name}_lo"), row.get(f"{name}_hi"))
+    }
+
+
+def _finite(*values: Any) -> bool:
+    return all(v is not None and math.isfinite(float(v)) for v in values)
 
 
 def persist_summary(conn: Connection, baseline_id: UUID, scenario_id: UUID, artifact_key: str) -> int:

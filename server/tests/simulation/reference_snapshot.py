@@ -117,8 +117,8 @@ def load(con: duckdb.DuckDBPyConnection, *, poison: bool = False) -> None:
                             line,
                         )
                     )
-    # data/reference/uzex-shakar-2024.csv is quarantined (README decision 13: only the open 4-week uzex.uz window is
-    # used) and never loaded; the exchange target is tested on constructed rows (test_calibration._range_db)
+    # no uzex.uz rows: the 2024 copy is quarantined (README decision 13); the exchange target and the stress are
+    # tested on constructed rows (test_calibration._range_db, test_showcase)
     with (REF / "tuman-kuzatuv.csv").open(encoding="utf-8") as fh:
         for line, rec in enumerate(csv.DictReader(fh), start=2):
             value = float(rec["qiymat"])

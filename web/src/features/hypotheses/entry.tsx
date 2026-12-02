@@ -13,13 +13,14 @@
  * Hidden without the permission it needs (cases.read to follow a link, cases.create to open a case).
  */
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { getJson, problemMessage, rawFetch } from '../../api/client'
 import { useAuth } from '../../app/auth'
 import type { Provenance } from '../../api/generated/contracts'
 import { Button, ConfirmDialog, Link } from '../../design-system/components'
 import { DataClassBadge } from '../shared/DataClassBadge'
+import { isMarketId } from './marketId'
 
 export interface CaseScope {
   /** The new case's title and summary (CaseCreate requires both; name the seller in them, there is no entity field). */
@@ -32,6 +33,10 @@ export interface CaseScope {
   period_end?: string | null
   /** The data class the case is fixed to (CaseCreate.data_class); a synthetic evaluation case stays labelled. */
   data_class?: Provenance | null
+  /** The sellers or district aggregates the case is about (e.g. `narxstat:1726290`); empty: the market. */
+  entity_ids?: string[]
+  /** The area an aggregate covers (marketId.ts), e.g. `district:toshkent_shahri:1726290`; never a competitive market. */
+  market_id?: string | null
 }
 
 export type HypothesisEntryProps =
@@ -63,6 +68,10 @@ export function HypothesisEntry(props: HypothesisEntryProps) {
 
 function OpenCase({ signal, scope, existingCase }: { signal?: { id: string; key: string }; scope: CaseScope; existingCase?: { id: string } | null }) {
   const { can } = useAuth()
+  const badMarket = Boolean(scope.market_id) && !isMarketId(scope.market_id ?? '')
+  useEffect(() => {
+    if (badMarket) console.error(`HypothesisEntry: market_id "${scope.market_id}" is not a GeographicMarket id (see hypotheses/marketId.ts)`)
+  }, [badMarket, scope.market_id])
   const navigate = useNavigate()
   const [confirm, setConfirm] = useState(false)
   const canRead = can('cases.read') || can('cases.read_all')
@@ -87,6 +96,8 @@ function OpenCase({ signal, scope, existingCase }: { signal?: { id: string; key:
       </Link>
     )
   }
+  // A malformed market id never reaches the case: the host passed something other than a pinned GeographicMarket id.
+  if (badMarket) return null
   // Still looking for a linked case: offer nothing yet rather than a "new case" that may duplicate one.
   if (signal && canRead && existingCase === undefined && linked.isPending) return null
   if (!can('cases.create')) return null

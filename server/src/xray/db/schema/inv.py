@@ -57,9 +57,14 @@ cases = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("closed_at", DateTime(timezone=True)),
     Column("data_class", Text),  # fixed at creation (CaseCreate.data_class); NULL: the added items decide
+    Column(
+        "entity_ids", JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    ),  # the subject; []: the market
+    Column("market_id", Text),  # the area an aggregate covers (CaseCreate.market_id)
     CheckConstraint(enum_check("status", CASE_STATUSES), name="status"),
     CheckConstraint(enum_check("priority", CASE_PRIORITIES), name="priority"),
     CheckConstraint(enum_check("data_class", DATA_CLASSES), name="data_class"),
+    CheckConstraint("jsonb_typeof(entity_ids) = 'array'", name="entity_ids_array"),
     Index("ix_cases_status_updated_at", "status", "updated_at"),
     schema="inv",
 )

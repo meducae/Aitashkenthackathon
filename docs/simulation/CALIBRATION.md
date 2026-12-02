@@ -1,0 +1,95 @@
+# Calibration and validation
+
+Code: `server/src/xray/modules/simulation/calibration/` (`targets.py`, `msm.py`, `service.py`). Routes:
+`POST /calibration/runs` (permission `simulation.run`, job `simulation.calibration`), `GET /calibration/runs`,
+`GET /calibration/runs/{id}`.
+
+## Principle
+
+Parameters are estimated only from **observed** data classes (`observed_public`, `observed_authorized`,
+`aggregated_observations`) in a snapshot's `obs.*` layer. The organizer registry (`synthetic_evaluation`) and
+simulation outputs are never a target; a test plants a poisoned synthetic copy and checks that it is ignored.
+
+A request names a snapshot (default: the current one) and two **independent windows**: a calibration window and a
+validation window. They must not overlap. Every target is computed in both windows. The calibration-window target
+gives the estimate; the validation-window target checks it.
+
+## Targets → parameters
+
+| Target | Observed source | Statistic | Parameter(s) | Minimum data |
+|---|---|---|---|---|
+| `monthly_price_growth` | SIAT average market prices (monthly, Tashkent food categories) | Mean month-on-month log growth, equal weight across categories; SE clustered by calendar year | `inflation_annual_pct` | 12 months, 3 years |
+| `seasonal_amplitude` | Same series | Per category (≥ 24 months): detrended log price on annual sine and cosine; median amplitude, circular-mean peak; bootstrap over categories (400) | `seasonal_amplitude_pct`, `seasonal_peak_day_of_year` | 24 months |
+| `exchange_daily_moves` | uzex.uz published daily range (`range_min`, `range_max`) | Per bound, never averaged: share of consecutive trading-day pairs (dataset calendar) where a bound moved; identical series once; SE clustered by day; SD of the moves | `wholesale_change_prob_daily`, `wholesale_change_sd_pct` | 30 moves |
+| `usd_uzs_path` | CBU official rates | Log change per elapsed day | `fx_drift_annual_pct`, `fx_vol_daily_pct` | 60 changes |
+| `district_dispersion` | narxtahlil district averages | Cross-district coefficient of variation per category and date (≥ 3 districts), median | Markup and procurement dispersion, by simulated moments | 2 points |
+| `price_level` | SIAT average for the product | Latest observed level | `price_level:<product>` (the initial condition) | — |
+
+`monthly_price_growth` is a proxy for the general price level drawn from food categories of Tashkent markets. It is
+**not the CPI**, and the method text says so.
+
+A target with too little data is returned as `insufficient` with the reason, and its parameter stays a scenario
+assumption. The daily seller-level price-change frequency is never calibrated from these aggregates.
+
+### Simulated moments (`msm.py`)
+
+One observed moment (district dispersion) cannot separate two dispersion parameters, because district averages also
+depend on how many stores each covers (a scenario assumption). The method scans a grid with common random numbers.
+It keeps every point whose distance to the target is within the χ²(1) 95% bound, and returns several plausible
+parameter sets along that ridge instead of one winner. Each becomes a draft parameter set.
+
+## Validation of each estimate
+
+For an estimate with standard error `cal_se` and the validation-window value `val` with `val_se`:
+
+```
+z          = (val − cal) / sqrt(cal_se² + val_se²)
+consistent = |z| ≤ 2
+detectable = 2 · sqrt(cal_se² + val_se²)        smallest difference the test can detect
+low power  = detectable > 0.5 · |cal|
+```
+
+| Status | Label (uz) | Meaning | Activation |
+|---|---|---|---|
+| (rejected) | — | `validation_failed: \|z\| = …`: the validation window contradicts the estimate. It is never stored. | — |
+| `passed` | tasdiqlandi | Consistent, and the test could have detected a difference of half the estimate | Allowed |
+| `passed_low_power` | tasdiqlandi (kuchsiz test) | Consistent, but the test cannot tell the estimate from one half or twice as large | Allowed, shown as weak |
+| `validation_insufficient` | tekshirib bo‘lmadi | The validation window lacks the data | **Blocks activation** (`activation_refused` recorded) |
+| `not_tested` | tekshiruv belgilanmagan | No independent check is defined (peak day, FX volatility; the price level is an initial condition with no independent window) | Allowed |
+
+Each validation record stores the status, label, z, validation value, validation interval (val ± 2·val_se),
+detectable difference and **unit**. The interval and the detectable difference are in the target's unit (for
+example log/month), not the parameter's (for example %/yr), so a view must not draw them on one axis without
+converting.
+
+Estimates outside the registry's valid range are rejected with the reason.
+
+## Parameter sets and activation
+
+Every calibration run writes versioned draft parameter sets (`sim.parameter_sets`, statuses draft | active | retired), one per plausible dispersion
+point. Each record carries its identifiability, source (dataset ids, windows, sample size), method, calibration date
+and uncertainty. With `activate` and no blocker, the best set becomes active and the previous one retires. Runs
+created afterwards use it. Runs already created keep the set they recorded (`summary.parameter_set_id`).
+
+**What a new set starts from.** A parameter this run does not re-estimate comes from the previous active set only
+when its source is admissible today:
+- A data-derived record (`estimated_from_data`, `directly_observed`, or anything with a calibration date, which
+  includes simulated moments and product price levels) is inherited only if it was estimated on **this run's
+  snapshot**. Those are rows that today's build admits under the window rule and quarantine.
+- An estimate from another snapshot cannot be checked against today's rules. It may rest on rows that are no longer
+  admitted (decision 13), so the registry default takes its place, with the reason «manba endi ruxsat etilmaydi yoki
+  tekshirib bo‘lmaydi (13-qaror)» and the source it did not take. A product price level is dropped instead, and the
+  general `price_level` applies.
+- When this run rejects its own estimate (out of range, or failed validation), an inherited estimate of that parameter
+  is dropped too, and the parameter stays the registry default.
+- Assumptions and research values carry over as they are.
+- The rule is strict. A data-derived record without a snapshot source is not inherited either.
+
+Every record in a new set carries `origin`: `re_estimated`, `inherited` (with its source) or `default` (with the
+reason when an older estimate was not taken). The run's `results.parameter_origins` lists the same for the best set.
+
+## Findings on real data
+
+Pending: re-measured on the current snapshot after the decision-13 rebuild. The 2024 uzex.uz rows are quarantined (README decision 13). The exchange numbers measured
+on them earlier are withdrawn, and `exchange_daily_moves` waits for the open-window archive to accumulate the 30
+moves it needs.

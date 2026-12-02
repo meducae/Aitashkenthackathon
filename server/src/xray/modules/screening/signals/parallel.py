@@ -1,4 +1,5 @@
-"""Episodes of group-specific moves and their repetition (method repeated_parallel_movements, version 1).
+"""Episodes of group-specific moves and their repetition (method repeated_parallel_movements, version 2: built on
+exchange_weekly_sync v2 events, complete weeks only up to date_to).
 
 Built on the weekly synchronization events (exchange_sync.detect_weekly_sync, same thresholds):
 
@@ -27,7 +28,7 @@ from xray.modules.screening.signals.grouping import GROUP_SPECIFIC, Thresholds
 from xray.modules.screening.signals.ownership import OwnershipView
 
 METHOD_ID = "repeated_parallel_movements"
-METHOD_VERSION = "1"
+METHOD_VERSION = "2"  # 2: exchange_weekly_sync v2 events (complete weeks only)
 
 
 @dataclass

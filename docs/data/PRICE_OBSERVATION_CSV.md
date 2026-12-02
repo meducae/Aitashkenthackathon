@@ -70,7 +70,9 @@ The market of a row follows from its price type: shelf, receipt and market-avera
 - A control character (U+0000–U+001F, except a tab) in any text column (`entity`, `owner`, `product`, `spec`,
   `unit`, `price_type`, `region`, `source_row`, `omil_*`) rejects the row with `invalid_text`. That includes a line
   break inside a quoted cell.
-- The key of a row is its date, entity, product, spec, unit and price type.
+- The key of a row is its date, entity, product, spec, unit and price type, plus its resolved region when the row
+  gives one. The same seller's price in two regions is therefore two observations, never a duplicate or a conflict.
+  A row without a region keeps the six-part key, so the observation ids of such files did not change.
   - **Exact duplicate:** the same key with the same price. The later row is rejected (`invalid_row`), and the first
     is kept.
   - **Conflicting prices ("Zid narx"):** the same key with different prices. Every row of that key is rejected, the

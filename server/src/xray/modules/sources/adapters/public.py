@@ -110,6 +110,7 @@ def parse_siat_csv(data: bytes, url: str | None = None) -> Parsed:
                     source_url=url,
                     key=(code, period.isoformat()),
                     notes={"name_ru": row[ru_i].strip()},
+                    source_column=header[i],
                 )
             )
     out.meta["months"] = str(len(months))
@@ -161,6 +162,8 @@ def parse_district_csv(data: bytes) -> Parsed:
                 product_id=mapped[0] if mapped else None,
                 product_name=row["mahsulot"],
                 spec_label=f"{row['mahsulot']} ({row['manba_ustuni']})",
+                source_text=row["manba_ustuni"].strip(),
+                source_column=row["manba_ustuni"].strip(),
                 spec_key=f"narxtahlil {mapped[1] if mapped else spec_text(row['manba_ustuni'])}".strip(),
                 unit=UNKNOWN_UNIT,
                 price_type="district_average",
@@ -316,6 +319,8 @@ def parse_narxstat_csv(data: bytes) -> Parsed:
                 region_id=region_id,
                 district=row["hudud"] if is_district else None,
                 source_url=NARXSTAT_URL,
+                soato=territory,
+                source_column="narx_som",
                 key=(territory, code, monday.isoformat()),  # one row per week: a republished week replaces it
                 notes={"published_date": row["sana"], "level": row["daraja"], "category": row["toifa"]},
             )

@@ -4,12 +4,16 @@ model, so a result is reproducible from the stored outputs and their sha256."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import date, timedelta
 from typing import Any, Literal
+from uuid import UUID
 
 import numpy as np
 import pandas as pd
 from pydantic import Field
+from sqlalchemy import Connection
 
 from xray.contracts.analytics import StrictModel
 from xray.contracts.results import (
@@ -21,11 +25,13 @@ from xray.contracts.results import (
     QualityReport,
     SourceRef,
 )
+from xray.contracts.simulation import ScenarioSpecV1
 from xray.core.errors import UnprocessableData
 from xray.core.schemas import ApiModel, DataContext, Eligibility, Provenance
 from xray.core.timeutil import utcnow
 from xray.modules.screening.signals.common import col, table
 from xray.modules.simulation.artifacts import open_artifact
+from xray.modules.simulation.runs import get_run_row, get_scenario_row, scenario_for_baseline, split_spec
 
 LABEL = "Simulyatsiya — virtual bozor (V-agentlar)"
 NOTE_VIRTUAL = "Simulyatsiya natijasi: virtual agentlar, haqiqiy korxonalar va haqiqiy narxlar emas."
@@ -46,6 +52,16 @@ def interval_label(replicates: int) -> str:
         if replicates >= MIN_REPLICATES_95
         else f"{replicates} replikatsiya oralig‘i"
     )
+
+
+def uz_number(value: float, decimals: int = 0) -> str:
+    """Uzbek style: a space between thousands, a decimal comma (1 541 365 364; 492,06; −0,125)."""
+    text = f"{abs(value):,.{decimals}f}".replace(",", " ").replace(".", ",")
+    return f"−{text}" if value < 0 and text.strip("0, ") else text
+
+
+def interval_note(replicates: int, lo: float, hi: float, decimals: int = 0) -> str:
+    return f"{interval_label(replicates)}: {uz_number(lo, decimals)} … {uz_number(hi, decimals)}"
 
 
 NOTE_CHANGE_FREQ = (
@@ -187,12 +203,9 @@ def _interval(values: pd.Series) -> tuple[float | None, float | None, float | No
     return float(v.mean()), float(np.percentile(v, 2.5)), float(np.percentile(v, 97.5))
 
 
-def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
-    key = _require_artifact(run_row)
-    frame, meta = _product_day(key, q.product_key)
-    frame = _period(frame, q.freq)
-    # per replicate: period mean of the daily sales-weighted price; then across replicates
-    per_rep = (
+def _per_replicate(frame: pd.DataFrame) -> pd.DataFrame:
+    """Per product, period and replicate: the period mean of the daily sales-weighted price and the rest."""
+    return (
         frame.groupby(["product_key", "period", "replicate"])
         .agg(
             price_wavg=("price_wavg", "mean"),
@@ -206,6 +219,13 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
         )
         .reset_index()
     )
+
+
+def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
+    key = _require_artifact(run_row)
+    frame, meta = _product_day(key, q.product_key)
+    frame = _period(frame, q.freq)
+    per_rep = _per_replicate(frame)  # then across replicates
     rows = []
     for (product, period), part in per_rep.groupby(["product_key", "period"], sort=True):
         mean, lo, hi = _interval(part["price_wavg"])
@@ -528,7 +548,7 @@ def compare_runs(base_row: dict[str, Any], scen_row: dict[str, Any], req: Compar
                 label_uz="Oxirgi davrdagi narx farqi",
                 value=d_last,
                 unit="%",
-                note=f"{interval_label(n_rep)}: {lo_last:.3f} … {hi_last:.3f}"
+                note=interval_note(n_rep, lo_last, hi_last, 3)
                 if lo_last is not None and hi_last is not None
                 else None,
             ),
@@ -649,4 +669,101 @@ def run_cards(run_row: dict[str, Any]) -> AnalyticResult:
         method=RUN_METHOD,
         source_refs=[_ref(run_row, "eval.cards", len(rows))],
         computed_at=utcnow(),
+    )
+
+
+class PathPoint(ApiModel):
+    product_key: str
+    period: date
+    price_wavg: float | None  # mean across replicates of the period's sales-weighted price
+    price_wavg_lo: float | None  # 2.5th percentile across replicates
+    price_wavg_hi: float | None  # 97.5th percentile across replicates
+    price_p10: float | None  # agents' 10th percentile, mean across replicates
+    price_p90: float | None
+    replicates: int
+
+
+class RunPaths(ApiModel):
+    """A finished run's simulated price paths with what identifies the run, for a counterfactual comparison
+    (directive 07): the stored spec and its sha256 let a caller check that the run belongs to the spec it issued."""
+
+    run_id: str
+    role: str  # baseline | scenario
+    status: str
+    paired_run_id: str | None  # a scenario's baseline, or a baseline's scenario (common random numbers)
+    scenario_id: str  # the stored spec's id
+    spec: ScenarioSpecV1
+    spec_sha256: str  # sha256 of the stored spec (canonical JSON, evaluation mechanisms included)
+    engine_version: str
+    parameter_set_id: str | None
+    seed: str
+    replicates: int
+    artifact_sha256: str | None
+    freq: Literal["day", "week"]
+    unit: str
+    interval_label: str
+    data_class: Literal["simulation_output"] = "simulation_output"
+    notes: list[str]
+    paths: list[PathPoint]
+
+
+def spec_sha256(stored: dict[str, Any]) -> str:
+    canonical = json.dumps(stored, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def run_paths(
+    conn: Connection,
+    run_id: UUID | str,
+    *,
+    product_keys: list[str] | None = None,
+    freq: Literal["day", "week"] = "day",
+) -> RunPaths:
+    """Read from the stored artefact only (nothing is re-simulated). NotFound for an unknown run; UnprocessableData
+    run_not_ready unless the run succeeded."""
+    row = get_run_row(conn, UUID(str(run_id)))
+    key = _require_artifact(row)
+    stored = get_scenario_row(conn, row["scenario_id"])["spec"]
+    spec, _ = split_spec(stored)
+    if row["role"] == "scenario":
+        paired = row["paired_run_id"]
+    else:
+        partner = scenario_for_baseline(conn, row["id"])
+        paired = partner["id"] if partner else None
+    frame, meta = _product_day(key, list(product_keys or []))
+    per_rep = _per_replicate(_period(frame, freq))
+    points = []
+    for (product, period), part in per_rep.groupby(["product_key", "period"], sort=True):
+        mean, lo, hi = _interval(part["price_wavg"])
+        points.append(
+            PathPoint(
+                product_key=str(product),
+                period=period,
+                price_wavg=mean,
+                price_wavg_lo=lo,
+                price_wavg_hi=hi,
+                price_p10=float(part["price_p10"].mean()),
+                price_p90=float(part["price_p90"].mean()),
+                replicates=int(part["replicate"].nunique()),
+            )
+        )
+    replicates = int(meta["replicates"])  # from the artefact, as run_results reads it
+    return RunPaths(
+        run_id=str(row["id"]),
+        role=row["role"],
+        status=row["status"],
+        paired_run_id=str(paired) if paired else None,
+        scenario_id=str(row["scenario_id"]),
+        spec=spec,
+        spec_sha256=spec_sha256(stored),
+        engine_version=row["engine_version"],
+        parameter_set_id=str(row["parameter_set_id"]) if row["parameter_set_id"] else None,
+        seed=str(row["seed"]),
+        replicates=replicates,
+        artifact_sha256=row["artifact_sha256"],
+        freq=freq,
+        unit="so‘m/birlik",
+        interval_label=interval_label(replicates),
+        notes=[NOTE_VIRTUAL, NOTE_NOT_FORECAST, NOTE_MONTE_CARLO],
+        paths=points,
     )

@@ -1,0 +1,93 @@
+{
+  "hypothesis_id": "H09",
+  "family": "geography",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "methodology_version": "hypotheses/1.0.0",
+      "status": "active",
+      "title_uz": "Mahalliy raqobat tuzilmasi",
+      "title_en": "Local competitive structure",
+      "mechanism_uz": "Harakat mahalliy raqobatchilar soni va joylashuvi (yaqin raqobatchilar kam) bilan bog‘liq.",
+      "applicable_event_types": [
+        "sudden_price_increase",
+        "persistent_price_increase",
+        "regional_price_divergence",
+        "abnormal_benchmark_deviation",
+        "analyst_interval"
+      ],
+      "applicable_market_types": [
+        "retail"
+      ],
+      "required_observations": [
+        {
+          "requirement_id": "H09.R1",
+          "kind": "location",
+          "label_uz": "Do‘konlar joylashuvi",
+          "rule_uz": "Hodisa sotuvchilari va ularning raqobatchilari koordinatalari (vakolatli joylashuv yozuvi). Tuman bozor emas: tuman chegarasi raqobatchilar to‘plamini belgilamaydi (README qarori 22).",
+          "parameters": {}
+        }
+      ],
+      "minimum_data_requirements": [
+        {
+          "requirement_id": "H09.R2",
+          "kind": "observation",
+          "label_uz": "Raqobatchilar narxlari",
+          "rule_uz": "Radius ichidagi raqobatchilar hodisa davrida kuzatilgan (kamida 2).",
+          "parameters": {
+            "radius_km": 3.0,
+            "min_competitors": 2
+          }
+        }
+      ],
+      "time_granularity": [
+        "day",
+        "week"
+      ],
+      "expected_implications_uz": [
+        "Yaqin raqobatchisi kam sotuvchilarda narx o‘sishi kattaroq."
+      ],
+      "method_id": "geography.distance_competitors",
+      "method_version": "1.0.0",
+      "testing_methodology_uz": "Haversine masofa bo‘yicha raqobatchilar to‘plami (radius parametri, tuman chegarasidan qat’i nazar); hodisa sotuvchisining harakati radius ichidagi raqobatchilar harakati medianasi bilan taqqoslanadi. Bozor ulushi kuzatuvlar sonidan hisoblanmaydi.",
+      "supporting_conditions_uz": [
+        "Hodisa sotuvchisi atrofida raqobatchilar kam (2 dan kam) va uning harakati kengroq bozor harakatidan katta."
+      ],
+      "contradicting_conditions_uz": [
+        "Radius ichidagi raqobatchilar ham shunday o‘zgargan."
+      ],
+      "known_confounders_uz": [
+        "Koordinatalar sintetik bo‘lishi mumkin (faqat test yoki baholash rejimi)."
+      ],
+      "alternative_hypothesis_ids": [
+        "H11",
+        "H12"
+      ],
+      "falsification_conditions_uz": [
+        "Raqobatchilar soni va harakat orasida bog‘liqlik yo‘q."
+      ],
+      "applicability_restrictions_uz": [
+        "Haqiqiy ma’lumotda joylashuv yo‘q: ta’sir doirasi INSUFFICIENT_DATA.",
+        "Tuman bozor deb hisoblanmaydi."
+      ],
+      "evidence_request_templates": [
+        {
+          "template_id": "H09.store_locations",
+          "requirement_id": "H09.R1",
+          "requested_evidence_uz": "Hodisa sotuvchilari va shu mahsulotni sotuvchi atrofdagi do‘konlar manzillari va koordinatalari.",
+          "reason_uz": "Mahalliy raqobat tuzilmasi joylashuvsiz baholanmaydi; tuman chegarasi bozor emas.",
+          "expected_value_uz": "Mahalliy raqobat (H09) va korxonaga xos o‘zgarishni (H12) ajratadi.",
+          "distinguishes": [
+            "H09",
+            "H12"
+          ],
+          "default_availability": "analyst_can_provide",
+          "operational_relevance": 2,
+          "practical_availability": 2
+        }
+      ],
+      "counterfactual_mechanism": "competitor_exit",
+      "gates": []
+    }
+  ]
+}
