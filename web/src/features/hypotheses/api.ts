@@ -1,32 +1,10 @@
 /**
- * Hypotheses API (contract draft hypotheses.v1, /api/v1) and the case it belongs to (investigations module). Reads need
+ * Hypotheses API (contract hypotheses.v1, /api/v1; types generated from the server's models) and the case it belongs to (investigations module). Reads need
  * case membership or cases.read_all; writes need cases.edit and membership; a closed case answers 409 case_closed.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getJson, rawFetch } from '../../api/client'
-import type { ExplanationOut } from '../../api/generated/contracts'
-import type {
-  AnalystEvidenceCreate,
-  AnalystEvidenceOut,
-  AnalystEvidenceWithdraw,
-  CounterfactualComparison,
-  CounterfactualCompareRequest,
-  CounterfactualSpec,
-  EvaluationReview,
-  EvidenceGraph,
-  EvidenceRequest,
-  EvidenceRequestReview,
-  HypothesisDefinitionOut,
-  HypothesisEvaluation,
-  HypothesisMatrix,
-  HypothesisRunOut,
-  HypothesisRunSummary,
-  MarketEvent,
-  MarketEventSource,
-  ObservedExpected,
-  RecalculateRequest,
-  RecommendedActions,
-} from './contract.draft'
+import { ApiProblem, getJson, rawFetch } from '../../api/client'
+import type { AnalystEvidenceCreate, AnalystEvidenceOut, AnalystEvidenceWithdraw, CounterfactualCompareRequest, CounterfactualComparison, CounterfactualSpec, EvaluationReview, EvidenceGraph, EvidenceRequest, EvidenceRequestReview, ExplanationOut, HypothesisDefinitionOut, HypothesisEvaluation, HypothesisMatrix, HypothesisRunOut, HypothesisRunSummary, MarketEvent, MarketEventSource, ObservedExpected, RecalculateRequest, RecommendedActions } from '../../api/generated/contracts'
 
 /** A paged list (core.schemas.Page). */
 interface Page<T> {
@@ -100,6 +78,18 @@ export const hypKeys = {
   explanation: (id: string) => ['price-explanations', id] as const,
   registry: ['hypotheses', 'registry'] as const,
   all: (caseId: string) => ['hypotheses', caseId] as const,
+}
+
+/**
+ * True when the request reached the server but no route answered it: the hypotheses API, or one of its endpoints, is
+ * not deployed on this server yet. FastAPI answers an unknown path with the framework's own 404 (title and detail
+ * "Not Found"); the module's own not-found problems carry an Uzbek detail or their own code (case_not_found, …), so
+ * they are never mistaken for it. A 405 is not counted: it can only come from a wrong method on a deployed path, a
+ * client bug that must stay visible.
+ */
+export function isServiceMissing(error: unknown): boolean {
+  if (!(error instanceof ApiProblem)) return false
+  return error.status === 404 && error.code === 'not_found' && error.body.detail === 'Not Found'
 }
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {

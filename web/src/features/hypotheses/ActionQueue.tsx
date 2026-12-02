@@ -6,15 +6,14 @@
  * kept in the request's history. The system never contacts enterprises or decides anything.
  */
 import { useMemo, useState } from 'react'
-import { problemMessage } from '../../api/client'
 import { Badge, Button, Checkbox, Dialog, Notice, Select, TextArea, TextField } from '../../design-system/components'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
 import { downloadFile } from '../shared/download'
 import { reportPath, useCreateRecord, useRecalculate, useRecords, useReviewRequest, useUploadAttachment, useWithdrawRecord, type CaseAttachment } from './api'
-import type { AnalystEvidenceOut, EvidenceRequest, HypothesisRunSummary, MarketEvent, RecommendedActions } from './contract.draft'
+import type { AnalystEvidenceOut, EvidenceRequest, HypothesisRunSummary, MarketEvent, RecommendedActions } from '../../api/generated/contracts'
 import { actionProps, InvestigationActionBlock } from './blocks'
 import { RECORD_STATUS, REVIEW_STATUS_UZ, type ReviewStatus } from './model'
-import { QueryBlock, Region } from './parts'
+import { ProblemNotice, QueryBlock, Region } from './parts'
 import styles from './HypothesesPage.module.css'
 
 const MAX_HYPOTHESES = 14
@@ -73,9 +72,7 @@ export function ActionQueue({
       }
     >
       {exportError != null && (
-        <Notice tone="critical" title="Hisobot yuklab olinmadi">
-          {problemMessage(exportError)}
-        </Notice>
+        <ProblemNotice title="Hisobot yuklab olinmadi" error={exportError} />
       )}
       {run.stale && (
         <Notice tone="warning" title="Natija eskirgan">
@@ -165,9 +162,7 @@ function ReviewDialog({ caseId, pending, onClose }: { caseId: string; pending: {
         <TextArea label="Izoh" value={note} onChange={setNote} rows={3} />
         {to === 'received' && <TextField label="Biriktirilgan dalil identifikatori (ixtiyoriy)" value={evidenceId} onChange={setEvidenceId} />}
         {review.error && (
-          <Notice tone="critical" title="Qayd etilmadi">
-            {problemMessage(review.error)}
-          </Notice>
+          <ProblemNotice title="Qayd etilmadi" error={review.error} />
         )}
       </div>
     </Dialog>
@@ -209,15 +204,10 @@ function RecalculateButton({ caseId, run }: { caseId: string; run: HypothesisRun
         )}
       >
         <div className={styles.form}>
-          <p className={styles.text}>
-            Yangi ishga tushirish yaratiladi; {formatDate(run.created_at)} dagi natija va uning dalillari o‘zgarmaydi. Qaysi gipotezalar qayta
-            hisoblanishini dvigatel qo‘shilgan yozuvlarga qarab aniqlaydi.
-          </p>
+          <p className={styles.text}>Yangi ishga tushirish yaratiladi; {formatDate(run.created_at)} dagi natija o‘zgarmaydi.</p>
           <TextArea label="Sabab" value={reason} onChange={setReason} rows={3} isRequired />
           {recalc.error && (
-            <Notice tone="critical" title="Qayta hisoblanmadi">
-              {problemMessage(recalc.error)}
-            </Notice>
+            <ProblemNotice title="Qayta hisoblanmadi" error={recalc.error} />
           )}
         </div>
       </Dialog>
@@ -336,9 +326,7 @@ function WithdrawButton({ caseId, record }: { caseId: string; record: AnalystEvi
           </p>
           <TextArea label="Sabab" value={reason} onChange={setReason} rows={3} isRequired />
           {withdraw.error && (
-            <Notice tone="critical" title="Qaytarib olinmadi">
-              {problemMessage(withdraw.error)}
-            </Notice>
+            <ProblemNotice title="Qaytarib olinmadi" error={withdraw.error} />
           )}
         </div>
       </Dialog>
@@ -436,10 +424,7 @@ function AttachRecordButton({
         )}
       >
         <div className={styles.form}>
-          <p className={styles.note}>
-            Yozuv avvalgi natijani o‘zgartirmaydi: u nomlangan gipotezalarning keyingi hisobiga kiradi. Hujjat tekshiruv ilovasi sifatida saqlanadi;
-            uning sha256 qiymatini server hisoblaydi.
-          </p>
+          <p className={styles.note}>Yozuv avvalgi natijani o‘zgartirmaydi; u keyingi hisobga kiradi.</p>
           <Select
             label="So‘rovga javob (ixtiyoriy)"
             options={[{ id: '', label: '— so‘rovsiz —' }, ...requests.map((r) => ({ id: r.request_id, label: `${r.priority_rank}. ${r.requested_evidence_uz}` }))]}
@@ -474,14 +459,10 @@ function AttachRecordButton({
             </p>
           )}
           {upload.error && (
-            <Notice tone="critical" title="Fayl yuklanmadi">
-              {problemMessage(upload.error)}
-            </Notice>
+            <ProblemNotice title="Fayl yuklanmadi" error={upload.error} />
           )}
           {create.error && (
-            <Notice tone="critical" title="Yozuv biriktirilmadi">
-              {problemMessage(create.error)}
-            </Notice>
+            <ProblemNotice title="Yozuv biriktirilmadi" error={create.error} />
           )}
         </div>
       </Dialog>

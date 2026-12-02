@@ -21,9 +21,9 @@ import {
   type ExplanationLike,
   type RunPathsLike,
 } from './blocks'
-import type { AnalystEvidenceOut, CounterfactualComparison } from './contract.draft'
+import type { AnalystEvidenceOut, CounterfactualComparison } from '../../api/generated/contracts'
 import { Comparison } from './CounterfactualLab'
-import { ACTIONS, EVALUATION, GRAPH, MATRIX, request } from './fixtures.test-helpers'
+import { ACTIONS, EVALUATION, explanation, GRAPH, MATRIX, request } from './fixtures.test-helpers'
 
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
@@ -233,6 +233,14 @@ describe('shared blocks on plain data', () => {
     // 06:00Z is later than 10:00+05:00 (05:00Z): it comes first, whatever the strings compare as.
     expect(items.map((li) => li.querySelector('p:nth-of-type(2)')?.textContent)).toEqual(['Ikkinchi', 'Birinchi'])
     expect(within(items[1]).getAllByText('E’tiroz')).toHaveLength(1)
+  })
+
+  it('takes the generated ExplanationOut as it is', () => {
+    // Compile-time: the generated type (with xray-dna's path, base_price and unit_label) fits the adapter's input.
+    const generated: ExplanationLike = explanation(true)
+    const props = fromExplanation({ ...generated, path: [{ period: '2026-11-02', observed_log: 0, expected_log: 0, expected_low_log: 0, expected_high_log: 0 }] })
+    expect(props.dataClass).toBe(generated.context.provenance)
+    expect(props.observed).toHaveLength(1)
   })
 
   it('falls back to percent from the base without a usable base price', () => {

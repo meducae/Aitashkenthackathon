@@ -9,11 +9,12 @@ import { useMemo, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { ApiProblem, problemMessage } from '../../api/client'
 import { useAuth } from '../../app/auth'
-import { Badge, Breadcrumbs, Button, NotFoundState, Notice, PageHeader, PermissionDenied, Select, Skeleton, VisuallyHidden } from '../../design-system/components'
+import { Badge, Breadcrumbs, Button, Link, NotFoundState, Notice, PageHeader, PermissionDenied, Select, Skeleton, VisuallyHidden } from '../../design-system/components'
 import { formatDate } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { ActionQueue } from './ActionQueue'
 import {
+  isServiceMissing,
   useCase,
   useCreateEvent,
   useEvaluate,
@@ -25,7 +26,7 @@ import {
   useRecommendedActions,
   type CaseRef,
 } from './api'
-import type { MarketEvent } from './contract.draft'
+import type { MarketEvent } from '../../api/generated/contracts'
 import { EventSummary } from './EventSummary'
 import { EvidenceInspector } from './EvidenceInspector'
 import { FactorRegion } from './FactorRegion'
@@ -33,7 +34,7 @@ import { HypothesisMatrixRegion } from './HypothesisMatrixRegion'
 import { flowSteps, InvestigationFlowBlock } from './blocks'
 import { CASE_STATUS_UZ, CLOSED_STATUSES, EVENT_TYPE_UZ, eventSourceOf, scopeEventOf } from './model'
 import { ObservedExpectedRegion } from './ObservedExpectedRegion'
-import { QueryBlock, Region } from './parts'
+import { ProblemNotice, QueryBlock, Region, ServicePending } from './parts'
 import styles from './HypothesesPage.module.css'
 
 export default function HypothesesPage() {
@@ -112,34 +113,51 @@ function CaseWorkspace({ caseRef }: { caseRef: CaseRef }) {
           Yopilgan tekshiruv faqat o‘qish uchun: natijalar va tarix ko‘rinadi, yangi baholash yoki yozuv qo‘shilmaydi.
         </Notice>
       )}
-      <QueryBlock q={eventsQ} label="Bozor hodisalari" height="10rem">
-        {(events) => {
-          if (events.length === 0) return <NoEvent caseRef={caseRef} canWrite={canWrite} />
-          const eventId = params.get('hodisa') ?? events[0].event_id
-          const event = events.find((e) => e.event_id === eventId) ?? events[0]
-          return (
-            <>
-              {events.length > 1 && (
-                <Select
-                  label="Bozor hodisasi"
-                  options={events.map((e) => ({ id: e.event_id, label: `${EVENT_TYPE_UZ[e.event_type]} · ${e.product_label} · ${formatDate(e.observation_start)}` }))}
-                  selectedKey={event.event_id}
-                  onSelectionChange={(k) =>
-                    setParams((p) => {
-                      p.set('hodisa', String(k))
-                      p.delete('gipoteza')
-                      p.delete('run')
-                      return p
-                    })
-                  }
-                />
-              )}
-              <EventWorkspace key={event.event_id} caseRef={caseRef} event={event} eventCount={events.length} canWrite={canWrite} />
-            </>
-          )
-        }}
-      </QueryBlock>
+      {isServiceMissing(eventsQ.error) ? (
+        <WorkspacePending caseId={caseRef.id} error={eventsQ.error} onRetry={() => void eventsQ.refetch()} />
+      ) : (
+        <QueryBlock q={eventsQ} label="Bozor hodisalari" height="10rem">
+          {(events) => {
+            if (events.length === 0) return <NoEvent caseRef={caseRef} canWrite={canWrite} />
+            const eventId = params.get('hodisa') ?? events[0].event_id
+            const event = events.find((e) => e.event_id === eventId) ?? events[0]
+            return (
+              <>
+                {events.length > 1 && (
+                  <Select
+                    label="Bozor hodisasi"
+                    options={events.map((e) => ({ id: e.event_id, label: `${EVENT_TYPE_UZ[e.event_type]} · ${e.product_label} · ${formatDate(e.observation_start)}` }))}
+                    selectedKey={event.event_id}
+                    onSelectionChange={(k) =>
+                      setParams((p) => {
+                        p.set('hodisa', String(k))
+                        p.delete('gipoteza')
+                        p.delete('run')
+                        return p
+                      })
+                    }
+                  />
+                )}
+                <EventWorkspace key={event.event_id} caseRef={caseRef} event={event} eventCount={events.length} canWrite={canWrite} />
+              </>
+            )
+          }}
+        </QueryBlock>
+      )}
     </div>
+  )
+}
+
+/**
+ * The hypotheses API is not deployed on this server yet: say so plainly, name what the workspace will hold, and lead
+ * back to the case, which works without it. Nothing is computed or shown in its place.
+ */
+function WorkspacePending({ caseId, error, onRetry }: { caseId: string; error: unknown; onRetry: () => void }) {
+  return (
+    <Region id="hodisa" no={1} title="Gipotezalar ish maydoni">
+      <ServicePending what="Gipotezalar" error={error} onRetry={onRetry} />
+      <Link href={`/tekshiruvlar/${encodeURIComponent(caseId)}`}>Tekshiruv sahifasiga qaytish</Link>
+    </Region>
   )
 }
 
@@ -174,10 +192,7 @@ function NoEvent({ caseRef, canWrite }: { caseRef: CaseRef; canWrite: boolean })
       )}
       {caseRef.signals.length === 0 ? (
         !scope && (
-          <p className={styles.muted}>
-            Tekshiruvga signal bog‘lanmagan va uning doirasida mahsulot yoki davr yo‘q. Hodisa signal, epizod yoki tahlilchi tanlagan oraliqdan
-            tuziladi.
-          </p>
+          <p className={styles.muted}>Signal yoki doira yo‘q: hodisa signal, epizod yoki tanlangan oraliqdan tuziladi.</p>
         )
       ) : (
         <ul className={styles.plain}>
@@ -202,9 +217,7 @@ function NoEvent({ caseRef, canWrite }: { caseRef: CaseRef; canWrite: boolean })
         </ul>
       )}
       {create.error && (
-        <Notice tone="critical" title="Hodisa tuzilmadi">
-          {problemMessage(create.error)}
-        </Notice>
+        <ProblemNotice title="Hodisa tuzilmadi" error={create.error} />
       )}
     </Region>
   )
@@ -264,9 +277,7 @@ function EventWorkspace({ caseRef, event, eventCount, canWrite }: { caseRef: Cas
                     <p className={styles.muted}>Baholashni tekshiruvni tahrirlash huquqi bor a’zo boshlaydi.</p>
                   )}
                   {evaluate.error && (
-                    <Notice tone="critical" title="Baholash bajarilmadi">
-                      {problemMessage(evaluate.error)}
-                    </Notice>
+                    <ProblemNotice title="Baholash bajarilmadi" error={evaluate.error} />
                   )}
                 </Region>
               ) : (

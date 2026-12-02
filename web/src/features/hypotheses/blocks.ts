@@ -1,9 +1,9 @@
 /**
  * The shared analytical blocks (directives 08 and 09): the single implementation of the observed-vs-expected chart,
  * the factor waterfall, the hypothesis matrix, the evidence inspector, the investigation action queue, the simulation
- * comparison, the notes history and the investigation flow, used by the hypotheses workspace, /narx-izohi, the
- * simulator lab and the analyst's canvas. Props are plain data, nothing fetches inside; the adapters map the API
- * objects onto them. Import this module from a lazily loaded page only: it carries ECharts.
+ * comparison, the notes history, the investigation flow and the market replay, used by the hypotheses workspace,
+ * /narx-izohi, the simulator lab and the case canvas. Props are plain data, nothing fetches inside; the adapters map
+ * the API objects onto them. Import this module from a lazily loaded page only: it carries ECharts.
  */
 export { ObservedExpectedBlock, type ObservedExpectedBlockProps } from './blocks/ObservedExpectedBlock'
 export { FactorWaterfallBlock, type FactorWaterfallBlockProps, type WaterfallSource } from './blocks/FactorWaterfallBlock'
@@ -13,6 +13,8 @@ export { InvestigationActionBlock, type InvestigationActionBlockProps } from './
 export { SimulationComparisonBlock, type SimulationComparisonBlockProps } from './blocks/SimulationComparisonBlock'
 export { NotesBlock, type NotesBlockProps } from './blocks/NotesBlock'
 export { InvestigationFlowBlock, type InvestigationFlowBlockProps } from './blocks/InvestigationFlowBlock'
+export { MarketReplayBlock, type MarketReplayBlockProps } from './blocks/MarketReplayBlock'
+export { REPLAY_LABEL, REPLAY_STEP_MS, replayView } from './blocks/replay'
 export {
   actionProps,
   counterfactualProps,

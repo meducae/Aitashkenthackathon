@@ -59,8 +59,8 @@ export function FactorWaterfallBlock({ explanation: ex, title, headingLevel }: F
             build={(theme, base) => buildWaterfall(d, theme, base)}
           />
           <p className={styles.note}>
-            Log-punkt (100 × Δln) qo‘shiladi: omillar va tushuntirilmagan qism kuzatilgan o‘zgarishga teng
-            {typeof sumCheck === 'number' ? ` (farq ${formatNumber(sumCheck, 6)})` : ''}. Foizlar qo‘shilmaydi.
+            Omillar va tushuntirilmagan qism log-punktda (100 × Δln) kuzatilgan o‘zgarishga teng
+            {typeof sumCheck === 'number' ? ` (farq ${formatNumber(sumCheck, 6)})` : ''}; foizlar qo‘shilmaydi.
           </p>
         </>
       ) : (
