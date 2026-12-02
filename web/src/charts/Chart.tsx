@@ -2,7 +2,9 @@
  * The one ECharts host. Owns init, resize, theme, reduced motion, events and disposal; callers pass an option.
  *
  * - `notMerge` defaults to false so a data update animates from the previous state (same series identities)
- *   instead of replaying an entrance animation on every filter change.
+ *   instead of replaying an entrance animation on every filter change. Series, axes and data zoom are replace-merged
+ *   by id (REPLACE_MERGE): what the new option still has morphs, what it no longer has is removed. Builders give those
+ *   components stable ids (see buildOption); without ids they are recreated, which is correct but not animated.
  * - Reduced motion (OS or user setting) turns animation off entirely.
  * - The container has a fixed height so streaming or loading never shifts the layout.
  */
@@ -10,6 +12,9 @@ import { useEffect, useEffectEvent, useRef, type CSSProperties } from 'react'
 import { MOTION_MS, prefersReducedMotion } from '../design-system/motion'
 import { echarts, type ChartOption, type ECharts } from './echarts'
 import { baseOption, readTheme, type ChartTheme } from './theme'
+
+/** Component types whose old instances must not survive an update that no longer lists them. */
+export const REPLACE_MERGE = ['series', 'xAxis', 'yAxis', 'dataZoom', 'visualMap'] as const
 
 export interface ChartEvents {
   click?: (params: unknown, chart: ECharts) => void
@@ -70,7 +75,7 @@ export function Chart({ build, height = 320, ariaLabel, events, notMerge = false
     const theme = readTheme(node)
     const animate = !prefersReducedMotion()
     const option = buildLatest(theme, baseOption(theme, animate, MOTION_MS.chart))
-    instance.setOption(option as ChartOption, { notMerge, lazyUpdate: false })
+    instance.setOption(option as ChartOption, notMerge ? { notMerge: true } : { replaceMerge: [...REPLACE_MERGE], lazyUpdate: false })
     // `deps` is the caller's declaration of what the option depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notMerge, ...deps])

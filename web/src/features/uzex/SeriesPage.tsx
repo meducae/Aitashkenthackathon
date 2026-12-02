@@ -52,23 +52,26 @@ function SeriesChart({ series, selected }: { series: EnterpriseSeries; selected:
           valueFormatter: (v: unknown) => (typeof v === 'number' ? formatNumber(v) : 'kuzatuv yo‘q'),
         },
         xAxis: {
+          id: 'x:date',
           type: 'time',
           axisLine: { lineStyle: { color: theme.axis } },
           axisLabel: { color: theme.textMuted, hideOverlap: true, formatter: (v: number) => formatDate(new Date(v).toISOString().slice(0, 10)) },
           splitLine: { show: false },
         },
         yAxis: {
+          id: 'y:price',
           type: 'value',
           scale: true,
           axisLabel: { color: theme.textMuted, formatter: (v: number) => formatNumber(v) },
           splitLine: { lineStyle: { color: theme.grid } },
         },
         dataZoom: [
-          { type: 'inside', filterMode: 'none' },
-          { type: 'slider', height: 18, bottom: 12, borderColor: theme.grid, filterMode: 'none' },
+          { id: 'zoom-inside', type: 'inside', filterMode: 'none' },
+          { id: 'zoom-slider', type: 'slider', height: 18, bottom: 12, borderColor: theme.grid, filterMode: 'none' },
         ],
         series: [
           {
+            id: 'price',
             type: 'line',
             name: series.price_type,
             data,
@@ -102,7 +105,8 @@ function SeriesChart({ series, selected }: { series: EnterpriseSeries; selected:
                     ],
                   ],
                 }
-              : undefined,
+              : // Stated empty: merge mode would keep the previous episode's line after the selection is cleared.
+                { data: [] },
           },
         ],
       })}
