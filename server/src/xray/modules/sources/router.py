@@ -20,7 +20,7 @@ from xray.core.errors import ApiError, Conflict, UnprocessableData
 from xray.core.objectstore import LocalObjectStore, ObjectTooLarge
 from xray.core.schemas import JobRef, Page, Provenance
 from xray.modules.audit import service as audit
-from xray.modules.iam.deps import client_ip, require
+from xray.modules.iam.deps import client_ip, current_principal, require
 from xray.modules.iam.service import Principal
 from xray.modules.ops import jobs
 from xray.modules.sources import catalog, fetch, ingest, service
@@ -48,6 +48,21 @@ router = APIRouter(prefix="/sources", tags=["sources"])
 NO_UPLOAD_SOURCES = {
     "uzex_registry_sample": "Tashkilotchi reyestri joyida o‘qiladi (XRAY_REGISTRY_DIR), nusxalanmaydi."
 }
+# Sources an analyst may upload to with observations.submit: their own CSV v1 observations (directive 06 frame 4).
+# Every other upload needs sources.manage.
+OBSERVATION_UPLOADS = frozenset({"price_observation_csv"})
+_MANAGE = require("sources.manage")
+_SUBMIT = require("observations.submit")
+
+
+def require_upload(
+    source_id: str, request: Request, principal: Principal = Depends(current_principal)
+) -> Principal:
+    """sources.manage uploads to any source; observations.submit to OBSERVATION_UPLOADS only. Denials are audited
+    and a pending password change blocks the upload, as with every require()."""
+    if source_id in OBSERVATION_UPLOADS and not principal.can("sources.manage"):
+        return _SUBMIT(request, principal)
+    return _MANAGE(request, principal)
 
 
 def optional_snapshot() -> Iterator[duckdb.DuckDBPyConnection | None]:
@@ -308,7 +323,7 @@ def post_file(
     request: Request,
     file: Annotated[UploadFile, File()],
     data_class: Annotated[Provenance | None, Form()] = None,
-    principal: Principal = Depends(require("sources.manage")),
+    principal: Principal = Depends(require_upload),
     conn: Connection = DB,
 ) -> UploadOut:
     spec = catalog.SOURCES_BY_ID.get(source_id)
