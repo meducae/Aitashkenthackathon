@@ -96,6 +96,121 @@ PostgreSQL session advisory lock:
   - The monitoring name adds the seller.
   - One contract was checked, not all.
 
+## Terms of use (checked 2026-12-03)
+
+Read-only checks, at most one request per second with a generic User-Agent, on 2026-12-03 between 01:54 and 01:56
+Tashkent time.
+
+The HTML pages carry dynamic markup, so a page's sha256 identifies the copy read here, not the page for all time.
+Translations from Uzbek are ours.
+
+| Document | URL | sha256 |
+|---|---|---|
+| Home page (the footer is on every page) | https://uzex.uz/ | `02c89186bc70a8ac3e07b90e9445b4252c2567ace4373c07d137be5509455b19` |
+| "Axborot xizmatlari", the paid data product | https://uzex.uz/Servis | `285228213804905b8b19b138adbb04d13c47c50f839c6c89e3468d563bf84944` |
+| Price monitoring index | https://uzex.uz/Home/Monitoring | `41717bf822aba8d7aa7bb113698656b192ba73676b79003996539c1baea6ca63` |
+| Exchange trading rules, the edition amended per the Supervisory Board of 01.06.2026 (PDF, 55 pages, linked from https://uzex.uz/fr/pages/about-documents) | https://old.uzex.uz/files/uploads/биржа-савдолари-коидалари-01-06-2026-холатига-3.pdf | `8850905f88fb62d7fafb5b3e980eb522d2867211c33fce75c972d41065430dff` |
+| Public offer for the exchange's platforms (PDF, linked from https://uzex.uz/fr/pages/clearing-public-offer) | https://old.uzex.uz/files/uploads/oferta-uzb.pdf | `f297f45299d5b5f75f7cb3ca92c05bac720445627d8356732252970b1ad8f8ab` |
+| Information policy rules, 2016 (PDF, linked from https://uzex.uz/fr/pages/other-documents) | https://old.uzex.uz/files/uploads/збекистон-республика-товар-хомаш-биржасининг-ахборот-си-сати.pdf | `9d42ac410602bda36071ecb13ee3bb6e0d744111cb32f4792afba401635996c5` |
+
+old.uzex.uz has no robots.txt (HTTP 404), so nothing there is disallowed. The footer's "Ommaviy oferta" link points
+to `/pages/fr/clearing-public-offer`, which falls under the `/page` prefix that robots.txt disallows. The same page
+was read at `/fr/pages/clearing-public-offer` instead.
+
+What the documents say:
+
+- **Attribution.**
+  - Footer, every page: "Saytdagi ma'lumotlardan foydalanilganda www.uzex.uz veb-saytiga havola qilish majburiy."
+    In English: "When the site's information is used, a link to the www.uzex.uz website is mandatory."
+  - Information policy, item 14(ц), in its list of what the official site must carry: "ахборот материалларидан
+    иборат бўлган жамият корпоратив веб-сайтининг бошқа шахслар томонидан фойдаланилганида, ушбу веб-сайтга
+    маълумот учун мурожаат". In English: "when the company's corporate website, consisting of information materials,
+    is used by other persons, a reference to this website".
+- **Reuse of open information:** trading rules, section XIII "Биржа савдолари тўғрисидаги ахборотни ошкор этиш
+  тартиби" (procedure for disclosing information on exchange trading).
+  - 196: "Биржа биржа савдолари ва уларнинг натижалари бўйича ахборотни ошкор этилишини таъминлайди." In English:
+    "The exchange ensures disclosure of information on exchange trading and its results."
+  - 197: "Биржа ўзининг веб-сайти орқали очиқ ахборотдан эркин фойдаланиш имкониятини таъминлаши шарт." In English:
+    "The exchange must provide the possibility of free use of open information through its website."
+  - 198: "Биржа Бошқаруви биржа савдолари иштирокчилари, шунингдек, савдоларда иштирок этмайдиган ташкилотларга
+    ахборот хизматини кўрсатишнинг шартлари ва тарифларини мустақил белгилайди." In English: "The exchange's
+    Management Board independently sets the terms and tariffs of information services for trading participants and
+    also for organisations that do not take part in trading."
+  - 199: the exchange publicly discloses the quotation sheet (goods offered for trading), the weighted average prices
+    of exchange goods, information on exchange members with contacts, and its tariffs.
+  - 206: "Биржа битими тўғрисидаги ахборот (биржа товарининг миқдори, котировкаси (баҳоси), биржа битими тузилган
+    санасидан ташкари) учинчи шахсларга ошкор қилинмайди." In English: "Information on an exchange deal (other than
+    the quantity of the exchange good, its quotation (price) and the date the deal was concluded) is not disclosed to
+    third parties."
+    - 201 lists the deal content that is a commercial secret, except the product name, quantity, price, time and
+      the members who concluded it.
+    - The public deal register (`/Trade/List`) shows the deal date, deal and contract numbers, price, grade,
+      quantity, unit, contract type and execution status. It names no member.
+  - Interpretation: the rules' first page says disputes over interpretation follow the Russian text. The Uzbek
+    Cyrillic text was read here.
+- **The free 28-day window and the paid history.**
+  - Monitoring index notice: "Eslatma Tovarlarning narx diapazoni bo‘yicha so‘nggi 4 haftalik ma’lumotlar barcha
+    foydalanuvchilar uchun ochiq. 4 haftadan avvalgi ma’lumotlar pulli obuna asosida taqdim etiladi. Obuna bo‘lish
+    uchun so‘rov yuboring. Mas’ul xodimlar Siz bilan bog‘lanib, shartnoma taqdim etadilar." In English: "Note: the
+    last 4 weeks of data on goods' price ranges are open to all users. Data older than 4 weeks is provided on a paid
+    subscription. Send a request to subscribe; the responsible staff will contact you and provide a contract."
+  - `/Servis`: "Mazkur sahifada barcha foydalanuvchilar uchun 4 haftalik ma'lumotlar ochiq e'lon qilinadi. Bir oydan
+    ko`p bo`lgan davr uchun maʼlumotlarni olish yuzasidan axborot xizmatiga obuna boʼlish uchun quyidagi havola orqali
+    soʼrov yuborishingiz mumkin". In English: "On this page 4 weeks of data are published openly for all users. To
+    obtain data for a period longer than one month, you may send a request to subscribe to the information service
+    through the link below."
+  - The products sold:
+    - weekly quotations;
+    - lowest and highest prices (by our reading, the range the monitoring pages show);
+    - offered and sold quantities and average sale price by seller;
+    - the deal register by seller name and region. The public `/Trade/List` names no seller, so the seller and
+      region are only in the paid copy.
+  - Tariffs, VAT included, each for 6 months of access:
+
+    | Package | Data | Price |
+    |---|---|---|
+    | "Standart" | the last 12 months | 922 880 so‘m (USD 120 for non-residents) |
+    | "Unversal" | the last 24 months | 1 845 760 so‘m (USD 240) |
+    | "Premium" | all data | 3 691 520 so‘m (USD 500) |
+
+  - The subscription's own terms were not found on the site. The monitoring notice says staff provide a contract
+    on request.
+- **Public offer:** a contract for "Ishtirokchi", a participant who accepts it.
+  - Acceptance is by registering (for example `https://id.uzex.uz/register`) or by an ERI sign-up confirming
+    consent, by sending an application, or by acts on a platform such as bidding (3.1).
+  - The collector registers, signs and bids nowhere, so it is not a participant.
+  - Among the exchange's rights (4.1) the offer lists the right to "statistik va analitik ma’lumotlarni umumlashtirish
+    va e’lon qilish (maxfiy ma’lumotlarsiz)". In English: "to summarise and publish statistical and analytical data
+    (without confidential data)".
+  - Its confidentiality clause (8.1) binds the contracting parties.
+- **Automated access:** nothing was found beyond robots.txt. No page or clause mentions crawling, scraping, request
+  rates or automated clients.
+
+Where else we looked, finding no terms of data use:
+- `/fr/pages/download-files`, `/fr/pages/other-documents`, `/fr/pages/online-exchange-trades-tariff` (trading
+  tariffs only);
+- the footer and menu links of the home page;
+- the deal register page (no data-use notice beyond the footer).
+
+Not read: the site's Russian and English versions, and the other PDFs (clearing, listing, membership rules).
+
+For the user's decision (not a legal conclusion):
+- The collector keeps copies of pages that uzex.uz publishes openly to everyone. Rule 197 promises free use of open
+  information through the website.
+- The footer makes the link mandatory. The catalogue carries `Manba: www.uzex.uz` (`UZEX_ATTRIBUTION`) into the
+  dataset notes and the results' `source_url`. Whether every surface and export shows it was not checked in this
+  pass.
+- Kept day after day, those copies become a history older than 4 weeks, which uzex.uz sells as a subscription.
+  Rule 198 lets its Management Board set the terms and tariffs of that service.
+- The 4-week notice is on the monitoring index and `/Servis`. The deal register (`/Trade/List`) and the quotation
+  sheet (`/Trade/ContractsSumNew`) pages carry no such notice (copies of 2026-12-02 searched).
+- No text found forbids keeping copies of open pages, and none expressly allows building that history.
+- Options:
+  - run the collector as prepared;
+  - ask uzex.uz first, by phone (71) 207-00-33 or via the subscription request form;
+  - subscribe;
+  - keep only the open 28 days.
+
 ## Request budget
 
 | Item | Requests | Data |
