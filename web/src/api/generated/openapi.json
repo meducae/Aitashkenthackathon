@@ -4112,6 +4112,72 @@
      }
     }
    }
+  },
+  "/api/v1/public/highlights": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Kuzatilgan ma’lumotlar: bosh sahifa ko‘rsatkichlari",
+    "operationId": "get_highlights_api_v1_public_highlights_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicHighlights"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/registry-coverage": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Ijtimoiy ahamiyatga ega mahsulotlar (VMQ-716, 1-ilova) va ularning kuzatuv qamrovi",
+    "operationId": "get_registry_coverage_api_v1_public_registry_coverage_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicRegistryCoverage"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/simulation-teaser": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Simulyatsiya natijasi (kuzatuv emas): oxirgi kalibrlangan hisob",
+    "operationId": "get_simulation_teaser_api_v1_public_simulation_teaser_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicSimulationTeaser"
+        }
+       }
+      }
+     },
+     "204": {
+      "description": "Kalibrlangan simulyatsiya hisobi hali yo‘q"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -7542,6 +7608,226 @@
     ],
     "title": "Provenance",
     "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage."
+   },
+   "PublicHighlight": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "headline",
+       "sugar_daily_range",
+       "usd_uzs"
+      ],
+      "title": "Kind"
+     },
+     "title_uz": {
+      "type": "string",
+      "title": "Title Uz"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "data_class_label": {
+      "type": "string",
+      "title": "Data Class Label"
+     },
+     "period_start": {
+      "type": "string",
+      "format": "date",
+      "title": "Period Start"
+     },
+     "period_end": {
+      "type": "string",
+      "format": "date",
+      "title": "Period End"
+     },
+     "source_label": {
+      "type": "string",
+      "title": "Source Label"
+     },
+     "source_url": {
+      "type": "string",
+      "title": "Source Url"
+     },
+     "result": {
+      "$ref": "#/components/schemas/AnalyticResult"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "title_uz",
+     "data_class",
+     "data_class_label",
+     "period_start",
+     "period_end",
+     "source_label",
+     "source_url",
+     "result"
+    ],
+    "title": "PublicHighlight"
+   },
+   "PublicHighlights": {
+    "properties": {
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Generated At"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PublicHighlight"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "snapshot_id",
+     "generated_at",
+     "items"
+    ],
+    "title": "PublicHighlights"
+   },
+   "PublicRegistryCoverage": {
+    "properties": {
+     "registry_id": {
+      "type": "string",
+      "title": "Registry Id"
+     },
+     "title_uz": {
+      "type": "string",
+      "title": "Title Uz"
+     },
+     "legal_basis": {
+      "type": "string",
+      "title": "Legal Basis"
+     },
+     "source_url": {
+      "type": "string",
+      "title": "Source Url"
+     },
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PublicRegistryItem"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "registry_id",
+     "title_uz",
+     "legal_basis",
+     "source_url",
+     "snapshot_id",
+     "items"
+    ],
+    "title": "PublicRegistryCoverage"
+   },
+   "PublicRegistryItem": {
+    "properties": {
+     "entry_id": {
+      "type": "string",
+      "title": "Entry Id"
+     },
+     "position": {
+      "type": "integer",
+      "title": "Position"
+     },
+     "name_uz": {
+      "type": "string",
+      "title": "Name Uz"
+     },
+     "coverage": {
+      "type": "string",
+      "enum": [
+       "observed",
+       "not_observed"
+      ],
+      "title": "Coverage"
+     },
+     "datasets": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Datasets"
+     },
+     "latest_observation": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Observation"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entry_id",
+     "position",
+     "name_uz",
+     "coverage",
+     "datasets",
+     "latest_observation"
+    ],
+    "title": "PublicRegistryItem"
+   },
+   "PublicSimulationTeaser": {
+    "properties": {
+     "data_class": {
+      "type": "string",
+      "const": "simulation_output",
+      "title": "Data Class"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "scenario_label": {
+      "type": "string",
+      "title": "Scenario Label"
+     },
+     "calibration_targets": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Calibration Targets"
+     },
+     "result": {
+      "$ref": "#/components/schemas/AnalyticResult"
+     }
+    },
+    "type": "object",
+    "required": [
+     "data_class",
+     "label_uz",
+     "run_id",
+     "scenario_label",
+     "calibration_targets",
+     "result"
+    ],
+    "title": "PublicSimulationTeaser"
    },
    "QualityReport": {
     "properties": {

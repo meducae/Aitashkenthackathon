@@ -945,6 +945,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/highlights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kuzatilgan ma’lumotlar: bosh sahifa ko‘rsatkichlari */
+        get: operations["get_highlights_api_v1_public_highlights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/registry-coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ijtimoiy ahamiyatga ega mahsulotlar (VMQ-716, 1-ilova) va ularning kuzatuv qamrovi */
+        get: operations["get_registry_coverage_api_v1_public_registry_coverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/simulation-teaser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Simulyatsiya natijasi (kuzatuv emas): oxirgi kalibrlangan hisob */
+        get: operations["get_simulation_teaser_api_v1_public_simulation_teaser_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2198,6 +2249,96 @@ export interface components {
          * @enum {string}
          */
         Provenance: "observed_public" | "observed_authorized" | "aggregated_observations" | "estimated_parameters" | "synthetic_evaluation" | "simulation_output";
+        /** PublicHighlight */
+        PublicHighlight: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "headline" | "sugar_daily_range" | "usd_uzs";
+            /** Title Uz */
+            title_uz: string;
+            data_class: components["schemas"]["Provenance"];
+            /** Data Class Label */
+            data_class_label: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /** Source Label */
+            source_label: string;
+            /** Source Url */
+            source_url: string;
+            result: components["schemas"]["AnalyticResult"];
+        };
+        /** PublicHighlights */
+        PublicHighlights: {
+            /** Snapshot Id */
+            snapshot_id: string;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Items */
+            items: components["schemas"]["PublicHighlight"][];
+        };
+        /** PublicRegistryCoverage */
+        PublicRegistryCoverage: {
+            /** Registry Id */
+            registry_id: string;
+            /** Title Uz */
+            title_uz: string;
+            /** Legal Basis */
+            legal_basis: string;
+            /** Source Url */
+            source_url: string;
+            /** Snapshot Id */
+            snapshot_id: string;
+            /** Items */
+            items: components["schemas"]["PublicRegistryItem"][];
+        };
+        /** PublicRegistryItem */
+        PublicRegistryItem: {
+            /** Entry Id */
+            entry_id: string;
+            /** Position */
+            position: number;
+            /** Name Uz */
+            name_uz: string;
+            /**
+             * Coverage
+             * @enum {string}
+             */
+            coverage: "observed" | "not_observed";
+            /** Datasets */
+            datasets: string[];
+            /** Latest Observation */
+            latest_observation: string | null;
+        };
+        /** PublicSimulationTeaser */
+        PublicSimulationTeaser: {
+            /**
+             * Data Class
+             * @constant
+             */
+            data_class: "simulation_output";
+            /** Label Uz */
+            label_uz: string;
+            /** Run Id */
+            run_id: string;
+            /** Scenario Label */
+            scenario_label: string;
+            /** Calibration Targets */
+            calibration_targets: string[];
+            result: components["schemas"]["AnalyticResult"];
+        };
         /** QualityReport */
         QualityReport: {
             /**
@@ -2961,6 +3102,11 @@ export type PricingSpec = components['schemas']['PricingSpec'];
 export type ProductMismatchSpec = components['schemas']['ProductMismatchSpec'];
 export type PromotionSpec = components['schemas']['PromotionSpec'];
 export type Provenance = components['schemas']['Provenance'];
+export type PublicHighlight = components['schemas']['PublicHighlight'];
+export type PublicHighlights = components['schemas']['PublicHighlights'];
+export type PublicRegistryCoverage = components['schemas']['PublicRegistryCoverage'];
+export type PublicRegistryItem = components['schemas']['PublicRegistryItem'];
+export type PublicSimulationTeaser = components['schemas']['PublicSimulationTeaser'];
 export type QualityReport = components['schemas']['QualityReport'];
 export type ReferenceRateOut = components['schemas']['ReferenceRateOut'];
 export type RegistryOut = components['schemas']['RegistryOut'];
@@ -4909,6 +5055,73 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_highlights_api_v1_public_highlights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicHighlights"];
+                };
+            };
+        };
+    };
+    get_registry_coverage_api_v1_public_registry_coverage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicRegistryCoverage"];
+                };
+            };
+        };
+    };
+    get_simulation_teaser_api_v1_public_simulation_teaser_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSimulationTeaser"];
+                };
+            };
+            /** @description Kalibrlangan simulyatsiya hisobi hali yo‘q */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
