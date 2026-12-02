@@ -13106,6 +13106,11 @@
       },
       "type": "array",
       "title": "Notes"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
      }
     },
     "type": "object",
@@ -19471,6 +19476,11 @@
      },
      "data_class": {
       "$ref": "#/components/schemas/Provenance"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
      },
      "market_type": {
       "type": "string",

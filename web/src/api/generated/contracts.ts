@@ -300,6 +300,7 @@ export interface DataContext {
   coverage_end?: string | null;
   as_of?: string | null;
   notes?: string[];
+  demo?: boolean;
 }
 /**
  * Whether a calculation's prerequisites hold, and why not when they do not.
@@ -1287,6 +1288,7 @@ export interface ObservationDatasetOut {
   dataset_id: string;
   label: string;
   data_class: Provenance;
+  demo?: boolean;
   market_type: "exchange" | "wholesale" | "retail";
   entity_level: "seller" | "product";
   geography: ("national" | "region" | "city" | "district") | null;

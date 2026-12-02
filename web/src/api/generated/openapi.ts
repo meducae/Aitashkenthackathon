@@ -3366,6 +3366,11 @@ export interface components {
             as_of?: string | null;
             /** Notes */
             notes?: string[];
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
         };
         /**
          * DataFreshnessOut
@@ -5423,6 +5428,11 @@ export interface components {
             /** Label */
             label: string;
             data_class: components["schemas"]["Provenance"];
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
             /**
              * Market Type
              * @enum {string}

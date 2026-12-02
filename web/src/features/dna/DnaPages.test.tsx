@@ -225,7 +225,7 @@ describe('EntityPage', () => {
   it('checks the class of the answer too, for a dataset the list does not name', async () => {
     stubApi((url) =>
       url.pathname.endsWith('/decision-history')
-        ? { body: history({ owner_id: null, context: { dataset_id: 'other', dataset_label: 'Boshqa', provenance: 'synthetic_evaluation' } }) }
+        ? { body: history({ owner_id: null, context: { dataset_id: 'other', dataset_label: 'Boshqa', provenance: 'synthetic_evaluation', demo: false } }) }
         : routes(url),
     )
     renderAt('/korxonalar/E1?dataset=other&product=sugar')

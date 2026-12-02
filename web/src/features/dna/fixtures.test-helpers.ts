@@ -14,6 +14,7 @@ export function dataset(over: Partial<ObservationDatasetOut> = {}): ObservationD
     dataset_id: 'retail_shelf',
     label: 'Do‘kon javon narxlari',
     data_class: 'observed_authorized',
+    demo: false,
     market_type: 'retail',
     entity_level: 'seller',
     geography: 'district',
@@ -38,7 +39,7 @@ export function unitsResult(over: Partial<AnalyticResult> = {}): AnalyticResult 
   return {
     kind: 'market_dna.units',
     title_uz: 'Birliklar',
-    context: { dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari', provenance: 'observed_authorized' },
+    context: { dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari', provenance: 'observed_authorized', demo: false },
     params: {},
     eligibility: { eligible: true },
     tables: [
@@ -101,7 +102,7 @@ export function decision(over: Partial<PriceDecision> = {}): PriceDecision {
 
 export function history(over: Partial<DecisionHistoryOut> = {}): DecisionHistoryOut {
   return {
-    context: { dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari', provenance: 'observed_authorized' },
+    context: { dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari', provenance: 'observed_authorized', demo: false },
     origin: 'authorized_source',
     origin_label_uz: 'Ruxsat bilan olingan manba: Do‘kon javon narxlari',
     series_kind: 'posted',
@@ -190,7 +191,7 @@ export function lineage(observationId: string): LineageOut {
 export function explanationRun(over: Partial<ExplanationOut> = {}): ExplanationOut {
   return {
     id: 'run-1',
-    context: { dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari', provenance: 'observed_authorized', as_of: '2025-06-24T10:00:00+05:00' },
+    context: { dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari', provenance: 'observed_authorized', as_of: '2025-06-24T10:00:00+05:00', demo: false },
     product_key: 'sugar',
     entity_label: 'Do‘kon 1',
     event_start: '2025-04-01',

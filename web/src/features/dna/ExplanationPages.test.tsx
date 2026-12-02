@@ -196,7 +196,7 @@ describe('ExplanationPage', () => {
   })
 
   it('shows a sample run only in evaluation mode and a simulation never', async () => {
-    stubApi(api(explanationRun({ context: { dataset_id: 'uzex_registry_sample', dataset_label: 'Tashkilotchi namunasi', provenance: 'synthetic_evaluation' } })))
+    stubApi(api(explanationRun({ context: { dataset_id: 'uzex_registry_sample', dataset_label: 'Tashkilotchi namunasi', provenance: 'synthetic_evaluation', demo: false } })))
     const first = renderAt('/narx-izohi/run-1')
     expect(await screen.findByText('Sintetik baholash maʼlumoti')).toBeTruthy()
     expect(screen.queryByText('Kuzatilgan o‘zgarish')).toBeNull()
@@ -207,7 +207,7 @@ describe('ExplanationPage', () => {
     expect(await screen.findByText('Kuzatilgan o‘zgarish')).toBeTruthy()
     second.unmount()
     vi.unstubAllGlobals()
-    stubApi(api(explanationRun({ context: { dataset_id: 'sim', dataset_label: 'Simulyatsiya', provenance: 'simulation_output' } })))
+    stubApi(api(explanationRun({ context: { dataset_id: 'sim', dataset_label: 'Simulyatsiya', provenance: 'simulation_output', demo: false } })))
     renderAt('/narx-izohi/run-1?eval=1')
     expect(await screen.findByText('Bu bo‘limda ko‘rsatilmaydi')).toBeTruthy()
     expect(screen.queryByText('Kuzatilgan o‘zgarish')).toBeNull()

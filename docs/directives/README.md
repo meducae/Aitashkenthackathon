@@ -224,6 +224,42 @@ The user's orders of 2026-12-03, verbatim: "intro pagedagi frame shart emas o'tk
     deployment change the user confirms. Built now and enabled when the system is finished; the pattern follows the team's earlier project
     (UZEX-final's persona sign-in, read only).
 
+52. **Nothing from directive 09 is deferred.** The user's words of 2026-12-03, verbatim: "oxirgi optimize promtim boyicha
+    barcha narsa qoshilsih kerak skip yoki shunga oxshash narsalar bolmasin". Every section is built in full, and
+    directive 09's own honesty rules still bind: no fabricated prices, no comparison without defensible matching and
+    verified data, mahalla analysis where data exists, no fictional polygons. Where the data does not exist, a capability
+    ships with tests on fixtures or uploads and an honest state in the interface; that counts as built. No GAPS row ends
+    as "deferred". The international benchmark (section 6.7) gets its own session, intl; substitution (6.6) stays with
+    retail (session fiscal) with its digital-twin integration in session simulation; every twin factor of section 12
+    belongs to session simulation; mahalla level and estimated catchments (section 11) belong to session atlas.
+
+53. **Demo data where real data is missing (the user's order of 2026-12-03).** Verbatim: "bu yerda mock malumotlarni
+    ham ishlatib ketishimiz mumkin bu hozir hackathon biz maximal ochib berishimiz kerak barcha funksiyalarni
+    ishlamayabti u yetmayabti malumot yetmayabti degan saytdagi textlar bizning minusimizga olib keladi". Real data is
+    used wherever it exists. Where it does not, every feature works on a synthetic demo dataset: generated
+    deterministically by a documented, seeded generator, registered as its own dataset of the class
+    synthetic_evaluation with the flag `demo`, built into the snapshot and computed by the same analytics services, so
+    no number is hard-coded in a screen. Screens show the working feature with one small neutral badge, "Namuna
+    ma'lumot", in place of empty or unavailable texts. What still binds: synthetic data is never presented as real;
+    classes never mix in one analysis; maps use real boundaries, and demo stores or catchments are labelled points and
+    areas, never presented as real Uzbek geography; the product is never presented as a UZEX or state service. This
+    supersedes decision 52's "honest empty state" wording: where data is missing, the demo replaces the empty state.
+54. **uzex.uz daily collection (the user's decision of 2026-12-03).** Verbatim: "a — faqat oxirgi 28 kun biz tarihni ham
+    ozimizda saqlab qolishimiz mumkin buni yangi yechim sifatida berishimz mumkin loyiha hackathonda o'rin olsa unday
+    kelishuvlar keyin bo'ladi". The daily collector is installed (06:30 Tashkent). Screens and analyses default to the
+    last 28 days; raw pages and observations older than 28 days are kept, not deleted, and shown as the platform's own
+    history accumulation; an agreement with uzex.uz may follow if the project places. "Manba: www.uzex.uz" with its link
+    appears on every uzex surface and export, as the site's terms require.
+55. **The intro is never hidden (the user's order of 2026-12-03; it overrides part of decision 50).** Verbatim: "intro
+    qolishi kerak umuman yashirmasligi kerak u animatsiya kerak bo'lsa saytning qaysidir qismida ishlatilsin respublika
+    gerbini visual animatsiya buni ui chi biladi tepadagi promt esingdami ui ni togirlash ozgartirish boyicha". `/`
+    plays the intro on every load, for every visitor, signed in or not; reduced motion, Save-Data and no WebGL show the
+    static emblem composition with a continue action, never a redirect. The skip icon (49) stays. The emblem's
+    animation is also used where it fits: as the national-context hero beside the sign-in form (the intro's final pose,
+    with a slow idle light sweep added through `timeline.ts`, off under reduced motion), as a still in the workspace's
+    first-load state, and in the "Ma’lumot va metodologiya" header; never on dense analytical screens, never reading as
+    a UZEX or state service, the footer disclaimer kept, the WebGL code lazy.
+
 ## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
 
 04 supersedes 01–03 on product logic, analytical priorities, navigation, monitored scope and simulation. The user
