@@ -305,25 +305,30 @@ def test_verify_upload_api(client, users, current_snapshot: str) -> None:  # typ
     assert client.post(url, data={"data_class": "observed_public"}).status_code == 422  # no file
 
 
-def test_upload_sample_downloads_and_verifies_completely(client, users) -> None:  # type: ignore[no-untyped-def]
-    """The served sample is the reference file itself, and every one of its 508 rows is accepted."""
-    from xray.settings import get_settings
+def test_synthetic_fixture_verifies_completely_over_http(client, users) -> None:  # type: ignore[no-untyped-def]
+    """The hand-made test fixture (not data) through the endpoint: every row accepted, its 10 hand-computed episodes."""
+    from surveillance_helpers import synthetic_fixture_bytes
 
     users.login(client, ["analyst"])
-    resp = client.get(f"{BASE}/upload-sample")
-    assert resp.status_code == 200, resp.text
-    assert resp.headers["content-type"].startswith("text/csv")
-    assert resp.headers["content-disposition"] == 'attachment; filename="uzex-shakar-2024.v1.csv"'
-    assert resp.content == (get_settings().reference_dir / "uzex-shakar-2024.v1.csv").read_bytes()
     body = client.post(
         f"{BASE}/verify-upload",
-        files={"file": ("uzex-shakar-2024.v1.csv", resp.content, "text/csv")},
-        data={"data_class": resp.headers["x-data-class"]},
+        files={"file": ("synthetic_sugar_v1.csv", synthetic_fixture_bytes(), "text/csv")},
+        data={"data_class": "observed_public"},
     ).json()
     assert body["data_class"] == "observed_public"
-    assert (body["rows_read"], body["rows_accepted"], body["rejected_total"]) == (508, 508, 0)
-    assert body["series"] == 4 and body["episodes_total"] == len(body["episodes"]) > 0
+    assert (body["rows_read"], body["rows_accepted"], body["rejected_total"]) == (68, 68, 0)
+    assert (
+        body["series"] == 4 and body["episodes_total"] == len(body["episodes"]) == 10
+    )  # see test_surveillance_recompute
     assert any("716" in x for x in body["limitations"])  # not evaluated for an upload, and says why
+
+
+def test_upload_sample_is_withdrawn(client, users) -> None:  # type: ignore[no-untyped-def]
+    """README decision 13: no reference file is served; the route answers 404 with the reason and reads no file."""
+    users.login(client, ["analyst"])
+    resp = client.get(f"{BASE}/upload-sample")
+    assert resp.status_code == 404 and resp.json()["code"] == "upload_sample_unavailable"
+    assert "uzex" not in resp.text.lower()
 
 
 def test_upload_sample_requires_login(client) -> None:  # type: ignore[no-untyped-def]
