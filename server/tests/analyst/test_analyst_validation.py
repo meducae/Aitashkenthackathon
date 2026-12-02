@@ -244,3 +244,21 @@ def test_data_table_columns_exist() -> None:
         {"type": "data_table", "title": "Jadval", "result_id": "res-a", "columns": ["period", "secret"]}, A
     )
     assert any("secret" in r for r in reasons)
+
+
+def test_blocks_carry_at_most_50_observation_ids_with_the_total() -> None:
+    ids = [f"obs-{i}" for i in range(120)]
+    ref = SourceRef(
+        dataset_id="ds_observed_public",
+        provenance=Provenance.observed_public,
+        observation_ids=ids,
+        observation_count=120,
+    )
+    many = stored("res-many", source_refs=[ref])
+    chart = validate_block(
+        {"type": "chart", "chart": {**CHART, "query_result_id": "res-many"}}, scope(many)
+    ).chart
+    evidence = validate_block({"type": "evidence", "refs": [{"result_id": "res-many"}]}, scope(many))
+    for shown in (chart.source_references[0], evidence.sources[0]):
+        assert shown.observation_ids == ids[:50] and shown.observation_count == 120
+    assert len(many.source_refs[0].observation_ids) == 120  # the stored result keeps the full list

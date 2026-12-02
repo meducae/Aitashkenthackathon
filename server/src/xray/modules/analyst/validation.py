@@ -68,6 +68,13 @@ RENDERABLE_CHARTS = frozenset(
     }
 )
 BOXPLOT_COLUMNS = ("min", "q1", "median", "q3", "max")
+# Observation ids per source reference in a streamed or persisted block. The full list stays in the stored result
+# (GET /analyst/results/{id}); observation_count keeps the total, so len(observation_ids) < observation_count marks
+# a shortened list.
+STREAMED_OBSERVATION_IDS = 50
+TRUNCATED_FLAG = (
+    "observation_ids_truncated"  # requested on contracts/results.SourceRef; set when the field exists
+)
 TIME_TYPES = frozenset({"date", "datetime"})
 
 
@@ -376,6 +383,20 @@ def _data_table(block: DataTableBlock, stored: Stored, problems: list[str]) -> N
         problems.append(f"result {stored.result_id} has no table to show")
 
 
+def block_source_ref(ref: SourceRef) -> SourceRef:
+    """A source reference as a block carries it: at most STREAMED_OBSERVATION_IDS observation ids, the total kept."""
+    ids = ref.observation_ids
+    if len(ids) <= STREAMED_OBSERVATION_IDS:
+        return ref
+    update: dict[str, Any] = {
+        "observation_ids": ids[:STREAMED_OBSERVATION_IDS],
+        "observation_count": max(ref.observation_count, len(ids)),
+    }
+    if TRUNCATED_FLAG in SourceRef.model_fields:
+        update[TRUNCATED_FLAG] = True
+    return ref.model_copy(update=update)
+
+
 def _sources(results: Iterable[Stored]) -> list[SourceRef]:
     seen: set[str] = set()
     out: list[SourceRef] = []
@@ -384,7 +405,7 @@ def _sources(results: Iterable[Stored]) -> list[SourceRef]:
             key = ref.model_dump_json()
             if key not in seen:
                 seen.add(key)
-                out.append(ref)
+                out.append(block_source_ref(ref))
     return out
 
 
@@ -471,7 +492,7 @@ def _chart(
             "dataset_id": stored.dataset_id,
             "units": units,
             "currency": currency,
-            "source_references": list(stored.source_refs),
+            "source_references": [block_source_ref(ref) for ref in stored.source_refs],
             "data_quality_notes": [str(n) for n in notes],
         }
     )

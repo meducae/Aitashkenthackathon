@@ -89,11 +89,13 @@ def test_standard_turn_streams_validated_blocks_from_real_results(
         and chart["dataset_id"] == TRUTH.daily_dataset
     )
     assert chart["source_references"][0]["observation_count"] == 950
+    assert len(chart["source_references"][0]["observation_ids"]) == 50  # streamed blocks carry at most 50 ids
     assert blocks[3]["sources"] and blocks[3]["sources"][0]["dataset_id"] == TRUTH.daily_dataset
 
     # the stored result matches the independent recomputation row by row
     stored = client.get(f"{BASE}/results/{series_id}").json()
     assert stored["provenance"] == "synthetic_evaluation" and stored["dataset_id"] == TRUTH.daily_dataset
+    assert len(stored["source_refs"][0]["observation_ids"]) > 50  # the full list stays in the stored result
     cols = [c["name"] for c in stored["columns"]]
     for row in stored["rows"]:
         lo, hi = expected[row[cols.index("period")]]

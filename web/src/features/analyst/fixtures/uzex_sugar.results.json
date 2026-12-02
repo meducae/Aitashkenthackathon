@@ -1,11 +1,11 @@
 {
- "01a23622-013f-7b82-a046-aa9bbe30ca92": {
-  "result_id": "01a23622-013f-7b82-a046-aa9bbe30ca92",
+ "01a23651-edd6-754e-931a-de930e8651f7": {
+  "result_id": "01a23651-edd6-754e-931a-de930e8651f7",
   "tool": "get_observed_price_series",
   "dataset_id": "uzex_monitoring",
   "dataset_label": "uzex.uz narx darajalari (shartnoma bo‘yicha min/maks)",
   "provenance": "observed_public",
-  "snapshot_id": "snp_20261202T091227_f230bd",
+  "snapshot_id": "snp_20261202T101516_0ac590",
   "params": {
    "freq": "week",
    "date_to": "2024-12-26",
@@ -390,7 +390,7 @@
    {
     "dataset_id": "uzex_monitoring",
     "provenance": "observed_public",
-    "snapshot_id": "snp_20261202T091227_f230bd",
+    "snapshot_id": "snp_20261202T101516_0ac590",
     "table": "obs.price_observations",
     "observation_ids": [
      "17065:2024-03-18:range_max:range_max",
@@ -924,7 +924,8 @@
    "limitations": [
     "Mahsulot darajasi: har bir davrda har bir subyektning qiymati (davrdagi kuzatuvlari medianasi), so‘ng subyektlar bo‘yicha mediana; subyektlar soni ko‘rsatilgan.",
     "Minimal va maksimal narx manbada e’lon qilingan; ular bitim yoki taklif chegarasi ekanligi ko‘rsatilmagan. Faqat ikkala chegara e’lon qilingan kunlar olinadi; davr ichida eng past minimal va eng yuqori maksimal.",
-    "Manba chastotasi day; qator week bo‘yicha yig‘ilgan."
+    "Manba chastotasi day; qator week bo‘yicha yig‘ilgan.",
+    "Qator 2024-12-26 da tugaydi: snapshot sanasi (2026-12-02) gacha 706 kun yangi ma’lumot yo‘q; bu joriy holat emas."
    ],
    "exclusion_reasons": {},
    "eligible_observations": 508,
@@ -941,6 +942,6 @@
    "requirements": {},
    "description_uz": "Kuzatilgan narx qatori: bitta to‘plam, mahsulot kaliti, narx turi, chastota va ma’lumot sinfi. Mahsulot darajasida subyektlar bo‘yicha mediana."
   },
-  "created_at": "2026-12-02T09:42:07.934621Z"
+  "created_at": "2026-12-02T10:34:28.692848Z"
  }
 }
