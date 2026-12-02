@@ -1,0 +1,39 @@
+{
+  "hypothesis_id": "H07",
+  "family": "product",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "methodology_version": "hypotheses/1.0.0",
+      "status": "active",
+      "title_uz": "Mahsulot tarkibi yoki qadoq o‘zgarishi",
+      "title_en": "Product composition or package change",
+      "mechanism_uz": "Ko‘rinadigan narx harakati iqtisodiy jihatdan turli mahsulot, miqdor, qadoq, nav yoki mahsulot aralashmasini taqqoslashdan kelib chiqqan.",
+      "applicable_event_types": ["sudden_price_increase", "persistent_price_increase", "structural_change_point", "repeated_parallel_movement", "abnormal_benchmark_deviation", "offered_supply_reduction", "unusual_auction_premium", "regional_price_divergence", "wholesale_retail_divergence", "unusual_price_decrease", "data_integrity_anomaly", "analyst_interval"],
+      "applicable_market_types": ["retail", "wholesale", "exchange"],
+      "required_observations": [
+        {"requirement_id": "H07.R1", "kind": "observation", "label_uz": "Hodisa kuzatuvlari spetsifikatsiyasi", "rule_uz": "Hodisa qatoridagi har bir kuzatuvning product_key, spec_label, birligi va narx birligi.", "parameters": {}},
+        {"requirement_id": "H07.R2", "kind": "observation", "label_uz": "Mos mahsulot baza va oxirda", "rule_uz": "Baza va oxirgi kuzatuv bir sotuvchi va bir product_key; oraliqda shu sotuvchida boshqa qadoq yoki nav (shu product_id) kuzatilmagan.", "parameters": {}}
+      ],
+      "minimum_data_requirements": [
+        {"requirement_id": "H07.R3", "kind": "document", "label_uz": "Tasnif va qadoq miqdori tekshiruvi", "rule_uz": "Mahsulot moslashtirish holati needs_review bo‘lsa yoki to‘plam birlikni ko‘rsatmasa, tasnif va qadoq hujjat bilan tekshiriladi.", "parameters": {}}
+      ],
+      "time_granularity": ["day", "week", "month"],
+      "expected_implications_uz": ["Hodisa atrofida qadoq yoki spetsifikatsiya almashgan, birlik aralashgan yoki moslashtirish tasdiqlanmagan."],
+      "method_id": "comparability.product_identity",
+      "method_version": "1.0.0",
+      "testing_methodology_uz": "Deterministik tekshiruvlar: product_key, spec_label, birlik va narx birligining bir xilligi; baza va oxirgi kuzatuv orasida shu sotuvchida boshqa product_key (shu product_id) kuzatilishi; mahsulot moslashtirish va reyestr pozitsiyasi holati (needs_review); agregat toifa o‘rtachasi tarkibi.",
+      "supporting_conditions_uz": ["Hodisa oralig‘ida qadoq yoki spetsifikatsiya almashgan, birlik aralashgan yoki moslashtirish needs_review."],
+      "contradicting_conditions_uz": ["Bir sotuvchi, bir product_key, bir birlik; oraliqda boshqa qadoq yo‘q; moslashtirish tasdiqlangan."],
+      "known_confounders_uz": ["Agregat o‘rtachalar savatining tarkibi e’lon qilinmaydi."],
+      "alternative_hypothesis_ids": ["H14"],
+      "falsification_conditions_uz": ["Mos mahsulot taqqoslashi bir xil o‘zgarishni ko‘rsatadi."],
+      "applicability_restrictions_uz": ["Iqtisodiy talqindan oldin baholanadi; muammo topilsa H01, H02, H05, H10 va H11 baholanmaydi."],
+      "evidence_request_templates": [
+        {"template_id": "H07.classification_check", "requirement_id": "H07.R3", "requested_evidence_uz": "Mahsulot tasnifi va qadoq miqdorini tekshirish: hodisa sotuvchisining shu davrdagi mahsulot kartochkasi, qadoq hajmi va navi.", "reason_uz": "Narx farqi turli mahsulotlarni taqqoslashdan kelib chiqishi mumkin; iqtisodiy talqindan oldin yopiladi.", "expected_value_uz": "Taqqoslash xatosini (H07) iqtisodiy gipotezalardan ajratadi.", "distinguishes": ["H07", "H01", "H11"], "default_availability": "analyst_can_provide", "operational_relevance": 3, "practical_availability": 3}
+      ],
+      "counterfactual_mechanism": null,
+      "gates": ["H01", "H02", "H05", "H10", "H11"]
+    }
+  ]
+}
