@@ -2603,40 +2603,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/registry-coverage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Ijtimoiy ahamiyatga ega mahsulotlar (VMQ-716, 1-ilova) va ularning kuzatuv qamrovi */
-        get: operations["get_registry_coverage_api_v1_public_registry_coverage_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/public/simulation-teaser": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Simulyatsiya natijasi (kuzatuv emas): oxirgi kalibrlangan hisob */
-        get: operations["get_simulation_teaser_api_v1_public_simulation_teaser_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6541,56 +6507,6 @@ export interface components {
             /** Freshness Date */
             freshness_date?: string | null;
         };
-        /** PublicRegistryCoverage */
-        PublicRegistryCoverage: {
-            /** Registry Id */
-            registry_id: string;
-            /** Title Uz */
-            title_uz: string;
-            /** Legal Basis */
-            legal_basis: string;
-            /** Source Url */
-            source_url: string;
-            /** Snapshot Id */
-            snapshot_id: string;
-            /** Items */
-            items: components["schemas"]["PublicRegistryItem"][];
-        };
-        /** PublicRegistryItem */
-        PublicRegistryItem: {
-            /** Entry Id */
-            entry_id: string;
-            /** Position */
-            position: number;
-            /** Name Uz */
-            name_uz: string;
-            /**
-             * Coverage
-             * @enum {string}
-             */
-            coverage: "observed" | "not_observed";
-            /** Datasets */
-            datasets: string[];
-            /** Latest Observation */
-            latest_observation: string | null;
-        };
-        /** PublicSimulationTeaser */
-        PublicSimulationTeaser: {
-            /**
-             * Data Class
-             * @constant
-             */
-            data_class: "simulation_output";
-            /** Label Uz */
-            label_uz: string;
-            /** Run Id */
-            run_id: string;
-            /** Scenario Label */
-            scenario_label: string;
-            /** Calibration Targets */
-            calibration_targets: string[];
-            result: components["schemas"]["AnalyticResult"];
-        };
         /** QualityReport */
         QualityReport: {
             /**
@@ -8642,9 +8558,6 @@ export type PublicEvidenceRow = components['schemas']['PublicEvidenceRow'];
 export type PublicEvidenceSource = components['schemas']['PublicEvidenceSource'];
 export type PublicHighlight = components['schemas']['PublicHighlight'];
 export type PublicHighlights = components['schemas']['PublicHighlights'];
-export type PublicRegistryCoverage = components['schemas']['PublicRegistryCoverage'];
-export type PublicRegistryItem = components['schemas']['PublicRegistryItem'];
-export type PublicSimulationTeaser = components['schemas']['PublicSimulationTeaser'];
 export type QualityReport = components['schemas']['QualityReport'];
 export type QualityRuleOut = components['schemas']['QualityRuleOut'];
 export type QuarantineItemOut = components['schemas']['QuarantineItemOut'];
@@ -13928,53 +13841,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-        };
-    };
-    get_registry_coverage_api_v1_public_registry_coverage_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublicRegistryCoverage"];
-                };
-            };
-        };
-    };
-    get_simulation_teaser_api_v1_public_simulation_teaser_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublicSimulationTeaser"];
-                };
-            };
-            /** @description Kalibrlangan simulyatsiya hisobi hali yo‘q */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
