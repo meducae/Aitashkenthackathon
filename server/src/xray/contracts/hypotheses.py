@@ -1,62 +1,96 @@
 """Investigation Hypothesis Engine (directive 07): market events, the versioned hypothesis registry, evaluations with
-two separate status dimensions, the relational evidence graph and evidence requests. DRAFT v1 by session
-`hypotheses` for the lead's audit (README decision 26); tables are a lead migration (CONTRACTS.md, "Hypotheses").
+two separate status dimensions, the relational evidence graph and evidence requests. Contract v1 by session
+`hypotheses`, revised after the audit (xray-review, lead decisions); tables in schema `hyp` (migration 0009).
 
-Endpoints (/api/v1). Case rules: reads need case membership or `cases.read_all`; writes need `cases.edit` and
-membership; a closed case is read-only (409 case_closed).
+Endpoints (/api/v1). Case rules (investigations.api, the single writer of inv.*): reads need case membership or
+`cases.read_all`; writes need `cases.edit` and membership; a closed case is read-only (409 case_closed). Lists are
+`Page[T]` (limit <= 100, offset).
   GET  /hypotheses/registry                              list[HypothesisDefinitionOut]           market.read
   GET  /hypotheses/registry/{hypothesis_id}              HypothesisDefinitionOut (every version)  market.read
   POST /market-events/normalize                          MarketEventSource -> MarketEvent (preview, not stored)
                                                                                                   market.read
   POST /cases/{id}/market-events                         MarketEventSource -> MarketEvent (stored on the case)
-  GET  /cases/{id}/market-events                         list[MarketEvent]
+  GET  /cases/{id}/market-events                         Page[MarketEvent]
   GET  /cases/{id}/market-events/{event_id}/observed-expected?run_id=   ObservedExpected (workspace region 2)
   POST /cases/{id}/hypotheses/evaluate                   EvaluateRequest -> HypothesisRunOut (201), or JobRef (202)
-                                                         when background=true (job `hypotheses.evaluate`)
-  POST /cases/{id}/hypotheses/recalculate                RecalculateRequest -> HypothesisRunOut (a new run; the
-                                                         earlier run and its evidence are never changed)
+                                                         when background=true (job `hypotheses.evaluate`, snapshot
+                                                         pinned at enqueue)
+  POST /cases/{id}/hypotheses/recalculate                RecalculateRequest -> HypothesisRunOut (a new run on the
+                                                         parent's snapshot by default; the earlier run and its
+                                                         evidence are never changed)
   GET  /cases/{id}/hypotheses?event_id=&run_id=          HypothesisMatrix (latest run of the event by default)
-  GET  /cases/{id}/hypotheses/{hypothesis_id}?event_id=  list[HypothesisEvaluation], newest first (history)
-  GET  /cases/{id}/hypothesis-runs?event_id=             list[HypothesisRunSummary], newest first
+  GET  /cases/{id}/hypotheses/{hypothesis_id}?event_id=  Page[HypothesisEvaluation], newest first (history)
+  GET  /cases/{id}/hypothesis-runs?event_id=             Page[HypothesisRunSummary], newest first
   GET  /hypothesis-evaluations/{evaluation_id}           HypothesisEvaluation
   GET  /hypothesis-evaluations/{evaluation_id}/evidence  EvidenceGraph restricted to that evaluation
   GET  /cases/{id}/evidence-graph?run_id=                EvidenceGraph of a run (latest by default)
-  GET  /cases/{id}/missing-evidence?run_id=              list[EvidenceRequest] whose availability is not
-                                                         `available_in_snapshot`
-  GET  /cases/{id}/recommended-actions?run_id=           RecommendedActions (ranked evidence requests and
-                                                         analytical actions)
-  POST /cases/{id}/hypotheses/evidence                   AnalystEvidenceCreate -> EvidenceItem (an authorized
-                                                         record; marks the affected hypotheses for recalculation)
+  GET  /cases/{id}/missing-evidence?run_id=              list[EvidenceRequest] of that run whose availability is
+                                                         not `available_in_snapshot`
+  GET  /cases/{id}/recommended-actions?run_id=           RecommendedActions: the run's own request snapshot (rank,
+                                                         reason, availability as derived then) with the current
+                                                         review status and history
+  POST /cases/{id}/hypothesis-records                    AnalystEvidenceCreate -> AnalystEvidenceOut (an
+                                                         authorized record referencing case attachment evidence;
+                                                         it enters the next run of the hypotheses it names)
+  GET  /cases/{id}/hypothesis-records                    Page[AnalystEvidenceOut]
+  POST /hypothesis-records/{record_id}/withdraw          AnalystEvidenceWithdraw -> AnalystEvidenceOut
   POST /evidence-requests/{request_id}/review            EvidenceRequestReview -> EvidenceRequest (history kept)
   POST /hypothesis-evaluations/{evaluation_id}/review    EvaluationReview -> HypothesisEvaluation (an analyst
                                                          note or decision; never changes the assessment)
   POST /hypothesis-evaluations/{evaluation_id}/counterfactual   -> CounterfactualSpec (a prefilled, editable
-                                                         ScenarioSpecV1; runs go through /simulation/*)
-  POST /hypothesis-evaluations/{evaluation_id}/counterfactual/compare   CounterfactualCompareRequest ->
-                                                         CounterfactualComparison (stored, simulation_output)
+                                                         ScenarioSpecV1, stored with its sha256; runs go through
+                                                         /simulation/*)
+  POST /hypothesis-evaluations/{evaluation_id}/counterfactual/compare   CounterfactualCompareRequest (simulation
+                                                         run ids only) -> CounterfactualComparison: the server loads
+                                                         the paths from the simulation service and checks each run's
+                                                         stored spec against a spec issued for this event
   GET  /cases/{id}/hypotheses/report?run_id=             HypothesisReport (structured; the case report embeds it)
 
 Problem codes: 404 case_not_found, market_event_not_found, hypothesis_not_found, hypothesis_run_not_found,
-hypothesis_evaluation_not_found, evidence_request_not_found; 409 case_closed, run_superseded_input (recalculate of a run that is not
-the event's latest); 422 mixed_data_class (an event, factor or record of another class family than the case: the
-investigations service's code), event_untraceable (no source observations), invalid_event_window, unknown_product_key, price_type_required,
-synthetic_requires_evaluation_mode, invalid_evidence_record.
+hypothesis_evaluation_not_found, evidence_request_not_found, analyst_record_not_found, counterfactual_spec_not_found,
+simulation_run_not_found; 409 case_closed, run_superseded_input (recalculate of a run that is not the event's latest),
+record_withdrawn; 422 mixed_data_class (an event, factor or record of another class family than the case: the
+investigations service's code), event_untraceable (no source observations), invalid_event_window, unknown_product_key,
+price_type_required, synthetic_requires_evaluation_mode, invalid_evidence_record (a record whose entity, product or
+period does not belong to the event, or whose attachment is not evidence of this case), invalid_as_of, run_not_ready,
+counterfactual_spec_mismatch; 429 evaluate_limit (at most 3 queued or running evaluation jobs and 30 runs per rolling
+hour per user).
 
-Rules (directive 07, README decisions 17-26):
+Rules (directive 07, README decisions 17-26, audit decisions):
   * Two dimensions: `evaluation_status` says whether the method ran; `evidence_assessment` exists only when it ran
-    (EVALUATED). Missing data is never evidence against a hypothesis. No probability, confidence percentage or score;
-    evidence requests carry an ordinal rank and its reason.
+    (EVALUATED). Missing data is never evidence against a hypothesis. No probability, confidence percentage or score:
+    validators reject such names in properties, metric names, statistics and evidence values; evidence requests
+    carry an ordinal rank and its reason.
   * Every number in an evaluation comes from a computed metric that names the evidence item (and so the analytical
     result and source observations) it came from. Evidence is structured records, never free model text.
-  * The registry is versioned data (`server/src/xray/modules/hypotheses/registry/*.json`, seeded with its sha256):
-    an evaluation names the hypothesis version and the methodology version it used.
-  * Evaluations are deterministic: the same event, snapshot, as-of date, registry versions and analyst records give the
-    same `result_sha256`. Data after `as_of` is never read (scenario 13). Runs and evidence are append-only.
+  * The registry is versioned data (`server/src/xray/modules/hypotheses/registry/definitions/*.json`, seeded with its
+    sha256; versions are insert-only and a retirement is a recorded event). An evaluation names the hypothesis version
+    and the methodology version; each evaluator's code METHOD_VERSION must equal the registry's method_version at
+    seed time, and a run stores the code version and the versions of every reused service.
+  * As-of (scenario 13): a run pins its snapshot (`snapshot_id`; recalculation defaults to the parent's, a newer
+    snapshot is an explicit choice) and reads, inside it, only observations available by `as_of`
+    (xray.warehouse.asof.available_from, one definition for every loader): obs_date + publication_lag_days when
+    meta.dataset_publication states a lag; otherwise the end of the observation's own period (the next day, the next
+    Monday, the next 1st), with the limitation "nashr sanasi noma’lum: davr tugashidan". Every reused method runs on
+    that as-of view. Equal event, snapshot, as-of date, registry and method versions and analyst records give the
+    same `result_sha256`.
+  * Retrospective labelling (directive 07: future observations only in a clearly labelled retrospective analysis):
+    an evaluation and its run carry `retrospective` and `retrospective_reasons_uz` when availability was decided by the
+    period-end fallback or a lower-bound lag (the helper's retrospective_basis), or when as_of is earlier than the
+    retrieval date of a file used. The workspace shows those results as "retrospektiv: e’lon sanasi noma’lum" or
+    "retrospektiv qayta tiklash", never as a real-time figure. Each used file's retrieval date is stored with the run.
+  * Runs are inserted on completion; runs, evaluations, evidence, relationships, request snapshots, records and
+    reviews are append-only. Only an evidence request's review status changes, with its history kept.
+  * Dependence: two evidence links are independent only when they share no DERIVED_FROM ancestor other than the
+    event's own observation set (a model run, a signal, a driver series). Evidence used by several hypotheses is
+    never counted as separate confirmation.
   * Data classes are never mixed: an event, its case and its evidence stay in one class family (investigations'
     family()); an observed case refuses synthetic or simulated input (422 mixed_data_class), synthetic events run only
-    in a case created as synthetic, and simulation output enters only as a counterfactual comparison.
-  * Cases, members and the case event log belong to the investigations module (single writer of inv.*): this module
-    calls its service for access checks and events and never writes inv.* itself.
+    in a case created as synthetic (inv.cases.data_class, migration 0007), and simulation output enters only as a
+    counterfactual comparison.
+  * Cases, members, attachments and the case event log belong to the investigations module (single writer of inv.*):
+    this module calls `investigations.api` for access checks, attachments and events and never reads or writes inv.*
+    itself. Cases are never deleted: hyp.* rows reference inv.cases with ON DELETE RESTRICT under append-only triggers.
   * Claude never changes an assessment state; the engine runs without the Anthropic key."""
 
 from __future__ import annotations
@@ -72,6 +106,14 @@ from xray.contracts.investigations import UserRef
 from xray.contracts.simulation import ScenarioSpecV1, ShockTarget
 from xray.core.schemas import ApiModel, DecimalStr, Provenance
 
+# Names a property, metric, statistic or evidence value may not carry: assessments are never probabilities or scores.
+FORBIDDEN_TERMS = ("probability", "probabilit", "likelihood", "confidence", "score", "cartel", "guilt")
+
+
+def forbidden_names(names: Any) -> list[str]:
+    return sorted(str(n) for n in names if any(t in str(n).lower() for t in FORBIDDEN_TERMS))
+
+
 HYPOTHESES_CONTRACT_VERSION = "hypotheses.v1"
 MAX_OBSERVATION_IDS = 500  # per list; the *_count field always gives the full number
 
@@ -79,6 +121,9 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
 HypothesisId = Annotated[str, StringConstraints(pattern=r"^H[0-9]{2}$")]
 Sha256 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+# exchange:<dataset>, district:<region_id>:<7-digit SOATO>, region:<region_id>:<4-digit SOATO>
+MARKET_ID_PATTERN = r"^(exchange:[a-z0-9_]+|district:[a-z_]+:[0-9]{7}|region:[a-z_]+:[0-9]{4})$"
+MarketId = Annotated[str, StringConstraints(pattern=MARKET_ID_PATTERN)]
 
 # ------------------------------------------------------------------------------------------------------ events
 
@@ -87,6 +132,7 @@ EventType = Literal[
     "persistent_price_increase",
     "structural_change_point",
     "repeated_parallel_movement",
+    "sharp_price_swing",
     "abnormal_benchmark_deviation",
     "offered_supply_reduction",
     "unusual_auction_premium",
@@ -97,9 +143,10 @@ EventType = Literal[
     "analyst_interval",
     "simulated_scenario",
 ]
-EventOrigin = Literal[
-    "surveillance_signal", "surveillance_episode", "screening_signal", "analyst_interval", "simulation_run"
-]
+# "signal": any stored signal (ana.signals, surveillance or screening run); the server resolves its engine and maps
+# its kind to an event type through registry data (registry/event_types.json). A regional or wholesale-retail
+# divergence has no detector yet: an analyst interval may carry that type.
+EventOrigin = Literal["signal", "surveillance_episode", "analyst_interval", "simulation_run"]
 MarketType = Literal["exchange", "wholesale", "retail"]
 ObservationFrequency = Literal["day", "week", "month"]
 # Directive 07: "differentiate wholesale, retail, transaction, quotation, initial auction and aggregate prices".
@@ -130,7 +177,7 @@ class MarketEventSource(StrictModel):
     """What to normalize. Exactly one origin with its reference; an analyst interval names the series itself."""
 
     origin: EventOrigin
-    signal_id: str | None = None  # surveillance_signal | screening_signal
+    signal_id: str | None = None  # origin signal (CaseSignalOut.signal_id)
     episode_id: str | None = None  # surveillance_episode
     simulation_run_id: str | None = None  # simulation_run (mode simulation)
     # analyst_interval (and optional overrides of the series for a signal that covers several):
@@ -143,13 +190,15 @@ class MarketEventSource(StrictModel):
     baseline_start: date | None = None  # default: the last observation before observation_start
     event_type: EventType | None = None  # analyst_interval: default "analyst_interval"
     mode: EvaluationMode = "observed"  # synthetic data needs mode synthetic_evaluation (scenario 9)
+    # The area of the case scope (pattern MarketId); without it the normalizer derives it from a single district or
+    # region aggregate entity. It names the area an aggregate covers, never a competitive market (decision 22).
+    market_id: MarketId | None = None
     note: Annotated[str, StringConstraints(max_length=2000)] | None = None
 
     @model_validator(mode="after")
     def _reference(self) -> MarketEventSource:
         need = {
-            "surveillance_signal": self.signal_id,
-            "screening_signal": self.signal_id,
+            "signal": self.signal_id,
             "surveillance_episode": self.episode_id,
             "simulation_run": self.simulation_run_id,
         }
@@ -170,6 +219,7 @@ class MarketEventSource(StrictModel):
 
 class EventOriginRef(ApiModel):
     origin: EventOrigin
+    engine: str | None = None  # the producing run's method (surveillance, screening, ...) for a signal
     signal_id: str | None = None
     signal_key: str | None = None
     episode_id: str | None = None
@@ -210,17 +260,29 @@ class RegistryEntryRef(ApiModel):
     document_version_id: str
 
 
+class SourceFileRef(ApiModel):
+    file_id: str
+    name: str
+    sha256: Sha256
+    retrieved_at: date | None = None  # when the platform retrieved the file (audit; retrospective rule)
+
+
 class DatasetVersion(ApiModel):
     dataset_id: str
     data_class: Provenance
     snapshot_id: str | None
-    source_files: list[dict[str, str]] = Field(default_factory=list)  # file_id, name, sha256
+    source_files: list[SourceFileRef] = Field(default_factory=list)  # only files whose rows were read
+    # Known-by-as_of rule of this dataset (meta.dataset_publication): a stated lag, or None (period end).
+    publication_lag_days: int | None = None
+    publication_basis: str | None = None
 
 
 class GeographicMarket(ApiModel):
     """Decision 22: a district is not a market. The definition says what the id is and what it is not."""
 
-    market_id: str | None  # e.g. "district:toshkent_shahri:mirobod" or "exchange:uzex"; None when undefined
+    market_id: (
+        MarketId | None
+    )  # e.g. "district:toshkent_shahri:1726290" or "exchange:uzex"; None when undefined
     region_id: str | None
     district: str | None
     definition_uz: str
@@ -265,8 +327,11 @@ class MarketEvent(ApiModel):
     # lineage
     source_dataset_ids: list[str]
     source_dataset_versions: list[DatasetVersion]
+    # Responses list at most MAX_OBSERVATION_IDS ids; the full set is stored (hyp.market_event_observations) and
+    # its hash is given.
     source_observation_ids: list[str] = Field(default_factory=list, max_length=MAX_OBSERVATION_IDS)
     source_observation_count: int
+    source_observation_set_sha256: Sha256  # of the sorted full id list
     data_origin: Provenance
     data_quality_status: DataQualityStatus
     data_quality_notes: list[str]
@@ -413,6 +478,13 @@ class AnalyticalTestResult(ApiModel):
     reason_uz: str
     evidence_ids: list[str]
 
+    @model_validator(mode="after")
+    def _no_scores(self) -> AnalyticalTestResult:
+        bad = forbidden_names([self.test_id, *self.statistics])
+        if bad:
+            raise ValueError(f"forbidden statistic names: {bad}")
+        return self
+
 
 class ComputedMetric(ApiModel):
     name: str
@@ -421,6 +493,12 @@ class ComputedMetric(ApiModel):
     unit: str | None = None
     interval: Uncertainty | None = None
     evidence_id: str  # the evidence item (analytical result) the value comes from
+
+    @model_validator(mode="after")
+    def _no_scores(self) -> ComputedMetric:
+        if forbidden_names([self.name]):
+            raise ValueError(f"forbidden metric name: {self.name}")
+        return self
 
 
 class UncertaintyItem(ApiModel):
@@ -445,9 +523,18 @@ class UncertaintyItem(ApiModel):
 class EvidenceLink(ApiModel):
     evidence_id: str
     relationship: RelationshipType
-    # The same item also counts for these hypotheses.
+    # Hypotheses whose evaluative links reach the same item or a common DERIVED_FROM ancestor of it.
     shared_with: list[HypothesisId] = Field(default_factory=list)
-    independent: bool  # False when shared: never counted as a separate confirmation
+    dependent_via: list[str] = Field(default_factory=list)  # the common ancestor evidence ids
+    independent: bool  # computed from the graph: False when shared_with is not empty
+
+    @model_validator(mode="after")
+    def _independence(self) -> EvidenceLink:
+        if self.independent == bool(self.shared_with):
+            raise ValueError(
+                "independent is true exactly when the link shares nothing with another hypothesis"
+            )
+        return self
 
 
 class ModelReference(ApiModel):
@@ -458,6 +545,29 @@ class ModelReference(ApiModel):
     model_version: str | None
     fit_window: DateRange | None = None
     diagnostics: dict[str, float | int | str | None] = Field(default_factory=dict)
+
+
+class BenchmarkMember(ApiModel):
+    unit_id: str  # competitor unit: "owner:<id>" (verified) or "entity:<id>"
+    entity_ids: list[str]
+    label: str
+
+
+class BenchmarkExclusion(ApiModel):
+    unit_id: str
+    reason_uz: str  # e.g. the event's own unit, same verified owner, other class, too few observations
+
+
+class BenchmarkDefinition(ApiModel):
+    """The comparison set behind a benchmark test (H01 common shock, H08, H09, H11)."""
+
+    rule_uz: str
+    members: list[BenchmarkMember]
+    excluded: list[BenchmarkExclusion]
+    data_class: Provenance
+    price_type: str
+    freq: ObservationFrequency
+    comparability_note_uz: str
 
 
 class AnalyticalAction(ApiModel):
@@ -496,7 +606,7 @@ class HypothesisEvaluation(ApiModel):
     unresolved_evidence: list[EvidenceLink]
     tests: list[AnalyticalTestResult]
     computed_metrics: list[ComputedMetric]
-    benchmark_reference: dict[str, Any] | None
+    benchmark_reference: BenchmarkDefinition | None
     model_reference: ModelReference | None
     uncertainty: list[UncertaintyItem]
     observation_coverage: ObservationCoverage | None
@@ -512,15 +622,25 @@ class HypothesisEvaluation(ApiModel):
     mode: EvaluationMode
     as_of: date
     snapshot_id: str
+    # Directive 07: a result that relied on the period-end fallback or a lower-bound lag, or on a file retrieved after
+    # as_of, is a retrospective reconstruction and is labelled so.
+    retrospective: bool
+    retrospective_reasons_uz: list[str] = Field(default_factory=list)
     execution_timestamp: datetime
     result_sha256: Sha256  # canonical result without ids and timestamps: equal inputs give equal hashes
     reviews: list[EvaluationReviewOut] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _two_dimensions(self) -> HypothesisEvaluation:
-        if (self.evaluation_status == "EVALUATED") != (self.evidence_assessment is not None):
-            raise ValueError("evidence_assessment is set exactly when evaluation_status is EVALUATED")
+        check_dimensions(self.evaluation_status, self.evidence_assessment, self.gated_by)
         return self
+
+
+def check_dimensions(status: str, assessment: str | None, gated_by: list[str]) -> None:
+    if (status == "EVALUATED") != (assessment is not None):
+        raise ValueError("evidence_assessment is set exactly when evaluation_status is EVALUATED")
+    if gated_by and status != "NOT_EVALUATED":
+        raise ValueError("a gated hypothesis is NOT_EVALUATED")
 
 
 class EvaluationReview(StrictModel):
@@ -592,13 +712,47 @@ class EvidenceItem(ApiModel):
     model_version: str | None
     parameters: dict[str, Any] = Field(default_factory=dict)
     limitations_uz: list[str] = Field(default_factory=list)
-    # Identical analytical inputs give the same key: how evidence shared across hypotheses is found.
+    # Identical analytical inputs give the same key: one item per key in a run.
     shared_key: str
+    # DERIVED_FROM ancestors (evidence ids): the model run, signal or driver series this item was computed from.
+    derived_from: list[str] = Field(default_factory=list)
     used_by: list[HypothesisId]  # hypotheses whose evaluation links to this item
     open_ref: OpenRef
     content_sha256: Sha256
     created_by: UserRef | None = None
     created_at: datetime | None = None
+
+    @model_validator(mode="after")
+    def _coupled(self) -> EvidenceItem:
+        check_epistemic(self.kind, self.epistemic_type, self.data_class)
+        bad = forbidden_names(self.values)
+        if bad:
+            raise ValueError(f"forbidden value names: {bad}")
+        return self
+
+
+_OBSERVED_KINDS = {"source_observations", "quality_check", "analyst_record"}
+_ESTIMATE_KINDS = {"analytic_result", "model_estimate"}
+
+
+def check_epistemic(kind: str, epistemic: str, data_class: Provenance) -> None:
+    """Kind, epistemic type and data class agree: simulation only as simulation_output, synthetic data only as
+    synthetic_evaluation, an assumption never labelled observed, an estimate never labelled an observation."""
+    cls = Provenance(data_class)
+    if kind == "assumption" and epistemic != "assumption":
+        raise ValueError("an assumption is epistemic type assumption")
+    if kind == "simulation_comparison" and (epistemic != "simulation" or cls != Provenance.simulation_output):
+        raise ValueError("a simulation comparison is simulation / simulation_output")
+    if (epistemic == "simulation") != (cls == Provenance.simulation_output and kind != "assumption"):
+        raise ValueError("epistemic type simulation exactly for simulation_output")
+    if cls == Provenance.synthetic_evaluation and epistemic not in ("synthetic_evaluation", "assumption"):
+        raise ValueError("synthetic data is epistemic type synthetic_evaluation")
+    if epistemic == "synthetic_evaluation" and cls != Provenance.synthetic_evaluation:
+        raise ValueError("epistemic type synthetic_evaluation only for synthetic_evaluation data")
+    if epistemic == "observed" and kind not in _OBSERVED_KINDS:
+        raise ValueError(f"{kind} is never an observation")
+    if epistemic == "model_estimate" and kind not in _ESTIMATE_KINDS:
+        raise ValueError(f"{kind} is not a model estimate")
 
 
 class NodeRef(ApiModel):
@@ -625,9 +779,10 @@ class GraphNode(ApiModel):
 
 
 class SharedEvidence(ApiModel):
-    evidence_id: str
+    evidence_id: str  # the shared item or the common ancestor
     hypothesis_ids: list[HypothesisId]
-    note_uz: str  # "bitta dalil: mustaqil tasdiq sifatida qayta sanalmaydi"
+    linked_evidence_ids: list[str]  # the items through which those hypotheses depend on it
+    note_uz: str  # "bitta manba: mustaqil tasdiq sifatida qayta sanalmaydi"
 
 
 class EvidenceGraph(ApiModel):
@@ -657,10 +812,13 @@ class RequestEventOut(ApiModel):
 
 
 class EvidenceRequest(ApiModel):
+    """One request as the given run derived it (an append-only per-run snapshot: rank, reason, availability), with
+    the request's current review status and history (the only mutable part)."""
+
     request_id: str
     request_key: str  # stable across runs: event + template; a recalculation keeps the review history
     case_id: str
-    run_id: str  # the run that (last) derived it
+    run_id: str  # the run whose snapshot this is
     event_id: str
     template_id: str
     requested_evidence_uz: str
@@ -740,26 +898,59 @@ AnalystRecord = Annotated[
 ]
 
 
-class DocumentRef(StrictModel):
-    name: ShortText
-    sha256: Sha256
-    url: Annotated[str, StringConstraints(max_length=2000)] | None = None
-    retrieved_at: datetime | None = None
-
-
 class AnalystEvidenceCreate(StrictModel):
-    """An authorized record. It never changes an earlier run; it enters the next run of the hypotheses it names."""
+    """An authorized record. It never changes an earlier run; it enters the next run of the hypotheses it names.
+
+    The document is case evidence created by POST /cases/{id}/attachments (investigations computes its sha256 on the
+    server); the record references it. Records are checked against the event: entity of the event's dataset,
+    product key of the event's product, period overlapping [baseline start, as-of] (422 invalid_evidence_record)."""
 
     event_id: str
     title: ShortText
     data_class: Provenance  # must be in the case's class family (422 mixed_data_class)
     hypothesis_ids: list[HypothesisId] = Field(min_length=1, max_length=14)
     request_id: str | None = None  # the evidence request it answers
-    document: DocumentRef | None = None
+    attachment_evidence_id: str | None = None  # inv evidence id of the uploaded document
     records: list[AnalystRecord] = Field(default_factory=list, max_length=500)
-    # The analyst states the record was checked against its source; unverified records are context only.
+    # The submitting analyst states the record was checked against its document; the server stores who and when.
+    # Unverified records are context only and never move an assessment.
     verified: bool
+    supersedes: str | None = None  # an earlier record of this case it replaces (that one becomes superseded)
     note: Annotated[str, StringConstraints(max_length=4000)] | None = None
+
+    @model_validator(mode="after")
+    def _content(self) -> AnalystEvidenceCreate:
+        if not self.records and self.attachment_evidence_id is None:
+            raise ValueError("a record needs structured rows or an attachment")
+        return self
+
+
+class AnalystEvidenceWithdraw(StrictModel):
+    reason: Text
+
+
+class AnalystEvidenceOut(ApiModel):
+    record_id: str
+    case_id: str
+    event_id: str
+    title: str
+    data_class: Provenance
+    hypothesis_ids: list[HypothesisId]
+    request_id: str | None
+    attachment_evidence_id: str | None
+    document_sha256: Sha256 | None  # from the case evidence, computed by the server
+    records: list[AnalystRecord]
+    verified: bool
+    verified_by: UserRef | None
+    verified_at: datetime | None
+    status: Literal["active", "superseded", "withdrawn"]
+    supersedes: str | None
+    superseded_by: str | None
+    withdrawn_reason: str | None
+    content_sha256: Sha256
+    note: str | None
+    created_by: UserRef
+    created_at: datetime
 
 
 # ------------------------------------------------------------------------------------------------------ runs
@@ -768,14 +959,22 @@ class AnalystEvidenceCreate(StrictModel):
 class EvaluateRequest(StrictModel):
     event_id: str
     hypothesis_ids: list[HypothesisId] = Field(default_factory=list, max_length=14)  # empty: every active one
-    as_of: date | None = None  # default: the event's observation_end; never earlier than it
+    # Default: available_from of the event's last observation; an earlier date is 422 invalid_as_of (the event
+    # itself would not be known by then).
+    as_of: date | None = None
+    snapshot_id: str | None = (
+        None  # default: the event's snapshot; any ready or retired snapshot can be pinned
+    )
     background: bool = False
 
 
 class RecalculateRequest(StrictModel):
     run_id: str
-    # Empty: the hypotheses affected by records added since the run.
+    # Empty: the hypotheses affected by records added or withdrawn since the run.
     hypothesis_ids: list[HypothesisId] = Field(default_factory=list, max_length=14)
+    snapshot: Literal["parent", "current"] = (
+        "parent"  # "current": an explicit, recorded move to a newer snapshot
+    )
     reason: Text
 
 
@@ -791,11 +990,24 @@ class HypothesisRunSummary(ApiModel):
     mode: EvaluationMode
     snapshot_id: str
     as_of: date
+    # Directive 07: a result that relied on the period-end fallback or a lower-bound lag, or on a file retrieved after
+    # as_of, is a retrospective reconstruction and is labelled so.
+    retrospective: bool
+    retrospective_reasons_uz: list[str] = Field(default_factory=list)
+    source_dataset_versions: list[DatasetVersion]  # every file read, with its sha256 and retrieval date
     registry_versions: dict[str, str]  # hypothesis id -> version used
     methodology_version: str
+    code_version: str  # the server build that ran it
+    method_versions: dict[str, str]  # evaluator and reused-service versions (explanation, residual, ...)
     analyst_evidence_ids: list[str]  # the records that entered this run
-    status: Literal["succeeded", "failed"]
-    stale: bool  # dependency-aware invalidation: a newer snapshot, registry version or record affects it
+    inherited_from: dict[str, str] = Field(
+        default_factory=dict
+    )  # hypothesis id -> run id of an unchanged result
+    # Inserted on completion: "partial" when an evaluator failed (that hypothesis is FAILED, the rest stand).
+    status: Literal["succeeded", "partial"]
+    # Dependency-aware invalidation: a newer registry or method version, or a record added or withdrawn since, affects
+    # it. A newer snapshot alone is not staleness (runs are pinned); it is listed as information.
+    stale: bool
     stale_reasons_uz: list[str]
     created_by: UserRef | None
     created_at: datetime
@@ -825,6 +1037,12 @@ class MatrixRow(ApiModel):
     gated_by: list[HypothesisId]
     next_request_id: str | None  # the best-ranked evidence request of this hypothesis
     data_origin: Provenance
+    retrospective: bool
+
+    @model_validator(mode="after")
+    def _two_dimensions(self) -> MatrixRow:
+        check_dimensions(self.evaluation_status, self.evidence_assessment, self.gated_by)
+        return self
 
 
 class HypothesisMatrix(ApiModel):
@@ -847,6 +1065,8 @@ class SeriesPoint(ApiModel):
 class FactorPoint(ApiModel):
     date: date
     factor: str  # usd_uzs | wholesale_price | ...
+    label_uz: str  # the explanation engine's label
+    factor_class: Literal["external", "internal", "competition"]
     value: float
     unit: str
     dataset_id: str
@@ -859,11 +1079,18 @@ class ExpectedMovement(ApiModel):
 
     base_date: date
     end_date: date
+    observed_change_pct: float  # the explanation run's observed change over base_date -> end_date
     expected_change_pct: float
     interval: Uncertainty  # prediction interval in percent at `level`
     residual_change_pct: float
     residual_z: float | None
     model: ModelReference
+
+
+class EventMarker(ApiModel):
+    date: date
+    kind: Literal["baseline", "start", "end", "signal", "as_of"]
+    label_uz: str
 
 
 class ObservedExpected(ApiModel):
@@ -875,7 +1102,7 @@ class ObservedExpected(ApiModel):
     freq: ObservationFrequency
     data_class: Provenance
     observed: list[SeriesPoint]
-    event_markers: list[dict[str, Any]]  # {date, kind: baseline|start|end|signal, label_uz}
+    event_markers: list[EventMarker]
     expected: ExpectedMovement | None
     expected_unavailable_reason_uz: str | None  # set exactly when expected is None
     factor_timeline: list[FactorPoint]
@@ -893,26 +1120,38 @@ class AssumptionOut(ApiModel):
 
 
 class CounterfactualSpec(ApiModel):
+    spec_id: str  # stored (hyp.counterfactual_specs); compare accepts runs whose stored spec matches a spec of the event
     evaluation_id: str
     hypothesis_id: HypothesisId
     mechanism: ShockTarget
-    spec: ScenarioSpecV1  # editable; validated by POST /simulation/scenarios/{id}/validate
+    spec: ScenarioSpecV1  # editable shock values; validated by POST /simulation/scenarios/{id}/validate
+    spec_sha256: Sha256
     assumptions: list[AssumptionOut]
     identification_note_uz: str  # reproduction shows plausibility under assumptions, never the actual cause
     data_class: Literal["simulation_output"] = "simulation_output"
 
 
-class SimulatedPath(StrictModel):
-    mechanism: str  # a ShockTarget or "baseline"
+class CounterfactualCompareRequest(StrictModel):
+    """Simulation run ids only: the server loads each run's paths and stored spec from the simulation service. A run
+    belongs when its spec equals a spec issued for this event except for shock values, and its shock targets are
+    issued mechanisms (a baseline run has none); otherwise 422 counterfactual_spec_mismatch."""
+
+    run_ids: list[str] = Field(min_length=1, max_length=12)
+    product_key: str | None = None  # default: the spec's first product
+    tolerance_pp: float = Field(default=1.0, gt=0, le=50)  # paths closer than this are not distinguishable
+
+
+class SimulatedPath(ApiModel):
+    mechanism: str  # the run's shock targets joined by "+", or "baseline"
     run_id: str  # simulation run (class simulation_output)
-    points: list[tuple[int, float]] = Field(min_length=2, max_length=1100)  # (day, cumulative % change)
+    scenario_id: str
+    role: Literal["baseline", "scenario"]
+    spec_sha256: Sha256
+    artifact_sha256: str | None
+    points: list[tuple[int, float]]  # (day, cumulative % change from day 0), loaded from the stored artefact
     low: list[float] | None = None  # replicate band (simulation range, not a prediction interval)
     high: list[float] | None = None
-
-
-class CounterfactualCompareRequest(StrictModel):
-    paths: list[SimulatedPath] = Field(min_length=1, max_length=12)
-    tolerance_pp: float = Field(default=1.0, gt=0, le=50)  # paths closer than this are not distinguishable
+    interval_label: str | None = None
 
 
 class MechanismFit(ApiModel):
@@ -928,6 +1167,8 @@ class CounterfactualComparison(ApiModel):
     comparison_id: str
     evaluation_id: str
     observed_event_id: str
+    spec_ids: list[str]
+    paths: list[SimulatedPath]
     fits: list[MechanismFit]
     equivalent_groups: list[list[str]]  # mechanisms the observed path cannot tell apart
     identification_limited: bool

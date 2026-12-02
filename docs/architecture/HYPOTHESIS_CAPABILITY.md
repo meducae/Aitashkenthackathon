@@ -10,8 +10,8 @@ carry an ordinal rank with its reason.
 ## Datasets the engine can read
 
 Facts from the snapshot `snp_20261202T101516_0ac590` (contract 2.3.0; it predates the quarantines below), the
-`session/data` branch at `f77ff8e` and data's `docs/data/NARXSTAT.md` (data worktree, not yet committed when this was
-written: the `narxstat_weekly` counts are re-checked against data's ingestion commit before the matrix is final). The
+`session/data` branch at `f77ff8e` and data's `docs/data/NARXSTAT.md` at data 426bc2d (the `narxstat_weekly` counts were
+re-checked against it by the supervisor). The
 engine reads only `obs.*`, `meta.*`, `norm.product_keys`, `ref.product_mappings` and `ref.ownership_links` from the
 snapshot and PostgreSQL, and case data only through the investigations service; dataset ids are data, never
 hard-coded in an evaluator.
@@ -39,13 +39,18 @@ margins, market shares, internal commercial records, store coordinates, an offic
 
 | Event source | Code reused | Event types |
 |---|---|---|
-| Surveillance signals | `ana.signals` via `surveillance/detectors.py` (sudden, persistent, sharp swing, deviation, supply, premium, structural, insufficient data) | sudden/persistent increase, structural change point, abnormal benchmark deviation, offered supply reduction, unusual auction premium, data integrity anomaly |
+| Surveillance signals | `ana.signals` via `surveillance/detectors.py` (sudden, persistent, sharp swing, deviation, supply, premium, structural, insufficient data) | sudden/persistent increase, sharp price swing, structural change point, abnormal benchmark deviation, offered supply reduction, unusual auction premium, data integrity anomaly |
 | Surveillance episodes | `ana.price_episodes` (`surveillance/engine.py`, R = 100 (P_end / P_before − 1)) | persistent price increase, unusual price decrease |
-| Screening signals | `ana.signals` from `screening/signals` (`group_sync`, `price_similarity`, `repeated_parallel_movement`, `change_point`, `dispersion_drop`, `auction_competition`) | repeated parallel movements, structural change point, regional divergence |
+| Screening signals | `ana.signals` from `screening/signals` (`group_sync`, `price_similarity`, `single_jump`; `concentration`, `dispersion_drop` and `auction_competition` are not price events) | repeated parallel movement (`group_sync`, `price_similarity`), sudden increase or unusual decrease (`single_jump` by direction) |
 | Analyst interval | `obs.price_observations` read directly (dataset × product_key × price_type × entity or market) | analyst-selected historical interval |
 | Simulation run | simulation run observations (session `simulation`), class `simulation_output` | simulated economic scenario (never mixed with observed events) |
 
-Every event keeps its `source_observation_ids` (`obs.price_observations.observation_id`) and the dataset versions
+The signal kind → event type mapping is registry data (`modules/hypotheses/registry/event_types.json`). `change_point`
+is a declared kind that no screen produces today. `dispersion_drop` is a convergence (variance) screen, not a
+divergence. `regional_price_divergence` and `wholesale_retail_divergence` have no source detector: only an analyst
+interval carries them. A signal whose kind has no price-event reading is refused as an event source.
+
+Every event keeps its full source observation set (`obs.price_observations.observation_id`) and the dataset versions
 (snapshot id, file sha256s), so each point opens `/sources/lineage`. An event without traceable observations is
 rejected (`event_untraceable`).
 
@@ -111,10 +116,26 @@ One deterministic behaviour: an event, its case and everything evaluated for it 
 
 ## As-of rule (scenario 13)
 
-An evaluation run pins the snapshot id, the dataset versions (dataset id, class, source file sha256s) and the as-of
-date (default: the event's `observation_end`). Evaluators read no observation dated after the as-of date, and a run
-is never recomputed in place: rows added later, in a newer snapshot or the same one, cannot change it. A
-recalculation is a new run that names its parent. Equal inputs give equal `result_sha256` values.
+Two layers (lead decision on the audit):
+
+1. **A pinned snapshot.** A run records its `snapshot_id` and evaluates through that snapshot file (snapshots are never
+   pruned). A recalculation uses the parent run's snapshot unless the analyst explicitly moves to the current one, and
+   a background job pins the snapshot when enqueued.
+2. **Known by as-of inside the snapshot.** An observation counts only if it was available by the as-of date:
+   `available_from = obs_date + publication_lag_days` when `meta.dataset_publication` states a lag (uzex.uz
+   monitoring and CBU 0; `siat_3780` 46 from one observed release), otherwise the end of the observation's own period
+   (the next day, the next Monday, the next 1st) with the limitation "nashr sanasi noma’lum: davr tugashidan"
+   (`narxstat_weekly`, uploads, synthetic). One definition, `xray.warehouse.asof.available_from`, is used by every
+   loader. The engine builds an as-of view per evaluation (only the rows available by as-of: the event's product
+   across datasets, factors, entities, supply, calendar) and runs every reused method on it, so a reused loader without
+   an end date (`wholesale_levels`, `factor_levels` today) cannot read a later row or switch its price type because of
+   one (audit cases a and b).
+
+The default as-of date is `available_from` of the event's last observation; an earlier one is refused. A result that
+relied on the period-end fallback or a lower-bound lag, or on a file retrieved after the as-of date, is
+`retrospective` with its reasons (directive 07: future observations only in a clearly labelled retrospective
+analysis). Each used file's sha256 and retrieval date are stored with the run. A run is never recomputed in place; a
+recalculation is a new run naming its parent. Equal inputs give equal `result_sha256` values.
 
 ## Scenarios (directive 07) and where they run
 
@@ -151,6 +172,12 @@ recalculation is a new run that names its parent. Equal inputs give equal `resul
   and never reads it with its own SQL. It calls the investigations service: a public case access check (read or edit,
   `case_not_found`, `case_closed`), `case_classes` / `family` for the class family, `record_event` for reviews and
   requests (so they appear in the case event log and the audit trail), and a case class fixed at creation for
-  synthetic evaluation cases. Hypothesis data (registry, runs, evaluations, evidence graph, evidence requests and their
+  synthetic evaluation cases. These are `investigations.api` (b9cfe66 on session/surveillance: `get_case`,
+  `record_event` with `hypothesis.*` types, `add_attachment`; `require_case`, `add_document_evidence` and the case class
+  with migration 0007 next). Hypothesis data (registry, runs, evaluations, evidence graph, evidence requests and their
   reviews) lives in this module's own tables, linked to cases by id.
-- **dna**: the trading-day coverage rule inside `wholesale_levels`.
+- **dna**: the trading-day coverage rule inside `wholesale_levels`; `as_of` on `choose_freq`, `wholesale_levels`,
+  `factor_levels` and `independent_units` (lead decision; the engine's as-of view does not depend on it).
+- **simulation**: `as_of` guards on the screening loaders and detectors, and `simulation.results.run_paths` (stored
+  spec, spec sha256, paired baseline, paths from the stored artefact) for the counterfactual comparison.
+- **data**: `meta.dataset_publication` (lags) and each file's retrieval date (warehouse 2.4.0).
