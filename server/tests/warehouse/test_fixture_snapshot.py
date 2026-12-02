@@ -98,3 +98,16 @@ def test_obs_layer_daily_ground_truth(snap: Path) -> None:
         ).fetchall()
     ]
     assert labels and all(label.startswith("S-") for label in labels)
+
+
+def test_registry_fx_rates_cover_the_deals(snap: Path) -> None:
+    con = duckdb.connect(str(snap), read_only=True)
+    missing = con.execute(
+        "SELECT count(*) FROM norm.deals d LEFT JOIN norm.fx_rates r ON r.dataset_id = d.dataset_id "
+        "AND r.rate_date = d.deal_date AND r.currency = 'USD' WHERE r.rate IS NULL"
+    ).fetchone()[0]
+    assert missing == 0
+    step = con.execute(
+        "SELECT max(rate) / min(rate) FROM norm.fx_rates WHERE dataset_id = 'fixture_registry'"
+    ).fetchone()[0]
+    assert step > 1.04
