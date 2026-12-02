@@ -59,7 +59,8 @@ def parse_siat_csv(data: bytes, url: str | None = None) -> Parsed:
     except ValueError:
         out.errors.append(RecordError(None, "missing_columns", "Code/Klassifikator ustunlari yo‘q"))
         return out
-    for line, row in enumerate(reader, start=1):
+    for row in reader:
+        line = reader.line_num  # the file's own line number (header = 1), as lineage reads it
         out.rows += 1
         if len(row) != len(header):
             out.errors.append(RecordError(line, "row_width", f"{len(row)} ustun, kutilgan {len(header)}"))
@@ -132,7 +133,8 @@ def parse_district_csv(data: bytes) -> Parsed:
     """The stored weekly district file. The source states no unit, so prices keep the unit 'unknown'."""
     reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig")))
     out = Parsed(columns=list(reader.fieldnames or []), encoding="utf-8", rows=0)
-    for line, row in enumerate(reader, start=1):
+    for row in reader:
+        line = reader.line_num  # the file's own line number (header = 1), as lineage reads it
         out.rows += 1
         try:
             published_day = date.fromisoformat(row["sana"])
@@ -180,7 +182,8 @@ def parse_district_csv(data: bytes) -> Parsed:
 def parse_cbu_csv(data: bytes) -> Parsed:
     reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig")))
     out = Parsed(columns=list(reader.fieldnames or []), encoding="utf-8", rows=0)
-    for line, row in enumerate(reader, start=1):
+    for row in reader:
+        line = reader.line_num  # the file's own line number (header = 1), as lineage reads it
         out.rows += 1
         try:
             day = datetime.strptime(row["amal_sanasi"], "%d.%m.%Y").date()  # noqa: DTZ007

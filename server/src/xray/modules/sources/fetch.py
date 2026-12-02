@@ -53,6 +53,7 @@ NOT_REFRESHABLE = {
     "cbu_base_rate": "Asosiy stavka me’yoriy hujjatlar bilan yangilanadi (/regulatory/documents/{slug}/refresh).",
     "uzex_registry_sample": "Tashkilotchi reyestri joyida o‘qiladi; tarmoqdan olinmaydi.",
     "price_observation_csv": "Narx kuzatuvlari CSV fayllari faqat yuklanadi.",
+    "soliq_fiscal": "Soliq fiskal cheklari uchun ruxsat etilgan kirish yo‘q: integratsiya ruxsat kutmoqda.",
 }
 FORBIDDEN_PATHS = ("/trade/offer",)  # offered-lot pages are never crawled, whatever robots.txt says
 _OPTION = re.compile(r'<option[^>]*value="(\d+)"', re.IGNORECASE)

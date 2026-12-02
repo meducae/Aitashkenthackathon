@@ -117,6 +117,19 @@ def _family_spec(dataset_id: str, record: PriceRecord) -> str:
     return f"{dataset_id} {record.spec_key}"
 
 
+def upload_dataset_id(file_sha256: str) -> str:
+    """The dataset of an uploaded price CSV v1 file: one dataset per file content."""
+    return f"csv_{file_sha256[:8]}"
+
+
+def record_product_key(dataset_id: str, record: PriceRecord) -> str:
+    """The product key the build gives a parsed price record (obs.price_observations, norm.product_keys). Public so
+    that a check outside the build (surveillance verify-upload) derives the same key from the same parsed record."""
+    if record.product_id is None:
+        raise ValueError("unmapped record: no product key")
+    return product_key(record.product_id, _family_spec(dataset_id, record), record.unit, record.segment or "")
+
+
 def write_prices(
     con: duckdb.DuckDBPyConnection,
     dataset: DatasetOut,
@@ -146,9 +159,7 @@ def write_prices(
                              record.line])  # fmt: skip
         if record.product_id is None or record.price <= 0:
             continue  # unmapped or non-positive values stay in ref.* as published, never in obs.*
-        key = product_key(
-            record.product_id, _family_spec(dataset.dataset_id, record), record.unit, record.segment or ""
-        )
+        key = record_product_key(dataset.dataset_id, record)
         info = keys.setdefault(
             key,
             {
@@ -352,7 +363,7 @@ def upload_dataset(file: SourceFile) -> DatasetOut:
             + "); to‘plam turi eng ko‘p uchraganiga ko‘ra, har bir qator o‘z narx turini saqlaydi."
         )
     return DatasetOut(
-        dataset_id=f"csv_{file.sha256[:8]}",
+        dataset_id=upload_dataset_id(file.sha256),
         source_id="price_observation_csv",
         label=f"Yuklangan fayl: {file.name}",
         data_class=file.data_class or "observed_authorized",
