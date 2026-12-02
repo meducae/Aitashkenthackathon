@@ -260,6 +260,10 @@ def test_snapshot_projection_and_analytics(db: Any, imported: dict[str, Any], tm
     ).fetchall()
     assert len(obs) == 5
     assert {(o[1], o[2], o[3], o[4]) for o in obs} == {("receipt_line", "retail", "day", "t")}
+    promo = con.execute(
+        "SELECT DISTINCT promo FROM obs.price_observations WHERE dataset_id = 'fiscal_authorized_export'"
+    ).fetchall()
+    assert promo == [("unknown",)]  # the fixture prints no discount: unknown, never no
     assert sorted((o[0], str(o[5]), o[6]) for o in obs if o[6]) == [
         ("flour", "4000000.0000", True), ("sugar", "14500000.0000", True), ("sugar", "15000000.0000", True),
     ]  # fmt: skip

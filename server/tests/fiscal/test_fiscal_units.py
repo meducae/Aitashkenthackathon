@@ -20,6 +20,7 @@ from xray.modules.fiscal.canon import (
     receipt_from_raw,
 )
 from xray.modules.fiscal.link import parse_link
+from xray.modules.fiscal.snapshot import promo_state
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -188,6 +189,18 @@ def test_canonical_round_trip_keeps_payload_hash() -> None:
         back = receipt_from_raw(r.raw(), r.record_ref, [x.source_line for x in r.lines])
         assert back.payload_hash() == r.payload_hash() and back.identity_key == r.identity_key
         assert [x.source_line for x in back.lines] == [x.source_line for x in r.lines]
+
+
+def test_promo_state_printed_discount_is_yes_absence_is_unknown() -> None:
+    assert promo_state(Decimal("500.00"), Decimal(0)) == "yes"  # line discount
+    assert promo_state(Decimal(0), Decimal("1000.00")) == "yes"  # receipt discount
+    assert (
+        promo_state(Decimal(0), Decimal(0)) == "unknown"
+    )  # no printed discount is not evidence of no promotion
+    assert promo_state(None, None) == "unknown"
+    assert (
+        promo_state(Decimal("-5.00"), Decimal(0)) == "unknown"
+    )  # an invalid discount (FV06) is not evidence
 
 
 def test_malformed_port_is_a_clean_refusal() -> None:
