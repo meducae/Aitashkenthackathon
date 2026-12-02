@@ -3,7 +3,6 @@
  * layout with compact density. Each area exports its routes from src/features/<area>/routes.tsx, owned by its
  * implementer, so this file does not change when an area lands.
  */
-import { lazy } from 'react'
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import App from '../App'
 import { adminRoutes } from '../features/admin/routes'
@@ -22,11 +21,8 @@ import { DesignPageLazy } from '../pages/DesignPageLazy'
 import { HomePage } from '../pages/HomePage'
 import { MethodPage } from '../pages/MethodPage'
 import { WorkspaceHome } from '../workspace/WorkspaceHome'
-import { Boot } from './Boot'
+import { LoginPageLazy, WorkspaceRootLazy } from './lazyRoots'
 
-// The workspace (providers, guard, shell) and the login page load lazily so the public intro page stays light.
-const WorkspaceRoot = lazy(() => import('../workspace/WorkspaceRoot'))
-const LoginPage = lazy(() => import('../pages/LoginPage').then((m) => ({ default: m.LoginPage })))
 
 export const routes: RouteObject[] = [
   {
@@ -40,18 +36,10 @@ export const routes: RouteObject[] = [
   },
   {
     path: '/kirish',
-    element: (
-      <Boot>
-        <LoginPage />
-      </Boot>
-    ),
+    element: <LoginPageLazy />,
   },
   {
-    element: (
-      <Boot>
-        <WorkspaceRoot />
-      </Boot>
-    ),
+    element: <WorkspaceRootLazy />,
     children: [
       { path: '/ish', element: <WorkspaceHome /> },
       ...monitoringRoutes,

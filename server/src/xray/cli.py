@@ -151,6 +151,7 @@ def _openapi(args: argparse.Namespace) -> int:
         "ReferenceRateOut": regulatory.ReferenceRateOut,
         "ObservationSeriesRequest": observations.ObservationSeriesRequest,
         "FactorSeriesRequest": observations.FactorSeriesRequest,
+        "ObservationDatasetOut": observations.ObservationDatasetOut,
     }
     for name, model in schemas.items():
         schema = TypeAdapter(model).json_schema(mode="serialization")

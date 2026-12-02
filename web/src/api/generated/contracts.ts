@@ -1213,3 +1213,37 @@ export interface FactorSeriesRequest {
   freq?: "day" | "week" | "month";
   limit?: number;
 }
+
+/**
+ * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+ *
+ * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+ * aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+ * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+ * as calibration targets or parameters, with lineage.
+ */
+export interface ObservationDatasetOut {
+  dataset_id: string;
+  label: string;
+  data_class: Provenance;
+  market_type: "exchange" | "wholesale" | "retail";
+  entity_level: "seller" | "product";
+  geography: "national" | "region" | "city" | "district";
+  freq: "day" | "week" | "month";
+  product_keys: ObservationProductKey[];
+  price_types: ObservationPriceType[];
+  price_unit_label: string | null;
+  coverage_start: string | null;
+  coverage_end: string | null;
+  source_url: string | null;
+}
+export interface ObservationProductKey {
+  product_key: string;
+  label: string;
+  spec_label?: string | null;
+}
+export interface ObservationPriceType {
+  price_type: string;
+  label_uz: string;
+  primary: boolean;
+}

@@ -2,7 +2,8 @@
 (wholesale exchange ranges and quotes, retail averages, district prices) and economic factors (CBU USD/UZS, base rate).
 
 Owner: session `data` (module `observations`). Endpoints (/api/v1), permission market.read:
-  GET /observations/datasets?product_id=        list of datasets covering a product, with price types and frequency
+  GET /observations/datasets?product_id=        list[ObservationDatasetOut]: one item per dataset covering the product;
+                                                 each (product_key, price_type) of an item is one series request
   GET /observations/series   ObservationSeriesRequest -> AnalyticResult
   GET /observations/factors  FactorSeriesRequest     -> AnalyticResult
 
@@ -20,6 +21,7 @@ from typing import Literal
 from pydantic import Field
 
 from xray.contracts.analytics import StrictModel
+from xray.core.schemas import ApiModel, Provenance
 
 
 class ObservationSeriesRequest(StrictModel):
@@ -44,3 +46,35 @@ class FactorSeriesRequest(StrictModel):
     date_to: date | None = None
     freq: Literal["day", "week", "month"] = "day"
     limit: int = Field(default=2000, ge=1, le=20000)
+
+
+class ObservationProductKey(ApiModel):
+    product_key: str
+    label: str
+    spec_label: str | None = None
+
+
+class ObservationPriceType(ApiModel):
+    price_type: str
+    label_uz: str
+    primary: bool
+
+
+class ObservationDatasetOut(ApiModel):
+    dataset_id: str
+    label: str
+    data_class: Provenance
+    market_type: Literal[
+        "exchange", "wholesale", "retail"
+    ]  # exchange and wholesale belong to the wholesale side
+    entity_level: Literal[
+        "seller", "product"
+    ]  # seller-level series, or product-level (aggregate or quotation) only
+    geography: Literal["national", "region", "city", "district"]
+    freq: Literal["day", "week", "month"]
+    product_keys: list[ObservationProductKey]
+    price_types: list[ObservationPriceType]
+    price_unit_label: str | None  # None: the source states no unit ("birlik ko‘rsatilmagan")
+    coverage_start: date | None
+    coverage_end: date | None
+    source_url: str | None  # attribution link required by the source's terms
