@@ -44,7 +44,15 @@ export const simKeys = {
   agents: (id: string) => ['simulation', 'agents', id] as const,
 }
 
-async function getSignal<T>(path: string, query: Record<string, unknown> | undefined, signal: AbortSignal): Promise<T> {
+/*
+ * Query functions here do not read TanStack's AbortSignal, except the observation pages (§17). A query that reads it is
+ * cancelled when its last observer unmounts, and React StrictMode unmounts every component once in development: each
+ * request then went out twice, and the server computed both, because a sync FastAPI handler does not stop when the
+ * client goes away. An unread signal lets the first request finish into the cache, where the remount finds it. The
+ * observation pages keep it: scrubbing asks for many short-lived pages, and aborting the stale ones frees browser
+ * connections for the current one.
+ */
+async function getSignal<T>(path: string, query: Record<string, unknown> | undefined, signal?: AbortSignal): Promise<T> {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value === undefined || value === null || value === '') continue
@@ -67,7 +75,7 @@ const isActive = (r: { status: string }) => r.status === 'queued' || r.status ==
 export function useRuns(limit = 200) {
   return useQuery({
     queryKey: simKeys.runs,
-    queryFn: ({ signal }) => getSignal<Page<RunList>>(`${SIM}/runs`, { limit }, signal),
+    queryFn: () => getSignal<Page<RunList>>(`${SIM}/runs`, { limit }),
     refetchInterval: (query) => (query.state.data?.items.some(isActive) ? 1500 : false),
     staleTime: 10_000,
   })
@@ -103,7 +111,7 @@ export async function fetchCalibratedRuns(
     )
   for (let page = 0; page < maxPages; page++) {
     const query = { calibrated: true, evaluation: false, product_key: product, status: 'succeeded', limit: pageSize, offset: page * pageSize }
-    const got = await getSignal<Page<RunList>>(`${SIM}/runs`, query, signal ?? new AbortController().signal)
+    const got = await getSignal<Page<RunList>>(`${SIM}/runs`, query, signal)
     // Offset paging while runs are added can repeat a row on the next page: keep each run once.
     for (const run of got.items) {
       if (seen.has(run.id)) continue
@@ -121,7 +129,7 @@ export function useCalibratedRuns(product: string, enabled = true, search: Calib
   const { parameterSetId = null, pageSize = RUN_PAGE, maxPages = RUN_PAGES_MAX } = search
   return useQuery({
     queryKey: [...simKeys.runs, 'calibrated', product, parameterSetId, pageSize, maxPages] as const,
-    queryFn: ({ signal }) => fetchCalibratedRuns(product, signal, { parameterSetId, pageSize, maxPages }),
+    queryFn: () => fetchCalibratedRuns(product, undefined, { parameterSetId, pageSize, maxPages }),
     enabled,
     staleTime: 30_000,
   })
@@ -159,7 +167,7 @@ export function useCurrentCalibratedRun(product: string, search: Omit<Calibrated
 export function useRun(runId: string | null) {
   return useQuery({
     queryKey: simKeys.run(runId ?? ''),
-    queryFn: ({ signal }) => getSignal<RunList>(`${SIM}/runs/${runId}`, undefined, signal),
+    queryFn: () => getSignal<RunList>(`${SIM}/runs/${runId}`, undefined),
     enabled: runId !== null,
     staleTime: 10_000,
   })
@@ -169,7 +177,7 @@ export function useRun(runId: string | null) {
 export function useScenario(id: string | null) {
   return useQuery({
     queryKey: simKeys.scenario(id ?? ''),
-    queryFn: ({ signal }) => getSignal<Scenario>(`${SIM}/scenarios/${id}`, undefined, signal),
+    queryFn: () => getSignal<Scenario>(`${SIM}/scenarios/${id}`, undefined),
     enabled: id !== null,
     staleTime: 60_000,
   })
@@ -178,7 +186,7 @@ export function useScenario(id: string | null) {
 export function useScenarios(limit = 200) {
   return useQuery({
     queryKey: simKeys.scenarios,
-    queryFn: ({ signal }) => getSignal<Page<Scenario>>(`${SIM}/scenarios`, { limit }, signal),
+    queryFn: () => getSignal<Page<Scenario>>(`${SIM}/scenarios`, { limit }),
     staleTime: 30_000,
   })
 }
@@ -186,7 +194,7 @@ export function useScenarios(limit = 200) {
 export function useParameters() {
   return useQuery({
     queryKey: simKeys.parameters,
-    queryFn: ({ signal }) => getSignal<ParameterSet>(`${SIM}/parameters`, undefined, signal),
+    queryFn: () => getSignal<ParameterSet>(`${SIM}/parameters`, undefined),
     staleTime: 60_000,
   })
 }
@@ -194,7 +202,7 @@ export function useParameters() {
 export function useCalibrations() {
   return useQuery({
     queryKey: simKeys.calibrations,
-    queryFn: ({ signal }) => getSignal<Page<CalibrationRun>>('/api/v1/calibration/runs', { limit: 200 }, signal),
+    queryFn: () => getSignal<Page<CalibrationRun>>('/api/v1/calibration/runs', { limit: 200 }),
     refetchInterval: (query) => (query.state.data?.items.some(isActive) ? 2000 : false),
     staleTime: 60_000,
   })
@@ -204,7 +212,7 @@ export function useCalibrations() {
 export function useCalibrationRun(id: string | null) {
   return useQuery({
     queryKey: [...simKeys.calibrations, id ?? ''] as const,
-    queryFn: ({ signal }) => getSignal<CalibrationRun>(`/api/v1/calibration/runs/${id}`, undefined, signal),
+    queryFn: () => getSignal<CalibrationRun>(`/api/v1/calibration/runs/${id}`, undefined),
     enabled: id !== null,
     staleTime: Infinity,
   })
@@ -213,7 +221,7 @@ export function useCalibrationRun(id: string | null) {
 export function useEvaluations() {
   return useQuery({
     queryKey: simKeys.evaluations,
-    queryFn: ({ signal }) => getSignal<Page<DetectorEvaluation>>('/api/v1/detector-evaluations', { limit: 100 }, signal),
+    queryFn: () => getSignal<Page<DetectorEvaluation>>('/api/v1/detector-evaluations', { limit: 100 }),
     refetchInterval: (query) => (query.state.data?.items.some(isActive) ? 2000 : false),
     staleTime: 10_000,
   })
@@ -223,7 +231,7 @@ export function useEvaluations() {
 export function useRunResults(runId: string | null, freq: Freq) {
   return useQuery({
     queryKey: simKeys.results(runId ?? '', freq),
-    queryFn: ({ signal }) => getSignal<AnalyticResult>(`${SIM}/runs/${runId}/results`, { freq }, signal),
+    queryFn: () => getSignal<AnalyticResult>(`${SIM}/runs/${runId}/results`, { freq }),
     enabled: runId !== null,
     staleTime: Infinity, // a finished run's artefact is immutable
   })
@@ -237,7 +245,7 @@ export function fetchCompare(baselineId: string, scenarioId: string, freq: Freq,
 export function useCompare(baselineId: string | null, scenarioId: string | null, freq: Freq) {
   return useQuery({
     queryKey: simKeys.compare(baselineId ?? '', scenarioId ?? '', freq),
-    queryFn: ({ signal }) => fetchCompare(baselineId as string, scenarioId as string, freq, signal),
+    queryFn: () => fetchCompare(baselineId as string, scenarioId as string, freq),
     enabled: baselineId !== null && scenarioId !== null,
     staleTime: Infinity,
   })
@@ -246,8 +254,8 @@ export function useCompare(baselineId: string | null, scenarioId: string | null,
 export function useConsumerImpact(scenarioRunId: string | null, group: ImpactGroup) {
   return useQuery({
     queryKey: simKeys.impact(scenarioRunId ?? '', group),
-    queryFn: ({ signal }) =>
-      getSignal<AnalyticResult>(`${SIM}/runs/${scenarioRunId}/consumer-impact`, { group_by: group }, signal),
+    queryFn: () =>
+      getSignal<AnalyticResult>(`${SIM}/runs/${scenarioRunId}/consumer-impact`, { group_by: group }),
     enabled: scenarioRunId !== null,
     staleTime: Infinity,
   })
@@ -276,7 +284,7 @@ export function useObservations(runId: string | null, q: ObservationQuery, enabl
 export function useAgents(runId: string | null) {
   return useQuery({
     queryKey: simKeys.agents(runId ?? ''),
-    queryFn: ({ signal }) => getSignal<AgentPage>(`${SIM}/runs/${runId}/agents`, { limit: 1000 }, signal),
+    queryFn: () => getSignal<AgentPage>(`${SIM}/runs/${runId}/agents`, { limit: 1000 }),
     enabled: runId !== null,
     staleTime: Infinity,
   })
@@ -285,7 +293,7 @@ export function useAgents(runId: string | null) {
 export function useCards(runId: string | null) {
   return useQuery({
     queryKey: simKeys.cards(runId ?? ''),
-    queryFn: ({ signal }) => getSignal<AnalyticResult>(`${SIM}/runs/${runId}/cards`, undefined, signal),
+    queryFn: () => getSignal<AnalyticResult>(`${SIM}/runs/${runId}/cards`, undefined),
     enabled: runId !== null,
     staleTime: Infinity,
   })
