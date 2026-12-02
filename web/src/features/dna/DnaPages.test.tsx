@@ -9,6 +9,11 @@ import EnterprisesPage from './EnterprisesPage'
 import EntityPage from './EntityPage'
 import { DATASETS, dataset, history, lineage, unitsResult } from './fixtures.test-helpers'
 
+// ECharts cannot draw in jsdom: the chart is a labelled image here; its values table stays real.
+vi.mock('../../charts/Chart', () => ({
+  Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
+}))
+
 const permissions = new Set<string>()
 vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
 
@@ -62,33 +67,34 @@ function renderAt(path: string) {
 }
 
 describe('EnterprisesPage', () => {
-  it('lists the units of the observed seller dataset with links, the as-of date and the averages left out', async () => {
+  it('opens the first unit of the observed seller dataset, with the units in the rail', async () => {
     const calls = stubApi(routes)
     renderAt('/korxonalar')
-    const link = await screen.findByRole('link', { name: 'Do‘kon 1' })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    const rail = screen.getByRole('navigation', { name: 'Birliklar ro‘yxati' })
+    const link = within(rail).getByRole('link', { name: 'Do‘kon 1' })
     expect(link.getAttribute('href')).toBe('/korxonalar/E1?dataset=retail_shelf&product=sugar')
-    expect(screen.getByText('OWN-A')).toBeTruthy()
-    expect(screen.getByText('e’lon qilingan narx emas')).toBeTruthy() // E2 has no posted price type
-    expect(screen.getByText(/1 ta agregat qator/)).toBeTruthy()
-    expect(screen.getByText(/holati: 24\.06\.2025/)).toBeTruthy()
+    expect(link.getAttribute('aria-current')).toBe('page')
+    expect(within(rail).getByText(/OWN-A/)).toBeTruthy() // an observed source names its verified owner
+    expect(within(rail).getByText('e’lon qilingan narx emas')).toBeTruthy() // E2 has no posted price type
+    expect(screen.getByText(/1 ta o‘rtacha qator kirmadi/)).toBeTruthy()
     const unitCall = calls.find((u) => u.pathname.endsWith('/market-dna/units'))!
     expect(unitCall.searchParams.get('dataset_id')).toBe('retail_shelf')
     expect(screen.queryByText('Tashkilotchi namunasi')).toBeNull() // the synthetic sample stays out of this mode
-    expect(screen.queryByText('eskirgan')).toBeNull()
+    expect(within(rail).queryByText('eskirgan')).toBeNull()
   })
 
-  it('shows the server’s stale flag on the as-of date and on each stale unit', async () => {
+  it('marks each stale unit in the rail with the server’s flag', async () => {
     const stale = unitsResult()
     stale.tables![0].columns.push({ name: 'stale', type: 'boolean', role: 'annotation', label_uz: 'Eskirgan' })
     stale.tables![0].rows = stale.tables![0].rows.map((r, i) => [...r, i === 0])
-    stale.facts!.push({ name: 'stale', label_uz: 'Eskirgan', value: true, exact: true })
     stubApi((url) => (url.pathname.endsWith('/market-dna/units') ? { body: stale } : routes(url)))
     renderAt('/korxonalar')
-    await screen.findByRole('link', { name: 'Do‘kon 1' })
-    expect(screen.getAllByText('eskirgan')).toHaveLength(2) // the headline as-of and unit E1
+    const rail = await screen.findByRole('navigation', { name: 'Birliklar ro‘yxati' })
+    expect(within(rail).getAllByText('eskirgan')).toHaveLength(1) // unit E1 only
   })
 
-  it('drops the previous scope’s rows at once when the mode changes, and hides owners of a synthetic sample', async () => {
+  it('leaves the previous mode’s units at once when the mode changes', async () => {
     let release: (() => void) | undefined
     vi.stubGlobal(
       'fetch',
@@ -100,20 +106,32 @@ describe('EnterprisesPage', () => {
         const synthetic = url.searchParams.get('dataset_id') === 'uzex_registry_sample'
         const body = url.pathname.endsWith('/market-dna/units')
           ? unitsResult({
-              tables: [{ ...unitsResult().tables![0], rows: [['S1', synthetic ? 'S-1a2b' : 'Do‘kon 1', 'store', null, null, null, 'executed', false, 1, 5, '2025-01-02', '2025-06-24']] }],
+              tables: [{ ...unitsResult().tables![0], rows: [[synthetic ? 'S1' : 'E1', synthetic ? 'S-1a2b' : 'Do‘kon 1', 'store', null, null, null, 'executed', true, 1, 5, '2025-01-02', '2025-06-24']] }],
             })
-          : routes(url).body
+          : /\/market-dna\/(S1|E1)$/.test(url.pathname)
+            ? [] // no stored profiles
+            : url.pathname.endsWith('/decision-history')
+            ? history(synthetic ? { entity_id: 'S1', entity_label: 'S-1a2b', context: { dataset_id: 'uzex_registry_sample', dataset_label: 'Tashkilotchi namunasi', provenance: 'synthetic_evaluation' } } : {})
+            : routes(url).body
         return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
       }),
     )
     renderAt('/korxonalar?eval=1')
-    expect(await screen.findByRole('link', { name: 'S-1a2b' })).toBeTruthy()
-    expect(screen.queryByRole('columnheader', { name: 'Egasi (tasdiqlangan)' })).toBeNull()
+    expect(await screen.findByRole('heading', { level: 1, name: 'S-1a2b' })).toBeTruthy()
     fireEvent.click(screen.getByRole('switch'))
     await waitFor(() => expect(screen.queryByRole('link', { name: 'S-1a2b' })).toBeNull())
     release?.()
-    expect(await screen.findByRole('link', { name: 'Do‘kon 1' })).toBeTruthy()
-    expect(screen.getByRole('columnheader', { name: 'Egasi (tasdiqlangan)' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+  })
+
+  it('runs on the labelled synthetic sample when the snapshot has no observed seller data (decision 53)', async () => {
+    stubApi((url) => (url.pathname.endsWith('/observations/datasets') ? { body: [DATASETS[1], DATASETS[2]] } : routes(url)))
+    renderAt('/korxonalar')
+    const rail = await screen.findByRole('navigation', { name: 'Birliklar ro‘yxati' })
+    expect(within(rail).getByRole('link', { name: 'Do‘kon 1' }).getAttribute('href')).toBe(
+      '/korxonalar/E1?dataset=uzex_registry_sample&product=sugar&eval=1',
+    )
+    expect(screen.getByRole('switch').hasAttribute('disabled') || screen.getByRole('switch').getAttribute('aria-disabled') === 'true').toBe(true)
   })
 
   it('offers only the synthetic sample in evaluation mode, and keeps the mode in the links', async () => {
@@ -151,6 +169,25 @@ describe('EntityPage', () => {
     const table = await screen.findByRole('table', { name: /Narx qarorlari/ })
     expect(within(table).getByRole('link', { name: 'Izohlash: 01.04.2025' }).getAttribute('href')).toBe(
       '/narx-izohi?dataset=retail_shelf&product=sugar&start=2025-04-01&end=2025-04-01&entity=E1&price_type=retail_shelf&eval=1',
+    )
+  })
+
+  it('draws the series with its gap and opens a point’s own rows in the inspector', async () => {
+    const calls = stubApi(routes)
+    renderAt(path)
+    const series = await screen.findByRole('region', { name: 'Narx qatori' })
+    expect(within(series).getByRole('img')).toBeTruthy()
+    fireEvent.click(within(series).getByText(/Qiymatlar jadvali/))
+    const table = await within(series).findByRole('region', { name: 'Kuzatuvlar jadvali' })
+    const gap = within(table).getByRole('row', { name: /04\.02\.2025/ })
+    expect(within(gap).queryByRole('button')).toBeNull() // the unobserved day is a break, not a value
+    fireEvent.click(within(within(table).getByRole('row', { name: /31\.03\.2025/ })).getByRole('button', { name: 'Manba qatori' }))
+    const inspector = await screen.findByRole('complementary', { name: 'Manba dalili' })
+    expect(within(inspector).getByText('31.03.2025')).toBeTruthy()
+    await waitFor(() =>
+      expect(calls.filter((u) => u.pathname.endsWith('/sources/lineage')).map((u) => u.searchParams.get('observation_id'))).toEqual([
+        'E1:2025-03-31',
+      ]),
     )
   })
 
@@ -246,7 +283,7 @@ describe('EntityPage', () => {
           : routes(url),
     )
     renderAt(path)
-    expect(await screen.findByText(/Profil 30\.05\.2025 gacha/)).toBeTruthy()
+    expect(await screen.findByText(/qarorlar tarixi 24\.06\.2025 gacha/)).toBeTruthy() // the window ends 30 May
     expect(screen.getAllByText('eskirgan').length).toBeGreaterThan(1) // the history's as-of and the profile's
   })
 })

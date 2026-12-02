@@ -7,7 +7,14 @@ import { NON_OBSERVED, OBSERVED_FAMILY } from '../shared/dataClass'
 import type { Evidence } from '../shared/evidence'
 import { evidenceRow, evidenceSources } from '../shared/evidence'
 import type { LineageOut } from '../shared/sourcesApi'
-import type { AnalyticResult, DnaParameterOut, DnaProfileOut, ObservationDatasetOut, PriceDecision } from './api'
+import type {
+  AnalyticResult,
+  DnaParameterOut,
+  DnaProfileOut,
+  HistoryPeriod,
+  ObservationDatasetOut,
+  PriceDecision,
+} from './api'
 
 /** Datasets with seller-level rows, in the current mode: synthetic evaluation only in its explicit mode (eval=1). */
 export function datasetsForMode(all: readonly ObservationDatasetOut[], synthetic: boolean): ObservationDatasetOut[] {
@@ -16,6 +23,24 @@ export function datasetsForMode(all: readonly ObservationDatasetOut[], synthetic
       d.entity_level === 'seller' &&
       (synthetic ? d.data_class === 'synthetic_evaluation' : !NON_OBSERVED.has(d.data_class)),
   )
+}
+
+export interface Mode {
+  datasets: ObservationDatasetOut[]
+  synthetic: boolean // the mode the screens run in (links carry eval=1 when true)
+  demo: boolean // no observed seller data: the labelled synthetic sample stands in (decision 53)
+}
+
+/**
+ * Decision 53: with no observed seller-level dataset in the snapshot, the screens run on the labelled synthetic sample
+ * instead of an empty state. The sample alone, never mixed with observed rows.
+ */
+export function resolveMode(all: readonly ObservationDatasetOut[], synthetic: boolean): Mode {
+  const observed = datasetsForMode(all, false)
+  const sample = datasetsForMode(all, true)
+  // Decided by the snapshot, not the URL: a demo stays a demo after its links add eval=1.
+  if (observed.length === 0 && sample.length > 0) return { datasets: sample, synthetic: true, demo: true }
+  return { datasets: synthetic ? sample : observed, synthetic, demo: false }
 }
 
 /**
@@ -104,4 +129,60 @@ export function decisionEvidence(
     shown: { value: decision.change_pct, precision: 2, text: format.percent(decision.change_pct) },
     limitations,
   }
+}
+
+/** The evidence of one observed period of the series: its rows and how the period's price comes from them. */
+export function periodEvidence(
+  period: HistoryPeriod,
+  lineages: readonly LineageOut[],
+  modelVersion: string,
+  format: { price: (v: number) => string },
+): Evidence {
+  const several = period.observation_ids.length > 1
+  return {
+    sources: evidenceSources(lineages, null),
+    rows: lineages.map((l) => evidenceRow(l, 'end')).sort((a, b) => a.date.localeCompare(b.date)),
+    formula: several
+      ? `Davr narxi = ${period.observation_ids.length} ta kuzatuv medianasi = ${format.price(period.price)}`
+      : `Davr narxi = ${format.price(period.price)} (bitta kuzatuv)`,
+    method: { id: 'market_dna.decision_history', version: modelVersion },
+    shown: { value: period.price, precision: 2, text: format.price(period.price) },
+    limitations: [],
+  }
+}
+
+const nextDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+
+/** The unit's series as chart points: each observed period with its first row as the ref, and a null point (a break
+ * in the line, never interpolated) after a period whose next grid period was not observed. */
+export function seriesPoints(periods: readonly HistoryPeriod[]): { date: string; value: number | null; ref: string | null }[] {
+  const out: { date: string; value: number | null; ref: string | null }[] = []
+  periods.forEach((p, i) => {
+    if (p.gap_before && i > 0) out.push({ date: nextDay(periods[i - 1].period), value: null, ref: null })
+    out.push({ date: p.period, value: p.price, ref: p.observation_ids[0] ?? null })
+  })
+  return out
+}
+
+export interface Scope {
+  dataset: string | null
+  product: string | null
+  eval: boolean
+}
+
+/** The workspace for a dataset and product: /korxonalar opens its first unit. */
+export function scopeHref(scope: Scope): string {
+  const q = new URLSearchParams()
+  if (scope.dataset) q.set('dataset', scope.dataset)
+  if (scope.product) q.set('product', scope.product)
+  if (scope.eval) q.set('eval', '1')
+  const query = q.toString()
+  return `/korxonalar${query ? `?${query}` : ''}`
+}
+
+/** A unit's page in the mode the screens run in (the synthetic sample carries eval=1, observed data never does). */
+export function unitHref(entityId: string, datasetId: string, productKey: string, synthetic: boolean): string {
+  const q = new URLSearchParams({ dataset: datasetId, product: productKey })
+  if (synthetic) q.set('eval', '1')
+  return `/korxonalar/${encodeURIComponent(entityId)}?${q.toString()}`
 }

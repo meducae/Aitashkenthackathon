@@ -3623,6 +3623,8 @@ export interface components {
             model_version: string;
             /** Limitations */
             limitations: string[];
+            /** Periods */
+            periods?: components["schemas"]["HistoryPeriod"][];
             /** Requested As Of */
             requested_as_of?: string | null;
             /**
@@ -4707,6 +4709,24 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HistoryPeriod
+         * @description One observed period of the unit's series on the decision grid: the price the decisions compare (the median of
+         *     its rows) and the rows' observation ids (GET /sources/lineage opens them). Unobserved periods are absent.
+         */
+        HistoryPeriod: {
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Price */
+            price: number;
+            /** Observation Ids */
+            observation_ids: string[];
+            /** Gap Before */
+            gap_before: boolean;
         };
         /** ImportOut */
         ImportOut: {
@@ -8294,6 +8314,7 @@ export type FollowUpBlock = components['schemas']['FollowUpBlock'];
 export type Freq = components['schemas']['Freq'];
 export type FreshnessOut = components['schemas']['FreshnessOut'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
+export type HistoryPeriod = components['schemas']['HistoryPeriod'];
 export type ImportOut = components['schemas']['ImportOut'];
 export type IngestionErrorOut = components['schemas']['IngestionErrorOut'];
 export type IngestionRunDetail = components['schemas']['IngestionRunDetail'];

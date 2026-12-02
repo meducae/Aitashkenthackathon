@@ -160,6 +160,22 @@ def history_truncated(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Anal
 
 
 @pytest.fixture(scope="session")
+def history_gap(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    """The history fixture with E1's posted row of 12 March 2025 removed: one unobserved trading day."""
+    import duckdb
+
+    path = tmp_path_factory.mktemp("dna_history_gap") / "history.duckdb"
+    _build_history(path, evidence=True)
+    con = duckdb.connect(str(path))
+    con.execute(
+        "DELETE FROM obs.price_observations WHERE dataset_id = 'fixture_uzex_daily' AND price_type = 'initial_offered'"
+        " AND entity_id = 'E1' AND obs_date = DATE '2025-03-12'"
+    )
+    con.close()
+    yield from _open(path, "snp_dna_history_gap")
+
+
+@pytest.fixture(scope="session")
 def history_published(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
     """The history fixture with a stated same-day release (meta.dataset_publication, lag 0) and its price file
     received on 24 June 2025 (meta.source_file_receipts)."""

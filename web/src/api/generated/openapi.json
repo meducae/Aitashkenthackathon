@@ -14016,6 +14016,13 @@
       "type": "array",
       "title": "Limitations"
      },
+     "periods": {
+      "items": {
+       "$ref": "#/components/schemas/HistoryPeriod"
+      },
+      "type": "array",
+      "title": "Periods"
+     },
      "requested_as_of": {
       "anyOf": [
        {
@@ -17219,6 +17226,39 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "HistoryPeriod": {
+    "properties": {
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "price": {
+      "type": "number",
+      "title": "Price"
+     },
+     "observation_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Observation Ids"
+     },
+     "gap_before": {
+      "type": "boolean",
+      "title": "Gap Before"
+     }
+    },
+    "type": "object",
+    "required": [
+     "period",
+     "price",
+     "observation_ids",
+     "gap_before"
+    ],
+    "title": "HistoryPeriod",
+    "description": "One observed period of the unit's series on the decision grid: the price the decisions compare (the median of\nits rows) and the rows' observation ids (GET /sources/lineage opens them). Unobserved periods are absent."
    },
    "ImportOut": {
     "properties": {

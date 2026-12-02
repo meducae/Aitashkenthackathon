@@ -48,6 +48,15 @@ def test_posted_decisions_keep_the_parity_movements(history_ctx: AnalyticsContex
     h = _daily(history_ctx, "E1")
     assert h.series_kind == "posted" and h.origin == "synthetic_test" and h.freq == "day"
     assert h.model_version == "market_dna/1.1.0"
+    # The series behind the decisions: every observed period once, ascending, each decision on one of them.
+    assert [p.period for p in h.periods] == sorted({p.period for p in h.periods})
+    assert len(h.periods) == h.valid_intervals + 1 and h.periods[-1].period == h.last_date
+    assert sum(p.gap_before for p in h.periods) == len(h.periods) - 1 - h.valid_intervals
+    by_date = {p.period: p for p in h.periods}
+    for d in h.decisions:
+        assert by_date[d.obs_date].observation_ids == [
+            r.observation_id for r in d.rows if r.obs_date == d.obs_date
+        ]
     assert (h.valid_intervals, h.changes, h.ups, h.downs, h.unchanged) == (119, 6, 6, 0, 113)
     feb = [d for d in h.decisions if d.obs_date < date(2025, 3, 1)]
     assert [d.consecutive_rises for d in feb] == [1, 2, 3, 4, 5]
@@ -364,6 +373,17 @@ def test_as_of_reads_only_rows_known_by_then(history_ctx: AnalyticsContextImpl) 
     assert any("oldingi kungacha" in text for text in before.limitations)
     assert not full.retrospective and full.retrospective_reasons_uz == []
     assert not any(m.obs_date >= date(2025, 4, 1) for m in before.parallel_moves)  # peers are cut as well
+
+
+def test_an_unobserved_period_breaks_the_series(
+    history_ctx: AnalyticsContextImpl, history_gap: AnalyticsContextImpl
+) -> None:
+    full, gap = _daily(history_ctx, "E1"), _daily(history_gap, "E1")
+    after = next(p for p in gap.periods if p.period == date(2025, 3, 13))
+    assert after.gap_before and not any(p.gap_before for p in full.periods)
+    assert date(2025, 3, 12) not in [p.period for p in gap.periods]  # never filled
+    assert gap.valid_intervals == full.valid_intervals - 2  # the two intervals touching the missing day
+    assert sum(p.gap_before for p in gap.periods) == len(gap.periods) - 1 - gap.valid_intervals == 1
 
 
 def test_rows_after_the_cutoff_change_nothing(

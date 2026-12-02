@@ -284,6 +284,16 @@ class ParallelPeer(ApiModel):
     rows: list[DecisionRow]
 
 
+class HistoryPeriod(ApiModel):
+    """One observed period of the unit's series on the decision grid: the price the decisions compare (the median of
+    its rows) and the rows' observation ids (GET /sources/lineage opens them). Unobserved periods are absent."""
+
+    period: date  # the period's latest observation date, as the decisions show it
+    price: float
+    observation_ids: list[str]
+    gap_before: bool  # the previous grid period was not observed: a chart breaks the line, never interpolates
+
+
 class ParallelMove(ApiModel):
     """Other units of the same dataset, product and price type that moved the same way in the same period: a
     checkable question for a specialist, never a finding."""
@@ -336,6 +346,7 @@ class DecisionHistoryOut(ApiModel):
     parallel_moves: list[ParallelMove]
     model_version: str  # the Market DNA model the history is computed with
     limitations: list[str]
+    periods: list[HistoryPeriod] = Field(default_factory=list)  # the series the decisions are read from
     requested_as_of: date | None = None  # the request's cutoff; staleness is measured at it
     # A cutoff whose availability rests on the period-end fallback or a lower-bound lag, or on a file received after
     # it, is a retrospective reconstruction (directive 07), labelled with its reasons.

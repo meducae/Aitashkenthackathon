@@ -159,6 +159,13 @@ export function history(over: Partial<DecisionHistoryOut> = {}): DecisionHistory
       },
     ],
     model_version: 'market_dna/1.1.0',
+    // The series behind the decisions: 2 and 3 February, then a gap (no observation in between), 31 March, 1 April.
+    periods: [
+      { period: '2025-02-01', price: 9400, observation_ids: ['E1:2025-02-01'], gap_before: false },
+      { period: '2025-02-03', price: 10000, observation_ids: ['E1:2025-02-03'], gap_before: false },
+      { period: '2025-03-31', price: 10000, observation_ids: ['E1:2025-03-31'], gap_before: true },
+      { period: '2025-04-01', price: 10800, observation_ids: ['E1:2025-04-01'], gap_before: false },
+    ],
     requested_as_of: null,
     retrospective: false,
     retrospective_reasons_uz: [],

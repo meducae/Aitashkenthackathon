@@ -181,6 +181,9 @@ price decisions on the current snapshot. Nothing is stored, so the history alway
 * **Staleness** (directive 05 item 7): `as_of` is the last observation. `stale` when it is older than 2 × cadence
   + 7 days (day 1, week 7, month 31) at the snapshot's build date (at the cutoff when `as_of` is asked), with the
   reason in Uzbek. Without either date a limitation says staleness was not assessed.
+* **Series** (`periods`): every observed period of the unit once, ascending, with the price the decisions compare
+  (the median of its rows) and the rows' observation ids; `gap_before` marks a period whose previous grid period was
+  not observed, so a chart breaks its line there and never interpolates. Each decision sits on one of these periods.
 * **Cutoff** (`as_of`, directive 07 scenario 13): only rows available by that date are read, for the unit, its peers
   (parallel moves) and the USD/UZS context alike, and the price type and frequency are chosen on them. Availability
   is `xray.warehouse.asof`, the one definition every reader uses: obs_date + the stated or observed lag of

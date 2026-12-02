@@ -30,6 +30,7 @@ from xray.contracts.dna import (
     DecisionRow,
     DocumentedEvent,
     FactorContext,
+    HistoryPeriod,
     ParallelMove,
     ParallelPeer,
     PriceDecision,
@@ -662,6 +663,15 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
         parallel_moves=parallel,
         model_version=MODEL_VERSION,
         limitations=limitations,
+        periods=[
+            HistoryPeriod(
+                period=p.shown,
+                price=p.price,
+                observation_ids=[r.observation_id for r in p.rows],
+                gap_before=i > 0 and p.position - periods[i - 1].position > 1,
+            )
+            for i, p in enumerate(periods)
+        ],
         requested_as_of=req.as_of,
         retrospective=bool(reasons),
         retrospective_reasons_uz=reasons,
