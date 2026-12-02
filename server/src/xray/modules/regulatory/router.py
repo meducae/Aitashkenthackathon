@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -16,6 +16,7 @@ from xray.contracts.regulatory import (
     DocumentOut,
     EntryCoverage,
     EntryOut,
+    ExchangeCheck,
     ReferenceRateOut,
     RegistryOut,
     RequirementOut,
@@ -36,35 +37,50 @@ router = APIRouter(prefix="/regulatory", tags=["regulatory"])
 REFRESH_TARGETS = (*DOCUMENTS_BY_SLUG, "cbu-base-rate")
 
 
-def coverage_by_product() -> dict[str, list[EntryCoverage]]:
-    """product_id -> (dataset, data class, label) of the current snapshot's observations; empty without a snapshot."""
+def snapshot_facts() -> tuple[dict[str, list[EntryCoverage]], dict[str, ExchangeCheck]]:
+    """From the current snapshot: product_id -> (dataset, data class, label, first and last date) of its observations,
+    and product_id -> its exchange check (obs.exchange_coverage, 2.4.0). Both empty without a snapshot; a snapshot
+    built before 2.4.0 has no exchange checks."""
     from xray.warehouse.access import context_for
 
     try:
         ctx = context_for(None)
     except ApiError:
-        return {}
+        return {}, {}
+    checks: list[Any] = []
     try:
-        rows = (
-            ctx.duck()
-            .execute(
-                "SELECT DISTINCT o.product_id, o.dataset_id, o.data_class, coalesce(d.label, o.dataset_id) "
-                "FROM obs.price_observations o LEFT JOIN meta.datasets d USING (dataset_id) "
-                "ORDER BY 1, 2, 3"
-            )
-            .fetchall()
-        )
+        con = ctx.duck()
+        rows = con.execute(
+            "SELECT o.product_id, o.dataset_id, o.data_class, coalesce(any_value(d.label), o.dataset_id), "
+            "min(o.obs_date), max(o.obs_date) "
+            "FROM obs.price_observations o LEFT JOIN meta.datasets d USING (dataset_id) "
+            "GROUP BY 1, 2, 3 ORDER BY 1, 2, 3"
+        ).fetchall()
+        has_checks = con.execute(
+            "SELECT count(*) FROM information_schema.tables "
+            "WHERE table_schema = 'obs' AND table_name = 'exchange_coverage'"
+        ).fetchone()
+        if has_checks and has_checks[0]:
+            checks = con.execute(
+                "SELECT product_id, status, checked_on, contracts_listed, note_uz FROM obs.exchange_coverage"
+            ).fetchall()
     except Exception:  # an unreadable snapshot must not break the registry listing
         log.exception("could not read coverage from the snapshot")
-        return {}
+        return {}, {}
     finally:
         ctx.close()
     out: dict[str, list[EntryCoverage]] = {}
-    for product_id, dataset_id, data_class, label in rows:
+    for product_id, dataset_id, data_class, label, first, last in rows:
         out.setdefault(str(product_id), []).append(
-            EntryCoverage(dataset_id=dataset_id, data_class=data_class, label=label)
+            EntryCoverage(
+                dataset_id=dataset_id, data_class=data_class, label=label, period_start=first, period_end=last
+            )
         )
-    return out
+    exchange = {
+        str(p): ExchangeCheck(status=s, checked_on=d, contracts_listed=n, note_uz=note)
+        for p, s, d, n, note in checks
+    }
+    return out, exchange
 
 
 @router.get("/registries", response_model=list[RegistryOut])
@@ -83,7 +99,8 @@ def get_products(
     _: Principal = Depends(require("market.read")),
     conn: Connection = DB,
 ) -> list[EntryOut]:
-    return service.list_entries(conn, registry_id, as_of, coverage_by_product())
+    coverage, exchange = snapshot_facts()
+    return service.list_entries(conn, registry_id, as_of, coverage, exchange)
 
 
 @router.get("/documents", response_model=list[DocumentOut])

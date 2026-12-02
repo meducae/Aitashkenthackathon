@@ -113,6 +113,7 @@ def test_network_gate_and_unrefreshable_sources(monkeypatch: Any) -> None:
         "price_observation_csv",
         "cbu_base_rate",
         "soliq_fiscal",
+        "soliq_receipt_check",  # analysts transcribe receipts; the server never opens ofd.soliq.uz
     ):
         with pytest.raises(Exception) as exc:
             fetch.check_refreshable(source_id)

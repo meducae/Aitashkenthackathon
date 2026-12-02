@@ -107,7 +107,7 @@ def test_result_is_labelled_reproducible_and_json_safe(sync_ctx: AnalyticsContex
     assert first.tables == second.tables and first.facts == second.facts
     assert first.context.dataset_label == "Sun’iy sinov ma’lumoti"
     assert first.context.provenance.value == "synthetic_evaluation"
-    assert first.method.method_id == "exchange_weekly_sync" and first.method.version == "1"
+    assert first.method.method_id == "exchange_weekly_sync" and first.method.version == "2"
     assert first.fact("independence_status").value == "not_verified"
     assert any("tasdiqlanmagan" in text for text in first.quality.limitations)
     assert any("bir vaqtda" in text for text in first.quality.limitations)
@@ -132,12 +132,15 @@ def test_evidence_deal_ids_are_the_group_deals(sync_ctx: AnalyticsContextImpl, s
 
 def test_date_window_uses_no_later_data(sync_ctx: AnalyticsContextImpl) -> None:
     full = events_at(run(sync_ctx, product_key=[CEMENT]), TRUTH.group_weeks[0])
-    cut = run(sync_ctx, product_key=[CEMENT], date_to=TRUTH.group_weeks[0])
+    # v2: a week counts only when complete, so date_to = its Sunday includes it and its Monday does not
+    cut = run(sync_ctx, product_key=[CEMENT], date_to=TRUTH.group_weeks[0] + timedelta(days=6))
     assert [e["week"] for e in rows(cut, "events")] == [
         TRUTH.common_shock_week.isoformat(),
         TRUTH.group_weeks[0].isoformat(),
     ]
     assert events_at(cut, TRUTH.group_weeks[0]) == full
+    monday = run(sync_ctx, product_key=[CEMENT], date_to=TRUTH.group_weeks[0])
+    assert [e["week"] for e in rows(monday, "events")] == [TRUTH.common_shock_week.isoformat()]
     late = run(sync_ctx, product_key=[CEMENT], date_from=TRUTH.group_weeks[0] + timedelta(weeks=1))
     assert [e["week"] for e in rows(late, "events")] == [TRUTH.group_weeks[1].isoformat()]
     assert events_at(late, TRUTH.group_weeks[1])[0]["coverage"] == pytest.approx(1.0)  # lookback still loaded

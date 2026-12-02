@@ -1,0 +1,221 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import '../../design-system/testing/render'
+import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
+import EnterprisesPage from './EnterprisesPage'
+import EntityPage from './EntityPage'
+import { DATASETS, dataset, history, lineage, unitsResult } from './fixtures.test-helpers'
+
+beforeAll(() => installLayoutStubs())
+afterEach(() => vi.unstubAllGlobals())
+
+type Handler = (url: URL) => { status?: number; body: unknown }
+
+function stubApi(handler: Handler) {
+  const calls: URL[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const url = new URL(input, 'http://localhost')
+      calls.push(url)
+      const { status = 200, body } = handler(url)
+      return new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' },
+      })
+    }),
+  )
+  return calls
+}
+
+const routes: Handler = (url) => {
+  const p = url.pathname
+  if (p.endsWith('/observations/datasets')) return { body: DATASETS }
+  if (p.endsWith('/market-dna/units')) return { body: unitsResult() }
+  if (p.endsWith('/market-dna/decision-history')) return { body: history() }
+  if (p.endsWith('/sources/lineage')) return { body: lineage(url.searchParams.get('observation_id')!) }
+  if (p.endsWith('/market-dna/E1') || p.endsWith('/market-dna/E5')) return { body: [] }
+  return { status: 404, body: { title: 'Not found', status: 404, detail: p, code: 'not_found' } }
+}
+
+function renderAt(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/korxonalar" element={<EnterprisesPage />} />
+          <Route path="/korxonalar/:entityId" element={<EntityPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('EnterprisesPage', () => {
+  it('lists the units of the observed seller dataset with links, the as-of date and the averages left out', async () => {
+    const calls = stubApi(routes)
+    renderAt('/korxonalar')
+    const link = await screen.findByRole('link', { name: 'Do‘kon 1' })
+    expect(link.getAttribute('href')).toBe('/korxonalar/E1?dataset=retail_shelf&product=sugar')
+    expect(screen.getByText('OWN-A')).toBeTruthy()
+    expect(screen.getByText('e’lon qilingan narx emas')).toBeTruthy() // E2 has no posted price type
+    expect(screen.getByText(/1 ta agregat qator/)).toBeTruthy()
+    expect(screen.getByText(/holati: 24\.06\.2025/)).toBeTruthy()
+    const unitCall = calls.find((u) => u.pathname.endsWith('/market-dna/units'))!
+    expect(unitCall.searchParams.get('dataset_id')).toBe('retail_shelf')
+    expect(screen.queryByText('Tashkilotchi namunasi')).toBeNull() // the synthetic sample stays out of this mode
+    expect(screen.queryByText('eskirgan')).toBeNull()
+  })
+
+  it('shows the server’s stale flag on the as-of date and on each stale unit', async () => {
+    const stale = unitsResult()
+    stale.tables![0].columns.push({ name: 'stale', type: 'boolean', role: 'annotation', label_uz: 'Eskirgan' })
+    stale.tables![0].rows = stale.tables![0].rows.map((r, i) => [...r, i === 0])
+    stale.facts!.push({ name: 'stale', label_uz: 'Eskirgan', value: true, exact: true })
+    stubApi((url) => (url.pathname.endsWith('/market-dna/units') ? { body: stale } : routes(url)))
+    renderAt('/korxonalar')
+    await screen.findByRole('link', { name: 'Do‘kon 1' })
+    expect(screen.getAllByText('eskirgan')).toHaveLength(2) // the headline as-of and unit E1
+  })
+
+  it('drops the previous scope’s rows at once when the mode changes, and hides owners of a synthetic sample', async () => {
+    let release: (() => void) | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://localhost')
+        if (url.pathname.endsWith('/market-dna/units') && url.searchParams.get('dataset_id') === 'retail_shelf') {
+          await new Promise<void>((resolve) => (release = resolve))
+        }
+        const synthetic = url.searchParams.get('dataset_id') === 'uzex_registry_sample'
+        const body = url.pathname.endsWith('/market-dna/units')
+          ? unitsResult({
+              tables: [{ ...unitsResult().tables![0], rows: [['S1', synthetic ? 'S-1a2b' : 'Do‘kon 1', 'store', null, null, null, 'executed', false, 1, 5, '2025-01-02', '2025-06-24']] }],
+            })
+          : routes(url).body
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+    renderAt('/korxonalar?eval=1')
+    expect(await screen.findByRole('link', { name: 'S-1a2b' })).toBeTruthy()
+    expect(screen.queryByRole('columnheader', { name: 'Egasi (tasdiqlangan)' })).toBeNull()
+    fireEvent.click(screen.getByRole('switch'))
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'S-1a2b' })).toBeNull())
+    release?.()
+    expect(await screen.findByRole('link', { name: 'Do‘kon 1' })).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'Egasi (tasdiqlangan)' })).toBeTruthy()
+  })
+
+  it('offers only the synthetic sample in evaluation mode, and keeps the mode in the links', async () => {
+    const calls = stubApi(routes)
+    renderAt('/korxonalar?eval=1')
+    const link = await screen.findByRole('link', { name: 'Do‘kon 1' })
+    expect(link.getAttribute('href')).toBe('/korxonalar/E1?dataset=uzex_registry_sample&product=sugar&eval=1')
+    expect(calls.find((u) => u.pathname.endsWith('/market-dna/units'))!.searchParams.get('dataset_id')).toBe(
+      'uzex_registry_sample',
+    )
+  })
+})
+
+describe('EntityPage', () => {
+  const path = '/korxonalar/E1?dataset=retail_shelf&product=sugar'
+
+  it('shows the decision history with its as-of date, origin, series kind, events and the parallel-move question', async () => {
+    stubApi(routes)
+    renderAt(path)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    expect(screen.getAllByText(/holati: 24\.06\.2025/).length).toBeGreaterThan(0)
+    expect(screen.getByText('Ruxsat bilan olingan manba: Do‘kon javon narxlari')).toBeTruthy()
+    expect(screen.getByText('Do‘kon e’lon qilgan narx')).toBeTruthy()
+    expect(screen.getByText('Narx qarorlari (2)')).toBeTruthy()
+    expect(screen.getByText('Chegirma boshlandi: «aksiya».')).toBeTruthy()
+    expect(screen.getByText(/mustaqil sabab bormi\?/)).toBeTruthy()
+    expect(screen.getByText('shu egasi · sanalmagan')).toBeTruthy()
+    expect(screen.getByText('Kuzatuvlar faqat ish kunlari.')).toBeTruthy()
+    expect(screen.getByText('Bu qator uchun DNK profili hali hisoblanmagan.')).toBeTruthy()
+  })
+
+  it('traces a decision to its original rows through lineage', async () => {
+    const calls = stubApi(routes)
+    renderAt(path)
+    const table = await screen.findByRole('table', { name: /Narx qarorlari/ })
+    fireEvent.click(within(table).getByRole('button', { name: 'Dalil: 01.04.2025' }))
+    const panel = await screen.findByRole('region', { name: 'Manba dalillari' })
+    expect(await within(panel).findByText(/dokon\.csv/)).toBeTruthy()
+    const traced = calls.filter((u) => u.pathname.endsWith('/sources/lineage')).map((u) => u.searchParams.get('observation_id'))
+    expect(traced.sort()).toEqual(['E1:2025-03-31', 'E1:2025-04-01'])
+  })
+
+  it('shows the empty history of a store without rows', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/decision-history')
+        ? { body: history({ entity_id: 'E5', entity_label: 'E5', observations: 0, decisions: [], events: [], parallel_moves: [], as_of: null, limitations: ['Bu do‘kon uchun kuzatuv yuklanmagan.'] }) }
+        : routes(url),
+    )
+    renderAt('/korxonalar/E5?dataset=retail_shelf&product=sugar')
+    expect(await screen.findByRole('heading', { name: 'Bu do‘kon uchun kuzatuv yuklanmagan' })).toBeTruthy()
+    expect(screen.queryByText(/Narx qarorlari \(/)).toBeNull()
+  })
+
+  it('asks for a price type when the unit has several, never mixing them', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/decision-history')
+        ? { status: 422, body: { title: 'x', status: 422, detail: 'Narx turini tanlang.', code: 'price_type_required', known: 'range_max, range_min' } }
+        : routes(url),
+    )
+    renderAt(path)
+    expect(await screen.findByText(/turlar aralashtirilmaydi/)).toBeTruthy()
+    expect(screen.getAllByText('Narx turi').length).toBeGreaterThan(0)
+  })
+
+  it('never requests a synthetic sample outside evaluation mode', async () => {
+    const calls = stubApi(routes)
+    renderAt('/korxonalar/E1?dataset=uzex_registry_sample&product=sugar')
+    expect(await screen.findByText(/faqat sintetik baholash rejimida/)).toBeTruthy()
+    expect(screen.queryByText(/Narx qarorlari/)).toBeNull()
+    expect(calls.some((u) => u.pathname.includes('/market-dna/'))).toBe(false)
+  })
+
+  it('never requests simulation outputs here, in either mode', async () => {
+    const calls = stubApi((url) =>
+      url.pathname.endsWith('/observations/datasets')
+        ? { body: [...DATASETS, dataset({ dataset_id: 'sim_run', label: 'Simulyatsiya', data_class: 'simulation_output' })] }
+        : routes(url),
+    )
+    renderAt('/korxonalar/E1?dataset=sim_run&product=sugar&eval=1')
+    expect(await screen.findByText('Bu bo‘limda ko‘rsatilmaydi')).toBeTruthy()
+    expect(calls.some((u) => u.pathname.includes('/market-dna/'))).toBe(false)
+  })
+
+  it('checks the class of the answer too, for a dataset the list does not name', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/decision-history')
+        ? { body: history({ owner_id: null, context: { dataset_id: 'other', dataset_label: 'Boshqa', provenance: 'synthetic_evaluation' } }) }
+        : routes(url),
+    )
+    renderAt('/korxonalar/E1?dataset=other&product=sugar')
+    expect(await screen.findByText(/faqat sintetik baholash rejimida/)).toBeTruthy()
+    expect(screen.queryByText(/Narx qarorlari/)).toBeNull()
+  })
+
+  it('marks the profile with the history’s stale flag and says when its window is older', async () => {
+    const profile = {
+      entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
+      window_start: '2025-01-02', window_end: '2025-05-30', parameters: [],
+    }
+    stubApi((url) =>
+      url.pathname.endsWith('/market-dna/E1')
+        ? { body: [profile] }
+        : url.pathname.endsWith('/decision-history')
+          ? { body: history({ stale: true, stale_reason_uz: 'Oxirgi kuzatuv eski.' }) }
+          : routes(url),
+    )
+    renderAt(path)
+    expect(await screen.findByText(/Profil 30\.05\.2025 gacha/)).toBeTruthy()
+    expect(screen.getAllByText('eskirgan').length).toBeGreaterThan(1) // the history's as-of and the profile's
+  })
+})

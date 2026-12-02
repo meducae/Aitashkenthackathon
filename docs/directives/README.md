@@ -12,6 +12,7 @@ override the directive text where the two conflict.
 | `05-ui-critique-and-market-simulation-dashboard.md` | UI critique: landing page in the UZEX-final language, no frame around the emblem, UZEX-final radii, motion from 02. The market simulation is shown in the dashboard. Re-check 01–04 for ignored items. |
 | `06-narx-nazorati-visual-brief.md` | «Narx nazorati» visual brief: a Tashkent district map with dated values, region → evidence down to the source row, the UZEX episode jump, store DNA as a decision history, simulator controls and result together, MapLibre/PMTiles/Rive/SHARP evaluations, a 90-second demo and acceptance tests. Written against `~/Desktop/hackathonuzdec2` (read-only parity reference). |
 | `07-investigation-hypothesis-engine.md` | Investigation Hypothesis Engine: market events, a versioned registry of 14 economic hypotheses evaluated against evidence (supported / contradicted / unresolved / insufficient, never probabilities), an evidence graph, an action engine, DNA, twin, NarxStat and Claude integration, a 7-region workspace, 15 validation scenarios. |
+| `08-ui-ux-repositioning.md` | UI/UX repositioning of the whole workspace: a visual system with content-aware layouts, compact shapes and a palette derived from the FairTech site; the Monitoring Center as a command center; the AI Analyst as a generative research canvas with a typed block registry; a redesigned 3D mascot; ten screens each with its own composition; verification with screenshots. |
 
 ## User decisions that override the directives
 
@@ -121,6 +122,40 @@ override the directive text where the two conflict.
     `HypothesisEvaluation` (two separate status dimensions), `EvidenceItem` and `EvidenceRelationship`, `EvidenceRequest`
     are written first in `contracts/` and `docs/architecture/CONTRACTS.md` and generated for the web. The registry is
     versioned data with a methodology version, not code branches or hard-coded text.
+
+27. **Rules that bind through the redesign (directive 08).** Every number comes from the analytics services. There are no
+    decorative or fake charts; a "live" or rotating panel rotates only among real series. A "qurilmoqda" placeholder is
+    replaced by an honest, integrated partial state, never by invented values. Observed data and simulation output are
+    visibly distinct on every panel. The intro, the emblem rules and the footer disclaimer are unchanged, and the
+    product is never presented as a UZEX or state service.
+28. **Workspace radii (directive 08 supersedes decision 5 for the workspace).** 6 px for controls and tags, 8 px for
+    panels and tables, at most 12 px for dialogs and popovers; no 16 or 24 px analytical surfaces. The landing keeps its
+    own shapes.
+29. **Palette.** Derived from the FairTech hackathon site, with its URL and retrieval date recorded in
+    `docs/design/DESIGN_SYSTEM.md`. The `--tz-*` token names stay and their values are retuned. Red marks genuine alerts,
+    amber caution or an unresolved state, blue and cyan active analysis; no decorative neon.
+30. **Mascot.** The existing animated 3D asset is UZEX-final's KUBI, the team's earlier project: procedural three.js
+    code, not a model file. That folder is read-only; the code is ported into `web/src/features/mascot` and re-art-directed
+    as a hard-surface analyst robot (navy and graphite body, cobalt and cyan accents, amber only as a warning state) with
+    no UZEX identity. It is lazy-loaded, has a static fallback, respects reduced motion and never appears on dense
+    operational screens. Working name "Mezon", pending the user's confirmation. Provenance and measurements go in
+    `docs/design/MASCOT.md`.
+31. **3D dependencies.** Plain three, already a dependency and used by the intro. React Three Fiber only if the port
+    needs it, after its licence and chunk size are recorded; no drei and no gsap (`motion` covers them).
+32. **Generative UI.** The analyst's existing typed registry (`blocks.v1` with server-side validation) is extended with
+    the block types of directive 08; there is no second registry and no arbitrary UI from the model. The same web
+    components render in the screens and in the analyst's canvas.
+33. **Event name.** Each directive keeps the user's words for the event. The interface names no event (decision 9), and
+    the product name stays.
+34. **Readiness (refines clarification 9 of 04).** An area is listed in production once its honest partial state is
+    verified in a real browser; it does not wait for full data coverage.
+35. **Workspace home.** The command center at `/monitoring` is the workspace home and `/ish` redirects to it. The
+    simulation summary of directive 05 item 4 stays on it as a clearly separated, labelled panel.
+36. **Order and ownership for directive 08.** The visual system (tokens, workspace shell, layout primitives, chart theme)
+    lands first from one owner (session web); the screens then follow in parallel, each in its owner's feature folder.
+    Shared files change only through their owner; the gate and merge rules are unchanged. Sessions verify on their own
+    stacks; the lead and the supervisor check the shared stack. Creating logins for sessions on the shared development
+    database is blocked by the permission system and is not worked around.
 
 ## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
 

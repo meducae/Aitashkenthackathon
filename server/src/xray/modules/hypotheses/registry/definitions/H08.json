@@ -1,0 +1,93 @@
+{
+  "hypothesis_id": "H08",
+  "family": "ownership",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "methodology_version": "hypotheses/1.0.0",
+      "status": "active",
+      "title_uz": "Markazlashgan tarmoq narxlashi",
+      "title_en": "Centralized chain pricing",
+      "mechanism_uz": "Bir egaga tegishli filiallar narxlarni markazdan bir vaqtda o‘zgartiradi; bu mustaqil korxonalar kelishuvi emas.",
+      "applicable_event_types": [
+        "repeated_parallel_movement",
+        "sudden_price_increase",
+        "persistent_price_increase",
+        "regional_price_divergence",
+        "analyst_interval"
+      ],
+      "applicable_market_types": [
+        "retail",
+        "wholesale"
+      ],
+      "required_observations": [
+        {
+          "requirement_id": "H08.R1",
+          "kind": "ownership",
+          "label_uz": "Tasdiqlangan egalik",
+          "rule_uz": "Hodisa korxonalarining kamida ikkitasi bitta tasdiqlangan egaga tegishli (owner_verified yoki vakolatli egalik yozuvi). O‘xshash nom yoki narx egalikni bildirmaydi.",
+          "parameters": {}
+        }
+      ],
+      "minimum_data_requirements": [
+        {
+          "requirement_id": "H08.R2",
+          "kind": "observation",
+          "label_uz": "Ega ichida va egalar orasida taqqoslash",
+          "rule_uz": "Bir ega filiallari va boshqa egalar korxonalari hodisa kunlarida kuzatilgan (har birida kamida 2 birlik).",
+          "parameters": {
+            "min_units": 2
+          }
+        }
+      ],
+      "time_granularity": [
+        "day",
+        "week"
+      ],
+      "expected_implications_uz": [
+        "Bir ega filiallari harakati bir-biriga yaqin (ega ichidagi tarqoqlik kichik), boshqa egalarniki esa farq qiladi."
+      ],
+      "method_id": "ownership.within_between",
+      "method_version": "1.0.0",
+      "testing_methodology_uz": "Faqat tasdiqlangan egalik bog‘lari bo‘yicha birlashtirish (screening ownership.build_view); ega ichidagi va egalar orasidagi foiz o‘zgarishlar tarqoqligi (max − min, p.p.) taqqoslanadi; bir ega filiallari mustaqil korxona sifatida sanalmaydi.",
+      "supporting_conditions_uz": [
+        "Hodisa harakati bitta tasdiqlangan ega filiallarida to‘plangan va ega ichidagi tarqoqlik 2 p.p. dan kichik, egalar orasidagisi esa kattaroq."
+      ],
+      "contradicting_conditions_uz": [
+        "Harakat turli egalarning mustaqil korxonalarida ham bir xil kuzatilgan."
+      ],
+      "known_confounders_uz": [
+        "Umumiy xarajat shoki barcha egalarni bir vaqtda siljitadi (H01)."
+      ],
+      "alternative_hypothesis_ids": [
+        "H11",
+        "H01",
+        "H10"
+      ],
+      "falsification_conditions_uz": [
+        "Hodisa korxonalari turli tasdiqlangan egalarga tegishli."
+      ],
+      "applicability_restrictions_uz": [
+        "Tasdiqlanmagan egalik hech qachon birlashtirilmaydi."
+      ],
+      "evidence_request_templates": [
+        {
+          "template_id": "H08.ownership_extract",
+          "requirement_id": "H08.R1",
+          "requested_evidence_uz": "Hodisa korxonalarining egalik va benefitsiar mulkdor ko‘chirmasi (davlat reyestridan yoki vakolatli manbadan).",
+          "reason_uz": "Egalik tasdiqlanmagan: bir tarmoq filiallarining bir xil narxi mustaqil korxonalar sinxronligi deb noto‘g‘ri sanalishi mumkin.",
+          "expected_value_uz": "Markazlashgan tarmoq narxlashi (H08) va mustaqil korxonalar sinxronligini (H11) ajratadi.",
+          "distinguishes": [
+            "H08",
+            "H11"
+          ],
+          "default_availability": "analyst_can_provide",
+          "operational_relevance": 3,
+          "practical_availability": 2
+        }
+      ],
+      "counterfactual_mechanism": "pricing_behavior",
+      "gates": []
+    }
+  ]
+}

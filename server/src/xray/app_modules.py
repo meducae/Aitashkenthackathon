@@ -34,7 +34,11 @@ MODULES: tuple[str, ...] = (
     "network",  # relationship graphs
     "public",  # unauthenticated, aggregated public data for the landing page
 )
-REQUIRED_IN_PROD = tuple(m for m in MODULES if m != "public")
+# Planned modules without code yet. They stay in MODULES, so their routers load the day they exist, but production
+# does not wait for them: market analytics are served by observations, screening and market_dna today, and network
+# intelligence is assigned and not built. Every other module, the public landing API included, must be present.
+PLANNED = ("market", "network")
+REQUIRED_IN_PROD = tuple(m for m in MODULES if m not in PLANNED)
 
 
 def _exists(dotted: str) -> bool:

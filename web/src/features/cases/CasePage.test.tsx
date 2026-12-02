@@ -58,6 +58,7 @@ describe('CasePage', () => {
     expect(superseded.tagName).toBe('S')
     expect(screen.getByText('Tuzatilgan izoh.').tagName).not.toBe('S')
     expect(await screen.findByText('Tekshiruv ochildi')).toBeTruthy()
+    expect(screen.getByText('Bozor (sub’ekt ko‘rsatilmagan)')).toBeTruthy()
   })
 
   it('changes the status with a rationale and shows what the server returns', async () => {
@@ -156,6 +157,14 @@ describe('CasePage', () => {
     expect(screen.getByText('Hissa qo‘shgan signallar (1)')).toBeTruthy()
     expect(screen.getByText('Ma’lumot ishonchliligi (darajani o‘zgartirmaydi)')).toBeTruthy()
     expect(screen.getByText('qoidabuzarlik ehtimoli emas', { exact: false })).toBeTruthy()
+  })
+
+  it('shows the scope the case was opened from', async () => {
+    const market = 'district:toshkent_shahri:1726290'
+    stubApi({ ...ROUTES, '/api/v1/cases/c-1': { body: { ...DETAIL, entity_ids: ['E-1', 'E-2'], market_id: market } } })
+    renderPage()
+    expect(await screen.findByText('E-1, E-2')).toBeTruthy()
+    expect(screen.getByText(market)).toBeTruthy()
   })
 
   it('says when no tier could be assessed', async () => {

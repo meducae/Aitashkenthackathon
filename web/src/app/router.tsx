@@ -20,9 +20,7 @@ import { sourcesRoutes } from '../features/sources/routes'
 import { uzexRoutes } from '../features/uzex/routes'
 import { DesignPageLazy } from '../pages/DesignPageLazy'
 import { HomePage } from '../pages/HomePage'
-import { MethodPage } from '../pages/MethodPage'
-import { WorkspaceHome } from '../workspace/WorkspaceHome'
-import { LoginPageLazy, WorkspaceRootLazy } from './lazyRoots'
+import { LoginPageLazy, MethodPageLazy, WorkspaceHomeLazy, WorkspaceRootLazy } from './lazyRoots'
 
 
 export const routes: RouteObject[] = [
@@ -31,7 +29,7 @@ export const routes: RouteObject[] = [
     element: <App />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'metodologiya', element: <MethodPage /> },
+      { path: 'metodologiya', element: <MethodPageLazy /> },
       { path: 'dizayn', element: <DesignPageLazy /> },
     ],
   },
@@ -42,7 +40,7 @@ export const routes: RouteObject[] = [
   {
     element: <WorkspaceRootLazy />,
     children: [
-      { path: '/ish', element: <WorkspaceHome /> },
+      { path: '/ish', element: <WorkspaceHomeLazy /> },
       ...monitoringRoutes,
       ...uzexRoutes,
       ...goodsRoutes,

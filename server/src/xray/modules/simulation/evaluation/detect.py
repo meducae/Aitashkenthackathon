@@ -6,7 +6,7 @@ table and never reads simulation internals (tests/simulation/test_truth_boundary
 artefact (eval.cards) are what the scoring step later compares with the hidden truth.
 
 Detectors (each the unchanged production code, fed through a series adapter):
-  exchange_weekly_sync@1   weekly synchronized moves (screening.signals.exchange_sync) over ObservationWeeklySource;
+  exchange_weekly_sync@2   weekly synchronized moves (screening.signals.exchange_sync) over ObservationWeeklySource;
                            disclosed owners merge their branches into one unit, undisclosed branches stay separate.
   retail_daily_sync@1      the AI-11 daily retail detector (screening.signals.retail_sync); one search set of all
                            regions, the control is the rest of the set; unknown owners have no vote.
@@ -42,7 +42,7 @@ from xray.modules.screening.signals.series import ObservationWeeklySource
 
 DATA_CLASS = "simulation_output"
 DETECTORS: dict[str, str] = {
-    "exchange_weekly_sync": "1",
+    "exchange_weekly_sync": "2",  # complete weeks only (no effect here: the whole run is screened)
     "retail_daily_sync": "1",
     "naive_comovement": "1",
     "daily_surveillance": "1",

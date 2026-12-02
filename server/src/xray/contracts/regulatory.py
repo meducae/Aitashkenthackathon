@@ -49,6 +49,20 @@ class EntryCoverage(ApiModel):
     dataset_id: str
     data_class: Provenance
     label: str
+    period_start: date | None = None  # first and last observation date of the entry's products in the dataset
+    period_end: date | None = None
+
+
+class ExchangeCheck(ApiModel):
+    """What the public exchange shows for an exchange_listed entry, from obs.exchange_coverage of the current snapshot
+    (contract 2.4.0): observed (exchange prices stored), listed_no_prices (active contracts on the newest complete
+    uzex.uz listing, no price stored) or no_public_exchange_data (none on that listing under our name rules, no price).
+    """
+
+    status: Literal["observed", "listed_no_prices", "no_public_exchange_data"]
+    checked_on: date
+    contracts_listed: int | None  # None: no complete listing stored (unknown, not 0)
+    note_uz: str
 
 
 class EntryOut(ApiModel):
@@ -72,6 +86,8 @@ class EntryOut(ApiModel):
     # Datasets in the current snapshot that cover this entry, one item per (dataset, data class). The web shows
     # observed-family classes as coverage and synthetic_evaluation only in synthetic evaluation mode, with its label.
     coverage: list[EntryCoverage]
+    # exchange_listed entries only; None when the snapshot has no check for every mapped product
+    exchange_check: ExchangeCheck | None = None
 
 
 class RegistryOut(ApiModel):

@@ -1,0 +1,98 @@
+{
+  "hypothesis_id": "H11",
+  "family": "strategic",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "methodology_version": "hypotheses/1.0.0",
+      "status": "active",
+      "title_uz": "G‘ayrioddiy qoldiq sinxronligi",
+      "title_en": "Unusual residual synchronization",
+      "mechanism_uz": "Mustaqil korxonalarning narx o‘zgarishlari umumiy omillar olib tashlangandan keyin ham g‘ayrioddiy darajada sinxron.",
+      "applicable_event_types": [
+        "repeated_parallel_movement",
+        "sudden_price_increase",
+        "persistent_price_increase",
+        "structural_change_point",
+        "analyst_interval"
+      ],
+      "applicable_market_types": [
+        "retail",
+        "wholesale",
+        "exchange"
+      ],
+      "required_observations": [
+        {
+          "requirement_id": "H11.R1",
+          "kind": "ownership",
+          "label_uz": "Tasdiqlangan mustaqil korxonalar",
+          "rule_uz": "Kamida 3 ta tasdiqlangan mustaqil ega (owner_verified); tasdiqlanmagan egalik mustaqillik deb qabul qilinmaydi.",
+          "parameters": {
+            "min_units": 3
+          }
+        }
+      ],
+      "minimum_data_requirements": [
+        {
+          "requirement_id": "H11.R2",
+          "kind": "history",
+          "label_uz": "Umumiy davrlar",
+          "rule_uz": "Har bir juftlikda kamida 12 ta umumiy davr; har bir davrda bozor medianasi uchun kamida 3 birlik.",
+          "parameters": {
+            "min_overlap": 12,
+            "min_market_units": 3
+          }
+        }
+      ],
+      "time_granularity": [
+        "day",
+        "week"
+      ],
+      "expected_implications_uz": [
+        "Bozor medianasidan qoldiqlar korrelyatsiyasi aylanma siljish nol taqsimotidan yuqori (Benjamini–Hochberg bilan)."
+      ],
+      "method_id": "screening.residual_synchronization",
+      "method_version": "1.0.0",
+      "testing_methodology_uz": "Screening residual moduli: bozor medianasidan qoldiqlar, juftlik korrelyatsiyasi, aylanma siljish testi, Benjamini–Hochberg; faqat tasdiqlangan egalik bo‘yicha birlashtirilgan birliklar.",
+      "supporting_conditions_uz": [
+        "Kamida bitta mustaqil juftlik BH tuzatishidan keyin ahamiyatli va hodisa birliklarini o‘z ichiga oladi."
+      ],
+      "contradicting_conditions_uz": [
+        "Hech bir juftlik ahamiyatli emas."
+      ],
+      "known_confounders_uz": [
+        "Umumiy tarmoq egaligi (H08).",
+        "Bir xil yetkazib beruvchi (H01)."
+      ],
+      "alternative_hypothesis_ids": [
+        "H08",
+        "H10",
+        "H01"
+      ],
+      "falsification_conditions_uz": [
+        "Qoldiqlar mustaqil."
+      ],
+      "applicability_restrictions_uz": [
+        "Ijobiy natija kelishuv isboti emas: tergov uchun signal."
+      ],
+      "evidence_request_templates": [
+        {
+          "template_id": "H11.ownership_extract",
+          "requirement_id": "H11.R1",
+          "requested_evidence_uz": "Hodisa korxonalarining egalik va benefitsiar mulkdor ko‘chirmasi.",
+          "reason_uz": "Mustaqillik tasdiqlanmasa, sinxronlik bir tarmoq ichidagi narxlash bo‘lishi mumkin.",
+          "expected_value_uz": "Mustaqil korxonalar sinxronligi (H11) va tarmoq narxlashini (H08) ajratadi.",
+          "distinguishes": [
+            "H11",
+            "H08"
+          ],
+          "default_availability": "analyst_can_provide",
+          "operational_relevance": 3,
+          "practical_availability": 2
+        }
+      ],
+      "counterfactual_mechanism": "pricing_behavior",
+      "gates": []
+    }
+  ]
+}
