@@ -5078,6 +5078,20 @@
       }
      },
      {
+      "name": "price_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "retail_shelf",
+        "receipt_line"
+       ],
+       "type": "string",
+       "default": "retail_shelf",
+       "title": "Price Type"
+      }
+     },
+     {
       "name": "product_key",
       "in": "query",
       "required": false,

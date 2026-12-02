@@ -8124,6 +8124,7 @@ export interface operations {
         parameters: {
             query: {
                 dataset_id: string;
+                price_type?: "retail_shelf" | "receipt_line";
                 product_key?: string[];
                 search_region?: string[];
                 control_region?: string[];

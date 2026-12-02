@@ -1,9 +1,12 @@
-"""Service retail_synchronization (AI-11): the daily shelf prices of one dataset of the current snapshot through the
+"""Service retail_synchronization (AI-11): the daily retail prices of one price type of one dataset of the current snapshot through the
 retail detector (retail_sync.detect, method retail_daily_sync@1) into an investigation queue whose cards can be
 recomputed by hand from the listed source lines.
 
-Input: obs.price_observations rows of the dataset with price_type retail_shelf and freq day (a store branch's shelf
-price; uploaded through the sources price CSV adapter). Rows the snapshot marks not eligible and rows without a region
+Input: obs.price_observations rows of the dataset with freq day and ONE price type per run, never mixed:
+  retail_shelf   a store branch's shelf price (uploaded through the sources price CSV adapter)
+  receipt_line   a line of a fiscal receipt entered by an analyst (README decision 11): observed_public, an
+                 analyst-submitted sample, not a census; the sample limitations are carried in the notes and
+                 limitations of every result. Rows the snapshot marks not eligible and rows without a region
 are excluded and counted. History before date_from (RetailParams windows) is read so the expected owners and the
 single-jump history exist on date_from; results start on date_from and use no observation after date_to.
 
@@ -12,7 +15,7 @@ Module-local request and ServiceSpec until the lead promotes them to contracts/a
 from __future__ import annotations
 
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, Literal
 
 import pandas as pd
 from pydantic import Field, model_validator
@@ -38,7 +41,25 @@ SERVICE_NAME = "retail_synchronization"
 PATH = "/analysis/retail-synchronization"
 PERMISSION = "signals.read"
 KIND = "screening.retail_synchronization"
-TITLE = "Chakana narxlar sinxronligi (kunlik javon narxlari)"
+PRICE_TYPES = ("retail_shelf", "receipt_line")  # one per run, never mixed
+TITLES = {
+    "retail_shelf": "Chakana narxlar sinxronligi (kunlik javon narxlari)",
+    "receipt_line": "Chakana narxlar sinxronligi (kunlik chek qatorlari)",
+}
+TITLE = TITLES["retail_shelf"]
+PRICE_TYPE_UZ = {
+    "retail_shelf": "javon narxlari (retail_shelf)",
+    "receipt_line": "chek qatorlari (receipt_line)",
+}
+# receipts (README decision 11): entered by analysts from official receipt pages, observed_public, a sample
+RECEIPT_NOTES = [
+    "Chek qatorlari — tahlilchilar kiritgan namuna, to‘liq ro‘yxat (census) emas: chek kiritilmagan kun narx "
+    "o‘zgarmagan degani emas va bo‘sh kun juftlikni uzadi; qamrov kiritilgan cheklar bilan cheklangan.",
+    "Chek narxi — sotuv narxi (chegirma bilan bo‘lishi mumkin); javon narxlari bilan bitta hisobda "
+    "aralashtirilmaydi.",
+    "Bir filial, SKU va kun uchun turli narxli chek qatorlari zid deb ajratiladi.",
+    "Aksiya holati ko‘rsatilmagan qatorlar juftligi guruh hisobida qatnashmaydi: navbat bo‘sh bo‘lishi mumkin.",
+]
 HISTORY_DAYS = (
     max(retail_sync.RetailParams().expected_window_days, retail_sync.RetailParams().jump_window_days) + 1
 )
@@ -80,8 +101,8 @@ RETAIL_DAILY_SYNC = MethodInfo(
         "jump_mad_k": retail_sync.RetailParams().jump_mad_k,
     },
     requirements={
-        "daily": "Kunlik javon narxlari (price_type retail_shelf, freq day); oylik yoki haftalik qatorlardan kunlik "
-        "xulq chiqarilmaydi.",
+        "daily": "Kunlik chakana narxlar, bitta narx turi (retail_shelf yoki receipt_line, freq day; turlar "
+        "aralashtirilmaydi); oylik yoki haftalik qatorlardan kunlik xulq chiqarilmaydi.",
         "consecutive_days": "Faqat ketma-ket kalendar kunlari juftligi; bo‘sh kun juftlikni uzadi.",
         "owners": f"Kamida {_T.min_group} ta ma’lum egasi bo‘lgan sotuvchi; egasi noma’lumlar ovoz bermaydi.",
         "control": f"Nazorat to‘plamida kamida {_T.min_control} egasi va ikkala to‘plamda kamida "
@@ -92,6 +113,7 @@ RETAIL_DAILY_SYNC = MethodInfo(
 
 class RetailSyncRequest(StrictModel):
     dataset_id: str = Field(min_length=1, max_length=120)
+    price_type: Literal["retail_shelf", "receipt_line"] = "retail_shelf"  # one per run
     product_key: list[str] = Field(default_factory=list, max_length=50)
     search_region: list[str] = Field(default_factory=list, max_length=14)  # empty: every region on its own
     control_region: list[str] = Field(
@@ -210,7 +232,7 @@ def _source(
         period_start=req.date_from or (min(days) if len(days) else None),
         period_end=req.date_to or (max(days) if len(days) else None),
         filters={
-            "price_type": "retail_shelf",
+            "price_type": req.price_type,
             "freq": "day",
             "product_key": req.product_key,
             "search_region": req.search_region,
@@ -221,10 +243,11 @@ def _source(
     )
 
 
-def load_shelf_prices(con: Any, req: RetailSyncRequest) -> tuple[pd.DataFrame, dict[str, int]]:
-    """The detector's input frame, and the counts of rows excluded before it (not eligible, no region)."""
-    where = ["dataset_id = ?", "price_type = 'retail_shelf'", "freq = 'day'"]
-    args: list[Any] = [req.dataset_id]
+def load_retail_prices(con: Any, req: RetailSyncRequest) -> tuple[pd.DataFrame, dict[str, int]]:
+    """The detector's input frame of the request's one price type, and the counts of rows excluded before it (not
+    eligible, no region)."""
+    where = ["dataset_id = ?", "price_type = ?", "freq = 'day'"]
+    args: list[Any] = [req.dataset_id, req.price_type]
     if req.product_key:
         where.append(f"product_key IN ({', '.join('?' * len(req.product_key))})")
         args += req.product_key
@@ -264,13 +287,19 @@ def retail_synchronization(ctx: AnalyticsContext, req: RetailSyncRequest) -> Ana
     con = ctx.duck()
     info = require_dataset(con, req.dataset_id)
     params = req.model_dump(mode="json")
-    frame, excluded = load_shelf_prices(con, req)
+    frame, excluded = load_retail_prices(con, req)
+    title = TITLES[req.price_type]
+    type_notes = [
+        f"Narx turi: {PRICE_TYPE_UZ[req.price_type]}.",
+        *(RECEIPT_NOTES if req.price_type == "receipt_line" else []),
+    ]
+    limitations = [*LIMITATIONS, *(RECEIPT_NOTES if req.price_type == "receipt_line" else [])]
 
     def ineligible(reasons: list[str]) -> AnalyticResult:
         return AnalyticResult(
             kind=KIND,
-            title_uz=TITLE,
-            context=data_context(info, ctx.snapshot_id),
+            title_uz=title,
+            context=data_context(info, ctx.snapshot_id, type_notes),
             params=params,
             eligibility=Eligibility(
                 eligible=False, reasons=reasons, requirements=RETAIL_DAILY_SYNC.requirements
@@ -279,7 +308,7 @@ def retail_synchronization(ctx: AnalyticsContext, req: RetailSyncRequest) -> Ana
             quality=QualityReport(
                 excluded_observations=sum(excluded.values()),
                 exclusion_reasons=excluded,
-                limitations=LIMITATIONS,
+                limitations=limitations,
             ),
             method=RETAIL_DAILY_SYNC,
             source_refs=[_source(info, ctx, req, 0, frame)],
@@ -288,7 +317,7 @@ def retail_synchronization(ctx: AnalyticsContext, req: RetailSyncRequest) -> Ana
 
     if frame.empty:
         return ineligible(
-            ["Ma’lumotlar to‘plamida tanlangan oraliqda kunlik javon narxlari (retail_shelf, kunlik) yo‘q."]
+            [f"Ma’lumotlar to‘plamida tanlangan oraliqda kunlik {PRICE_TYPE_UZ[req.price_type]} yo‘q."]
         )
     regions = set(frame["region_id"].astype(str))
     missing = sorted((set(req.search_region) | set(req.control_region)) - regions)
@@ -389,10 +418,13 @@ def retail_synchronization(ctx: AnalyticsContext, req: RetailSyncRequest) -> Ana
     for q in result.quality:
         by_reason[q["reason"]] = by_reason.get(q["reason"], 0) + 1
     known_share = float(frame["owner_id"].notna().mean())
-    notes = [] if known_share == 1.0 else [f"Egasi ma’lum yozuvlar ulushi: {known_share:.0%}."]
+    notes = [
+        *type_notes,
+        *([] if known_share == 1.0 else [f"Egasi ma’lum yozuvlar ulushi: {known_share:.0%}."]),
+    ]
     return AnalyticResult(
         kind=KIND,
-        title_uz=TITLE,
+        title_uz=title,
         context=data_context(info, ctx.snapshot_id, notes),
         params=params,
         eligibility=Eligibility(eligible=True, reasons=reasons, requirements=RETAIL_DAILY_SYNC.requirements),
@@ -429,7 +461,7 @@ def retail_synchronization(ctx: AnalyticsContext, req: RetailSyncRequest) -> Ana
             eligible_observations=len(frame),
             excluded_observations=sum(excluded.values()),
             exclusion_reasons=by_reason,
-            limitations=LIMITATIONS,
+            limitations=limitations,
         ),
         method=RETAIL_DAILY_SYNC,
         source_refs=[_source(info, ctx, req, len(frame), frame)],
