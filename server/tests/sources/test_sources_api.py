@@ -273,38 +273,62 @@ def _cell_values(raw: dict[str, str]) -> set[Decimal]:
 
 
 def test_every_csv_observation_points_at_the_row_that_holds_its_value(engine: Any, seeded: None) -> None:
-    """Lineage of each public CSV observation (min and max rows alike) returns the raw row that carries its value."""
+    """Lineage of each public CSV observation returns its own raw row: uzex rows by contract, date, bound and value;
+    SIAT rows by category code and month; uploaded rows by value."""
     snapshot_id, path = _current(engine)
     con = open_snapshot(snapshot_id, path)
     rows = con.execute(
-        """SELECT o.dataset_id, o.observation_id, o.price, o.price_type, o._line FROM obs.price_observations o
-           JOIN meta.source_files f ON f.file_id = o._file_id
+        """SELECT o.dataset_id, o.observation_id, o.obs_date, o.price, o.price_type, o._line
+           FROM obs.price_observations o JOIN meta.source_files f ON f.file_id = o._file_id
            WHERE f.name LIKE '%.csv' AND o.data_class IN ('observed_public', 'aggregated_observations')
            ORDER BY 1, 2"""
     ).fetchall()
     assert {r[0] for r in rows} >= {"uzex_monitoring", "siat_3780"}
-    assert {r[3] for r in rows if r[0] == "uzex_monitoring"} == {"range_min", "range_max"}
+    assert {r[4] for r in rows if r[0] == "uzex_monitoring"} == {"range_min", "range_max"}
+    bound = {"range_min": "Minimum", "range_max": "Maksimum"}
     wrong = []
+    lines: dict[str, tuple[int, dict[str, str] | None]] = {}
     with engine.connect() as conn:
-        for dataset_id, observation_id, price, price_type, line in rows:
+        for dataset_id, observation_id, obs_date, price, price_type, line in rows:
             out = sources_service.lineage(conn, con, snapshot_id, dataset_id, observation_id)
-            if out.line != line or out.raw is None:
-                wrong.append((dataset_id, observation_id, line, out.raw))
-            elif (
-                dataset_id == "siat_3780"
-            ):  # one row per category, a column per month; prices are per kg there
-                code, period = observation_id.split(":")[:2]
-                cell = out.raw.get(f"{period[:4]}-M{period[5:7]}", "")
-                if out.raw["Code"] != code or not cell or parse_decimal(cell) <= 0:
-                    wrong.append((dataset_id, observation_id, line, out.raw))
-            elif Decimal(price) not in _cell_values(out.raw):
-                wrong.append((dataset_id, observation_id, line, out.raw))
+            lines[observation_id] = (out.line, out.raw)
+            raw = out.raw
+            if out.line != line or raw is None:
+                ok = False
             elif dataset_id == "uzex_monitoring":
-                expected = {"range_min": "Minimum", "range_max": "Maksimum"}[price_type]
-                if out.raw["narx_turi"] != expected:
-                    wrong.append((dataset_id, observation_id, line, out.raw))
+                ok = (
+                    raw["sana"] == obs_date.isoformat()
+                    and raw["narx_turi"] == bound[price_type]
+                    and parse_decimal(raw["narx"]).quantize(Decimal("0.0001")) == Decimal(price)
+                    and f"contractid={observation_id.split(':')[0]}&" in raw["manba"]
+                )
+            elif dataset_id == "siat_3780":  # a row per category, a column per month; prices are per kg there
+                code, period = observation_id.split(":")[:2]
+                cell = raw.get(f"{period[:4]}-M{period[5:7]}", "")
+                ok = raw["Code"] == code and bool(cell) and parse_decimal(cell) > 0
+            else:
+                ok = Decimal(price) in _cell_values(raw)
+            if not ok:
+                wrong.append((dataset_id, observation_id, line, raw))
     con.close()
     assert not wrong, wrong[:3]
+
+    # The four rows xray-web found pointing at other dates (Angren Shakar, contract 17065, July 2024): each minimum
+    # now resolves to its own line of data/reference/uzex-shakar-2024.csv.
+    for day, line, value in (
+        ("2024-07-05", 178, "12860000.00"),
+        ("2024-07-08", 176, "12861999.00"),
+        ("2024-07-09", 174, "12876100.00"),
+        ("2024-07-10", 172, "13260000.00"),
+    ):
+        got_line, raw = lines[f"17065:{day}:range_min:range_min"]
+        assert got_line == line and raw is not None
+        assert (raw["sana"], raw["narx_turi"], raw["sotuvchi"], raw["narx"]) == (
+            day,
+            "Minimum",
+            "Angren Shakar",
+            value,
+        )
 
 
 def test_reparse_proves_snapshot_rows_from_the_stored_raw_files(
