@@ -10,8 +10,20 @@ Owner: session `data` (module `observations`). Endpoints (/api/v1), permission m
 One response = one dataset, one product_key, one price type, one frequency, one data class. A screen that shows
 wholesale and retail dynamics calls once per series and draws them side by side; nothing is averaged across
 datasets, price types or classes. Units come from the source (`price_unit_label`) or are stated as unknown
-("birlik ko‘rsatilmagan"); none is assumed. Result tables: period, value (or min/max columns for range series),
-observations, entities; lineage via source_refs (observation ids capped)."""
+("birlik ko‘rsatilmagan"); none is assumed. Lineage via source_refs (observation ids capped).
+
+Series table `series` (one per response; the web builds its chart from these roles and types):
+  period                date     dimension  the period's first day (the day, the ISO week's Monday, the month's 1st)
+  value                 decimal  measure    the price of one price type; unit = the source's unit, or None
+  value_min, value_max  decimal  measure    instead of `value` when price_type is "range": the dataset's range_min
+                                            and range_max of the same rows, drawn as two lines; never averaged
+  observations          integer  measure    observations behind the period's value
+  entities              integer  measure    entities behind it; at product level each price column is the median
+                                            across these entities
+Every period of the requested window at the series frequency is a row; a period without observations has null prices
+and observations = 0, so the chart shows a gap. Day series list only the trading days of the dataset's calendar
+(meta.datasets.calendar_id), and quality.limitations states the calendar basis. Datasets with range bounds list
+"range" as their primary price type in ObservationDatasetOut.price_types."""
 
 from __future__ import annotations
 
@@ -23,12 +35,14 @@ from pydantic import Field
 from xray.contracts.analytics import StrictModel
 from xray.core.schemas import ApiModel, Provenance
 
+SERIES_TABLE = "series"
+RANGE_PAIR = "range"  # price_type for a dataset's range_min/range_max pair: columns value_min and value_max
+
 
 class ObservationSeriesRequest(StrictModel):
     dataset_id: str
-    product_key: str | None = None
-    product_id: str | None = None  # registry-level product: one series per product_key is returned as tables
-    price_type: str
+    product_key: str  # from ObservationDatasetOut.product_keys
+    price_type: str  # one of the dataset's price types, or "range" for its min/max pair
     entity_id: str | None = None  # None: product level (median across entities, entity count stated)
     freq: Literal["day", "week", "month"] | None = (
         None  # None: the dataset's own frequency; never finer than it
