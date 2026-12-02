@@ -1130,6 +1130,48 @@
     }
    }
   },
+  "/api/v1/sources/data-freshness": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Joriy snapshot yangiligi: ma’lumot sinfi va to‘plam bo‘yicha (eng yangi kuzatuv, e’lon, keyingi davr)",
+    "operationId": "get_data_freshness_api_v1_sources_data_freshness_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DataFreshnessOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/exchange-coverage": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Birja qamrovi: har bir mahsulot uchun birja narxi bormi, ro‘yxatda bormi yoki ochiq ma’lumot yo‘qmi",
+    "operationId": "get_exchange_coverage_api_v1_sources_exchange_coverage_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExchangeCoverageOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/sources/runs": {
    "get": {
     "tags": [
@@ -2083,6 +2125,83 @@
         }
        ],
        "title": "Date To"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/observations/regions": {
+   "get": {
+    "tags": [
+     "observations"
+    ],
+    "summary": "Bitta davr: qatorning hududlar (yoki tumanlar) bo‘yicha qiymatlari va oldingi davrga o‘zgarishi",
+    "operationId": "get_regions_api_v1_observations_regions_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Price Type"
+      }
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Period"
       }
      }
     ],
@@ -12627,6 +12746,59 @@
     ],
     "title": "ClaimOut"
    },
+   "ClassFreshnessOut": {
+    "properties": {
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "datasets": {
+      "type": "integer",
+      "title": "Datasets"
+     },
+     "rows": {
+      "type": "integer",
+      "title": "Rows"
+     },
+     "newest_obs_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Newest Obs Date"
+     },
+     "newest_receipt_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Newest Receipt At"
+     },
+     "overdue": {
+      "type": "integer",
+      "title": "Overdue"
+     }
+    },
+    "type": "object",
+    "required": [
+     "data_class",
+     "datasets",
+     "rows",
+     "newest_obs_date",
+     "newest_receipt_at",
+     "overdue"
+    ],
+    "title": "ClassFreshnessOut"
+   },
    "ColumnProfileOut": {
     "properties": {
      "table_name": {
@@ -12931,6 +13103,67 @@
     ],
     "title": "DataContext"
    },
+   "DataFreshnessOut": {
+    "properties": {
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "contract_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contract Version"
+     },
+     "built_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Built At"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "title": "As Of"
+     },
+     "classes": {
+      "items": {
+       "$ref": "#/components/schemas/ClassFreshnessOut"
+      },
+      "type": "array",
+      "title": "Classes"
+     },
+     "datasets": {
+      "items": {
+       "$ref": "#/components/schemas/DatasetFreshnessOut"
+      },
+      "type": "array",
+      "title": "Datasets"
+     }
+    },
+    "type": "object",
+    "required": [
+     "snapshot_id",
+     "contract_version",
+     "built_at",
+     "as_of",
+     "classes",
+     "datasets"
+    ],
+    "title": "DataFreshnessOut",
+    "description": "Freshness per data class and dataset of the current snapshot (the Monitoring Center's KPI strip, /manbalar).\nGET /sources/freshness stays the per-source reading (received files, runs, expected cadence)."
+   },
    "DataTableBlock": {
     "properties": {
      "type": {
@@ -13094,6 +13327,187 @@
      "origin_ref"
     ],
     "title": "DatasetFileOut"
+   },
+   "DatasetFreshnessOut": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "rows": {
+      "type": "integer",
+      "title": "Rows"
+     },
+     "freq": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "day",
+         "week",
+         "month",
+         "quarter"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Freq"
+     },
+     "newest_obs_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Newest Obs Date"
+     },
+     "available_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available From"
+     },
+     "retrospective_basis": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retrospective Basis"
+     },
+     "publication_lag_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Publication Lag Days"
+     },
+     "lag_kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "stated",
+         "observed",
+         "lower_bound",
+         "unknown"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lag Kind"
+     },
+     "publication_basis": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Publication Basis"
+     },
+     "newest_receipt_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Newest Receipt At"
+     },
+     "age_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Days"
+     },
+     "next_period_available_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Period Available From"
+     },
+     "overdue": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Overdue"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "source_id",
+     "label",
+     "data_class",
+     "rows",
+     "freq",
+     "newest_obs_date",
+     "available_from",
+     "retrospective_basis",
+     "publication_lag_days",
+     "lag_kind",
+     "publication_basis",
+     "newest_receipt_at",
+     "age_days",
+     "next_period_available_from",
+     "overdue"
+    ],
+    "title": "DatasetFreshnessOut",
+    "description": "How current one dataset of the current snapshot is, read from the snapshot only (meta.datasets, the obs\ntables, meta.dataset_publication, meta.source_file_receipts) and dated against `as_of` (today in Tashkent)."
    },
    "DatasetInventoryOut": {
     "properties": {
@@ -15449,6 +15863,141 @@
     ],
     "title": "ExchangeCheck",
     "description": "What the public exchange shows for an exchange_listed entry, from obs.exchange_coverage of the current snapshot\n(contract 2.4.0): observed (exchange prices stored), listed_no_prices (active contracts on the newest complete\nuzex.uz listing, no price stored) or no_public_exchange_data (none on that listing under our name rules, no price)."
+   },
+   "ExchangeCoverageItemOut": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "product_label": {
+      "type": "string",
+      "title": "Product Label"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "observed",
+       "listed_no_prices",
+       "no_public_exchange_data"
+      ],
+      "title": "Status"
+     },
+     "checked_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Checked On"
+     },
+     "contracts_listed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contracts Listed"
+     },
+     "unmapped_listed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unmapped Listed"
+     },
+     "observed_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed From"
+     },
+     "observed_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed To"
+     },
+     "datasets": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Datasets"
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "product_label",
+     "status",
+     "checked_on",
+     "contracts_listed",
+     "unmapped_listed",
+     "observed_from",
+     "observed_to",
+     "datasets",
+     "note_uz"
+    ],
+    "title": "ExchangeCoverageItemOut"
+   },
+   "ExchangeCoverageOut": {
+    "properties": {
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "supported": {
+      "type": "boolean",
+      "title": "Supported"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ExchangeCoverageItemOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "not_checked": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Not Checked"
+     }
+    },
+    "type": "object",
+    "required": [
+     "snapshot_id",
+     "data_class",
+     "supported",
+     "items",
+     "not_checked"
+    ],
+    "title": "ExchangeCoverageOut"
    },
    "ExplanationOut": {
     "properties": {
