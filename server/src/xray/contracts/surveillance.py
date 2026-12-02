@@ -63,7 +63,9 @@ class MatrixRequest(StrictModel):
     date_from: date | None = None
     date_to: date | None = None
     mode: EpisodeMode = "strict"
-    min_move_pct: float = Field(default=0.0, ge=0.0, le=50.0)
+    # None: the active price_episode rule's floor (0.01 in v1, above uzex.uz's 1-so‘m rounding jitter); 0 reproduces
+    # the raw spreadsheet.
+    min_move_pct: float | None = Field(default=None, ge=0.0, le=50.0)
     sort: Literal["cumulative_desc", "consecutive_desc", "last_change_desc", "entity"] = "consecutive_desc"
     limit: int = Field(default=50, ge=1, le=500)
     offset: int = Field(default=0, ge=0)
@@ -130,6 +132,8 @@ class MonitoringRule(ApiModel):
 
 class MatrixResponse(ApiModel):
     context: DataContext
+    mode: EpisodeMode  # the episode mode applied
+    min_move_pct: float  # the movement floor applied (request value, or the rule's default)
     dates: list[date]
     calendar: dict[str, bool]  # ISO date -> is_trading_day (basis in limitations)
     rows: list[MatrixRow]
@@ -233,7 +237,7 @@ class EnterpriseSeries(ApiModel):
 
 
 class SurveillanceRunRequest(StrictModel):
-    dataset_id: str
+    dataset_id: str | None = None  # None: every daily dataset in the current snapshot (one stored run per dataset)
 
 
 class SurveillanceRunOut(ApiModel):
