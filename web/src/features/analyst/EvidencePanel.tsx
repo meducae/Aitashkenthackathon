@@ -14,8 +14,7 @@ import { SourceList } from './blocks'
 import styles from './Analyst.module.css'
 
 function titleOf(result: StoredResult): string {
-  const extra = result as StoredResult & { title?: string | null }
-  return extra.title || result.dataset_label
+  return result.title || result.dataset_label
 }
 
 function ResultCard({ result }: { result: StoredResult }) {
@@ -29,8 +28,16 @@ function ResultCard({ result }: { result: StoredResult }) {
       </div>
       <p className={styles.muted}>
         {result.dataset_label} · {formatNumber(result.row_count)} qator
+        {result.truncated ? ` (javobda ${formatNumber(result.rows.length)} tasi saqlangan)` : ''}
         {method.method_id ? ` · usul ${method.method_id}${method.version ? ` v${method.version}` : ''}` : ''}
       </p>
+      {result.eligibility && !result.eligibility.eligible ? (
+        <ul className={styles.notes} aria-label="Yaroqlilik cheklovlari">
+          {(result.eligibility.reasons ?? []).slice(0, 3).map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      ) : null}
       <SourceList sources={result.source_refs} />
       {limitations.length ? (
         <ul className={styles.notes}>

@@ -541,6 +541,7 @@ class AnalystRun:
             result_id=stored[0].result_id if stored else None,
             error=message,
             call_id=call_id,
+            result_ids=[s.result_id for s in stored],
         )
         log_event(
             log,
@@ -582,7 +583,7 @@ class AnalystRun:
             owner_id=self.inp.owner_id,
             run_id=self.inp.run_id,
             tool=spec.name,
-            tool_call_id=None,  # the tool_calls row is written after the results (it references the first one)
+            tool_call_id=None,  # linked when the tool_calls row is written (store.insert_tool_call)
             results=outputs,
             row_cap=spec.row_cap,
         )

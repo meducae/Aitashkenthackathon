@@ -99,6 +99,24 @@ def test_standard_turn_streams_validated_blocks_from_real_results(
     stored = client.get(f"{BASE}/results/{series_id}").json()
     assert stored["provenance"] == "synthetic_evaluation" and stored["dataset_id"] == TRUTH.daily_dataset
     assert len(stored["source_refs"][0]["observation_ids"]) > 50  # the full list stays in the stored result
+    assert (
+        stored["kind"] and stored["title"] and stored["table"] and stored["eligibility"]["eligible"] is True
+    )
+    assert stored["truncated"] is (stored["row_count"] > len(stored["rows"]))
+    with (
+        engine.connect() as conn
+    ):  # migration 0005 columns: class, metadata and the tool call on every new row
+        row = conn.execute(
+            select(ai.analysis_results, ai.tool_calls.c.tool.label("call_tool"))
+            .join(ai.tool_calls, ai.tool_calls.c.id == ai.analysis_results.c.tool_call_id)
+            .where(ai.analysis_results.c.id == uuid.UUID(series_id))
+        ).one()
+    assert (
+        row.provenance == "synthetic_evaluation"
+        and row.call_tool == row.tool
+        and row.table_name == stored["table"]
+    )
+    assert "stored_meta" not in row.method
     cols = [c["name"] for c in stored["columns"]]
     for row in stored["rows"]:
         lo, hi = expected[row[cols.index("period")]]

@@ -130,7 +130,8 @@ def test_refusal_is_a_failure_not_an_answer(client, users, engine, scripted) -> 
     events = ask(client, new_session(client), "Rad etish")
     failed = of(events, "run.failed")[0]
     assert failed["error_category"] == "refusal" and of(events, "block") == []
-    assert _run_row(engine, failed["run_id"]).error_category == error_category("refusal")
+    assert _run_row(engine, failed["run_id"]).error_category == "refusal"  # a category since migration 0005
+    assert error_category("context_window") == "context_window" and error_category("unheard_of") == "internal"
 
 
 def test_cancel_stops_the_provider_stream(client, users, engine, scripted) -> None:  # type: ignore[no-untyped-def]

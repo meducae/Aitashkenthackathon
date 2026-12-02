@@ -4,6 +4,7 @@ filters by it: a session, run or result of another user is reported as not found
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -401,12 +402,9 @@ def record_model_usage(
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
         "cache_read_tokens": cache_read,
+        "cache_write_tokens": cache_write,
         "estimated_cost_usd": Decimal(str(cost)),
     }
-    if "cache_write_tokens" in u.c:  # requested column (lead); until then cache writes count in input totals
-        values["cache_write_tokens"] = cache_write
-    else:
-        values["input_tokens"] = input_tokens + cache_write
     stmt = insert(u).values(**values)
     set_ = {
         name: getattr(u.c, name) + getattr(stmt.excluded, name)
@@ -418,9 +416,7 @@ def record_model_usage(
 
 def used_tokens(conn: Connection, owner_id: str, day: date) -> int:
     """Tokens charged against the daily budget: input (incl. cache writes) and output; cache reads excluded."""
-    charged = u.c.input_tokens + u.c.output_tokens
-    if "cache_write_tokens" in u.c:
-        charged = charged + u.c.cache_write_tokens
+    charged = u.c.input_tokens + u.c.output_tokens + u.c.cache_write_tokens
     total = conn.execute(
         select(func.coalesce(func.sum(charged), 0)).where(u.c.owner_id == _uuid(owner_id), u.c.day == day)
     ).scalar_one()
@@ -442,7 +438,10 @@ def insert_tool_call(
     result_id: str | None,
     error: str | None,
     call_id: str | None = None,
+    result_ids: Sequence[str] = (),
 ) -> str:
+    """The audited tool call. Its results were stored first (the row names the first one), so they are linked to the
+    call here, in the same transaction (ai.analysis_results.tool_call_id references this row)."""
     ident = _uuid(call_id) if call_id else uuid7()
     conn.execute(
         tc.insert().values(
@@ -460,6 +459,12 @@ def insert_tool_call(
             error=error,
         )
     )
+    if result_ids:
+        conn.execute(
+            update(ai.analysis_results)
+            .where(ai.analysis_results.c.id.in_([_uuid(i) for i in result_ids]))
+            .values(tool_call_id=ident)
+        )
     conn.execute(update(r).where(r.c.id == _uuid(run_id)).values(tool_call_count=r.c.tool_call_count + 1))
     return str(ident)
 

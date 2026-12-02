@@ -34,10 +34,9 @@ from xray.db.schema import ai
 
 NUMERIC_TYPES = frozenset({"number", "integer", "decimal"})
 AGGREGATES = ("min", "max", "first", "last", "sum", "mean", "median")
-# Columns the lead adds to ai.analysis_results (requested 2026-12-02). Until the migration lands the same values are
-# kept in the `method` JSONB under this key, and read back from there.
+# Rows stored before migration 0005 kept kind, title, table, dataset label, class and eligibility in the `method`
+# JSONB under this key; they are read back from there. New rows use the columns and never write it.
 _META_KEY = "stored_meta"
-_META_COLUMNS = ("kind", "title", "table_name", "dataset_label", "provenance", "eligibility", "tool_call_id")
 
 
 @dataclass(frozen=True)
@@ -97,16 +96,12 @@ class Stored:
             "quality": self.quality,
             "method": self.method,
             "created_at": self.created_at,
-        }
-        extra = {
             "kind": self.kind,
             "title": self.title,
             "table": self.table,
             "eligibility": self.eligibility,
             "truncated": self.truncated,
         }
-        # Fields the contract gains with the requested change; set only once StoredResult has them.
-        payload.update({k: v for k, v in extra.items() if k in StoredResult.model_fields})
         return StoredResult.model_validate(payload)
 
 
@@ -256,7 +251,6 @@ def store_results(
 ) -> list[Stored]:
     """Insert every table of every result; returns the stored rows in order (primary table first)."""
     stored: list[Stored] = []
-    has_columns = {name: name in ai.analysis_results.c for name in _META_COLUMNS}
     for result in results:
         facts = {f.name: f.model_dump(mode="json") for f in result.facts}
         source_refs = [ref.model_dump(mode="json") for ref in result.source_refs]
@@ -266,19 +260,7 @@ def store_results(
             result_id = uuid7()
             columns = [c.model_dump(mode="json") for c in table.columns] if table else []
             rows = _json_rows(table.rows[:row_cap]) if table else []
-            row_count = table.row_count if table else 0
-            truncated = bool(table and (table.truncated or len(table.rows) > row_cap))
-            meta = {
-                "kind": result.kind,
-                "title": title,
-                "table_name": table.name if table else None,
-                "dataset_label": result.context.dataset_label,
-                "provenance": result.context.provenance.value,
-                "eligibility": eligibility,
-                "tool_call_id": tool_call_id,
-                "truncated": truncated,
-            }
-            method = result.method.model_dump(mode="json")
+            row_count = max(table.row_count, len(table.rows)) if table else 0
             values: dict[str, Any] = {
                 "id": result_id,
                 "owner_id": uuid.UUID(owner_id),
@@ -293,14 +275,15 @@ def store_results(
                 "facts": facts,
                 "source_refs": source_refs,
                 "quality": quality,
+                "method": result.method.model_dump(mode="json"),
+                "kind": result.kind,
+                "title": title,
+                "table_name": table.name if table else None,
+                "dataset_label": result.context.dataset_label,
+                "provenance": result.context.provenance.value,
+                "eligibility": eligibility,
+                "tool_call_id": uuid.UUID(tool_call_id) if tool_call_id else None,
             }
-            if all(has_columns.values()):
-                values.update({k: meta[k] for k in _META_COLUMNS if k != "tool_call_id"})
-                values["tool_call_id"] = uuid.UUID(tool_call_id) if tool_call_id else None
-                method = {**method, _META_KEY: {"truncated": truncated}}
-            else:
-                method = {**method, _META_KEY: meta}
-            values["method"] = method
             conn.execute(ai.analysis_results.insert().values(**values))
             stored.append(_from_values(values, utcnow()))
     return stored
@@ -353,7 +336,8 @@ def _from_values(values: dict[str, Any], created_at: datetime) -> Stored:
         method=method,
         eligibility=Eligibility.model_validate(pick("eligibility", {"eligible": True}) or {"eligible": True}),
         created_at=created_at,
-        truncated=bool(meta.get("truncated", False)),
+        truncated=int(values.get("row_count") or 0)
+        > len(values.get("rows") or []),  # rows cut to the inline cap
     )
 
 
