@@ -5,13 +5,13 @@
  * reviewed), attach authorized records, re-run the affected evaluations and export the structured report. Every step is
  * kept in the request's history. The system never contacts enterprises or decides anything.
  */
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { problemMessage } from '../../api/client'
 import { Badge, Button, Checkbox, Dialog, Notice, Select, TextArea, TextField } from '../../design-system/components'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
 import { downloadFile } from '../shared/download'
-import { reportPath, useAttachEvidence, useRecalculate, useReviewRequest } from './api'
-import type { EvidenceRequest, HypothesisRunSummary, MarketEvent, RecommendedActions } from './contract.draft'
+import { reportPath, useCreateRecord, useRecalculate, useRecords, useReviewRequest, useUploadAttachment, useWithdrawRecord, type CaseAttachment } from './api'
+import type { AnalystEvidenceOut, EvidenceRequest, HypothesisRunSummary, MarketEvent, RecommendedActions } from './contract.draft'
 import { AVAILABILITY_UZ, NEXT_REVIEW, REVIEW_STATUS_UZ, type ReviewStatus } from './model'
 import { QueryBlock, Region } from './parts'
 import styles from './HypothesesPage.module.css'
@@ -26,7 +26,6 @@ const REVIEW_TONE: Record<ReviewStatus, 'neutral' | 'info' | 'warning' | 'succes
   not_needed: 'neutral',
 }
 
-const SHA256 = /^[0-9a-f]{64}$/
 const MAX_HYPOTHESES = 14
 
 export function ActionQueue({
@@ -36,6 +35,7 @@ export function ActionQueue({
   q,
   canWrite,
   onSelectHypothesis,
+  attachments,
 }: {
   caseId: string
   event: MarketEvent
@@ -43,6 +43,8 @@ export function ActionQueue({
   q: { isPending: boolean; error: unknown; data: RecommendedActions | undefined; refetch: () => unknown }
   canWrite: boolean
   onSelectHypothesis: (id: string) => void
+  /** The case's evidence; an analyst record references one of its attachments. */
+  attachments: readonly CaseAttachment[]
 }) {
   const [exportError, setExportError] = useState<unknown>(null)
   const [exporting, setExporting] = useState(false)
@@ -72,7 +74,7 @@ export function ActionQueue({
       actions={
         <>
           {canWrite && <RecalculateButton caseId={caseId} run={run} />}
-          {canWrite && <AttachRecordButton caseId={caseId} event={event} requests={q.data?.evidence_requests ?? []} />}
+          {canWrite && <AttachRecordButton caseId={caseId} event={event} requests={q.data?.evidence_requests ?? []} attachments={attachments} />}
           <Button size="sm" variant="secondary" iconStart="download" isLoading={exporting} onPress={() => void exportReport()}>
             Hisobot (JSON)
           </Button>
@@ -92,6 +94,7 @@ export function ActionQueue({
       <QueryBlock q={q} label="Dalil so‘rovlari" height="10rem">
         {(actions) => <Queue caseId={caseId} actions={actions} canWrite={canWrite} onSelectHypothesis={onSelectHypothesis} />}
       </QueryBlock>
+      <Records caseId={caseId} eventId={event.event_id} attachments={attachments} canWrite={canWrite} />
     </Region>
   )
 }
@@ -324,60 +327,195 @@ function RecalculateButton({ caseId, run }: { caseId: string; run: HypothesisRun
   )
 }
 
-async function sha256Hex(file: File): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+const RECORD_STATUS: Record<AnalystEvidenceOut['status'], { label: string; tone: 'neutral' | 'info' }> = {
+  active: { label: 'Faol', tone: 'info' },
+  superseded: { label: 'Almashtirilgan', tone: 'neutral' },
+  withdrawn: { label: 'Qaytarib olingan', tone: 'neutral' },
 }
 
+/** The event's analyst records: what was attached, whether it was checked against its document, and its status. */
+function Records({ caseId, eventId, attachments, canWrite }: { caseId: string; eventId: string; attachments: readonly CaseAttachment[]; canWrite: boolean }) {
+  const q = useRecords(caseId)
+  return (
+    <>
+      <h3 className={styles.subhead}>Tahlilchi yozuvlari</h3>
+      <QueryBlock q={q} label="Tahlilchi yozuvlari" height="6rem">
+        {(all) => {
+          const records = all.filter((r) => r.event_id === eventId)
+          if (records.length === 0) return <p className={styles.muted}>Bu hodisaga vakolatli yozuv biriktirilmagan.</p>
+          const titles = new Map(attachments.map((a) => [a.id, a.title]))
+          return (
+            <div className={styles.frame} role="region" aria-label="Tahlilchi yozuvlari" tabIndex={0}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Yozuv</th>
+                    <th scope="col">Gipotezalar</th>
+                    <th scope="col">Tekshirilgan</th>
+                    <th scope="col">Holat</th>
+                    <th scope="col">Kim · qachon</th>
+                    {canWrite && <th scope="col">Amal</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {records.map((r) => (
+                    <tr key={r.record_id}>
+                      <th scope="row">
+                        {r.title}
+                        {r.attachment_evidence_id && <p className={styles.muted}>Hujjat: {titles.get(r.attachment_evidence_id) ?? r.attachment_evidence_id.slice(0, 8)}</p>}
+                        {r.note && <p className={styles.muted}>{r.note}</p>}
+                        {r.withdrawn_reason && <p className={styles.muted}>Qaytarib olish sababi: {r.withdrawn_reason}</p>}
+                      </th>
+                      <td>{r.hypothesis_ids.join(', ')}</td>
+                      <td>
+                        {r.verified
+                          ? `Ha${r.verified_by ? `, ${r.verified_by.display_name}` : ''}`
+                          : 'Yo‘q — faqat kontekst, bahoni o‘zgartirmaydi'}
+                      </td>
+                      <td>
+                        <Badge size="sm" tone={RECORD_STATUS[r.status].tone}>
+                          {RECORD_STATUS[r.status].label}
+                        </Badge>
+                      </td>
+                      <td>
+                        {r.created_by.display_name} · {formatDateTime(r.created_at)}
+                      </td>
+                      {canWrite && <td>{r.status === 'active' ? <WithdrawButton caseId={caseId} record={r} /> : <span className={styles.muted}>—</span>}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        }}
+      </QueryBlock>
+    </>
+  )
+}
+
+function WithdrawButton({ caseId, record }: { caseId: string; record: AnalystEvidenceOut }) {
+  const withdraw = useWithdrawRecord(caseId)
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  return (
+    <>
+      <Button size="sm" variant="secondary" onPress={() => setOpen(true)}>
+        Qaytarib olish
+      </Button>
+      <Dialog
+        title="Yozuvni qaytarib olish"
+        isOpen={open}
+        onOpenChange={(o) => {
+          setOpen(o)
+          if (!o) withdraw.reset()
+        }}
+        isLocked={withdraw.isPending}
+        size="md"
+        footer={(close) => (
+          <div className={styles.actions}>
+            <Button variant="secondary" onPress={close} isDisabled={withdraw.isPending}>
+              Bekor qilish
+            </Button>
+            <Button
+              variant="primary"
+              isLoading={withdraw.isPending}
+              isDisabled={!reason.trim()}
+              onPress={() =>
+                withdraw.mutate(
+                  { record_id: record.record_id, reason: reason.trim() },
+                  {
+                    onSuccess: () => {
+                      setReason('')
+                      close()
+                    },
+                  },
+                )
+              }
+            >
+              Qaytarib olish
+            </Button>
+          </div>
+        )}
+      >
+        <div className={styles.form}>
+          <p className={styles.text}>
+            «{record.title}» keyingi hisoblarga kirmaydi. Avvalgi natijalar va yozuvning o‘zi tarixda saqlanadi.
+          </p>
+          <TextArea label="Sabab" value={reason} onChange={setReason} rows={3} isRequired />
+          {withdraw.error && (
+            <Notice tone="critical" title="Qaytarib olinmadi">
+              {problemMessage(withdraw.error)}
+            </Notice>
+          )}
+        </div>
+      </Dialog>
+    </>
+  )
+}
+
+const NEW_FILE = '__new'
+
 /**
- * An authorized record (a document identified by its sha256, with its link) attached to the event's hypotheses. The
- * file is hashed in the browser and never uploaded here: the document itself goes to the case's attachments.
+ * An authorized record attached to the event's hypotheses. Its document is case evidence: an attachment the case
+ * already holds, or a file uploaded here to the case (the server computes its sha256). The record enters the next run
+ * of the hypotheses it names and never changes an earlier one.
  */
-function AttachRecordButton({ caseId, event, requests }: { caseId: string; event: MarketEvent; requests: readonly EvidenceRequest[] }) {
-  const attach = useAttachEvidence(caseId)
+function AttachRecordButton({
+  caseId,
+  event,
+  requests,
+  attachments,
+}: {
+  caseId: string
+  event: MarketEvent
+  requests: readonly EvidenceRequest[]
+  attachments: readonly CaseAttachment[]
+}) {
+  const upload = useUploadAttachment(caseId)
+  const create = useCreateRecord(caseId)
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
-  const [name, setName] = useState('')
-  const [sha, setSha] = useState('')
-  const [url, setUrl] = useState('')
+  const [documentId, setDocumentId] = useState<string>(attachments[0]?.id ?? NEW_FILE)
+  const [file, setFile] = useState<File | null>(null)
   const [note, setNote] = useState('')
   const [verified, setVerified] = useState(false)
   const [requestId, setRequestId] = useState<string>('')
-  const [hashing, setHashing] = useState(false)
-  const [hashError, setHashError] = useState<string | null>(null)
-  const latestFile = useRef<File | null>(null)
   const request = requests.find((r) => r.request_id === requestId)
   const candidates = request ? request.hypothesis_ids : [...new Set(requests.flatMap((r) => r.hypothesis_ids))]
   // The contract takes at most 14 hypotheses per record; the dialog lists exactly the ones sent.
   const hypothesisIds = candidates.slice(0, MAX_HYPOTHESES)
-  const valid = title.trim().length > 0 && name.trim().length > 0 && SHA256.test(sha) && hypothesisIds.length > 0 && !hashing
-  const hashFile = (f: File) => {
-    latestFile.current = f
-    setName(f.name)
-    setSha('')
-    setHashError(null)
-    setHashing(true)
-    sha256Hex(f).then(
-      (hex) => {
-        if (latestFile.current === f) setSha(hex)
-      },
-      () => {
-        if (latestFile.current === f) setHashError('Brauzer faylning sha256 qiymatini hisoblay olmadi; qiymatni qo‘lda kiriting.')
-      },
-    ).finally(() => {
-      if (latestFile.current === f) setHashing(false)
-    })
-  }
+  const pending = upload.isPending || create.isPending
+  const hasDocument = documentId === NEW_FILE ? file !== null : documentId !== ''
+  const valid = title.trim().length >= 3 && hasDocument && hypothesisIds.length > 0
   const reset = () => {
     setTitle('')
-    setName('')
-    setSha('')
-    setUrl('')
+    setFile(null)
     setNote('')
     setVerified(false)
     setRequestId('')
-    setHashError(null)
-    latestFile.current = null
+    upload.reset()
+    create.reset()
+  }
+  const submit = async (close: () => void) => {
+    try {
+      const attachmentId =
+        documentId === NEW_FILE && file ? (await upload.mutateAsync({ file, title: title.trim(), data_class: event.data_origin })).id : documentId
+      await create.mutateAsync({
+        event_id: event.event_id,
+        title: title.trim(),
+        data_class: event.data_origin,
+        hypothesis_ids: hypothesisIds as [string, ...string[]],
+        request_id: request?.request_id ?? null,
+        attachment_evidence_id: attachmentId,
+        records: [],
+        verified,
+        note: note.trim() || null,
+      })
+      reset()
+      close()
+    } catch {
+      // Shown from the mutation's error below; an uploaded file stays in the case's attachments.
+    }
   }
   return (
     <>
@@ -389,41 +527,16 @@ function AttachRecordButton({ caseId, event, requests }: { caseId: string; event
         isOpen={open}
         onOpenChange={(o) => {
           setOpen(o)
-          if (!o) attach.reset()
+          if (!o) reset()
         }}
-        isLocked={attach.isPending}
+        isLocked={pending}
         size="lg"
         footer={(close) => (
           <div className={styles.actions}>
-            <Button variant="secondary" onPress={close} isDisabled={attach.isPending}>
+            <Button variant="secondary" onPress={close} isDisabled={pending}>
               Bekor qilish
             </Button>
-            <Button
-              variant="primary"
-              isLoading={attach.isPending}
-              isDisabled={!valid}
-              onPress={() =>
-                attach.mutate(
-                  {
-                    event_id: event.event_id,
-                    title: title.trim(),
-                    data_class: event.data_origin,
-                    hypothesis_ids: hypothesisIds as [string, ...string[]],
-                    request_id: request?.request_id ?? null,
-                    document: { name: name.trim(), sha256: sha, url: url.trim() || null, retrieved_at: null },
-                    records: [],
-                    verified,
-                    note: note.trim() || null,
-                  },
-                  {
-                    onSuccess: () => {
-                      reset()
-                      close()
-                    },
-                  },
-                )
-              }
-            >
+            <Button variant="primary" isLoading={pending} isDisabled={!valid} onPress={() => void submit(close)}>
               Biriktirish
             </Button>
           </div>
@@ -431,8 +544,8 @@ function AttachRecordButton({ caseId, event, requests }: { caseId: string; event
       >
         <div className={styles.form}>
           <p className={styles.note}>
-            Yozuv avvalgi natijani o‘zgartirmaydi: u nomlangan gipotezalarning keyingi hisobiga kiradi. Fayl brauzerda sha256 bilan
-            aniqlanadi va bu yerdan yuborilmaydi; hujjatning o‘zi tekshiruv ilovalariga biriktiriladi.
+            Yozuv avvalgi natijani o‘zgartirmaydi: u nomlangan gipotezalarning keyingi hisobiga kiradi. Hujjat tekshiruv ilovasi sifatida saqlanadi;
+            uning sha256 qiymatini server hisoblaydi.
           </p>
           <Select
             label="So‘rovga javob (ixtiyoriy)"
@@ -441,35 +554,25 @@ function AttachRecordButton({ caseId, event, requests }: { caseId: string; event
             onSelectionChange={(k) => setRequestId(String(k ?? ''))}
           />
           <TextField label="Sarlavha" value={title} onChange={setTitle} isRequired />
-          <label className={styles.text}>
-            Hujjat fayli (sha256 brauzerda hisoblanadi){' '}
-            <input
-              type="file"
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                if (f) hashFile(f)
-              }}
-            />
-          </label>
-          <TextField label="Hujjat nomi" value={name} onChange={setName} isRequired />
-          <TextField
-            label="SHA-256"
-            value={sha}
-            onChange={(v) => setSha(v.trim().toLowerCase())}
-            isRequired
-            errorMessage={sha && !SHA256.test(sha) ? '64 ta o‘n oltilik belgi' : undefined}
-            isInvalid={Boolean(sha) && !SHA256.test(sha)}
+          <Select
+            label="Hujjat"
+            options={[
+              ...attachments.map((a) => ({ id: a.id, label: `${a.title} · sha256 ${a.content_sha256.slice(0, 12)}…` })),
+              { id: NEW_FILE, label: 'Yangi fayl yuklash' },
+            ]}
+            selectedKey={documentId}
+            onSelectionChange={(k) => setDocumentId(String(k ?? NEW_FILE))}
           />
-          <TextField label="Manba havolasi (ixtiyoriy)" value={url} onChange={setUrl} />
+          {documentId === NEW_FILE && (
+            <label className={styles.text}>
+              Fayl (tekshiruv ilovalariga yuklanadi){' '}
+              <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            </label>
+          )}
           <TextArea label="Izoh" value={note} onChange={setNote} rows={2} />
           <Checkbox isSelected={verified} onChange={setVerified}>
-            Yozuv manbasi bilan solishtirib tekshirildi (tekshirilmagan yozuv faqat kontekst sifatida olinadi)
+            Yozuv hujjat bilan solishtirib tekshirildi (tekshirilmagan yozuv faqat kontekst sifatida olinadi)
           </Checkbox>
-          {hashError && (
-            <Notice tone="warning" title="Fayl aniqlanmadi">
-              {hashError}
-            </Notice>
-          )}
           <p className={styles.muted}>Gipotezalar: {hypothesisIds.join(', ') || '—'}</p>
           {candidates.length > hypothesisIds.length && (
             <p className={styles.muted}>
@@ -477,9 +580,14 @@ function AttachRecordButton({ caseId, event, requests }: { caseId: string; event
               aniq so‘rovni tanlang.
             </p>
           )}
-          {attach.error && (
-            <Notice tone="critical" title="Biriktirilmadi">
-              {problemMessage(attach.error)}
+          {upload.error && (
+            <Notice tone="critical" title="Fayl yuklanmadi">
+              {problemMessage(upload.error)}
+            </Notice>
+          )}
+          {create.error && (
+            <Notice tone="critical" title="Yozuv biriktirilmadi">
+              {problemMessage(create.error)}
             </Notice>
           )}
         </div>
