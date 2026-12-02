@@ -155,16 +155,20 @@ function drawAnchors(
       const y0 = Math.min(...pts.map((p) => p.y)) - pad
       const y1 = Math.max(...pts.map((p) => p.y)) + pad
       brackets(ctx, x0, y0, x1, y1, compact ? 8 : 12, `rgba(${ACCENT}, ${0.9 * a})`, easeOutCubic(f.hudCluster))
-      ctx.font = `500 ${compact ? 9 : 10}px ${MONO}`
-      const text = 'SINXRON SIGNAL · 3 MUSTAQIL EGA · NAMUNA'
-      const tw = ctx.measureText(text).width
-      const tx = Math.min(Math.max(x0, 8), w - tw - 14)
-      // Caption sits under the bracket: the top of the frame already carries anchor labels.
-      ctx.fillStyle = `rgba(4, 12, 16, ${0.75 * a})`
-      ctx.fillRect(tx, y1 + 8, tw + 10, 16)
-      placed.push({ x: tx, y: y1 + 8, w: tw + 10, h: 16 })
-      ctx.fillStyle = `rgba(${ACCENT}, ${a})`
-      ctx.fillText(scramble(text, f.glitch * f.glitchLocal, f.glitchSeed), tx + 5, y1 + 11)
+      // The caption describes the illustrative sample, so it shows only with the sample (timeline SAMPLE_PANELS).
+      const captionA = a * f.sample
+      if (captionA > 0.01) {
+        ctx.font = `500 ${compact ? 9 : 10}px ${MONO}`
+        const text = 'SINXRON SIGNAL · 3 MUSTAQIL EGA · NAMUNA'
+        const tw = ctx.measureText(text).width
+        const tx = Math.min(Math.max(x0, 8), w - tw - 14)
+        // Caption sits under the bracket: the top of the frame already carries anchor labels.
+        ctx.fillStyle = `rgba(4, 12, 16, ${0.75 * captionA})`
+        ctx.fillRect(tx, y1 + 8, tw + 10, 16)
+        placed.push({ x: tx, y: y1 + 8, w: tw + 10, h: 16 })
+        ctx.fillStyle = `rgba(${ACCENT}, ${captionA})`
+        ctx.fillText(scramble(text, f.glitch * f.glitchLocal, f.glitchSeed), tx + 5, y1 + 11)
+      }
 
       // Trace back to the flagged rows in the ledger: the pattern on the emblem is those rows.
       if (layout.mode === 'side' && f.ledgerFlag > 0.01 && layout.flaggedRowsY !== null) {
@@ -207,7 +211,9 @@ function drawAnchors(
     ctx.fillStyle = `rgba(${color}, ${v * dim})`
     ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 2, 2)
 
-    const clusterLabel = inCluster && clusterA > 0.05
+    // Flagged anchors carry the sample sellers' names and figures only while the sample is shown; otherwise they are
+    // observation points like the rest.
+    const clusterLabel = inCluster && clusterA > 0.05 && f.sample > 0.05
     if (!clusterLabel && (!def.label || compact)) continue
     const dx = p.x - bounds.cx
     const dy = p.y - bounds.cy

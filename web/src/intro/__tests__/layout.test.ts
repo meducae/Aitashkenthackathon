@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeLayout, panelHeights } from '../engine/panels'
+import { SAMPLE_PANELS } from '../timeline'
 
 // Representative emblem aspect (width / height) from the contour data; the layout must hold for
 // anything close to it.
@@ -24,7 +25,7 @@ const VIEWPORTS: [number, number][] = [
 describe('computeLayout', () => {
   it.each(VIEWPORTS)('keeps panels on screen and clear of the emblem at %ix%i', (w, h) => {
     const compact = isCompact(w)
-    const { layout, emblemPx, liftPx } = computeLayout(w, h, compact, ASPECT)
+    const { layout, emblemPx, liftPx } = computeLayout(w, h, compact, ASPECT, true)
     const emblemW = emblemPx * ASPECT
     expect(emblemPx).toBeGreaterThan(0)
     expect(emblemW).toBeLessThanOrEqual(w)
@@ -61,7 +62,7 @@ describe('computeLayout', () => {
   })
 
   it('picks the expected mode for the target viewports', () => {
-    const mode = (w: number, h: number) => computeLayout(w, h, isCompact(w), ASPECT).layout.mode
+    const mode = (w: number, h: number) => computeLayout(w, h, isCompact(w), ASPECT, true).layout.mode
     expect(mode(1920, 1080)).toBe('side')
     expect(mode(1440, 900)).toBe('side')
     expect(mode(1024, 768)).toBe('dock')
@@ -74,7 +75,22 @@ describe('computeLayout', () => {
   })
 
   it('only side mode has a ledger-to-cluster trace anchor', () => {
-    expect(computeLayout(1440, 900, false, ASPECT).layout.flaggedRowsY).not.toBeNull()
-    expect(computeLayout(390, 844, true, ASPECT).layout.flaggedRowsY).toBeNull()
+    expect(computeLayout(1440, 900, false, ASPECT, true).layout.flaggedRowsY).not.toBeNull()
+    expect(computeLayout(390, 844, true, ASPECT, true).layout.flaggedRowsY).toBeNull()
+  })
+
+  it.each(VIEWPORTS)('with the sample hidden (the default) centres the emblem at %ix%i, nothing reserved', (w, h) => {
+    expect(SAMPLE_PANELS).toBe(0)
+    const compact = isCompact(w)
+    const plan = computeLayout(w, h, compact, ASPECT)
+    expect(plan.layout.mode).toBe('none')
+    expect(plan.liftPx).toBe(0)
+    expect(plan.layout.flaggedRowsY).toBeNull()
+    expect(plan.emblemPx * ASPECT).toBeLessThanOrEqual(w)
+    expect(plan.emblemPx).toBeLessThanOrEqual(h)
+    // Never smaller than with the panels, and on wide screens exactly the size it had beside them.
+    const withPanels = computeLayout(w, h, compact, ASPECT, true)
+    expect(plan.emblemPx).toBeGreaterThanOrEqual(withPanels.emblemPx)
+    if (withPanels.layout.mode === 'side') expect(plan.emblemPx).toBe(withPanels.emblemPx)
   })
 })
