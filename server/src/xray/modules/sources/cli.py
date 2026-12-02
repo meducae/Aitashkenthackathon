@@ -165,8 +165,8 @@ def _report(args: argparse.Namespace) -> int:
             ).scalar()
         if path is None:
             raise SystemExit(f"snapshot {args.snapshot} is not a ready snapshot")
-    for path in write_reports(Path(args.out) if args.out else None, path):
-        print(f"wrote {path}")
+    for written in write_reports(Path(args.out) if args.out else None, path):
+        print(f"wrote {written}")
     return 0
 
 

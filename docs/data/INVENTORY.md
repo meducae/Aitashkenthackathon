@@ -1,6 +1,6 @@
 # Ma’lumotlar inventari
 
-`xray data report` tomonidan snp_20261202T085448_3bb0d7 snapshotidan yaratilgan (qurilgan: 2026-12-02 13:54 UTC, kod 0+47b3876, kontrakt 2.2.0). Qo‘lda tahrirlamang.
+`xray data report` tomonidan snp_20261202T090010_712fea snapshotidan yaratilgan (qurilgan: 2026-12-02 14:00 UTC, kod 0+5478fab, kontrakt 2.3.0). Qo‘lda tahrirlamang.
 
 ## Datasetlar
 

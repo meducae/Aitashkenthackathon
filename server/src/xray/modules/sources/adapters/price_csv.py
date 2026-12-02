@@ -36,12 +36,21 @@ UNITS_V1 = {
 }
 PRICE_TYPES_V1 = (
     "initial_offered", "listed", "range_min", "range_max", "avg_transaction", "executed", "weighted_avg",
-    "average_market", "district_average", "retail_shelf", "receipt_line", "simulated",
+    "average_market", "district_average", "retail_shelf", "receipt_line", "exchange_quote", "simulated",
 )  # fmt: skip
 RETAIL_TYPES = ("average_market", "district_average", "retail_shelf", "receipt_line")
+EXCHANGE_TYPES = ("range_min", "range_max", "initial_offered", "exchange_quote")  # exist only on an exchange
 REAL_IDENTITY_CLASSES = ("observed_public", "observed_authorized")
 _DECIMAL = re.compile(r"^\d+(?:\.\d{1,4})?$")
 MAX_TEXT = 200
+
+
+def market_type(price_type: str) -> str:
+    """retail for shelf, receipt and market averages; exchange for types only an exchange publishes; wholesale
+    otherwise (a listed or executed price whose market the file does not state)."""
+    if price_type in RETAIL_TYPES:
+        return "retail"
+    return "exchange" if price_type in EXCHANGE_TYPES else "wholesale"
 
 
 def entity_code(entity: str) -> str:
@@ -170,7 +179,7 @@ def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
                 price=norm_price,
                 raw_value=values["price"],
                 published_unit=f"so‘m/{values['unit']}",
-                market_type="retail" if values["price_type"] in RETAIL_TYPES else "exchange",
+                market_type=market_type(values["price_type"]),
                 series_id="",
                 owner_id=values["owner"] or None,
                 owner_verified=bool(values["owner"]),

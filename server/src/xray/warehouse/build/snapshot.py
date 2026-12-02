@@ -279,7 +279,7 @@ def build_into(
             f = observed.SourceFile(str(row.id), row.original_name, parsed, row.data_class, row.sha256)
             d = observed.upload_dataset(f)
             stats[d.dataset_id] = observed.write_prices(con, d, observed._newest_wins([f]), write_ref=False)
-            observed.write_calendar(con, d)
+            observed.write_calendar(con, d, weekdays=True)  # an upload is a sample of sellers (2.3.0)
             _write_dataset(con, d)
             _source_file_rows(con, d.dataset_id, [row])
             datasets.append(d)

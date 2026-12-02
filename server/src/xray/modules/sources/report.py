@@ -108,6 +108,60 @@ def inventory(con: duckdb.DuckDBPyConnection) -> str:
     return "\n".join(lines) + "\n"
 
 
+# The organizer's validated totals (its engine, `~/Desktop/UZEX(saralash)/uzex_engine`), used as the reference the
+# snapshot must reproduce; the snapshot's own figures are computed below.
+ORGANIZER_TARGETS = {
+    "deals": "500 000",
+    "annulled": "33 719",
+    "usd": "6 590",
+    "amount_all": "≈ 220,477 trln",
+    "amount_realized": "≈ 205,739 trln",
+    "class_a": "0",
+    "U01_late_delivery": "17 805",
+    "U02_same_broker_both_sides": "4 562",
+    "U03_paid_delivery_overdue": "120",
+}
+
+
+def reconciliation(con: duckdb.DuckDBPyConnection) -> list[str]:
+    row = con.execute(
+        "SELECT count(*), count(*) FILTER (WHERE status = 'annulled'), count(*) FILTER (WHERE currency = 'USD'), "
+        "sum(amount_uzs), sum(amount_uzs) FILTER (WHERE is_realized) FROM norm.deals "
+        "WHERE dataset_id = 'uzex_registry_sample'"
+    ).fetchone()
+    assert row is not None
+    violations = dict(
+        con.execute(
+            "SELECT rule_id, violations FROM meta.quality_rules WHERE dataset_id = 'uzex_registry_sample'"
+        ).fetchall()
+    )
+    class_a = con.execute(
+        "SELECT count(*), sum(violations) FROM meta.quality_rules WHERE dataset_id = 'uzex_registry_sample' "
+        "AND classification = 'A'"
+    ).fetchone()
+    assert class_a is not None
+    t = ORGANIZER_TARGETS
+    rows = [
+        ["Bitimlar", t["deals"], row[0]],
+        ["Bekor qilingan (Аннулирован)", t["annulled"], row[1]],
+        ["USD dagi bitimlar", t["usd"], row[2]],
+        ["Summa, so‘m (hammasi)", t["amount_all"], f"{row[3]:,}".replace(",", " ")],
+        ["Summa, so‘m (amalga oshgan)", t["amount_realized"], f"{row[4]:,}".replace(",", " ")],
+        [f"A sinf qoidalari ({class_a[0]}) buzilishlari", t["class_a"], class_a[1]],
+        *[[f"`{rule}`", t[rule], violations.get(rule)] for rule in ("U01_late_delivery",
+          "U02_same_broker_both_sides", "U03_paid_delivery_overdue")],
+    ]  # fmt: skip
+    return [
+        "### Moslashtirish (reconciliation)",
+        "",
+        "Tashkilotchi dvigateli tasdiqlagan jami ko‘rsatkichlar va shu snapshotdagi qiymatlar. USD bitimlar reyestrning "
+        "o‘z (fiktiv) kursi bilan, kasr yarimidan juftga yaxlitlab so‘mga o‘girilgan.",
+        "",
+        *_table(["Ko‘rsatkich", "Tashkilotchi", "Snapshot"], rows),
+        "",
+    ]
+
+
 def quality(con: duckdb.DuckDBPyConnection) -> str:
     snap = con.execute("SELECT snapshot_id FROM meta.snapshot").fetchone()
     assert snap is not None
@@ -133,6 +187,8 @@ def quality(con: duckdb.DuckDBPyConnection) -> str:
             ["Qoida", "Tavsif", "Sinf", "Chiqaradimi", "Buzilishlar", "Izoh"],
             [[f"`{r[0]}`", r[1], r[2], "ha" if r[3] else "yo‘q", r[4], r[5]] for r in rules],
         )
+        if dataset_id == "uzex_registry_sample":
+            lines += ["", *reconciliation(con)]
         states = con.execute(
             "SELECT reliability_state, count(*) FROM norm.deals WHERE dataset_id = ? GROUP BY 1 ORDER BY 1",
             [dataset_id],

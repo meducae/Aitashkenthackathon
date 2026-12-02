@@ -1,6 +1,6 @@
 # Ma’lumotlar sifati
 
-`xray data report` tomonidan snp_20261202T085448_3bb0d7 snapshotidan yaratilgan. Qo‘lda tahrirlamang.
+`xray data report` tomonidan snp_20261202T090010_712fea snapshotidan yaratilgan. Qo‘lda tahrirlamang.
 
 Sinflar: A — tasdiqlangan xato (yozuv karantinga tushadi), C — qonuniy, lekin g‘ayrioddiy (yozuv qoladi, topilma qayd etiladi). Tahlilchi qarori (`src.record_decisions`) snapshot qurilishida qo‘llanadi.
 
@@ -38,6 +38,23 @@ Sinflar: A — tasdiqlangan xato (yozuv karantinga tushadi), C — qonuniy, leki
 | `U01_late_delivery` | Shartnoma muddatidan keyin yetkazilgan | C | yo‘q | 17 805 | Haqiqiy kechikish: barcha ko‘rsatkichlarda qoladi. |
 | `U02_same_broker_both_sides` | Ikki tomonda bir broker | C | yo‘q | 4 562 | Bitim broker uchun bir marta sanaladi. |
 | `U03_paid_delivery_overdue` | To‘langan, yetkazilmagan va muddat snapshotda o‘tgan | C | yo‘q | 120 | Snapshotdagi ochiq majburiyat; tuzilgan bitim sifatida sanaladi. |
+
+### Moslashtirish (reconciliation)
+
+Tashkilotchi dvigateli tasdiqlagan jami ko‘rsatkichlar va shu snapshotdagi qiymatlar. USD bitimlar reyestrning o‘z (fiktiv) kursi bilan, kasr yarimidan juftga yaxlitlab so‘mga o‘girilgan.
+
+| Ko‘rsatkich | Tashkilotchi | Snapshot |
+|---|---|---|
+| Bitimlar | 500 000 | 500 000 |
+| Bekor qilingan (Аннулирован) | 33 719 | 33 719 |
+| USD dagi bitimlar | 6 590 | 6 590 |
+| Summa, so‘m (hammasi) | ≈ 220,477 trln | 220 477 157 554 431.87 |
+| Summa, so‘m (amalga oshgan) | ≈ 205,739 trln | 205 738 738 879 694.20 |
+| A sinf qoidalari (27) buzilishlari | 0 | 0 |
+| `U01_late_delivery` | 17 805 | 17 805 |
+| `U02_same_broker_both_sides` | 4 562 | 4 562 |
+| `U03_paid_delivery_overdue` | 120 | 120 |
+
 
 Ishonchlilik holati (norm.deals):
 
