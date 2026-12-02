@@ -8,17 +8,13 @@
  */
 import type { BadgeTone } from '../../design-system/components'
 import type { IconName } from '../../design-system/icons/registry'
+import type { HypothesisEvaluation } from './contract.draft'
 
-/** Whether and how the hypothesis was evaluated (the process). */
-export type EvaluationStatus = 'NOT_APPLICABLE' | 'NOT_EVALUATED' | 'INSUFFICIENT_DATA' | 'EVALUATED' | 'FAILED'
+/** Whether and how the hypothesis was evaluated (the process). Labels are the contract's EVALUATION_STATUS_LABELS_UZ. */
+export type EvaluationStatus = HypothesisEvaluation['evaluation_status']
 
-/** What the evidence says about the hypothesis (the result); only meaningful when it was evaluated. */
-export type EvidenceAssessment =
-  | 'SUPPORTING_EVIDENCE'
-  | 'CONSISTENT_WITH_AVAILABLE_DATA'
-  | 'MIXED_EVIDENCE'
-  | 'CONTRADICTING_EVIDENCE'
-  | 'INCONCLUSIVE'
+/** What the evidence says (the result), set only when evaluated. Labels are the contract's EVIDENCE_ASSESSMENT_LABELS_UZ. */
+export type EvidenceAssessment = NonNullable<HypothesisEvaluation['evidence_assessment']>
 
 export interface StatusPresentation {
   label: string
@@ -30,7 +26,7 @@ export interface StatusPresentation {
 
 export const EVALUATION_STATUS: Record<EvaluationStatus, StatusPresentation> = {
   NOT_APPLICABLE: {
-    label: 'Qo‘llanilmaydi',
+    label: 'Qo‘llanmaydi',
     meaning: 'Bu gipoteza ushbu hodisa turiga taalluqli emas.',
     tone: 'neutral',
     icon: 'minus',
@@ -56,7 +52,7 @@ export const EVALUATION_STATUS: Record<EvaluationStatus, StatusPresentation> = {
   FAILED: {
     // Red is allowed here: a failed evaluation is a validation or execution failure of the analysis, not a finding
     // about any enterprise (decision 17).
-    label: 'Baholashda xato',
+    label: 'Hisob xatosi',
     meaning: 'Baholash bajarilmadi yoki manba tekshiruvidan o‘tmadi; sababi yozib qo‘yilgan.',
     tone: 'critical',
     icon: 'critical',
@@ -65,31 +61,31 @@ export const EVALUATION_STATUS: Record<EvaluationStatus, StatusPresentation> = {
 
 export const EVIDENCE_ASSESSMENT: Record<EvidenceAssessment, StatusPresentation> = {
   SUPPORTING_EVIDENCE: {
-    label: 'Qo‘llab-quvvatlovchi dalil',
+    label: 'Qo‘llab-quvvatlovchi dalil bor',
     meaning: 'Dalil bu tushuntirishni qo‘llab-quvvatlaydi. Bu qonunbuzarlik yo‘qligini ham, borligini ham bildirmaydi.',
     tone: 'success',
     icon: 'check-circle',
   },
   CONSISTENT_WITH_AVAILABLE_DATA: {
-    label: 'Mavjud ma’lumotga mos',
+    label: 'Mavjud ma’lumotga zid emas',
     meaning: 'Mavjud ma’lumot bu tushuntirishga zid emas, lekin uni boshqalaridan ajratib bermaydi.',
     tone: 'success',
     icon: 'check',
   },
   MIXED_EVIDENCE: {
-    label: 'Aralash dalillar',
+    label: 'Dalillar aralash',
     meaning: 'Qo‘llab-quvvatlovchi va zid dalillar bor; masala ochiq.',
     tone: 'warning',
     icon: 'swap',
   },
   CONTRADICTING_EVIDENCE: {
-    label: 'Zid dalil',
+    label: 'Mavjud ma’lumot zid',
     meaning: 'Dalil bu tushuntirishga zid. Bu boshqa tushuntirishni avtomatik tasdiqlamaydi.',
     tone: 'neutral',
     icon: 'close-circle',
   },
   INCONCLUSIVE: {
-    label: 'Aniq xulosa yo‘q',
+    label: 'Xulosa chiqarib bo‘lmaydi',
     meaning: 'Dalil gipotezani tasdiqlash yoki rad etish uchun yetarli emas; masala ochiq.',
     tone: 'warning',
     icon: 'question',

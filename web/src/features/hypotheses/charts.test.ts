@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChartTheme } from '../../charts/theme'
-import { buildObservedExpected, buildWaterfall, residuals, waterfallSteps, type ExpectedSeries, type ObservedPoint } from './charts'
+import { buildMovementComparison, buildObservedSeries, buildWaterfall, timeLabel, waterfallSteps, type ObservedPoint } from './charts'
 
 const theme: ChartTheme = {
   font: 'Onest', text: '#111', textMuted: '#666', grid: '#eee', axis: '#ccc', crosshair: '#999', background: '#fff',
@@ -11,102 +11,97 @@ const theme: ChartTheme = {
 
 const observed: ObservedPoint[] = [
   { date: '2026-11-02', value: 100, observation_id: 'o1' },
-  { date: '2026-11-03', value: null, observation_id: null },
   { date: '2026-11-04', value: 112, observation_id: 'o3' },
 ]
 
-const expected: ExpectedSeries = {
-  level: 0.9,
-  model: 'baseline@1.0.0',
-  points: [
-    { date: '2026-11-02', value: 101, lower: 96, upper: 106 },
-    { date: '2026-11-03', value: 102, lower: 97, upper: 107 },
-    { date: '2026-11-04', value: 103, lower: 98, upper: 108 },
-  ],
-}
+type Series = { id: string; type: string; data: unknown[]; lineStyle?: { type?: string }; xAxisIndex?: number; markLine?: { data: unknown[] }; markArea?: { data: unknown[] } }
 
-type Series = { id: string; type: string; stack?: string; data: unknown[]; lineStyle?: { type?: string }; xAxisIndex?: number }
-
-describe('observed against expected', () => {
-  it('draws observed only when no model was fitted: no expected line, band or residual', () => {
-    const option = buildObservedExpected({ observed, expected: null, markers: [], window: null, unit: 'so‘m/kg' }, theme, {}) as {
-      series: Series[]
-      grid: unknown[]
-      legend: { data: string[] }
-    }
-    expect(option.series.map((s) => s.id)).toEqual(['observed'])
-    expect(option.grid).toHaveLength(1)
-    expect(option.legend.data).toEqual(['Kuzatilgan narx'])
-  })
-
-  it('draws expected dashed with its interval as a stacked band, observed solid, and the residual on its own axis', () => {
-    const option = buildObservedExpected(
-      { observed, expected, markers: [{ date: '2026-11-04', label: 'O‘sish' }], window: { start: '2026-11-03', end: '2026-11-04' }, unit: 'so‘m/kg' },
+describe('observed series', () => {
+  it('draws only the observed prices, with the event window and markers; no expected line exists to draw', () => {
+    const option = buildObservedSeries(
+      { observed, markers: [{ date: '2026-11-04', kind: 'end', label: 'Oxiri' }], window: { start: '2026-11-03', end: '2026-11-04' }, unit: 'so‘m/kg', factor: null },
       theme,
       {},
-    ) as { series: Series[]; grid: unknown[]; yAxis: { id: string }[] }
-    const ids = option.series.map((s) => s.id)
-    expect(ids).toEqual(['interval-lower', 'interval-width', 'expected', 'observed', 'residual'])
-    const byId = Object.fromEntries(option.series.map((s) => [s.id, s]))
-    expect(byId['expected'].lineStyle?.type).toBe('dashed')
-    expect(byId['observed'].lineStyle?.type).toBeUndefined()
-    // The band's visible part is the interval width stacked on the lower edge.
-    expect(byId['interval-lower'].data).toEqual([['2026-11-02', 96], ['2026-11-03', 97], ['2026-11-04', 98]])
-    expect(byId['interval-width'].data).toEqual([['2026-11-02', 10], ['2026-11-03', 10], ['2026-11-04', 10]])
-    expect(byId['interval-lower'].stack).toBe(byId['interval-width'].stack)
-    // A missing observation stays a gap, never interpolated.
-    expect(byId['observed'].data[1]).toEqual(['2026-11-03', null])
-    // The residual has its own grid and axis: never on the price scale.
-    expect(byId['residual'].xAxisIndex).toBe(1)
+    ) as { series: Series[]; grid: unknown[] }
+    expect(option.series.map((s) => s.id)).toEqual(['observed'])
+    expect(option.series[0].lineStyle?.type).toBeUndefined()
+    expect(option.series[0].markLine?.data).toEqual([{ name: 'Oxiri', xAxis: '2026-11-04' }])
+    expect(option.series[0].markArea?.data).toHaveLength(1)
+    expect(option.grid).toHaveLength(1)
+  })
+
+  it('puts a factor on its own grid and axis with its unit, never on the price scale', () => {
+    const option = buildObservedSeries(
+      { observed, markers: [], window: null, unit: 'so‘m/kg', factor: { label: 'USD/UZS', unit: 'so‘m', points: [{ date: '2026-11-02', value: 12900 }] } },
+      theme,
+      {},
+    ) as { series: Series[]; grid: unknown[]; yAxis: { id: string; name: string }[] }
+    const factor = option.series.find((s) => s.id === 'factor')
+    expect(factor?.xAxisIndex).toBe(1)
     expect(option.grid).toHaveLength(2)
-    expect(option.yAxis.map((a) => a.id)).toEqual(['y:price', 'y:residual'])
+    expect(option.yAxis.map((a) => [a.id, a.name])).toEqual([
+      ['y:price', 'so‘m/kg'],
+      ['y:factor', 'so‘m'],
+    ])
   })
+})
 
-  it('prints the true interval bounds in the tooltip, not the band helper values', () => {
-    const option = buildObservedExpected({ observed, expected, markers: [], window: null, unit: 'so‘m/kg' }, theme, { tooltip: {} }) as {
-      tooltip: { formatter: (p: unknown[]) => string }
+describe('time axis labels', () => {
+  it('read back the local date ECharts parsed, whatever the browser time zone', () => {
+    // ECharts turns '2026-11-03' into local midnight; east of UTC that instant is still 2 November in UTC.
+    expect(timeLabel(new Date(2026, 10, 3).getTime())).toBe('03.11.2026')
+    expect(timeLabel(new Date(2026, 0, 1).getTime())).toBe('01.01.2026')
+  })
+})
+
+describe('observed against expected change', () => {
+  it('draws the prediction interval as a floating bar from its lower bound, with expected and observed points', () => {
+    const option = buildMovementComparison({ observed_pct: 9.5, expected_pct: 2.1, low_pct: -1.5, high_pct: 5.8, level: 0.95, residual_pct: 7.2 }, theme, {}) as {
+      series: { id: string; data: unknown[]; stackStrategy?: string }[]
     }
-    const text = option.tooltip.formatter([
-      { seriesId: 'observed', value: ['2026-11-04', 112] },
-      { seriesId: 'residual', value: ['2026-11-04', 9] },
+    const byId = Object.fromEntries(option.series.map((s) => [s.id, s]))
+    expect(byId['interval-base'].data).toEqual([-1.5, null])
+    expect((byId['interval'].data[0] as number).toFixed(1)).toBe('7.3')
+    expect(byId['interval-base'].stackStrategy).toBe('all')
+    expect(byId['points'].data).toEqual([
+      expect.objectContaining({ value: [2.1, 'Kutilgan'] }),
+      expect.objectContaining({ value: [9.5, 'Kuzatilgan'] }),
     ])
-    expect(text).toContain('Kuzatilgan: 112')
-    expect(text).toContain('Kutilgan: 103')
-    expect(text).toMatch(/Oraliq \(90 %\): 98(,00)? – 108/)
-    expect(text).toContain('Qoldiq: 9')
-  })
-
-  it('computes residuals only where both an observation and an expectation exist', () => {
-    expect(residuals(observed, expected)).toEqual([
-      ['2026-11-02', -1],
-      ['2026-11-04', 9],
-    ])
-    expect(residuals(observed, null)).toEqual([])
   })
 })
 
 describe('factor waterfall', () => {
   const d = {
-    total: 12,
-    unit: 'so‘m/kg',
-    unexplained: 2,
+    total_log_points: 12,
+    total_pct: 12.75,
+    unexplained_log_points: 2,
+    unexplained_pct: 2.02,
     contributions: [
-      { factor: 'wholesale', label: 'Ulgurji narx', value: 15, lower: 10, upper: 20 },
-      { factor: 'fx', label: 'Valyuta kursi', value: -5, lower: -8, upper: -2 },
+      { factor: 'wholesale_price', label: 'Ulgurji narx', log_points: 15, pct: 16.18 },
+      { factor: 'usd_uzs', label: 'Valyuta kursi', log_points: -5, pct: -4.88 },
     ],
   }
 
-  it('floats each factor from the running total, then the unexplained remainder, then the total from zero', () => {
-    expect(waterfallSteps(d)).toEqual([
+  it('floats each factor from the running total, then the unexplained part, then the total from zero', () => {
+    expect(waterfallSteps(d).map(({ label, base, height, value, kind }) => ({ label, base, height, value, kind }))).toEqual([
       { label: 'Ulgurji narx', base: 0, height: 15, value: 15, kind: 'factor' },
       { label: 'Valyuta kursi', base: 10, height: 5, value: -5, kind: 'factor' },
-      { label: 'Tushuntirilmagan', base: 10, height: 2, value: 2, kind: 'unexplained' },
-      { label: 'Jami o‘zgarish', base: 0, height: 12, value: 12, kind: 'total' },
+      { label: 'Tushuntirilmagan qism', base: 10, height: 2, value: 2, kind: 'unexplained' },
+      { label: 'Kuzatilgan o‘zgarish', base: 0, height: 12, value: 12, kind: 'total' },
     ])
   })
 
   it('floats steps that cross zero from their lower end', () => {
-    const steps = waterfallSteps({ total: -30, unit: 'x', unexplained: 0, contributions: [{ factor: 'a', label: 'A', value: 20, lower: null, upper: null }, { factor: 'b', label: 'B', value: -50, lower: null, upper: null }] })
+    const steps = waterfallSteps({
+      total_log_points: -30,
+      total_pct: -25.9,
+      unexplained_log_points: 0,
+      unexplained_pct: 0,
+      contributions: [
+        { factor: 'a', label: 'A', log_points: 20, pct: null },
+        { factor: 'b', label: 'B', log_points: -50, pct: null },
+      ],
+    })
     expect(steps[1]).toMatchObject({ base: -30, height: 50 })
     expect(steps[3]).toMatchObject({ base: -30, height: 30, kind: 'total' })
   })

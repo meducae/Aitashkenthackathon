@@ -1,0 +1,236 @@
+/**
+ * Adapters from the hypotheses contract to what the regions draw, and the Uzbek words for its enums. Pure functions:
+ * every number they return is an API value or an exact unit conversion of one (percent ↔ log points).
+ */
+import type { ExplanationOut } from '../../api/generated/contracts'
+import type { CaseRef } from './api'
+import type { Decomposition, EventMarker, MovementComparison } from './charts'
+import type { EvidenceRequest, HypothesisMatrix, MarketEvent, MatrixRow, ObservedExpected } from './contract.draft'
+import { isUnresolved, type EvidenceAssessment } from './status'
+
+export type Availability = EvidenceRequest['current_availability']
+export type ReviewStatus = EvidenceRequest['review_status']
+export type Relationship = 'SUPPORTS' | 'CONTRADICTS' | 'CONSISTENT_WITH' | 'REQUIRES' | 'DEPENDS_ON' | 'ALTERNATIVE_TO' | 'DERIVED_FROM' | 'UNRESOLVED'
+
+export const CASE_STATUS_UZ: Record<CaseRef['status'], string> = {
+  open: 'Ochiq',
+  in_review: 'Ko‘rib chiqilmoqda',
+  awaiting_evidence: 'Dalil kutilmoqda',
+  escalated: 'Yuqoriga uzatilgan',
+  closed_no_action: 'Yopilgan: chora ko‘rilmadi',
+  closed_referred: 'Yopilgan: yuborilgan',
+}
+
+export const CLOSED_STATUSES: ReadonlySet<CaseRef['status']> = new Set(['closed_no_action', 'closed_referred'])
+
+export const EVENT_TYPE_UZ: Record<MarketEvent['event_type'], string> = {
+  sudden_price_increase: 'Keskin narx o‘sishi',
+  persistent_price_increase: 'Davomli narx o‘sishi',
+  structural_change_point: 'Tuzilmaviy o‘zgarish nuqtasi',
+  repeated_parallel_movement: 'Takroriy parallel harakat',
+  abnormal_benchmark_deviation: 'Benchmarkdan g‘ayrioddiy chetlanish',
+  offered_supply_reduction: 'Taklif hajmining qisqarishi',
+  unusual_auction_premium: 'G‘ayrioddiy auksion ustamasi',
+  regional_price_divergence: 'Hududiy narx tafovuti',
+  wholesale_retail_divergence: 'Ulgurji va chakana tafovuti',
+  unusual_price_decrease: 'G‘ayrioddiy narx pasayishi',
+  data_integrity_anomaly: 'Ma’lumot yaxlitligi anomaliyasi',
+  analyst_interval: 'Tahlilchi tanlagan oraliq',
+  simulated_scenario: 'Simulyatsiya stsenariysi',
+}
+
+export const PRICE_CLASS_UZ: Record<MarketEvent['price_class'], string> = {
+  transaction: 'bitim narxi',
+  quotation: 'kotirovka',
+  initial_auction: 'auksion boshlang‘ich narxi',
+  range_bound: 'kunlik oraliq chegarasi',
+  retail: 'chakana narx',
+  aggregate: 'agregat narx',
+  simulated: 'simulyatsiya narxi',
+}
+
+export const MARKET_TYPE_UZ: Record<MarketEvent['market_type'], string> = {
+  exchange: 'birja',
+  wholesale: 'ulgurji',
+  retail: 'chakana',
+}
+
+export const OWNER_VERIFICATION_UZ: Record<MarketEvent['owner_verification'], string> = {
+  verified: 'egalik tasdiqlangan',
+  partly_verified: 'egalik qisman tasdiqlangan',
+  not_verified: 'egalik tasdiqlanmagan',
+  aggregate: 'agregat qator (korxona emas)',
+}
+
+export const ORIGIN_UZ: Record<MarketEvent['source']['origin'], string> = {
+  surveillance_signal: 'Kuzatuv signali',
+  surveillance_episode: 'O‘sish epizodi',
+  screening_signal: 'Skrining signali',
+  analyst_interval: 'Tahlilchi oralig‘i',
+  simulation_run: 'Simulyatsiya',
+}
+
+export const QUALITY_UZ: Record<MarketEvent['data_quality_status'], { label: string; tone: 'success' | 'warning' | 'critical' | 'neutral' }> = {
+  passed: { label: 'Tekshiruvdan o‘tdi', tone: 'success' },
+  passed_with_limitations: { label: 'Cheklovlar bilan o‘tdi', tone: 'warning' },
+  // A failed source validation is one of decision 17's red cases.
+  failed: { label: 'Manba tekshiruvidan o‘tmadi', tone: 'critical' },
+  not_checked: { label: 'Tekshirilmagan', tone: 'neutral' },
+}
+
+export const AVAILABILITY_UZ: Record<Availability, string> = {
+  available_in_snapshot: 'Snapshotda bor',
+  public_source_not_ingested: 'Ochiq manba bor, yuklanmagan',
+  requires_authorization: 'Ruxsat talab qilinadi',
+  analyst_can_provide: 'Tahlilchi biriktira oladi',
+  not_in_platform: 'Platformada manbasi yo‘q',
+}
+
+export const REVIEW_STATUS_UZ: Record<ReviewStatus, string> = {
+  proposed: 'Taklif qilingan',
+  requested: 'So‘ralgan',
+  received: 'Olingan',
+  under_review: 'Ko‘rib chiqilmoqda',
+  accepted: 'Qabul qilingan',
+  rejected: 'Rad etilgan',
+  not_needed: 'Kerak emas',
+}
+
+/** The review transitions an analyst may record next (the server enforces its own rules and keeps the history). */
+export const NEXT_REVIEW: Record<ReviewStatus, readonly ReviewStatus[]> = {
+  proposed: ['requested', 'not_needed'],
+  requested: ['received', 'not_needed'],
+  received: ['under_review'],
+  under_review: ['accepted', 'rejected'],
+  accepted: [],
+  rejected: ['requested'],
+  not_needed: ['proposed'],
+}
+
+export const RELATIONSHIP_UZ: Record<Relationship, string> = {
+  SUPPORTS: 'qo‘llab-quvvatlaydi',
+  CONTRADICTS: 'zid',
+  CONSISTENT_WITH: 'zid emas',
+  REQUIRES: 'talab qiladi',
+  DEPENDS_ON: 'bog‘liq',
+  ALTERNATIVE_TO: 'muqobil',
+  DERIVED_FROM: 'hosil qilingan',
+  UNRESOLVED: 'hal qilinmagan',
+}
+
+export const EPISTEMIC_UZ: Record<string, string> = {
+  observed: 'Kuzatuv',
+  model_estimate: 'Model bahosi',
+  assumption: 'Faraz',
+  synthetic_evaluation: 'Sintetik baholash',
+  simulation: 'Simulyatsiya',
+}
+
+/** Economic factors of the explanation engine (contracts/dna.py Driver); an unknown id is shown as it is. */
+const FACTOR_UZ: Record<string, string> = {
+  usd_uzs: 'USD/UZS kursi',
+  wholesale_price: 'Ulgurji narx',
+  seasonality: 'Mavsumiylik',
+  common_market_shock: 'Umumiy bozor shoki',
+  retail_benchmark: 'Chakana benchmark',
+  inflation: 'Inflyatsiya',
+  fuel: 'Yoqilg‘i narxi',
+}
+
+export function factorLabel(id: string): string {
+  return FACTOR_UZ[id] ?? id
+}
+
+/** The event's markers for the price chart, in the API's words. */
+export function eventMarkers(oe: ObservedExpected): EventMarker[] {
+  return oe.event_markers
+    .map((m) => ({ date: String(m['date'] ?? ''), kind: String(m['kind'] ?? ''), label: String(m['label_uz'] ?? '') }))
+    .filter((m) => m.date !== '')
+}
+
+/**
+ * Observed against expected change over the explanation's window. Observed comes from the explanation run (the same
+ * window as its expected change), so the two are comparable; without a fitted model there is nothing to compare.
+ */
+export function movementOf(oe: ObservedExpected, explanation: ExplanationOut | undefined): MovementComparison | null {
+  const e = oe.expected
+  if (!e || !explanation) return null
+  const { ci_low, ci_high, level } = e.interval
+  if (ci_low == null || ci_high == null || level == null) return null
+  return {
+    observed_pct: explanation.observed_change_pct,
+    expected_pct: e.expected_change_pct,
+    low_pct: ci_low,
+    high_pct: ci_high,
+    level,
+    residual_pct: e.residual_change_pct,
+  }
+}
+
+const logPoints = (pct: number) => 100 * Math.log1p(pct / 100)
+
+/**
+ * The waterfall of a valid decomposition, or null: only factors with an estimated contribution, in log points, which
+ * add up exactly with the residual to the observed change (the engine's own identity). Not drawn when the API says the
+ * decomposition is not valid.
+ */
+export function decompositionOf(ex: ExplanationOut): Decomposition | null {
+  if (!ex.decomposition_valid || ex.residual_change_pct == null) return null
+  const contributions = ex.factors
+    .filter((f) => f.contribution_log != null && f.evidence_state !== 'not_evaluated')
+    .map((f) => ({
+      factor: f.factor,
+      label: typeof f.details['label_uz'] === 'string' ? f.details['label_uz'] : f.factor,
+      log_points: 100 * (f.contribution_log as number),
+      pct: f.contribution_pct ?? null,
+    }))
+  if (contributions.length === 0) return null
+  return {
+    total_log_points: logPoints(ex.observed_change_pct),
+    total_pct: ex.observed_change_pct,
+    contributions,
+    unexplained_log_points: logPoints(ex.residual_change_pct),
+    unexplained_pct: ex.residual_change_pct,
+  }
+}
+
+export type AssessmentFilter = 'all' | 'unresolved' | EvidenceAssessment | 'no_assessment'
+export type DataFilter = 'all' | 'complete' | 'missing'
+
+/** Matrix filters: by assessment (or "unresolved", or no assessment at all) and by evidence availability. */
+export function filterRows(rows: readonly MatrixRow[], assessment: AssessmentFilter, data: DataFilter): MatrixRow[] {
+  return rows.filter((r) => {
+    if (data === 'complete' && r.missing_data.some((m) => !m.met)) return false
+    if (data === 'missing' && !r.missing_data.some((m) => !m.met)) return false
+    if (assessment === 'all') return true
+    if (assessment === 'unresolved') return isUnresolved(r.evaluation_status, r.evidence_assessment)
+    if (assessment === 'no_assessment') return r.evaluation_status !== 'EVALUATED'
+    return r.evaluation_status === 'EVALUATED' && r.evidence_assessment === assessment
+  })
+}
+
+/** Counts per assessment for the filter chips (evaluated rows only; the rest have no assessment). */
+export function assessmentCounts(rows: readonly MatrixRow[]): Record<string, number> {
+  const out: Record<string, number> = { all: rows.length, unresolved: 0, no_assessment: 0 }
+  for (const r of rows) {
+    if (isUnresolved(r.evaluation_status, r.evidence_assessment)) out['unresolved'] += 1
+    if (r.evaluation_status !== 'EVALUATED') out['no_assessment'] += 1
+    else if (r.evidence_assessment) out[r.evidence_assessment] = (out[r.evidence_assessment] ?? 0) + 1
+  }
+  return out
+}
+
+/** Several hypotheses are supported at once: the workspace says so instead of picking one explanation. */
+export function supportedTogether(matrix: HypothesisMatrix): string[] {
+  return matrix.rows.filter((r) => r.evaluation_status === 'EVALUATED' && r.evidence_assessment === 'SUPPORTING_EVIDENCE').map((r) => r.hypothesis_id)
+}
+
+/** Signals of the case that can become a market event (origin by the engine that produced them). */
+export function eventSourceOf(signal: CaseRef['signals'][number]): { origin: 'surveillance_signal' | 'screening_signal'; signal_id: string } {
+  return { origin: signal.engine === 'surveillance' ? 'surveillance_signal' : 'screening_signal', signal_id: signal.signal_id }
+}
+
+/** A long id shortened for display (the full id stays in the API and the report). */
+export function shortId(id: string) {
+  return id.length > 10 ? id.slice(0, 8) : id
+}
