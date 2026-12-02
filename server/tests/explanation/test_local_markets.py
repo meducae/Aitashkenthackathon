@@ -171,8 +171,8 @@ def test_district_observations_recompute_the_published_change(reference: Analyti
     assert last["change_pct"] == pytest.approx(100 * (12917 / 13000 - 1), abs=1e-6)
     assert last["previous_observation_id"] == yashnobod[1]["observation_id"]
     assert last["source_file_id"] == "tuman-kuzatuv.csv" and isinstance(last["source_line"], int)
-    assert last["source_column"] is None and last["soato"] is None  # no evidence table (contract 2.4.0)
-    assert any("observation_evidence" in text for text in result.quality.limitations)
+    assert last["source_column"] is None and last["soato"] is None  # the table is there; no row states them
+    assert not any("observation_evidence" in text for text in result.quality.limitations)
     facts = {f.name: f.value for f in result.facts}
     assert facts["districts"] == 3 and facts["periods"] == 3 and facts["latest_period"] == "2026-11-23"
     assert facts["unit"] == "so‘m/birlik ko‘rsatilmagan"
@@ -217,6 +217,16 @@ def test_district_observations_read_the_source_columns_and_show_gaps(
     assert chilonzor[1]["previous_period"] == "2026-11-09" and chilonzor[1]["missing_periods"] == 1
     assert any("missing_periods" in text for text in result.quality.limitations)
     assert not any("2.4.0" in text for text in result.quality.limitations)
+
+
+def test_snapshots_before_contract_2_4_0_state_the_missing_evidence(
+    reference_before_evidence: AnalyticsContextImpl,
+) -> None:
+    q = DistrictObservationsQuery(product_key=_sugar(reference_before_evidence))
+    result = district_observations(reference_before_evidence, q)
+    table = rows(result, "observations")
+    assert table and all(r["source_column"] is None and r["soato"] is None for r in table)
+    assert any("observation_evidence" in text for text in result.quality.limitations)
 
 
 def test_district_observations_use_the_only_district_price_type(

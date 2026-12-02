@@ -11,7 +11,7 @@ from xray.modules.market_dna.testing import (
     build_dna_world,
     build_reference_snapshot,
     build_twin_world,
-    create_evidence_table,
+    drop_evidence_table,
 )
 from xray.warehouse.access import AnalyticsContextImpl, fixture_context
 from xray.warehouse.testing import build_fixture_snapshot
@@ -79,7 +79,7 @@ def reference_with_sources(tmp_path_factory: pytest.TempPathFactory) -> Iterator
     path = tmp_path_factory.mktemp("explanation_sources") / "reference_sources.duckdb"
     build_reference_snapshot(path, REFERENCE_DIR)
     con = duckdb.connect(str(path))
-    create_evidence_table(con)  # rows for Yashnobod only: the other districts state no evidence
+    # rows for Yashnobod only: the other districts state no evidence
     con.execute(
         "INSERT INTO obs.observation_evidence (dataset_id, observation_id, source_column, source_sheet, source_url,"
         " soato) SELECT dataset_id, observation_id, 'Шакар', 'Toshkent',"
@@ -126,6 +126,19 @@ def narxstat_shaped(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Analyt
     )
     con.close()
     yield from _open(path, "snp_explanation_narxstat")
+
+
+@pytest.fixture(scope="session")
+def reference_before_evidence(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    """The reference snapshot as built before contract 2.4.0: no obs.observation_evidence table."""
+    import duckdb
+
+    path = tmp_path_factory.mktemp("explanation_pre240") / "reference_pre240.duckdb"
+    build_reference_snapshot(path, REFERENCE_DIR)
+    con = duckdb.connect(str(path))
+    drop_evidence_table(con)
+    con.close()
+    yield from _open(path, "snp_explanation_pre240")
 
 
 @pytest.fixture(scope="session")
