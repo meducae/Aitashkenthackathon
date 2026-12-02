@@ -1,6 +1,6 @@
 {
- "01a23651-edd6-754e-931a-de930e8651f7": {
-  "result_id": "01a23651-edd6-754e-931a-de930e8651f7",
+ "01a23695-6810-7e0d-a102-527e40076a73": {
+  "result_id": "01a23695-6810-7e0d-a102-527e40076a73",
   "tool": "get_observed_price_series",
   "dataset_id": "uzex_monitoring",
   "dataset_label": "uzex.uz narx darajalari (shartnoma bo‘yicha min/maks)",
@@ -942,6 +942,15 @@
    "requirements": {},
    "description_uz": "Kuzatilgan narx qatori: bitta to‘plam, mahsulot kaliti, narx turi, chastota va ma’lumot sinfi. Mahsulot darajasida subyektlar bo‘yicha mediana."
   },
-  "created_at": "2026-12-02T10:34:28.692848Z"
+  "created_at": "2026-12-02T11:48:10.890129Z",
+  "kind": "observations.series",
+  "title": "Shakar · Shakar TS-2 · 50 kg qop: Narx oralig‘i (minimal – maksimal)",
+  "table": "series",
+  "eligibility": {
+   "eligible": true,
+   "reasons": [],
+   "requirements": {}
+  },
+  "truncated": false
  }
 }

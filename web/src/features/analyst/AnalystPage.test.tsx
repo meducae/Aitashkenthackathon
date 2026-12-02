@@ -178,6 +178,8 @@ describe('AnalystPage', () => {
     await waitFor(() => expect(within(evidence).getByText(SERIES_ID)).toBeTruthy())
     expect(within(evidence).getAllByText('Kuzatilgan · ochiq manba').length).toBeGreaterThan(0)
     expect(within(evidence).getAllByText('uzex_monitoring').length).toBeGreaterThan(0)
+    // the stored result's own title (migration 0005), recorded from the real stack
+    expect(within(evidence).getByText(/Narx oralig‘i \(minimal – maksimal\)/)).toBeTruthy()
     for (const format of ['JSON', 'CSV', 'HTML']) expect(within(evidence).getByRole('button', { name: format })).toBeTruthy()
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Korxonalar bo‘yicha' }).hasAttribute('disabled')).toBe(false))
