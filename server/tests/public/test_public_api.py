@@ -47,6 +47,9 @@ BUILT_AT = datetime(
     2026, 12, 2, 10, 0, tzinfo=UTC
 )  # the fixture's build date: freshness is judged at 2026-12-02
 LATEST_WEEK = date(2026, 11, 16)
+SUGAR_ID = numbers.weekly_id(
+    "Shakar (TS-2 toifali)"
+)  # the headline's number: from the spec text, not the key
 # (product_key, product_id, spec, segment, [(week Monday, quote)])
 WEEKLY = [
     ("sugar~pubwq001", "sugar", "Shakar (TS-2 toifali)", "domestic",
@@ -54,6 +57,7 @@ WEEKLY = [
       (date(2026, 11, 9), "11920000"), (LATEST_WEEK, "11920000")]),
     ("sugar~pubwq002", "sugar", "Shakar (TS-1 toifali)", "domestic", [(date(2026, 10, 19), "10250000")]),
     ("flour~pubwq003", "flour", "Un (1-nav)", "domestic", [(date(2026, 10, 5), "4100000"), (LATEST_WEEK, "4059000")]),
+    ("flour~pubwq000", "flour", "Un (oliy nav)", "domestic", [(date(2026, 10, 26), "5000000"), (LATEST_WEEK, "5100000")]),
     ("sugar~pubwq004", "sugar", "Shakar (eksport)", "export",
      [(date(2026, 10, 19), "9000000"), (LATEST_WEEK, "18000000")]),
 ]  # fmt: skip
@@ -308,7 +312,7 @@ def test_highlights_carry_observed_data_only(anonymous, engine, snapshots) -> No
     # The headline: sugar's weekly quote (the rule picks sugar; TS-1 has no quote in the latest week, the export
     # segment is another market), 4 weeks back from the latest week, the start quote being the one in force then.
     head = items["headline"]
-    assert head["number_id"] == "uzex.wq4w.sugar~pubwq001" and head["stale"] is False
+    assert head["number_id"] == SUGAR_ID and head["stale"] is False
     assert head["shown"] == "+0,21%" and head["expected_cadence"] == "P7D"
     assert (head["period_start"], head["as_of"]) == ("2026-10-26", LATEST_WEEK.isoformat())
     assert (head["source_label"], head["source_url"]) == ("uzex.uz", "https://www.uzex.uz")
@@ -318,12 +322,23 @@ def test_highlights_carry_observed_data_only(anonymous, engine, snapshots) -> No
     assert (Decimal(facts["end_value"]), facts["end_date"]) == (Decimal(11_920_000), LATEST_WEEK.isoformat())
     assert any("Chakana narx emas" in x for x in head["result"]["quality"]["limitations"])
 
+    # Flour has two specs with equal quotes in the window and in history: the rule takes the first spec text in
+    # code-point order ("Un(1-nav)" < "Un(oliynav)"), not the bigger move or the key ("~pubwq000" sorts first), and the
+    # item says it is 1 of 2 with the range and median of both.
     flour = items["exchange_quote"]
     assert (flour["number_id"], flour["shown"], flour["title_uz"]) == (
-        "uzex.wq4w.flour~pubwq003",
+        numbers.weekly_id("Un (1-nav)"),
         "−1,00%",
         "Un (1-nav)",
     )
+    spread = {f["name"]: f["value"] for f in flour["result"]["facts"]}
+    assert spread["spec_count"] == 2
+    assert (spread["spec_change_min_shown"], spread["spec_change_median_shown"], spread["spec_change_max_shown"]) == (
+        "−1,00%", "+0,50%", "+2,00%",
+    )  # fmt: skip
+    assert "spec_count" not in {
+        f["name"] for f in head["result"]["facts"]
+    }  # sugar TS-2 is the only current spec
     assert any(
         "05.10.2026 da e’lon qilingan va 26.10.2026 haftasida" in x
         for x in flour["result"]["quality"]["limitations"]
@@ -378,7 +393,7 @@ def test_history_shows_only_inside_the_open_window(anonymous, engine, snapshots,
 
 def test_evidence_lists_the_rows_the_formula_and_a_pack(anonymous, engine, snapshots) -> None:  # type: ignore[no-untyped-def]
     snapshot_id = _current(engine, snapshots, "full")
-    number_id = "uzex.wq4w.sugar~pubwq001"
+    number_id = SUGAR_ID
     resp = anonymous.get(f"{API}/evidence/{number_id}")
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -417,6 +432,10 @@ def test_evidence_lists_the_rows_the_formula_and_a_pack(anonymous, engine, snaps
         anonymous.get(f"{API}/evidence/{number_id}/pack").content == pack.content
     )  # same evidence, same bytes
 
+    # The id this number was published under before ids stopped embedding the product key still resolves to it.
+    legacy = anonymous.get(f"{API}/evidence/uzex.wq4w.sugar~3d8a3875")
+    assert legacy.status_code == 200 and legacy.json()["number_id"] == number_id
+    assert legacy.json()["shown"] == "+0,21%"
     assert anonymous.get(f"{API}/evidence/uzex.wq4w.sugar~absent").json()["code"] == "unknown_number"
     assert anonymous.get(f"{API}/evidence/other.number").status_code == 404
     assert anonymous.get(f"{API}/evidence/BAD%20ID").status_code == 422
