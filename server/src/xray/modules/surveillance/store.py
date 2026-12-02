@@ -83,7 +83,7 @@ def save_computation(conn: Connection, run_id: UUID, comp: Computation) -> dict[
     for r in comp.results:
         s = r.series
         for span in r.episodes:
-            e = episode_model(r, span, comp.params, comp.rules)
+            e = episode_model(r, span, comp.params, comp.rules, freshness=comp.freshness)
             episodes.append(
                 {
                     "id": uuid7(),
@@ -114,6 +114,10 @@ def save_computation(conn: Connection, run_id: UUID, comp: Computation) -> dict[
                         "entity_label": s.entity_label,
                         "spec_label": s.spec_label,
                         "price_unit_label": s.price_unit_label,
+                        "last_observation_date": (
+                            e.last_observation_date.isoformat() if e.last_observation_date else None
+                        ),
+                        "stale": e.stale,
                     },
                 }
             )
@@ -292,6 +296,9 @@ def _episode(row: Any) -> Episode:
         status=row["status"],
         rule_version=row["rule_version"],
         observation_ids=list(refs.get("observation_ids", [])),
+        # runs stored before these fields existed have neither: unknown, not stale
+        last_observation_date=refs.get("last_observation_date"),
+        stale=bool(refs.get("stale", False)),
     )
 
 
