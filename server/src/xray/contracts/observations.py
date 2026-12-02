@@ -66,6 +66,7 @@ class ObservationProductKey(ApiModel):
     product_key: str
     label: str
     spec_label: str | None = None
+    price_unit_label: str | None = None  # the key's own unit when the dataset's units differ
 
 
 class ObservationPriceType(ApiModel):

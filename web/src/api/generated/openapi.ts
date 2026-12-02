@@ -79,7 +79,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Session */
+        /**
+         * Session
+         * @description The signed-in session, or 204 No Content for an anonymous visitor. Public pages ask on every visit, and having
+         *     no session is an answer here, not an error. A stale or revoked cookie is cleared.
+         */
         get: operations["session_api_v1_auth_session_get"];
         put?: never;
         post?: never;
@@ -3718,6 +3722,8 @@ export interface components {
             label: string;
             /** Spec Label */
             spec_label?: string | null;
+            /** Price Unit Label */
+            price_unit_label?: string | null;
         };
         /** Page[AdminUserOut] */
         Page_AdminUserOut_: {
@@ -5270,6 +5276,24 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Kind
+             * @default
+             */
+            kind: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Table */
+            table?: string | null;
+            eligibility?: components["schemas"]["Eligibility"] | null;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
         };
         /** Suggestion */
         Suggestion: {
@@ -5977,6 +6001,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionInfo"];
                 };
+            };
+            /** @description No active session (anonymous visitor). Protected routes still answer 401. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
