@@ -7,6 +7,7 @@ import { type FormEvent, Fragment, useId, useRef, useState } from 'react'
 import { problemMessage } from '../../api/client'
 import { Button, Notice, Select } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
+import { SlidingValue } from '../../design-system/motionPrimitives'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { DATA_CLASS_LABELS_UZ, type DataClass } from '../shared/dataClass'
@@ -198,19 +199,27 @@ function VerificationCard({ result, fileName }: { result: UploadVerification; fi
       <dl className={styles.factsRow}>
         <div>
           <dt>O‘qilgan qatorlar</dt>
-          <dd>{formatNumber(result.rows_read)}</dd>
+          <dd>
+            <SlidingValue text={formatNumber(result.rows_read)} value={result.rows_read} />
+          </dd>
         </div>
         <div>
           <dt>Qabul qilingan</dt>
-          <dd>{formatNumber(result.rows_accepted)}</dd>
+          <dd>
+            <SlidingValue text={formatNumber(result.rows_accepted)} value={result.rows_accepted} />
+          </dd>
         </div>
         <div>
           <dt>Rad etilgan</dt>
-          <dd>{formatNumber(result.rejected.length)}</dd>
+          <dd>
+            <SlidingValue text={formatNumber(result.rejected.length)} value={result.rejected.length} />
+          </dd>
         </div>
         <div>
           <dt>Narx qatorlari</dt>
-          <dd>{formatNumber(result.series)}</dd>
+          <dd>
+            <SlidingValue text={formatNumber(result.series)} value={result.series} />
+          </dd>
         </div>
         <div className={styles.factWide}>
           <dt>SHA-256</dt>

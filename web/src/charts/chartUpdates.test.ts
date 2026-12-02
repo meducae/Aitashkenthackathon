@@ -7,8 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ChartDescriptor, ResultTable } from '../api/generated/contracts'
 import { buildOption } from './buildOption'
-import { REPLACE_MERGE } from './Chart'
-import { echarts } from './echarts'
+import { echarts, REPLACE_MERGE } from './echarts'
 import { baseOption, type ChartTheme } from './theme'
 
 const theme = {

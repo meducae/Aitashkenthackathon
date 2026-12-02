@@ -10,11 +10,8 @@
  */
 import { useEffect, useEffectEvent, useRef, type CSSProperties } from 'react'
 import { MOTION_MS, prefersReducedMotion } from '../design-system/motion'
-import { echarts, type ChartOption, type ECharts } from './echarts'
+import { echarts, REPLACE_MERGE, type ChartOption, type ECharts } from './echarts'
 import { baseOption, readTheme, type ChartTheme } from './theme'
-
-/** Component types whose old instances must not survive an update that no longer lists them. */
-export const REPLACE_MERGE = ['series', 'xAxis', 'yAxis', 'dataZoom', 'visualMap'] as const
 
 export interface ChartEvents {
   click?: (params: unknown, chart: ECharts) => void

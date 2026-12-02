@@ -42,3 +42,6 @@ echarts.use([
 
 export { echarts }
 export type { EChartsCoreOption as ChartOption, ECharts } from 'echarts/core'
+
+/** Component types whose old instances must not survive an update that no longer lists them (see <Chart>). */
+export const REPLACE_MERGE = ['series', 'xAxis', 'yAxis', 'dataZoom', 'visualMap'] as const

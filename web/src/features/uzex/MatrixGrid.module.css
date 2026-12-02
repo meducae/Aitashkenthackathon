@@ -8,9 +8,9 @@
   overflow: hidden;
 }
 
+/* Dims while a filter change loads and fades back (the transition is on the base .canvas rule, so both ways animate). */
 .frame[data-updating] .canvas {
   opacity: 0.6;
-  transition: opacity var(--tz-motion-control) var(--tz-ease-standard);
 }
 
 .scroller {
@@ -30,6 +30,7 @@
 
 .canvas {
   position: relative;
+  transition: opacity var(--tz-motion-control) var(--tz-ease-standard);
 }
 
 .head {

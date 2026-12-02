@@ -19,6 +19,7 @@ import {
   Tabs,
   useToast,
 } from '../../design-system/components'
+import { Enter } from '../../design-system/motionPrimitives'
 import { formatDate, formatNumber } from '../../lib/format'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
 import { downloadFile } from '../shared/download'
@@ -90,6 +91,14 @@ export default function UzexPage() {
     },
     [filters, tab, setParams],
   )
+
+  // A tab chosen after the first render fades in; the tab the page opened on does not (no entrance on load).
+  const [shownTab, setShownTab] = useState(tab)
+  const [tabSwitched, setTabSwitched] = useState(false)
+  if (tab !== shownTab) {
+    setShownTab(tab)
+    setTabSwitched(true)
+  }
 
   const setTab = (key: string) => {
     const next = new URLSearchParams(params)
@@ -335,8 +344,8 @@ export default function UzexPage() {
         selectedKey={tab}
         onSelectionChange={setTab}
         items={[
-          { id: 'matrix', label: 'Matritsa', content: matrixTab },
-          { id: 'csv', label: 'CSV tekshiruvi', content: <UploadPanel /> },
+          { id: 'matrix', label: 'Matritsa', content: <Enter animate={tabSwitched}>{matrixTab}</Enter> },
+          { id: 'csv', label: 'CSV tekshiruvi', content: <Enter animate={tabSwitched}><UploadPanel /></Enter> },
         ]}
       />
     </div>
