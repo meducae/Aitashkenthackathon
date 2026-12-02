@@ -131,6 +131,33 @@ def _result_html(result: dict[str, Any]) -> tuple[str, list[str], list[str]]:
     return "".join(parts), sources, [*quality.get("limitations", []), *quality.get("warnings", [])]
 
 
+DOCUMENT_ROWS_SHOWN = 50
+
+
+def _document_html(payload: dict[str, Any]) -> str:
+    """An analyst's record of an external document: the document's hash and name, and the first rows taken from it."""
+    doc = payload.get("document") or {}
+    rows = [r for r in payload.get("rows") or [] if isinstance(r, dict)]
+    head = (
+        f"<p>Hujjat: {_e(doc.get('file_name') or '—')}; sha256 <span class='mono'>{_e(doc.get('sha256'))}</span>; "
+        f"{len(rows)} qator (hujjatning o‘zi hisobot bilan birga emas).</p>"
+    )
+    if not rows:
+        return head
+    columns = list(dict.fromkeys(k for r in rows for k in r))
+    body = "".join(
+        "<tr>" + "".join(f"<td>{_e(r.get(c))}</td>" for c in columns) + "</tr>"
+        for r in rows[:DOCUMENT_ROWS_SHOWN]
+    )
+    more = (
+        f"<p class='muted'>Birinchi {DOCUMENT_ROWS_SHOWN} ta qator ko‘rsatildi.</p>"
+        if len(rows) > DOCUMENT_ROWS_SHOWN
+        else ""
+    )
+    cols = "".join(f"<th>{_e(c)}</th>" for c in columns)
+    return f"{head}<table><thead><tr>{cols}</tr></thead><tbody>{body}</tbody></table>{more}"
+
+
 def _observations_html(rows: list[dict[str, Any]]) -> tuple[str, list[str]]:
     shown = rows[:OBSERVATION_CAP]
     table = _table(
@@ -368,6 +395,8 @@ def render(
                 f"<p>Fayl: {_e(payload.get('filename'))}, {_e(ev.media_type)}, {_e(payload.get('bytes'))} bayt "
                 "(hisobot bilan birga emas; tizimdan yuklab olinadi).</p>"
             )
+        elif ev.kind == "external_document":
+            out.append(_document_html(payload))
 
     out.append("<h2>Izohlar</h2>")
     superseded = {n.supersedes_id for n in note_rows if n.supersedes_id}

@@ -229,14 +229,17 @@ def _unknown_user(user_id: UUID) -> UserRef:
 
 
 def case_classes(conn: Connection, case_id: UUID) -> set[str]:
-    """Every data class among the case's linked signals and evidence."""
+    """The class fixed at creation and every data class among the case's linked signals and evidence."""
     s = (
         select(ana.signals.c.provenance.label("c"))
         .select_from(case_signals.join(ana.signals, ana.signals.c.id == case_signals.c.signal_id))
         .where(case_signals.c.case_id == case_id)
     )
     e = select(evidence_items.c.data_class.label("c")).where(evidence_items.c.case_id == case_id)
-    return {r[0] for r in conn.execute(union_all(s, e))}
+    fixed = select(cases.c.data_class.label("c")).where(
+        cases.c.id == case_id, cases.c.data_class.is_not(None)
+    )
+    return {r[0] for r in conn.execute(union_all(s, e, fixed))}
 
 
 def load_signals(conn: Connection, ids: Iterable[UUID], *, strict: bool = True) -> list[SignalRow]:
@@ -441,7 +444,7 @@ def create_case(conn: Connection, actor: Actor, body: CaseCreate) -> UUID:
     its signals share."""
     signal_ids = [_uuid(i, "Signal", "unknown_signal") for i in body.signal_ids]
     signals = load_signals(conn, signal_ids)
-    check_family([], [s.data_class for s in signals])
+    check_family([body.data_class] if body.data_class else [], [s.data_class for s in signals])
     # None: the assessed tier of the linked signals, or medium for a manual case (the analyst may change it later)
     chosen = body.priority or case_priority.assess(signals).tier or "medium"
     case_id = uuid7()
@@ -458,6 +461,7 @@ def create_case(conn: Connection, actor: Actor, body: CaseCreate) -> UUID:
             region_id=body.region_id or _single(s.region_id for s in signals),
             period_start=body.period_start or (min(s.period_start for s in signals) if signals else None),
             period_end=body.period_end or (max(s.period_end for s in signals) if signals else None),
+            data_class=body.data_class,
             created_by=actor.user_id,
         )
     )
@@ -477,6 +481,7 @@ def create_case(conn: Connection, actor: Actor, body: CaseCreate) -> UUID:
             "signal_ids": [str(s.id) for s in signals],
             "priority": chosen,
             "priority_source": "analyst" if body.priority else "assessed",
+            "data_class": body.data_class,
         },
     )
     return case_id

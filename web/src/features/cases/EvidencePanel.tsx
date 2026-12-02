@@ -40,7 +40,7 @@ function show(value: unknown): string {
 /** Records (a list of objects) as a table with one column per key of the first record. */
 function RecordsTable({ caption, records }: { caption: string; records: readonly Record<string, unknown>[] }) {
   if (records.length === 0) return <p className={styles.muted}>{caption}: yozuv yo‘q.</p>
-  const keys = Object.keys(records[0]).slice(0, 12)
+  const keys = [...new Set(records.flatMap((r) => Object.keys(r)))].slice(0, 12) // rows of mixed kinds
   const columns: TableColumn<{ i: number; r: Record<string, unknown> }>[] = keys.map((k, n) => ({
     id: k,
     header: k,
@@ -123,6 +123,23 @@ function FrozenPayload({ caseId, item }: { caseId: string; item: EvidenceDetail 
         <Link href={evidenceDownloadUrl(caseId, item.id)} variant="standalone">
           Faylni yuklab olish
         </Link>
+      </div>
+    )
+  }
+  if (item.kind === 'external_document') {
+    const doc = (p.document ?? {}) as Record<string, unknown>
+    const rows = (p.rows ?? []) as Record<string, unknown>[]
+    return (
+      <div className={styles.stack}>
+        <DescriptionList
+          layout="stacked"
+          items={[
+            { id: 'name', term: 'Hujjat', description: show(doc.file_name) },
+            { id: 'sha', term: 'Hujjat sha256', description: <code>{show(doc.sha256)}</code> },
+            { id: 'rows', term: 'Qatorlar', description: formatNumber(rows.length) },
+          ]}
+        />
+        <RecordsTable caption="Hujjatdan olingan qatorlar (muzlatilgan nusxa)" records={rows} />
       </div>
     )
   }

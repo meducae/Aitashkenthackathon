@@ -77,6 +77,7 @@ export const EVIDENCE_KIND: Record<string, Look> = {
   observation_set: { label: 'Kuzatuvlar', tone: 'primary', icon: 'grid' },
   signal_snapshot: { label: 'Signal nusxasi', tone: 'primary', icon: 'pulse' },
   attachment: { label: 'Ilova fayl', tone: 'neutral', icon: 'document' },
+  external_document: { label: 'Tashqi hujjat', tone: 'neutral', icon: 'document' },
 }
 
 export const EVENT_LABEL: Record<string, string> = {
@@ -90,6 +91,12 @@ export const EVENT_LABEL: Record<string, string> = {
   evidence_added: 'Dalil qo‘shildi',
   report_requested: 'Hisobot so‘raldi',
   report_generated: 'Hisobot tayyorlandi',
+  // recorded by the hypothesis engine through investigations/api.py (hypothesis.*)
+  'hypothesis.event_added': 'Gipotezaga hodisa qo‘shildi',
+  'hypothesis.run': 'Gipotezalar hisoblandi',
+  'hypothesis.review': 'Gipoteza ko‘rib chiqildi',
+  'hypothesis.request_status': 'Ma’lumot so‘rovi holati o‘zgardi',
+  'hypothesis.evidence_added': 'Gipotezaga dalil qo‘shildi',
 }
 
 export function look<K extends string>(table: Record<K, Look>, key: string, fallback?: Look): Look {

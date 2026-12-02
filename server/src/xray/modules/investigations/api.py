@@ -19,8 +19,10 @@ modules are namespaced (EXTERNAL_EVENT_PREFIXES); the module's own event types a
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Any
+import re
+from collections.abc import Mapping, Sequence
+from types import MappingProxyType
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import Connection
@@ -42,7 +44,7 @@ from xray.core.objectstore import LocalObjectStore
 from xray.core.schemas import Provenance
 from xray.modules.iam.service import Principal
 from xray.modules.investigations import evidence, service
-from xray.modules.investigations.service import CLOSED_STATUSES, Actor
+from xray.modules.investigations.service import CLOSED_STATUSES, Actor, case_classes, check_family, family
 from xray.settings import get_settings
 
 __all__ = [
@@ -51,22 +53,42 @@ __all__ = [
     "actor_for",
     "add_attachment",
     "add_evidence",
+    "add_document_evidence",
     "add_member",
     "add_note",
+    "case_classes",
     "case_events",
     "cases_for_signals",
     "change_status",
+    "check_family",
     "create_case",
+    "family",
     "get_case",
     "link_signal",
     "open_case_for_signal",
     "record_event",
     "remove_member",
+    "require_case",
 ]
 
 EXTERNAL_EVENT_PREFIXES = ("hypothesis.",)  # e.g. hypothesis.created, hypothesis.reviewed
 MAX_EVENT_TYPE = 64
 MAX_SIGNAL_KEYS = 50
+MAX_DOCUMENT_ROWS = 5000
+CASE_ROW_FIELDS = (
+    "id",
+    "number",
+    "status",
+    "data_class",
+    "dataset_id",
+    "product_key",
+    "region_id",
+    "period_start",
+    "period_end",
+)
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+# case_classes(conn, case_id), family(data_class) and check_family(existing, new) are re-exported from service.py
+# unchanged: one class family per case, refused with 422 mixed_data_class.
 
 
 def actor_for(principal: Principal, ip: str | None = None) -> Actor:
@@ -81,6 +103,18 @@ def _require(actor: Actor, permission: str) -> None:
         raise Forbidden(
             "Bu amal uchun ruxsatingiz yo‘q.", code="permission_denied", extra={"permission": permission}
         )
+
+
+def require_case(
+    conn: Connection, actor: Actor, case_id: UUID, need: Literal["read", "edit"], *, lock: bool = False
+) -> Mapping[str, Any]:
+    """The access check before another module reads or adds to a case: 403 permission_denied without cases.read or
+    cases.edit, 404 case_not_found when the actor may not see the case, 409 case_closed for edit on a closed case,
+    403 case_permission otherwise. lock=True holds the case row for the transaction. Returns CASE_ROW_FIELDS
+    (read-only)."""
+    _require(actor, "cases.read" if need == "read" else "cases.edit")
+    row = service._accessible(conn, case_id, actor, need, lock=lock)
+    return MappingProxyType({k: row[k] for k in CASE_ROW_FIELDS})
 
 
 def get_case(conn: Connection, actor: Actor, case_id: UUID) -> CaseDetail:
@@ -165,6 +199,55 @@ def add_attachment(
     note = description.strip()[:4000] if description and description.strip() else None
     return evidence.add_evidence(
         conn, actor, case_id, kind="attachment", title=title.strip(), description=note, frozen=frozen
+    )
+
+
+def add_document_evidence(
+    conn: Connection,
+    actor: Actor,
+    case_id: UUID,
+    *,
+    title: str,
+    data_class: str,
+    document_sha256: str,
+    rows: Sequence[Mapping[str, Any]],
+    file_name: str | None = None,
+    description: str | None = None,
+) -> EvidenceOut:
+    """Freeze an analyst's record of an external document as evidence kind "external_document" (cases.edit): the
+    document's sha256 (64 lowercase hex), its optional file name and the structured rows taken from it (JSON objects,
+    at most MAX_DOCUMENT_ROWS), with the declared data class checked against the case's family. The document bytes
+    are not stored here (use add_attachment for that); the frozen payload gets the usual content hash."""
+    _require(actor, "cases.edit")
+    service._accessible(conn, case_id, actor, "edit")
+    if not 3 <= len(title.strip()) <= 200:
+        raise UnprocessableData("Sarlavha 3–200 belgi bo‘lishi kerak.", code="title_required")
+    try:
+        declared = Provenance(data_class)
+    except ValueError as exc:
+        raise UnprocessableData(f"Ma’lumot sinfi noma’lum: {data_class}.", code="invalid_data_class") from exc
+    if not _SHA256.fullmatch(document_sha256):
+        raise UnprocessableData(
+            "Hujjat sha256 qiymati 64 ta kichik o‘n oltilik belgi bo‘lishi kerak.",
+            code="invalid_document_sha256",
+        )
+    if len(rows) > MAX_DOCUMENT_ROWS:
+        raise UnprocessableData(
+            f"Bir dalilda ko‘pi bilan {MAX_DOCUMENT_ROWS} ta qator.", code="too_many_document_rows"
+        )
+    if not all(isinstance(r, Mapping) for r in rows):
+        raise UnprocessableData("Har bir qator JSON obyekt bo‘lishi kerak.", code="invalid_document_rows")
+    frozen = evidence.Frozen(
+        payload={
+            "document": {"sha256": document_sha256, "file_name": file_name},
+            "rows": [dict(r) for r in rows],
+        },
+        data_class=declared.value,
+        snapshot_id=None,
+    )
+    note = description.strip()[:4000] if description and description.strip() else None
+    return evidence.add_evidence(
+        conn, actor, case_id, kind="external_document", title=title.strip(), description=note, frozen=frozen
     )
 
 

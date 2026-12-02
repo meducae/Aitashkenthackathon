@@ -7,7 +7,7 @@ import '../../design-system/testing/render'
 import { ToastProvider } from '../../design-system/components'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import CasePage from './CasePage'
-import { DETAIL, ME, problem, stubApi, type Reply } from './fixtures.test-helpers'
+import { DETAIL, EVIDENCE, ME, problem, stubApi, type Reply } from './fixtures.test-helpers'
 
 const isDisabled = (el: HTMLElement) => el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true'
 const permissions = new Set<string>()
@@ -184,6 +184,39 @@ describe('CasePage', () => {
       title: 'Signal: Shakar narxi 12 kunda 18% oshdi',
       signal_id: 's-1',
     })
+  })
+
+  it('shows an external document record and the hypothesis events in the history', async () => {
+    const doc = { ...EVIDENCE, id: 'ev-3', kind: 'external_document', title: 'Aksiya bayonnomasi', data_class: 'observed_public' }
+    stubApi({
+      ...ROUTES,
+      '/api/v1/cases/c-1': { body: { ...DETAIL, evidence: [doc] } },
+      '/api/v1/cases/c-1/evidence/ev-3': {
+        body: {
+          ...doc,
+          payload: {
+            document: { sha256: 'f'.repeat(64), file_name: 'aksiya.pdf' },
+            rows: [
+              { kind: 'promotion', discount_percent: 10 },
+              { kind: 'cost', amount: '1200' },
+            ],
+          },
+        },
+      },
+      '/api/v1/cases/c-1/events': {
+        body: [{ id: 2, at: '2026-12-02T09:00:00Z', actor: ME, type: 'hypothesis.review', data: { evaluation_id: 'h-1' } }],
+      },
+    })
+    renderPage()
+    expect(await screen.findByText('Gipoteza ko‘rib chiqildi')).toBeTruthy()
+    expect(screen.getByText('Tashqi hujjat')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ko‘rish' }))
+    expect(await screen.findByText('aksiya.pdf')).toBeTruthy()
+    expect(screen.getByText('f'.repeat(64))).toBeTruthy()
+    const table = screen.getByRole('table')
+    for (const column of ['kind', 'discount_percent', 'amount']) {
+      expect(within(table).getByRole('columnheader', { name: column })).toBeTruthy()
+    }
   })
 
   it('says a case the user cannot see does not exist', async () => {

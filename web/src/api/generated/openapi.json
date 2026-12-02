@@ -10209,6 +10209,16 @@
        }
       ],
       "title": "Period End"
+     },
+     "data_class": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Provenance"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",

@@ -31,7 +31,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints
 
-from xray.core.schemas import ApiModel
+from xray.core.schemas import ApiModel, Provenance
 
 CaseStatus = Literal[
     "open", "in_review", "awaiting_evidence", "escalated", "closed_no_action", "closed_referred"
@@ -74,6 +74,9 @@ class CaseCreate(ApiModel):
     region_id: str | None = None
     period_start: date | None = None
     period_end: date | None = None
+    # The case's data class fixed at creation (e.g. a synthetic evaluation case before any signal or evidence); its
+    # family then binds every signal and evidence added later. None: the classes of what is added decide.
+    data_class: Provenance | None = None
 
 
 class CasePatch(ApiModel):
@@ -243,7 +246,9 @@ class CaseDetail(CaseSummary):
     closed_at: datetime | None
     members: list[MemberOut]
     signals: list[CaseSignalOut]
-    data_classes: list[str]  # every class among the case's signals and evidence (one class family per case)
+    data_classes: list[
+        str
+    ]  # the class fixed at creation and every class among the case's signals and evidence
     evidence: list[EvidenceOut]
     notes: list[NoteOut]
     allowed_transitions: list[CaseStatus]  # for the current user

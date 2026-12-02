@@ -2490,6 +2490,7 @@ export interface components {
             period_start?: string | null;
             /** Period End */
             period_end?: string | null;
+            data_class?: components["schemas"]["Provenance"] | null;
         };
         /** CaseDetail */
         CaseDetail: {
