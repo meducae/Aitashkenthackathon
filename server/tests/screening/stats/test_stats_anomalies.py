@@ -10,7 +10,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from xray.contracts.analytics import AnomalyRequest
-from xray.core.errors import NotFound, UnprocessableData
+from xray.core.errors import UnprocessableData
 from xray.core.schemas import Provenance
 from xray.modules.screening.stats.common import REGISTRY_SAMPLE, REGISTRY_SAMPLE_LABEL, data_context
 from xray.modules.screening.stats.service import detect_anomalies
@@ -93,7 +93,7 @@ def test_unknown_product_is_not_eligible_and_missing_product_is_invalid(ctx) -> 
         detect_anomalies(ctx, _req())
     with pytest.raises(UnprocessableData):
         detect_anomalies(ctx, _req(product_key=[CEMENT, FLOUR]))
-    with pytest.raises(NotFound):
+    with pytest.raises(UnprocessableData, match="yo‘q"):
         detect_anomalies(ctx, AnomalyRequest(dataset_id="missing", product_key=[CEMENT]))
 
 
