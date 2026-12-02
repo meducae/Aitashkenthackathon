@@ -6,28 +6,8 @@
    "type": "string"
   },
   "product_key": {
-   "anyOf": [
-    {
-     "type": "string"
-    },
-    {
-     "type": "null"
-    }
-   ],
-   "default": null,
-   "title": "Product Key"
-  },
-  "product_id": {
-   "anyOf": [
-    {
-     "type": "string"
-    },
-    {
-     "type": "null"
-    }
-   ],
-   "default": null,
-   "title": "Product Id"
+   "title": "Product Key",
+   "type": "string"
   },
   "price_type": {
    "title": "Price Type",
@@ -91,6 +71,7 @@
  },
  "required": [
   "dataset_id",
+  "product_key",
   "price_type"
  ],
  "title": "ObservationSeriesRequest",
