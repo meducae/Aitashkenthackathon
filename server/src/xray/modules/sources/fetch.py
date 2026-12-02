@@ -8,18 +8,30 @@ duplicate and changes nothing. Availability (requests, failures, robots refusals
 
   cbu_rates            cbu.uz daily USD JSON from the checkpoint (or config backfill_from) to today,
                        at most config max_days_per_run days per run
-  uzex_monitoring      uzex.uz/home/monitoring for the CONFIGURED contract ids only (config contract_ids); per contract
-                       from its checkpoint minus 7 days, never before today - 28 days (older data is a paid
-                       subscription on uzex.uz), to today. No id is invented.
-  uzex_contracts       uzex.uz/Trade/ContractsSumNew listing pages (units and names of contracts)
+  uzex_monitoring      uzex.uz/home/monitoring for the configured contract ids (config contract_ids), every run, plus
+                       contract ids the exchange published in its deal register whose grade maps to an in-force entry
+                       of config discover_registry (Registry A) and that traded in the open window, each at most once
+                       per config refetch_days, oldest fetch first, at most config max_discovered_per_run per run.
+                       Per contract from its checkpoint minus 7 days, never before today - 28 days (older data is a
+                       paid subscription on uzex.uz), to today. No id is invented.
+  uzex_contracts       uzex.uz/Trade/ContractsSumNew listing pages (units and names of contracts with sellers), then
+                       uzex.uz/Trade/List deal register pages (which contracts traded in the last week or so, with grade,
+                       unit and newest deal date, kept in the checkpoint for 90 days for the discovery above)
   uzex_weekly_quotes   uzex.uz/WeeklyQuotes: the import periods offered on the page that were not fetched before
   siat_3780            the SIAT dataset 3780 CSV (config csv_url)
 narxtahlil.uz is not fetched: its robots.txt disallows /api/, so its files are uploaded by hand. The CBU base rate is
 refreshed with the regulatory documents (POST /regulatory/documents/{slug}/refresh).
+
+The daily collector (job `source.daily`, `xray sources daily`) runs DAILY_SOURCES in order through one polite client:
+the uzex.uz listing and deal register only when due by their cadence (config listing_every_days, register_every_days).
+It is not scheduled by the application: a recurring run is installed only after the user confirms it
+(docs/data/DAILY_COLLECTION.md). One refresh per source runs at a time (a session advisory lock): a second one is
+refused with refresh_running, whatever started it.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -28,20 +40,29 @@ from typing import Any, Protocol
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, or_, select, text
 
-from xray.core.errors import Conflict, UnprocessableData
+from xray.core.errors import ApiError, Conflict, UnprocessableData
 from xray.core.objectstore import LocalObjectStore
 from xray.core.timeutil import tashkent_today
-from xray.db.schema import src
+from xray.db.schema import reg, src
+from xray.modules.ops.jobs import JobCancelled
 from xray.modules.sources import ingest
-from xray.modules.sources.adapters.common import Parsed
+from xray.modules.sources.adapters.common import Parsed, product_for_name
 from xray.modules.sources.net import FetchFailed, FetchResult, NetworkDisabled, PoliteClient, RobotsDisallowed
 from xray.settings import get_settings
 
 CBU_JSON = "https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/{day}/"
 UZEX_MONITORING = "https://uzex.uz/home/monitoring?contractid={cid}&start={start}&end={end}"
 UZEX_CONTRACTS = "https://uzex.uz/Trade/ContractsSumNew?page={page}&status=1&length={length}"
+UZEX_DEALS = "https://uzex.uz/Trade/List?page={page}&status=1&length={length}"
+REGISTER_KEEP_DAYS = (
+    90  # traded contracts (and monitoring fetch dates) are remembered this long in the checkpoints
+)
+DAILY_SOURCES = ("cbu_rates", "uzex_contracts", "uzex_monitoring", "uzex_weekly_quotes")
+NOT_STARTED = frozenset(
+    {"refresh_running", "not_refreshable", "unknown_source", "network_disabled"}
+)  # no run row
 UZEX_WEEKLY = "https://uzex.uz/WeeklyQuotes"
 UZEX_WEEKLY_PAGE = "https://uzex.uz/WeeklyQuotes?importId={iid}&page={page}&length={length}"
 WEEKLY_PAGE_LENGTH = 100
@@ -78,6 +99,7 @@ class Item:
     name: str
     kind: str
     on_stored: Callable[[Parsed], None] | None = None  # advances the checkpoint after the file is stored
+    on_attempt: Callable[[bool], None] | None = None  # after every request (True: a document came back)
 
 
 @dataclass
@@ -160,14 +182,63 @@ def plan_cbu(cursor: dict[str, Any], config: dict[str, Any], today: date) -> Ite
         day += timedelta(days=1)
 
 
-def plan_monitoring(cursor: dict[str, Any], config: dict[str, Any], today: date) -> Iterator[Item]:
-    """One page per configured contract, never earlier than the open window (today - 28 days): older monitoring data is
-    a paid subscription on uzex.uz, so it is not requested, whatever an older config or checkpoint says."""
+def discover(
+    register: dict[str, dict[str, str]], products: set[str], today: date, traded_within_days: int
+) -> list[str]:
+    """Contract ids from the deal register (the uzex_contracts checkpoint) that traded within the last
+    `traded_within_days` days and whose published grade maps to one of `products`. Only ids the exchange published."""
+    since = (today - timedelta(days=traded_within_days)).isoformat()
+    return sorted(
+        (
+            cid
+            for cid, seen in register.items()
+            if cid.isdigit()
+            and seen.get("last_deal", "") >= since
+            and product_for_name(seen.get("name", "")) in products
+        ),
+        key=int,
+    )
+
+
+def monitoring_ids(
+    cursor: dict[str, Any], config: dict[str, Any], today: date, discovered: list[str]
+) -> tuple[list[str], list[str]]:
+    """(configured, due): the configured numeric ids, every run; then discovered ids not requested within
+    refetch_days, never requested first, then the oldest request, at most max_discovered_per_run. A request that failed
+    counts as one too, so ids without a monitoring page wait refetch_days like the others instead of taking the cap
+    every run."""
+    fetched: dict[str, str] = cursor.get("fetched", {})
+    attempted: dict[str, str] = cursor.get("attempted", {})
+
+    def last(cid: str) -> str:
+        return max(attempted.get(cid, ""), fetched.get(cid, ""))
+
+    configured = list(
+        dict.fromkeys(c for c in (str(x) for x in config.get("contract_ids", [])) if c.isdigit())
+    )
+    stale = (today - timedelta(days=int(config.get("refetch_days", 7)))).isoformat()
+    due = sorted(
+        (c for c in dict.fromkeys(discovered) if c.isdigit() and c not in configured and last(c) <= stale),
+        key=lambda c: (last(c), int(c)),
+    )
+    return configured, due[: max(0, int(config.get("max_discovered_per_run", 150)))]
+
+
+def plan_monitoring(
+    cursor: dict[str, Any], config: dict[str, Any], today: date, discovered: list[str] | None = None
+) -> Iterator[Item]:
+    """One page per contract (monitoring_ids), never earlier than the open window (today - 28 days): older monitoring
+    data is a paid subscription on uzex.uz, so it is not requested, whatever an older config or checkpoint says."""
     contracts: dict[str, str] = cursor.setdefault("contracts", {})
+    fetched: dict[str, str] = cursor.setdefault("fetched", {})  # a page stored
+    attempted: dict[str, str] = cursor.setdefault("attempted", {})  # a request made, whatever came back
+    forget = (today - timedelta(days=REGISTER_KEEP_DAYS)).isoformat()
+    for seen in (fetched, attempted):
+        for cid in [c for c, day in seen.items() if day < forget]:
+            del seen[cid]
     open_from = today - timedelta(days=ingest.MONITORING_OPEN_DAYS)
-    for cid in [str(c) for c in config.get("contract_ids", [])]:
-        if not cid.isdigit():
-            continue  # only numeric uzex.uz contract ids are ever requested
+    configured, due = monitoring_ids(cursor, config, today, discovered or [])
+    for cid in [*configured, *due]:
         last = contracts.get(cid)
         start = (
             max(open_from, date.fromisoformat(last) - timedelta(days=MONITORING_OVERLAP_DAYS))
@@ -176,30 +247,92 @@ def plan_monitoring(cursor: dict[str, Any], config: dict[str, Any], today: date)
         )
 
         def advance(parsed: Parsed, cid: str = cid) -> None:
+            fetched[cid] = today.isoformat()
             if parsed.prices:
                 contracts[cid] = max(p.obs_date for p in parsed.prices).isoformat()
 
         end = today + timedelta(days=1)  # the page's end date is exclusive (SOURCES_STAGE_A.md)
+
+        def tried(_: bool, cid: str = cid) -> None:
+            attempted[cid] = today.isoformat()
+
         url = UZEX_MONITORING.format(cid=cid, start=start.isoformat(), end=end.isoformat())
-        yield Item(url, f"monitoring_{cid}_{today.isoformat()}.html", "monitoring_html", advance)
+        yield Item(url, f"monitoring_{cid}_{today.isoformat()}.html", "monitoring_html", advance, tried)
 
 
 def plan_contracts(cursor: dict[str, Any], config: dict[str, Any], today: date) -> Iterator[Item]:
+    """The ContractsSumNew listing, then the Trade/List deal register; each stops at its first short page. config
+    listing / register = false leaves a part out (the daily collector sets them by cadence)."""
     length = int(config.get("page_length", 1000))
+    if config.get("listing", True):
+        yield from _plan_listing(cursor, config, today, length)
+    if config.get("register", True):
+        yield from _plan_register(cursor, config, today, length)
+
+
+def _plan_listing(cursor: dict[str, Any], config: dict[str, Any], today: date, length: int) -> Iterator[Item]:
+    """listing_complete: as register_complete, for the ContractsSumNew listing."""
     state = {"more": True}
+    stored: set[int] = set()
     for page in range(1, int(config.get("max_pages", 30)) + 1):
         if not state["more"]:
             return
 
         def advance(parsed: Parsed, page: int = page) -> None:
             state["more"] = len(parsed.contracts) >= length
+            stored.add(page)
             cursor["last_listing"] = today.isoformat()
             cursor["pages"] = page
+            if not state["more"] and stored == set(range(1, page + 1)):
+                cursor["listing_complete"] = today.isoformat()
 
         yield Item(
             UZEX_CONTRACTS.format(page=page, length=length),
             f"contracts_sum_{today.isoformat()}_p{page}.html",
             "contracts_html",
+            advance,
+        )
+
+
+def _plan_register(
+    cursor: dict[str, Any], config: dict[str, Any], today: date, length: int
+) -> Iterator[Item]:
+    """Deal register pages, newest deals first. Per contract the checkpoint keeps the published grade, unit and newest
+    deal date (cursor["register"]) for REGISTER_KEEP_DAYS; uzex_monitoring discovers contract ids from it.
+    register_complete is the day of the last pass whose pages 1..N were all stored and page N was short: the daily
+    collector's cadence reads it, so a pass with a missing page is repeated the next day."""
+    register: dict[str, dict[str, str]] = cursor.setdefault("register", {})
+    state = {"more": True}
+    stored: set[int] = set()
+    for page in range(1, int(config.get("max_register_pages", 15)) + 1):
+        if not state["more"]:
+            return
+
+        def advance(parsed: Parsed, page: int = page) -> None:
+            state["more"] = parsed.rows >= length
+            stored.add(page)
+            cursor["last_register"] = today.isoformat()
+            cursor["register_pages"] = page
+            if not state["more"] and stored == set(range(1, page + 1)):
+                cursor["register_complete"] = today.isoformat()
+            for c in parsed.contracts:
+                if c.last_deal is None:
+                    continue
+                seen = register.get(c.contract_id)
+                if seen is None or seen["last_deal"] <= c.last_deal.isoformat():
+                    register[c.contract_id] = {
+                        "name": c.name,
+                        "unit": c.unit_raw,
+                        "last_deal": c.last_deal.isoformat(),
+                    }
+            forget = (today - timedelta(days=REGISTER_KEEP_DAYS)).isoformat()
+            for cid in [k for k, v in register.items() if v["last_deal"] < forget]:
+                del register[cid]
+
+        yield Item(
+            UZEX_DEALS.format(page=page, length=length),
+            f"trade_list_{today.isoformat()}_p{page}.html",
+            "deals_html",
             advance,
         )
 
@@ -243,6 +376,46 @@ def plan_siat(cursor: dict[str, Any], config: dict[str, Any], today: date) -> It
 
 
 # ------------------------------------------------------------------------------------------------------- refresh
+def registry_products(engine: Engine, registry_id: str, today: date) -> set[str]:
+    """Products mapped (not rejected) to entries of the registry's current document version that are in force today."""
+    e, ep, dv = reg.entries, reg.entry_products, reg.document_versions
+    with engine.connect() as conn:
+        rows = conn.execute(
+            select(ep.c.product_id)
+            .distinct()
+            .select_from(ep.join(e, e.c.id == ep.c.entry_id).join(dv, dv.c.id == e.c.document_version_id))
+            .where(
+                e.c.registry_id == registry_id,
+                dv.c.status == "current",
+                e.c.status != "expired",
+                or_(e.c.effective_to.is_(None), e.c.effective_to >= today),
+                ep.c.status != "rejected",
+            )
+        )
+        return {r[0] for r in rows}
+
+
+def _discovery(engine: Engine, cursor: dict[str, Any], config: dict[str, Any], today: date) -> dict[str, Any]:
+    registry_id = config.get("discover_registry")
+    if not registry_id:
+        return {"registry": None, "ids": []}
+    products = registry_products(engine, str(registry_id), today)
+    with engine.connect() as conn:
+        register = ingest.get_checkpoint(conn, "uzex_contracts").get("register", {})
+    ids = discover(
+        register, products, today, int(config.get("discover_traded_within_days", ingest.MONITORING_OPEN_DAYS))
+    )
+    _, due = monitoring_ids(cursor, config, today, ids)
+    return {
+        "registry": registry_id,
+        "products": sorted(products),
+        "register_contracts": len(register),
+        "traded": len(ids),
+        "requested": len(due),
+        "ids": ids,
+    }
+
+
 def refresh(
     engine: Engine,
     source_id: str,
@@ -251,14 +424,54 @@ def refresh(
     job_id: UUID | None = None,
     triggered_by: UUID | None = None,
     today: date | None = None,
+    overrides: dict[str, Any] | None = None,
     progress: Callable[..., None] = lambda **_: None,
     check_cancelled: Callable[[], None] = lambda: None,
 ) -> dict[str, Any]:
+    """One fetch run of a source. `overrides` change config keys for this run only (the daily collector's cadence).
+    Holds the source's session advisory lock for the whole run: a concurrent refresh is refused (409 refresh_running)."""
     check_refreshable(source_id)
+    key = {"k": f"xray.source.fetch:{source_id}"}
+    with engine.connect() as lock:
+        acquired = False
+        try:
+            acquired = bool(lock.execute(text("SELECT pg_try_advisory_lock(hashtext(:k))"), key).scalar())
+            lock.commit()
+            if not acquired:
+                raise Conflict(f"Bu manba hozir yangilanmoqda: {source_id}.", code="refresh_running")
+            return _refresh(
+                engine, source_id, client=client, job_id=job_id, triggered_by=triggered_by, today=today,
+                overrides=overrides, progress=progress, check_cancelled=check_cancelled,
+            )  # fmt: skip
+        finally:
+            if acquired:
+                try:
+                    released = bool(
+                        lock.execute(text("SELECT pg_advisory_unlock(hashtext(:k))"), key).scalar()
+                    )
+                    lock.commit()
+                except Exception:
+                    released = False
+                if not released:  # never hand a connection that may still hold the lock back to the pool
+                    lock.invalidate()
+
+
+def _refresh(
+    engine: Engine,
+    source_id: str,
+    *,
+    client: Fetcher | None,
+    job_id: UUID | None,
+    triggered_by: UUID | None,
+    today: date | None,
+    overrides: dict[str, Any] | None,
+    progress: Callable[..., None],
+    check_cancelled: Callable[[], None],
+) -> dict[str, Any]:
     client = client or PoliteClient()
     today = today or tashkent_today()
     store = LocalObjectStore(get_settings().objects_dir)
-    config = _config(engine, source_id)
+    config = {**_config(engine, source_id), **(overrides or {})}
     with engine.begin() as conn:
         before = ingest.get_checkpoint(conn, source_id)
         mode = "incremental" if before else "backfill"
@@ -294,18 +507,26 @@ def refresh(
         result = fetch(UZEX_WEEKLY)
         return result.content.decode("utf-8", errors="replace") if result else ""
 
+    discovery: dict[str, Any] | None = None
     plans: dict[str, Callable[[], Iterator[Item]]] = {
         "cbu_rates": lambda: plan_cbu(cursor, config, today),
-        "uzex_monitoring": lambda: plan_monitoring(cursor, config, today),
+        "uzex_monitoring": lambda: plan_monitoring(
+            cursor, config, today, discovery["ids"] if discovery else None
+        ),
         "uzex_contracts": lambda: plan_contracts(cursor, config, today),
         "uzex_weekly_quotes": lambda: plan_weekly(cursor, config, today, index),
         "siat_3780": lambda: plan_siat(cursor, config, today),
     }
     stopped_at: str | None = None
+    saved = json.dumps(ingest.jsonable(cursor), sort_keys=True)
     try:
+        if source_id == "uzex_monitoring":
+            discovery = _discovery(engine, cursor, config, today)
         for n, item in enumerate(plans[source_id](), start=1):
             check_cancelled()
             result = fetch(item.url)
+            if item.on_attempt is not None:
+                item.on_attempt(result is not None)
             if result is None:
                 if source_id == "cbu_rates":
                     stopped_at = item.url  # days must stay contiguous: resume from here next run
@@ -338,6 +559,7 @@ def refresh(
                 if row.status != "rejected" and item.on_stored is not None:
                     item.on_stored(ingest.parse_stored(row, result.content))
                 ingest.set_checkpoint(conn, source_id, ingest.jsonable(cursor), run_id)
+                saved = json.dumps(ingest.jsonable(cursor), sort_keys=True)
             progress(step=item.name, done=n, new_files=tally.new_files)
     except Exception as exc:
         with engine.begin() as conn:
@@ -352,8 +574,17 @@ def refresh(
         status = "partially_succeeded"
     else:
         status = "succeeded"
-    stats = {**tally.as_dict(), **({"stopped_at": stopped_at} if stopped_at else {})}
+    stats = {
+        **tally.as_dict(),
+        **({"stopped_at": stopped_at} if stopped_at else {}),
+        **({"discovery": {k: v for k, v in discovery.items() if k != "ids"}} if discovery else {}),
+        **({"overrides": overrides} if overrides else {}),
+    }
     with engine.begin() as conn:
+        if (
+            json.dumps(ingest.jsonable(cursor), sort_keys=True) != saved
+        ):  # e.g. attempts after the last stored page
+            ingest.set_checkpoint(conn, source_id, ingest.jsonable(cursor), run_id)
         ingest.finish_run(
             conn,
             run_id,
@@ -365,3 +596,70 @@ def refresh(
             checkpoint_after=ingest.jsonable(cursor),
         )
     return {"run_id": str(run_id), "status": status, "stats": stats}
+
+
+# --------------------------------------------------------------------------------------------------------- daily
+def _due(last: str | None, every_days: int, today: date) -> bool:
+    return last is None or date.fromisoformat(last) <= today - timedelta(days=every_days)
+
+
+def daily_plan(engine: Engine, today: date) -> dict[str, dict[str, Any] | None]:
+    """Per DAILY_SOURCES entry the config overrides for today's run, or None when nothing of it is due. uzex.uz listing
+    and deal register follow their cadence (config listing_every_days, register_every_days); the others run every day
+    (each plan itself requests only what is new: CBU days after the checkpoint, unseen weekly imports, contracts due)."""
+    with engine.connect() as conn:
+        cursor = ingest.get_checkpoint(conn, "uzex_contracts")
+    config = _config(engine, "uzex_contracts")
+    listing = _due(cursor.get("listing_complete"), int(config.get("listing_every_days", 7)), today)
+    register = _due(cursor.get("register_complete"), int(config.get("register_every_days", 3)), today)
+    return {
+        "cbu_rates": {},
+        "uzex_contracts": {"listing": listing, "register": register} if listing or register else None,
+        "uzex_monitoring": {},
+        "uzex_weekly_quotes": {},
+    }
+
+
+def daily(
+    engine: Engine,
+    *,
+    client: Fetcher | None = None,
+    job_id: UUID | None = None,
+    triggered_by: UUID | None = None,
+    today: date | None = None,
+    progress: Callable[..., None] = lambda **_: None,
+    check_cancelled: Callable[[], None] = lambda: None,
+) -> dict[str, Any]:
+    """The daily collector (job source.daily): DAILY_SOURCES in order through one polite client, so the per-host rate
+    limit holds across sources. The register runs before monitoring, so discovery reads it fresh. A source that fails
+    is recorded (its own ingestion run says failed) and the next one still runs; cancellation stops the collector."""
+    if not get_settings().allow_network_sources:
+        raise Conflict(
+            "Tarmoqdan olish o‘chirilgan (XRAY_ALLOW_NETWORK_SOURCES=false).", code="network_disabled"
+        )
+    client = client or PoliteClient()
+    today = today or tashkent_today()
+    out: dict[str, Any] = {}
+    for source_id, overrides in daily_plan(engine, today).items():
+        check_cancelled()
+        if overrides is None:
+            out[source_id] = {"status": "not_due"}
+            continue
+
+        def step(source_id: str = source_id, **kw: Any) -> None:
+            progress(source=source_id, **kw)
+
+        try:
+            out[source_id] = refresh(
+                engine, source_id, client=client, job_id=job_id, triggered_by=triggered_by, today=today,
+                overrides=overrides or None, progress=step, check_cancelled=check_cancelled,
+            )  # fmt: skip
+        except JobCancelled:
+            raise
+        except ApiError as exc:
+            # refused before a run started; any other error was recorded as a failed run by refresh
+            state = "not_run" if exc.code in NOT_STARTED else "failed"
+            out[source_id] = {"status": state, "code": exc.code, "detail": exc.detail}
+        except Exception as exc:  # the run is already recorded as failed by refresh
+            out[source_id] = {"status": "failed", "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
+    return {"date": today.isoformat(), "sources": out}
