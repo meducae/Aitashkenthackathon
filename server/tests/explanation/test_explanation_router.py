@@ -183,6 +183,26 @@ def test_geographic_markets(client, users, world_snapshot: str) -> None:  # type
     assert client.get(MARKETS, params={"radius_km": 3}).status_code == 422  # no spatial parameters exist
 
 
+def test_district_observations_route(client, users, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    url = f"{MARKETS}/observations"
+    resp = client.get(url, params={"product_key": TRUTH.retail_key, "price_type": "district_average"})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert (
+        body["kind"] == "local_markets.district_observations" and body["tables"][0]["name"] == "observations"
+    )
+    assert body["context"]["snapshot_id"] == world_snapshot
+    assert body["tables"][0]["rows"] and all(
+        isinstance(r[6], str) for r in body["tables"][0]["rows"]
+    )  # exact
+    shelf = client.get(url, params={"product_key": TRUTH.retail_key, "price_type": "retail_shelf"})
+    assert shelf.status_code == 422 and shelf.json()["code"] == "several_units_per_district"
+    assert client.get(url).status_code == 422  # product_key is required
+    users.login(client, [])
+    assert client.get(url, params={"product_key": TRUTH.retail_key}).status_code == 403
+
+
 def test_geographic_markets_need_market_read(client, users, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
     users.login(client, [])
     assert client.get(MARKETS).status_code == 403

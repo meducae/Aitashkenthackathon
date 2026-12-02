@@ -528,6 +528,7 @@ def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
         "district_retail_prices",
     )
     districts: set[str] = set()
+    narx_series: set[str] = set()
     with (reference_dir / "tuman-kuzatuv.csv").open(encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             line += 1
@@ -541,7 +542,23 @@ def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
                     [NARX, entity, f"{district} tumani (o‘rtacha)", district],
                 )
             product = NARX_PRODUCTS[row["mahsulot"]]
-            day = date.fromisoformat(row["sana"])
+            published = date.fromisoformat(row["sana"])
+            # As the build: the period is the Monday of the published week.
+            day = published - timedelta(days=published.weekday())
+            # The published date and text stay in ref.observations, joined to the price row by file and line; the
+            # published unit label in ref.series (as the build writes them).
+            series = f"narxtahlil:{district.lower()}:{row['manba_ustuni']}"
+            if series not in narx_series:
+                narx_series.add(series)
+                con.execute(
+                    "INSERT INTO ref.series VALUES (?, ?, 'aggregated_observations', ?, NULL, NULL, 'ko‘rsatilmagan',"
+                    " 'UZS', 'week', 'toshkent_shahri', ?, NULL, 'district_retail', NULL, ?, '{}')",
+                    [series, NARX, f"{row['mahsulot']} — {district}", district, row["manba"]],
+                )
+            con.execute(
+                "INSERT INTO ref.observations VALUES (?, ?, ?, false, ?, 'tuman-kuzatuv.csv', ?)",
+                [series, published, Decimal(row["qiymat"]), row["qiymat"], line],
+            )
             _price(
                 con,
                 {

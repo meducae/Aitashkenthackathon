@@ -11,6 +11,11 @@ Endpoints (/api/v1), permission market.read unless stated:
   GET  /geographic-markets                     MarketsQuery -> AnalyticResult: district markets with observed coverage
   GET  /geographic-markets/{id}/competitors    CompetitorsQuery -> AnalyticResult: district comparison (observed
                                                sellers only; no market shares)
+  GET  /geographic-markets/observations        DistrictObservationsQuery -> AnalyticResult: one row per district
+                                               and period with the previous observed period, the exact change and
+                                               the source row (directive 06 evidence path)
+  GET  /market-dna/decision-history           DecisionHistoryQuery -> DecisionHistoryOut: one seller's price
+                                               decisions on one product and price type (directive 06 frame 4)
 
 Rules: every parameter carries full provenance and a status; partial profiles are allowed and fictional values are
 never filled in; aggregate profiles are never shown as an enterprise's; daily rigidity is never estimated from
@@ -164,3 +169,140 @@ class CompetitorsQuery(StrictModel):
     dataset_id: str | None = None
     product_key: str | None = None
     price_type: str | None = None
+
+
+class DistrictObservationsQuery(StrictModel):
+    dataset_id: str | None = None  # None: the only dataset with district observations
+    product_key: str
+    price_type: str | None = None  # required when the product has more than one price type
+    region_id: str | None = None
+    date_from: date | None = None  # periods (ISO Monday for weekly rows), inclusive
+    date_to: date | None = None
+
+
+# ------------------------------------------------------------------------------------------------ decision history
+# Directive 06 frame 4: a store's DNA drawn as its history of price decisions. Computed on the current snapshot, never
+# stored. A store's own history comes only from posted prices or uploaded observations; a published range bound's
+# history is the bound's ("e’lon qilingan chegara"); district or city averages never yield a store's policy (422
+# aggregate_not_a_store).
+
+DecisionOrigin = Literal[
+    "uploaded", "synthetic_test", "public_source", "authorized_source", "computed_scenario"
+]
+SeriesKind = Literal["posted", "published_bound", "published_quote", "transaction"]
+
+
+class DecisionHistoryQuery(StrictModel):
+    dataset_id: str
+    entity_id: str
+    product_key: str
+    price_type: str | None = None  # required when the entity has more than one price type of the product
+
+
+class DecisionRow(ApiModel):
+    """One original observation behind a figure; GET /sources/lineage resolves its file, line and sha256."""
+
+    dataset_id: str
+    observation_id: str
+    obs_date: date
+    price: str  # exact decimal as text
+    file_id: str
+    line: int
+
+
+class FactorContext(ApiModel):
+    """The same-day observed value of a factor next to a decision: context, never a cause."""
+
+    factor_id: str
+    obs_date: date
+    value: float
+    unit: str
+    previous_date: date | None
+    change_pct: float | None  # against the factor's previous observation
+    dataset_id: str
+    file_id: str
+    line: int
+    source_url: str | None = None
+
+
+class PriceDecision(ApiModel):
+    obs_date: date
+    previous_date: date  # the adjacent grid period (a change is never measured across a gap)
+    previous_price: float
+    price: float
+    change: float  # in the series' price unit
+    change_pct: float
+    direction: Literal["up", "down"]
+    consecutive_rises: int  # rises in a row ending here (0 for a decrease)
+    rise_started: date | None  # the first rise of that run
+    rows: list[DecisionRow]
+    usd_uzs: FactorContext | None = None
+
+
+class DocumentedEvent(ApiModel):
+    obs_date: date
+    kind: str
+    note_uz: str
+    source: str
+    rows: list[DecisionRow]
+
+
+class ParallelPeer(ApiModel):
+    entity_id: str
+    entity_label: str
+    change_pct: float
+    same_owner: bool  # a verified sibling of the same owner: not an independent competitor
+    rows: list[DecisionRow]
+
+
+class ParallelMove(ApiModel):
+    """Other units of the same dataset, product and price type that moved the same way in the same period: a
+    checkable question for a specialist, never a finding."""
+
+    obs_date: date
+    direction: Literal["up", "down"]
+    change_pct: float
+    peers: list[ParallelPeer]
+    peers_total: int  # peers that moved; `peers` lists at most 20
+    independent_peers: int  # independent units (one verified owner = one unit) that moved the same way
+    expected_same_way: float  # expected count by chance from each unit's own up/down rate
+    p_value: float  # P(at least this many | independence), one-sided; reported only below 0.05 / decisions
+    question_uz: str
+
+
+class DecisionHistoryOut(ApiModel):
+    context: DataContext
+    origin: DecisionOrigin
+    origin_label_uz: str
+    series_kind: SeriesKind
+    series_kind_label_uz: str
+    entity_id: str
+    entity_label: str
+    owner_id: str | None  # verified owners only
+    product_key: str
+    price_type: str
+    unit_label: str | None
+    freq: Literal["day", "week", "month"]
+    first_date: date | None
+    last_date: date | None
+    as_of: date | None  # the latest observation ("holati")
+    stale: bool
+    stale_reason_uz: str | None
+    observations: int
+    valid_intervals: int
+    changes: int
+    ups: int
+    downs: int
+    unchanged: int
+    up_frequency: float | None
+    up_frequency_ci: Uncertainty | None
+    down_frequency: float | None
+    down_frequency_ci: Uncertainty | None
+    typical_step_pct: float | None  # median absolute non-zero move, at least 3 moves
+    typical_step_abs: float | None
+    median_up_pct: float | None
+    median_down_pct: float | None
+    decisions: list[PriceDecision]
+    events: list[DocumentedEvent]
+    parallel_moves: list[ParallelMove]
+    limitations: list[str]

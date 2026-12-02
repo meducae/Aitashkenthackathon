@@ -206,7 +206,28 @@ with observed prices; id = `<region-slug>.<district-slug>`. A district is always
   district (≥ 3 units) and across districts (≥ 3 districts). One kind per comparison: aggregates only with aggregates.
   One frequency per comparison: the coarsest observed for that product and price type (finer rows are summarised as
   each unit's period median, never dropped).
-* Values are observed medians: the result keeps the dataset's own class.
+* `GET /geographic-markets/observations` (`dataset_id`, `product_key`, `price_type`, `region_id`, `date_from`,
+  `date_to`): the evidence path of directive 06. One row per (district, period), ordered by district then period:
+  * `period` (series period start, the ISO Monday for weekly rows) and `source_date` (the date the source publishes:
+    narxtahlil `sana`, the narx.stat.uz file date), joined from `ref.observations` by file and line;
+  * `value` in the snapshot's normalized unit and `published_value` as the source's own text
+    (`ref.observations.raw_value`) with `published_unit` (`ref.series.unit`, e.g. so‘m/kg). Neither is converted
+    into the other;
+  * the same district's previous *observed* period: `previous_period`, `previous_source_date`, `previous_value` and
+    `previous_published_value`. `missing_periods` counts the unobserved grid periods in between, so a change across a gap
+    is never shown as a week-on-week change;
+  * `change` (exact decimal, snapshot unit), `published_change` (exact difference of the two published texts, only when
+    both parse as plain numbers in the same published unit; labelled «manba qatorlaridan qayta hisoblangan») and
+    `change_pct`;
+  * `observation_id`, `previous_observation_id`, `source_file_id`, `source_line` (header = 1), and `source_column`,
+    `source_sheet`, `source_url` and `soato` when the snapshot carries them (contract 2.4.0; otherwise null and a
+    limitation pointing to `/sources/lineage`).
+  Values are never averaged: two units in one district and period are refused (422 `several_units_per_district`;
+  `/competitors` compares units). A window keeps each row's previous period even when it lies before `date_from`.
+  Facts: districts, periods, latest period, unit and published unit (null when the rows differ).
+  Acceptance: Yashnobod sugar 13 000 → 12 917 (narxtahlil, 18 and 25 November 2026) gives `change` −83 and
+  `published_change` −83.
+* Values are observed medians or the observed rows themselves: the result keeps the dataset's own class.
 * Every result states: administrative boundaries are not economic market boundaries; no market shares are computed from
   counts; catchments need store coordinates and customer flows, which do not exist.
 

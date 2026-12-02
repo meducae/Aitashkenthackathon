@@ -15,13 +15,14 @@ from __future__ import annotations
 import re
 import unicodedata
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import duckdb
 import numpy as np
 
 from xray.contracts.analytics import AnalyticsContext
-from xray.contracts.dna import CompetitorsQuery, MarketsQuery
+from xray.contracts.dna import CompetitorsQuery, DistrictObservationsQuery, MarketsQuery
 from xray.contracts.results import AnalyticResult, QualityReport
 from xray.contracts.results import ColumnRole as Role
 from xray.contracts.results import ColumnType as Type
@@ -31,14 +32,19 @@ from xray.modules.screening.stats.common import column, fact, now_utc, num, sour
 from xray.modules.screening.stats.methods import LOCAL_MARKETS
 from xray.modules.screening.stats.obs_series import (
     AGGREGATE_ENTITY_TYPES,
+    FREQ_RANK,
     DatasetInfo,
     dataset_info,
     entities,
+    grid_for,
     output_context,
 )
 
 KIND_LIST = "local_markets.districts"
 KIND_COMPETITORS = "local_markets.district_comparison"
+KIND_OBSERVATIONS = "local_markets.district_observations"
+# Per-row source column, sheet, URL and the district SOATO code (snapshot contract 2.4.0), read when present.
+OPTIONAL_COLUMNS = ("source_column", "source_sheet", "source_url", "soato")
 BOUNDARY_NOTE = (
     "Ma’muriy tuman chegarasi iqtisodiy bozor chegarasi emas: xaridorlar tumanlar orasida harakatlanadi, chegaradagi "
     "do‘konlar qo‘shni tuman bilan raqobatlashadi."
@@ -513,4 +519,282 @@ def _product_overview(
     )
 
 
-__all__ = ["district_competitors", "geographic_markets", "market_id"]
+__all__ = ["district_competitors", "district_observations", "geographic_markets", "market_id"]
+
+
+def _published(text: str | None) -> Decimal | None:
+    """The source's own number text as an exact decimal ("12916.666666666666"), or None when it is not a plain number."""
+    if text is None:
+        return None
+    try:
+        value = Decimal(text.strip())
+    except InvalidOperation:
+        return None
+    return value if value.is_finite() else None
+
+
+def _exact(value: Decimal | None) -> str | None:
+    """An exact decimal as text without trailing zeros (13000.0000 -> "13000", -83.0000 -> "-83")."""
+    if value is None:
+        return None
+    text = format(value.normalize(), "f")
+    return "0" if text == "-0" else text
+
+
+def _district_price_type(
+    con: duckdb.DuckDBPyConnection, dataset_id: str, q: DistrictObservationsQuery
+) -> str:
+    types = [
+        str(r[0])
+        for r in con.execute(
+            "SELECT DISTINCT price_type FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?"
+            " AND eligible AND district IS NOT NULL ORDER BY 1",
+            [dataset_id, q.product_key],
+        ).fetchall()
+    ]
+    if not types:
+        raise UnprocessableData(
+            f"«{q.product_key}» mahsuloti uchun tuman ko‘rsatilgan kuzatuv yo‘q.",
+            code="unknown_product_key",
+            extra={"product_key": q.product_key},
+        )
+    if q.price_type is not None:
+        if q.price_type not in types:
+            raise UnprocessableData(
+                f"«{q.price_type}» narx turi bu mahsulotning tuman kuzatuvlarida yo‘q.",
+                code="unknown_price_type",
+                extra={"known": ", ".join(types)},
+            )
+        return q.price_type
+    if len(types) > 1:
+        raise UnprocessableData(
+            "Bir nechta narx turi bor: price_type ni tanlang (turlar aralashtirilmaydi).",
+            code="price_type_required",
+            extra={"known": ", ".join(types)},
+        )
+    return types[0]
+
+
+def district_observations(ctx: AnalyticsContext, q: DistrictObservationsQuery) -> AnalyticResult:
+    """One row per district and period: the published value, the same district's previous observed period, the exact
+    change and the source row. Values are never averaged: a district with several units in one period is refused
+    (422 several_units_per_district; /competitors compares units). `missing_periods` counts the unobserved grid periods
+    between the two, so a change across a gap is visible."""
+    if q.date_from and q.date_to and q.date_from > q.date_to:
+        raise UnprocessableData("date_from date_to dan keyin.", code="invalid_window")
+    con = ctx.duck()
+    info = _dataset(con, q.dataset_id)
+    context = _context(con, info, ctx.snapshot_id)
+    price_type = _district_price_type(con, info.dataset_id, q)
+    freqs = [
+        str(r[0])
+        for r in con.execute(
+            "SELECT DISTINCT freq FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?"
+            " AND price_type = ? AND eligible AND district IS NOT NULL",
+            [info.dataset_id, q.product_key, price_type],
+        ).fetchall()
+        if str(r[0]) in FREQ_RANK
+    ]
+    freq = max(freqs, key=FREQ_RANK.__getitem__) if freqs else "day"
+    grid = grid_for(con, info, freq)
+    present = {
+        str(r[0])
+        for r in con.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema = 'obs'"
+            " AND table_name = 'price_observations' AND column_name IN ("
+            + ", ".join(f"'{c}'" for c in OPTIONAL_COLUMNS)
+            + ")"
+        ).fetchall()
+    }
+    extra = ", ".join(f"p.{c}" if c in present else "NULL" for c in OPTIONAL_COLUMNS)
+    clauses = [
+        "p.dataset_id = ?",
+        "p.product_key = ?",
+        "p.price_type = ?",
+        "p.eligible",
+        "p.district IS NOT NULL",
+    ]
+    params: list[Any] = [info.dataset_id, q.product_key, price_type]
+    if q.region_id:
+        clauses.append("p.region_id = ?")
+        params.append(q.region_id)
+    period_sql = PERIOD_SQL[freq].replace("obs_date", "p.obs_date")
+    rows = con.execute(
+        f"SELECT p.region_id, p.district, {period_sql} AS period, r.period, p.price, p.price_unit_label,"
+        f" p.observation_id, p._file_id, p._line, p.entity_id, r.raw_value, rs.unit, {extra}"
+        " FROM obs.price_observations p"
+        " LEFT JOIN ref.observations r ON r._file_id = p._file_id AND r._line = p._line"
+        " LEFT JOIN ref.series rs ON rs.series_id = r.series_id"
+        f" WHERE {' AND '.join(clauses)} ORDER BY p.district, p.region_id NULLS FIRST, period, p.observation_id",
+        params,
+    ).fetchall()
+    seen: dict[tuple[str, Any], str] = {}
+    for r in rows:
+        key = (market_id(r[0], str(r[1])), r[2])
+        if key in seen and seen[key] != r[9]:
+            raise UnprocessableData(
+                f"«{r[1]}» tumanida {r[2]} davrida bir nechta birlik bor: qiymatlar o‘rtachalanmaydi; birliklarni "
+                "/geographic-markets/{id}/competitors taqqoslaydi.",
+                code="several_units_per_district",
+                extra={"market_id": key[0], "period": str(r[2])},
+            )
+        seen[key] = str(r[9])
+    out_rows: list[dict[str, Any]] = []
+    previous: tuple[Any, ...] | None = None
+    gaps = unparsed = 0
+    for r in rows:
+        market = market_id(r[0], str(r[1]))
+        prev = (
+            previous if previous is not None and market_id(previous[0], str(previous[1])) == market else None
+        )
+        previous = r
+        missing = change = change_pct = published_change = None
+        if prev is not None:
+            positions = grid.index([prev[2], r[2]])
+            missing = (
+                int(positions[1] - positions[0] - 1) if positions[0] >= 0 and positions[1] >= 0 else None
+            )
+            change = r[4] - prev[4]
+            change_pct = num(100.0 * (float(r[4]) / float(prev[4]) - 1.0)) if prev[4] else None
+            now_text, before_text = _published(r[10]), _published(prev[10])
+            if now_text is not None and before_text is not None and r[11] == prev[11]:
+                published_change = now_text - before_text
+            elif r[10] is not None and prev[10] is not None:
+                unparsed += 1
+            gaps += 1 if missing else 0
+        if (q.date_from and r[2] < q.date_from) or (q.date_to and r[2] > q.date_to):
+            continue
+        source_column, source_sheet, source_url, soato = r[12:16]
+        out_rows.append(
+            {
+                "market_id": market,
+                "region_id": r[0],
+                "district": r[1],
+                "soato": soato,
+                "period": r[2],
+                "source_date": r[3],
+                "value": _exact(r[4]),
+                "published_value": r[10],
+                "published_unit": r[11],
+                "previous_period": prev[2] if prev else None,
+                "previous_source_date": prev[3] if prev else None,
+                "previous_value": _exact(prev[4]) if prev else None,
+                "previous_published_value": prev[10] if prev else None,
+                "change": _exact(change),
+                "published_change": _exact(published_change),
+                "change_pct": change_pct,
+                "missing_periods": missing,
+                "observation_id": r[6],
+                "previous_observation_id": prev[6] if prev else None,
+                "source_column": source_column,
+                "source_sheet": source_sheet,
+                "source_url": source_url,
+                "source_file_id": r[7],
+                "source_line": int(r[8]),
+            }
+        )
+    units = sorted({str(r[5]) for r in rows})
+    unit = units[0] if len(units) == 1 else None
+    published_units = sorted({str(r[11]) for r in rows if r[11] is not None})
+    published_unit = published_units[0] if len(published_units) == 1 else None
+    cols = [
+        column("market_id", Type.string, Role.identifier, "Bozor identifikatori (tuman)"),
+        column("region_id", Type.string, Role.dimension, "Hudud"),
+        column("district", Type.string, Role.dimension, "Tuman"),
+        column("soato", Type.string, Role.identifier, "SOATO kodi"),
+        column("period", Type.date, Role.dimension, f"Davr boshi ({freq})"),
+        column("source_date", Type.date, Role.dimension, "Manbadagi sana"),
+        column("value", Type.decimal, Role.measure, "Qiymat (snapshot birligida)", unit),
+        column(
+            "published_value", Type.string, Role.annotation, "Manbadagi qiymat (asl matn)", published_unit
+        ),
+        column("published_unit", Type.string, Role.annotation, "Manbadagi birlik"),
+        column("previous_period", Type.date, Role.dimension, "Oldingi kuzatilgan davr"),
+        column("previous_source_date", Type.date, Role.dimension, "Oldingi manba sanasi"),
+        column("previous_value", Type.decimal, Role.measure, "Oldingi qiymat (snapshot birligida)", unit),
+        column(
+            "previous_published_value",
+            Type.string,
+            Role.annotation,
+            "Oldingi manba qiymati (asl matn)",
+            published_unit,
+        ),
+        column("change", Type.decimal, Role.measure, "O‘zgarish (snapshot birligida)", unit),
+        column(
+            "published_change",
+            Type.decimal,
+            Role.measure,
+            "O‘zgarish (manba qatorlaridan qayta hisoblangan)",
+            published_unit,
+        ),
+        column("change_pct", Type.number, Role.measure, "O‘zgarish", "%"),
+        column("missing_periods", Type.integer, Role.annotation, "Oradagi kuzatilmagan davrlar", "ta"),
+        column("observation_id", Type.string, Role.identifier, "Kuzatuv"),
+        column("previous_observation_id", Type.string, Role.identifier, "Oldingi kuzatuv"),
+        column("source_column", Type.string, Role.annotation, "Manba ustuni"),
+        column("source_sheet", Type.string, Role.annotation, "Manba varag‘i"),
+        column("source_url", Type.string, Role.annotation, "Manba havolasi"),
+        column("source_file_id", Type.string, Role.identifier, "Manba fayli"),
+        column("source_line", Type.integer, Role.identifier, "Fayldagi qator"),
+    ]
+    known = entities(con, info.dataset_id)
+    aggregate = any(str(r[9]) in known and known[str(r[9])].is_aggregate for r in rows)
+    limitations = _limitations(info, aggregate)
+    absent = [c for c in OPTIONAL_COLUMNS if c not in present]
+    if absent:
+        limitations.append(
+            f"Snapshotda {', '.join(absent)} ustunlari yo‘q (snapshot shartnomasi 2.4.0): asl satr /sources/lineage "
+            "orqali fayl va qator raqami bilan ochiladi."
+        )
+    if unit is None and len(units) > 1:
+        limitations.append(f"Birliklar har xil: {', '.join(units)}.")
+    if unparsed:
+        limitations.append(
+            f"{unparsed} ta qatorda manba matni son emas yoki birligi o‘zgargan: published_change hisoblanmadi."
+        )
+    if gaps:
+        limitations.append(
+            f"{gaps} ta qatorda oldingi kuzatuv qo‘shni davr emas: o‘zgarish oraliq davrlar ustidan (missing_periods)."
+        )
+    if freq != "day":
+        limitations.append("Davrlar orasidagi kunlar kuzatilmagan: ular narx sifatida ko‘rsatilmaydi.")
+    periods = sorted({r["period"] for r in out_rows})
+    districts = len({r["market_id"] for r in out_rows})
+    reasons = [] if out_rows else ["Tanlangan doirada tuman kuzatuvi yo‘q."]
+    facts = [
+        fact("districts", "Tumanlar", districts, "ta"),
+        fact("periods", "Davrlar", len(periods), "ta"),
+        fact("latest_period", "Oxirgi davr", periods[-1] if periods else None),
+        fact("unit", "Birlik", unit),
+        fact("published_unit", "Manbadagi birlik", published_unit),
+    ]
+    quality = QualityReport(
+        eligible_observations=len(out_rows),
+        coverage={"districts": districts, "periods": len(periods)},
+        limitations=limitations,
+    )
+    refs = [
+        source_ref(
+            context,
+            filters={**q.model_dump(mode="json"), "price_type": price_type},
+            observation_ids=[str(r["observation_id"]) for r in out_rows],
+            observation_count=len(out_rows),
+            period_start=periods[0] if periods else None,
+            period_end=periods[-1] if periods else None,
+            method_id=LOCAL_MARKETS.method_id,
+            method_version=LOCAL_MARKETS.version,
+            table_name="obs.price_observations",
+        )
+    ]
+    return _result(
+        KIND_OBSERVATIONS,
+        "Tuman kuzatuvlari: davr bo‘yicha qiymat va o‘zgarish",
+        context,
+        {**q.model_dump(mode="json"), "price_type": price_type, "freq": freq},
+        bool(out_rows),
+        reasons,
+        [table("observations", "Tuman kuzatuvlari", cols, [[r[c.name] for c in cols] for r in out_rows])],
+        facts,
+        quality,
+        refs,
+    )

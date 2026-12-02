@@ -37,7 +37,9 @@ from xray.core.schemas import OBSERVED_FAMILY, DataContext, Provenance
 FREQS = ("day", "week", "month")
 FREQ_RANK = {"day": 0, "week": 1, "month": 2}
 FREQ_LABEL_UZ = {"day": "kun", "week": "hafta", "month": "oy"}
-AGGREGATE_ENTITY_TYPES = frozenset({"market_aggregate", "district_aggregate", "city_aggregate"})
+AGGREGATE_ENTITY_TYPES = frozenset(
+    {"market_aggregate", "district_aggregate", "city_aggregate", "region_aggregate"}
+)
 MIN_DAILY_COVERAGE = 0.5  # below this share of trading days observed, a daily series is analysed weekly
 MIN_WEEKLY_COVERAGE = 0.5
 POSTED_PRICE_TYPES = frozenset({"initial_offered", "listed", "retail_shelf"})
