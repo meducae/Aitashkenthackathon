@@ -264,9 +264,14 @@ The rule is `snapshot.promo_state`.
 
 Consequence (decided 2026-12-02 at xray-simulation's request through the lead): the detector leaves out of group
 voting every pair that touches `yes` or `unknown`. Receipt runs therefore list their pairs as evidence but form no
-cards. A card needs a source that affirms "no promotion", and receipts do not carry one. Two possible sources, neither
-built: the shelf-tag state the submitting analyst records at purchase, or a temporary-reduction filter in the
-detector.
+cards. That is correct: a card needs a source that affirms "no promotion", and receipts do not carry one.
+
+Receipt cards (lead decision, 2026-12-02):
+- Deferred. The honest route is the analyst's own attestation at purchase, recorded per line with authority
+  `analyst_attestation`, e.g. "javonda aksiya belgisi yo‘q edi" (no promotion tag on the shelf). Only an attested
+  absence would give `no`.
+- It needs a schema addition, so it waits until real receipts are being entered and receipt cards are requested.
+- A temporary-reduction ("sale") filter in the detector is rejected: it would also guess.
 
 Tests:
 - `test_promo_state_printed_discount_is_yes_absence_is_unknown` (units);
