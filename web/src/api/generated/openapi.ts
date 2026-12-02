@@ -3722,6 +3722,8 @@ export interface components {
             label: string;
             /** Spec Label */
             spec_label?: string | null;
+            /** Price Unit Label */
+            price_unit_label?: string | null;
         };
         /** Page[AdminUserOut] */
         Page_AdminUserOut_: {
@@ -5274,6 +5276,24 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Kind
+             * @default
+             */
+            kind: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Table */
+            table?: string | null;
+            eligibility?: components["schemas"]["Eligibility"] | null;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
         };
         /** Suggestion */
         Suggestion: {

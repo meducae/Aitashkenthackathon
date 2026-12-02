@@ -26,7 +26,7 @@ from pydantic import Field, StringConstraints
 
 from xray.contracts.blocks import Block
 from xray.contracts.results import ResultColumn, SourceRef
-from xray.core.schemas import ApiModel
+from xray.core.schemas import ApiModel, Eligibility
 
 Mode = Literal["standard", "deep"]
 MarketType = Literal["exchange_wholesale", "retail", "fiscal_retail", "reference_statistics"]
@@ -158,6 +158,12 @@ class StoredResult(ApiModel):
     quality: dict[str, Any]
     method: dict[str, Any]
     created_at: datetime
+    # Since migration 0005 (empty for results stored before it):
+    kind: str = ""
+    title: str = ""
+    table: str | None = None  # the ResultTable this row stores; None when the result has no tables
+    eligibility: Eligibility | None = None
+    truncated: bool = False  # rows cut to the inline cap; row_count counts all
 
 
 class AnalystStatus(ApiModel):

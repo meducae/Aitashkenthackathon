@@ -208,6 +208,8 @@ def main(argv: list[str] | None = None) -> int:
         "fiscal",
         "investigations",
         "network",
+        "public",  # xray verify <number-id>
+        "auctions",
     ):
         dotted = f"xray.modules.{name}.cli"
         try:

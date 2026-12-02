@@ -13756,6 +13756,17 @@
        }
       ],
       "title": "Spec Label"
+     },
+     "price_unit_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Unit Label"
      }
     },
     "type": "object",
@@ -18105,6 +18116,42 @@
       "type": "string",
       "format": "date-time",
       "title": "Created At"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind",
+      "default": ""
+     },
+     "title": {
+      "type": "string",
+      "title": "Title",
+      "default": ""
+     },
+     "table": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Table"
+     },
+     "eligibility": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Eligibility"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "truncated": {
+      "type": "boolean",
+      "title": "Truncated",
+      "default": false
      }
     },
     "type": "object",

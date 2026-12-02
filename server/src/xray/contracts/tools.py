@@ -42,7 +42,8 @@ class ToolSpec(Generic[InputT]):
     input_model: type[InputT]  # strict: extra='forbid', bounded strings and lists
     permission: str
     dataset_scope: frozenset[str]  # dataset ids the tool can read
-    run: Callable[[ToolContext, InputT], AnalyticResult]
+    # One AnalyticResult per data class: a tool that would mix classes (e.g. the dataset catalogue) returns a list.
+    run: Callable[[ToolContext, InputT], AnalyticResult | list[AnalyticResult]]
     available: Callable[[ToolContext], bool] = lambda _ctx: True
     timeout_s: float = 20.0
     row_cap: int = 2000
