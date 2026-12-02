@@ -29,6 +29,29 @@ Done and verified:
 Checks run: `server`: `uv run pytest` (16 passed), `ruff check`, `mypy` clean. `web`: `vitest` 62 passed, `tsc -b`
 clean in lead-owned files.
 
+## Deployment (lead), 2026-12-02
+
+Container images (API and worker; web with Caddy), a production compose file, a CSP for the SPA, CI (lint, types,
+tests, build, dependency audit, generated-types drift), a backup script, Prometheus request metrics on the internal
+`/metrics` endpoint, and the runbook `docs/operations/DEPLOYMENT.md`. Not yet exercised: the production compose build
+and a restore drill (planned in the verification wave).
+
+## Wave 1 and early wave 2 (helpers in isolated worktrees, started 2026-12-02)
+
+| Helper | Area | Status |
+|---|---|---|
+| A | Ingestion adapters, snapshot builder, sources and datasets API, data inventory and quality reports | running |
+| B1 | Market analytics services and REST | running |
+| B2a | Statistical and economic analyses | running |
+| B2b | Synchronized pricing, signals, AI-11 retail detector, evaluation corpus | running |
+| C | Claude AI Market Analyst backend | running |
+| G | Fiscal receipt integrity backend | running |
+| H | Investigations backend | running |
+| Design-system port | UZEX-final generic components, react-aria based | running |
+| D, E, F | Dashboard screens, AI analyst workspace, public landing | start after the port lands |
+
+Wave-2 contracts are fixed: `server/src/xray/contracts/{investigations,fiscal,network}.py`.
+
 ## Areas still routed to a pending page
 
 `/bozor`, `/tahlil`, `/mahsulot/:key`, `/sotuvchi/:inn`, `/ai-analyst`, `/signallar`, `/tekshiruvlar`, `/cheklar`,
