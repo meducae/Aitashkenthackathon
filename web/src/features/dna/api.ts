@@ -4,8 +4,8 @@
  * (GET /market-dna/decision-history, directive 06 frame 4) and its latest DNA profiles (GET /market-dna/{entity_id}).
  * Every figure on the screens comes from these responses; the client only formats.
  */
-import { useQuery } from '@tanstack/react-query'
-import { ApiProblem, getJson } from '../../api/client'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiProblem, getJson, rawFetch } from '../../api/client'
 import type { components } from '../../api/generated/openapi'
 
 type Schemas = components['schemas']
@@ -18,6 +18,8 @@ export type DocumentedEvent = Schemas['DocumentedEvent']
 export type DecisionRow = Schemas['DecisionRow']
 export type DnaProfileOut = Schemas['DnaProfileOut']
 export type DnaParameterOut = Schemas['DnaParameterOut']
+export type ExplanationOut = Schemas['ExplanationOut']
+export type ExplanationRequest = Schemas['ExplanationRequest']
 
 export interface HistoryQuery {
   dataset_id: string
@@ -46,6 +48,7 @@ export const dnaKeys = {
   units: (datasetId: string, productKey: string | null) => ['market-dna', 'units', datasetId, productKey] as const,
   history: (q: HistoryQuery) => ['market-dna', 'decision-history', q] as const,
   profiles: (entityId: string, datasetId: string) => ['market-dna', 'profiles', entityId, datasetId] as const,
+  explanation: (id: string) => ['price-explanations', id] as const,
 }
 
 export function useObservationDatasets() {
@@ -84,5 +87,28 @@ export function useEntityProfiles(entityId: string | undefined, datasetId: strin
       getJson<DnaProfileOut[]>(`/api/v1/market-dna/${encodeURIComponent(entityId ?? '')}`, { dataset_id: datasetId }),
     enabled: Boolean(entityId && datasetId) && allowed,
     retry,
+  })
+}
+
+/** A stored explanation run (GET /price-explanations/{id}); runs are append-only, so the answer never changes. */
+export function useExplanation(id: string | undefined) {
+  return useQuery({
+    queryKey: dnaKeys.explanation(id ?? ''),
+    queryFn: () => getJson<ExplanationOut>(`/api/v1/price-explanations/${encodeURIComponent(id ?? '')}`),
+    enabled: Boolean(id),
+    staleTime: Infinity,
+    retry,
+  })
+}
+
+/** POST /price-explanations: computes and stores one run on the current snapshot (market.read). */
+export function useCreateExplanation() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: ExplanationRequest) => {
+      const response = await rawFetch('/api/v1/price-explanations', { method: 'POST', body: JSON.stringify(body) })
+      return (await response.json()) as ExplanationOut
+    },
+    onSuccess: (run) => client.setQueryData(dnaKeys.explanation(run.id), run),
   })
 }

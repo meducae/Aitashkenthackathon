@@ -1,6 +1,13 @@
 /** Contract-shaped test fixtures for the Market DNA screens (tests only). */
 import type { LineageOut } from '../shared/sourcesApi'
-import type { AnalyticResult, DecisionHistoryOut, DecisionRow, ObservationDatasetOut, PriceDecision } from './api'
+import type {
+  AnalyticResult,
+  DecisionHistoryOut,
+  DecisionRow,
+  ExplanationOut,
+  ObservationDatasetOut,
+  PriceDecision,
+} from './api'
 
 export function dataset(over: Partial<ObservationDatasetOut> = {}): ObservationDatasetOut {
   return {
@@ -177,4 +184,81 @@ export function lineage(observationId: string): LineageOut {
     raw: { sana: date, narx: date === '2025-03-31' ? '10000' : '10800' },
     snapshot_id: 's',
   } as LineageOut
+}
+
+/** A stored explanation run of Do‘kon 1's 1 April 2025 rise (contract shape; values are test values). */
+export function explanationRun(over: Partial<ExplanationOut> = {}): ExplanationOut {
+  return {
+    id: 'run-1',
+    context: { dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari', provenance: 'observed_authorized', as_of: '2025-06-24T10:00:00+05:00' },
+    product_key: 'sugar',
+    entity_label: 'Do‘kon 1',
+    event_start: '2025-04-01',
+    event_end: '2025-04-01',
+    observed_change_pct: 8,
+    expected_change_pct: 1.2,
+    residual_change_pct: 6.7,
+    prediction_interval: { se: 0.01, ci_low: -0.8, ci_high: 3.2, level: 0.95, method: 'k·σ² + parametrlar' },
+    decomposition_valid: true,
+    factors: [
+      {
+        factor: 'trend',
+        factor_class: 'internal',
+        evidence_state: 'consistent_with_available_data',
+        contribution_log: 0.001,
+        contribution_pct: 0.1,
+        interval: { se: 0.002, ci_low: -0.003, ci_high: 0.005 },
+        details: { label_uz: 'Hodisagacha o‘rtacha o‘zgarish (drift)', state_uz: 'Mavjud ma’lumotga zid emas', minor_contribution: 0.013 },
+      },
+      {
+        factor: 'usd_uzs',
+        factor_class: 'external',
+        evidence_state: 'supported_by_available_data',
+        contribution_log: 0.0108,
+        contribution_pct: 1.09,
+        interval: { se: 0.004, ci_low: 0.003, ci_high: 0.0186 },
+        details: { label_uz: 'USD/UZS rasmiy kursi', state_uz: 'Mavjud ma’lumot tasdiqlaydi' },
+      },
+      {
+        factor: 'wholesale_price',
+        factor_class: 'external',
+        evidence_state: 'not_evaluated',
+        contribution_log: null,
+        contribution_pct: null,
+        interval: null,
+        details: { label_uz: 'Ulgurji (birja) narx', state_uz: 'Baholanmagan', reason: '«sugar» uchun mos sinfdagi ulgurji yoki birja narxi yo‘q' },
+      },
+    ],
+    unavailable_variables: [
+      { factor: 'procurement_costs', label_uz: 'Xarid (tannarx) xarajatlari', missing_source: 'xarid narxlari manbasi ulanmagan' },
+    ],
+    benchmark: {
+      rule: 'Shu maʼlumotlar to‘plamidagi boshqa mustaqil birliklar medianasi',
+      members: [{ unit: 'OWN-B', entities: 'Do‘kon 3' }],
+      excluded: [{ entity: 'Do‘kon 1', reason: 'izohlanayotgan birlik' }],
+      members_in_event_min: 2,
+      observed_change_pct: 0.5,
+    },
+    diagnostics: {
+      freq: 'day',
+      base_period: '2025-03-31',
+      end_period: '2025-04-01',
+      event_steps: 1,
+      training_rows: 60,
+      lags: 1,
+      oos_rmse: 0.0041,
+      null_oos_rmse: 0.005,
+      oos_skill: 0.18,
+      drivers_in_model: 'trend, usd_uzs',
+    },
+    model_version: 'explanation/1.2.0',
+    limitations: ['Qoldiq — mavjud maʼlumot izohlamagan qism.'],
+    path: [
+      { period: '2025-03-31', observed_log: 0, expected_log: 0, expected_low_log: 0, expected_high_log: 0, contributions: [], residual_log: 0, n_obs: 1 },
+      { period: '2025-04-01', observed_log: 0.077, expected_log: 0.0119, expected_low_log: -0.008, expected_high_log: 0.0315, contributions: [], residual_log: 0.0651, n_obs: 1 },
+    ],
+    base_price: 12000,
+    unit_label: 'so‘m/kg',
+    ...over,
+  }
 }
