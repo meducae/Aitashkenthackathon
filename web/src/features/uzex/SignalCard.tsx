@@ -3,12 +3,21 @@
  * method and rule version, data quality, alternative explanations and the recommendation. A signal is a lead for an
  * analyst, never a finding of a violation; the card says so.
  */
-import { Badge } from '../../design-system/components'
+import { Badge, Disclosure } from '../../design-system/components'
 import { formatDate } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { PRIORITY, formatValue } from './present'
 import type { SurveillanceSignal } from './types'
 import styles from './UzexPage.module.css'
+
+/** How far the engine could check an alternative explanation (surveillance module vocabulary). */
+const ALTERNATIVE_STATUS: Record<string, string> = {
+  supported: 'maʼlumot qo‘llaydi',
+  tested: 'tekshirilgan',
+  unresolved: 'hal qilinmagan',
+  unavailable: 'tekshirish uchun maʼlumot yo‘q',
+}
+const SHOWN_KEYS = new Set(['explanation', 'status', 'detail'])
 
 function KeyValues({ title, values }: { title: string; values: Record<string, number | string | null> }) {
   const entries = Object.entries(values)
@@ -58,20 +67,26 @@ export function SignalCard({ signal, lineage, headingLevel = 4 }: { signal: Surv
         <strong>Usul:</strong> {signal.method} <code>{signal.rule_version}</code>
       </p>
       {signal.alternatives.length > 0 && (
-        <div>
-          <p className={styles.kvTitle}>Muqobil izohlar</p>
+        <Disclosure title={`Muqobil izohlar (${signal.alternatives.length})`} headingLevel={4}>
           <ul className={styles.alternatives}>
             {signal.alternatives.map((alt, i) => (
               <li key={i}>
-                {Object.entries(alt).map(([k, v]) => (
-                  <span key={k} className={styles.param}>
-                    <code>{k}</code>: {v}
-                  </span>
-                ))}
+                <span>
+                  <strong>{alt.explanation ?? `Izoh ${i + 1}`}</strong>
+                  {alt.status && <span className={styles.muted}> · {ALTERNATIVE_STATUS[alt.status] ?? alt.status}</span>}
+                </span>
+                {alt.detail && <span className={styles.muted}>{alt.detail}</span>}
+                {Object.entries(alt)
+                  .filter(([k]) => !SHOWN_KEYS.has(k))
+                  .map(([k, v]) => (
+                    <span key={k} className={styles.muted}>
+                      <code>{k}</code>: {v}
+                    </span>
+                  ))}
               </li>
             ))}
           </ul>
-        </div>
+        </Disclosure>
       )}
       <p className={styles.recommendation}>
         <strong>Tavsiya:</strong> {signal.recommendation_uz}
