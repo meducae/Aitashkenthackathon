@@ -99,6 +99,8 @@ market_events = Table(
     Column("snapshot_id", Text, nullable=False),
     Column("observation_count", Integer, nullable=False),
     Column("observation_set_sha256", Text, nullable=False),
+    # 0010: when the event's last observation became available; the default as-of and the earliest one allowed.
+    Column("available_from", Date, nullable=False),
     Column("event", JSONB, nullable=False),  # MarketEvent (observation ids truncated; the full set is below)
     Column("content_sha256", Text, nullable=False),
     _user(),
@@ -201,6 +203,12 @@ hypothesis_runs = Table(
     Column("inherited_from", JSONB, nullable=False),
     Column("status", Text, nullable=False),
     Column("job_id", UUID(as_uuid=True)),
+    # 0010: the ownership links frozen for the run (known by the end of the as-of day, not retracted by then; review
+    # N1) and their sha256; the graph nodes and shared evidence as the engine built them; a recalculation's reason.
+    Column("ownership_links", JSONB, nullable=False),
+    Column("ownership_links_sha256", Text, nullable=False),
+    Column("graph", JSONB, nullable=False),
+    Column("reason", Text),
     _user(),
     _at(),
     CheckConstraint(enum_check("trigger", TRIGGERS), name="trigger"),
