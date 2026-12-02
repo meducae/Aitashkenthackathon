@@ -94,6 +94,8 @@ def list_runs(
     calibrated: bool | None = None,
     product_key: str | None = Query(default=None, max_length=200),
     status: Literal["queued", "running", "succeeded", "failed", "cancelled"] | None = None,
+    evaluation: bool | None = None,
+    showcase: str | None = Query(default=None, max_length=80),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     _: Principal = Depends(require(READ)),
@@ -108,6 +110,8 @@ def list_runs(
         calibrated=calibrated,
         product_key=product_key,
         status=status,
+        evaluation=evaluation,
+        showcase=showcase,
     )
     return Page(items=items, total=total, limit=limit, offset=offset)
 

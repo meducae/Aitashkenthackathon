@@ -8652,6 +8652,8 @@ export interface operations {
                 calibrated?: boolean | null;
                 product_key?: string | null;
                 status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled") | null;
+                evaluation?: boolean | null;
+                showcase?: string | null;
                 limit?: number;
                 offset?: number;
             };

@@ -6465,6 +6465,39 @@
       }
      },
      {
+      "name": "evaluation",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Evaluation"
+      }
+     },
+     {
+      "name": "showcase",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 80
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Showcase"
+      }
+     },
+     {
       "name": "limit",
       "in": "query",
       "required": false,

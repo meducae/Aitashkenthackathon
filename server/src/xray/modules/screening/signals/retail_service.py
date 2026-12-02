@@ -241,12 +241,22 @@ def load_shelf_prices(con: Any, req: RetailSyncRequest) -> tuple[pd.DataFrame, d
         f"FROM obs.price_observations WHERE {' AND '.join(where)} ORDER BY obs_date, entity_id, product_key",
         args,
     ).df()
+    if frame.empty:
+        return frame.drop(columns=["eligible"]), {}
+    frame["obs_date"] = pd.to_datetime(
+        frame["obs_date"]
+    ).dt.date  # python dates, as the detector compares them
+    eligible = frame["eligible"].eq(True)
+    has_region = frame["region_id"].notna()
+    # counted inside the requested period only (the history rows before date_from are input, not the result)
+    in_period = (
+        frame["obs_date"] >= req.date_from if req.date_from is not None else pd.Series(True, frame.index)
+    )
     excluded = {
-        "not_eligible": int((~frame["eligible"].astype(bool)).sum()) if not frame.empty else 0,
-        "no_region": int(frame["region_id"].isna().sum()) if not frame.empty else 0,
+        "not_eligible": int((~eligible & in_period).sum()),
+        "no_region": int((eligible & ~has_region & in_period).sum()),
     }
-    if not frame.empty:
-        frame = frame[frame["eligible"].astype(bool) & frame["region_id"].notna()].drop(columns=["eligible"])
+    frame = frame[eligible & has_region].drop(columns=["eligible"])
     return frame.reset_index(drop=True), {k: v for k, v in excluded.items() if v}
 
 

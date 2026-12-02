@@ -158,3 +158,40 @@ def test_route_permissions_and_validation(client, users, current_retail_snapshot
     assert body["context"]["snapshot_id"] == current_retail_snapshot and len(_table(body, "queue")) == 1
     assert client.get(URL, params={"dataset_id": "nope"}).status_code == 422
     assert client.get(URL, params={"dataset_id": RETAIL, "control_region": ["c"]}).status_code == 422
+
+
+def test_loader_counts_exclusions_only_inside_the_requested_period(tmp_path: Path) -> None:
+    from datetime import timedelta
+
+    from xray.modules.screening.signals.retail_service import load_shelf_prices
+
+    path = _with_retail(tmp_path / "r.duckdb")
+    con = duckdb.connect(str(path))
+    first = con.execute(
+        "SELECT min(obs_date) FROM obs.price_observations WHERE dataset_id = ?", [RETAIL]
+    ).fetchone()
+    assert first is not None
+    con.execute(
+        "UPDATE obs.price_observations SET eligible = false WHERE dataset_id = ? AND obs_date = ?",
+        [RETAIL, first[0]],
+    )
+    con.execute(
+        "UPDATE obs.price_observations SET eligible = false WHERE dataset_id = ? AND obs_date = ?",
+        [RETAIL, MOVE_DAY],
+    )
+    all_rows = con.execute(
+        "SELECT count(*) FROM obs.price_observations WHERE dataset_id = ?", [RETAIL]
+    ).fetchone()
+    per_day = con.execute(
+        "SELECT count(*) FROM obs.price_observations WHERE dataset_id = ? AND obs_date = ?",
+        [RETAIL, MOVE_DAY],
+    ).fetchone()
+    assert all_rows is not None and per_day is not None
+    frame, excluded = load_shelf_prices(con, RetailSyncRequest(dataset_id=RETAIL))
+    assert len(frame) == all_rows[0] - 2 * per_day[0] and excluded == {"not_eligible": 2 * per_day[0]}
+    # from the move day on: the first day lies in the history window, read as input but not counted as excluded
+    _, in_period = load_shelf_prices(
+        con, RetailSyncRequest(dataset_id=RETAIL, date_from=MOVE_DAY - timedelta(0))
+    )
+    assert in_period == {"not_eligible": per_day[0]}
+    con.close()

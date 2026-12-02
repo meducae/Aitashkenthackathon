@@ -129,10 +129,14 @@ def monthly_growth(con: Any, window: Window) -> Target:
             f"{len(set(years.tolist()))} yil (kamida {MIN_GROWTH_YEARS} kerak: xato yillar bo‘yicha)"
         )
         return target
+    # clustered by calendar year: the within-year seasonal swing of food prices is not sampling noise of the trend
+    se = _cluster_se(per_month.to_numpy(float), years)
+    if not math.isfinite(se):
+        target.reason = "Xato yillar bo‘yicha hisoblanmadi"
+        return target
     target.status = "ok"
     target.value = float(per_month.mean())
-    # clustered by calendar year: the within-year seasonal swing of food prices is not sampling noise of the trend
-    target.se = _cluster_se(per_month.to_numpy(float), years)
+    target.se = se
     target.extra |= {
         "years": len(set(years.tolist())),
         "note_uz": "SIAT Toshkent bozorlari oziq-ovqat toifalari, teng vaznli o‘sish: umumiy narx darajasi (IIN) "
@@ -181,7 +185,7 @@ def seasonality(con: Any, window: Window, seed: int = 0) -> Target:
     return target
 
 
-def _trading_days(con: Any, dataset_id: str, observed: set[date]) -> tuple[list[date], str]:
+def trading_days(con: Any, dataset_id: str, observed: set[date]) -> tuple[list[date], str]:
     """The dataset's trading calendar (meta.datasets.calendar_id); without one, Mon-Fri plus observed days."""
     row = con.execute("SELECT calendar_id FROM meta.datasets WHERE dataset_id = ?", [dataset_id]).fetchone()
     if row and row[0]:
@@ -232,7 +236,7 @@ def exchange_daily_moves(con: Any, window: Window) -> Target:
     gaps = 0
     bases: set[str] = set()
     for ds, part in bounds.groupby("dataset_id"):
-        days, basis = _trading_days(con, str(ds), set(part["obs_date"]))
+        days, basis = trading_days(con, str(ds), set(part["obs_date"]))
         bases.add(basis)
         position = {d: i for i, d in enumerate(days)}
         for (_, product), raw in part.groupby(["entity_id", "product_key"]):
@@ -265,9 +269,13 @@ def exchange_daily_moves(con: Any, window: Window) -> Target:
     days_of = np.array([u[2].toordinal() for u in unique])
     sizes = 100 * np.concatenate([d_lo[moved_lo], d_hi[moved_hi]])
     size_days = np.concatenate([days_of[moved_lo], days_of[moved_hi]])
+    se = _cluster_se(moved, days_of)
+    if not math.isfinite(se):
+        target.reason = "Juftliklar bitta kunda: kunlar bo‘yicha xato hisoblanmaydi"
+        return target
     target.status = "ok"
     target.value = float(moved.mean())
-    target.se = _cluster_se(moved, days_of)
+    target.se = se
     sd = float(np.std(sizes, ddof=1)) if len(sizes) > 1 else None
     change_days = len(set(size_days.tolist()))
     target.extra |= {

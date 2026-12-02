@@ -213,6 +213,10 @@ def list_calibrations(conn: Connection, limit: int, offset: int) -> tuple[list[C
 
 
 Z_LIMIT = 2.0
+NOTE_ACTIVATION_REFUSED = (
+    "Faollashtirilmadi: bu baholarni mustaqil oynada tekshirib bo‘lmadi (tekshiruv oynasida ma’lumot yetarli emas). "
+    "To‘plam qoralama sifatida saqlandi va ssenariyda aniq ko‘rsatib ishlatilishi mumkin."
+)
 
 
 def _agree(
@@ -239,8 +243,15 @@ def estimates(
     checks: list[dict[str, Any]] = []
 
     def add(
-        name: str, value: float, target: Target, method: str, unc: dict[str, float], v: dict[str, Any]
+        name: str,
+        value: float,
+        target: Target,
+        method: str,
+        unc: dict[str, float],
+        v: dict[str, Any],
+        tested: bool = True,
     ) -> None:
+        """tested: a validation test is defined for this estimate (an independent-window comparison)."""
         source = f"{snapshot_id}: {', '.join(target.dataset_ids)} ({', '.join(target.data_classes)})"
         record = with_estimate(
             name, value, source=source, method=method, calibration_date=stamp, uncertainty=unc
@@ -262,8 +273,9 @@ def estimates(
                 }
             )
             return
+        status = "passed" if v.get("consistent") else "validation_insufficient" if tested else "not_tested"
         record["validation"] = {
-            "status": "passed" if v.get("consistent") else "not_validated",
+            "status": status,
             "z": v.get("z"),
             "validation_value": v.get("validation_value"),
             "validation_window": {
@@ -316,6 +328,7 @@ def estimates(
             "circular mean of category peak months",
             {},
             {"z": None, "consistent": None},
+            tested=False,
         )
     moves = cal["exchange_daily_moves"]
     if moves.status == "ok" and moves.value is not None and moves.se is not None:
@@ -323,7 +336,8 @@ def estimates(
             "wholesale_change_prob_daily",
             moves.value,
             moves,
-            "share of non-zero daily midpoint changes",
+            "share of consecutive trading-day pairs (dataset calendar) where either published bound moved; "
+            "bounds never averaged, identical series once, SE clustered by day",
             {"lo": max(0.0, moves.value - 2 * moves.se), "hi": min(1.0, moves.value + 2 * moves.se)},
             _agree(moves.value, moves.se, val["exchange_daily_moves"].value, val["exchange_daily_moves"].se),
         )
@@ -334,7 +348,7 @@ def estimates(
                 "wholesale_change_sd_pct",
                 sd,
                 moves,
-                "standard deviation of non-zero daily midpoint changes",
+                "standard deviation of the log changes of the published bounds that moved",
                 {"lo": max(0.0, sd - 2 * sd_se), "hi": sd + 2 * sd_se},
                 _agree(sd, sd_se, vmoves.extra.get("change_sd_pct"), vmoves.extra.get("change_sd_se")),
             )
@@ -358,6 +372,7 @@ def estimates(
             "standard deviation of daily log changes",
             {},
             {"z": None, "consistent": None},
+            tested=False,
         )
     return records, checks
 
@@ -390,7 +405,12 @@ def level_estimates(
                 "last_months_max": max(target.extra["last_months"].values()) / pl.unit_divisor,
             },
         )
-        record = {**record, "name": f"price_level:{pl.product_key}", "unit": pl.unit}
+        record = {
+            **record,
+            "name": f"price_level:{pl.product_key}",
+            "unit": pl.unit,
+            "validation": {"status": "not_tested", "reason": "initial condition (latest observed level)"},
+        }
         problems = validate_record(record)
         entry = {
             "parameter": record["name"],
@@ -543,7 +563,14 @@ def execute_calibration(
                 }
             )
         best_id = UUID(sets[0]["parameter_set_id"])
-        if req.activate:
+        # an estimate whose independent validation could not run is usable when pinned, but never made active
+        blockers = sorted(
+            r["name"]
+            for r in records
+            if (r.get("validation") or {}).get("status") == "validation_insufficient"
+        )
+        activate = req.activate and not blockers
+        if activate:
             conn.execute(
                 update(sim.parameter_sets)
                 .where(sim.parameter_sets.c.status == "active")
@@ -565,7 +592,10 @@ def execute_calibration(
                 "note_uz": msm_note,
             },
             "parameter_sets": sets,
-            "activated": bool(req.activate),
+            "activated": bool(activate),
+            "activation_refused": {"parameters": blockers, "reason_uz": NOTE_ACTIVATION_REFUSED}
+            if req.activate and blockers
+            else None,
             "notes_uz": [NOTE_FREQUENCY],
         }
         conn.execute(

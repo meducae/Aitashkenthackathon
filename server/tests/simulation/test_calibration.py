@@ -94,7 +94,11 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
 
     params = client.get(f"{API}/simulation/parameters").json()
     assert params["id"] == sets[0]["parameter_set_id"] and params["status"] == "active"
+    assert results["activated"] is True and results["activation_refused"] is None
     by_name = {p["name"]: p for p in params["parameters"]}
+    validated = {p["name"]: p["validation"]["status"] for p in params["parameters"] if "validation" in p}
+    assert validated and set(validated.values()) <= {"passed", "not_tested"}
+    assert validated["seasonal_peak_day_of_year"] == "not_tested"
     assert by_name["inflation_annual_pct"]["identifiability"] == "estimated_from_data"
     assert snapshot_id in by_name["inflation_annual_pct"]["source"]
     assert by_name["markup_dispersion_sd"]["identifiability"] == "unidentified"
@@ -125,6 +129,19 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
     runs = client.get(f"{API}/simulation/runs", params={"job_id": job["job_id"]}).json()["items"]
     assert {r["summary"]["parameter_set_id"] for r in runs} == {sets[0]["parameter_set_id"]}
     assert drain(engine, "simulation.run") == ["succeeded"]
+
+    # an exchange validation window without data: the estimates cannot be validated, so the set is never activated
+    empty = {**WINDOWS["target_windows"]["exchange_daily_moves"]}
+    empty["validation_window"] = {"start": "2025-01-01", "end": "2025-12-31"}
+    req = {**WINDOWS, "target_windows": {**WINDOWS["target_windows"], "exchange_daily_moves": empty}}
+    ref2 = client.post(
+        f"{API}/calibration/runs", json={"snapshot_id": snapshot_id, "activate": True, **req}
+    ).json()
+    assert drain(engine, "simulation.calibration") == ["succeeded"]
+    refused = client.get(f"{API}/calibration/runs/{ref2['calibration_run_id']}").json()["results"]
+    assert refused["activated"] is False
+    assert "wholesale_change_prob_daily" in refused["activation_refused"]["parameters"]
+    assert client.get(f"{API}/simulation/parameters").json()["id"] == sets[0]["parameter_set_id"]
 
 
 @pytest.mark.parametrize(
