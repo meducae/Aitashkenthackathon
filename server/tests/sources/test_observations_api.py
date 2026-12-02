@@ -60,6 +60,8 @@ def test_datasets_for_a_product(client: Any, users: Any, snapshot: str) -> None:
     assert [t["price_type"] for t in uzex["price_types"] if t["primary"]] == ["range"]
     assert uzex["price_unit_label"] == "so‘m/t" and "uzex.uz" in uzex["source_url"]
     assert ds["narxtahlil_districts"]["price_unit_label"] is None  # the source states no unit
+    every = {d["dataset_id"]: d for d in client.get(f"{BASE}/datasets").json()}
+    assert every["siat_3780"]["price_unit_label"].startswith("birliklar har xil")  # kg, l and 10 dona overall
     assert ds["narxtahlil_districts"]["entity_level"] == "product"
     assert ds["siat_3780"]["geography"] == "city" and ds["siat_3780"]["freq"] == "month"
     only = client.get(

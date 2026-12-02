@@ -379,7 +379,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         homepage_url="https://cbu.uz/uz/monetary-policy/refinancing-rate/",
         license="Rasmiy ma’lumot (cbu.uz)",
         file_kinds=(),
-        datasets=(Dataset("cbu_base_rate", "MB asosiy stavkasi (% yillik)", "exchange_rates", "day"),),
+        datasets=(Dataset("cbu_base_rate", "MB asosiy stavkasi (% yillik)", "interest_rates", "day"),),
     ),
     SourceSpec(
         id="price_observation_csv",

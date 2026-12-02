@@ -151,9 +151,9 @@ def test_synthetic_upload_ids_are_codes_not_names() -> None:
     from xray.modules.sources.adapters.price_csv import parse_price_csv
 
     body = (
-        "date,entity,owner,product,spec,unit,price_type,price,quantity,region,source_row\n"
-        "2026-11-02,Olmazor savdo MChJ,Olmazor Holding,sugar,1 kg,kg,retail_shelf,14900,,,a\n"
-    ).encode()
+        b"date,entity,owner,product,spec,unit,price_type,price,quantity,region,source_row\n"
+        b"2026-11-02,Olmazor savdo MChJ,Olmazor Holding,sugar,1 kg,kg,retail_shelf,14900,,,a\n"
+    )
     parsed = parse_price_csv(body, "synthetic_evaluation", date(2026, 11, 3))
     record = parsed.prices[0]
     assert record.entity_id == record.entity_label and record.entity_id.startswith("E-")

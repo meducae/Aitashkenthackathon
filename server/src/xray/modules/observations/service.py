@@ -49,6 +49,7 @@ FREQ_ORDER = {"day": 0, "week": 1, "month": 2}
 TRUNC = {"day": "day", "week": "week", "month": "month"}
 STEP = {"day": "INTERVAL 1 DAY", "week": "INTERVAL 7 DAY", "month": "INTERVAL 1 MONTH"}
 DAYS_PER_PERIOD = {"day": 1, "week": 7, "month": 31}
+MIXED_UNITS = "birliklar har xil: har bir qator o‘z birligida"
 STALE_AFTER_DAYS = {
     "day": 14,
     "week": 28,
@@ -189,8 +190,8 @@ def datasets(
         market = max(
             {r[4] for r in primary_rows}, key=lambda m: sum(x[11] for x in primary_rows if x[4] == m)
         )
-        # One label only when every key states the same unit; mixed or partly unstated units give None (each series
-        # response carries its own unit).
+        # One label when every key states the same unit (None: the source states none); otherwise MIXED_UNITS, and
+        # each series response carries its own unit.
         unit_labels = {r[5] if r[6] != UNKNOWN_UNIT else None for r in items}
         geography: Geography = GEOGRAPHY.get(meta[1]) or (
             "region" if all(r[8] == 1 for r in items) else "national"
@@ -221,7 +222,7 @@ def datasets(
                         key=lambda t: (t != primary, PRIMARY_ORDER.index(t) if t in PRIMARY_ORDER else 99),
                     )
                 ],
-                price_unit_label=next(iter(unit_labels)) if len(unit_labels) == 1 else None,
+                price_unit_label=next(iter(unit_labels)) if len(unit_labels) == 1 else MIXED_UNITS,
                 coverage_start=min(r[9] for r in items),
                 coverage_end=max(r[10] for r in items),
                 source_url=_source_url(meta[1]),

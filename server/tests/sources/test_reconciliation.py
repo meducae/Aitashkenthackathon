@@ -73,6 +73,14 @@ def test_registry_layers(built: Any) -> None:
             "WHERE dataset_id = 'uzex_registry_sample'"
         )
         assert labels[0][0] == 0 and labels[0][1] > 0
+        assert q(  # ids are the keyed codes too: no INN leaves raw.* and norm.*
+            "SELECT count(*) FROM obs.entities WHERE dataset_id = 'uzex_registry_sample' "
+            "AND (entity_id <> display_label OR owner_id <> display_label)"
+        ) == [(0,)]
+        assert q(
+            "SELECT count(*) FROM obs.price_observations WHERE dataset_id = 'uzex_registry_sample' "
+            "AND (NOT starts_with(entity_id, 'S-') OR NOT starts_with(owner_id, 'S-'))"
+        ) == [(0,)]
         assert q(
             "SELECT DISTINCT data_class FROM obs.factor_observations WHERE dataset_id = 'uzex_registry_sample'"
         ) == [("synthetic_evaluation",)]

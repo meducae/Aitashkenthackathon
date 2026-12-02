@@ -620,14 +620,14 @@ def write_product_keys(con: duckdb.DuckDBPyConnection) -> None:
 
 
 def write_obs(con: duckdb.DuckDBPyConnection) -> None:
-    """obs.*: sellers as coded entities; executed prices per realized deal and initial_offered ones except in reverse
+    """obs.*: sellers as coded entities (entity_id and owner_id are the keyed codes; INNs stay in raw.* and norm.*); executed prices per realized deal and initial_offered ones except in reverse
     auctions (there the start price is the buyer's ceiling); deal volume per deal as sold_qty with offered_qty unknown
     (the registry holds deals, not offers); the dataset's own USD rates as a synthetic factor (never CBU's)."""
     con.execute(
         """
         INSERT INTO obs.entities
-        SELECT 'uzex_registry_sample', d.seller_inn, 'enterprise', party_code('S-', d.seller_inn),
-               d.seller_inn, false, any_value(p.region_id), NULL, false
+        SELECT 'uzex_registry_sample', party_code('S-', d.seller_inn), 'enterprise', party_code('S-', d.seller_inn),
+               party_code('S-', d.seller_inn), false, any_value(p.region_id), NULL, false
         FROM norm.deals d
         LEFT JOIN norm.participants p ON p.dataset_id = d.dataset_id AND p.inn = d.seller_inn
         WHERE d.dataset_id = 'uzex_registry_sample'
@@ -642,7 +642,8 @@ def write_obs(con: duckdb.DuckDBPyConnection) -> None:
             f"""
             INSERT INTO obs.price_observations
             SELECT d.dataset_id, 'synthetic_evaluation', 'uzex_registry_sample', d.deal_id || ':{price_type}',
-                   d.deal_date, d.deal_ts, 'day', d.seller_inn, d.seller_inn, NULL, d.product_id, d.product_key,
+                   d.deal_date, d.deal_ts, 'day', party_code('S-', d.seller_inn), party_code('S-', d.seller_inn), NULL,
+                   d.product_id, d.product_key,
                    k.label_uz, 'exchange', d.contract_form, d.auction_type, d.segment, d.region_id, NULL,
                    '{price_type}', CAST(round(d.{column}, 4) AS DECIMAL(18,4)), d.{column}, 'UZS', k.unit,
                    k.price_unit_label, d.qty_norm, k.unit, NULL, d.reliability_state, d.eligible, d._file_id, d._line
@@ -655,7 +656,7 @@ def write_obs(con: duckdb.DuckDBPyConnection) -> None:
         """
         INSERT INTO obs.supply_observations
         SELECT d.dataset_id, 'synthetic_evaluation', 'uzex_registry_sample', 'supply:' || d.deal_id, d.deal_date,
-               'day', d.seller_inn, d.seller_inn, d.product_key, 'exchange', NULL,
+               'day', party_code('S-', d.seller_inn), party_code('S-', d.seller_inn), d.product_key, 'exchange', NULL,
                CASE WHEN d.is_realized THEN d.qty_norm ELSE 0 END, k.unit, d._file_id, d._line
         FROM norm.deals d JOIN norm.product_keys k USING (product_key)
         WHERE d.dataset_id = 'uzex_registry_sample'
