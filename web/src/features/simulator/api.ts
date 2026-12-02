@@ -31,6 +31,7 @@ export const simKeys = {
   runs: ['simulation', 'runs'] as const,
   run: (id: string) => ['simulation', 'run', id] as const,
   scenarios: ['simulation', 'scenarios'] as const,
+  scenario: (id: string) => ['simulation', 'scenario', id] as const,
   parameters: ['simulation', 'parameters'] as const,
   calibrations: ['simulation', 'calibrations'] as const,
   evaluations: ['simulation', 'evaluations'] as const,
@@ -112,6 +113,16 @@ export function useRun(runId: string | null) {
     queryFn: ({ signal }) => getSignal<RunList>(`${SIM}/runs/${runId}`, undefined, signal),
     enabled: runId !== null,
     staleTime: 10_000,
+  })
+}
+
+/** One stored scenario (its spec, shocks and notes included). */
+export function useScenario(id: string | null) {
+  return useQuery({
+    queryKey: simKeys.scenario(id ?? ''),
+    queryFn: ({ signal }) => getSignal<Scenario>(`${SIM}/scenarios/${id}`, undefined, signal),
+    enabled: id !== null,
+    staleTime: 60_000,
   })
 }
 

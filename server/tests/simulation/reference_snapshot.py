@@ -1,16 +1,17 @@
 """Test helper: a contract-shaped snapshot holding the committed real reference series (data/reference, see
-SOURCES.md) in obs.*, except the quarantined 2024 uzex.uz rows, plus an optional poisoned synthetic copy that
-calibration must ignore. Test-only loading: the
+SOURCES.md) in obs.*, except the quarantined files (the 2024 uzex.uz rows and tuman-kuzatuv.csv), plus a constructed
+narx.stat.uz-shaped district block and an optional poisoned synthetic copy that calibration must ignore. Test-only loading: the
 product reads snapshots built by the data session's builder."""
 
 from __future__ import annotations
 
 import csv
 import secrets
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import duckdb
+import numpy as np
 from sqlalchemy import Engine
 
 from xray.db.schema import ana
@@ -24,6 +25,65 @@ COLUMNS = (
     "price_type, price, price_value, currency, unit, price_unit_label, quantity, quantity_unit, promo, "
     "reliability_state, eligible, _file_id, _line"
 )
+
+
+# A CONSTRUCTED block in the shape of narx.stat.uz's weekly file (not real values): 14 regions, 206 SOATO districts
+# (Tashkent city 11, the 13 others 15 each), two price types (district_average per district, average_market per
+# region, both weekly), 3 products, 9 weeks. Districts spread around their region's level with a seeded log-normal
+# sd of 0.012: inside what the simulated-moments grid reaches with 14 virtual regions of 10 agents (at most about
+# 0.022), so the end-to-end test exercises plausible sets. The stored narxtahlil weeks had a median district CV of
+# 0.027, above that reach. Region levels differ by up to 4x, so a nationwide CV would be large.
+NARXSTAT_DATASET = "narxstat_shaped_test"
+NARXSTAT_REGIONS = ("toshkent_shahri", *(f"r{i:02d}" for i in range(1, 14)))
+NARXSTAT_DISTRICTS = {r: (11 if r == "toshkent_shahri" else 15) for r in NARXSTAT_REGIONS}
+NARXSTAT_WEEKS = tuple(date(2026, 9, 28) + timedelta(weeks=k) for k in range(9))
+NARXSTAT_PRODUCTS = ("guruch", "un", "yog")
+DISTRICT_SD = 0.012
+
+
+def narxstat_shaped_rows() -> list[tuple]:  # type: ignore[type-arg]
+    rng = np.random.default_rng(20261203)
+    rows: list[tuple] = []  # type: ignore[type-arg]
+
+    def row(
+        entity: str, region: str, district: str | None, product: str, week: date, ptype: str, v: float
+    ) -> tuple:  # type: ignore[type-arg]
+        return (
+            NARXSTAT_DATASET, "aggregated_observations", "constructed-narxstat-shape", f"{ptype}:{entity}:{product}:{week}",
+            week, None, "week", entity, None, None, product, f"narxstat:{product}", product, "retail", None, None, None,
+            region, district, ptype, round(v, 2), round(v, 2), "UZS", "kg", "so‘m/kg", None, None, None, "accepted",
+            True, "narxstat-shaped (constructed)", len(rows) + 2,
+        )  # fmt: skip
+
+    for i, region in enumerate(NARXSTAT_REGIONS):
+        level = 10000.0 * (1 + 0.25 * i)
+        for product in NARXSTAT_PRODUCTS:
+            for week in NARXSTAT_WEEKS:
+                values = level * np.exp(rng.normal(0.0, DISTRICT_SD, NARXSTAT_DISTRICTS[region]))
+                for k, v in enumerate(values):
+                    rows.append(
+                        row(
+                            f"narxstat:{region}:{k:02d}",
+                            region,
+                            f"{region}-{k:02d}",
+                            product,
+                            week,
+                            "district_average",
+                            float(v),
+                        )
+                    )
+                rows.append(
+                    row(
+                        f"narxstat:{region}",
+                        region,
+                        None,
+                        product,
+                        week,
+                        "average_market",
+                        float(values.mean()),
+                    )
+                )
+    return rows
 
 
 def _price_rows(con: duckdb.DuckDBPyConnection, rows: list[tuple]) -> None:  # type: ignore[type-arg]
@@ -119,45 +179,9 @@ def load(con: duckdb.DuckDBPyConnection, *, poison: bool = False) -> None:
                     )
     # no uzex.uz rows: the 2024 copy is quarantined (README decision 13); the exchange target and the stress are
     # tested on constructed rows (test_calibration._range_db, test_showcase)
-    with (REF / "tuman-kuzatuv.csv").open(encoding="utf-8") as fh:
-        for line, rec in enumerate(csv.DictReader(fh), start=2):
-            value = float(rec["qiymat"])
-            rows.append(
-                (
-                    "narxtahlil_weekly",
-                    "observed_public",
-                    "narxtahlil.uz",
-                    f"{line}",
-                    date.fromisoformat(rec["sana"]),
-                    None,
-                    "week",
-                    rec["tuman"],
-                    None,
-                    None,
-                    rec["mahsulot"],
-                    f"narx:{rec['mahsulot']}",
-                    rec["mahsulot"],
-                    "retail",
-                    None,
-                    None,
-                    None,
-                    "Toshkent",
-                    rec["tuman"],
-                    "district_average",
-                    value,
-                    value,
-                    "UZS",
-                    "unspecified",
-                    "so‘m",
-                    None,
-                    None,
-                    None,
-                    "accepted",
-                    True,
-                    "tuman-kuzatuv.csv",
-                    line,
-                )
-            )
+    # no narxtahlil rows either: tuman-kuzatuv.csv is quarantined (SOURCES.md, never in a snapshot); the district
+    # dispersion target reads a constructed narx.stat.uz-shaped block instead (narxstat_shaped_rows)
+    rows += narxstat_shaped_rows()
     _price_rows(con, rows)
     with (REF / "usd-iyul-2024.csv").open(encoding="utf-8") as fh:
         for line, rec in enumerate(csv.DictReader(fh), start=2):

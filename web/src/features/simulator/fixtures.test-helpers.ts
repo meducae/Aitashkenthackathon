@@ -1,10 +1,16 @@
 /**
  * Recorded API responses for the simulator tests: the calibrated sugar-market showcase run
- * (modules/simulation/showcase.py, session/simulation 1f6cb09) on a throwaway database, snapshot
- * snp_20261202T091450_8f95ab, recorded on 2026-12-02 through the real API (GET/POST /api/v1/simulation/*,
- * /calibration/runs, /detector-evaluations). Trimmed only: result tables keep a few stored periods (the first days, the
- * days around the day-90 stress, the last), the calibration list keeps the showcase calibration, the agent page six
- * agents, the evaluation list two runs. No value was edited.
+ * (modules/simulation/showcase.py --activate, platform/v1 21b9806 with session/simulation 61dd2f5 and ebdb5c8) on a
+ * throwaway database, open-window snapshot snp_20261202T201452_f6d837 (README decision 13: no uzex.uz rows outside the
+ * open 4-week window, so the exchange targets are insufficient and the stress is the labelled 10% assumption; the
+ * district file tuman-kuzatuv.csv is quarantined by xray-data 426bc2d, so the district dispersion target is
+ * insufficient too). Calibrated from the active set as it stood, with no manual change: every carried-over record
+ * shows its origin (61dd2f5), here 25 registry defaults and 4 re-estimated from siat_3780. Recorded on 2026-12-02
+ * through the real API (GET/POST /api/v1/simulation/*, /calibration/runs, /detector-evaluations,
+ * /observations/datasets). Lists keep the items created since this recording series began (2026-12-02 12:44 UTC):
+ * this showcase pair, the earlier showcase pair it supersedes, one manual run pair of the evaluation scenario and its
+ * detector evaluations. Trimmed only: result tables keep a few stored periods (the first days, the days around the
+ * day-90 shock, the last), calibration grids three points, the agent page six agents. No value was edited.
  */
 import { vi } from 'vitest'
 import agents from './fixtures/agents.json'
@@ -39,10 +45,10 @@ import type {
   Scenario,
 } from './types'
 
-export const SCENARIO_RUN = '01a23618-a64c-7d41-beaf-c884206645bf'
-export const BASELINE_RUN = '01a23618-a64c-7554-bb6d-5355aa7061e3'
-export const SCENARIO_ID = '01a23618-a648-7ca7-ac02-619e9d5dab13'
-export const CALIBRATION_ID = '01a23618-a371-7435-88e7-a5eb8950b648'
+export const SCENARIO_RUN = '01a23865-d2ee-731a-a3a1-5ed301b7a617'
+export const BASELINE_RUN = '01a23865-d2ee-736b-af96-de5df582c590'
+export const SCENARIO_ID = '01a23865-d2cd-7c23-bd24-2c7c555dec0d'
+export const CALIBRATION_ID = '01a23865-cfb7-7e06-9510-c41a4325462f'
 
 const as = <T>(value: unknown) => value as T
 
@@ -104,6 +110,11 @@ export const recorded: Handler = ({ method, url, body }) => {
   }
   if (p === '/simulation/runs' && method === 'GET') return { body: q.get('calibrated') === 'true' ? REC.runsCalibrated : REC.runs }
   if (p === '/simulation/scenarios') return method === 'POST' ? { status: 201, body: REC.scenarioInvalid } : { body: REC.scenarios }
+  const scenario = /^\/simulation\/scenarios\/([^/]+)$/.exec(p)
+  if (scenario && method === 'GET') {
+    const found = REC.scenarios.items.find((s) => s.id === scenario[1])
+    return found ? { body: found } : undefined
+  }
   if (p === '/simulation/compare') return { body: (body as { freq?: string }).freq === 'day' ? REC.compareDay : REC.compareWeek }
   if (p === '/simulation/parameters') return { body: REC.parameters }
   if (p === '/calibration/runs') return { body: REC.calibrations }

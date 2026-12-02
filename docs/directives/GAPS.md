@@ -34,6 +34,51 @@ table on 2026-12-02 (read-only) and checked the evidence it cites. Update a row 
 | 05.7 | Current percentages from current data, provable; a real product (item 7) | in progress. Done: open-window snapshot with current weekly quotes and base rate; CBU USD/UZS backfilled to 02.12.2026; landing numbers with stable `number_id`, `GET /public/evidence/{id}`, deterministic packs and `xray verify` (all three landing numbers confirmed from stored raw pages on snp_20261202T122955_35ed57); "holati" dates, stale flags and `#dalil` evidence on /monitoring and /uzex; hackathon wording removed. Open: the user's narx.stat.uz files in the shared snapshot, the scheduled daily refresh, Registry A exchange coverage | xray-landing, xray-web, xray-data, lead | 42ea6b0 (landing ce27b3b, a860bd4); 00f6304 (web 0cd7373); ac98fe0, dfb0172 (data) |
 | 05.8 | Fiscal receipts as the production retail-price input (user context) | in progress: connector merged (canonical receipt and item model, integrity rules and reliability states, MXIK mapping with receipt evidence, authorized export import ready for access, manual receipt entry with link evidence) and `/cheklar` (ready=false); open: the snapshot hook and catalog row (data), real receipts entered by the user for the browser check | xray-fiscal | e15a8c9, a1c4cd1; `docs/data/FISCAL_RECEIPTS.md`; `server/tests/fiscal` |
 
+## User orders of 2026-12-03
+
+| # | Requirement | Status | Owner | Evidence |
+|---|---|---|---|---|
+| U.49 | Intro skip control as an icon without a frame | in progress | xray-landing | README decision 49 |
+| U.50 | Landing page removed; intro, sign-in, workspace; proof moved into the command center | in progress | xray-landing, xray-web | README decision 50 |
+| U.51 | Judge logins: one fictional one-click account per role behind a flag, isolated, with reset and an end-to-end test | not started: designed; enabled when the system is finished | lead (IAM backend), xray-landing (sign-in cards) | README decision 51 |
+
+## 09: master optimization
+
+| # | Requirement | Status | Owner | Evidence |
+|---|---|---|---|---|
+| 09.REF | Reference audit (PosoKanei, Keyvoto, Nasdaq Market Surveillance, the Hellenic Competition Commission; Uzbek platforms as references) translated into implementation decisions | not started | xray-fiscal (PosoKanei, Keyvoto), xray-surveillance (Nasdaq), xray-review (epant), xray-data (Uzbek platforms) | README decision 40 |
+| 09.AUD | Implementation matrix from code inspection and execution | in progress: review session executing; data layer by xray-data | lead (docs/architecture/IMPLEMENTATION_STATE.md), xray-review, owners | README decision 45 |
+| 09.DATA | Data foundation: registry, versions, immutable raw store, validation, normalization, enterprise resolution, dedupe, lineage, quality, incremental ingestion, freshness, quarantine, reproducible processing; one canonical contract | in progress: most parts exist; canonical reader and enterprise resolution planned | xray-data | README decision 41 |
+| 09.R1 | Automated retail collection from verified sources | not started: discovery first | xray-fiscal | README decision 40 |
+| 09.R2 | Canonical retail observation | not started | xray-fiscal (contract with the lead) |  |
+| 09.R3 | Product identity engine with five relationship types and a review workflow | not started | xray-fiscal (on the catalogue of xray-data) |  |
+| 09.R4 | Availability intelligence (failed collection never read as a stockout) | not started | xray-fiscal, xray-data (collection attempts stored) |  |
+| 09.R5 | Promotion intelligence | not started; receipt promotion rule exists (yes or unknown, never no) | xray-fiscal | FISCAL_RECEIPTS.md §6 |
+| 09.R6 | Substitution relationships (no elasticity from text) | not started | xray-fiscal, xray-simulation (sensitivity) |  |
+| 09.R7 | International benchmark | not started: only with verified data and defensible matching | xray-fiscal | README decision 48 |
+| 09.UZEX | UZEX surveillance optimization; matrix opens the episode's investigation context | in progress: engine and matrix exist; episode context planned; daily open-window data accrues | xray-surveillance, xray-web, xray-data | README decision 47 |
+| 09.DNA | Market DNA as a shared asset with explicit parameter states | in progress: profiles and decision history exist; shared parameters endpoint planned | xray-dna | README decision 42 |
+| 09.HYP | Hypothesis engine as the operational core | in progress: contract and engine merging; persistence and API next | xray-hypotheses, xray-hypweb |  |
+| 09.EXP | Explanation and counterfactual modelling with chronological comparison against simple baselines | in progress: explanation exists; model comparison planned | xray-dna |  |
+| 09.LOC | Local market intelligence on authentic geography | in progress: districts of Tashkent and the 14 regions; no mahalla or store data exists | xray-atlas, xray-dna |  |
+| 09.TWIN | Market digital twin: scenarios, ensembles, detector evaluation, consumer impact | in progress: engine, calibration and impact exist; admissibility and the dispersion fix in progress | xray-simulation, xray-simweb |  |
+| 09.CANVAS | Unified investigation canvas with market replay | not started: planned on the case workspace | xray-surveillance, xray-hypweb | README decision 46 |
+| 09.AI | Adaptive analyst workspace with typed components and optimized tool use | in progress: tools and blocks exist; canvas planned | xray-analyst |  |
+| 09.UI | Complete UI/UX optimization (see 08) | in progress | xray-web and screen owners | README decisions 28-36, 39 |
+| 09.MOT | Motion with licence-checked references and one animation library | in progress | xray-web and screen owners |  |
+| 09.PERF | Measured performance baselines and before/after results | in progress: baselines being captured | lead, xray-review, owners | README decision 44 |
+| 09.SEC | Security and data governance verification | in progress: reviews of fiscal, investigations, public API done; route and role matrix planned | xray-review, owners | README decision 43 |
+| 09.DUP | Remove duplication and complexity | not started: review audit lists candidates | lead (assignment), owners |  |
+| 09.WF-A | Workflow A: retail intelligence | not started | xray-fiscal, xray-data, xray-dna |  |
+| 09.WF-B | Workflow B: UZEX investigation on real data | not started: needs a real daily series | xray-data, xray-surveillance, xray-hypotheses, xray-hypweb | README decision 47 |
+| 09.WF-C | Workflow C: product identity | not started | xray-fiscal |  |
+| 09.WF-D | Workflow D: promotion and availability | not started | xray-fiscal, xray-data |  |
+| 09.WF-E | Workflow E: simulation | in progress: baseline, scenario, comparison, detector evaluation and impact exist; clean calibration pending | xray-simulation, xray-simweb |  |
+| 09.WF-F | Workflow F: Claude analyst | in progress: live run passed on 2026-12-02 (4 tools, 5 blocks); follow-up and independent numeric check pending | xray-analyst |  |
+| 09.WF-G | Workflow G: visual and performance quality | not started: baselines first | xray-review, all screen owners |  |
+| 09.DOD | Definition of done | not started | all; judged by the supervisor and the user |  |
+| 09.REP | Final report | not started | lead |  |
+
 ## 08: UI/UX repositioning
 
 | # | Requirement | Status | Owner | Evidence |

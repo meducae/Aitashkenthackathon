@@ -16,6 +16,8 @@ from xray.modules.sources.adapters.common import (
     UNKNOWN_UNIT,
     price_per_normalized_unit,
     product_for_name,
+    product_key,
+    spec_key_text,
     split_seller,
 )
 from xray.modules.sources.adapters.price_csv import PRICE_CSV_V1, parse_price_csv
@@ -332,3 +334,34 @@ def test_price_csv_one_seller_in_two_regions_is_two_observations() -> None:
     assert [(e.line, e.code) for e in parsed.errors] == [(3, "conflicting_price"), (4, "conflicting_price")]
     assert [(r.line, r.region_id) for r in parsed.prices] == [(2, "toshkent_shahri"), (5, None)]
     assert parsed.prices[0].key[-1] == "toshkent_shahri" and len(parsed.prices[1].key) == 6
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("Bug‘doy uni 2 nаv", "Bug‘doy uni2 nаv"),  # uzex.uz until 26.10 / from 02.11 (Cyrillic "а" in "nаv")
+        ("Bug‘doy uni vitaminli 1 nav", "Bug‘doy univitaminli 1 nav"),
+        ("Bug‘doy uni vitaminli 1 nav (Forvard)", "Bug‘doy univitaminli 1 nav (Forvard)"),
+    ],
+)
+def test_weekly_quote_respacing_keeps_one_product_key(before: str, after: str) -> None:
+    """D1 (xray-review): a cosmetic respacing of a quoted name at uzex.uz must not split the series."""
+    page = (FIXTURES / "weekly_quotes_sintetik.html").read_bytes()
+    records = []
+    for name in (before, after):
+        parsed = uzex.parse_weekly_quotes_html(page.replace(b"Shakar (TS-2 toifali)", name.encode()), None)
+        [r] = [p for p in parsed.prices if p.spec_label == name]
+        records.append(r)
+    old, new = records
+    assert old.product_id == new.product_id == "flour"
+    assert (old.spec_key, old.series_id, old.key[1]) == (new.spec_key, new.series_id, new.key[1])
+    assert product_key(old.product_id, old.spec_key, old.unit) == product_key(
+        new.product_id, new.spec_key, new.unit
+    )
+    assert (old.spec_label, new.spec_label) == (before, after)  # the verbatim text stays the label
+
+
+def test_spec_key_keeps_decimals_and_distinct_specs_apart() -> None:
+    assert spec_key_text("Sut 2,5 %") == spec_key_text("Sut 2.5%") != spec_key_text("Sut 25 %")
+    assert spec_key_text("Портландцемент PS II/A-O 42,5H") == spec_key_text("Portlandsement PS II/A-O 42.5 H")
+    assert spec_key_text("Bug‘doy uni 1 nav") != spec_key_text("Bug‘doy uni 2 nav")

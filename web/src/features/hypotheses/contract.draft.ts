@@ -1,7 +1,7 @@
 /*
- * Types of the hypotheses contract DRAFT (server/src/xray/contracts/hypotheses.py at session/hypotheses 3d60b56),
- * generated with the gen:api tool chain (Pydantic JSON Schema -> json-schema-to-typescript). Not hand-written.
- * Replaced by src/api/generated/contracts.ts once the lead approves the contract and it lands on platform/v1.
+ * Types of the hypotheses contract (server/src/xray/contracts/hypotheses.py, merged on platform/v1 at 33a3fb8; the
+ * generated output is identical to revision 04b4275), generated with the gen:api tool chain (Pydantic JSON Schema ->
+ * json-schema-to-typescript). Not hand-written. Replaced by src/api/generated once cli.py exports these models.
  */
 
 /**
@@ -29,6 +29,7 @@ export interface MarketEvent {
     | "persistent_price_increase"
     | "structural_change_point"
     | "repeated_parallel_movement"
+    | "sharp_price_swing"
     | "abnormal_benchmark_deviation"
     | "offered_supply_reduction"
     | "unusual_auction_premium"
@@ -74,6 +75,7 @@ export interface MarketEvent {
    */
   source_observation_ids?: string[];
   source_observation_count: number;
+  source_observation_set_sha256: string;
   data_origin: Provenance;
   data_quality_status: "passed" | "passed_with_limitations" | "failed" | "not_checked";
   data_quality_notes: string[];
@@ -88,7 +90,8 @@ export interface MarketEvent {
   created_at?: string | null;
 }
 export interface EventOriginRef {
-  origin: "surveillance_signal" | "surveillance_episode" | "screening_signal" | "analyst_interval" | "simulation_run";
+  origin: "signal" | "surveillance_episode" | "analyst_interval" | "simulation_run";
+  engine?: string | null;
   signal_id?: string | null;
   signal_key?: string | null;
   episode_id?: string | null;
@@ -126,9 +129,15 @@ export interface DatasetVersion {
   dataset_id: string;
   data_class: Provenance;
   snapshot_id: string | null;
-  source_files?: {
-    [k: string]: string;
-  }[];
+  source_files?: SourceFileRef[];
+  publication_lag_days?: number | null;
+  publication_basis?: string | null;
+}
+export interface SourceFileRef {
+  file_id: string;
+  name: string;
+  sha256: string;
+  retrieved_at?: string | null;
 }
 export interface ObservationCoverage {
   observed: number;
@@ -178,12 +187,22 @@ export interface HypothesisRunSummary {
   mode: "observed" | "synthetic_evaluation" | "simulation";
   snapshot_id: string;
   as_of: string;
+  retrospective: boolean;
+  retrospective_reasons_uz?: string[];
+  source_dataset_versions: DatasetVersion[];
   registry_versions: {
     [k: string]: string;
   };
   methodology_version: string;
+  code_version: string;
+  method_versions: {
+    [k: string]: string;
+  };
   analyst_evidence_ids: string[];
-  status: "succeeded" | "failed";
+  inherited_from?: {
+    [k: string]: string;
+  };
+  status: "succeeded" | "partial";
   stale: boolean;
   stale_reasons_uz: string[];
   created_by: UserRef | null;
@@ -217,6 +236,7 @@ export interface MatrixRow {
   gated_by: string[];
   next_request_id: string | null;
   data_origin: Provenance;
+  retrospective: boolean;
 }
 export interface DataRequirementState {
   requirement_id: string;
@@ -274,9 +294,7 @@ export interface HypothesisEvaluation {
   unresolved_evidence: EvidenceLink[];
   tests: AnalyticalTestResult[];
   computed_metrics: ComputedMetric[];
-  benchmark_reference: {
-    [k: string]: unknown;
-  } | null;
+  benchmark_reference: BenchmarkDefinition | null;
   model_reference: ModelReference | null;
   uncertainty: UncertaintyItem[];
   observation_coverage: ObservationCoverage | null;
@@ -295,6 +313,8 @@ export interface HypothesisEvaluation {
   mode: "observed" | "synthetic_evaluation" | "simulation";
   as_of: string;
   snapshot_id: string;
+  retrospective: boolean;
+  retrospective_reasons_uz?: string[];
   execution_timestamp: string;
   result_sha256: string;
   reviews?: EvaluationReviewOut[];
@@ -311,6 +331,7 @@ export interface EvidenceLink {
     | "DERIVED_FROM"
     | "UNRESOLVED";
   shared_with?: string[];
+  dependent_via?: string[];
   independent: boolean;
 }
 export interface AnalyticalTestResult {
@@ -339,6 +360,27 @@ export interface Uncertainty {
   ci_high?: number | null;
   level?: number | null;
   method?: string | null;
+}
+/**
+ * The comparison set behind a benchmark test (H01 common shock, H08, H09, H11).
+ */
+export interface BenchmarkDefinition {
+  rule_uz: string;
+  members: BenchmarkMember[];
+  excluded: BenchmarkExclusion[];
+  data_class: Provenance;
+  price_type: string;
+  freq: "day" | "week" | "month";
+  comparability_note_uz: string;
+}
+export interface BenchmarkMember {
+  unit_id: string;
+  entity_ids: string[];
+  label: string;
+}
+export interface BenchmarkExclusion {
+  unit_id: string;
+  reason_uz: string;
 }
 export interface ModelReference {
   kind: "price_explanation" | "lag_model" | "seasonal_profile" | "residual_correlation" | "rule" | "none";
@@ -464,6 +506,7 @@ export interface EvidenceItem {
   };
   limitations_uz?: string[];
   shared_key: string;
+  derived_from?: string[];
   used_by: string[];
   open_ref: OpenRef;
   content_sha256: string;
@@ -493,9 +536,14 @@ export interface OpenRef {
 export interface SharedEvidence {
   evidence_id: string;
   hypothesis_ids: string[];
+  linked_evidence_ids: string[];
   note_uz: string;
 }
 
+/**
+ * One request as the given run derived it (an append-only per-run snapshot: rank, reason, availability), with
+ * the request's current review status and history (the only mutable part).
+ */
 export interface EvidenceRequest {
   request_id: string;
   request_key: string;
@@ -547,6 +595,10 @@ export interface RecommendedActions {
   note_uz: string;
 }
 /**
+ * One request as the given run derived it (an append-only per-run snapshot: rank, reason, availability), with
+ * the request's current review status and history (the only mutable part).
+ */
+/**
  * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
  *
  * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
@@ -563,9 +615,7 @@ export interface ObservedExpected {
   freq: "day" | "week" | "month";
   data_class: Provenance;
   observed: SeriesPoint[];
-  event_markers: {
-    [k: string]: unknown;
-  }[];
+  event_markers: EventMarker[];
   expected: ExpectedMovement | null;
   expected_unavailable_reason_uz: string | null;
   factor_timeline: FactorPoint[];
@@ -575,6 +625,11 @@ export interface SeriesPoint {
   value: number;
   observation_id: string | null;
 }
+export interface EventMarker {
+  date: string;
+  kind: "baseline" | "start" | "end" | "signal" | "as_of";
+  label_uz: string;
+}
 /**
  * Event-level expected change from the base to the end date (the explanation run's model). A per-date
  * expected path is not published by the explanation engine yet; the workspace never draws one it was not given.
@@ -582,6 +637,7 @@ export interface SeriesPoint {
 export interface ExpectedMovement {
   base_date: string;
   end_date: string;
+  observed_change_pct: number;
   expected_change_pct: number;
   interval: Uncertainty;
   residual_change_pct: number;
@@ -591,6 +647,8 @@ export interface ExpectedMovement {
 export interface FactorPoint {
   date: string;
   factor: string;
+  label_uz: string;
+  factor_class: "external" | "internal" | "competition";
   value: number;
   unit: string;
   dataset_id: string;
@@ -598,6 +656,7 @@ export interface FactorPoint {
 }
 
 export interface CounterfactualSpec {
+  spec_id: string;
   evaluation_id: string;
   hypothesis_id: string;
   mechanism:
@@ -614,6 +673,7 @@ export interface CounterfactualSpec {
     | "competitor_exit"
     | "pricing_behavior";
   spec: ScenarioSpecV1;
+  spec_sha256: string;
   assumptions: AssumptionOut[];
   identification_note_uz: string;
   data_class?: "simulation_output";
@@ -734,12 +794,26 @@ export interface CounterfactualComparison {
   comparison_id: string;
   evaluation_id: string;
   observed_event_id: string;
+  spec_ids: string[];
+  paths: SimulatedPath[];
   fits: MechanismFit[];
   equivalent_groups: string[][];
   identification_limited: boolean;
   note_uz: string;
   data_class?: "simulation_output";
   created_at: string;
+}
+export interface SimulatedPath {
+  mechanism: string;
+  run_id: string;
+  scenario_id: string;
+  role: "baseline" | "scenario";
+  spec_sha256: string;
+  artifact_sha256: string | null;
+  points: [unknown, unknown, ...unknown[]][];
+  low?: number[] | null;
+  high?: number[] | null;
+  interval_label?: string | null;
 }
 export interface MechanismFit {
   mechanism: string;
@@ -750,24 +824,19 @@ export interface MechanismFit {
   within_tolerance: boolean;
 }
 
+/**
+ * Simulation run ids only: the server loads each run's paths and stored spec from the simulation service. A run
+ * belongs when its spec equals a spec issued for this event except for shock values, and its shock targets are
+ * issued mechanisms (a baseline run has none); otherwise 422 counterfactual_spec_mismatch.
+ */
 export interface CounterfactualCompareRequest {
   /**
    * @minItems 1
    * @maxItems 12
    */
-  paths: [SimulatedPath, ...SimulatedPath[]];
+  run_ids: [string, ...string[]];
+  product_key?: string | null;
   tolerance_pp?: number;
-}
-export interface SimulatedPath {
-  mechanism: string;
-  run_id: string;
-  /**
-   * @minItems 2
-   * @maxItems 1100
-   */
-  points: [[unknown, unknown, ...unknown[]], [unknown, unknown, ...unknown[]], ...[unknown, unknown, ...unknown[]][]];
-  low?: number[] | null;
-  high?: number[] | null;
 }
 
 /**
@@ -787,19 +856,39 @@ export interface HypothesisRunOut {
   mode: "observed" | "synthetic_evaluation" | "simulation";
   snapshot_id: string;
   as_of: string;
+  retrospective: boolean;
+  retrospective_reasons_uz?: string[];
+  source_dataset_versions: DatasetVersion[];
   registry_versions: {
     [k: string]: string;
   };
   methodology_version: string;
+  code_version: string;
+  method_versions: {
+    [k: string]: string;
+  };
   analyst_evidence_ids: string[];
-  status: "succeeded" | "failed";
+  inherited_from?: {
+    [k: string]: string;
+  };
+  status: "succeeded" | "partial";
   stale: boolean;
   stale_reasons_uz: string[];
   created_by: UserRef | null;
   created_at: string;
   evaluations: HypothesisEvaluation[];
 }
-
+/**
+ * The comparison set behind a benchmark test (H01 common shock, H08, H09, H11).
+ */
+/**
+ * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+ *
+ * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+ * aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+ * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+ * as calibration targets or parameters, with lineage.
+ */
 export interface EvaluateRequest {
   event_id: string;
   /**
@@ -807,6 +896,7 @@ export interface EvaluateRequest {
    */
   hypothesis_ids?: string[];
   as_of?: string | null;
+  snapshot_id?: string | null;
   background?: boolean;
 }
 
@@ -816,6 +906,7 @@ export interface RecalculateRequest {
    * @maxItems 14
    */
   hypothesis_ids?: string[];
+  snapshot?: "parent" | "current";
   reason: string;
 }
 
@@ -840,6 +931,10 @@ export interface EvaluationReview {
  */
 /**
  * An authorized record. It never changes an earlier run; it enters the next run of the hypotheses it names.
+ *
+ * The document is case evidence created by POST /cases/{id}/attachments (investigations computes its sha256 on the
+ * server); the record references it. Records are checked against the event: entity of the event's dataset,
+ * product key of the event's product, period overlapping [baseline start, as-of] (422 invalid_evidence_record).
  */
 export interface AnalystEvidenceCreate {
   event_id: string;
@@ -851,19 +946,14 @@ export interface AnalystEvidenceCreate {
    */
   hypothesis_ids: [string, ...string[]];
   request_id?: string | null;
-  document?: DocumentRef | null;
+  attachment_evidence_id?: string | null;
   /**
    * @maxItems 500
    */
   records?: (PromotionRecord | CostRecord | OwnershipRecord | LocationRecord)[];
   verified: boolean;
+  supersedes?: string | null;
   note?: string | null;
-}
-export interface DocumentRef {
-  name: string;
-  sha256: string;
-  url?: string | null;
-  retrieved_at?: string | null;
 }
 export interface PromotionRecord {
   kind?: "promotion";
@@ -928,10 +1018,14 @@ export interface HypothesisReport {
  * How the workspace opens the original: lineage of observations, a stored analysis or a case record.
  */
 /**
+ * One request as the given run derived it (an append-only per-run snapshot: rank, reason, availability), with
+ * the request's current review status and history (the only mutable part).
+ */
+/**
  * What to normalize. Exactly one origin with its reference; an analyst interval names the series itself.
  */
 export interface MarketEventSource {
-  origin: "surveillance_signal" | "surveillance_episode" | "screening_signal" | "analyst_interval" | "simulation_run";
+  origin: "signal" | "surveillance_episode" | "analyst_interval" | "simulation_run";
   signal_id?: string | null;
   episode_id?: string | null;
   simulation_run_id?: string | null;
@@ -951,6 +1045,7 @@ export interface MarketEventSource {
         | "persistent_price_increase"
         | "structural_change_point"
         | "repeated_parallel_movement"
+        | "sharp_price_swing"
         | "abnormal_benchmark_deviation"
         | "offered_supply_reduction"
         | "unusual_auction_premium"
@@ -963,6 +1058,7 @@ export interface MarketEventSource {
       )
     | null;
   mode?: "observed" | "synthetic_evaluation" | "simulation";
+  market_id?: string | null;
   note?: string | null;
 }
 
@@ -987,6 +1083,7 @@ export interface HypothesisVersionOut {
     | "persistent_price_increase"
     | "structural_change_point"
     | "repeated_parallel_movement"
+    | "sharp_price_swing"
     | "abnormal_benchmark_deviation"
     | "offered_supply_reduction"
     | "unusual_auction_premium"
@@ -1060,4 +1157,39 @@ export interface EvidenceRequestTemplate {
     | "not_in_platform";
   operational_relevance: number;
   practical_availability: number;
+}
+
+/**
+ * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+ *
+ * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+ * aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+ * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+ * as calibration targets or parameters, with lineage.
+ */
+export interface AnalystEvidenceOut {
+  record_id: string;
+  case_id: string;
+  event_id: string;
+  title: string;
+  data_class: Provenance;
+  hypothesis_ids: string[];
+  request_id: string | null;
+  attachment_evidence_id: string | null;
+  document_sha256: string | null;
+  records: (PromotionRecord | CostRecord | OwnershipRecord | LocationRecord)[];
+  verified: boolean;
+  verified_by: UserRef | null;
+  verified_at: string | null;
+  status: "active" | "superseded" | "withdrawn";
+  supersedes: string | null;
+  superseded_by: string | null;
+  withdrawn_reason: string | null;
+  content_sha256: string;
+  note: string | null;
+  created_by: UserRef;
+  created_at: string;
+}
+export interface AnalystEvidenceWithdraw {
+  reason: string;
 }

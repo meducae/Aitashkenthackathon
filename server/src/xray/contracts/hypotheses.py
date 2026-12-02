@@ -59,9 +59,11 @@ hour per user).
 Rules (directive 07, README decisions 17-26, audit decisions):
   * Two dimensions: `evaluation_status` says whether the method ran; `evidence_assessment` exists only when it ran
     (EVALUATED). Missing data is never evidence against a hypothesis. No probability, confidence percentage or score:
-    validators reject such terms, in English and Uzbek (ehtimol, ishonch, ball, kartel, aybdor), in property names,
-    metric names and labels, test ids, labels and statistics, evidence values and titles; evidence requests carry an
-    ordinal rank and its reason.
+    validators reject such terms, in English and Uzbek, in property names, metric names and labels, test ids, labels
+    and statistics, evidence values and titles. The match is on word tokens: ball, score and their forms as whole
+    words; words starting ehtimol, aybdor, kartel, probabilit, likelihood, guilt or cartel; "ishonch" or "confidence"
+    alone or as "ishonch darajasi/bali", "confidence level/score". "ishonch oralig‘i", "confidence interval", ishonchli*, ballon* and z_score stay allowed.
+    Evidence requests carry an ordinal rank and its reason.
   * Every number in an evaluation comes from a computed metric that names the evidence item (and so the analytical
     result and source observations) it came from. Evidence is structured records, never free model text.
   * The registry is versioned data (`server/src/xray/modules/hypotheses/registry/definitions/*.json`, seeded with its
@@ -75,7 +77,8 @@ Rules (directive 07, README decisions 17-26, audit decisions):
     Monday, the next 1st), with the limitation "nashr sanasi noma’lum: davr tugashidan". Every reused method runs on
     that as-of view. Equal event, snapshot, as-of date, registry and method versions and analyst records give the
     same `result_sha256` on the same code version (floats enter the canonical form at 12 significant digits, values
-    below 1e-12 as zero).
+    below 1e-12 as zero). The canonical form is used for hashing only; stored documents keep full values, and money in
+    evidence values is a Decimal string (review N11).
   * Retrospective labelling (directive 07: future observations only in a clearly labelled retrospective analysis):
     an evaluation and its run carry `retrospective` and `retrospective_reasons_uz` when availability was decided by the
     period-end fallback or a lower-bound lag (the helper's retrospective_basis), when as_of is earlier than the
@@ -98,6 +101,7 @@ Rules (directive 07, README decisions 17-26, audit decisions):
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
@@ -111,24 +115,32 @@ from xray.core.schemas import ApiModel, DecimalStr, Provenance
 
 # Terms a property, metric, statistic, label or evidence value may not carry: assessments are never probabilities,
 # confidence levels or scores (English and Uzbek: ehtimol/ehtimollik, ishonch darajasi, ball, kartel, aybdor).
-FORBIDDEN_TERMS = (
-    "probability",
-    "probabilit",
-    "likelihood",
-    "confidence",
-    "score",
-    "cartel",
-    "guilt",
-    "ehtimol",
-    "ishonch",
-    "ball",
-    "kartel",
-    "aybdor",
-)
+# Matched on word tokens (review N10), so "ballon", "ishonchli", "ishonch oralig‘i", "confidence interval" and z_score
+# stay allowed.
+FORBIDDEN_TOKENS = frozenset({"ball", "bali", "balli", "ballar", "ballari", "score", "scores", "scoring"})
+FORBIDDEN_PREFIXES = ("probabilit", "likelihood", "guilt", "cartel", "ehtimol", "aybdor", "kartel")
+QUALIFIED_TERMS = {"ishonch": ("daraja", "bal"), "confidence": ("level", "score")}
+_WORD = re.compile(r"[0-9a-z\u0400-\u04ff‘’ʻʼ`']+")
+
+
+def forbidden_term(text: Any) -> bool:
+    words = _WORD.findall(str(text).lower())
+    for i, word in enumerate(words):
+        before = words[i - 1] if i else ""
+        after = words[i + 1] if i + 1 < len(words) else ""
+        if word in FORBIDDEN_TOKENS and not (word.startswith("scor") and before == "z"):
+            return True
+        if word.startswith(FORBIDDEN_PREFIXES):
+            return True
+        if word in QUALIFIED_TERMS and (
+            not after or after.startswith(QUALIFIED_TERMS[word])
+        ):  # bare, or a level
+            return True
+    return False
 
 
 def forbidden_names(names: Any) -> list[str]:
-    return sorted(str(n) for n in names if any(t in str(n).lower() for t in FORBIDDEN_TERMS))
+    return sorted(str(n) for n in names if forbidden_term(n))
 
 
 HYPOTHESES_CONTRACT_VERSION = "hypotheses.v1"
@@ -277,7 +289,7 @@ class RegistryEntryRef(ApiModel):
     document_version_id: str
 
 
-class SourceFileRef(ApiModel):
+class EventSourceFile(ApiModel):
     file_id: str
     name: str
     sha256: Sha256
@@ -288,7 +300,7 @@ class DatasetVersion(ApiModel):
     dataset_id: str
     data_class: Provenance
     snapshot_id: str | None
-    source_files: list[SourceFileRef] = Field(default_factory=list)  # only files whose rows were read
+    source_files: list[EventSourceFile] = Field(default_factory=list)  # only files whose rows were read
     # Known-by-as_of rule of this dataset (meta.dataset_publication): a stated lag, or None (period end).
     publication_lag_days: int | None = None
     publication_basis: str | None = None
@@ -804,7 +816,7 @@ class EvidenceRelationship(ApiModel):
     note_uz: str | None = None
 
 
-class GraphNode(ApiModel):
+class EvidenceGraphNode(ApiModel):
     ref: NodeRef
     label_uz: str
     status: str | None = None  # evaluation status, test outcome, request review status
@@ -822,7 +834,7 @@ class EvidenceGraph(ApiModel):
     case_id: str
     run_id: str
     event_id: str
-    nodes: list[GraphNode]
+    nodes: list[EvidenceGraphNode]
     relationships: list[EvidenceRelationship]
     evidence: list[EvidenceItem]
     shared_evidence: list[SharedEvidence]
@@ -1050,7 +1062,7 @@ class HypothesisRunOut(HypothesisRunSummary):
     evaluations: list[HypothesisEvaluation]
 
 
-class MatrixRow(ApiModel):
+class HypothesisMatrixRow(ApiModel):
     evaluation_id: str
     hypothesis_id: HypothesisId
     hypothesis_version: str
@@ -1073,7 +1085,7 @@ class MatrixRow(ApiModel):
     retrospective: bool
 
     @model_validator(mode="after")
-    def _two_dimensions(self) -> MatrixRow:
+    def _two_dimensions(self) -> HypothesisMatrixRow:
         check_dimensions(self.evaluation_status, self.evidence_assessment, self.gated_by)
         return self
 
@@ -1082,7 +1094,7 @@ class HypothesisMatrix(ApiModel):
     case_id: str
     event: MarketEvent
     run: HypothesisRunSummary | None  # None: never evaluated
-    rows: list[MatrixRow]  # registry order (H01..H14)
+    rows: list[HypothesisMatrixRow]  # registry order (H01..H14)
     note_uz: str  # "Baholash — tahlil uchun yo‘nalish; huquqbuzarlik xulosasi emas. Ehtimollik berilmaydi."
 
 
@@ -1217,7 +1229,7 @@ class HypothesisReport(ApiModel):
     case_id: str
     run: HypothesisRunSummary
     event: MarketEvent
-    matrix: list[MatrixRow]
+    matrix: list[HypothesisMatrixRow]
     evidence: list[EvidenceItem]
     shared_evidence: list[SharedEvidence]
     evidence_requests: list[EvidenceRequest]

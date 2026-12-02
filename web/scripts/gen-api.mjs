@@ -56,6 +56,11 @@ const names = [
   'RunOut', 'DnaProfileOut', 'ExplanationOut', 'EntryOut', 'RegistryOut', 'DocumentOut',
   'DocumentVersionOut', 'RequirementOut', 'ReferenceRateOut', 'ObservationSeriesRequest', 'FactorSeriesRequest',
   'ObservationDatasetOut',
+  // Investigation hypotheses (directive 07); request bodies are exported in validation mode.
+  'MarketEvent', 'HypothesisMatrix', 'HypothesisEvaluation', 'EvidenceGraph', 'EvidenceRequest', 'RecommendedActions',
+  'ObservedExpected', 'CounterfactualSpec', 'CounterfactualComparison', 'HypothesisRunOut', 'HypothesisRunSummary', 'AnalystEvidenceOut',
+  'HypothesisReport', 'HypothesisDefinitionOut', 'MarketEventSource', 'EvaluateRequest', 'RecalculateRequest', 'EvidenceRequestReview',
+  'EvaluationReview', 'AnalystEvidenceCreate', 'AnalystEvidenceWithdraw', 'CounterfactualCompareRequest',
 ]
 let combined = header
 const seen = new Map() // declaration name -> normalised text (models shared across schemas must be identical)

@@ -171,8 +171,8 @@ def test_district_observations_recompute_the_published_change(reference: Analyti
     assert last["change_pct"] == pytest.approx(100 * (12917 / 13000 - 1), abs=1e-6)
     assert last["previous_observation_id"] == yashnobod[1]["observation_id"]
     assert last["source_file_id"] == "tuman-kuzatuv.csv" and isinstance(last["source_line"], int)
-    assert last["source_column"] is None and last["soato"] is None  # not in this snapshot (contract 2.4.0)
-    assert any("2.4.0" in text for text in result.quality.limitations)
+    assert last["source_column"] is None and last["soato"] is None  # the table is there; no row states them
+    assert not any("observation_evidence" in text for text in result.quality.limitations)
     facts = {f.name: f.value for f in result.facts}
     assert facts["districts"] == 3 and facts["periods"] == 3 and facts["latest_period"] == "2026-11-23"
     assert facts["unit"] == "so‘m/birlik ko‘rsatilmagan"
@@ -203,6 +203,8 @@ def test_district_observations_read_the_source_columns_and_show_gaps(
         last["source_column"] == "Шакар" and last["source_sheet"] == "Toshkent" and last["soato"] == "1726277"
     )
     assert last["source_url"] == "https://example.invalid/2026-11-23"
+    others = [r for r in table if r["market_id"] != YASHNOBOD]  # the table is there, their rows are not
+    assert others and all(r["source_column"] is None and r["soato"] is None for r in others)
     # The source's own text and unit (so‘m/kg) beside the snapshot's normalized value (so‘m/t); neither is converted.
     assert last["published_value"] == "12916.666666666666" and last["previous_published_value"] == "13000"
     assert last["published_unit"] == "so‘m/kg" and last["published_change"] == "-83.333333333334"
@@ -215,6 +217,41 @@ def test_district_observations_read_the_source_columns_and_show_gaps(
     assert chilonzor[1]["previous_period"] == "2026-11-09" and chilonzor[1]["missing_periods"] == 1
     assert any("missing_periods" in text for text in result.quality.limitations)
     assert not any("2.4.0" in text for text in result.quality.limitations)
+
+
+def test_snapshots_before_contract_2_4_0_state_the_missing_evidence(
+    reference_before_evidence: AnalyticsContextImpl,
+) -> None:
+    q = DistrictObservationsQuery(product_key=_sugar(reference_before_evidence))
+    result = district_observations(reference_before_evidence, q)
+    table = rows(result, "observations")
+    assert table and all(r["source_column"] is None and r["soato"] is None for r in table)
+    assert any("observation_evidence" in text for text in result.quality.limitations)
+
+
+def test_district_observations_use_the_only_district_price_type(
+    narxstat_shaped: AnalyticsContextImpl,
+) -> None:
+    """narxstat_weekly: the dataset's primary type is the region level (average_market, no district); its district
+    rows are district_average. Without a type the only one with district rows is used and stated; the region type is
+    refused with the district types named."""
+    sugar = _sugar(narxstat_shaped)
+    result = district_observations(narxstat_shaped, DistrictObservationsQuery(product_key=sugar))
+    stated = next(f for f in result.facts if f.name == "price_type")
+    assert stated.value == "district_average" and stated.note == "Tuman o‘rtacha narxi"
+    assert result.params["price_type"] == "district_average"
+    last = [r for r in rows(result, "observations") if r["market_id"] == YASHNOBOD][-1]
+    assert last["change"] == "-83" and last["published_change"] == "-83"
+    assert len({r["market_id"] for r in rows(result, "observations")}) == 3  # region rows are not a district
+    explicit = district_observations(
+        narxstat_shaped, DistrictObservationsQuery(product_key=sugar, price_type="district_average")
+    )
+    assert rows(explicit, "observations") == rows(result, "observations")
+    with pytest.raises(UnprocessableData) as err:
+        district_observations(
+            narxstat_shaped, DistrictObservationsQuery(product_key=sugar, price_type="average_market")
+        )
+    assert err.value.code == "unknown_price_type" and err.value.extra == {"known": "district_average"}
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChartTheme } from '../../charts/theme'
-import { buildMovementComparison, buildObservedSeries, buildWaterfall, timeLabel, waterfallSteps, type ObservedPoint } from './charts'
+import { buildMovementComparison, buildObservedSeries, buildSimulatedPaths, buildWaterfall, timeLabel, waterfallSteps, type ObservedPoint } from './charts'
 
 const theme: ChartTheme = {
   font: 'Onest', text: '#111', textMuted: '#666', grid: '#eee', axis: '#ccc', crosshair: '#999', background: '#fff',
@@ -30,6 +30,36 @@ describe('observed series', () => {
     expect(option.grid).toHaveLength(1)
   })
 
+  it('draws an expected path dashed with its band stacked as low plus height, and leaves gaps where values are null', () => {
+    const option = buildObservedSeries(
+      {
+        observed: [...observed, { date: '2026-11-05', value: null, observation_id: null }],
+        markers: [],
+        window: null,
+        unit: 'so‘m/kg',
+        factor: null,
+        expectedPath: [
+          { date: '2026-11-02', value: 100, low: 98, high: 103 },
+          { date: '2026-11-04', value: 101, low: null, high: null },
+          { date: '2026-11-05', value: null, low: null, high: null },
+        ],
+      },
+      theme,
+      {},
+    ) as { series: (Series & { connectNulls?: boolean; stack?: string })[]; legend: { data: string[] } }
+    expect(option.series.map((s) => s.id)).toEqual(['expected-band-base', 'expected-band', 'expected', 'observed'])
+    const [base, band, expected, obs] = option.series
+    expect(base.data).toEqual([['2026-11-02', 98], ['2026-11-04', null], ['2026-11-05', null]])
+    expect(band.data).toEqual([['2026-11-02', 5], ['2026-11-04', null], ['2026-11-05', null]])
+    expect(base.stack).toBe(band.stack)
+    expect(expected.lineStyle?.type).toBe('dashed')
+    expect(expected.data).toEqual([['2026-11-02', 100], ['2026-11-04', 101], ['2026-11-05', null]])
+    expect(obs.lineStyle?.type).toBeUndefined()
+    expect(obs.data.at(-1)).toEqual(['2026-11-05', null])
+    expect(option.series.every((s) => s.connectNulls === false)).toBe(true)
+    expect(option.legend.data).toEqual(['Kuzatilgan narx', 'Kutilgan', 'Kutilgan oraliq'])
+  })
+
   it('puts a factor on its own grid and axis with its unit, never on the price scale', () => {
     const option = buildObservedSeries(
       { observed, markers: [], window: null, unit: 'so‘m/kg', factor: { label: 'USD/UZS', unit: 'so‘m', points: [{ date: '2026-11-02', value: 12900 }] } },
@@ -43,6 +73,25 @@ describe('observed series', () => {
       ['y:price', 'so‘m/kg'],
       ['y:factor', 'so‘m'],
     ])
+  })
+})
+
+describe('simulated paths', () => {
+  it('draws the server’s paths as sent, the baseline dashed and a band only from the server’s bounds', () => {
+    const option = buildSimulatedPaths(
+      [
+        { id: 'b', label: 'Bazaviy', role: 'baseline', points: [[0, 0], [30, 1]] },
+        { id: 's', label: 'cost_shock', role: 'scenario', points: [[0, 0], [30, 9]], low: [0, 7], high: [0, 11] },
+      ],
+      theme,
+      {},
+    ) as { series: { id: string; data: number[][]; lineStyle?: { type?: string } }[] }
+    const byId = new Map(option.series.map((s) => [s.id, s]))
+    expect(byId.get('b')?.lineStyle?.type).toBe('dashed')
+    expect(byId.get('s')?.data).toEqual([[0, 0], [30, 9]])
+    expect(byId.get('s:band-base')?.data).toEqual([[0, 0], [30, 7]])
+    expect(byId.get('s:band')?.data).toEqual([[0, 0], [30, 4]])
+    expect(byId.has('b:band')).toBe(false)
   })
 })
 

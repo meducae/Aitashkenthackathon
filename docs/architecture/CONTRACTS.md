@@ -114,8 +114,12 @@ the module docstring of `contracts/hypotheses.py`; module `server/src/xray/modul
   `FAILED`) and `evidence_assessment` (`SUPPORTING_EVIDENCE`, `CONSISTENT_WITH_AVAILABLE_DATA`, `MIXED_EVIDENCE`,
   `CONTRADICTING_EVIDENCE`, `INCONCLUSIVE`), set only when `EVALUATED`; `gated_by` (H07 / H14) only with
   `NOT_EVALUATED` (validators on the evaluation and the matrix row, table checks). No probability, confidence or score:
-  validators reject such terms (English and Uzbek: ehtimol, ishonch, ball, kartel, aybdor) in property names, metric
-  names and labels, test labels and statistics, evidence values and titles. `benchmark_reference` is a
+  validators reject such terms in property names, metric names and labels, test labels and statistics, evidence values
+  and titles. They match word tokens: ball and score as whole words, the ehtimol*, aybdor*, kartel*, probabilit*,
+  likelihood*, guilt* and cartel* prefixes, and "ishonch" or "confidence" alone or as "ishonch darajasi/bali",
+  "confidence level/score". "ishonch
+  oralig‘i", "confidence interval", ishonchli*, ballon* and z_score are allowed. The canonical form is for hashing
+  only: stored documents keep full values, and money in evidence values is a Decimal string. `benchmark_reference` is a
   typed `BenchmarkDefinition`. `result_sha256` covers the canonical result without ids and timestamps.
 - **As-of and retrospective results**: a run pins its snapshot and reads only observations available by `as_of`
   (`xray.warehouse.asof.available_from`: stated lag from `meta.dataset_publication`, otherwise the end of the

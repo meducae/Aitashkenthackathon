@@ -24,9 +24,9 @@ WINDOWS: dict[str, Any] = {
             "calibration_window": {"start": "2024-01-01", "end": "2024-06-30"},
             "validation_window": {"start": "2024-07-01", "end": "2024-12-31"},
         },
-        "district_dispersion": {
-            "calibration_window": {"start": "2026-11-01", "end": "2026-11-20"},
-            "validation_window": {"start": "2026-11-21", "end": "2026-12-31"},
+        "district_dispersion": {  # the constructed narx.stat.uz-shaped weeks (reference_snapshot)
+            "calibration_window": {"start": "2026-09-28", "end": "2026-10-25"},
+            "validation_window": {"start": "2026-10-26", "end": "2026-11-30"},
         },
         "usd_uzs_path": {
             "calibration_window": {"start": "2024-07-08", "end": "2024-07-09"},
@@ -117,7 +117,8 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
 
     targets = {t["name"]: t for t in run["targets"]["calibration"]}
     for t in run["targets"]["calibration"] + run["targets"]["validation"]:
-        assert set(t["data_classes"]) <= {"observed_public"}  # the poisoned synthetic copy never enters
+        # observed classes only (narx.stat.uz is aggregated_observations): the poisoned synthetic copy never enters
+        assert set(t["data_classes"]) <= {"observed_public", "aggregated_observations"}
     assert targets["monthly_price_growth"]["status"] == "ok"
     assert targets["seasonal_amplitude"]["status"] == "ok"
     # the 2024 uzex.uz rows are quarantined (README decision 13): without exchange data the target says so
@@ -158,6 +159,10 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
     sets = results["parameter_sets"]
     assert sets and sets[0]["best"]
     msm = results["simulated_moments"]
+    # no stated region: the region with the most districts (15, ties by id), one virtual region per district up to
+    # PopulationSpec's 14; the target never pools the 206 districts nationwide
+    assert targets["district_dispersion"]["extra"]["region_id"] == "r01"
+    assert (msm["region_id"], msm["observed_districts"], msm["virtual_regions"]) == ("r01", 15, 14)
     assert msm["plausible_count"] >= 1 and len(sets) >= 1
 
     params = client.get(f"{API}/simulation/parameters").json()
@@ -414,3 +419,60 @@ def test_only_estimates_of_this_snapshot_are_inherited_and_each_record_states_it
         "price_level:shakar_old" not in by and kept_origins["price_level:shakar_old"]["status"] == "default"
     )
     assert all(r["origin"]["status"] in ("default", "inherited") for r in kept)
+
+
+def test_district_dispersion_is_within_one_region_of_a_narxstat_shaped_snapshot() -> None:
+    """14 regions, 206 districts, two price types: the CV is taken across one region's districts, never nationwide;
+    the population for the simulated moment stays inside PopulationSpec's limits by construction."""
+    from datetime import date
+
+    import duckdb
+    import numpy as np
+    from reference_snapshot import NARXSTAT_DISTRICTS, load
+
+    from xray.contracts.simulation import PopulationSpec
+    from xray.modules.simulation.calibration import msm
+    from xray.modules.simulation.calibration.targets import district_dispersion
+
+    con = duckdb.connect()
+    load(con)
+    window = Window(date(2026, 9, 28), date(2026, 11, 30))
+    assert len(NARXSTAT_DISTRICTS) == 14 and sum(NARXSTAT_DISTRICTS.values()) == 206
+    stated = district_dispersion(con, window, "toshkent_shahri")
+    assert stated.status == "ok" and stated.extra["region_id"] == "toshkent_shahri"
+    assert stated.extra["region_stated"] is True and stated.extra["districts"] == 11
+    assert stated.extra["regions_available"] == 14 and stated.extra["districts_total"] == 206
+    # recomputed by hand: median over product-weeks of the CV across Tashkent city's districts
+    frame = con.execute(
+        "SELECT product_key, obs_date, region_id, price_value FROM obs.price_observations "
+        "WHERE price_type = 'district_average'"
+    ).df()
+    city = frame[frame["region_id"] == "toshkent_shahri"]
+    cvs = [
+        np.std(g, ddof=1) / np.mean(g) for _, g in city.groupby(["product_key", "obs_date"])["price_value"]
+    ]
+    assert stated.value == pytest.approx(float(np.median(cvs))) and stated.value < 0.03
+    pooled = [
+        np.std(g, ddof=1) / np.mean(g) for _, g in frame.groupby(["product_key", "obs_date"])["price_value"]
+    ]
+    assert float(np.median(pooled)) > 0.3  # what pooling the 206 districts would have measured
+    # no stated region: the most districts, ties by id; an unknown region is insufficient with the reason
+    chosen = district_dispersion(con, window)
+    assert (chosen.extra["region_id"], chosen.extra["districts"], chosen.extra["region_stated"]) == (
+        "r01",
+        15,
+        False,
+    )
+    missing = district_dispersion(con, window, "nowhere")
+    assert missing.status == "insufficient" and "nowhere" in (missing.reason or "")
+    # the population of the simulated moment: one virtual region per district up to the contract's limits
+    assert (msm.MAX_REGIONS, msm.MAX_OWNERS) == (14, 2000)
+    for districts, agents, expected in (
+        (206, 10, (14, 10)),
+        (11, 10, (11, 10)),
+        (15, 100, (14, 100)),
+        (2, 10, (3, 10)),
+    ):
+        regions, per_region = msm.population_size(districts, agents)
+        assert (regions, per_region) == expected
+        PopulationSpec(owners=regions * per_region, regions=[f"d{i}" for i in range(regions)])

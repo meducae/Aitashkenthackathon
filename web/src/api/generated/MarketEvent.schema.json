@@ -1,0 +1,802 @@
+{
+ "$defs": {
+  "BaselinePeriod": {
+   "properties": {
+    "start": {
+     "format": "date",
+     "title": "Start",
+     "type": "string"
+    },
+    "end": {
+     "format": "date",
+     "title": "End",
+     "type": "string"
+    },
+    "definition_uz": {
+     "title": "Definition Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "start",
+    "end",
+    "definition_uz"
+   ],
+   "title": "BaselinePeriod",
+   "type": "object"
+  },
+  "DatasetVersion": {
+   "properties": {
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "snapshot_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Snapshot Id"
+    },
+    "source_files": {
+     "items": {
+      "$ref": "#/$defs/EventSourceFile"
+     },
+     "title": "Source Files",
+     "type": "array"
+    },
+    "publication_lag_days": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Publication Lag Days"
+    },
+    "publication_basis": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Publication Basis"
+    }
+   },
+   "required": [
+    "dataset_id",
+    "data_class",
+    "snapshot_id"
+   ],
+   "title": "DatasetVersion",
+   "type": "object"
+  },
+  "DateRange": {
+   "properties": {
+    "start": {
+     "format": "date",
+     "title": "Start",
+     "type": "string"
+    },
+    "end": {
+     "format": "date",
+     "title": "End",
+     "type": "string"
+    }
+   },
+   "required": [
+    "start",
+    "end"
+   ],
+   "title": "DateRange",
+   "type": "object"
+  },
+  "EventOriginRef": {
+   "properties": {
+    "origin": {
+     "enum": [
+      "signal",
+      "surveillance_episode",
+      "analyst_interval",
+      "simulation_run"
+     ],
+     "title": "Origin",
+     "type": "string"
+    },
+    "engine": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Engine"
+    },
+    "signal_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Signal Id"
+    },
+    "signal_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Signal Key"
+    },
+    "episode_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Episode Id"
+    },
+    "episode_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Episode Key"
+    },
+    "screening_run_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Screening Run Id"
+    },
+    "simulation_run_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Simulation Run Id"
+    },
+    "rule_version": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Rule Version"
+    }
+   },
+   "required": [
+    "origin"
+   ],
+   "title": "EventOriginRef",
+   "type": "object"
+  },
+  "EventSourceFile": {
+   "properties": {
+    "file_id": {
+     "title": "File Id",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Sha256",
+     "type": "string"
+    },
+    "retrieved_at": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Retrieved At"
+    }
+   },
+   "required": [
+    "file_id",
+    "name",
+    "sha256"
+   ],
+   "title": "EventSourceFile",
+   "type": "object"
+  },
+  "GeographicMarket": {
+   "description": "Decision 22: a district is not a market. The definition says what the id is and what it is not.",
+   "properties": {
+    "market_id": {
+     "anyOf": [
+      {
+       "pattern": "^(exchange:[a-z0-9_]+|district:[a-z_]+:[0-9]{7}|region:[a-z_]+:[0-9]{4})$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Market Id"
+    },
+    "region_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Region Id"
+    },
+    "district": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "District"
+    },
+    "definition_uz": {
+     "title": "Definition Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "market_id",
+    "region_id",
+    "district",
+    "definition_uz"
+   ],
+   "title": "GeographicMarket",
+   "type": "object"
+  },
+  "ObservationCoverage": {
+   "properties": {
+    "observed": {
+     "title": "Observed",
+     "type": "integer"
+    },
+    "expected": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Expected"
+    },
+    "missing": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Missing"
+    },
+    "calendar_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Calendar Id"
+    },
+    "calendar_basis": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Calendar Basis"
+    },
+    "gaps": {
+     "items": {
+      "$ref": "#/$defs/DateRange"
+     },
+     "title": "Gaps",
+     "type": "array"
+    }
+   },
+   "required": [
+    "observed",
+    "expected",
+    "missing",
+    "calendar_id",
+    "calendar_basis"
+   ],
+   "title": "ObservationCoverage",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  },
+  "RegistryEntryRef": {
+   "description": "The regulatory registry position the product belongs to (obs.monitored_products), with its legal source.",
+   "properties": {
+    "registry_id": {
+     "title": "Registry Id",
+     "type": "string"
+    },
+    "entry_id": {
+     "title": "Entry Id",
+     "type": "string"
+    },
+    "position": {
+     "title": "Position",
+     "type": "string"
+    },
+    "official_name": {
+     "title": "Official Name",
+     "type": "string"
+    },
+    "entry_status": {
+     "title": "Entry Status",
+     "type": "string"
+    },
+    "document_version_id": {
+     "title": "Document Version Id",
+     "type": "string"
+    }
+   },
+   "required": [
+    "registry_id",
+    "entry_id",
+    "position",
+    "official_name",
+    "entry_status",
+    "document_version_id"
+   ],
+   "title": "RegistryEntryRef",
+   "type": "object"
+  },
+  "UserRef": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "username": {
+     "title": "Username",
+     "type": "string"
+    },
+    "display_name": {
+     "title": "Display Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "username",
+    "display_name"
+   ],
+   "title": "UserRef",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "event_id": {
+   "title": "Event Id",
+   "type": "string"
+  },
+  "contract_version": {
+   "default": "hypotheses.v1",
+   "title": "Contract Version",
+   "type": "string"
+  },
+  "case_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Case Id"
+  },
+  "event_type": {
+   "enum": [
+    "sudden_price_increase",
+    "persistent_price_increase",
+    "structural_change_point",
+    "repeated_parallel_movement",
+    "sharp_price_swing",
+    "abnormal_benchmark_deviation",
+    "offered_supply_reduction",
+    "unusual_auction_premium",
+    "regional_price_divergence",
+    "wholesale_retail_divergence",
+    "unusual_price_decrease",
+    "data_integrity_anomaly",
+    "analyst_interval",
+    "simulated_scenario"
+   ],
+   "title": "Event Type",
+   "type": "string"
+  },
+  "source": {
+   "$ref": "#/$defs/EventOriginRef"
+  },
+  "mode": {
+   "enum": [
+    "observed",
+    "synthetic_evaluation",
+    "simulation"
+   ],
+   "title": "Mode",
+   "type": "string"
+  },
+  "product_id": {
+   "title": "Product Id",
+   "type": "string"
+  },
+  "product_key": {
+   "title": "Product Key",
+   "type": "string"
+  },
+  "product_label": {
+   "title": "Product Label",
+   "type": "string"
+  },
+  "product_specification": {
+   "additionalProperties": true,
+   "title": "Product Specification",
+   "type": "object"
+  },
+  "regulatory_entries": {
+   "items": {
+    "$ref": "#/$defs/RegistryEntryRef"
+   },
+   "title": "Regulatory Entries",
+   "type": "array"
+  },
+  "market_type": {
+   "enum": [
+    "exchange",
+    "wholesale",
+    "retail"
+   ],
+   "title": "Market Type",
+   "type": "string"
+  },
+  "price_type": {
+   "title": "Price Type",
+   "type": "string"
+  },
+  "price_class": {
+   "enum": [
+    "transaction",
+    "quotation",
+    "initial_auction",
+    "range_bound",
+    "retail",
+    "aggregate",
+    "simulated"
+   ],
+   "title": "Price Class",
+   "type": "string"
+  },
+  "currency": {
+   "title": "Currency",
+   "type": "string"
+  },
+  "unit": {
+   "title": "Unit",
+   "type": "string"
+  },
+  "price_unit_label": {
+   "title": "Price Unit Label",
+   "type": "string"
+  },
+  "enterprise_ids": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Enterprise Ids",
+   "type": "array"
+  },
+  "enterprise_labels": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Enterprise Labels",
+   "type": "array"
+  },
+  "independent_owner_ids": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Independent Owner Ids",
+   "type": "array"
+  },
+  "owner_verification": {
+   "enum": [
+    "verified",
+    "partly_verified",
+    "not_verified",
+    "aggregate"
+   ],
+   "title": "Owner Verification",
+   "type": "string"
+  },
+  "geographic_market": {
+   "$ref": "#/$defs/GeographicMarket"
+  },
+  "observation_start": {
+   "format": "date",
+   "title": "Observation Start",
+   "type": "string"
+  },
+  "observation_end": {
+   "format": "date",
+   "title": "Observation End",
+   "type": "string"
+  },
+  "duration_days": {
+   "title": "Duration Days",
+   "type": "integer"
+  },
+  "baseline_period": {
+   "$ref": "#/$defs/BaselinePeriod"
+  },
+  "observation_frequency": {
+   "enum": [
+    "day",
+    "week",
+    "month"
+   ],
+   "title": "Observation Frequency",
+   "type": "string"
+  },
+  "price_before": {
+   "title": "Price Before",
+   "type": "string"
+  },
+  "price_after": {
+   "title": "Price After",
+   "type": "string"
+  },
+  "absolute_change": {
+   "title": "Absolute Change",
+   "type": "string"
+  },
+  "percentage_change": {
+   "title": "Percentage Change",
+   "type": "number"
+  },
+  "source_dataset_ids": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Source Dataset Ids",
+   "type": "array"
+  },
+  "source_dataset_versions": {
+   "items": {
+    "$ref": "#/$defs/DatasetVersion"
+   },
+   "title": "Source Dataset Versions",
+   "type": "array"
+  },
+  "source_observation_ids": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 500,
+   "title": "Source Observation Ids",
+   "type": "array"
+  },
+  "source_observation_count": {
+   "title": "Source Observation Count",
+   "type": "integer"
+  },
+  "source_observation_set_sha256": {
+   "pattern": "^[0-9a-f]{64}$",
+   "title": "Source Observation Set Sha256",
+   "type": "string"
+  },
+  "data_origin": {
+   "$ref": "#/$defs/Provenance"
+  },
+  "data_quality_status": {
+   "enum": [
+    "passed",
+    "passed_with_limitations",
+    "failed",
+    "not_checked"
+   ],
+   "title": "Data Quality Status",
+   "type": "string"
+  },
+  "data_quality_notes": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Data Quality Notes",
+   "type": "array"
+  },
+  "observation_coverage": {
+   "$ref": "#/$defs/ObservationCoverage"
+  },
+  "detector_version": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Detector Version"
+  },
+  "detection_configuration": {
+   "additionalProperties": true,
+   "title": "Detection Configuration",
+   "type": "object"
+  },
+  "snapshot_id": {
+   "title": "Snapshot Id",
+   "type": "string"
+  },
+  "note": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Note"
+  },
+  "created_by": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/UserRef"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "created_at": {
+   "anyOf": [
+    {
+     "format": "date-time",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Created At"
+  }
+ },
+ "required": [
+  "event_id",
+  "case_id",
+  "event_type",
+  "source",
+  "mode",
+  "product_id",
+  "product_key",
+  "product_label",
+  "product_specification",
+  "regulatory_entries",
+  "market_type",
+  "price_type",
+  "price_class",
+  "currency",
+  "unit",
+  "price_unit_label",
+  "enterprise_ids",
+  "enterprise_labels",
+  "independent_owner_ids",
+  "owner_verification",
+  "geographic_market",
+  "observation_start",
+  "observation_end",
+  "duration_days",
+  "baseline_period",
+  "observation_frequency",
+  "price_before",
+  "price_after",
+  "absolute_change",
+  "percentage_change",
+  "source_dataset_ids",
+  "source_dataset_versions",
+  "source_observation_count",
+  "source_observation_set_sha256",
+  "data_origin",
+  "data_quality_status",
+  "data_quality_notes",
+  "observation_coverage",
+  "detector_version",
+  "detection_configuration",
+  "snapshot_id"
+ ],
+ "title": "MarketEvent",
+ "type": "object"
+}
