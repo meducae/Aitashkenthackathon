@@ -47,6 +47,25 @@ Versions and edit times come from the OSM API (`/api/0.6/relations?relations=…
   district coordinates falls in its own district (0 of 11). Chilonzor's coordinate lands in Shayxontohur, and
   Mirobod's lands in Yashnobod. This file is not used.
 
+## District codes (SOATO) → relations
+
+Observations join the map by SOATO code. The OSM relations carry no `ref:soato` tag, so the key table
+(`web/src/features/local/districts.ts`, `TASHKENT_DISTRICTS`) pairs each code with a relation once, by hand, and
+keeps both names.
+
+- Codes: the narx.stat.uz weekly file `narxtahlil-2026-11-25.csv` (the user's browser download; sha256
+  `6da1e8441ca08dd54f17ed24cf755c02c8b3a2231aa8b01e141ee4cfd70372d1`; `;`-separated, header line 1). Columns `saoto`
+  and `hudud` of the rows with `daraja` = tuman and `viloyat` = Toshkent shahri: lines 125–135 hold the 11 pre-2020
+  districts (1726262 Uchtepa … 1726294 Chilonzor), and line 6228 holds Yangihayot (1726292). Re-read on 2026-12-02.
+- Cross-check: the 11 pre-2020 codes equal OCHA COD-AB `ADM2_PCODE` without the country prefix and the leading 17
+  (UZ26262 … UZ26294 ↔ 1726262 … 1726294), and the district names agree. COD-AB has no Yangihayot.
+- Pairing with relations: by district name (stat spelling ↔ OSM `name`, e.g. «Sirg‘ali tumani» ↔ «Sergeli tumani»),
+  confirmed by the geographic fit check above for the 11 districts that have a Wikidata coordinate. Yangihayot
+  (1726292) is paired by name and by elimination: relation 12030887 «Yangi hayot Tumani» is the twelfth relation
+  of the file, the one left after the 11 checked pairs.
+- Tested: `web/src/features/local/districts.test.ts` checks that the file's sha256 matches, that its 12 relations are
+  exactly the key table's, and that each label point lies inside its own district.
+
 ## Not yet present
 
 - No store or branch points: no verified coordinates exist.
