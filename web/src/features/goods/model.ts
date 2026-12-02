@@ -17,6 +17,7 @@ import type {
 import type { BadgeTone } from '../../design-system/components'
 import type { IconName } from '../../design-system/icons/registry'
 import { formatDate } from '../../lib/format'
+import { OBSERVED_FAMILY, type DataClass } from '../shared/dataClass'
 
 export type {
   AnalyticResult,
@@ -112,9 +113,6 @@ export function matchesSearch(entry: EntryOut, query: string): boolean {
     .some((v) => fold(v).includes(q))
 }
 
-/** Classes that count as observed coverage of a registry entry. */
-const OBSERVED_FAMILY = new Set<EntryCoverage['data_class']>(['observed_public', 'observed_authorized', 'aggregated_observations'])
-
 /**
  * The entry's coverage in the active mode: observed classes normally, the synthetic evaluation sample only in its own
  * mode. Classes are never shown together.
@@ -125,7 +123,7 @@ export function visibleCoverage(entry: Pick<EntryOut, 'coverage'>, synthetic: bo
 
 /** Observed classes normally; the synthetic evaluation sample only in its own mode; estimates and simulations never. */
 export function shownInMode(dataClass: EntryCoverage['data_class'], synthetic: boolean): boolean {
-  return synthetic ? dataClass === 'synthetic_evaluation' : OBSERVED_FAMILY.has(dataClass)
+  return synthetic ? dataClass === 'synthetic_evaluation' : OBSERVED_FAMILY.has(dataClass as DataClass)
 }
 
 /** Entries filtered by the URL state, in the act's position order ("2" before "10", "2.1" after "2"). */

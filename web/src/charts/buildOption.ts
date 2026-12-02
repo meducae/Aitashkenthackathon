@@ -103,8 +103,10 @@ function splitSeries(table: TableLike, spec: SeriesSpec, xIdx: number, isTime: b
   return [...groups.values()]
 }
 
+const NO_MARKERS = { markLine: { data: [] }, markArea: { data: [] }, markPoint: { data: [] } }
+
 function markers(annotations: Annotation[] | undefined, theme: ChartTheme, table: TableLike, xName: string) {
-  if (!annotations?.length) return {}
+  if (!annotations?.length) return NO_MARKERS
   const xIdx = colIndex(table, xName)
   const present = new Set(table.rows.map((r) => String(r[xIdx])))
   const lines: object[] = []
@@ -128,9 +130,9 @@ function markers(annotations: Annotation[] | undefined, theme: ChartTheme, table
     }
   }
   return {
-    ...(lines.length ? { markLine: { symbol: 'none', silent: true, data: lines } } : {}),
-    ...(areas.length ? { markArea: { silent: true, data: areas } } : {}),
-    ...(points.length ? { markPoint: { data: points } } : {}),
+    markLine: lines.length ? { symbol: 'none', silent: true, data: lines } : NO_MARKERS.markLine,
+    markArea: areas.length ? { silent: true, data: areas } : NO_MARKERS.markArea,
+    markPoint: points.length ? { data: points } : NO_MARKERS.markPoint,
   }
 }
 
@@ -155,6 +157,7 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
   const yAxes = descriptor.y_axes.map((ax, i) => {
     const col = column(table, ax.column)
     return {
+      id: `y:${ax.column}`,
       type: ax.scale === 'log' ? 'log' : 'value',
       name: axisName(col, ax.label),
       nameTextStyle: { color: theme.textMuted, align: i === 0 ? 'left' : 'right' },
@@ -181,7 +184,10 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
             ? 'bar'
             : 'line'
       const dashed = s.role === 'benchmark' || s.role === 'control'
+      // Identity of a line across updates: its column and its group. Same id -> the line morphs; a new id enters.
+      const id = `${spec.y_column}:${s.name}`
       series.push({
+        id,
         type: kind,
         name: s.name,
         data: s.points,
@@ -196,7 +202,8 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
         lineStyle: { color, width: s.role === 'muted' ? 1 : 2, type: dashed ? 'dashed' : 'solid' },
         areaStyle: spec.kind === 'area' ? { color, opacity: 0.12 } : undefined,
         emphasis: { focus: 'series' },
-        ...(series.length === 0 ? markers(descriptor.annotations, theme, table, descriptor.x_axis.column) : {}),
+        // Markers are always stated (empty when there are none): merge mode would otherwise keep the old ones.
+        ...(series.length === 0 ? markers(descriptor.annotations, theme, table, descriptor.x_axis.column) : NO_MARKERS),
       })
       if (spec.band) {
         const [lo, hi] = spec.band as [string, string]
@@ -204,11 +211,11 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
         const hiIdx = colIndex(table, hi)
         const stack = `band-${spec.y_column}`
         series.push({
-          type: 'line', name: `${s.name} (quyi)`, stack, silent: true, symbol: 'none', lineStyle: { opacity: 0 },
+          id: `${id}:band-lo`, type: 'line', name: `${s.name} (quyi)`, stack, silent: true, symbol: 'none', lineStyle: { opacity: 0 },
           data: table.rows.map((r) => [xValue(r[xIdx], isTime), toNumber(r[loIdx])]), tooltip: { show: false },
         })
         series.push({
-          type: 'line', name: `${s.name} (oraliq)`, stack, silent: true, symbol: 'none', lineStyle: { opacity: 0 },
+          id: `${id}:band`, type: 'line', name: `${s.name} (oraliq)`, stack, silent: true, symbol: 'none', lineStyle: { opacity: 0 },
           areaStyle: { color, opacity: 0.14 }, tooltip: { show: false },
           data: table.rows.map((r) => {
             const l = toNumber(r[loIdx])
@@ -227,7 +234,7 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
   return {
     ...base,
     grid: { left: 8, right: yAxes.length > 1 ? 8 : 16, top: 36, bottom: isTime && table.rows.length > 60 ? 56 : 24, containLabel: true },
-    legend: visibleSeries.length > 1 ? { top: 0, left: 0, icon: 'roundRect', itemWidth: 12, itemHeight: 3, textStyle: { color: theme.text } } : { show: false },
+    legend: visibleSeries.length > 1 ? { show: true, top: 0, left: 0, icon: 'roundRect', itemWidth: 12, itemHeight: 3, textStyle: { color: theme.text } } : { show: false },
     tooltip: {
       ...(base as { tooltip?: object }).tooltip,
       trigger: type === 'scatter' ? 'item' : 'axis',
@@ -235,6 +242,7 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
       formatter: (params: unknown) => tooltipHtml(params, descriptor, table, isTime),
     },
     xAxis: {
+      id: `x:${descriptor.x_axis.column}`,
       type: isTime ? 'time' : descriptor.x_axis.scale === 'linear' ? 'value' : 'category',
       name: descriptor.x_axis.label ?? undefined,
       axisLine: { lineStyle: { color: theme.axis } },
@@ -246,8 +254,8 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
     yAxis: yAxes,
     dataZoom: isTime && table.rows.length > 60
       ? [
-          { type: 'inside', filterMode: 'none' },
-          { type: 'slider', height: 18, bottom: 8, borderColor: theme.grid, fillerColor: 'rgba(0,0,0,0.04)', handleSize: '80%', showDetail: false },
+          { id: 'zoom-inside', type: 'inside', filterMode: 'none' },
+          { id: 'zoom-slider', type: 'slider', height: 18, bottom: 8, borderColor: theme.grid, fillerColor: 'rgba(0,0,0,0.04)', handleSize: '80%', showDetail: false },
         ]
       : [],
     series,
@@ -302,14 +310,16 @@ function heatmap(descriptor: ChartDescriptor, table: TableLike, theme: ChartThem
       formatter: (p: { value: [number, number, number] }) =>
         `${escapeHtml(xs[p.value[0]])} · ${escapeHtml(ys[p.value[1]])}<br/><b>${escapeHtml(formatValue(p.value[2], vCol))}</b>`,
     },
-    xAxis: { type: 'category', data: xs, axisLabel: { color: theme.textMuted, rotate: xs.length > 8 ? 45 : 0 }, axisTick: { show: false } },
-    yAxis: { type: 'category', data: ys, axisLabel: { color: theme.textMuted }, axisTick: { show: false } },
+    xAxis: { id: `x:${xName}`, type: 'category', data: xs, axisLabel: { color: theme.textMuted, rotate: xs.length > 8 ? 45 : 0 }, axisTick: { show: false } },
+    yAxis: { id: `y:${yName}`, type: 'category', data: ys, axisLabel: { color: theme.textMuted }, axisTick: { show: false } },
     visualMap: {
+      id: 'scale',
       min: diverging ? -bound : min, max: bound, calculable: true, orient: 'horizontal', left: 'center', bottom: 0,
       itemHeight: 120, textStyle: { color: theme.textMuted },
       inRange: { color: diverging ? div : theme.sequential },
     },
     series: [{
+      id: `heatmap:${vName}`,
       type: 'heatmap',
       name: descriptor.series[0].label ?? vCol.label_uz,
       data: table.rows.map((r) => [xs.indexOf(String(r[xIdx])), ys.indexOf(String(r[yIdx])), toNumber(r[vIdx])]),
@@ -335,9 +345,10 @@ function boxplot(descriptor: ChartDescriptor, table: TableLike, theme: ChartThem
         return `<b>${escapeHtml(p.name)}</b><br/>maks ${f(mx)}<br/>Q3 ${f(q3)}<br/>mediana ${f(md)}<br/>Q1 ${f(q1)}<br/>min ${f(mn)}`
       },
     },
-    xAxis: { type: 'category', data: table.rows.map((r) => String(r[xIdx])), axisLabel: { color: theme.textMuted }, axisTick: { show: false } },
-    yAxis: { type: 'value', scale: true, name: axisName(unitCol, descriptor.y_axes[0].label), splitLine: { lineStyle: { color: theme.grid } }, axisLabel: { color: theme.textMuted } },
+    xAxis: { id: `x:${descriptor.x_axis.column}`, type: 'category', data: table.rows.map((r) => String(r[xIdx])), axisLabel: { color: theme.textMuted }, axisTick: { show: false } },
+    yAxis: { id: 'y:box', type: 'value', scale: true, name: axisName(unitCol, descriptor.y_axes[0].label), splitLine: { lineStyle: { color: theme.grid } }, axisLabel: { color: theme.textMuted } },
     series: [{
+      id: 'boxplot',
       type: 'boxplot',
       name: descriptor.series[0].label ?? unitCol.label_uz,
       data: table.rows.map((r) => need.map((i) => toNumber(r[i]))),

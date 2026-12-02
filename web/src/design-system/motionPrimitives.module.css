@@ -1,0 +1,12 @@
+/* <SlidingValue>: the leaving and the entering text overlap in one grid cell and are clipped to it. */
+.slide {
+  display: inline-grid;
+  overflow: hidden;
+  vertical-align: bottom;
+  font-variant-numeric: tabular-nums;
+}
+
+.slideText {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}

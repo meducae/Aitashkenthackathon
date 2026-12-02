@@ -34,3 +34,19 @@ export function signalsForEpisode(signals: readonly SurveillanceSignal[], episod
 export function rulesForEpisode(rules: readonly MonitoringRule[], episode: Episode): MonitoringRule[] {
   return rules.filter((r) => r.version === episode.rule_version || `${r.rule_id}@${r.version}` === episode.rule_version)
 }
+
+/**
+ * The visible window for the chart: the episode from its reference day to its last day, with context on both sides
+ * (half its length, at least five trading days), clamped to the series. Without an episode: the whole series.
+ */
+export function zoomWindow(dates: readonly string[], episode: Pick<Episode, 'before_date' | 'end_date'> | undefined) {
+  if (dates.length === 0) return undefined
+  const all = { startValue: dates[0], endValue: dates[dates.length - 1] }
+  if (!episode) return all
+  // Dates are ascending ISO days; the ends need not be listed themselves (e.g. a day outside the trading calendar).
+  const a = dates.findIndex((d) => d >= episode.before_date)
+  const b = dates.findLastIndex((d) => d <= episode.end_date)
+  if (a < 0 || b < 0 || b < a) return all
+  const pad = Math.max(5, Math.ceil((b - a) / 2))
+  return { startValue: dates[Math.max(0, a - pad)], endValue: dates[Math.min(dates.length - 1, b + pad)] }
+}

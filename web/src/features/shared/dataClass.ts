@@ -30,6 +30,9 @@ export const DATA_CLASS_ICON: Record<DataClass, IconName> = {
 /** Classes that are not observations of the real market: never mixed with observed data, always labelled. */
 export const NON_OBSERVED: ReadonlySet<DataClass> = new Set<DataClass>(['synthetic_evaluation', 'simulation_output'])
 
+/** Observed data (published, authorized or aggregated observations): no estimates, samples or simulations. */
+export const OBSERVED_FAMILY: ReadonlySet<DataClass> = new Set<DataClass>(['observed_public', 'observed_authorized', 'aggregated_observations'])
+
 /** The persistent label of the organizer's sample registry (CONTRACTS.md, data honesty rules). */
 export const SYNTHETIC_REGISTRY_LABEL = 'Sintetik baholash — tashkilotchi namunasi'
 

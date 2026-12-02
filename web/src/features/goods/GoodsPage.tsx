@@ -4,7 +4,7 @@
  * the current snapshot's datasets cover each position. State is in the URL.
  */
 import { parseDate } from '@internationalized/date'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import {
@@ -24,6 +24,7 @@ import {
   type TableColumn,
 } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
+import { Enter, SlidingValue } from '../../design-system/motionPrimitives'
 import { formatDate, formatNumber } from '../../lib/format'
 import { SYNTHETIC_REGISTRY_LABEL } from '../shared/dataClass'
 import { CBU_BASE_RATE, useDocuments, useEntries, useReferenceRates, useRegistries, useRequirements } from './api'
@@ -64,6 +65,13 @@ export default function GoodsPage() {
   const registriesQ = useRegistries(filters.asOf)
   const registries = registriesQ.data ?? []
   const registry = registries.find((r) => r.id === filters.registry) ?? registries[0]
+  // Another registry chosen after the first one showed fades in; the first one (after loading) does not.
+  const [shownRegistry, setShownRegistry] = useState(registry?.id)
+  const [registrySwitched, setRegistrySwitched] = useState(false)
+  if (registry?.id !== shownRegistry) {
+    setShownRegistry(registry?.id)
+    if (shownRegistry !== undefined && registry !== undefined) setRegistrySwitched(true)
+  }
 
   useEffect(() => {
     document.title = 'Muhim tovarlar'
@@ -114,7 +122,12 @@ export default function GoodsPage() {
               {r.name_uz} <span className={styles.tabCount}>{formatNumber(r.entries_in_force)}</span>
             </span>
           ),
-          content: r.id === registry.id ? <RegistryPanel registry={r} filters={filters} update={update} /> : null,
+          content:
+            r.id === registry.id ? (
+              <Enter animate={registrySwitched}>
+                <RegistryPanel registry={r} filters={filters} update={update} />
+              </Enter>
+            ) : null,
         }))}
       />
     )
@@ -257,8 +270,9 @@ function RegistryPanel({
       ) : (
         <>
           <p className={styles.summary} aria-live="polite">
-            {formatNumber(rows.length)} / {formatNumber(entries.length)} pozitsiya ·{' '}
-            {filters.synthetic ? 'sintetik namunada' : 'kuzatuv bilan qamrab olingan'}: {formatNumber(coveredCount)}
+            <SlidingValue text={formatNumber(rows.length)} value={rows.length} /> / {formatNumber(entries.length)} pozitsiya ·{' '}
+            {filters.synthetic ? 'sintetik namunada' : 'kuzatuv bilan qamrab olingan'}:{' '}
+            <SlidingValue text={formatNumber(coveredCount)} value={coveredCount} />
             {edition ? ` · tahrir ${formatDate(edition)}` : ''}
           </p>
           <Table
