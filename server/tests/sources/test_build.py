@@ -204,8 +204,9 @@ def test_promote_sets_current(engine: Any, inputs: None, settings: Any) -> None:
 def test_quarantined_and_out_of_window_rows_never_reach_a_snapshot(
     engine: Any, inputs: None, settings: Any, monkeypatch: Any
 ) -> None:
-    """The 2024 sugar file (fetched 02.12.2026 for a subscription-only period) is stored but contributes nothing; the
-    dataset says which file was held back, how many records and why. Other sources are untouched."""
+    """The 2024 sugar file (fetched 02.12.2026 for a subscription-only period) and tuman-kuzatuv.csv (a bot-closed
+    source) are stored but contribute nothing; each dataset says which file was held back, how many records and why.
+    Other sources are untouched."""
     monkeypatch.setattr(ingest, "ENFORCE_ENTITLEMENT", True)
     enforced = build_snapshot(engine, promote=False, settings=settings)
     assert _q(
@@ -227,3 +228,18 @@ def test_quarantined_and_out_of_window_rows_never_reach_a_snapshot(
     assert _q(
         enforced.path, "SELECT sha256 FROM meta.source_files WHERE name = 'uzex-shakar-2024.csv'"
     )  # still listed
+    # tuman-kuzatuv.csv cites a robots-disallowed narxtahlil.uz /api/ path with no record of a person downloading it
+    assert _q(
+        enforced.path, "SELECT count(*) FROM obs.price_observations WHERE dataset_id = 'narxtahlil_districts'"
+    ) == [(0,)]
+    district_notes = " ".join(
+        json.loads(
+            _q(enforced.path, "SELECT notes FROM meta.datasets WHERE dataset_id = 'narxtahlil_districts'")[0][
+                0
+            ]
+        )
+    )
+    assert (
+        "tuman-kuzatuv.csv: 81 ta yozuv kiritilmadi. Karantin:" in district_notes
+        and "robots.txt" in district_notes
+    )

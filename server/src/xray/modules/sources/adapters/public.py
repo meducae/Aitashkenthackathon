@@ -9,6 +9,7 @@ import re
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
+from xray.modules.sources import regions
 from xray.modules.sources.adapters.common import (
     UNKNOWN_UNIT,
     FactorRecord,
@@ -173,6 +174,150 @@ def parse_district_csv(data: bytes) -> Parsed:
                 source_url=row.get("manba"),
                 key=(district, row["manba_ustuni"].strip(), monday.isoformat()),
                 notes={"published_date": row["sana"]},
+            )
+        )
+    return out
+
+
+# ------------------------------------------------------------------------------------------- narx.stat.uz weekly
+NARXSTAT_URL = "https://narx.stat.uz/data"
+NARXSTAT_HEADER = (
+    "sana", "mahsulot_kodi", "mahsulot", "birlik", "toifa", "daraja", "saoto", "hudud", "viloyat_saoto", "viloyat",
+    "narx_som",
+)  # fmt: skip
+# narx.stat.uz product code -> (catalog product, the name the file publishes for it). A row maps only when both agree,
+# so a reused code never lands on the wrong product; it stays in ref.* as published instead. "1-navli bug'doy unidan
+# non" is bread from first-grade flour, not the 716 list's "qolipli non"; "Yangi sog'ilgan sut" is fresh milk, not
+# packaged milk: their 716 links are labelled needs_review (regulatory.documents.MAPPINGS), never equated.
+NARXSTAT_PRODUCTS: dict[str, tuple[str, str]] = {
+    "100": ("rice", "Guruch"), "114": ("bread", "1-navli bug'doy unidan non"), "1180": ("beef", "Mol go'shti"),
+    "120": ("mutton", "Qo'y go'shti"), "1220": ("poultry", "Tovuq go'shti"), "1250": ("fish", "Turli baliqlar"),
+    "127": ("milk_fresh", "Yangi sog'ilgan sut"), "1301": ("cottonseed_oil", "Paxta yog'i, 1 litr"),
+    "1302": ("sunflower_oil", "Kungaboqar yog'i, 1 litr"), "135": ("eggs", "Tuxum, 10 donasi"),
+    "138": ("butter", "Sariyog'"), "140": ("lemons", "Limon"), "141": ("apples", "Olma"), "142": ("pears", "Nok"),
+    "150": ("grapes", "Uzum"), "156": ("cabbage", "Karam"), "158": ("cucumbers", "Bodring"),
+    "159": ("tomatoes", "Pomidor"), "160": ("eggplant", "Baqlajon"), "161": ("bell_pepper", "Bulg'or qalampiri"),
+    "164": ("carrots", "Sabzi"), "166": ("garlic", "Sarimsoq"), "167": ("onions", "Piyoz"),
+    "170": ("potatoes", "Kartoshka"), "171": ("beans", "Loviya"), "172": ("peas", "No'xat"), "173": ("mung_beans", "Mosh"),
+    "174": ("sugar", "Shakar"), "4001": ("flour", "Oliy navli bug'doy uni"),
+    "4002": ("flour", "Birinchi navli bug'doy uni"), "900000": ("gasoline", "AI-91"), "900001": ("gasoline", "AI-92"),
+    "900002": ("gasoline", "AI-95"), "900003": ("gasoline", "AI-100"), "900006": ("gasoline", "AI-98"),
+    "900004": ("methane", "Metan"), "900005": ("lpg", "Propan"),
+}  # fmt: skip
+# 'birlik' as published -> (catalog unit, how many of it the price is for).
+NARXSTAT_UNITS: dict[str, tuple[str, Decimal]] = {
+    "kg": ("килограмм", Decimal(1)),
+    "litr": ("литр", Decimal(1)),
+    "m³": ("куб.метр", Decimal(1)),
+    "10 dona": ("штука", Decimal(10)),
+}
+# daraja -> (entity_type, price_type). region_aggregate (contract 2.4.0) is an aggregate type for detectors and the
+# observations API alike (screening/stats/obs_series.py, observations/service.py): a statistical average, never a seller.
+NARXSTAT_LEVELS = {
+    "tuman": ("district_aggregate", "district_average"),
+    "viloyat": ("region_aggregate", "average_market"),
+}
+
+
+def parse_narxstat_csv(data: bytes) -> Parsed:
+    """A weekly "To‘liq narx to‘plami" file from narx.stat.uz/data. The site builds it from /api/, which robots.txt closes
+    to bots, so a person downloads it in a browser. One row per product, week and territory: a region average (daraja
+    'viloyat') or a district average ('tuman'); prices are statistical averages, never sellers. Units come from 'birlik'.
+    The observation date is the Monday of the published week; the published day is kept in notes and ref.*."""
+    text = data.decode("utf-8-sig")
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=";")
+    out = Parsed(
+        columns=list(reader.fieldnames or []),
+        encoding="utf-8-sig" if data.startswith(b"\xef\xbb\xbf") else "utf-8",
+        rows=0,
+    )
+    if tuple(out.columns) != NARXSTAT_HEADER:
+        out.errors.append(
+            RecordError(
+                1, "header", "sarlavha narx.stat.uz haftalik fayliga mos emas", ";".join(out.columns)[:300]
+            )
+        )
+        return out
+    for row in reader:
+        line = reader.line_num  # the file's own line number (header = 1), as lineage reads it
+        out.rows += 1
+        if (
+            None in row or None in row.values()
+        ):  # more or fewer fields than the header: columns would be misread
+            fields = [v for v in row.values() if isinstance(v, str)] + [
+                x for v in row.values() if isinstance(v, list) for x in v
+            ]
+            out.errors.append(
+                RecordError(
+                    line, "invalid_record", f"{len(fields)} ta maydon, sarlavhada 11", ";".join(fields)[:200]
+                )
+            )
+            continue
+        try:
+            published = date.fromisoformat(row["sana"])
+            value = parse_decimal(row["narx_som"])
+        except ValueError as exc:
+            out.errors.append(RecordError(line, "invalid_record", str(exc), ";".join(row.values())[:200]))
+            continue
+        level = NARXSTAT_LEVELS.get(row["daraja"])
+        if level is None:
+            out.errors.append(RecordError(line, "unknown_level", f"daraja {row['daraja']!r}"))
+            continue
+        if value <= 0:
+            out.errors.append(RecordError(line, "non_positive_price", row["narx_som"]))
+            continue
+        # A row the adapter cannot vouch for is rejected with its reason, never stored half-understood: an unknown unit
+        # is never assumed, an unknown region never guessed, and a code whose published name changed is never mapped.
+        region_id = regions.resolve(row["viloyat"])
+        if region_id is None:
+            out.errors.append(RecordError(line, "unknown_region", f"viloyat {row['viloyat']!r}"))
+            continue
+        unit_spec = NARXSTAT_UNITS.get(row["birlik"])
+        if unit_spec is None:
+            out.errors.append(RecordError(line, "unknown_unit", f"birlik {row['birlik']!r}"))
+            continue
+        code = row["mahsulot_kodi"].strip()
+        expected = NARXSTAT_PRODUCTS.get(code)
+        if expected is not None and expected[1] != row["mahsulot"]:
+            out.errors.append(
+                RecordError(
+                    line, "product_name_changed", f"{code}: {row['mahsulot']!r}, kutilgan {expected[1]!r}"
+                )
+            )
+            continue
+        product_id = (
+            expected[0] if expected else None
+        )  # a new code stays in ref.* as published until it is mapped
+        price, unit = price_per_normalized_unit(value, *unit_spec)
+        monday = published - timedelta(days=published.weekday())
+        entity_type, price_type = level
+        territory = row["saoto"].strip()
+        is_district = row["daraja"] == "tuman"
+        out.prices.append(
+            PriceRecord(
+                line=line,
+                obs_date=monday,
+                freq="week",
+                entity_id=f"narxstat:{territory}",
+                entity_label=row["hudud"] if is_district else f"{row['viloyat']} (o‘rtacha)",
+                entity_type=entity_type,
+                real_identity=False,
+                product_id=product_id,
+                product_name=row["mahsulot"],
+                spec_label=row["mahsulot"],
+                spec_key=f"narxstat {code}",
+                unit=unit,
+                price_type=price_type,
+                price=price,
+                raw_value=row["narx_som"],
+                published_unit=f"so‘m/{row['birlik']}",
+                market_type="retail",
+                series_id=f"narxstat:{territory}:{code}",
+                region_id=region_id,
+                district=row["hudud"] if is_district else None,
+                source_url=NARXSTAT_URL,
+                key=(territory, code, monday.isoformat()),  # one row per week: a republished week replaces it
+                notes={"published_date": row["sana"], "level": row["daraja"], "category": row["toifa"]},
             )
         )
     return out

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 from collections.abc import Iterator
+from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -25,6 +28,8 @@ from xray.settings import get_settings
 from xray.warehouse.access import invalidate_cache, open_snapshot
 
 BASE = "/api/v1/sources"
+FIXTURES = Path(__file__).parent / "fixtures"
+NARXSTAT_EXCERPTS = ("narxstat-2026-11-18-excerpt.csv", "narxstat-2026-11-25-excerpt.csv")
 SUGAR_V1 = (get_settings().reference_dir / "uzex-shakar-2024.v1.csv").read_bytes()
 
 
@@ -50,6 +55,17 @@ def seeded(engine: Any) -> Iterator[None]:
     with engine.begin() as conn:
         regulatory.load(conn, store, pages, rates)
         ingest.seed(conn, store, settings)
+        for name in NARXSTAT_EXCERPTS:  # the manual path a person's narx.stat.uz download takes
+            row, created = ingest.register_file(
+                conn,
+                store,
+                "narxstat_weekly",
+                data=(FIXTURES / name).read_bytes(),
+                original_name=name,
+                origin="upload",
+            )
+            if created or row.status == "received":
+                ingest.ingest_file(conn, store, row.id)
         previous = conn.execute(select(ana.snapshots.c.id).where(ana.snapshots.c.is_current)).scalar()
     yield
     with engine.begin() as conn:
@@ -283,7 +299,7 @@ def test_every_csv_observation_points_at_the_row_that_holds_its_value(engine: An
            WHERE f.name LIKE '%.csv' AND o.data_class IN ('observed_public', 'aggregated_observations')
            ORDER BY 1, 2"""
     ).fetchall()
-    assert {r[0] for r in rows} >= {"uzex_monitoring", "siat_3780"}
+    assert {r[0] for r in rows} >= {"uzex_monitoring", "siat_3780", "narxstat_weekly"}
     assert {r[4] for r in rows if r[0] == "uzex_monitoring"} == {"range_min", "range_max"}
     bound = {"range_min": "Minimum", "range_max": "Maksimum"}
     wrong = []
@@ -301,6 +317,19 @@ def test_every_csv_observation_points_at_the_row_that_holds_its_value(engine: An
                     and raw["narx_turi"] == bound[price_type]
                     and parse_decimal(raw["narx"]).quantize(Decimal("0.0001")) == Decimal(price)
                     and f"contractid={observation_id.split(':')[0]}&" in raw["manba"]
+                )
+            elif (
+                dataset_id == "narxstat_weekly"
+            ):  # territory:code:week (Monday):price type; per kg/litr/m³/10 dona
+                territory, code, week = observation_id.split(":")[:3]
+                published = date.fromisoformat(raw["sana"])
+                monday = published - timedelta(days=published.weekday())
+                per = {"kg": Decimal("0.001"), "litr": Decimal(1), "m³": Decimal(1), "10 dona": Decimal(10)}
+                ok = (
+                    (raw["saoto"], raw["mahsulot_kodi"], monday.isoformat()) == (territory, code, week)
+                    and obs_date == monday
+                    and (parse_decimal(raw["narx_som"]) / per[raw["birlik"]]).quantize(Decimal("0.0001"))
+                    == Decimal(price)
                 )
             elif dataset_id == "siat_3780":  # a row per category, a column per month; prices are per kg there
                 code, period = observation_id.split(":")[:2]
@@ -391,3 +420,56 @@ def _snapshot_path(engine: Any, snapshot_id: str) -> str:
         return str(
             conn.execute(select(ana.snapshots.c.path).where(ana.snapshots.c.id == snapshot_id)).scalar_one()
         )
+
+
+def test_narxstat_weekly_rows_are_traceable_and_reproducible(engine: Any, seeded: None) -> None:
+    """The person-downloaded narx.stat.uz files (here: the committed excerpts) end up as weekly district and region
+    averages of class aggregated_observations; each row's lineage is its own ';' line, and a re-parse of the stored
+    file reproduces every row."""
+    snapshot_id, path = _current(engine)
+    con = open_snapshot(snapshot_id, path)
+    try:
+        meta = con.execute(
+            "SELECT provenance, observation_kind, notes FROM meta.datasets WHERE dataset_id = 'narxstat_weekly'"
+        ).fetchone()
+        assert meta is not None
+        assert meta[:2] == ("aggregated_observations", "district_retail_prices")
+        notes = " ".join(json.loads(meta[2]))
+        assert "inson" in notes and "28 kun" in notes and "30 kunlik" in notes and "narx.stat.uz" in notes
+        types = con.execute(
+            """SELECT e.entity_type, o.price_type, count(*) FROM obs.price_observations o
+               JOIN obs.entities e ON e.dataset_id = o.dataset_id AND e.entity_id = o.entity_id
+               WHERE o.dataset_id = 'narxstat_weekly' GROUP BY 1, 2 ORDER BY 1"""
+        ).fetchall()
+        assert types == [
+            ("district_aggregate", "district_average", 12),
+            ("region_aggregate", "average_market", 4),
+        ]
+        series = con.execute(
+            """SELECT obs_date, price, _line, observation_id FROM obs.price_observations
+               WHERE dataset_id = 'narxstat_weekly' AND entity_id = 'narxstat:1726290' AND product_id = 'sugar'
+               ORDER BY obs_date"""
+        ).fetchall()
+        assert [(r[0].isoformat(), r[1], r[2]) for r in series] == [
+            ("2026-11-16", Decimal("13000000.0000"), 7),
+            ("2026-11-23", Decimal("12916666.6667"), 7),
+        ]
+        refs = con.execute(
+            "SELECT dataset_id, observation_id FROM obs.price_observations WHERE dataset_id = 'narxstat_weekly'"
+        ).fetchall()
+        with engine.connect() as conn:
+            out = sources_service.lineage(conn, con, snapshot_id, "narxstat_weekly", series[-1][3])
+            reparsed = verify.reparse_observations(conn, con, [(r[0], r[1]) for r in refs])
+        assert out.line == 7 and out.raw is not None
+        assert (out.raw["hudud"], out.raw["mahsulot"], out.raw["narx_som"]) == (
+            "Yashnobod tumani", "Shakar", "12916.666666666666",
+        )  # fmt: skip
+        assert len(reparsed) == 16 and all(r.matches for r in reparsed)
+        # 716 list: bread from first-grade flour and fresh milk are labelled needs_review, never monitored as its goods
+        monitored = con.execute(
+            "SELECT product_id FROM obs.monitored_products WHERE registry_id = 'essential_goods'"
+        ).fetchall()
+        assert {"bread", "milk_fresh"}.isdisjoint({m[0] for m in monitored})
+        assert "milk_packaged" in {m[0] for m in monitored}
+    finally:
+        con.close()

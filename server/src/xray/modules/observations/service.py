@@ -77,7 +77,7 @@ def _coverage_note(con: duckdb.DuckDBPyConnection, last: date | None, freq: str)
 
 
 NON_OBSERVED = (Provenance.synthetic_evaluation.value, Provenance.simulation_output.value)
-AGGREGATE_ENTITIES = ("market_aggregate", "district_aggregate", "city_aggregate")
+AGGREGATE_ENTITIES = ("market_aggregate", "district_aggregate", "city_aggregate", "region_aggregate")
 Geography = Literal["national", "region", "city", "district"]
 GEOGRAPHY: dict[str, Geography] = {
     "uzex_registry_sample": "national",

@@ -151,7 +151,13 @@ MAPPINGS: tuple[Mapping, ...] = (
     Mapping("exchange_listed", 36, "bitumen", "confirmed", "Нефть битуми = битум нефтяной (TN VED 271320)"),
     Mapping("essential_goods", 1, "wheat", "confirmed", "Bugʻdoy va un: bugʻdoy"),
     Mapping("essential_goods", 1, "flour", "confirmed", "Bugʻdoy va un: un"),
-    Mapping("essential_goods", 2, "bread", "confirmed", "Qolipli non: non (navi spec bilan ajratiladi)"),
+    Mapping(
+        "essential_goods",
+        2,
+        "bread",
+        "needs_review",
+        "Qolipli non ≠ 1-navli bugʻdoy unidan non: SIAT 013 va narx.stat.uz 114 qolipli non narxini bermaydi",
+    ),  # fmt: skip
     Mapping("essential_goods", 3, "beef", "confirmed", "Mol goʻshti"),
     Mapping("essential_goods", 4, "poultry", "confirmed", "Parranda goʻshti"),
     Mapping("essential_goods", 5, "eggs", "confirmed", "Tuxum"),
@@ -162,4 +168,11 @@ MAPPINGS: tuple[Mapping, ...] = (
     Mapping(
         "essential_goods", 10, "milk_packaged", "confirmed", "Sut (qadoqlangan); yangi sogʻilgan sut emas"
     ),
+    Mapping(
+        "essential_goods",
+        10,
+        "milk_fresh",
+        "needs_review",
+        "Sut (qadoqlangan) ≠ yangi sogʻilgan sut (SIAT 027, narx.stat.uz 127): boshqa mahsulot, tenglashtirilmaydi",
+    ),  # fmt: skip
 )

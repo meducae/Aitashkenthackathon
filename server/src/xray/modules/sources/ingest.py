@@ -55,6 +55,12 @@ _SUGAR_2024 = (
 QUARANTINED: dict[str, str] = {
     "c340f7757b1fbc811951bd6490add90a130248954a142c779d31355b5585e3ba": _SUGAR_2024,  # uzex-shakar-2024.csv
     "1e4d2287e0e4597552d9b4a624080d757661e13823f6b7e7dbda8def83c4253b": _SUGAR_2024,  # its .v1.csv derivative
+    # tuman-kuzatuv.csv: every row cites narxtahlil.uz/api/weekly-price-excel/, a path robots.txt closes to bots, and
+    # no record shows a person downloaded it. The user's narx.stat.uz files (narxstat_weekly) replace it.
+    "4d1191576368e2e48ee4e17194a19f9272fe8c07e0cdf1124beb311a5d5f1532": (
+        "Karantin: har bir qator narxtahlil.uz/api/weekly-price-excel/ manzilidan; robots.txt bu yo‘lni botlarga "
+        "taqiqlaydi va faylni inson yuklab olgani qayd etilmagan. O‘rniga narx.stat.uz fayllari (narxstat_weekly)."
+    ),
 }
 # The entitlement rules above (quarantine, open window) apply wherever a stored file is parsed. Only tests that keep
 # the quarantined 2024 rows as a fixture switch this off, with monkeypatch; no setting or caller in the product does.
@@ -433,6 +439,8 @@ def _parse(
         )
     if kind == "district_csv":
         return public.parse_district_csv(data)
+    if kind == "narxstat_weekly_csv":
+        return public.parse_narxstat_csv(data)
     if kind == "cbu_csv":
         return public.parse_cbu_csv(data)
     if kind == "cbu_json":
