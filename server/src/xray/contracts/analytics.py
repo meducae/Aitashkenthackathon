@@ -36,7 +36,8 @@ class PriceMeasure(StrEnum):
 
 class Reliability(StrEnum):
     eligible = "eligible"  # default: realized deals in accepted/accepted_with_limitations state
-    all = "all"  # every realized deal, including quarantined ones (sensitivity comparison)
+    # every realized deal except `rejected` (verified invalid), i.e. quarantined ones included (sensitivity comparison)
+    all = "all"
 
 
 class StrictModel(ApiModel):

@@ -277,6 +277,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analysis/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Robust outliers in a market or seller series. */
+        get: operations["get_anomalies_api_v1_analysis_anomalies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analysis/structural-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Change points (PELT or CUSUM) with segment levels. */
+        get: operations["get_structural_changes_api_v1_analysis_structural_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analysis/synchronization": {
         parameters: {
             query?: never;
@@ -465,6 +499,11 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /**
+         * Freq
+         * @enum {string}
+         */
+        Freq: "day" | "week" | "month" | "quarter";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -800,6 +839,7 @@ export type ColumnType = components['schemas']['ColumnType'];
 export type DataContext = components['schemas']['DataContext'];
 export type Eligibility = components['schemas']['Eligibility'];
 export type Fact = components['schemas']['Fact'];
+export type Freq = components['schemas']['Freq'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
 export type JobOut = components['schemas']['JobOut'];
 export type LoginIn = components['schemas']['LoginIn'];
@@ -1296,6 +1336,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemStatus"];
+                };
+            };
+        };
+    };
+    get_anomalies_api_v1_analysis_anomalies_get: {
+        parameters: {
+            query?: {
+                dataset_id?: string;
+                product_key?: string[];
+                region_id?: string[];
+                seller_inn?: string[];
+                date_from?: string | null;
+                date_to?: string | null;
+                reliability?: components["schemas"]["Reliability"];
+                measure?: components["schemas"]["PriceMeasure"];
+                freq?: components["schemas"]["Freq"];
+                method?: "robust_z" | "iqr" | "rolling_mad";
+                window?: number;
+                threshold?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_structural_changes_api_v1_analysis_structural_changes_get: {
+        parameters: {
+            query?: {
+                dataset_id?: string;
+                product_key?: string[];
+                region_id?: string[];
+                seller_inn?: string[];
+                date_from?: string | null;
+                date_to?: string | null;
+                reliability?: components["schemas"]["Reliability"];
+                measure?: components["schemas"]["PriceMeasure"];
+                freq?: components["schemas"]["Freq"];
+                method?: "pelt" | "cusum";
+                min_segment?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
