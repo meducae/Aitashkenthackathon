@@ -14,7 +14,8 @@ export interface ChartTheme {
   tooltipText: string
   tooltipBorder: string
   categorical: string[]
-  roles: { primary: string; group: string; control: string; benchmark: string; muted: string }
+  /** scenario: a simulated or estimated path, always in the simulation violet (and dashed by buildOption). */
+  roles: { primary: string; group: string; control: string; benchmark: string; muted: string; scenario?: string }
   up: string
   down: string
   critical: string
@@ -46,6 +47,7 @@ export function readTheme(el: Element): ChartTheme {
       control: v('--tz-chart-role-control'),
       benchmark: v('--tz-chart-role-benchmark'),
       muted: v('--tz-chart-role-muted'),
+      scenario: v('--tz-chart-sim'),
     },
     up: v('--tz-chart-up'),
     down: v('--tz-chart-down'),

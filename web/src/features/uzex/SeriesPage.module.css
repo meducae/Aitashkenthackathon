@@ -199,3 +199,11 @@
 .table .num {
   text-align: right;
 }
+
+/* Actions beside a section title: links and the investigation entry, wrapping on narrow screens. */
+.sectionActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-4);
+}
