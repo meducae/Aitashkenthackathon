@@ -88,13 +88,6 @@ export function MatrixFiltersForm({ filters, datasets, dataset, onChange }: Matr
 
   return (
     <div className={styles.filterGrid}>
-      <Switch
-        isSelected={filters.synthetic}
-        onChange={(on) => onChange({ synthetic: on, dataset: null, products: [], entities: [], priceType: null })}
-        className={styles.filterWide}
-      >
-        Sintetik baholash rejimi
-      </Switch>
       <Select
         label="Ma’lumotlar to‘plami"
         options={datasets.map((d) => ({ id: d.dataset_id, label: d.label }))}
@@ -168,9 +161,16 @@ export function MatrixFiltersForm({ filters, datasets, dataset, onChange }: Matr
         step={0.1}
         value={filters.minMove}
         onChange={(v) => onChange({ minMove: Number.isFinite(v) ? v : 0 })}
-        description="Undan kichik o‘zgarish tekis hisoblanadi"
+        description="Undan kichigi tekis hisoblanadi"
         formatOptions={{ maximumFractionDigits: 1 }}
       />
+      <Switch
+        isSelected={filters.synthetic}
+        onChange={(on) => onChange({ synthetic: on, dataset: null, products: [], entities: [], priceType: null })}
+        className={styles.filterSwitch}
+      >
+        Sintetik baholash rejimi
+      </Switch>
     </div>
   )
 }

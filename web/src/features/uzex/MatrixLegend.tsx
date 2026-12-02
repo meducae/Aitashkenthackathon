@@ -53,9 +53,7 @@ export function MatrixLegend({
           <span>Savdo kuni, kuzatuv yo‘q (o‘zgarmagan narx emas)</span>
         </li>
         <li>
-          <span className={`${gridStyles.cell} ${gridStyles.swatch}`} data-status="non_trading" aria-hidden="true">
-            <span className={gridStyles.gapText}>–</span>
-          </span>
+          <span className={`${gridStyles.cell} ${gridStyles.swatch} ${gridStyles.swatchNarrow}`} data-status="non_trading" aria-hidden="true" />
           <span>Savdo kuni emas</span>
         </li>
       </ul>

@@ -98,6 +98,10 @@
   }
 }
 
+.filterSwitch {
+  align-self: center;
+}
+
 .filterHint {
   display: flex;
   align-items: center;
@@ -179,9 +183,10 @@
   align-items: start;
 }
 
-@media (min-width: 1440px) {
+/* The inspector sits beside the matrix only where that still leaves room for two weeks of dates. */
+@media (min-width: 1680px) {
   .matrixLayout {
-    grid-template-columns: minmax(0, 1fr) 19rem;
+    grid-template-columns: minmax(0, 1fr) 20rem;
   }
 }
 
@@ -210,7 +215,7 @@
   min-width: 0;
 }
 
-@media (min-width: 1440px) {
+@media (min-width: 1680px) {
   .inspector {
     position: sticky;
     top: var(--tz-space-4);
@@ -350,6 +355,7 @@
 }
 
 .legendDetail {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--tz-space-3);
@@ -405,6 +411,8 @@
 }
 
 .tableScroll {
+  /* Positioned, so visually hidden captions and headers stay inside the scroll area. */
+  position: relative;
   overflow-x: auto;
 }
 

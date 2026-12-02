@@ -141,11 +141,14 @@ export interface SparkSegment {
 }
 
 /**
- * Sparkline paths from a row's observed prices. Gaps (missing or non-trading days) break the line: nothing is
- * interpolated or carried forward. Prices are exact decimal strings; Number() is enough for a 24 px drawing.
+ * Sparkline paths from a row's observed prices over trading days. A trading day without an observation breaks the
+ * line: nothing is interpolated or carried forward. Non-trading days are skipped, not gaps. Prices are exact decimal strings; Number() is enough for a 24 px drawing.
  */
 export function sparkSegments(cells: readonly (MatrixCell | undefined)[], width: number, height: number): SparkSegment[] {
-  const values = cells.map((c) => (c?.status === 'observed' && c.price != null ? Number(c.price) : null))
+  // Non-trading days are not on a price series (no observation was expected); a missing trading day breaks the line.
+  const values = cells
+    .filter((c) => c?.status !== 'non_trading')
+    .map((c) => (c?.status === 'observed' && c.price != null ? Number(c.price) : null))
   const finite = values.filter((v): v is number => v !== null && Number.isFinite(v))
   if (finite.length < 2) return []
   const low = Math.min(...finite)

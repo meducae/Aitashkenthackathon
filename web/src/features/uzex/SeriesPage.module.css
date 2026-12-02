@@ -153,6 +153,8 @@
 }
 
 .tableScroll {
+  /* Positioned, so visually hidden captions and headers stay inside the scroll area. */
+  position: relative;
   overflow-x: auto;
   border: var(--tz-border-width) solid var(--tz-color-border);
   border-radius: var(--tz-radius-panel);

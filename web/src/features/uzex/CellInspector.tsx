@@ -16,13 +16,15 @@ export interface CellInspectorProps {
   cell: MatrixCell | undefined
   inEpisode: boolean
   legend: LegendMap
+  /** The dataset's Uzbek name of the price type ("Minimal narx"). */
+  priceTypeLabel?: string
   onOpenEpisode: (row: MatrixRow, date: string | null) => void
   onOpenSeries: (row: MatrixRow) => void
 }
 
 const SHOWN_IDS = 6
 
-export function CellInspector({ row, date, cell, inEpisode, legend, onOpenEpisode, onOpenSeries }: CellInspectorProps) {
+export function CellInspector({ row, date, cell, inEpisode, legend, priceTypeLabel, onOpenEpisode, onOpenSeries }: CellInspectorProps) {
   if (!row) {
     return (
       <aside className={styles.inspector} aria-label="Tanlangan katak">
@@ -57,7 +59,7 @@ export function CellInspector({ row, date, cell, inEpisode, legend, onOpenEpisod
         <div>
           <dt>Narx turi</dt>
           <dd>
-            {row.price_type} · {unit}
+            {priceTypeLabel ?? row.price_type} · {unit}
           </dd>
         </div>
         {date && (

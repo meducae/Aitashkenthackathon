@@ -158,11 +158,8 @@
 }
 
 .nonTrading {
+  padding: 0;
   background: var(--tz-color-surface-hover);
-}
-
-.offMark {
-  font-weight: var(--tz-weight-regular);
 }
 
 /* Cells. */
@@ -382,4 +379,8 @@
   width: 2.75rem;
   height: 1.5rem;
   border: var(--tz-border-width) solid var(--tz-color-border-subtle);
+}
+
+.cell.swatchNarrow {
+  width: 0.75rem;
 }

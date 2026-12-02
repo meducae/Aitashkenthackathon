@@ -3,7 +3,7 @@
  * the same engine (POST /surveillance/verify-upload). Lineage is the file's data line numbers (`line:<n>`), so every
  * episode and signal points back to the rows that produced it.
  */
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { type FormEvent, Fragment, useId, useRef, useState } from 'react'
 import { problemMessage } from '../../api/client'
 import { Button, Notice, Select } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
@@ -16,6 +16,9 @@ import { formatLines } from './present'
 import { SignalCard } from './SignalCard'
 import type { Episode, UploadVerification } from './types'
 import styles from './UzexPage.module.css'
+
+/** Header of the CSV v1 observation file, shown so a reviewer can prepare one. */
+const CSV_V1_COLUMNS = ['date', 'entity', 'owner', 'product', 'spec', 'unit', 'price_type', 'price', 'quantity', 'region', 'source_row']
 
 /** Classes an uploaded observation file can declare (estimates and simulation outputs are produced, not uploaded). */
 const UPLOAD_CLASSES: readonly DataClass[] = [
@@ -42,7 +45,19 @@ export function UploadPanel() {
       <form className={styles.uploadForm} onSubmit={submit} aria-describedby={`${inputId}-help`}>
         <h2 className={styles.sectionTitle}>CSV tekshiruvi</h2>
         <p id={`${inputId}-help`} className={styles.muted}>
-          Narx kuzatuvlari CSV v1 fayli (<code>date,entity,owner,product,spec,unit,price_type,price,quantity,region,source_row</code>).
+          Narx kuzatuvlari CSV v1 fayli (<code>
+            {CSV_V1_COLUMNS.map((column, i) => (
+              <Fragment key={column}>
+                {i > 0 && (
+                  <>
+                    ,<wbr />
+                  </>
+                )}
+                {column}
+              </Fragment>
+            ))}
+          </code>
+          ).
           Server faqat shu fayl qatorlari bo‘yicha epizod va signallarni qayta hisoblaydi; natija bazaga yozilmaydi.
         </p>
         <div className={styles.fileField}>

@@ -266,6 +266,7 @@ export default function UzexPage() {
             cell={activeCell}
             inEpisode={activeInEpisode}
             legend={legend}
+            priceTypeLabel={dataset?.price_types.find((p) => p.price_type === activeRow?.price_type)?.label_uz}
             onOpenEpisode={onOpenEpisode}
             onOpenSeries={onOpenSeries}
           />

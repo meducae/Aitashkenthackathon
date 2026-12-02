@@ -164,13 +164,17 @@ describe('matrix model', () => {
     expect(formatPrice(null)).toBe('–')
   })
 
-  it('breaks the sparkline at gaps instead of interpolating', () => {
+  it('breaks the sparkline at a missing trading day, skips non-trading days and never interpolates', () => {
     const cells = alignCells(row(), DATES)
     const segments = sparkSegments(cells, 50, 20)
-    // 1000, 1010 | gap | 1080 (isolated: drawn as a dot) | non-trading | 1080
-    expect(segments).toHaveLength(3)
+    // 1000, 1010 | missing trading day | 1080, (non-trading day skipped) 1080
+    expect(segments).toHaveLength(2)
     expect(segments[0].d.startsWith('M0.0,')).toBe(true)
-    expect(segments[1].d.endsWith('l0,0')).toBe(true)
+    expect(segments[1].d.split('L')).toHaveLength(2)
+    // An isolated observation between two missing days is drawn as a dot.
+    const c = (date: string, status: MatrixCell['status'], price?: string): MatrixCell => ({ date, status, price })
+    const dot = sparkSegments([c('a', 'observed', '1'), c('b', 'missing'), c('c', 'observed', '2'), c('d', 'missing'), c('e', 'observed', '3')], 40, 20)
+    expect(dot.map((s) => s.d.endsWith('l0,0'))).toEqual([true, true, true])
     expect(sparkSegments([cells[0]], 50, 20)).toEqual([])
   })
 })

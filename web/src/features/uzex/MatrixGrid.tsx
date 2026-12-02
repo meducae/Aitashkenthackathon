@@ -52,12 +52,14 @@ export interface MatrixGridProps {
 const HEADER_H = 44
 const WEEKDAYS = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh']
 const METRICS = [
-  { id: 'spark', label: 'Narx chizig‘i', width: 76, sort: null },
-  { id: 'last', label: 'Oxirgi o‘zg.', width: 76, sort: 'last_change_desc' },
-  { id: 'consecutive', label: 'Ketma-ket', width: 68, sort: 'consecutive_desc' },
-  { id: 'episode', label: 'Epizod R', width: 92, sort: 'cumulative_desc' },
+  { id: 'spark', label: 'Dinamika', width: 72, sort: null },
+  { id: 'last', label: 'Oxirgi', width: 68, sort: 'last_change_desc' },
+  { id: 'consecutive', label: 'Ketma-ket', width: 80, sort: 'consecutive_desc' },
+  { id: 'episode', label: 'Epizod R', width: 84, sort: 'cumulative_desc' },
 ] as const satisfies readonly { id: string; label: string; width: number; sort: MatrixSort | null }[]
 const METRICS_W = METRICS.reduce((sum, m) => sum + m.width, 0)
+/** Non-trading days stay on the axis (calendar awareness) as narrow columns, so trading days get the width. */
+const OFF_W = 20
 
 function weekday(date: string): string {
   return WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]
@@ -94,7 +96,7 @@ export function MatrixGrid({
   const width = useElementWidth(scrollRef)
   const narrow = width < 640
   const stickyMetrics = width >= 960
-  const entityW = narrow ? 140 : 232
+  const entityW = narrow ? 140 : 208
   const colW = view === 'change' ? 72 : 92
   const rowH = view === 'both' ? 44 : 32
 
@@ -125,7 +127,7 @@ export function MatrixGrid({
     horizontal: true,
     count: dates.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => colW,
+    estimateSize: (i) => (data.calendar[dates[i]] === false ? OFF_W : colW),
     overscan: 4,
     scrollMargin: entityW,
     scrollPaddingStart: entityW,
@@ -138,16 +140,19 @@ export function MatrixGrid({
   }, [rowH, rowV])
   useEffect(() => {
     colV.measure()
-  }, [colW, entityW, colV])
+  }, [colW, entityW, colV, data.calendar, dates])
 
   // A new date axis opens at the latest dates, where the analyst works.
   const datesKey = `${dates[0] ?? ''}:${dates.at(-1) ?? ''}:${dates.length}`
+  // Where the metrics scroll with the dates (narrow screens), stop at the latest date instead of the metrics.
   useLayoutEffect(() => {
     const node = scrollRef.current
-    if (node) node.scrollLeft = node.scrollWidth
+    if (node) node.scrollLeft = node.scrollWidth - node.clientWidth - (stickyMetrics ? 0 : METRICS_W)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [datesKey])
 
-  const totalW = entityW + dates.length * colW + METRICS_W
+  const datesW = colV.getTotalSize()
+  const totalW = entityW + datesW + METRICS_W
   const totalH = rows.length * rowH
 
   const cellId = (r: number, c: number) => `${gridId}-r${r}-c${c}`
@@ -251,7 +256,7 @@ export function MatrixGrid({
                 aria-sort={sort === 'entity' ? 'ascending' : undefined}>
                 {sortButton('Korxona · tovar', 'entity')}
               </div>
-              <div className={styles.dates} style={{ width: dates.length * colW }}>
+              <div className={styles.dates} style={{ width: datesW }}>
                 {visibleCols.map((vc) => {
                   const date = dates[vc.index]
                   const trading = data.calendar[date] !== false
@@ -263,15 +268,19 @@ export function MatrixGrid({
                       aria-colindex={vc.index + 2}
                       aria-label={`${formatDate(date)}${trading ? '' : ', savdo kuni emas'}`}
                       className={cx(styles.dateHead, !trading && styles.nonTrading, monthStart && styles.monthStart)}
-                      style={{ width: colW, transform: `translateX(${vc.start - entityW}px)` }}
+                      style={{ width: vc.size, transform: `translateX(${vc.start - entityW}px)` }}
+                      title={trading ? undefined : `${formatDate(date)}: savdo kuni emas`}
                     >
-                      <span className={styles.dateTop} aria-hidden="true">
-                        {monthStart ? formatMonth(date) : weekday(date)}
-                      </span>
-                      <span className={styles.dateMain} aria-hidden="true">
-                        {date.slice(8, 10)}.{date.slice(5, 7)}
-                        {!trading && <span className={styles.offMark}> · dam</span>}
-                      </span>
+                      {trading ? (
+                        <>
+                          <span className={styles.dateTop} aria-hidden="true">
+                            {monthStart ? formatMonth(date) : weekday(date)}
+                          </span>
+                          <span className={styles.dateMain} aria-hidden="true">
+                            {date.slice(8, 10)}.{date.slice(5, 7)}
+                          </span>
+                        </>
+                      ) : null}
                     </div>
                   )
                 })}
@@ -321,12 +330,10 @@ export function MatrixGrid({
                   >
                     <span className={styles.entityLabel}>{row.entity_label}</span>
                     {view === 'both' && (
-                      <span className={styles.entityMeta}>
-                        {row.spec_label} · {row.price_type}
-                      </span>
+                      <span className={styles.entityMeta}>{row.spec_label}</span>
                     )}
                   </div>
-                  <div className={styles.dates} style={{ width: dates.length * colW }}>
+                  <div className={styles.dates} style={{ width: datesW }}>
                     {visibleCols.map((vc) => {
                       const c = vc.index + 1
                       const date = dates[vc.index]
@@ -344,7 +351,7 @@ export function MatrixGrid({
                           view={view}
                           isActive={active?.row === r && active.col === c}
                           left={vc.start - entityW}
-                          width={colW}
+                          width={vc.size}
                           onSelect={() => moveTo(r, c)}
                           onOpen={() => openAt(r, c)}
                         />
@@ -390,7 +397,7 @@ function MatrixCellView({ id, colIndex, cell, span, row, date, legend, view, isA
   const label = describeCell(row, date, cell, legend)
   let body: React.ReactNode
   if (!cell || status === 'missing') body = <span className={styles.gapText}>yo‘q</span>
-  else if (status === 'non_trading') body = <span className={styles.gapText}>–</span>
+  else if (status === 'non_trading') body = null
   else {
     const change =
       cell.change_pct === null || cell.change_pct === undefined ? (
