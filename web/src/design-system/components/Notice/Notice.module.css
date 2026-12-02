@@ -1,0 +1,82 @@
+/* A notice is a soft tinted card: the tone tints the block and fills a round glyph, the text stays ink. */
+.notice {
+  --notice-accent: var(--tz-color-info);
+  --notice-on-accent: var(--tz-color-on-primary);
+  --notice-soft: var(--tz-color-info-soft);
+
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  border: var(--tz-border-width) solid color-mix(in srgb, var(--notice-accent) 18%, transparent);
+  border-radius: var(--tz-radius-lg);
+  background: var(--notice-soft);
+  color: var(--tz-color-ink);
+}
+
+.notice[data-tone='success'] {
+  --notice-accent: var(--tz-color-success);
+  --notice-soft: var(--tz-color-success-soft);
+}
+
+.notice[data-tone='warning'] {
+  --notice-accent: var(--tz-color-warning);
+  --notice-soft: var(--tz-color-warning-soft);
+}
+
+.notice[data-tone='critical'] {
+  --notice-accent: var(--tz-color-critical);
+  --notice-soft: var(--tz-color-critical-soft);
+}
+
+.icon {
+  box-sizing: content-box;
+  margin: var(--tz-space-3) 0 var(--tz-space-3) var(--tz-space-3);
+  padding: 0.375rem;
+  border-radius: var(--tz-radius-round);
+  background: var(--notice-accent);
+  color: var(--notice-on-accent);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+  min-width: 0;
+  padding: var(--tz-space-3) var(--tz-space-4);
+}
+
+.title {
+  font-weight: var(--tz-weight-semibold);
+}
+
+.content {
+  color: var(--tz-color-ink-2);
+}
+
+.content > * + * {
+  margin-block-start: var(--tz-space-2);
+}
+
+.action {
+  grid-column: 2;
+  padding: 0 var(--tz-space-4) var(--tz-space-3);
+}
+
+@media (min-width: 768px) {
+  .notice:has(.action) {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .action {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    padding: var(--tz-space-3) var(--tz-space-4);
+  }
+}
+
+@media (forced-colors: active) {
+  .notice {
+    border-color: CanvasText;
+  }
+}

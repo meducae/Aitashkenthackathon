@@ -1,0 +1,28 @@
+.breadcrumbs {
+  font-size: var(--tz-text-md);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-1) var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  min-width: 0;
+}
+
+.current {
+  color: var(--tz-color-ink-2);
+}
+
+.separator {
+  color: var(--tz-color-ink-3);
+}

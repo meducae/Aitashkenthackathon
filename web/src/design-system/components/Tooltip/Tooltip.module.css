@@ -1,0 +1,39 @@
+.tooltip {
+  max-width: 18rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--tz-radius-sm);
+  background: var(--tz-color-tooltip);
+  color: var(--tz-color-on-inverse);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+  line-height: 1.35;
+  transition: opacity var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.tooltip[data-entering],
+.tooltip[data-exiting] {
+  opacity: 0;
+}
+
+.arrow svg {
+  display: block;
+  fill: var(--tz-color-tooltip);
+}
+
+.tooltip[data-placement='bottom'] .arrow svg {
+  transform: rotate(180deg);
+}
+
+.tooltip[data-placement='left'] .arrow svg {
+  transform: rotate(-90deg);
+}
+
+.tooltip[data-placement='right'] .arrow svg {
+  transform: rotate(90deg);
+}
+
+@media (forced-colors: active) {
+  .tooltip {
+    border: var(--tz-border-width) solid CanvasText;
+  }
+}

@@ -1,0 +1,100 @@
+.stepper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tz-space-3);
+  color: var(--tz-color-ink-3);
+}
+
+.marker {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1.5px solid var(--tz-color-border-strong);
+  border-radius: 50%;
+  background: var(--tz-color-surface);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.step[data-status='complete'] {
+  color: var(--tz-color-ink-2);
+}
+
+.step[data-status='complete'] .marker {
+  border-color: var(--tz-color-primary);
+  background: var(--tz-color-primary);
+  color: var(--tz-color-on-primary);
+}
+
+.step[data-status='current'] {
+  color: var(--tz-color-ink);
+}
+
+.step[data-status='current'] .marker {
+  border-width: 2px;
+  border-color: var(--tz-color-primary);
+  color: var(--tz-color-primary-pressed);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block-start: 0.2rem;
+}
+
+.label {
+  font-weight: var(--tz-weight-medium);
+}
+
+.step[data-status='current'] .label {
+  font-weight: var(--tz-weight-semibold);
+}
+
+.description {
+  font-size: var(--tz-text-sm);
+}
+
+@media (min-width: 768px) {
+  .stepper[data-orientation='horizontal'] {
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .stepper[data-orientation='horizontal'] .step {
+    flex: 1;
+    flex-direction: column;
+    gap: var(--tz-space-2);
+    min-width: 0;
+    padding-inline-end: var(--tz-space-3);
+  }
+
+  /* The connecting rule between markers: a hairline, brand blue once passed. */
+  .stepper[data-orientation='horizontal'] .step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 0.875rem;
+    inset-inline: calc(1.75rem + var(--tz-space-2)) var(--tz-space-2);
+    height: var(--tz-border-width);
+    background: var(--tz-color-border-strong);
+  }
+
+  .stepper[data-orientation='horizontal'] .step[data-status='complete']::after {
+    background: var(--tz-color-primary);
+  }
+}

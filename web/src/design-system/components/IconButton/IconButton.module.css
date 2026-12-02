@@ -1,0 +1,9 @@
+.iconButton {
+  padding: 0;
+  width: var(--tz-control-height);
+}
+
+.iconButton[data-size='sm'] {
+  width: 2rem;
+  padding: 0;
+}

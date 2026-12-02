@@ -1,0 +1,95 @@
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+}
+
+.options[data-orientation='horizontal'] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2) var(--tz-space-5);
+}
+
+.options[data-variant='cards'] {
+  gap: var(--tz-space-2);
+}
+
+.radio {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tz-space-3);
+  min-height: var(--tz-control-height);
+  padding-block: calc((var(--tz-control-height) - 1.5rem) / 2);
+  color: var(--tz-color-ink);
+  cursor: pointer;
+}
+
+.options[data-variant='cards'] .radio {
+  padding: var(--tz-space-3) var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-md);
+  background: var(--tz-color-surface);
+}
+
+/* A chosen card: the brand-blue edge on the blue tint, the selected state of large tiles. */
+.options[data-variant='cards'] .radio[data-selected] {
+  border-color: var(--tz-color-primary);
+  background: var(--tz-color-primary-soft);
+  outline: var(--tz-border-width) solid var(--tz-color-primary);
+  outline-offset: -2px;
+}
+
+.circle {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-block-start: 0.125rem;
+  border: 1.5px solid var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-round);
+  background: var(--tz-color-surface);
+  transition: border-width var(--tz-motion-control) var(--tz-ease-standard);
+}
+
+.radio[data-hovered] .circle {
+  border-color: var(--tz-color-ink-2);
+}
+
+.radio[data-selected] .circle {
+  border: 6px solid var(--tz-color-primary);
+}
+
+.radio[data-focus-visible] .circle {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.radio[data-invalid] .circle {
+  border-color: var(--tz-color-critical);
+}
+
+.radio[data-disabled] {
+  color: var(--tz-color-ink-disabled);
+  cursor: not-allowed;
+}
+
+.radio[data-disabled] .circle {
+  border-color: var(--tz-color-border);
+  background: var(--tz-color-surface-sunken);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.description {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-md);
+}
+
+@media (forced-colors: active) {
+  .radio[data-selected] .circle {
+    border-color: Highlight;
+  }
+}

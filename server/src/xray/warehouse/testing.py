@@ -126,6 +126,7 @@ def build_fixture_snapshot(path: Path) -> FixtureTruth:
     for key, base, names in ((CEMENT, 1_000_000.0, sellers[CEMENT]), (FLOUR, 3_500_000.0, sellers[FLOUR])):
         product_id = key.split("~")[0]
         contract_rows = []
+        product_deal_no = 0  # counter within this product: the quarantine positions refer to it
         for s_idx, inn in enumerate(names):
             contract_id = f"{product_id[:2].upper()}{s_idx + 1:03d}"
             region = REGIONS[s_idx % 3][0]
@@ -147,6 +148,7 @@ def build_fixture_snapshot(path: Path) -> FixtureTruth:
                         continue
                 for day in (0, 2):
                     deal_no += 1
+                    product_deal_no += 1
                     deal_date = monday + timedelta(days=day)
                     start = round(level * factor * (1 + rng.normal(0, 0.002)), 2)
                     premium = 0.0 if rng.random() < 0.35 else abs(rng.normal(0.01, 0.005))
@@ -156,11 +158,13 @@ def build_fixture_snapshot(path: Path) -> FixtureTruth:
                     annulled = rng.random() < 0.05
                     deal_id = f"F{deal_no:06d}"
                     state = "accepted"
-                    if key == FLOUR and deal_no in (5, 77):
-                        deal_id = TRUTH.quarantined_deals[0 if deal_no == 5 else 1]
+                    if key == FLOUR and product_deal_no in (5, 77):
+                        # Realized deals with absurd prices: excluded by default, visible with reliability=all.
+                        deal_id = TRUTH.quarantined_deals[0 if product_deal_no == 5 else 1]
                         unit_price *= 40
                         amount = Decimal(str(round(unit_price * qty, 2)))
                         state = "quarantined"
+                        annulled = False
                     buyer = buyers[int(rng.integers(0, len(buyers)))]
                     rows.append(
                         [

@@ -59,3 +59,13 @@ def test_concentration_bounds(snap: Path) -> None:
         "SELECT min(hhi_value), max(hhi_value), max(cr4_value) FROM ana.concentration_quarter"
     ).fetchone()
     assert 0 < lo <= hi <= 10000 and 0 < cr4 <= 1.0000001
+
+
+def test_quarantined_deals_exist_and_are_not_eligible(snap: Path) -> None:
+    con = duckdb.connect(str(snap), read_only=True)
+    rows = con.execute(
+        "SELECT deal_id, reliability_state, eligible, is_realized FROM norm.deals WHERE deal_id LIKE 'F-Q-%' ORDER BY 1"
+    ).fetchall()
+    assert rows == [("F-Q-1", "quarantined", False, True), ("F-Q-2", "quarantined", False, True)]
+    findings = {r[0] for r in con.execute("SELECT record_id FROM meta.quality_findings").fetchall()}
+    assert findings == {"F-Q-1", "F-Q-2"}

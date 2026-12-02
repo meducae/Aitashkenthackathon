@@ -1,0 +1,62 @@
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-3);
+  min-height: var(--tz-control-height);
+  color: var(--tz-color-ink);
+  cursor: pointer;
+}
+
+.track {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: var(--tz-radius-round);
+  background: var(--tz-color-track);
+  transition:
+    background-color var(--tz-motion-control) var(--tz-ease-standard),
+    border-color var(--tz-motion-control) var(--tz-ease-standard);
+}
+
+.thumb {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--tz-color-surface);
+  transition:
+    transform var(--tz-motion-control) var(--tz-ease-standard),
+    background-color var(--tz-motion-control) var(--tz-ease-standard);
+}
+
+.switch[data-selected] .track {
+  background: var(--tz-color-primary-fill);
+}
+
+.switch[data-selected] .thumb {
+  transform: translateX(1rem);
+}
+
+.switch[data-focus-visible] .track {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.switch[data-disabled] {
+  color: var(--tz-color-ink-disabled);
+  cursor: not-allowed;
+}
+
+.switch[data-disabled] .track {
+  border-color: var(--tz-color-border);
+}
+
+@media (forced-colors: active) {
+  .switch[data-selected] .track {
+    background: Highlight;
+  }
+}
