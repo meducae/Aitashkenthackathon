@@ -19,11 +19,11 @@ from xray.contracts.hypotheses import (
     EpistemicType,
     EvaluationStatus,
     EvidenceAssessment,
+    EvidenceGraphNode,
     EvidenceItem,
     EvidenceKind,
     EvidenceLink,
     EvidenceRelationship,
-    GraphNode,
     HypothesisEvaluation,
     HypothesisVersionOut,
     NodeRef,
@@ -89,7 +89,7 @@ class EngineResult:
     evaluations: list[HypothesisEvaluation]
     evidence: list[EvidenceItem]
     relationships: list[EvidenceRelationship]
-    nodes: list[GraphNode]
+    nodes: list[EvidenceGraphNode]
     shared: list[SharedEvidence]
     requests: list[RequestDraft]
     registry_versions: dict[str, str]
@@ -163,8 +163,8 @@ def _event_draft(ctx: EvalContext) -> Draft:
         data_class=ctx.data_class,
         title_uz="Hodisa kuzatuvlari",
         values={
-            "price_before": float(e.price_before),
-            "price_after": float(e.price_after),
+            "price_before": str(e.price_before),  # money as a Decimal string (review N11)
+            "price_after": str(e.price_after),
             "percentage_change": e.percentage_change,
             "observations": e.source_observation_count,
             "observation_set_sha256": e.source_observation_set_sha256,
@@ -294,8 +294,8 @@ def evaluate(
 
     evaluations: list[HypothesisEvaluation] = []
     relationships: list[EvidenceRelationship] = []
-    nodes: list[GraphNode] = [
-        GraphNode(
+    nodes: list[EvidenceGraphNode] = [
+        EvidenceGraphNode(
             ref=NodeRef(node_type="market_event", node_id=e.event_id),
             label_uz=f"{e.product_label}: {e.percentage_change:+.2f} %",
         )
@@ -342,7 +342,7 @@ def evaluate(
         out, gated_by = outcomes[hid]
         version = versions[hid]
         h_node = NodeRef(node_type="hypothesis", node_id=hid)
-        nodes.append(GraphNode(ref=h_node, label_uz=version.title_uz, status=out.status))
+        nodes.append(EvidenceGraphNode(ref=h_node, label_uz=version.title_uz, status=out.status))
         link_lists: dict[str, list[EvidenceLink]] = {f: [] for f in LINK_FIELD.values()}
         for link in out.links:
             anc = _ancestors(link.key, drafts)
@@ -374,7 +374,7 @@ def evaluate(
                 )
             )
             t_node = NodeRef(node_type="analytical_test", node_id=f"{hid}:{t.test_id}")
-            nodes.append(GraphNode(ref=t_node, label_uz=t.label_uz, status=t.outcome))
+            nodes.append(EvidenceGraphNode(ref=t_node, label_uz=t.label_uz, status=t.outcome))
             if t.outcome in TEST_RELATIONSHIP:
                 rel(t_node, h_node, TEST_RELATIONSHIP[t.outcome], hid)
             for k in t.keys:
@@ -559,7 +559,7 @@ def evaluate(
             )
         )
         nodes.append(
-            GraphNode(
+            EvidenceGraphNode(
                 ref=NodeRef(node_type="evidence", node_id=evidence_id(key)),
                 label_uz=d.title_uz,
                 data_class=d.data_class,
@@ -575,7 +575,7 @@ def evaluate(
                 )
     for r in requests:
         nodes.append(
-            GraphNode(
+            EvidenceGraphNode(
                 ref=NodeRef(node_type="investigation_action", node_id=r.request_id),
                 label_uz=r.template.requested_evidence_uz,
                 status="proposed",

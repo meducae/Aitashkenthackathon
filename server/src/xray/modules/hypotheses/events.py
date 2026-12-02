@@ -19,11 +19,11 @@ from xray.contracts.hypotheses import (
     DatasetVersion,
     DateRange,
     EventOriginRef,
+    EventSourceFile,
     GeographicMarket,
     MarketEvent,
     ObservationCoverage,
     RegistryEntryRef,
-    SourceFileRef,
 )
 from xray.core.errors import UnprocessableData
 from xray.core.schemas import Provenance
@@ -278,7 +278,7 @@ def normalize(
     )
     file_ids = sorted({str(r[12]) for r in used})
     files = [
-        SourceFileRef(file_id=str(f[0]), name=str(f[1]), sha256=str(f[2]))
+        EventSourceFile(file_id=str(f[0]), name=str(f[1]), sha256=str(f[2]))
         for f in con.execute(
             f"SELECT file_id, name, sha256 FROM meta.source_files WHERE file_id IN ({', '.join('?' for _ in file_ids)})"
             " ORDER BY 1",
