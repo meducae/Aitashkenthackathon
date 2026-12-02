@@ -202,6 +202,28 @@ override the directive text where the two conflict.
     the capability is documented as unavailable. A domestic price is never called excessive because a foreign price is
     lower.
 
+The user's orders of 2026-12-03, verbatim: "intro pagedagi frame shart emas o'tkazib yuborish iconga almashtirish kerak yoki olib tashlash kerak va landing page ham hozir bizga umuman mos emas hohlasin olib tashlasin va tizimn tugagandan song hakamlar tolaqonli foydalanib korishi uchun tayyor loginlar bolishi kerak uzexfinal projectda qilingan kabi".
+
+49. **Intro skip control.** The skip control loses its frame: an icon-only button labelled "O‘tkazib yuborish" for
+    assistive technology, with no bordered Esc box. Esc and any interaction still skip, and the intro tests stay green.
+50. **The landing page is removed.** The public flow is the intro on a first visit, then the sign-in page (`/kirish`);
+    a signed-in visitor goes straight to the workspace home (`/monitoring`), and `?intro=replay` still plays the intro.
+    The footer disclaimer moves to the sign-in page, the only public screen left; the State Emblem appears only in the
+    intro. The proof of directive 05 item 7 is kept inside the product: current numbers with stable ids, evidence,
+    packs and `xray verify` become a workspace component in the command center. Public endpoints used only by the
+    landing page are removed with it, and `/metodologiya` moves into the workspace under "Ma’lumot va metodologiya".
+51. **Judge logins.** One fictional account per IAM role, labelled fictional, with one-click sign-in and no password, so
+    no password is ever committed or shown. The sign-in answers 404 unless the judging deployment sets an explicit flag
+    (off by default); every sign-in is audited and rate limited. Each account uses every feature of its role, and its
+    writes (uploads, cases, runs, analyst sessions) stay its own; no persona can change shared state (source
+    management, snapshot builds and promotion, other users' accounts). The persona of the admin role still sees those
+    screens, read-only or as a dry run that changes nothing, with the visible note "hakam rejimi: o‘zgartirish
+    o‘chirilgan": a judge never meets a bare 403 on a feature the product has. `xray judges reset` re-seeds the personas and
+    deletes their data, and an end-to-end test signs in as each persona, opens its home and main features, checks that
+    a shared-state change is refused with that note, and signs out. Turning the flag on in the judging deployment is a
+    deployment change the user confirms. Built now and enabled when the system is finished; the pattern follows the team's earlier project
+    (UZEX-final's persona sign-in, read only).
+
 ## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
 
 04 supersedes 01–03 on product logic, analytical priorities, navigation, monitored scope and simulation. The user

@@ -30,6 +30,36 @@ describe('observed series', () => {
     expect(option.grid).toHaveLength(1)
   })
 
+  it('draws an expected path dashed with its band stacked as low plus height, and leaves gaps where values are null', () => {
+    const option = buildObservedSeries(
+      {
+        observed: [...observed, { date: '2026-11-05', value: null, observation_id: null }],
+        markers: [],
+        window: null,
+        unit: 'so‘m/kg',
+        factor: null,
+        expectedPath: [
+          { date: '2026-11-02', value: 100, low: 98, high: 103 },
+          { date: '2026-11-04', value: 101, low: null, high: null },
+          { date: '2026-11-05', value: null, low: null, high: null },
+        ],
+      },
+      theme,
+      {},
+    ) as { series: (Series & { connectNulls?: boolean; stack?: string })[]; legend: { data: string[] } }
+    expect(option.series.map((s) => s.id)).toEqual(['expected-band-base', 'expected-band', 'expected', 'observed'])
+    const [base, band, expected, obs] = option.series
+    expect(base.data).toEqual([['2026-11-02', 98], ['2026-11-04', null], ['2026-11-05', null]])
+    expect(band.data).toEqual([['2026-11-02', 5], ['2026-11-04', null], ['2026-11-05', null]])
+    expect(base.stack).toBe(band.stack)
+    expect(expected.lineStyle?.type).toBe('dashed')
+    expect(expected.data).toEqual([['2026-11-02', 100], ['2026-11-04', 101], ['2026-11-05', null]])
+    expect(obs.lineStyle?.type).toBeUndefined()
+    expect(obs.data.at(-1)).toEqual(['2026-11-05', null])
+    expect(option.series.every((s) => s.connectNulls === false)).toBe(true)
+    expect(option.legend.data).toEqual(['Kuzatilgan narx', 'Kutilgan', 'Kutilgan oraliq'])
+  })
+
   it('puts a factor on its own grid and axis with its unit, never on the price scale', () => {
     const option = buildObservedSeries(
       { observed, markers: [], window: null, unit: 'so‘m/kg', factor: { label: 'USD/UZS', unit: 'so‘m', points: [{ date: '2026-11-02', value: 12900 }] } },

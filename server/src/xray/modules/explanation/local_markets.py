@@ -29,6 +29,7 @@ from xray.contracts.results import ColumnRole as Role
 from xray.contracts.results import ColumnType as Type
 from xray.core.errors import NotFound, UnprocessableData
 from xray.core.schemas import Eligibility, Provenance
+from xray.modules.observations.service import PRICE_TYPE_LABELS
 from xray.modules.screening.stats.common import column, fact, now_utc, num, source_ref, table
 from xray.modules.screening.stats.methods import LOCAL_MARKETS
 from xray.modules.screening.stats.obs_series import (
@@ -38,6 +39,7 @@ from xray.modules.screening.stats.obs_series import (
     dataset_info,
     entities,
     grid_for,
+    has_evidence,
     output_context,
     period_of,
 )
@@ -45,7 +47,8 @@ from xray.modules.screening.stats.obs_series import (
 KIND_LIST = "local_markets.districts"
 KIND_COMPETITORS = "local_markets.district_comparison"
 KIND_OBSERVATIONS = "local_markets.district_observations"
-# Per-row source column, sheet, URL and the district SOATO code (snapshot contract 2.4.0), read when present.
+# Per-row source column, sheet, URL and the district SOATO code from obs.observation_evidence (snapshot contract
+# 2.4.0), read when the snapshot has the table; a row without evidence states none of them.
 OPTIONAL_COLUMNS = ("source_column", "source_sheet", "source_url", "soato")
 PLAIN_NUMBER = re.compile(r"[-+]?[0-9]+(?:\.[0-9]+)?")
 CYRILLIC = dict(
@@ -627,7 +630,9 @@ def _district_price_type(
     if q.price_type is not None:
         if q.price_type not in types:
             raise UnprocessableData(
-                f"«{q.price_type}» narx turi bu mahsulotning tuman kuzatuvlarida yo‘q.",
+                f"«{q.price_type}» narx turi bu mahsulotning tuman kuzatuvlarida yo‘q (masalan, faqat viloyat"
+                f" qatorlarida bo‘lishi mumkin); tuman qatorlaridagi turlar: {', '.join(types)}. price_type berilmasa,"
+                " yagona tur o‘zi tanlanadi.",
                 code="unknown_price_type",
                 extra={"known": ", ".join(types)},
             )
@@ -664,16 +669,13 @@ def district_observations(ctx: AnalyticsContext, q: DistrictObservationsQuery) -
     ]
     freq = max(freqs, key=FREQ_RANK.__getitem__) if freqs else "day"
     grid = grid_for(con, info, freq)
-    present = {
-        str(r[0])
-        for r in con.execute(
-            "SELECT column_name FROM information_schema.columns WHERE table_schema = 'obs'"
-            " AND table_name = 'price_observations' AND column_name IN ("
-            + ", ".join(f"'{c}'" for c in OPTIONAL_COLUMNS)
-            + ")"
-        ).fetchall()
-    }
-    extra = ", ".join(f"p.{c}" if c in present else "NULL" for c in OPTIONAL_COLUMNS)
+    evidence = has_evidence(con)
+    extra = ", ".join(f"e.{c}" if evidence else "NULL" for c in OPTIONAL_COLUMNS)
+    evidence_join = (
+        " LEFT JOIN obs.observation_evidence e ON e.dataset_id = p.dataset_id AND e.observation_id = p.observation_id"
+        if evidence
+        else ""
+    )
     clauses = [
         "p.dataset_id = ?",
         "p.product_key = ?",
@@ -696,6 +698,7 @@ def district_observations(ctx: AnalyticsContext, q: DistrictObservationsQuery) -
         " any_value(raw_value) AS raw_value, count(*) AS n FROM ref.observations GROUP BY 1, 2) r"
         " ON r._file_id = p._file_id AND r._line = p._line"
         " LEFT JOIN ref.series rs ON rs.series_id = r.series_id"
+        f"{evidence_join}"
         f" WHERE {' AND '.join(clauses)}"
         " ORDER BY p.district, p.region_id NULLS FIRST, grid_period, p.observation_id",
         params,
@@ -823,11 +826,10 @@ def district_observations(ctx: AnalyticsContext, q: DistrictObservationsQuery) -
     known = entities(con, info.dataset_id)
     aggregate = any(str(r[9]) in known and known[str(r[9])].is_aggregate for r in rows)
     limitations = _limitations(info, aggregate)
-    absent = [c for c in OPTIONAL_COLUMNS if c not in present]
-    if absent:
+    if not evidence:
         limitations.append(
-            f"Snapshotda {', '.join(absent)} ustunlari yo‘q (snapshot shartnomasi 2.4.0): asl satr /sources/lineage "
-            "orqali fayl va qator raqami bilan ochiladi."
+            "Snapshotda obs.observation_evidence jadvali yo‘q (snapshot shartnomasi 2.4.0): manba ustuni, varag‘i, "
+            "havolasi va SOATO ko‘rsatilmaydi; asl satr /sources/lineage orqali fayl va qator raqami bilan ochiladi."
         )
     if unit is None and len(units) > 1:
         limitations.append(f"Birliklar har xil: {', '.join(units)}.")
@@ -860,6 +862,8 @@ def district_observations(ctx: AnalyticsContext, q: DistrictObservationsQuery) -
         fact("latest_period", "Oxirgi davr", periods[-1] if periods else None),
         fact("unit", "Birlik", unit),
         fact("published_unit", "Manbadagi birlik", published_unit),
+        # The type used: the request's, or the only one with district rows (stated, never mixed).
+        fact("price_type", "Narx turi", price_type, note=PRICE_TYPE_LABELS.get(price_type, price_type)),
     ]
     quality = QualityReport(
         eligible_observations=len(out_rows),

@@ -57,7 +57,6 @@ def test_seed_writes_catalogue_and_reference_files(engine: Any, seeded: dict[str
             ).all()
         )
     for name in (
-        "uzex-shakar-2024.csv",
         "siat-3780-2026-11-16.csv",
         "tuman-kuzatuv.csv",
         "usd-iyul-2024.csv",
@@ -236,3 +235,39 @@ def test_entitlement_quarantine_and_open_window(monkeypatch: Any) -> None:
 
     monkeypatch.setattr(ingest, "ENFORCE_ENTITLEMENT", False)  # only tests do this
     assert len(ingest.parse_stored(_stored(data, "monitoring_csv", midway), data).prices) == 58
+
+
+def test_a_redelivered_2024_copy_is_held_back(engine: Any, store: LocalObjectStore, monkeypatch: Any) -> None:
+    """README decision 13: the 2024 uzex.uz sugar file and its v1 derivative left the repository on 2026-12-03; their
+    sha256 stay in ingest.QUARANTINED, so a copy delivered again is stored for verification but admits no record. The
+    real bytes are no longer in the repository, so a synthetic file stands in under the same reason. Nothing is kept."""
+    real = (
+        "c340f7757b1fbc811951bd6490add90a130248954a142c779d31355b5585e3ba",
+        "1e4d2287e0e4597552d9b4a624080d757661e13823f6b7e7dbda8def83c4253b",
+    )
+    assert all("13-qaror" in ingest.QUARANTINED[h] for h in real)
+    assert not [
+        rel for spec in catalog.SOURCES for rel, _ in spec.reference_files if rel.startswith("uzex-shakar")
+    ]
+    data = SYNTHETIC.read_bytes().replace(b"\n", b"\r\n")  # its own sha256
+    monkeypatch.setitem(ingest.QUARANTINED, hashlib.sha256(data).hexdigest(), ingest.QUARANTINED[real[0]])
+    with engine.connect() as conn:
+        tx = conn.begin()
+        try:
+            row, created = ingest.register_file(
+                conn,
+                store,
+                "uzex_monitoring",
+                data=data,
+                original_name="uzex-redelivered.csv",
+                origin="upload",
+            )
+            out = ingest.ingest_file(conn, store, row.id)
+            run = _run(conn, out["run_id"])
+            assert created and out["file_status"] == "ingested"  # stored and listed, with the reason
+            assert run.stats["quarantined"] == ingest.QUARANTINED[real[0]]
+            assert run.stats["price_records"] == 0 and run.stats["read"] == 58
+            parsed = ingest.parse_stored(ingest.get_file(conn, row.id), data)
+            assert parsed.prices == [] and parsed.meta["quarantined_records"] == "58"
+        finally:
+            tx.rollback()

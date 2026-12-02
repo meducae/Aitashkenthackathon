@@ -3,7 +3,7 @@
  * method and rule version, data quality, alternative explanations and the recommendation. A signal is a lead for an
  * analyst, never a finding of a violation; the card says so.
  */
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Badge, Button, Disclosure } from '../../design-system/components'
 import { formatDate, formatNumber } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
@@ -69,6 +69,7 @@ export function SignalCard({
   lineage,
   showEvidence = false,
   headingLevel = 4,
+  actions,
 }: {
   signal: SurveillanceSignal
   /** Lineage already summarised by the host (an uploaded file's line ranges). */
@@ -76,6 +77,8 @@ export function SignalCard({
   /** Show the signal's stored evidence observation ids (count, first few, all on request). */
   showEvidence?: boolean
   headingLevel?: 3 | 4
+  /** The host's actions for this signal (e.g. opening an investigation), shown in the card's footer. */
+  actions?: ReactNode
 }) {
   const priority = PRIORITY[signal.priority_tier]
   const Heading = `h${headingLevel}` as const
@@ -134,6 +137,7 @@ export function SignalCard({
         </p>
       )}
       {lineage === undefined && showEvidence && <Evidence ids={signal.evidence_observation_ids} />}
+      {actions && <div className={styles.signalActions}>{actions}</div>}
       <p className={styles.disclaimer}>Signal — tahlilchi uchun yo‘nalish, huquqbuzarlik xulosasi emas.</p>
     </article>
   )

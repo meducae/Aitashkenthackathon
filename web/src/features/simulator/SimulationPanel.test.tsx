@@ -57,6 +57,9 @@ describe('SimulationPanel (recorded calibrated sugar-market run)', () => {
     const basket = factOf(REC.impactTotal, 'fixed_basket_diff')!
     expect(await within(panel).findByText(basket.label_uz)).toBeTruthy()
     expect(within(panel).getByText(basket.note!)).toBeTruthy()
+    // The server writes the interval in Uzbek number format (ebdb5c8): no decimal point beside "2,08%".
+    expect(basket.note).toMatch(/^20 replikatsiya oralig‘i: [0-9 ]+ … [0-9 ]+$/)
+    expect(within(panel).getByText('20 replikatsiya oralig‘i: 494,54 … 593,39')).toBeTruthy()
 
     // Calibration targets with their observed sources; an insufficient target says why (the exchange range has no
     // rows outside the open uzex.uz window, README decision 13); no estimate failed its check in this run.

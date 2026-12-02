@@ -17,11 +17,14 @@ from analyst_helpers import BASE, SNAPSHOT_ID, analyst_config, ask, kinds, new_s
 from sqlalchemy import select
 
 from xray.contracts.analyst import SessionState
+from xray.contracts.observations import RANGE_PAIR
 from xray.core.timeutil import tashkent_today
 from xray.db.schema import ai
 from xray.db.schema.audit import events as audit_events
 from xray.modules.analyst import router as analyst_router
 from xray.modules.analyst import store
+from xray.modules.analyst.suggestions import price_phrase, primary_price_type
+from xray.modules.observations import service as observations
 from xray.warehouse.access import open_snapshot
 from xray.warehouse.testing import TRUTH
 
@@ -310,11 +313,35 @@ def test_not_configured_budget_and_permission(client, users, app, engine) -> Non
     assert client.get(f"{BASE}/sessions").status_code == 403
 
 
-def test_suggestions_come_from_snapshot_coverage(client, users) -> None:  # type: ignore[no-untyped-def]
+def test_suggestions_are_answerable_from_snapshot_coverage(client, users, analyst_snapshot) -> None:  # type: ignore[no-untyped-def]
     users.login(client, ["analyst"])
     items = client.get(f"{BASE}/suggestions").json()
     answerable = [s for s in items if not s["requires"]]
     assert answerable and all(s["state"].get("dataset_id") for s in answerable)
+    con = open_snapshot(SNAPSHOT_ID, str(analyst_snapshot))
+    catalog = {d.dataset_id: d for d in observations.datasets(con)}
+    for s in answerable:
+        d = catalog[s["state"]["dataset_id"]]  # the dataset exists in the current snapshot
+        if "korxona" in s["question"] or "sotuvchi" in s["question"]:
+            assert d.entity_level == "seller", s["question"]
+        price_type = primary_price_type(d)
+        products = s["state"].get("product_keys") or [p.product_key for p in d.product_keys]
+        periods = {
+            key: con.execute(
+                "SELECT count(DISTINCT obs_date) FROM obs.price_observations "
+                "WHERE dataset_id = ? AND product_key = ? AND price_type = ? AND eligible",
+                [
+                    d.dataset_id,
+                    key,
+                    "range_min" if price_type.price_type == RANGE_PAIR else price_type.price_type,
+                ],
+            ).fetchone()[0]
+            for key in products
+        }
+        assert max(periods.values()) >= 2, s["question"]
+        if s["state"].get("product_keys"):
+            assert price_phrase(price_type) in s["question"]
+            assert price_type.price_type == "range" or "minimal va maksimal" not in s["question"]
     fiscal = [s for s in items if s["requires"]]
     assert fiscal and "awaiting_authorization" in fiscal[0]["requires"][0]
 

@@ -135,6 +135,9 @@ class ContractRecord:
     base_price: Decimal | None
     warehouse: str
     product_id: str | None
+    last_deal: date | None = (
+        None  # the deal register (Trade/List) only: date of the contract's newest deal on the page
+    )
 
 
 @dataclass

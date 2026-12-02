@@ -91,6 +91,25 @@ def simulated_dispersion(
     return float(np.median(weekly)) if weekly else float("nan")
 
 
+def _limit(field: str, kind: str) -> int:
+    for m in PopulationSpec.model_fields[field].metadata:
+        if hasattr(m, kind):
+            return int(getattr(m, kind))
+    raise RuntimeError(f"PopulationSpec.{field} has no {kind}")
+
+
+MAX_REGIONS = _limit("regions", "max_length")  # the contract's limits, read rather than copied
+MAX_OWNERS = _limit("owners", "le")
+MIN_REGIONS = 3
+
+
+def population_size(districts: int, agents_per_district: int) -> tuple[int, int]:
+    """Virtual regions and agents per region for the dispersion moment, inside PopulationSpec's limits by
+    construction: one virtual region per observed district up to MAX_REGIONS, and at most MAX_OWNERS agents."""
+    regions = min(max(MIN_REGIONS, districts), MAX_REGIONS)
+    return regions, max(1, min(agents_per_district, MAX_OWNERS // regions))
+
+
 def grid_search(
     base: ResolvedParameters,
     target: float,
