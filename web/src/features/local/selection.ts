@@ -27,24 +27,56 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const SOATO = /^\d{4,10}$/
 const KEY = /^[\w.:~-]{1,120}$/
 
-function valid(value: string | null, pattern: RegExp): string | null {
-  return value && pattern.test(value) ? value : null
+/** An ISO date that names a real calendar day (2026-02-30 and 2026-13-45 do not). */
+export function isCalendarDay(value: string): boolean {
+  if (!ISO_DATE.test(value)) return false
+  const time = Date.parse(`${value}T00:00:00Z`)
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value
+}
+
+const CHECKS = {
+  productKey: (v: string) => KEY.test(v),
+  period: isCalendarDay,
+  soato: (v: string) => SOATO.test(v),
+} as const
+
+function valid(value: string | null, ok: (v: string) => boolean): string | null {
+  return value && ok(value) ? value : null
 }
 
 export function parseLocalSelection(params: URLSearchParams): LocalSelection {
   return {
-    productKey: valid(params.get(SELECTION_PARAMS.productKey), KEY),
-    period: valid(params.get(SELECTION_PARAMS.period), ISO_DATE),
-    soato: valid(params.get(SELECTION_PARAMS.soato), SOATO),
+    productKey: valid(params.get(SELECTION_PARAMS.productKey), CHECKS.productKey),
+    period: valid(params.get(SELECTION_PARAMS.period), CHECKS.period),
+    soato: valid(params.get(SELECTION_PARAMS.soato), CHECKS.soato),
     synthetic: params.get(SELECTION_PARAMS.synthetic) === '1',
   }
 }
 
-export function toLocalParams(selection: LocalSelection): URLSearchParams {
+const REJECTABLE = ['productKey', 'period', 'soato'] as const
+
+/** Link values that failed validation, verbatim: shown back to the user, never sent to a service. */
+export interface RejectedSelection {
+  productKey: string | null
+  period: string | null
+  soato: string | null
+}
+
+export function rejectedParams(params: URLSearchParams): RejectedSelection {
+  const rejected = (name: keyof RejectedSelection) => {
+    const value = params.get(SELECTION_PARAMS[name])
+    return value && !CHECKS[name](value) ? value : null
+  }
+  return { productKey: rejected('productKey'), period: rejected('period'), soato: rejected('soato') }
+}
+
+/** The link of a selection. `kept` writes back, verbatim, a rejected link value where the selection has none. */
+export function toLocalParams(selection: LocalSelection, kept?: RejectedSelection): URLSearchParams {
   const out = new URLSearchParams()
-  if (selection.productKey) out.set(SELECTION_PARAMS.productKey, selection.productKey)
-  if (selection.period) out.set(SELECTION_PARAMS.period, selection.period)
-  if (selection.soato) out.set(SELECTION_PARAMS.soato, selection.soato)
+  for (const name of REJECTABLE) {
+    const value = selection[name] ?? kept?.[name]
+    if (value) out.set(SELECTION_PARAMS[name], value)
+  }
   if (selection.synthetic) out.set(SELECTION_PARAMS.synthetic, '1')
   return out
 }
@@ -70,24 +102,33 @@ export function stepPeriod(periods: readonly string[], current: string | null, d
 }
 
 /**
- * The selection and its updater. Each update starts from the latest selection written, not from the last render:
+ * The selection, its updater, and the link values that failed validation (so the page can say so instead of quietly
+ * showing something else). Each update starts from the latest selection written, not from the last render:
  * react-router's functional setSearchParams receives the rendered params, so two quick updates (End on the date strip,
- * then Enter on a district) would otherwise let the second undo the first.
+ * then Enter on a district) would otherwise let the second undo the first. A rejected value stays in the link, verbatim,
+ * until that value itself is changed, as a valid but absent one does: an unrelated click never erases what the link
+ * asked for, or the page's notice about it.
  */
-export function useLocalSelection(): [LocalSelection, (change: Partial<LocalSelection>) => void] {
+export function useLocalSelection(): [LocalSelection, (change: Partial<LocalSelection>) => void, RejectedSelection] {
   const [params, setParams] = useSearchParams()
   const selection = useMemo(() => parseLocalSelection(params), [params])
+  const rejected = useMemo(() => rejectedParams(params), [params])
   const latest = useRef(selection)
+  const latestRejected = useRef(rejected)
   useLayoutEffect(() => {
     latest.current = selection
-  }, [selection])
+    latestRejected.current = rejected
+  }, [selection, rejected])
   const update = useCallback(
     (change: Partial<LocalSelection>) => {
       const next = { ...latest.current, ...change }
+      const kept = { ...latestRejected.current }
+      for (const name of REJECTABLE) if (name in change) kept[name] = null
       latest.current = next
-      setParams(toLocalParams(next), { replace: true })
+      latestRejected.current = kept
+      setParams(toLocalParams(next, kept), { replace: true })
     },
     [setParams],
   )
-  return [selection, update]
+  return [selection, update, rejected]
 }

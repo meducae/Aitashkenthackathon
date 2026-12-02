@@ -96,7 +96,12 @@ scrolls sideways, then the evidence sheet; the table scrolls sideways inside its
    keyboard-focusable and need no glyph server. No two full labels overlap and none is cut at the frame's edge: the
    selected label always shows in full, then larger districts first; the others shrink to a dot that is still a
    button with the full accessible name and shows in full on hover or focus (`labelLayout.ts`, laid out again on
-   load, move, zoom, resize and every value change). The table is the complete list.
+   load, move, zoom, resize and every value change; each layout measures every label at full size first, so a dot
+   neither grows back nor flickers as the map moves). The table is the complete list.
+   Two choices are deliberate. A dot stays the same 12 px at every zoom: a larger one would cover the full labels'
+   text, which is what the layout protects. A dot is a smaller pointer target than 24 px, but the table row buttons
+   are the equivalent control for every district (WCAG 2.2, 2.5.8 «equivalent» exception), and the dot shows the
+   whole label on hover or focus.
 5. Attribution: «© OpenStreetMap contributors», always visible.
 
 Red (`--tz-status-negative`) is reserved for a documented monitoring rule that can be opened. Falls are drawn with
@@ -175,7 +180,7 @@ the boundaries and the stored observations all come from the local server.
 | `LocalMarketsPage.tsx` | Composition (§3): product picker, headline with the as-of day, map and date strip, evidence sheet, dated table, SIAT panel, limitations. |
 | `api.ts` | `narxstat_weekly` only (`MAP_DATASET_ID`); `GET /geographic-markets/observations` with `region_id=toshkent_shahri`; datasets and series. Lineage goes through the shared `features/shared/sourcesApi.ts`. |
 | `model.ts` | Rows of the observations table by column name; the shown value (published text and unit label) and change (`published_change`, else `change`); level classes. One basis per compared set: a period (map, legend, table) or a series (sheet, chart) is shown in its published unit only when every row has one and it is the same, otherwise all in the snapshot unit. No client-computed figure. |
-| `selection.ts` | The one selection (§5). A product named in the link that the dataset does not have gets «So‘ralgan mahsulot topilmadi» (no other product shown in its place, one button to the default); a week without observations or an unknown district code gets a notice saying what is shown instead. Never a silent swap. |
+| `selection.ts` | The one selection (§5). A product named in the link that is malformed or that the dataset does not have gets «So‘ralgan mahsulot topilmadi» (no other product shown in its place, one button to the default); a week without observations, a `davr` that is no calendar day (2026-13-45, 2026-02-30) and a malformed or unknown district code each get a notice line saying what is shown instead. Rejected link values are shown back verbatim (cut at 40 characters, never inside one; control and direction characters shown as «�»; escaped by React) and never sent to a service. A rejected value stays in the link until that value itself is changed, as a valid but absent one does, so an unrelated click never erases it or its notice. Never a silent swap. |
 | `districts.ts` | SOATO → OSM relation key table and the name fallback (§1). |
 | `MapArea.tsx`, `DistrictMap.tsx`, `geometry.ts`, `colors.ts` | WebGL check and lazy map; local GeoJSON checked against its sha256; feature-state fills; HTML label buttons placed inside each district; attribution. |
 | `choropleth.ts`, `mapSupport.tsx`, `webgl.ts` | The map core shared by the district and region maps (lazy chunks only): boundary file loaded and checked against its sha256, level fill, hatch for no data, ink selection on a paper casing, hover and focus outline, OSM attribution, no tiles or glyphs. Outside the chunk: the WebGL check, the error boundary and the attribution line. |
