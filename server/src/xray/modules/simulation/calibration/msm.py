@@ -1,11 +1,15 @@
 """Simulated moments for the parameters that only the model links to an observed aggregate.
 
-District dispersion: narxtahlil publishes district averages, not store prices. In the model the cross-district
+District dispersion: narx.stat.uz publishes district averages, not store prices. In the model the cross-district
 coefficient of variation of district mean prices depends on the agent-level dispersion of markups and procurement
 costs and on how many stores a district average covers (a scenario assumption). One observed moment cannot separate
 the two dispersion parameters: the method scans a grid, keeps every point whose distance to the target is within the
 chi-square(1) 95 % bound, and returns several plausible parameter sets along that ridge instead of a single winner.
-The same seed is used at every grid point (common random numbers), so the objective is smooth in the parameters."""
+The same seed is used at every grid point (common random numbers), so the objective is smooth in the parameters.
+
+The grid stops at the economically plausible limits (MARKUP_GRID, PROCUREMENT_GRID), never at the target. Its reach,
+the range of moments it attains, is recorded with every run; a target beyond the reach is stated as such, with the
+reach and the assumptions, and the two parameters stay scenario assumptions (target_position)."""
 
 from __future__ import annotations
 
@@ -23,8 +27,13 @@ from xray.modules.simulation.plan import compile_plan
 from xray.modules.simulation.population import build_population
 
 CHI2_1_95 = 3.841
-MARKUP_GRID = (0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.15, 0.20)
-PROCUREMENT_GRID = (0.0, 0.02, 0.04, 0.06, 0.08, 0.10)
+# Plausible limits for one city's retail staples, stated assumptions (no store-level prices in the snapshot to estimate
+# them): markup multiplier sd 0.5 puts the 5-95 % range of markups at 5.3-27.3 % around the scenario's 12 %; procurement
+# sd 0.15 puts purchase costs at 0.78-1.28 times the city mean. Wider values would put the 5th and 95th percentile shops
+# of one city more than 1.64 times apart in what they pay for the same sugar, or their markup above about a third
+# (markup sd 0.6: 32 %). docs/simulation/CALIBRATION.md has the reach these limits give.
+MARKUP_GRID = (0.0, 0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50)
+PROCUREMENT_GRID = (0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.15)
 HORIZON_DAYS = 84
 QUIET_EXTERNAL = {"fx_vol_daily_pct": 0.0, "fuel_vol_daily_pct": 0.0, "import_price_vol_daily_pct": 0.0}
 
@@ -133,6 +142,34 @@ def grid_search(
             distance = ((moment - target) / se) ** 2 if np.isfinite(moment) else float("inf")
             points.append(GridPoint(m, p, moment, float(distance), bool(distance <= CHI2_1_95)))
     return points
+
+
+def target_position(
+    points: Sequence[GridPoint], target: float, se: float, *, agents_per_region: int
+) -> dict[str, Any]:
+    """Where the target lies against the grid's reach: `within`, or `above` / `below` when even the nearest attained
+    moment is outside the chi-square(1) 95 % bound. Outside the reach the note says so plainly, with the reach and the
+    assumptions behind it, instead of reporting an edge point."""
+    moments = [p.moment for p in points if np.isfinite(p.moment)]
+    if not moments:
+        return {"attainable_cv": None, "position": "unknown", "note_uz": "Panjarada hisoblangan moment yo‘q"}
+    lo, hi = min(moments), max(moments)
+    bound = float(np.sqrt(CHI2_1_95)) * se
+    position = "above" if target - hi > bound else "below" if lo - target > bound else "within"
+    note = None
+    if position != "within":
+        side = "yuqori" if position == "above" else "past"
+        m_max = max(p.markup_sd for p in points)
+        p_max = max(p.procurement_sd for p in points)
+        note = (
+            f"Maqsad (tumanlar bo‘yicha CV {target:.4f} ± {se:.4f}) model ishonchli chegaralarda erisha oladigan "
+            f"oraliqdan {side} ({lo:.4f}–{hi:.4f}: ustama tarqoqligi sd ≤ {m_max:g}, xarid tarqoqligi sd ≤ {p_max:g}, "
+            f"tuman o‘rtachasiga {agents_per_region} ta savdo nuqtasi farazi). Dispersiya parametrlari baholanmadi va "
+            "ssenariy farazi bo‘lib qoladi."
+        )
+        if position == "above":
+            note += " Modelda tuman darajasidagi narx farqi (joylashuv, savdo formati) yo‘q."
+    return {"attainable_cv": [lo, hi], "position": position, "note_uz": note}
 
 
 def plausible_sets(points: Sequence[GridPoint], limit: int = 3) -> list[GridPoint]:
