@@ -83,8 +83,9 @@ recomputes them from stored text.
   - A public listing of contract ids exists: `/Trade/ContractsSumNew` (see the follow-up below). The monitoring page
     itself states no unit; the listing does.
   - Fuels, oils, polymers, cotton products and sugar have moved to the spot system (`spot.uzex.uz`, not yet checked).
-  - Current repository data: contracts 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags, 2024
-    (`data/reference/uzex-shakar-2024.csv`).
+  - Configured contracts: 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags.
+  - Only the open 4-week window is used. The 2024 file fetched on 2026-12-02 left the repository on 2026-12-03
+    (README decision 13, `data/reference/SOURCES.md`).
 - **Weekly quotes** `uzex.uz/WeeklyQuotes`:
   - Product, current price, change and % change, per week, domestic and export; paginated, with a PDF per import.
   - The price unit is not stated in the table header.

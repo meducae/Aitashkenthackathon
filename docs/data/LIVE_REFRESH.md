@@ -46,10 +46,10 @@ anonymous request, but that is not an entitlement, so:
   (`outside_open_window`, with the reason) and in the `uzex_monitoring` dataset note of every snapshot;
 - history grows forward from open data only, one refresh at a time.
 
-The committed `uzex-shakar-2024.csv` (2024) and its `.v1.csv` derivative are older than the open window. They are
-quarantined by sha256 (`ingest.QUARANTINED`, README decision 13): stored and verifiable, counted with the reason in run
-stats and the dataset note, never in a snapshot. Removing them from git waits on the other sessions' synthetic test
-fixtures (`data/reference/SOURCES.md`).
+The 2024 sugar file that was committed earlier, and its v1 derivative, were older than the open window. They left the
+repository on 2026-12-03 (README decision 13; the record is in `data/reference/SOURCES.md`). Their sha256 values stay
+quarantined (`ingest.QUARANTINED`). A copy already stored, or delivered again, is kept and verifiable, counted with the
+reason in run stats and the dataset note, and never reaches a snapshot.
 
 ## Configured coverage (2026-12-02)
 
@@ -59,7 +59,7 @@ reference file (`data/reference/`); a live refresh adds to it only for the confi
 | Source | Configured scope | Stored without network |
 |---|---|---|
 | `cbu_rates` | USD/UZS, every day from `backfill_from` 2024-01-01, at most 400 days per run | 3 days, 08.07–10.07.2024 (`usd-iyul-2024.csv`) |
-| `uzex_monitoring` | `contract_ids` 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags, the open 28 days only. Plus contracts the exchange published in its deal register for in-force Registry A goods (717 on 2026-12-03), each at most once a week, 150 per run. Ids are never invented; a non-numeric id is skipped | 17065: prices on 161 days, 18.03–26.12.2024; 2374: prices on 93 days, 18.03–02.08.2024 (`uzex-shakar-2024.csv`, 508 rows) |
+| `uzex_monitoring` | `contract_ids` 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags, the open 28 days only. Plus contracts the exchange published in its deal register for in-force Registry A goods (717 on 2026-12-03), each at most once a week, 150 per run. Ids are never invented; a non-numeric id is skipped | nothing: history starts from the first refresh (the 2024 file left the repository on 2026-12-03, decision 13) |
 | `uzex_contracts` | active-contract listing, 1,000 rows per page, at most 30 pages per run (the listing had about 10 pages on 2026-12-02), and the deal register (8 pages, 7,426 deals over 5 trading days, 1,220 contracts on 2026-12-03). The listing gives units and names with sellers; the register gives units and which contracts trade | nothing: the source shows "Ma’lumot yo‘q" until refreshed |
 | `uzex_weekly_quotes` | the import periods the page offers (only the last 4 weeks are public), at most 8 per run, 100 rows per page (the largest length the page offers) | nothing: history starts from the first refresh |
 | `siat_3780` | the dataset CSV at `csv_url`; unit from the dataset page ("1 kg so‘mda") | 41 product rows, monthly, 01.2013–10.2026 (`siat-3780-2026-11-16.csv`) |

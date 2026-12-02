@@ -155,7 +155,7 @@ SOURCES: tuple[SourceSpec, ...] = (
                     "manba",
                 ),
                 name_pattern=r"^uzex-.*\.csv$",
-                notes="Jamoa yig‘gan nusxa (data/reference).",
+                notes="Monitoring sahifasining CSV nusxasi (yuklanadi); ochiq 28 kunlik oyna qoidasi qo‘llanadi.",
             ),
             FileKind(
                 "monitoring_html",
@@ -181,7 +181,6 @@ SOURCES: tuple[SourceSpec, ...] = (
             "refetch_days": 7,  # one page per contract a week keeps its whole open 28-day window
             "max_discovered_per_run": 150,
         },
-        reference_files=(("uzex-shakar-2024.csv", "monitoring_csv"),),
     ),
     SourceSpec(
         id="uzex_contracts",

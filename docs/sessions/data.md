@@ -44,7 +44,8 @@ extend). Each module exposes `router` (in `router.py`), job handlers (in `jobs.p
      history (`src.ingestion_runs` with stats), retry policies, source availability monitoring, freshness.
    - Adapters:
      - **uzex.uz price-level monitoring:**
-       - The local `data/reference/uzex-shakar-2024.csv` ingests always.
+       - Only the open 4-week window is used. The 2024 file left the repository on 2026-12-03 (decision 13); its
+         sha256 stays quarantined.
        - A live fetch runs for a CONFIGURED list of contract ids. Respect robots.txt (allowed: `/Home/Monitoring`) and
          keep at most 1 request per second. The UI attributes uzex.uz, as its terms require.
        - Min and max are stored as `range_min` and `range_max` rows; the seller comes from the contract name.

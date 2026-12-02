@@ -92,7 +92,8 @@ _CSV_UNITS = {"so‘m/t": "тонна", "so'm/t": "тонна", "so‘m/kg": "к
 
 
 def parse_monitoring_csv(data: bytes, contracts: dict[str, ContractInfo] | None = None) -> Parsed:
-    """The team's stored copy (data/reference/uzex-shakar-2024.csv): one row per date and Minimum/Maksimum."""
+    """A CSV copy of monitoring pages (columns sana … manba), one row per date and Minimum/Maksimum, as uploaded. The
+    open-window rule applies by the day the file was received; no such file is committed (README decision 13)."""
     text = data.decode("utf-8-sig")
     reader = csv.DictReader(io.StringIO(text))
     out = Parsed(columns=list(reader.fieldnames or []), encoding="utf-8", rows=0)
