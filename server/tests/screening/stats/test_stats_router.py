@@ -120,3 +120,61 @@ def test_unknown_dataset_is_422(client, users, current_snapshot: str) -> None:  
     resp = client.get(ANOMALIES, params={"dataset_id": "missing", "product_key": CEMENT})
     assert resp.status_code == 422
     assert resp.json()["code"] == "unknown_dataset"
+
+
+NEW_SERVICES = [
+    ("/api/v1/analysis/benchmarks", {"product_key": "flour~fx000002"}),
+    ("/api/v1/analysis/economic-context", {"product_key": CEMENT, "freq": "week"}),
+    ("/api/v1/analysis/shock-indicators", {"product_key": CEMENT}),
+    ("/api/v1/analysis/forecast", {"product_key": CEMENT, "freq": "week"}),
+    ("/api/v1/analysis/contamination", {"product_key": "flour~fx000002"}),
+    ("/api/v1/analysis/limitations", {"topic": "fiscal_receipts"}),
+]
+
+
+@pytest.mark.parametrize(("path", "extra"), NEW_SERVICES)
+def test_context_services_answer_with_an_analytic_result(
+    client, users, current_snapshot: str, path: str, extra: dict
+) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    resp = client.get(path, params={"dataset_id": TRUTH.dataset_id, **extra})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["context"]["snapshot_id"] == current_snapshot
+    assert body["context"]["provenance"] == "synthetic_evaluation"
+    assert body["eligibility"]["eligible"] is True
+    assert body["tables"] and body["method"]["method_id"]
+
+
+@pytest.mark.parametrize(("path", "extra"), NEW_SERVICES)
+def test_context_services_refuse_unknown_datasets_and_missing_permission(
+    client, users, current_snapshot: str, path: str, extra: dict
+) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    resp = client.get(path, params={"dataset_id": "missing", **extra})
+    assert resp.status_code == 422 and resp.json()["code"] == "unknown_dataset"
+    users.login(client, [])
+    assert client.get(path, params={"dataset_id": TRUTH.dataset_id, **extra}).status_code == 403
+
+
+def test_method_registry_endpoint(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    resp = client.get("/api/v1/analysis/methods", params={"method_id": "shock_breadth"})
+    assert resp.status_code == 200, resp.text
+    assert [row[0] for row in resp.json()["tables"][0]["rows"]] == ["shock_breadth"]
+
+
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [
+        ("/api/v1/analysis/forecast", _params(horizon=0)),
+        ("/api/v1/analysis/forecast", _params(min_history=6)),
+        ("/api/v1/analysis/shock-indicators", _params(product_key=[CEMENT, "flour~fx000002"])),
+        ("/api/v1/analysis/limitations", {"topic": "everything"}),
+    ],
+)
+def test_context_services_validate_input(
+    client, users, current_snapshot: str, path: str, params: dict
+) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    assert client.get(path, params=params).status_code == 422
