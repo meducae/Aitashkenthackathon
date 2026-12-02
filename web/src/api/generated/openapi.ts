@@ -2079,6 +2079,281 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fiscal/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ruxsatli eksport holati (kirish kutilmoqda) */
+        get: operations["get_status_api_v1_fiscal_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ikki kirish yo‘li: holat va haqiqiy sonlar */
+        get: operations["get_sources_api_v1_fiscal_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ruxsatli eksport formati (fiscal_export v1) */
+        get: operations["get_contract_api_v1_fiscal_contract_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/receipt-checks/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chek QR havolasini tekshirish
+         * @description Parses and validates the link only. The server never opens it.
+         */
+        post: operations["post_link_api_v1_fiscal_receipt_checks_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/receipt-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chekni yuborish */
+        post: operations["post_receipt_check_api_v1_fiscal_receipt_checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ruxsatli fiskal eksportni yuklash */
+        post: operations["post_import_api_v1_fiscal_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/reprocess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Yaxlitlik qoidalarini qayta ishlatish */
+        post: operations["post_reprocess_api_v1_fiscal_reprocess_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cheklar (bitta manba) */
+        get: operations["get_receipts_api_v1_fiscal_receipts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/receipts/{receipt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chek: satrlar, signallar, tarix */
+        get: operations["get_receipt_api_v1_fiscal_receipts__receipt_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/receipts/{receipt_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ishonchlilik qarori */
+        post: operations["post_review_api_v1_fiscal_receipts__receipt_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/merchants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sotuvchilar sifati (kodlar) */
+        get: operations["get_merchants_api_v1_fiscal_merchants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/integrity/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Yaxlitlik: holatlar va qoidalar */
+        get: operations["get_integrity_summary_api_v1_fiscal_integrity_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/mxik": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** MXIK → reyestr tovari moslashtirish va dalillari */
+        get: operations["get_mxik_api_v1_fiscal_mxik_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kunlik narx qatori: filial va SKU */
+        get: operations["get_series_api_v1_fiscal_series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Istisnolarning narxga ta’siri */
+        get: operations["get_impact_api_v1_fiscal_impact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fiscal/sampling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Namuna qamrovi va cheklovlari */
+        get: operations["get_sampling_api_v1_fiscal_sampling_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/highlights": {
         parameters: {
             query?: never;
@@ -2414,6 +2689,21 @@ export interface components {
             /** File */
             file: string;
             data_class?: components["schemas"]["Provenance"] | null;
+        };
+        /** Body_post_import_api_v1_fiscal_imports_post */
+        Body_post_import_api_v1_fiscal_imports_post: {
+            /** File */
+            file: string;
+            /**
+             * Mapping Version
+             * @default 1
+             */
+            mapping_version: number;
+            /**
+             * Mode
+             * @default incremental
+             */
+            mode: string;
         };
         /** Body_post_verify_upload_api_v1_surveillance_verify_upload_post */
         Body_post_verify_upload_api_v1_surveillance_verify_upload_post: {
@@ -2784,6 +3074,22 @@ export interface components {
          * @enum {string}
          */
         ChartType: "line" | "bar" | "stacked_bar" | "volume" | "histogram" | "boxplot" | "scatter" | "heatmap" | "benchmark" | "region_map" | "network";
+        /** ClaimOut */
+        ClaimOut: {
+            /** Claim Ref */
+            claim_ref: string;
+            /** Claimant */
+            claimant: string;
+            /**
+             * Claimed At
+             * Format: date-time
+             */
+            claimed_at: string;
+            /** Status */
+            status: string;
+            /** Status Reason */
+            status_reason: string | null;
+        };
         /** ColumnProfileOut */
         ColumnProfileOut: {
             /** Table Name */
@@ -3715,6 +4021,24 @@ export interface components {
          * @enum {string}
          */
         FactorStatus: "tested" | "supported" | "unavailable" | "unresolved" | "rejected";
+        /** FieldDefinition */
+        FieldDefinition: {
+            /** Name */
+            name: string;
+            /** Required */
+            required: boolean;
+            /** Type */
+            type: string;
+            /** Description Uz */
+            description_uz: string;
+            /**
+             * Personal Data
+             * @default false
+             */
+            personal_data: boolean;
+            /** Example */
+            example?: string | null;
+        };
         /** FileKindOut */
         FileKindOut: {
             /** Kind */
@@ -3752,6 +4076,78 @@ export interface components {
             epistemic_status: "observed_fact" | "calculated_finding" | "plausible_interpretation" | "unresolved_hypothesis" | "missing_evidence";
             /** Refs */
             refs: components["schemas"]["ResultRef"][];
+        };
+        /** FiscalContract */
+        FiscalContract: {
+            /** Note Uz */
+            note_uz: string;
+            /** Mappings */
+            mappings: components["schemas"]["MappingVersion"][];
+        };
+        /**
+         * FiscalSourceOut
+         * @description One input path: its data class and integration state, and the real counts in the operational store.
+         */
+        FiscalSourceOut: {
+            /** Source Id */
+            source_id: string;
+            /**
+             * Path
+             * @enum {string}
+             */
+            path: "authorized_export" | "receipt_check";
+            /** Dataset Id */
+            dataset_id: string;
+            provenance: components["schemas"]["Provenance"];
+            /** Integration State */
+            integration_state: string;
+            /** Integration Note */
+            integration_note: string | null;
+            /** Label Uz */
+            label_uz: string;
+            /** Limitation Uz */
+            limitation_uz: string;
+            /** Receipts */
+            receipts: number;
+            /** Lines */
+            lines: number;
+            /** Merchants */
+            merchants: number;
+            /** By State */
+            by_state: {
+                [key: string]: number;
+            };
+            /** Eligible Receipts */
+            eligible_receipts: number;
+            /** First Purchase At */
+            first_purchase_at: string | null;
+            /** Last Purchase At */
+            last_purchase_at: string | null;
+            /** Last Received At */
+            last_received_at: string | null;
+        };
+        /** FiscalStatus */
+        FiscalStatus: {
+            /** Integration State */
+            integration_state: string;
+            /** Integration Note */
+            integration_note: string | null;
+            /** Authorized Sources */
+            authorized_sources: string[];
+            /** Receipts */
+            receipts: number;
+            /** Lines */
+            lines: number;
+            /** Claims */
+            claims: number;
+            /** By State */
+            by_state: {
+                [key: string]: number;
+            };
+            /** Last Import At */
+            last_import_at: string | null;
+            /** Evaluation Data Loaded */
+            evaluation_data_loaded: boolean;
         };
         /** FollowUpAction */
         FollowUpAction: {
@@ -3805,6 +4201,19 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ImportOut */
+        ImportOut: {
+            /** File Id */
+            file_id: string;
+            /** Sha256 */
+            sha256: string;
+            /** Duplicate */
+            duplicate: boolean;
+            /** Job Id */
+            job_id: string | null;
+            /** Run Id */
+            run_id: string | null;
         };
         /** IngestionErrorOut */
         IngestionErrorOut: {
@@ -3895,6 +4304,36 @@ export interface components {
             started_at: string | null;
             /** Finished At */
             finished_at: string | null;
+        };
+        /** IntegritySignalOut */
+        IntegritySignalOut: {
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Signal Class
+             * @enum {string}
+             */
+            signal_class: "validation_failure" | "consistency_conflict" | "statistical_anomaly";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "low" | "medium" | "high";
+            /** Reason Code */
+            reason_code: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Model Version */
+            model_version: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Resolved At */
+            resolved_at: string | null;
         };
         /** JobOut */
         JobOut: {
@@ -4000,6 +4439,60 @@ export interface components {
              */
             severity: "info" | "material" | "blocking";
         };
+        /** LineDetailOut */
+        LineDetailOut: {
+            /** Line No */
+            line_no: number;
+            /** Classification Code */
+            classification_code: string | null;
+            /** Gtin */
+            gtin: string | null;
+            /** Product Name */
+            product_name: string;
+            /** Product Key */
+            product_key: string | null;
+            /** Product Id */
+            product_id: string | null;
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /** Unit Price */
+            unit_price: string;
+            /** Effective Unit Price */
+            effective_unit_price: string;
+            /** Line Total */
+            line_total: string;
+            /** Discount */
+            discount: string;
+            /** Vat Rate */
+            vat_rate: string | null;
+            /** Committent */
+            committent: string | null;
+        };
+        /** LineOut */
+        LineOut: {
+            /** Line No */
+            line_no: number;
+            /** Classification Code */
+            classification_code: string | null;
+            /** Gtin */
+            gtin: string | null;
+            /** Product Name */
+            product_name: string;
+            /** Product Key */
+            product_key: string | null;
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /** Unit Price */
+            unit_price: string;
+            /** Line Total */
+            line_total: string;
+            /** Discount */
+            discount: string;
+        };
         /** LineageOut */
         LineageOut: {
             /** Dataset Id */
@@ -4045,6 +4538,42 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * ManualLineIn
+         * @description One line transcribed from the official receipt page. `confirmed` must be true: every line, including a line a
+         *     pre-fill assistant proposes later, is confirmed by the analyst before it is stored.
+         */
+        ManualLineIn: {
+            /** Line No */
+            line_no: number;
+            /** Product Name */
+            product_name: string;
+            /** Mxik Code */
+            mxik_code?: string | null;
+            /** Gtin */
+            gtin?: string | null;
+            /** Quantity */
+            quantity: number | string;
+            /** Unit */
+            unit: string;
+            /** Line Amount */
+            line_amount: number | string;
+            /**
+             * Line Discount
+             * @default 0
+             */
+            line_discount: number | string;
+            /** Vat Rate */
+            vat_rate?: number | string | null;
+            /** Line Vat Amount */
+            line_vat_amount?: number | string | null;
+            /** Committent Tin */
+            committent_tin?: string | null;
+            /** Product Id */
+            product_id?: string | null;
+            /** Confirmed */
+            confirmed: boolean;
+        };
         /** MapEntryIn */
         MapEntryIn: {
             /** Product Id */
@@ -4057,6 +4586,24 @@ export interface components {
             status: "confirmed" | "needs_review" | "rejected";
             /** Rationale */
             rationale: string;
+        };
+        /** MappingVersion */
+        MappingVersion: {
+            /** Version */
+            version: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "active" | "retired";
+            /** Formats */
+            formats: ("csv" | "jsonl")[];
+            /** Record Types */
+            record_types: ("receipt" | "line" | "claim" | "correction" | "refund" | "verification")[];
+            /** Fields */
+            fields: {
+                [key: string]: components["schemas"]["FieldDefinition"][];
+            };
         };
         /** MatrixCell */
         MatrixCell: {
@@ -4181,6 +4728,29 @@ export interface components {
              */
             added_at: string;
         };
+        /** MerchantQuality */
+        MerchantQuality: {
+            /** Merchant Id */
+            merchant_id: string;
+            /** Merchant */
+            merchant: string;
+            /** Region Id */
+            region_id: string | null;
+            /** Receipts */
+            receipts: number;
+            /** Eligible Share */
+            eligible_share: number;
+            /** Quarantined */
+            quarantined: number;
+            /** Rejected */
+            rejected: number;
+            /** Signals By Class */
+            signals_by_class: {
+                [key: string]: number;
+            };
+            /** Duplicate Claim Receipts */
+            duplicate_claim_receipts: number;
+        };
         /** MethodInfo */
         MethodInfo: {
             /** Method Id */
@@ -4253,6 +4823,48 @@ export interface components {
             legal_basis: string | null;
             /** Active */
             active: boolean;
+        };
+        /** MxikMappingOut */
+        MxikMappingOut: {
+            /** Code */
+            code: string;
+            /**
+             * Match
+             * @enum {string}
+             */
+            match: "exact" | "prefix";
+            /** Product Id */
+            product_id: string;
+            /** Product Label Uz */
+            product_label_uz: string;
+            /** Registries */
+            registries: string[];
+            /** Method */
+            method: string;
+            /** Status */
+            status: string;
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            };
+            /** Lines */
+            lines: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** MxikOut */
+        MxikOut: {
+            /** Mappings */
+            mappings: components["schemas"]["MxikMappingOut"][];
+            /** Goods */
+            goods: components["schemas"]["RegistryGoodOut"][];
+            /** Unmapped Codes */
+            unmapped_codes: {
+                [key: string]: unknown;
+            }[];
         };
         /** NarrativeBlock */
         NarrativeBlock: {
@@ -4528,10 +5140,42 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[MerchantQuality] */
+        Page_MerchantQuality_: {
+            /** Items */
+            items: components["schemas"]["MerchantQuality"][];
+            /** Total */
+            total?: number | null;
+            /** Limit */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[QuarantineItemOut] */
         Page_QuarantineItemOut_: {
             /** Items */
             items: components["schemas"]["QuarantineItemOut"][];
+            /** Total */
+            total?: number | null;
+            /** Limit */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[ReceiptSummary] */
+        Page_ReceiptSummary_: {
+            /** Items */
+            items: components["schemas"]["ReceiptSummary"][];
             /** Total */
             total?: number | null;
             /** Limit */
@@ -5060,6 +5704,219 @@ export interface components {
             /** Decision At */
             decision_at: string | null;
         };
+        /** ReceiptCheckIn */
+        ReceiptCheckIn: {
+            /** Url */
+            url: string;
+            /** Fiscal Sign */
+            fiscal_sign?: string | null;
+            /** Purchased At */
+            purchased_at?: string | null;
+            /**
+             * Receipt Kind
+             * @default sale
+             * @enum {string}
+             */
+            receipt_kind: "sale" | "refund" | "advance" | "credit";
+            /** Merchant Tin */
+            merchant_tin: string;
+            /**
+             * Seller Kind
+             * @default unknown
+             * @enum {string}
+             */
+            seller_kind: "legal_entity" | "individual_entrepreneur" | "unknown";
+            /** Branch Code */
+            branch_code?: string | null;
+            /** Region Id */
+            region_id?: string | null;
+            /** District */
+            district?: string | null;
+            /** Total Amount */
+            total_amount: number | string;
+            /**
+             * Discount Amount
+             * @default 0
+             */
+            discount_amount: number | string;
+            /** Vat Amount */
+            vat_amount?: number | string | null;
+            /** Cash Amount */
+            cash_amount?: number | string | null;
+            /** Card Amount */
+            card_amount?: number | string | null;
+            /** Other Amount */
+            other_amount?: number | string | null;
+            /** Lines */
+            lines: components["schemas"]["ManualLineIn"][];
+            /** Attested */
+            attested: boolean;
+            /**
+             * Entry Method
+             * @default manual
+             * @constant
+             */
+            entry_method: "manual";
+        };
+        /** ReceiptCheckOut */
+        ReceiptCheckOut: {
+            /** Receipt Id */
+            receipt_id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "new" | "duplicate" | "conflict" | "already_observed";
+            /** Reliability State */
+            reliability_state: string;
+            /** Signals */
+            signals: number;
+            /** Mappings Created */
+            mappings_created: number;
+        };
+        /**
+         * ReceiptDetailOut
+         * @description ReceiptDetail plus what the receipt screen shows: its dataset, the seller kind, the official receipt link (path
+         *     b), the payments and lines with list and effective unit prices.
+         */
+        ReceiptDetailOut: {
+            /** Id */
+            id: string;
+            /**
+             * Purchased At
+             * Format: date-time
+             */
+            purchased_at: string;
+            /** Merchant */
+            merchant: string;
+            /** Branch */
+            branch: string | null;
+            /** Region Id */
+            region_id: string | null;
+            /** Receipt Kind */
+            receipt_kind: string;
+            /** Total Amount */
+            total_amount: string;
+            /**
+             * Reliability State
+             * @enum {string}
+             */
+            reliability_state: "verified" | "accepted" | "accepted_with_limitations" | "pending_verification" | "quarantined" | "corrected" | "reversed" | "rejected";
+            /** Verification Status */
+            verification_status: string;
+            /** Signal Count */
+            signal_count: number;
+            /** Claim Count */
+            claim_count: number;
+            /** Observation Count */
+            observation_count: number;
+            /** Fiscal Sign */
+            fiscal_sign: string | null;
+            /** Terminal Id */
+            terminal_id: string | null;
+            /** Receipt Number */
+            receipt_number: string | null;
+            /** Discount Amount */
+            discount_amount: string;
+            /** Vat Amount */
+            vat_amount: string | null;
+            /** Lines */
+            lines: components["schemas"]["LineOut"][];
+            /** Claims */
+            claims: components["schemas"]["ClaimOut"][];
+            /** Corrections */
+            corrections: {
+                [key: string]: unknown;
+            }[];
+            /** Refunds */
+            refunds: {
+                [key: string]: unknown;
+            }[];
+            /** Verifications */
+            verifications: {
+                [key: string]: unknown;
+            }[];
+            /** Signals */
+            signals: components["schemas"]["IntegritySignalOut"][];
+            /** History */
+            history: components["schemas"]["StateChangeOut"][];
+            /** Provenance */
+            provenance: string;
+            /** Source Id */
+            source_id: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Seller Kind */
+            seller_kind: string;
+            /** Receipt Link */
+            receipt_link: string | null;
+            /** Payments */
+            payments: {
+                [key: string]: string | null;
+            };
+            /** Line Details */
+            line_details: components["schemas"]["LineDetailOut"][];
+        };
+        /** ReceiptLinkIn */
+        ReceiptLinkIn: {
+            /** Url */
+            url: string;
+        };
+        /** ReceiptLinkOut */
+        ReceiptLinkOut: {
+            /** Url */
+            url: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "check" | "epi";
+            /** Terminal Id */
+            terminal_id: string;
+            /** Receipt Number */
+            receipt_number: string;
+            /** Issued Raw */
+            issued_raw: string;
+            /** Issued At */
+            issued_at: string | null;
+            /** Fiscal Sign */
+            fiscal_sign: string | null;
+            /** Existing Receipt Id */
+            existing_receipt_id: string | null;
+        };
+        /** ReceiptSummary */
+        ReceiptSummary: {
+            /** Id */
+            id: string;
+            /**
+             * Purchased At
+             * Format: date-time
+             */
+            purchased_at: string;
+            /** Merchant */
+            merchant: string;
+            /** Branch */
+            branch: string | null;
+            /** Region Id */
+            region_id: string | null;
+            /** Receipt Kind */
+            receipt_kind: string;
+            /** Total Amount */
+            total_amount: string;
+            /**
+             * Reliability State
+             * @enum {string}
+             */
+            reliability_state: "verified" | "accepted" | "accepted_with_limitations" | "pending_verification" | "quarantined" | "corrected" | "reversed" | "rejected";
+            /** Verification Status */
+            verification_status: string;
+            /** Signal Count */
+            signal_count: number;
+            /** Claim Count */
+            claim_count: number;
+            /** Observation Count */
+            observation_count: number;
+        };
         /** RecordDecisionIn */
         RecordDecisionIn: {
             /** Dataset Id */
@@ -5127,6 +5984,23 @@ export interface components {
             retrieved_at: string;
             /** Sha256 */
             sha256: string | null;
+        };
+        /** RegistryGoodOut */
+        RegistryGoodOut: {
+            /** Product Id */
+            product_id: string;
+            /** Label Uz */
+            label_uz: string;
+            /** Registries */
+            registries: string[];
+            /** Mapped Codes */
+            mapped_codes: number;
+            /** Lines */
+            lines: number;
+            /** Lines By Source */
+            lines_by_source: {
+                [key: string]: number;
+            };
         };
         /** RegistryOut */
         RegistryOut: {
@@ -5241,6 +6115,16 @@ export interface components {
              * @default false
              */
             truncated: boolean;
+        };
+        /** ReviewDecision */
+        ReviewDecision: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accept" | "accept_with_limitations" | "quarantine" | "reject" | "restore";
+            /** Rationale */
+            rationale: string;
         };
         /** RoleOut */
         RoleOut: {
@@ -6020,6 +6904,24 @@ export interface components {
             /** Source Files */
             source_files?: components["schemas"]["SourceFileRef"][];
         };
+        /** StateChangeOut */
+        StateChangeOut: {
+            /** From State */
+            from_state: string | null;
+            /** To State */
+            to_state: string;
+            /** Reason Code */
+            reason_code: string;
+            /** Rationale */
+            rationale: string | null;
+            /** Actor */
+            actor: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
         /** StatusChange */
         StatusChange: {
             /**
@@ -6515,6 +7417,7 @@ export type AxisSpec = components['schemas']['AxisSpec'];
 export type BehaviourSource = components['schemas']['BehaviourSource'];
 export type BenchmarkRef = components['schemas']['BenchmarkRef'];
 export type BodyPostFileApiV1SourcesSourceIdFilesPost = components['schemas']['Body_post_file_api_v1_sources__source_id__files_post'];
+export type BodyPostImportApiV1FiscalImportsPost = components['schemas']['Body_post_import_api_v1_fiscal_imports_post'];
 export type BodyPostVerifyUploadApiV1SurveillanceVerifyUploadPost = components['schemas']['Body_post_verify_upload_api_v1_surveillance_verify_upload_post'];
 export type CalendarBrief = components['schemas']['CalendarBrief'];
 export type CalibrationRef = components['schemas']['CalibrationRef'];
@@ -6530,6 +7433,7 @@ export type ChartBlock = components['schemas']['ChartBlock'];
 export type ChartDescriptor = components['schemas']['ChartDescriptor'];
 export type ChartSelection = components['schemas']['ChartSelection'];
 export type ChartType = components['schemas']['ChartType'];
+export type ClaimOut = components['schemas']['ClaimOut'];
 export type ColumnProfileOut = components['schemas']['ColumnProfileOut'];
 export type ColumnRole = components['schemas']['ColumnRole'];
 export type ColumnType = components['schemas']['ColumnType'];
@@ -6572,33 +7476,46 @@ export type ExportConfig = components['schemas']['ExportConfig'];
 export type Fact = components['schemas']['Fact'];
 export type FactorOut = components['schemas']['FactorOut'];
 export type FactorStatus = components['schemas']['FactorStatus'];
+export type FieldDefinition = components['schemas']['FieldDefinition'];
 export type FileKindOut = components['schemas']['FileKindOut'];
 export type FindingBlock = components['schemas']['FindingBlock'];
+export type FiscalContract = components['schemas']['FiscalContract'];
+export type FiscalSourceOut = components['schemas']['FiscalSourceOut'];
+export type FiscalStatus = components['schemas']['FiscalStatus'];
 export type FollowUpAction = components['schemas']['FollowUpAction'];
 export type FollowUpBlock = components['schemas']['FollowUpBlock'];
 export type Freq = components['schemas']['Freq'];
 export type FreshnessOut = components['schemas']['FreshnessOut'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
+export type ImportOut = components['schemas']['ImportOut'];
 export type IngestionErrorOut = components['schemas']['IngestionErrorOut'];
 export type IngestionRunDetail = components['schemas']['IngestionRunDetail'];
 export type IngestionRunOut = components['schemas']['IngestionRunOut'];
+export type IntegritySignalOut = components['schemas']['IntegritySignalOut'];
 export type JobOut = components['schemas']['JobOut'];
 export type JobRef = components['schemas']['JobRef'];
 export type KeyMetricBlock = components['schemas']['KeyMetricBlock'];
 export type LegendItem = components['schemas']['LegendItem'];
 export type LimitationBlock = components['schemas']['LimitationBlock'];
+export type LineDetailOut = components['schemas']['LineDetailOut'];
+export type LineOut = components['schemas']['LineOut'];
 export type LineageOut = components['schemas']['LineageOut'];
 export type LoginIn = components['schemas']['LoginIn'];
+export type ManualLineIn = components['schemas']['ManualLineIn'];
 export type MapEntryIn = components['schemas']['MapEntryIn'];
+export type MappingVersion = components['schemas']['MappingVersion'];
 export type MatrixCell = components['schemas']['MatrixCell'];
 export type MatrixResponse = components['schemas']['MatrixResponse'];
 export type MatrixRow = components['schemas']['MatrixRow'];
 export type MemberAdd = components['schemas']['MemberAdd'];
 export type MemberOut = components['schemas']['MemberOut'];
+export type MerchantQuality = components['schemas']['MerchantQuality'];
 export type MethodInfo = components['schemas']['MethodInfo'];
 export type MethodOut = components['schemas']['MethodOut'];
 export type MethodologyBlock = components['schemas']['MethodologyBlock'];
 export type MonitoringRule = components['schemas']['MonitoringRule'];
+export type MxikMappingOut = components['schemas']['MxikMappingOut'];
+export type MxikOut = components['schemas']['MxikOut'];
 export type NarrativeBlock = components['schemas']['NarrativeBlock'];
 export type NoteCreate = components['schemas']['NoteCreate'];
 export type NoteOut = components['schemas']['NoteOut'];
@@ -6615,7 +7532,9 @@ export type PageDnaProfileOut = components['schemas']['Page_DnaProfileOut_'];
 export type PageEpisode = components['schemas']['Page_Episode_'];
 export type PageIngestionRunOut = components['schemas']['Page_IngestionRunOut_'];
 export type PageJobOut = components['schemas']['Page_JobOut_'];
+export type PageMerchantQuality = components['schemas']['Page_MerchantQuality_'];
 export type PageQuarantineItemOut = components['schemas']['Page_QuarantineItemOut_'];
+export type PageReceiptSummary = components['schemas']['Page_ReceiptSummary_'];
 export type PageRunList = components['schemas']['Page_RunList_'];
 export type PageScenarioWithMechanisms = components['schemas']['Page_ScenarioWithMechanisms_'];
 export type PageScreeningRunOut = components['schemas']['Page_ScreeningRunOut_'];
@@ -6645,9 +7564,16 @@ export type PublicSimulationTeaser = components['schemas']['PublicSimulationTeas
 export type QualityReport = components['schemas']['QualityReport'];
 export type QualityRuleOut = components['schemas']['QualityRuleOut'];
 export type QuarantineItemOut = components['schemas']['QuarantineItemOut'];
+export type ReceiptCheckIn = components['schemas']['ReceiptCheckIn'];
+export type ReceiptCheckOut = components['schemas']['ReceiptCheckOut'];
+export type ReceiptDetailOut = components['schemas']['ReceiptDetailOut'];
+export type ReceiptLinkIn = components['schemas']['ReceiptLinkIn'];
+export type ReceiptLinkOut = components['schemas']['ReceiptLinkOut'];
+export type ReceiptSummary = components['schemas']['ReceiptSummary'];
 export type RecordDecisionIn = components['schemas']['RecordDecisionIn'];
 export type RecordDecisionOut = components['schemas']['RecordDecisionOut'];
 export type ReferenceRateOut = components['schemas']['ReferenceRateOut'];
+export type RegistryGoodOut = components['schemas']['RegistryGoodOut'];
 export type RegistryOut = components['schemas']['RegistryOut'];
 export type RejectedRow = components['schemas']['RejectedRow'];
 export type Reliability = components['schemas']['Reliability'];
@@ -6656,6 +7582,7 @@ export type RequirementOut = components['schemas']['RequirementOut'];
 export type ResultColumn = components['schemas']['ResultColumn'];
 export type ResultRef = components['schemas']['ResultRef'];
 export type ResultTable = components['schemas']['ResultTable'];
+export type ReviewDecision = components['schemas']['ReviewDecision'];
 export type RoleOut = components['schemas']['RoleOut'];
 export type RolesMatrix = components['schemas']['RolesMatrix'];
 export type RunBrief = components['schemas']['RunBrief'];
@@ -6688,6 +7615,7 @@ export type SourceFileOut = components['schemas']['SourceFileOut'];
 export type SourceFileRef = components['schemas']['SourceFileRef'];
 export type SourceOut = components['schemas']['SourceOut'];
 export type SourceRef = components['schemas']['SourceRef'];
+export type StateChangeOut = components['schemas']['StateChangeOut'];
 export type StatusChange = components['schemas']['StatusChange'];
 export type StoredResult = components['schemas']['StoredResult'];
 export type Suggestion = components['schemas']['Suggestion'];
@@ -11060,6 +11988,477 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_status_api_v1_fiscal_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalStatus"];
+                };
+            };
+        };
+    };
+    get_sources_api_v1_fiscal_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalSourceOut"][];
+                };
+            };
+        };
+    };
+    get_contract_api_v1_fiscal_contract_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalContract"];
+                };
+            };
+        };
+    };
+    post_link_api_v1_fiscal_receipt_checks_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_receipt_check_api_v1_fiscal_receipt_checks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_import_api_v1_fiscal_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_post_import_api_v1_fiscal_imports_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_reprocess_api_v1_fiscal_reprocess_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+        };
+    };
+    get_receipts_api_v1_fiscal_receipts_get: {
+        parameters: {
+            query: {
+                source_id: string;
+                state?: string | null;
+                merchant_id?: string | null;
+                rule_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ReceiptSummary_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_receipt_api_v1_fiscal_receipts__receipt_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receipt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_review_api_v1_fiscal_receipts__receipt_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receipt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_merchants_api_v1_fiscal_merchants_get: {
+        parameters: {
+            query: {
+                source_id: string;
+                sort?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_MerchantQuality_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_integrity_summary_api_v1_fiscal_integrity_summary_get: {
+        parameters: {
+            query: {
+                source_id: string;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mxik_api_v1_fiscal_mxik_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MxikOut"];
+                };
+            };
+        };
+    };
+    get_series_api_v1_fiscal_series_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                product_key?: string | null;
+                entity_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                include_ineligible?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_impact_api_v1_fiscal_impact_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                product_key?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sampling_api_v1_fiscal_sampling_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
                 };
             };
             /** @description Validation Error */
