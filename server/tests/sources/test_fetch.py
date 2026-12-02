@@ -14,7 +14,7 @@ from sqlalchemy import delete, select, update
 
 from xray.core.timeutil import utcnow
 from xray.db.schema import src
-from xray.modules.sources import fetch, ingest
+from xray.modules.sources import catalog, fetch, ingest
 from xray.modules.sources.adapters.common import Parsed
 from xray.modules.sources.net import FetchFailed, FetchResult, RobotsDisallowed
 from xray.settings import get_settings
@@ -111,10 +111,17 @@ def test_network_gate_and_unrefreshable_sources(monkeypatch: Any) -> None:
         "uzex_registry_sample",
         "price_observation_csv",
         "cbu_base_rate",
+        "soliq_fiscal",
     ):
         with pytest.raises(Exception) as exc:
             fetch.check_refreshable(source_id)
         assert getattr(exc.value, "code", None) == "not_refreshable"
+
+
+def test_every_catalog_source_is_either_refreshable_or_says_why_not() -> None:
+    ids = {s.id for s in catalog.SOURCES}
+    assert set(fetch.REFRESHABLE) | set(fetch.NOT_REFRESHABLE) == ids
+    assert not set(fetch.REFRESHABLE) & set(fetch.NOT_REFRESHABLE)
 
 
 def test_cbu_backfill_resumes_from_its_checkpoint(live: Any) -> None:

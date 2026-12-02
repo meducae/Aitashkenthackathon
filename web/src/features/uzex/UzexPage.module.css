@@ -8,7 +8,8 @@
 
 /* The global `code` rule belongs to the intro's dark theme; workspace codes are light chips (specific rules below
    refine them). */
-.page code {
+.page code,
+.signal code {
   padding: 1px 4px;
   border-radius: var(--tz-radius-xs);
   background: var(--tz-color-surface-sunken);
@@ -489,17 +490,48 @@
   font-weight: var(--tz-weight-medium);
 }
 
-.fileInput {
+/* The native file input: focusable, visually hidden; .filePicker is its visible face (a label for it). */
+.fileInputHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.filePicker {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-2);
   min-height: var(--tz-control-height);
-  padding: var(--tz-space-1);
+  padding: var(--tz-space-1) var(--tz-space-3);
   border: var(--tz-border-width) dashed var(--tz-color-border-strong);
   border-radius: var(--tz-radius-input);
   background: var(--tz-color-surface-sunken);
   color: var(--tz-color-ink-2);
-  font: inherit;
+  cursor: pointer;
 }
 
-.fileInput:focus-visible {
+.filePicker:hover {
+  border-color: var(--tz-color-primary);
+}
+
+.fileName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--tz-text-sm);
+}
+
+.filePickerAction {
+  flex: none;
+  color: var(--tz-color-primary);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+}
+
+.fileInputHidden:focus-visible + .filePicker {
   outline: 2px solid var(--tz-color-focus);
   outline-offset: 2px;
 }
@@ -645,4 +677,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--tz-space-2);
+}
+
+
+/* A signal's evidence ids: the count and first few, the rest on request. */
+.evidence {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tz-space-1);
+  min-width: 0;
 }

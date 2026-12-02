@@ -28,6 +28,10 @@ import { STATUS_LABEL, formatPrice } from './matrixModel'
 import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode, zoomWindow } from './seriesModel'
 import { SignalCard } from './SignalCard'
 import type { EnterpriseSeries, Episode, MonitoringRule } from './types'
+import { AsOf } from '../shared/AsOf'
+import { EvidencePanel } from '../shared/EvidencePanel'
+import { episodeEvidence } from '../shared/evidence'
+import { freshnessOf, type FreshnessOut, useFreshness, useLineages } from '../shared/sourcesApi'
 import styles from './SeriesPage.module.css'
 
 function SeriesChart({
@@ -161,7 +165,21 @@ function RuleBlock({ rules, episode }: { rules: readonly MonitoringRule[]; episo
   )
 }
 
-function EpisodeAnalysis({ series, episode, rules, unit }: { series: EnterpriseSeries; episode: Episode; rules: readonly MonitoringRule[]; unit: string }) {
+function EpisodeAnalysis({
+  series,
+  episode,
+  rules,
+  unit,
+  sourceUrl,
+  freshness,
+}: {
+  series: EnterpriseSeries
+  episode: Episode
+  rules: readonly MonitoringRule[]
+  unit: string
+  sourceUrl: string | null
+  freshness: FreshnessOut | undefined
+}) {
   const evidence = evidencePoints(series.points, episode)
   const signals = signalsForEpisode(series.signals, episode)
   const inEpisode = new Set(episode.observation_ids)
@@ -180,6 +198,7 @@ function EpisodeAnalysis({ series, episode, rules, unit }: { series: EnterpriseS
         <div>
           <p className={styles.kLabel}>Jami o‘sish R</p>
           <p className={styles.kValue}>{formatPercent(episode.cumulative_pct, 2)}</p>
+          <AsOf date={episode.end_date} freshness={freshness} />
         </div>
         <div>
           <p className={styles.kLabel}>O‘sishlar</p>
@@ -236,7 +255,7 @@ function EpisodeAnalysis({ series, episode, rules, unit }: { series: EnterpriseS
         {signals.length ? (
           <div className={styles.signals}>
             {signals.map((s) => (
-              <SignalCard key={s.signal_key} signal={s} lineage={s.evidence_observation_ids.join(', ')} />
+              <SignalCard key={s.signal_key} signal={s} showEvidence />
             ))}
           </div>
         ) : (
@@ -296,7 +315,32 @@ function EpisodeAnalysis({ series, episode, rules, unit }: { series: EnterpriseS
           </table>
         </div>
       </section>
+      <EpisodeLineage episode={episode} observationIds={evidence.flatMap((p) => p.observation_ids ?? [])} sourceUrl={sourceUrl} />
     </div>
+  )
+}
+
+/** The episode's rows traced to their stored file, line and raw row (GET /sources/lineage), with the formula. */
+function EpisodeLineage({ episode, observationIds, sourceUrl }: { episode: Episode; observationIds: string[]; sourceUrl: string | null }) {
+  const lineagesQ = useLineages(episode.dataset_id, observationIds)
+  const failed = lineagesQ.find((q) => q.isError)
+  const lineages = lineagesQ.flatMap((q) => (q.data ? [q.data] : []))
+  const isPending = lineagesQ.some((q) => q.isPending)
+  const evidence =
+    !isPending && !failed
+      ? episodeEvidence(episode, lineages, sourceUrl, {
+          price: (v) => formatDecimalString(v, 0),
+          percent: (v) => formatPercent(v, 2),
+        })
+      : undefined
+  return (
+    <EvidencePanel
+      id="dalil"
+      evidence={evidence}
+      isPending={isPending}
+      error={failed?.error}
+      onRetry={() => lineagesQ.forEach((q) => q.isError && q.refetch())}
+    />
   )
 }
 
@@ -313,6 +357,8 @@ export default function SeriesPage() {
   const rulesQ = useRules()
   const datasetsQ = useDatasets()
   const datasetMeta = datasetsQ.data?.find((d) => d.dataset_id === dataset)
+  const freshnessQ = useFreshness()
+  const freshness = freshnessOf(freshnessQ.data, dataset ?? undefined)
   const series = seriesQ.data
   const selected = series ? pickEpisode(series.episodes, params.get('episode'), params.get('date')) : undefined
   const unit = series?.price_unit_label ?? ''
@@ -400,6 +446,8 @@ export default function SeriesPage() {
             <span>
               {series.context.dataset_label} · {formatDate(series.context.coverage_start)} – {formatDate(series.context.coverage_end)}
             </span>
+            {/* The series' own latest observation, and its source's freshness. */}
+            <AsOf date={series.points.findLast((p) => p.status === 'observed')?.date} freshness={freshness} />
             <SourceLink url={datasetMeta?.source_url} />
           </span>
         }
@@ -471,7 +519,14 @@ export default function SeriesPage() {
 
       {selected && (
         <Section title={`Epizod tahlili: ${formatDate(selected.start_date)} – ${formatDate(selected.end_date)}`}>
-          <EpisodeAnalysis series={series} episode={selected} rules={rulesQ.data ?? []} unit={unit} />
+          <EpisodeAnalysis
+            series={series}
+            episode={selected}
+            rules={rulesQ.data ?? []}
+            unit={unit}
+            sourceUrl={datasetMeta?.source_url ?? null}
+            freshness={freshness}
+          />
           {rulesQ.isError && <p className={styles.muted}>Qoidalar ro‘yxati yuklanmadi: {problemMessage(rulesQ.error)}</p>}
         </Section>
       )}
@@ -480,7 +535,7 @@ export default function SeriesPage() {
         <Section title={`Qatorning barcha signallari (${series.signals.length})`}>
           <div className={styles.signals}>
             {series.signals.map((s) => (
-              <SignalCard key={s.signal_key} signal={s} headingLevel={3} lineage={s.evidence_observation_ids.join(', ')} />
+              <SignalCard key={s.signal_key} signal={s} headingLevel={3} showEvidence />
             ))}
           </div>
         </Section>

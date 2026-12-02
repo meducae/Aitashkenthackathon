@@ -686,17 +686,23 @@ def lineage(
 
 
 def _csv_line(conn: Connection, file_id: UUID | None, line: int) -> dict[str, str] | None:
-    """The source CSV row at `line` (header = line 1), from the stored file verified by sha256."""
+    """The source CSV row at `line` (the file's line number, header = 1), from the stored file verified by sha256."""
     if file_id is None:
         return None
     try:
         data = ingest.read_bytes(ingest.get_file(conn, file_id), LocalObjectStore(get_settings().objects_dir))
     except (NotFound, UnprocessableData, OSError):
         return None
-    rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"), newline="")))
-    if not rows or line < 2 or line > len(rows):
+    reader = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""))
+    header = next(reader, None)
+    if header is None or line < 2:
         return None
-    return dict(zip(rows[0], rows[line - 1], strict=False))
+    for values in reader:  # the adapters number records by reader.line_num, so the same count finds them here
+        if reader.line_num == line:
+            return dict(zip(header, values, strict=False))
+        if reader.line_num > line:
+            break
+    return None
 
 
 # ----------------------------------------------------------------------------------------------------- snapshots

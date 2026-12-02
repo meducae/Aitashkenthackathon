@@ -15,6 +15,8 @@ import { OBSERVED_FAMILY } from '../shared/dataClass'
 import { isNoSnapshot, useDatasets, useEpisodes, useSignals } from '../uzex/api'
 import type { SurveillanceDataset } from '../uzex/types'
 import { episodeHref, seriesLabel } from './model'
+import { AsOf } from '../shared/AsOf'
+import { freshnessOf, useFreshness } from '../shared/sourcesApi'
 import styles from './MonitoringSummary.module.css'
 
 const SHOWN = 3
@@ -69,15 +71,17 @@ function DatasetSummary({ dataset }: { dataset: SurveillanceDataset }) {
   const { can } = useAuth()
   const episodesQ = useEpisodes({ dataset_id: dataset.dataset_id, status: 'ongoing', limit: SHOWN, offset: 0 })
   const leadsQ = useSignals(can('signals.read') ? { dataset_id: dataset.dataset_id, tier: 'high', limit: 1, offset: 0 } : null)
+  const freshness = freshnessOf(useFreshness().data, dataset.dataset_id)
+  const stale = freshness?.status === 'stale'
   return (
     <>
-      <p className={styles.muted}>
-        {dataset.label}
-        {dataset.coverage_end && <> · holat: {formatDate(dataset.coverage_end)}</>}
+      <p className={styles.inline}>
+        <span className={styles.muted}>{dataset.label}</span>
+        <AsOf date={dataset.coverage_end} freshness={freshness} />
       </p>
       <div className={styles.block}>
         <p className={styles.label}>
-          Davom etayotgan o‘sish epizodlari
+          {stale ? 'Maʼlumot oxirida ochiq qolgan epizodlar' : 'Davom etayotgan o‘sish epizodlari'}
           {episodesQ.data && <span className={styles.count}>{formatNumber(episodesQ.data.total ?? episodesQ.data.items.length)}</span>}
         </p>
         {episodesQ.isPending ? (
@@ -85,7 +89,7 @@ function DatasetSummary({ dataset }: { dataset: SurveillanceDataset }) {
         ) : episodesQ.isError ? (
           <p className={styles.muted}>Epizodlar yuklanmadi. {problemMessage(episodesQ.error)}</p>
         ) : episodesQ.data.items.length === 0 ? (
-          <p className={styles.muted}>Hozir davom etayotgan o‘sish epizodi yo‘q.</p>
+          <p className={styles.muted}>Maʼlumot oxirida davom etayotgan o‘sish epizodi yo‘q.</p>
         ) : (
           <ul className={styles.list}>
             {episodesQ.data.items.map((e) => (
@@ -97,7 +101,10 @@ function DatasetSummary({ dataset }: { dataset: SurveillanceDataset }) {
                   </span>
                 </span>
                 <span className={styles.figure} title="R = 100 × (oxirgi narx / epizoddan oldingi narx − 1)">
-                  {formatPercent(e.cumulative_pct, 2)}
+                  <Link href={`${episodeHref(e, false)}#dalil`} aria-label={`R ${formatPercent(e.cumulative_pct, 2)}: manba dalillari`}>
+                    {formatPercent(e.cumulative_pct, 2)}
+                  </Link>
+                  <AsOf date={e.end_date} freshness={freshness} />
                 </span>
               </li>
             ))}
