@@ -1,4 +1,4 @@
-"""Residual co-movement of seller pairs (method residual_correlation, version 1).
+"""Residual co-movement of seller pairs (method residual_correlation, version 2: complete input weeks only).
 
 Input: the weekly frame of a WeeklySeriesSource (FRAME_COLUMNS), sellers merged into units by verified ownership.
 
@@ -41,7 +41,8 @@ from xray.modules.screening.signals.exchange_sync import valid_moves
 from xray.modules.screening.signals.ownership import OwnershipView
 
 METHOD_ID = "residual_correlation"
-METHOD_VERSION = "1"
+METHOD_VERSION = "2"  # 2: the weekly input counts complete weeks only up to date_to (exchange_sync v2)
+SEED_TAG = f"{METHOD_ID}:1"  # the shift draws are unchanged since version 1
 MIN_MARKET_UNITS = 3
 INFLUENTIAL_WEEKS = 2  # diagnostic: rho without the weeks that contribute most to the co-movement
 MAX_UNITS_PER_PRODUCT = 120  # by observed weeks; units beyond the cap are reported, never silently dropped
@@ -168,7 +169,7 @@ def residual_pairs(
             keep = set(counts[counts >= min_overlap].index[:MAX_UNITS_PER_PRODUCT])
             capped[str(product)] = len(eligible) - len(keep)
             eligible = sorted(keep)
-        rng = np.random.default_rng(zlib.crc32(f"{METHOD_ID}:{METHOD_VERSION}:{product}".encode()))
+        rng = np.random.default_rng(zlib.crc32(f"{SEED_TAG}:{product}".encode()))
         weeks = wide.index.to_numpy()
         values = wide[eligible].to_numpy(float) if eligible else np.empty((len(wide), 0))
         present = ~np.isnan(values)

@@ -96,10 +96,12 @@ NOTES_UZ = [
     "Xarajat o‘zgarishlari oy ichida narxga to‘liq o‘tadi deb faraz qilinadi; ustama va talab o‘zgarmaydi.",
 ]
 NOTE_WHOLESALE_UZ = "Birja (ulgurji) narxlari: chakana narx emas."
+_NONZERO_UZ = f"{NONZERO_PCT:g}".replace(".", ",")
 NOTE_THRESHOLD_UZ = (
     "Tarixiy qadam qoidasi taxminiy: bir oylik modellangan o‘zgarish sotuvchining kunlik qadami (ketma-ket savdo "
-    "kunlari orasidagi nol bo‘lmagan o‘zgarishlar medianasi) bilan solishtiriladi; kam savdo qiladigan sotuvchida "
-    "natija ko‘pincha berilmaydi."
+    "kunlari orasidagi nol bo‘lmagan o‘zgarishlar medianasi) bilan solishtiriladi; "
+    f"{_NONZERO_UZ} % dan oshmagan harakatlar hisobga olinmaydi; kam savdo qiladigan sotuvchida natija ko‘pincha "
+    "berilmaydi."
 )
 
 
