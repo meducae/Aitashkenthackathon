@@ -73,6 +73,30 @@ its tool extensions in stage G. The user's decisions 1-4 still hold (`docs/direc
 
 Later: investigations (H), Claude tool extensions (G), fiscal integrity (waits for authorized data).
 
+### Merged so far (as of 2026-12-02)
+
+- **Surveillance (stage B)**, `session/surveillance` → c4df678. Covers:
+  - series with price types never mixed, missing ≠ unchanged, and trading calendars;
+  - three episode modes with ratio-based R;
+  - signals: sudden, persistent, structural, deviation, supply, premium, insufficient data, and the sharp swing
+    (Nizom point 3 of resolution 716, applied per series as the team's analytical application);
+  - the matrix with legend tones, xlsx export without formulas, and verify-upload with `line:<n>` lineage.
+  - 69 tests. The real uzex.uz sugar file (508 rows, 4 series) is recomputed by hand in tests.
+  - Matrix latency on the fixture: p95 11 ms.
+- **Web**, `session/web`: the UZEX matrix (virtualised, sticky, keyboard grid, URL filters, xlsx export,
+  verify-upload panel) and the episode page. Both stay `ready = false` until the slice is verified on real data.
+- **Public page bundle** (lead and web): the workspace and login load lazily, and components are imported by path.
+  The index chunk went from 1,077 kB to 383 kB (122 kB gzip).
+- **Earlier helpers:** the exchange synchronization detector (B2b), the stats foundation with anomalies and
+  structural changes (B2a), and the analyst's Anthropic client layer (C).
+- **Checks:** server 214 passed and 5 skipped (live Anthropic and registry-dataset tests); web 137 passed.
+- **Review:** a read-only review session (`docs/sessions/review.md`) reviews each merged area.
+- **Still open for the vertical slice** (session data):
+  - CBU base-rate rows loaded by the standard seed command;
+  - the real uzex.uz daily sugar dataset in the snapshot with its calendar;
+  - the snapshot builder.
+  - Then: a browser check of real sugar data → matrix → episode → CSV recompute, and `ready = true`.
+
 ### Deferred notes from the stopped subagents
 
 - **Fiscal (G):**
