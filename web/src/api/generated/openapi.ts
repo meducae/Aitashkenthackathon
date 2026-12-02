@@ -396,6 +396,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/observations/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mahsulot bo‘yicha kuzatuv to‘plamlari va ularning qatorlari */
+        get: operations["get_datasets_api_v1_observations_datasets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/observations/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bitta kuzatilgan narx qatori */
+        get: operations["get_series_api_v1_observations_series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/observations/factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Iqtisodiy omil qatori (MB kursi, asosiy stavka) */
+        get: operations["get_factors_api_v1_observations_factors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveillance/datasets": {
         parameters: {
             query?: never;
@@ -1760,6 +1811,46 @@ export interface components {
             /** Active */
             active: boolean;
         };
+        /** ObservationDatasetOut */
+        ObservationDatasetOut: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Label */
+            label: string;
+            data_class: components["schemas"]["Provenance"];
+            /**
+             * Market Type
+             * @enum {string}
+             */
+            market_type: "exchange" | "wholesale" | "retail";
+            /**
+             * Entity Level
+             * @enum {string}
+             */
+            entity_level: "seller" | "product";
+            /**
+             * Geography
+             * @enum {string}
+             */
+            geography: "national" | "region" | "city" | "district";
+            /**
+             * Freq
+             * @enum {string}
+             */
+            freq: "day" | "week" | "month";
+            /** Product Keys */
+            product_keys: components["schemas"]["ObservationProductKey"][];
+            /** Price Types */
+            price_types: components["schemas"]["ObservationPriceType"][];
+            /** Price Unit Label */
+            price_unit_label: string | null;
+            /** Coverage Start */
+            coverage_start: string | null;
+            /** Coverage End */
+            coverage_end: string | null;
+            /** Source Url */
+            source_url: string | null;
+        };
         /** ObservationPage */
         ObservationPage: {
             /** Items */
@@ -1776,6 +1867,24 @@ export interface components {
              * @constant
              */
             data_class: "simulation_output";
+        };
+        /** ObservationPriceType */
+        ObservationPriceType: {
+            /** Price Type */
+            price_type: string;
+            /** Label Uz */
+            label_uz: string;
+            /** Primary */
+            primary: boolean;
+        };
+        /** ObservationProductKey */
+        ObservationProductKey: {
+            /** Product Key */
+            product_key: string;
+            /** Label */
+            label: string;
+            /** Spec Label */
+            spec_label?: string | null;
         };
         /** Page[AdminUserOut] */
         Page_AdminUserOut_: {
@@ -2828,7 +2937,10 @@ export type MatrixResponse = components['schemas']['MatrixResponse'];
 export type MatrixRow = components['schemas']['MatrixRow'];
 export type MethodInfo = components['schemas']['MethodInfo'];
 export type MonitoringRule = components['schemas']['MonitoringRule'];
+export type ObservationDatasetOut = components['schemas']['ObservationDatasetOut'];
 export type ObservationPage = components['schemas']['ObservationPage'];
+export type ObservationPriceType = components['schemas']['ObservationPriceType'];
+export type ObservationProductKey = components['schemas']['ObservationProductKey'];
 export type PageAdminUserOut = components['schemas']['Page_AdminUserOut_'];
 export type PageAuditEventOut = components['schemas']['Page_AuditEventOut_'];
 export type PageCalibrationRunOut = components['schemas']['Page_CalibrationRunOut_'];
@@ -3547,6 +3659,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntryProductOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_datasets_api_v1_observations_datasets_get: {
+        parameters: {
+            query?: {
+                product_id?: string | null;
+                data_class?: components["schemas"]["Provenance"][] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationDatasetOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_series_api_v1_observations_series_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                product_key: string;
+                price_type: string;
+                entity_id?: string | null;
+                freq?: ("day" | "week" | "month") | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_factors_api_v1_observations_factors_get: {
+        parameters: {
+            query: {
+                factor_id: string;
+                dataset_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                freq?: "day" | "week" | "month";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
                 };
             };
             /** @description Validation Error */

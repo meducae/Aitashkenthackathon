@@ -1078,6 +1078,328 @@
     }
    }
   },
+  "/api/v1/observations/datasets": {
+   "get": {
+    "tags": [
+     "observations"
+    ],
+    "summary": "Mahsulot bo‘yicha kuzatuv to‘plamlari va ularning qatorlari",
+    "operationId": "get_datasets_api_v1_observations_datasets_get",
+    "parameters": [
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Id"
+      }
+     },
+     {
+      "name": "data_class",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Provenance"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Data Class"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ObservationDatasetOut"
+         },
+         "title": "Response Get Datasets Api V1 Observations Datasets Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/observations/series": {
+   "get": {
+    "tags": [
+     "observations"
+    ],
+    "summary": "Bitta kuzatilgan narx qatori",
+    "operationId": "get_series_api_v1_observations_series_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Price Type"
+      }
+     },
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "freq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "day",
+          "week",
+          "month"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Freq"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/observations/factors": {
+   "get": {
+    "tags": [
+     "observations"
+    ],
+    "summary": "Iqtisodiy omil qatori (MB kursi, asosiy stavka)",
+    "operationId": "get_factors_api_v1_observations_factors_get",
+    "parameters": [
+     {
+      "name": "factor_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Factor Id"
+      }
+     },
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "freq",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "day",
+        "week",
+        "month"
+       ],
+       "type": "string",
+       "default": "day",
+       "title": "Freq"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 20000,
+       "minimum": 1,
+       "default": 2000,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/surveillance/datasets": {
    "get": {
     "tags": [
@@ -6229,6 +6551,134 @@
     ],
     "title": "MonitoringRule"
    },
+   "ObservationDatasetOut": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "market_type": {
+      "type": "string",
+      "enum": [
+       "exchange",
+       "wholesale",
+       "retail"
+      ],
+      "title": "Market Type"
+     },
+     "entity_level": {
+      "type": "string",
+      "enum": [
+       "seller",
+       "product"
+      ],
+      "title": "Entity Level"
+     },
+     "geography": {
+      "type": "string",
+      "enum": [
+       "national",
+       "region",
+       "city",
+       "district"
+      ],
+      "title": "Geography"
+     },
+     "freq": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ],
+      "title": "Freq"
+     },
+     "product_keys": {
+      "items": {
+       "$ref": "#/components/schemas/ObservationProductKey"
+      },
+      "type": "array",
+      "title": "Product Keys"
+     },
+     "price_types": {
+      "items": {
+       "$ref": "#/components/schemas/ObservationPriceType"
+      },
+      "type": "array",
+      "title": "Price Types"
+     },
+     "price_unit_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Unit Label"
+     },
+     "coverage_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coverage Start"
+     },
+     "coverage_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coverage End"
+     },
+     "source_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "label",
+     "data_class",
+     "market_type",
+     "entity_level",
+     "geography",
+     "freq",
+     "product_keys",
+     "price_types",
+     "price_unit_label",
+     "coverage_start",
+     "coverage_end",
+     "source_url"
+    ],
+    "title": "ObservationDatasetOut"
+   },
    "ObservationPage": {
     "properties": {
      "items": {
@@ -6265,6 +6715,58 @@
      "offset"
     ],
     "title": "ObservationPage"
+   },
+   "ObservationPriceType": {
+    "properties": {
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "primary": {
+      "type": "boolean",
+      "title": "Primary"
+     }
+    },
+    "type": "object",
+    "required": [
+     "price_type",
+     "label_uz",
+     "primary"
+    ],
+    "title": "ObservationPriceType"
+   },
+   "ObservationProductKey": {
+    "properties": {
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "spec_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Spec Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_key",
+     "label"
+    ],
+    "title": "ObservationProductKey"
    },
    "Page_AdminUserOut_": {
     "properties": {
