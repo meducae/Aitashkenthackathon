@@ -423,10 +423,25 @@ def _apply_mappings(conn: Connection, live: dict[tuple[str, str], UUID]) -> int:
             status=m.status,
             reviewed_at=utcnow() if confirmed else None,
         )
+        # A corrected curated mapping (e.g. bread demoted to needs_review: 1-navli un noni is not qolipli non) reaches
+        # databases loaded earlier, but only rows the curated catalog wrote itself; an analyst's decision is kept.
+        excluded = stmt.excluded
         inserted = conn.execute(
-            stmt.on_conflict_do_nothing(index_elements=["entry_id", "product_id"]).returning(
-                reg.entry_products.c.id
-            )
+            stmt.on_conflict_do_update(
+                index_elements=["entry_id", "product_id"],
+                set_={
+                    "status": excluded.status,
+                    "confidence": excluded.confidence,
+                    "mapping_rule": excluded.mapping_rule,
+                    "reviewed_at": excluded.reviewed_at,
+                },
+                where=and_(
+                    reg.entry_products.c.reviewed_by.is_(None),
+                    reg.entry_products.c.method == "manual",
+                    reg.entry_products.c.mapping_rule["catalog"].astext == CURATED,
+                    reg.entry_products.c.status != excluded.status,
+                ),
+            ).returning(reg.entry_products.c.id)
         ).first()
         n += int(inserted is not None)
     # Analyst decisions on an older entry carry over to the new entry with the same position and verbatim name.

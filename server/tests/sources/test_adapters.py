@@ -6,6 +6,7 @@ import io
 import zipfile
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -17,21 +18,24 @@ from xray.modules.sources.files import drift, guard_archive, sniff
 from xray.settings import get_settings
 
 REF = get_settings().reference_dir
+FIXTURES = Path(__file__).parent / "fixtures"
 HEADER = ",".join(PRICE_CSV_V1)
 
 
 def test_uzex_monitoring_csv_has_four_daily_series() -> None:
-    parsed = uzex.parse_monitoring_csv((REF / "uzex-shakar-2024.csv").read_bytes())
+    """The synthetic monitoring fixture (fixtures/README.md): two sellers, a minimum and a maximum each."""
+    parsed = uzex.parse_monitoring_csv((FIXTURES / "uzex-synthetic-monitoring.csv").read_bytes())
     assert not parsed.errors
-    assert parsed.rows == len(parsed.prices) == 508
+    assert parsed.rows == len(parsed.prices) == 58
     series = {(p.entity_id, p.price_type) for p in parsed.prices}
     assert len(series) == 4
     assert {p.price_type for p in parsed.prices} == {"range_min", "range_max"}
     assert {p.unit for p in parsed.prices} == {"t"} and {p.freq for p in parsed.prices} == {"day"}
     assert {p.product_id for p in parsed.prices} == {"sugar"}
     assert all(p.real_identity and not p.owner_verified for p in parsed.prices)
-    assert len({p.key for p in parsed.prices}) == 508
+    assert len({p.key for p in parsed.prices}) == 58
     assert all("contractid=" in (p.source_url or "") for p in parsed.prices)
+    assert {p.entity_label for p in parsed.prices} == {"S-01 (sintetik)", "S-02 (sintetik)"}
 
 
 def test_siat_zero_is_missing_and_unit_comes_from_metadata() -> None:
@@ -160,3 +164,78 @@ def test_synthetic_upload_ids_are_codes_not_names() -> None:
     assert (
         record.owner_id is not None and record.owner_id.startswith("O-") and "Olmazor" not in record.owner_id
     )
+
+
+# ------------------------------------------------------------------------------------------- narx.stat.uz weekly
+def test_narxstat_weekly_rows_keep_level_unit_region_and_exact_value() -> None:
+    """Excerpt of the user's 25.11.2026 file (tests/sources/fixtures/README.md): excerpt line 7 is line 4515 there."""
+    parsed = public.parse_narxstat_csv((FIXTURES / "narxstat-2026-11-25-excerpt.csv").read_bytes())
+    assert not parsed.errors and parsed.rows == len(parsed.prices) == 8
+    assert parsed.encoding == "utf-8-sig"
+    by_line = {p.line: p for p in parsed.prices}
+    sugar = by_line[7]
+    assert (sugar.product_id, sugar.raw_value, sugar.unit) == ("sugar", "12916.666666666666", "t")
+    assert (
+        sugar.price == Decimal("12916.666666666666") * 1000
+    )  # per kg as published -> per t, nothing rounded
+    assert (sugar.entity_id, sugar.entity_type, sugar.price_type) == (
+        "narxstat:1726290", "district_aggregate", "district_average",
+    )  # fmt: skip
+    assert (sugar.region_id, sugar.district, sugar.entity_label) == (
+        "toshkent_shahri", "Yashnobod tumani", "Yashnobod tumani",
+    )  # fmt: skip
+    assert (
+        sugar.obs_date == date(2026, 11, 23) and sugar.freq == "week"
+    )  # the Monday; the Wednesday is in notes
+    assert sugar.notes["published_date"] == "2026-11-25" and sugar.published_unit == "so‘m/kg"
+    region = by_line[6]
+    assert (region.entity_id, region.entity_type, region.price_type, region.district) == (
+        "narxstat:1726", "region_aggregate", "average_market", None,
+    )  # fmt: skip
+    assert region.entity_label == "Toshkent shahri (o‘rtacha)" and region.series_id != sugar.series_id
+    eggs = by_line[5]
+    assert (eggs.unit, eggs.region_id) == ("pcs", "andijon")
+    assert eggs.price == Decimal("12929.890872718253") / 10  # "10 dona": the price of one egg
+    assert (by_line[8].unit, by_line[9].unit, by_line[9].product_id) == ("l", "m3", "methane")
+    assert by_line[2].price == Decimal("18562500")  # 18 562.5 so‘m/kg exactly, as the file has it
+    # Not the 716 list's goods: bread from first-grade flour and fresh milk keep their own products.
+    assert (by_line[3].product_id, by_line[4].product_id) == ("bread", "milk_fresh")
+
+
+def test_narxstat_weekly_change_is_computed_from_the_stored_values() -> None:
+    """Yashnobod sugar: 13 000 on 18.11, 12 916.666… on 25.11, a change of −83.33 so‘m/kg (−83 at whole so‘m)."""
+    weeks = [
+        public.parse_narxstat_csv((FIXTURES / f"narxstat-2026-11-{d}-excerpt.csv").read_bytes())
+        for d in (18, 25)
+    ]
+    before, after = (next(p for p in w.prices if p.series_id == "narxstat:1726290:174") for w in weeks)
+    assert (before.obs_date, after.obs_date) == (date(2026, 11, 16), date(2026, 11, 23))
+    change_per_kg = (after.price - before.price) / 1000
+    assert change_per_kg.quantize(Decimal("0.01")) == Decimal("-83.33")
+    assert change_per_kg.quantize(Decimal("1")) == Decimal("-83")
+
+
+def test_narxstat_weekly_refuses_what_it_cannot_vouch_for() -> None:
+    data = (FIXTURES / "narxstat-2026-11-25-excerpt.csv").read_bytes()
+    header, *rows = data.decode("utf-8-sig").split("\r\n")
+    wrong = public.parse_narxstat_csv(("\r\n".join([header.replace("narx_som", "narx"), *rows])).encode())
+    assert [e.code for e in wrong.errors] == ["header"] and not wrong.prices
+    edited = [
+        rows[0].replace(";Guruch;", ";Guruch (import);"),  # a code whose published name changed
+        rows[4].replace(";kg;", ";qop;"),  # a unit the adapter does not know
+        rows[6].replace(";Toshkent shahri;", ";Nomaʼlum;"),
+        rows[1].replace(";tuman;", ";mahalla;"),
+        rows[2].replace(";11800", ";0"),
+        rows[3].rsplit(";", 1)[0],  # a truncated row: one field short
+        rows[5] + ";izoh",  # one field too many: the columns would be misread
+        rows[7].replace(";5849.8", ";5 849,8 – 5 900"),  # a range, not a price
+    ]
+    parsed = public.parse_narxstat_csv(("\r\n".join([header, *edited])).encode())
+    assert [(e.line, e.code) for e in parsed.errors] == [
+        (2, "product_name_changed"), (3, "unknown_unit"), (4, "unknown_region"), (5, "unknown_level"),
+        (6, "non_positive_price"), (7, "invalid_record"), (8, "invalid_record"), (9, "invalid_record"),
+    ]  # fmt: skip
+    assert (
+        parsed.rows == 8 and parsed.prices == []
+    )  # every rejected row is left out, none stored half-understood
+    assert "10 ta maydon" in parsed.errors[5].message and "12 ta maydon" in parsed.errors[6].message

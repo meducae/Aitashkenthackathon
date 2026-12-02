@@ -5,9 +5,10 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from xray.core.objectstore import LocalObjectStore
 from xray.db.schema import reg
@@ -144,6 +145,60 @@ def test_load_is_idempotent_and_counts_come_from_text(engine, reference) -> None
     assert ("essential_goods", "9", "sugar") in {(m[0], m[2], m[4]) for m in monitored}
     # needs_review mappings are not projected
     assert not any(m[4] in ("urea", "rebar") for m in monitored)
+    # VMQ-716 position 2 is qolipli non and 10 is packaged milk: bread from first-grade flour and fresh milk are
+    # labelled needs_review, never monitored as those goods
+    assert not any(m[4] in ("bread", "milk_fresh") for m in monitored)
+    assert ("essential_goods", "10", "milk_packaged") in {(m[0], m[2], m[4]) for m in monitored}
+
+
+def test_a_corrected_curated_mapping_reaches_an_older_database(engine, reference) -> None:  # type: ignore[no-untyped-def]
+    """A database loaded when bread was mapped to position 2 as confirmed gets the correction on the next load; a
+    decision an analyst made (reviewed_by set) is never overwritten by the curated catalogue."""
+    store = LocalObjectStore(get_settings().objects_dir)
+    pages, rates = service.pages_from_reference(reference)
+    bread = (
+        select(reg.entry_products.c.id)
+        .join(reg.entries, reg.entries.c.id == reg.entry_products.c.entry_id)
+        .where(
+            reg.entries.c.registry_id == "essential_goods",
+            reg.entries.c.position == "2",
+            reg.entries.c.status != "superseded",
+            reg.entry_products.c.product_id == "bread",
+        )
+    )
+
+    def status() -> str:
+        with engine.connect() as conn:
+            row_id = conn.execute(bread).scalar_one()
+            return str(
+                conn.execute(
+                    select(reg.entry_products.c.status).where(reg.entry_products.c.id == row_id)
+                ).scalar()
+            )
+
+    with engine.begin() as conn:
+        service.load(conn, store, pages, rates)
+        row_id = conn.execute(bread).scalar_one()
+        conn.execute(
+            update(reg.entry_products).where(reg.entry_products.c.id == row_id).values(status="confirmed")
+        )
+    with engine.begin() as conn:
+        assert service.load(conn, store, pages, rates)["new_mappings"] == 1
+    assert status() == "needs_review"
+    with engine.begin() as conn:
+        conn.execute(
+            update(reg.entry_products)
+            .where(reg.entry_products.c.id == row_id)
+            .values(status="confirmed", reviewed_by=uuid4())
+        )
+        service.load(conn, store, pages, rates)
+    assert status() == "confirmed"  # the analyst's decision stands
+    with engine.begin() as conn:  # leave the module's database as the catalogue wrote it
+        conn.execute(
+            update(reg.entry_products)
+            .where(reg.entry_products.c.id == row_id)
+            .values(status="needs_review", reviewed_by=None)
+        )
 
 
 def test_regulatory_api(client, users, engine, reference) -> None:  # type: ignore[no-untyped-def]
