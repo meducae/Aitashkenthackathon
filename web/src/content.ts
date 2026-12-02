@@ -1,8 +1,8 @@
-// Site copy (Uzbek Latin). Product wording follows the team's AI-11 working spec and directive 04 (four engines).
-// PRODUCT_NAME is a working title; change it here and it updates everywhere. Copy carries no figures: every number on
-// the landing comes from the public API (GET /api/v1/public/*) over the current snapshot.
+// Site copy (Uzbek Latin). Product wording follows directive 04 (four engines) and directive 05 item 7 (current
+// numbers with proof; no event or demo wording on public pages). PRODUCT_NAME is a working title; change it here and it
+// updates everywhere. Copy carries no figures: every number on the landing comes from the public API
+// (GET /api/v1/public/*) over the current snapshot.
 export const PRODUCT_NAME = 'Narxlar skriningi'
-export const PRODUCT_CODE = 'AI-11'
 
 export const nav = [
   { label: 'Kuzatuv', href: '/#kuzatuv' },
@@ -14,16 +14,25 @@ export const hero = {
   eyebrow: 'Raqobat tahlili · narx kuzatuvlari',
   titleLines: ['Narx kuzatuvlaridan', 'tekshiruv', 'navbatigacha.'],
   lede:
-    'Ijtimoiy ahamiyatga ega tovarlar va birja narxlarini har kuni kuzatadi, o‘zgarish sababini izohlaydi, hududlarni solishtiradi va ssenariylarni simulyatsiyada sinaydi. Har bir raqam manbasi va kuzatuv davri bilan ko‘rsatiladi.',
+    'Ijtimoiy ahamiyatga ega tovarlar va birja narxlarini manbalar e’lon qilishi bilan kuzatadi, o‘zgarish sababini izohlaydi, hududlarni solishtiradi va ssenariylarni simulyatsiyada sinaydi. Har bir raqam manbasi, sanasi va tekshirsa bo‘ladigan isboti bilan ko‘rsatiladi.',
   primary: { label: 'Kuzatuvni ko‘rish', href: '/#kuzatuv' },
   secondary: { label: 'Qanday ishlaydi', href: '/metodologiya' },
 }
 
 /** Labels of the landing's data sections. The values beside them come from the API. */
 export const landing = {
-  tickerLabel: 'Kuzatilgan narxlar',
+  ticker: {
+    title: 'Joriy ko‘rsatkichlar',
+    lede: 'Har bir raqam manbaning oxirgi e’lonidan hisoblangan va o‘z sanasi bilan; eskirgan qator «Eskirgan» deb belgilanadi.',
+  },
+  proof: {
+    eyebrow: 'Isbot',
+    title: 'Har bir raqamni o‘zingiz tekshiring',
+    lede:
+      'Raqam qaysi sahifaning qaysi qatoridan va qaysi formula bilan olingani. Manba sahifalarini oching, qatorlarni toping va formulani qo‘llang: natija sahifadagi bilan bir xil chiqishi kerak.',
+  },
   story: {
-    eyebrow: 'Kuzatuv',
+    eyebrow: 'Tarix',
     title: 'Birja narxi kunma-kun: manbada e’lon qilinganidek',
     lede:
       'Kunlik minimal va maksimal narx ikki alohida chiziq: ularning o‘rtachasi bitim narxi sifatida ko‘rsatilmaydi. Sotuvchi nomlari chiqmaydi, har kun nechta sotuvchi kuzatilgani yoziladi.',
@@ -48,8 +57,8 @@ export const engines = [
   {
     code: 'NIMA',
     icon: 'pulse',
-    title: 'Kundalik kuzatuv',
-    body: 'Ijtimoiy ahamiyatga ega tovarlar va birja narxlari har kuni kuzatiladi. Kuzatuv yo‘q kun «o‘zgarmagan» deb emas, «yetishmaydi» deb belgilanadi; keskin o‘zgarish qoidasi har bir qatorga qo‘llanadi.',
+    title: 'Narx kuzatuvi',
+    body: 'Ijtimoiy ahamiyatga ega tovarlar va birja narxlari manba e’lon qilish tartibida (kunlik, haftalik, oylik) kuzatiladi. Kuzatuv yo‘q davr «o‘zgarmagan» deb emas, «yetishmaydi» deb belgilanadi; keskin o‘zgarish qoidasi har bir qatorga qo‘llanadi.',
   },
   {
     code: 'NIMA UCHUN',
@@ -79,6 +88,6 @@ export const enginesHead = {
 
 export const footer = {
   disclaimer:
-    'Mustaqil tahliliy prototip. Davlat organlari tomonidan tasdiqlanmagan va ularning rasmiy xizmati emas.',
+    'Mustaqil tahliliy vosita. Davlat organlari tomonidan tasdiqlanmagan va ularning rasmiy xizmati emas.',
   emblemCredit: 'Davlat gerbi tasviri: Wikimedia Commons, jamoat mulki.',
 }

@@ -336,6 +336,64 @@ SOURCES: tuple[SourceSpec, ...] = (
         reference_files=(("tuman-kuzatuv.csv", "district_csv"),),
     ),
     SourceSpec(
+        id="narxstat_weekly",
+        name="narx.stat.uz: hududlar bo‘yicha haftalik narxlar",
+        kind="http_public",
+        provenance="aggregated_observations",
+        adapter="narxstat_weekly",
+        adapter_version="1",
+        description=(
+            "Milliy statistika qo‘mitasining narx.stat.uz «To‘liq narx to‘plami»: 37 mahsulotning haftalik o‘rtacha "
+            "narxi, 14 hudud va ularning tumanlari bo‘yicha. Hudud yoki tuman o‘rtachasi, sotuvchi emas; birlik "
+            "faylning «birlik» ustunidan."
+        ),
+        integration_state="manual_upload",
+        integration_note=(
+            "Jonli yuklash yo‘q: narx.stat.uz CSV faylini /api/ orqali yaratadi, robots.txt esa /api/ ni botlarga "
+            "taqiqlaydi. Fayllarni inson brauzerda yuklab oladi; tizim ularni o‘zgartirmasdan sha256 bilan saqlaydi."
+        ),
+        expected_cadence="P7D",
+        homepage_url="https://narx.stat.uz/data",
+        license="Litsenziya ko‘rsatilmagan (02.12.2026 tekshirildi): manba sifatida narx.stat.uz ko‘rsatiladi",
+        attribution="narx.stat.uz",
+        file_kinds=(
+            FileKind(
+                "narxstat_weekly_csv",
+                "csv",
+                (
+                    "sana",
+                    "mahsulot_kodi",
+                    "mahsulot",
+                    "birlik",
+                    "toifa",
+                    "daraja",
+                    "saoto",
+                    "hudud",
+                    "viloyat_saoto",
+                    "viloyat",
+                    "narx_som",
+                ),
+                name_pattern=r"(?i)^narx(?:tahlil|stat)?-\d{4}-\d{2}-\d{2}\.csv$",
+            ),  # fmt: skip
+        ),
+        datasets=(
+            Dataset(
+                "narxstat_weekly",
+                "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
+                "district_retail_prices",
+                "week",
+                (
+                    "Hudud (viloyat) va tuman o‘rtacha narxlari; sotuvchi emas. Fayllarni inson narx.stat.uz/data "
+                    "sahifasidan brauzerda yuklab olgan (02.12.2026).",
+                    "Kuzatuv sanasi e’lon qilingan haftaning dushanbasi; e’lon kuni (chorshanba) izohda.",
+                    "Haftalik qator: 4 haftalik (28 kun) o‘zgarish 716-qarordagi 30 kunlik qoida bilan bir xil emas.",
+                    "1-navli bug‘doy unidan non «qolipli non» emas; yangi sog‘ilgan sut «sut (qadoqlangan)» emas: "
+                    "716-ro‘yxatga bog‘lanishi «tekshirilishi kerak» deb belgilangan.",
+                ),
+            ),
+        ),
+    ),
+    SourceSpec(
         id="cbu_rates",
         name="O‘zbekiston Markaziy banki: USD/UZS rasmiy kursi",
         kind="http_public",
@@ -396,7 +454,15 @@ SOURCES: tuple[SourceSpec, ...] = (
         expected_cadence="static",
         homepage_url=None,
         license=None,
-        file_kinds=(FileKind("price_observation_csv_v1", "csv", PRICE_CSV_V1, name_pattern=r".*\.csv$"),),
+        file_kinds=(
+            FileKind(
+                "price_observation_csv_v1",
+                "csv",
+                PRICE_CSV_V1,
+                column_patterns=(r"^omil_(turi|izohi|manbasi)$",),  # v1.1: an optional documented event
+                name_pattern=r".*\.csv$",
+            ),
+        ),
         datasets=(),
     ),
     SourceSpec(

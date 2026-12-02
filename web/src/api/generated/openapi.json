@@ -548,9 +548,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "type": "object",
-         "title": "Response Audit Verify Api V1 Admin Audit Verify Get"
+         "$ref": "#/components/schemas/AuditVerifyOut"
         }
        }
       }
@@ -3278,14 +3276,16 @@
     "tags": [
      "surveillance"
     ],
-    "summary": "Namuna CSV v1 fayli (uzex.uz shakar, 508 qator, observed_public)",
-    "description": "The reference file as stored (data/reference/SOURCES.md gives its source and checksum); upload it as-is with\ndata_class observed_public.",
+    "summary": "Namuna fayl (olib tashlangan)",
+    "description": "Withdrawn (README decision 13): no reference file is served. The route stays so old links get the reason.",
     "operationId": "get_upload_sample_api_v1_surveillance_upload_sample_get",
     "responses": {
      "200": {
       "description": "Successful Response",
       "content": {
-       "text/csv": {}
+       "application/json": {
+        "schema": {}
+       }
       }
      }
     }
@@ -4656,6 +4656,23 @@
        "default": 3.0,
        "title": "Min Gap Pp"
       }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
      }
     ],
     "responses": {
@@ -4825,6 +4842,23 @@
        "exclusiveMinimum": 0.0,
        "default": 0.05,
        "title": "Fdr"
+      }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
       }
      }
     ],
@@ -5022,6 +5056,23 @@
       }
      },
      {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
+     },
+     {
       "name": "repeat_window_weeks",
       "in": "query",
       "required": false,
@@ -5075,6 +5126,20 @@
        "minLength": 1,
        "maxLength": 120,
        "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "retail_shelf",
+        "receipt_line"
+       ],
+       "type": "string",
+       "default": "retail_shelf",
+       "title": "Price Type"
       }
      },
      {
@@ -8272,6 +8337,1818 @@
     }
    }
   },
+  "/api/v1/cases": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruvlar navbati",
+    "operationId": "get_cases_api_v1_cases_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "open",
+         "in_review",
+         "awaiting_evidence",
+         "escalated",
+         "closed_no_action",
+         "closed_referred"
+        ],
+        "type": "string"
+       },
+       "default": [],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "priority",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "high",
+         "medium",
+         "low"
+        ],
+        "type": "string"
+       },
+       "default": [],
+       "title": "Priority"
+      }
+     },
+     {
+      "name": "assignee",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Assignee"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "signal_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 300,
+       "default": [],
+       "title": "Signal Key"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_CaseSummary_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruv ochish",
+    "operationId": "post_case_api_v1_cases_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CaseCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/assignable-users": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tayinlash mumkin bo‘lgan foydalanuvchilar",
+    "operationId": "get_assignable_users_api_v1_cases_assignable_users_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/UserRef"
+         },
+         "type": "array",
+         "title": "Response Get Assignable Users Api V1 Cases Assignable Users Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruv",
+    "operationId": "get_case_api_v1_cases__case_id__get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruvni tahrirlash",
+    "operationId": "patch_case_api_v1_cases__case_id__patch",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CasePatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/status": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Holatni o‘zgartirish",
+    "operationId": "post_status_api_v1_cases__case_id__status_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StatusChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/members": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "A’zo tayinlash",
+    "operationId": "post_member_api_v1_cases__case_id__members_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MemberAdd"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/members/{user_id}": {
+   "delete": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "A’zoni olib tashlash",
+    "operationId": "delete_member_api_v1_cases__case_id__members__user_id__delete",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     },
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/notes": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Izoh qo‘shish",
+    "operationId": "post_note_api_v1_cases__case_id__notes_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NoteCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NoteOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/signals": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Signal bog‘lash",
+    "operationId": "post_signal_api_v1_cases__case_id__signals_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SignalLink"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/evidence": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Dalil qo‘shish",
+    "operationId": "post_evidence_api_v1_cases__case_id__evidence_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EvidenceCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvidenceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/attachments": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Ilova fayl",
+    "description": "Authorisation and the declared size are checked before the multipart body is parsed; the type is sniffed\nfrom the bytes.",
+    "operationId": "post_attachment_api_v1_cases__case_id__attachments_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvidenceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/evidence/{evidence_id}": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Dalil (muzlatilgan nusxa)",
+    "operationId": "get_evidence_api_v1_cases__case_id__evidence__evidence_id__get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     },
+     {
+      "name": "evidence_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Evidence Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvidenceDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/evidence/{evidence_id}/download": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Ilova faylni yuklab olish",
+    "operationId": "download_evidence_api_v1_cases__case_id__evidence__evidence_id__download_get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     },
+     {
+      "name": "evidence_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Evidence Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/events": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruv tarixi",
+    "operationId": "get_events_api_v1_cases__case_id__events_get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/CaseEventOut"
+         },
+         "title": "Response Get Events Api V1 Cases  Case Id  Events Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cases/{case_id}/reports": {
+   "post": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Hisobot tuzish",
+    "operationId": "post_report_api_v1_cases__case_id__reports_post",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruv hisobotlari",
+    "operationId": "get_reports_api_v1_cases__case_id__reports_get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ReportOut"
+         },
+         "title": "Response Get Reports Api V1 Cases  Case Id  Reports Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reports/{report_id}/download": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Hisobotni yuklab olish",
+    "operationId": "download_report_api_v1_reports__report_id__download_get",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Report Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/status": {
+   "get": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Ruxsatli eksport holati (kirish kutilmoqda)",
+    "operationId": "get_status_api_v1_fiscal_status_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FiscalStatus"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/sources": {
+   "get": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Ikki kirish yo‘li: holat va haqiqiy sonlar",
+    "operationId": "get_sources_api_v1_fiscal_sources_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/FiscalSourceOut"
+         },
+         "type": "array",
+         "title": "Response Get Sources Api V1 Fiscal Sources Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/contract": {
+   "get": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Ruxsatli eksport formati (fiscal_export v1)",
+    "operationId": "get_contract_api_v1_fiscal_contract_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FiscalContract"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/receipt-checks/link": {
+   "post": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Chek QR havolasini tekshirish",
+    "description": "Parses and validates the link only. The server never opens it.",
+    "operationId": "post_link_api_v1_fiscal_receipt_checks_link_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReceiptLinkIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReceiptLinkOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/receipt-checks": {
+   "post": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Chekni yuborish",
+    "operationId": "post_receipt_check_api_v1_fiscal_receipt_checks_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReceiptCheckIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReceiptCheckOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/imports": {
+   "post": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Ruxsatli fiskal eksportni yuklash",
+    "operationId": "post_import_api_v1_fiscal_imports_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_post_import_api_v1_fiscal_imports_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImportOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/reprocess": {
+   "post": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Yaxlitlik qoidalarini qayta ishlatish",
+    "operationId": "post_reprocess_api_v1_fiscal_reprocess_post",
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobRef"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/receipts": {
+   "get": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Cheklar (bitta manba)",
+    "operationId": "get_receipts_api_v1_fiscal_receipts_get",
+    "parameters": [
+     {
+      "name": "source_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(soliq_receipt_check|soliq_fiscal)$",
+       "title": "Source Id"
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "State"
+      }
+     },
+     {
+      "name": "merchant_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Merchant Id"
+      }
+     },
+     {
+      "name": "rule_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Rule Id"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_ReceiptSummary_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/receipts/{receipt_id}": {
+   "get": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Chek: satrlar, signallar, tarix",
+    "operationId": "get_receipt_api_v1_fiscal_receipts__receipt_id__get",
+    "parameters": [
+     {
+      "name": "receipt_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Receipt Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReceiptDetailOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/receipts/{receipt_id}/review": {
+   "post": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Ishonchlilik qarori",
+    "operationId": "post_review_api_v1_fiscal_receipts__receipt_id__review_post",
+    "parameters": [
+     {
+      "name": "receipt_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Receipt Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReviewDecision"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReceiptDetailOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/merchants": {
+   "get": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Sotuvchilar sifati (kodlar)",
+    "operationId": "get_merchants_api_v1_fiscal_merchants_get",
+    "parameters": [
+     {
+      "name": "source_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(soliq_receipt_check|soliq_fiscal)$",
+       "title": "Source Id"
+      }
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "pattern": "^(receipts|eligible_share|quarantined)$",
+       "default": "receipts",
+       "title": "Sort"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_MerchantQuality_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/integrity/summary": {
+   "get": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Yaxlitlik: holatlar va qoidalar",
+    "operationId": "get_integrity_summary_api_v1_fiscal_integrity_summary_get",
+    "parameters": [
+     {
+      "name": "source_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(soliq_receipt_check|soliq_fiscal)$",
+       "title": "Source Id"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/mxik": {
+   "get": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "MXIK → reyestr tovari moslashtirish va dalillari",
+    "operationId": "get_mxik_api_v1_fiscal_mxik_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MxikOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/series": {
+   "get": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Kunlik narx qatori: filial va SKU",
+    "operationId": "get_series_api_v1_fiscal_series_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(fiscal_receipt_check|fiscal_authorized_export)$",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "include_ineligible",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Include Ineligible"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/impact": {
+   "get": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Istisnolarning narxga ta’siri",
+    "operationId": "get_impact_api_v1_fiscal_impact_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(fiscal_receipt_check|fiscal_authorized_export)$",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/fiscal/sampling": {
+   "get": {
+    "tags": [
+     "fiscal"
+    ],
+    "summary": "Namuna qamrovi va cheklovlari",
+    "operationId": "get_sampling_api_v1_fiscal_sampling_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(fiscal_receipt_check|fiscal_authorized_export)$",
+       "title": "Dataset Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/public/highlights": {
    "get": {
     "tags": [
@@ -8286,6 +10163,94 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/PublicHighlights"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/evidence/{number_id}": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Ko‘rsatkich isboti: manba fayllari, aniq qatorlar, formula va metod versiyasi",
+    "operationId": "get_evidence_api_v1_public_evidence__number_id__get",
+    "parameters": [
+     {
+      "name": "number_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 96,
+       "pattern": "^[a-z0-9][a-z0-9._~-]{0,95}$",
+       "description": "e.g. cbu.base_rate",
+       "title": "Number Id"
+      },
+      "description": "e.g. cbu.base_rate"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicEvidence"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/evidence/{number_id}/pack": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Ko‘rsatkich isboti to‘plami (zip)",
+    "operationId": "get_evidence_pack_api_v1_public_evidence__number_id__pack_get",
+    "parameters": [
+     {
+      "name": "number_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 96,
+       "pattern": "^[a-z0-9][a-z0-9._~-]{0,95}$",
+       "description": "e.g. cbu.base_rate",
+       "title": "Number Id"
+      },
+      "description": "e.g. cbu.base_rate"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "rows.csv, sources.csv, method.json",
+      "content": {
+       "application/zip": {}
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
         }
        }
       }
@@ -9068,6 +11033,35 @@
     ],
     "title": "AuditEventOut"
    },
+   "AuditVerifyOut": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "checked": {
+      "type": "integer",
+      "title": "Checked"
+     },
+     "broken_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Broken At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok",
+     "checked"
+    ],
+    "title": "AuditVerifyOut"
+   },
    "AxisScale": {
     "type": "string",
     "enum": [
@@ -9248,6 +11242,31 @@
      "file"
     ],
     "title": "Body_post_file_api_v1_sources__source_id__files_post"
+   },
+   "Body_post_import_api_v1_fiscal_imports_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     },
+     "mapping_version": {
+      "type": "integer",
+      "title": "Mapping Version",
+      "default": 1
+     },
+     "mode": {
+      "type": "string",
+      "pattern": "^(incremental|backfill)$",
+      "title": "Mode",
+      "default": "incremental"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file"
+    ],
+    "title": "Body_post_import_api_v1_fiscal_imports_post"
    },
    "Body_post_verify_upload_api_v1_surveillance_verify_upload_post": {
     "properties": {
@@ -9487,6 +11506,661 @@
      "created_at"
     ],
     "title": "CalibrationRunOut"
+   },
+   "CaseCreate": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Title"
+     },
+     "summary": {
+      "type": "string",
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Summary"
+     },
+     "priority": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "high",
+         "medium",
+         "low"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Priority"
+     },
+     "signal_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Signal Ids"
+     },
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "period_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period Start"
+     },
+     "period_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period End"
+     },
+     "data_class": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Provenance"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "summary"
+    ],
+    "title": "CaseCreate"
+   },
+   "CaseDetail": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "number": {
+      "type": "string",
+      "title": "Number"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "in_review",
+       "awaiting_evidence",
+       "escalated",
+       "closed_no_action",
+       "closed_referred"
+      ],
+      "title": "Status"
+     },
+     "priority": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ],
+      "title": "Priority"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "lead": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UserRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "signal_count": {
+      "type": "integer",
+      "title": "Signal Count"
+     },
+     "evidence_count": {
+      "type": "integer",
+      "title": "Evidence Count"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "priority_assessment": {
+      "$ref": "#/components/schemas/PriorityAssessment"
+     },
+     "summary": {
+      "type": "string",
+      "title": "Summary"
+     },
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "period_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period Start"
+     },
+     "period_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period End"
+     },
+     "outcome_rationale": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Outcome Rationale"
+     },
+     "closed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closed At"
+     },
+     "members": {
+      "items": {
+       "$ref": "#/components/schemas/MemberOut"
+      },
+      "type": "array",
+      "title": "Members"
+     },
+     "signals": {
+      "items": {
+       "$ref": "#/components/schemas/CaseSignalOut"
+      },
+      "type": "array",
+      "title": "Signals"
+     },
+     "data_classes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Data Classes"
+     },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/EvidenceOut"
+      },
+      "type": "array",
+      "title": "Evidence"
+     },
+     "notes": {
+      "items": {
+       "$ref": "#/components/schemas/NoteOut"
+      },
+      "type": "array",
+      "title": "Notes"
+     },
+     "allowed_transitions": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "open",
+        "in_review",
+        "awaiting_evidence",
+        "escalated",
+        "closed_no_action",
+        "closed_referred"
+       ]
+      },
+      "type": "array",
+      "title": "Allowed Transitions"
+     },
+     "permissions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Permissions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "title",
+     "status",
+     "priority",
+     "product_key",
+     "region_id",
+     "lead",
+     "signal_count",
+     "evidence_count",
+     "updated_at",
+     "created_at",
+     "priority_assessment",
+     "summary",
+     "dataset_id",
+     "period_start",
+     "period_end",
+     "outcome_rationale",
+     "closed_at",
+     "members",
+     "signals",
+     "data_classes",
+     "evidence",
+     "notes",
+     "allowed_transitions",
+     "permissions"
+    ],
+    "title": "CaseDetail"
+   },
+   "CaseEventOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "At"
+     },
+     "actor": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UserRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "type": {
+      "type": "string",
+      "title": "Type"
+     },
+     "data": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Data"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "at",
+     "actor",
+     "type",
+     "data"
+    ],
+    "title": "CaseEventOut"
+   },
+   "CasePatch": {
+    "properties": {
+     "title": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 3
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 20000,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Summary"
+     },
+     "priority": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "high",
+         "medium",
+         "low"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Priority"
+     }
+    },
+    "type": "object",
+    "title": "CasePatch"
+   },
+   "CaseSignalOut": {
+    "properties": {
+     "signal_key": {
+      "type": "string",
+      "title": "Signal Key"
+     },
+     "signal_id": {
+      "type": "string",
+      "title": "Signal Id"
+     },
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "linked_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Linked At"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "engine": {
+      "type": "string",
+      "title": "Engine"
+     },
+     "priority_tier": {
+      "type": "string",
+      "title": "Priority Tier"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "price_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Type"
+     },
+     "period_start": {
+      "type": "string",
+      "format": "date",
+      "title": "Period Start"
+     },
+     "period_end": {
+      "type": "string",
+      "format": "date",
+      "title": "Period End"
+     }
+    },
+    "type": "object",
+    "required": [
+     "signal_key",
+     "signal_id",
+     "snapshot_id",
+     "title",
+     "kind",
+     "linked_at",
+     "data_class",
+     "dataset_id",
+     "engine",
+     "priority_tier",
+     "product_key",
+     "entity_id",
+     "price_type",
+     "period_start",
+     "period_end"
+    ],
+    "title": "CaseSignalOut"
+   },
+   "CaseSummary": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "number": {
+      "type": "string",
+      "title": "Number"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "in_review",
+       "awaiting_evidence",
+       "escalated",
+       "closed_no_action",
+       "closed_referred"
+      ],
+      "title": "Status"
+     },
+     "priority": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ],
+      "title": "Priority"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "lead": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/UserRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "signal_count": {
+      "type": "integer",
+      "title": "Signal Count"
+     },
+     "evidence_count": {
+      "type": "integer",
+      "title": "Evidence Count"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "priority_assessment": {
+      "$ref": "#/components/schemas/PriorityAssessment"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "title",
+     "status",
+     "priority",
+     "product_key",
+     "region_id",
+     "lead",
+     "signal_count",
+     "evidence_count",
+     "updated_at",
+     "created_at",
+     "priority_assessment"
+    ],
+    "title": "CaseSummary"
    },
    "ChartBlock": {
     "properties": {
@@ -9765,6 +12439,47 @@
      "network"
     ],
     "title": "ChartType"
+   },
+   "ClaimOut": {
+    "properties": {
+     "claim_ref": {
+      "type": "string",
+      "title": "Claim Ref"
+     },
+     "claimant": {
+      "type": "string",
+      "title": "Claimant"
+     },
+     "claimed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Claimed At"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "status_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "claim_ref",
+     "claimant",
+     "claimed_at",
+     "status",
+     "status_reason"
+    ],
+    "title": "ClaimOut"
    },
    "ColumnProfileOut": {
     "properties": {
@@ -11947,6 +14662,30 @@
       },
       "type": "array",
       "title": "Observation Ids"
+     },
+     "last_observation_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Observation Date"
+     },
+     "stale": {
+      "type": "boolean",
+      "title": "Stale",
+      "default": false
+     },
+     "signal_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Signal Ids"
      }
     },
     "type": "object",
@@ -12183,6 +14922,285 @@
      "refs"
     ],
     "title": "EvidenceBlock"
+   },
+   "EvidenceCreate": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "observation_set",
+       "analysis_result",
+       "chart",
+       "signal_snapshot"
+      ],
+      "title": "Kind"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "service": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Service"
+     },
+     "params": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Params"
+     },
+     "deal_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 500,
+      "title": "Deal Ids"
+     },
+     "signal_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signal Id"
+     },
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "observation_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 500,
+      "title": "Observation Ids"
+     },
+     "result_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Result Id"
+     },
+     "chart": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Chart"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "title"
+    ],
+    "title": "EvidenceCreate"
+   },
+   "EvidenceDetail": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "content_sha256": {
+      "type": "string",
+      "title": "Content Sha256"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "media_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Media Type"
+     },
+     "created_by": {
+      "$ref": "#/components/schemas/UserRef"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Payload"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "data_class",
+     "title",
+     "description",
+     "content_sha256",
+     "snapshot_id",
+     "media_type",
+     "created_by",
+     "created_at",
+     "payload"
+    ],
+    "title": "EvidenceDetail"
+   },
+   "EvidenceOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "content_sha256": {
+      "type": "string",
+      "title": "Content Sha256"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "media_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Media Type"
+     },
+     "created_by": {
+      "$ref": "#/components/schemas/UserRef"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "data_class",
+     "title",
+     "description",
+     "content_sha256",
+     "snapshot_id",
+     "media_type",
+     "created_by",
+     "created_at"
+    ],
+    "title": "EvidenceOut"
    },
    "ExplanationOut": {
     "properties": {
@@ -12690,6 +15708,50 @@
     ],
     "title": "FactorStatus"
    },
+   "FieldDefinition": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "required": {
+      "type": "boolean",
+      "title": "Required"
+     },
+     "type": {
+      "type": "string",
+      "title": "Type"
+     },
+     "description_uz": {
+      "type": "string",
+      "title": "Description Uz"
+     },
+     "personal_data": {
+      "type": "boolean",
+      "title": "Personal Data",
+      "default": false
+     },
+     "example": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Example"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "required",
+     "type",
+     "description_uz"
+    ],
+    "title": "FieldDefinition"
+   },
    "FileKindOut": {
     "properties": {
      "kind": {
@@ -12793,6 +15855,227 @@
      "refs"
     ],
     "title": "FindingBlock"
+   },
+   "FiscalContract": {
+    "properties": {
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     },
+     "mappings": {
+      "items": {
+       "$ref": "#/components/schemas/MappingVersion"
+      },
+      "type": "array",
+      "title": "Mappings"
+     }
+    },
+    "type": "object",
+    "required": [
+     "note_uz",
+     "mappings"
+    ],
+    "title": "FiscalContract"
+   },
+   "FiscalSourceOut": {
+    "properties": {
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "path": {
+      "type": "string",
+      "enum": [
+       "authorized_export",
+       "receipt_check"
+      ],
+      "title": "Path"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "provenance": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "integration_state": {
+      "type": "string",
+      "title": "Integration State"
+     },
+     "integration_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Integration Note"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "limitation_uz": {
+      "type": "string",
+      "title": "Limitation Uz"
+     },
+     "receipts": {
+      "type": "integer",
+      "title": "Receipts"
+     },
+     "lines": {
+      "type": "integer",
+      "title": "Lines"
+     },
+     "merchants": {
+      "type": "integer",
+      "title": "Merchants"
+     },
+     "by_state": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "By State"
+     },
+     "eligible_receipts": {
+      "type": "integer",
+      "title": "Eligible Receipts"
+     },
+     "first_purchase_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First Purchase At"
+     },
+     "last_purchase_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Purchase At"
+     },
+     "last_received_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Received At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "source_id",
+     "path",
+     "dataset_id",
+     "provenance",
+     "integration_state",
+     "integration_note",
+     "label_uz",
+     "limitation_uz",
+     "receipts",
+     "lines",
+     "merchants",
+     "by_state",
+     "eligible_receipts",
+     "first_purchase_at",
+     "last_purchase_at",
+     "last_received_at"
+    ],
+    "title": "FiscalSourceOut",
+    "description": "One input path: its data class and integration state, and the real counts in the operational store."
+   },
+   "FiscalStatus": {
+    "properties": {
+     "integration_state": {
+      "type": "string",
+      "title": "Integration State"
+     },
+     "integration_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Integration Note"
+     },
+     "authorized_sources": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Authorized Sources"
+     },
+     "receipts": {
+      "type": "integer",
+      "title": "Receipts"
+     },
+     "lines": {
+      "type": "integer",
+      "title": "Lines"
+     },
+     "claims": {
+      "type": "integer",
+      "title": "Claims"
+     },
+     "by_state": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "By State"
+     },
+     "last_import_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Import At"
+     },
+     "evaluation_data_loaded": {
+      "type": "boolean",
+      "title": "Evaluation Data Loaded"
+     }
+    },
+    "type": "object",
+    "required": [
+     "integration_state",
+     "integration_note",
+     "authorized_sources",
+     "receipts",
+     "lines",
+     "claims",
+     "by_state",
+     "last_import_at",
+     "evaluation_data_loaded"
+    ],
+    "title": "FiscalStatus"
    },
    "FollowUpAction": {
     "properties": {
@@ -12967,6 +16250,53 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "ImportOut": {
+    "properties": {
+     "file_id": {
+      "type": "string",
+      "title": "File Id"
+     },
+     "sha256": {
+      "type": "string",
+      "title": "Sha256"
+     },
+     "duplicate": {
+      "type": "boolean",
+      "title": "Duplicate"
+     },
+     "job_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job Id"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file_id",
+     "sha256",
+     "duplicate",
+     "job_id",
+     "run_id"
+    ],
+    "title": "ImportOut"
    },
    "IngestionErrorOut": {
     "properties": {
@@ -13300,6 +16630,75 @@
     ],
     "title": "IngestionRunOut"
    },
+   "IntegritySignalOut": {
+    "properties": {
+     "rule_id": {
+      "type": "string",
+      "title": "Rule Id"
+     },
+     "signal_class": {
+      "type": "string",
+      "enum": [
+       "validation_failure",
+       "consistency_conflict",
+       "statistical_anomaly"
+      ],
+      "title": "Signal Class"
+     },
+     "severity": {
+      "type": "string",
+      "enum": [
+       "info",
+       "low",
+       "medium",
+       "high"
+      ],
+      "title": "Severity"
+     },
+     "reason_code": {
+      "type": "string",
+      "title": "Reason Code"
+     },
+     "details": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Details"
+     },
+     "model_version": {
+      "type": "string",
+      "title": "Model Version"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "resolved_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rule_id",
+     "signal_class",
+     "severity",
+     "reason_code",
+     "details",
+     "model_version",
+     "created_at",
+     "resolved_at"
+    ],
+    "title": "IntegritySignalOut"
+   },
    "JobOut": {
     "properties": {
      "id": {
@@ -13616,6 +17015,205 @@
     ],
     "title": "LimitationBlock"
    },
+   "LineDetailOut": {
+    "properties": {
+     "line_no": {
+      "type": "integer",
+      "title": "Line No"
+     },
+     "classification_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Classification Code"
+     },
+     "gtin": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gtin"
+     },
+     "product_name": {
+      "type": "string",
+      "title": "Product Name"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "quantity": {
+      "type": "string",
+      "title": "Quantity"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "unit_price": {
+      "type": "string",
+      "title": "Unit Price"
+     },
+     "effective_unit_price": {
+      "type": "string",
+      "title": "Effective Unit Price"
+     },
+     "line_total": {
+      "type": "string",
+      "title": "Line Total"
+     },
+     "discount": {
+      "type": "string",
+      "title": "Discount"
+     },
+     "vat_rate": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vat Rate"
+     },
+     "committent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Committent"
+     }
+    },
+    "type": "object",
+    "required": [
+     "line_no",
+     "classification_code",
+     "gtin",
+     "product_name",
+     "product_key",
+     "product_id",
+     "quantity",
+     "unit",
+     "unit_price",
+     "effective_unit_price",
+     "line_total",
+     "discount",
+     "vat_rate",
+     "committent"
+    ],
+    "title": "LineDetailOut"
+   },
+   "LineOut": {
+    "properties": {
+     "line_no": {
+      "type": "integer",
+      "title": "Line No"
+     },
+     "classification_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Classification Code"
+     },
+     "gtin": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gtin"
+     },
+     "product_name": {
+      "type": "string",
+      "title": "Product Name"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "quantity": {
+      "type": "string",
+      "title": "Quantity"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "unit_price": {
+      "type": "string",
+      "title": "Unit Price"
+     },
+     "line_total": {
+      "type": "string",
+      "title": "Line Total"
+     },
+     "discount": {
+      "type": "string",
+      "title": "Discount"
+     }
+    },
+    "type": "object",
+    "required": [
+     "line_no",
+     "classification_code",
+     "gtin",
+     "product_name",
+     "product_key",
+     "quantity",
+     "unit",
+     "unit_price",
+     "line_total",
+     "discount"
+    ],
+    "title": "LineOut"
+   },
    "LineageOut": {
     "properties": {
      "dataset_id": {
@@ -13774,6 +17372,159 @@
     ],
     "title": "LoginIn"
    },
+   "ManualLineIn": {
+    "properties": {
+     "line_no": {
+      "type": "integer",
+      "maximum": 500.0,
+      "minimum": 1.0,
+      "title": "Line No"
+     },
+     "product_name": {
+      "type": "string",
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Product Name"
+     },
+     "mxik_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mxik Code"
+     },
+     "gtin": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gtin"
+     },
+     "quantity": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Quantity"
+     },
+     "unit": {
+      "type": "string",
+      "maxLength": 20,
+      "minLength": 1,
+      "title": "Unit"
+     },
+     "line_amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Line Amount"
+     },
+     "line_discount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Line Discount",
+      "default": "0"
+     },
+     "vat_rate": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vat Rate"
+     },
+     "line_vat_amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Line Vat Amount"
+     },
+     "committent_tin": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^(\\d{9}|\\d{14})$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Committent Tin"
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 60
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "confirmed": {
+      "type": "boolean",
+      "title": "Confirmed"
+     }
+    },
+    "type": "object",
+    "required": [
+     "line_no",
+     "product_name",
+     "quantity",
+     "unit",
+     "line_amount",
+     "confirmed"
+    ],
+    "title": "ManualLineIn",
+    "description": "One line transcribed from the official receipt page. `confirmed` must be true: every line, including a line a\npre-fill assistant proposes later, is confirmed by the analyst before it is stored."
+   },
    "MapEntryIn": {
     "properties": {
      "product_id": {
@@ -13805,6 +17556,68 @@
      "rationale"
     ],
     "title": "MapEntryIn"
+   },
+   "MappingVersion": {
+    "properties": {
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "draft",
+       "active",
+       "retired"
+      ],
+      "title": "Status"
+     },
+     "formats": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "csv",
+        "jsonl"
+       ]
+      },
+      "type": "array",
+      "title": "Formats"
+     },
+     "record_types": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "receipt",
+        "line",
+        "claim",
+        "correction",
+        "refund",
+        "verification"
+       ]
+      },
+      "type": "array",
+      "title": "Record Types"
+     },
+     "fields": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/FieldDefinition"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Fields"
+     }
+    },
+    "type": "object",
+    "required": [
+     "version",
+     "status",
+     "formats",
+     "record_types",
+     "fields"
+    ],
+    "title": "MappingVersion"
    },
    "MatrixCell": {
     "properties": {
@@ -14103,6 +17916,23 @@
      "episodes_in_window": {
       "type": "integer",
       "title": "Episodes In Window"
+     },
+     "last_observation_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Observation Date"
+     },
+     "stale": {
+      "type": "boolean",
+      "title": "Stale",
+      "default": false
      }
     },
     "type": "object",
@@ -14127,6 +17957,122 @@
      "episodes_in_window"
     ],
     "title": "MatrixRow"
+   },
+   "MemberAdd": {
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "title": "User Id"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "lead",
+       "analyst",
+       "reviewer",
+       "observer"
+      ],
+      "title": "Role"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user_id",
+     "role"
+    ],
+    "title": "MemberAdd"
+   },
+   "MemberOut": {
+    "properties": {
+     "user": {
+      "$ref": "#/components/schemas/UserRef"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "lead",
+       "analyst",
+       "reviewer",
+       "observer"
+      ],
+      "title": "Role"
+     },
+     "added_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Added At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user",
+     "role",
+     "added_at"
+    ],
+    "title": "MemberOut"
+   },
+   "MerchantQuality": {
+    "properties": {
+     "merchant_id": {
+      "type": "string",
+      "title": "Merchant Id"
+     },
+     "merchant": {
+      "type": "string",
+      "title": "Merchant"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "receipts": {
+      "type": "integer",
+      "title": "Receipts"
+     },
+     "eligible_share": {
+      "type": "number",
+      "title": "Eligible Share"
+     },
+     "quarantined": {
+      "type": "integer",
+      "title": "Quarantined"
+     },
+     "rejected": {
+      "type": "integer",
+      "title": "Rejected"
+     },
+     "signals_by_class": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Signals By Class"
+     },
+     "duplicate_claim_receipts": {
+      "type": "integer",
+      "title": "Duplicate Claim Receipts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "merchant_id",
+     "merchant",
+     "region_id",
+     "receipts",
+     "eligible_share",
+     "quarantined",
+     "rejected",
+     "signals_by_class",
+     "duplicate_claim_receipts"
+    ],
+    "title": "MerchantQuality"
    },
    "MethodInfo": {
     "properties": {
@@ -14308,6 +18254,106 @@
     ],
     "title": "MonitoringRule"
    },
+   "MxikMappingOut": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "match": {
+      "type": "string",
+      "enum": [
+       "exact",
+       "prefix"
+      ],
+      "title": "Match"
+     },
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "product_label_uz": {
+      "type": "string",
+      "title": "Product Label Uz"
+     },
+     "registries": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Registries"
+     },
+     "method": {
+      "type": "string",
+      "title": "Method"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "evidence": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Evidence"
+     },
+     "lines": {
+      "type": "integer",
+      "title": "Lines"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "match",
+     "product_id",
+     "product_label_uz",
+     "registries",
+     "method",
+     "status",
+     "evidence",
+     "lines",
+     "created_at"
+    ],
+    "title": "MxikMappingOut"
+   },
+   "MxikOut": {
+    "properties": {
+     "mappings": {
+      "items": {
+       "$ref": "#/components/schemas/MxikMappingOut"
+      },
+      "type": "array",
+      "title": "Mappings"
+     },
+     "goods": {
+      "items": {
+       "$ref": "#/components/schemas/RegistryGoodOut"
+      },
+      "type": "array",
+      "title": "Goods"
+     },
+     "unmapped_codes": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Unmapped Codes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mappings",
+     "goods",
+     "unmapped_codes"
+    ],
+    "title": "MxikOut"
+   },
    "NarrativeBlock": {
     "properties": {
      "type": {
@@ -14335,6 +18381,155 @@
      "text"
     ],
     "title": "NarrativeBlock"
+   },
+   "NoteCreate": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "note",
+       "alternative_explanation",
+       "decision_rationale",
+       "review_comment"
+      ],
+      "title": "Kind",
+      "default": "note"
+     },
+     "supersedes_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Supersedes Id"
+     },
+     "body": {
+      "type": "string",
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Body"
+     },
+     "factor": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 80
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Factor"
+     },
+     "factor_status": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "tested",
+         "supported",
+         "unavailable",
+         "unresolved",
+         "rejected"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Factor Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "body"
+    ],
+    "title": "NoteCreate"
+   },
+   "NoteOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "note",
+       "alternative_explanation",
+       "decision_rationale",
+       "review_comment"
+      ],
+      "title": "Kind"
+     },
+     "body": {
+      "type": "string",
+      "title": "Body"
+     },
+     "factor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Factor"
+     },
+     "factor_status": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "tested",
+         "supported",
+         "unavailable",
+         "unresolved",
+         "rejected"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Factor Status"
+     },
+     "supersedes_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Supersedes Id"
+     },
+     "created_by": {
+      "$ref": "#/components/schemas/UserRef"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "body",
+     "factor",
+     "factor_status",
+     "supersedes_id",
+     "created_by",
+     "created_at"
+    ],
+    "title": "NoteOut"
    },
    "ObservationDatasetOut": {
     "properties": {
@@ -14708,6 +18903,54 @@
     ],
     "title": "Page[CalibrationRunOut]"
    },
+   "Page_CaseSummary_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/CaseSummary"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[CaseSummary]"
+   },
    "Page_DetectorEvaluationOut_": {
     "properties": {
      "items": {
@@ -14948,6 +19191,54 @@
     ],
     "title": "Page[JobOut]"
    },
+   "Page_MerchantQuality_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/MerchantQuality"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[MerchantQuality]"
+   },
    "Page_QuarantineItemOut_": {
     "properties": {
      "items": {
@@ -14995,6 +19286,54 @@
      "limit"
     ],
     "title": "Page[QuarantineItemOut]"
+   },
+   "Page_ReceiptSummary_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ReceiptSummary"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[ReceiptSummary]"
    },
    "Page_RunList_": {
     "properties": {
@@ -15852,6 +20191,154 @@
     "type": "object",
     "title": "PricingSpec"
    },
+   "PriorityAssessment": {
+    "properties": {
+     "tier": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "high",
+         "medium",
+         "low"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tier"
+     },
+     "rule_version": {
+      "type": "string",
+      "title": "Rule Version"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons"
+     },
+     "contributors": {
+      "items": {
+       "$ref": "#/components/schemas/PriorityContributor"
+      },
+      "type": "array",
+      "title": "Contributors"
+     },
+     "reliability": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reliability"
+     },
+     "note": {
+      "type": "string",
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tier",
+     "rule_version",
+     "reasons",
+     "contributors",
+     "reliability",
+     "note"
+    ],
+    "title": "PriorityAssessment",
+    "description": "Transparent case priority (01 module G): the tier, the rule lines that decided it and every contributor. Data\nreliability is a separate dimension and never folded into the tier. Never a probability."
+   },
+   "PriorityContributor": {
+    "properties": {
+     "engine": {
+      "type": "string",
+      "title": "Engine"
+     },
+     "signal_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signal Id"
+     },
+     "signal_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signal Key"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "tier": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ],
+      "title": "Tier"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "period_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period Start"
+     },
+     "period_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period End"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "engine",
+     "signal_id",
+     "signal_key",
+     "kind",
+     "tier",
+     "data_class",
+     "period_start",
+     "period_end",
+     "reason"
+    ],
+    "title": "PriorityContributor"
+   },
    "ProductMismatchSpec": {
     "properties": {
      "agents": {
@@ -15942,6 +20429,269 @@
     "title": "Provenance",
     "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage."
    },
+   "PublicEvidence": {
+    "properties": {
+     "number_id": {
+      "type": "string",
+      "title": "Number Id"
+     },
+     "title_uz": {
+      "type": "string",
+      "title": "Title Uz"
+     },
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "computed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Computed At"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "value": {
+      "type": "string",
+      "title": "Value"
+     },
+     "shown": {
+      "type": "string",
+      "title": "Shown"
+     },
+     "precision": {
+      "type": "integer",
+      "title": "Precision"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "formula": {
+      "type": "string",
+      "title": "Formula"
+     },
+     "method_id": {
+      "type": "string",
+      "title": "Method Id"
+     },
+     "method_version": {
+      "type": "string",
+      "title": "Method Version"
+     },
+     "window_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Window Start"
+     },
+     "window_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Window End"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "title": "As Of"
+     },
+     "stale": {
+      "type": "boolean",
+      "title": "Stale"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/PublicEvidenceSource"
+      },
+      "type": "array",
+      "title": "Sources"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/PublicEvidenceRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     },
+     "verify_command": {
+      "type": "string",
+      "title": "Verify Command"
+     }
+    },
+    "type": "object",
+    "required": [
+     "number_id",
+     "title_uz",
+     "snapshot_id",
+     "computed_at",
+     "data_class",
+     "value",
+     "shown",
+     "precision",
+     "unit",
+     "formula",
+     "method_id",
+     "method_version",
+     "window_start",
+     "window_end",
+     "as_of",
+     "stale",
+     "sources",
+     "rows",
+     "limitations",
+     "verify_command"
+    ],
+    "title": "PublicEvidence"
+   },
+   "PublicEvidenceRow": {
+    "properties": {
+     "role": {
+      "type": "string",
+      "enum": [
+       "start",
+       "end",
+       "value",
+       "context"
+      ],
+      "title": "Role"
+     },
+     "observation_id": {
+      "type": "string",
+      "title": "Observation Id"
+     },
+     "obs_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Obs Date"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "value": {
+      "type": "string",
+      "title": "Value"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "file_sha256": {
+      "type": "string",
+      "title": "File Sha256"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     }
+    },
+    "type": "object",
+    "required": [
+     "role",
+     "observation_id",
+     "obs_date",
+     "label",
+     "value",
+     "unit",
+     "file_sha256",
+     "url",
+     "line"
+    ],
+    "title": "PublicEvidenceRow",
+    "description": "One observation used, with its lineage: the raw file (sha256) and the line the adapter read it from."
+   },
+   "PublicEvidenceSource": {
+    "properties": {
+     "file_sha256": {
+      "type": "string",
+      "title": "File Sha256"
+     },
+     "file_name": {
+      "type": "string",
+      "title": "File Name"
+     },
+     "bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bytes"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "retrieved_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retrieved At"
+     },
+     "source_label": {
+      "type": "string",
+      "title": "Source Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file_sha256",
+     "file_name",
+     "bytes",
+     "url",
+     "retrieved_at",
+     "source_label"
+    ],
+    "title": "PublicEvidenceSource",
+    "description": "One stored raw file the number was read from."
+   },
    "PublicHighlight": {
     "properties": {
      "kind": {
@@ -15949,7 +20699,9 @@
       "enum": [
        "headline",
        "sugar_daily_range",
-       "usd_uzs"
+       "usd_uzs",
+       "exchange_quote",
+       "cbu_base_rate"
       ],
       "title": "Kind"
      },
@@ -15984,6 +20736,56 @@
      },
      "result": {
       "$ref": "#/components/schemas/AnalyticResult"
+     },
+     "number_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number Id"
+     },
+     "shown": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shown"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "stale": {
+      "type": "boolean",
+      "title": "Stale",
+      "default": false
+     },
+     "expected_cadence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Cadence"
      }
     },
     "type": "object",
@@ -16017,6 +20819,18 @@
       },
       "type": "array",
       "title": "Items"
+     },
+     "freshness_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Freshness Date"
      }
     },
     "type": "object",
@@ -16331,6 +21145,697 @@
     ],
     "title": "QuarantineItemOut"
    },
+   "ReceiptCheckIn": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "maxLength": 600,
+      "minLength": 10,
+      "title": "Url"
+     },
+     "fiscal_sign": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fiscal Sign"
+     },
+     "purchased_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Purchased At"
+     },
+     "receipt_kind": {
+      "type": "string",
+      "enum": [
+       "sale",
+       "refund",
+       "advance",
+       "credit"
+      ],
+      "title": "Receipt Kind",
+      "default": "sale"
+     },
+     "merchant_tin": {
+      "type": "string",
+      "pattern": "^(\\d{9}|\\d{14})$",
+      "title": "Merchant Tin"
+     },
+     "seller_kind": {
+      "type": "string",
+      "enum": [
+       "legal_entity",
+       "individual_entrepreneur",
+       "unknown"
+      ],
+      "title": "Seller Kind",
+      "default": "unknown"
+     },
+     "branch_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 60
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Branch Code"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 60
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "district": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "District"
+     },
+     "total_amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Total Amount"
+     },
+     "discount_amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Discount Amount",
+      "default": "0"
+     },
+     "vat_amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vat Amount"
+     },
+     "cash_amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cash Amount"
+     },
+     "card_amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Amount"
+     },
+     "other_amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Other Amount"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/ManualLineIn"
+      },
+      "type": "array",
+      "maxItems": 300,
+      "minItems": 1,
+      "title": "Lines"
+     },
+     "attested": {
+      "type": "boolean",
+      "title": "Attested"
+     },
+     "entry_method": {
+      "type": "string",
+      "const": "manual",
+      "title": "Entry Method",
+      "default": "manual"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url",
+     "merchant_tin",
+     "total_amount",
+     "lines",
+     "attested"
+    ],
+    "title": "ReceiptCheckIn"
+   },
+   "ReceiptCheckOut": {
+    "properties": {
+     "receipt_id": {
+      "type": "string",
+      "title": "Receipt Id"
+     },
+     "outcome": {
+      "type": "string",
+      "enum": [
+       "new",
+       "duplicate",
+       "conflict",
+       "already_observed"
+      ],
+      "title": "Outcome"
+     },
+     "reliability_state": {
+      "type": "string",
+      "title": "Reliability State"
+     },
+     "signals": {
+      "type": "integer",
+      "title": "Signals"
+     },
+     "mappings_created": {
+      "type": "integer",
+      "title": "Mappings Created"
+     }
+    },
+    "type": "object",
+    "required": [
+     "receipt_id",
+     "outcome",
+     "reliability_state",
+     "signals",
+     "mappings_created"
+    ],
+    "title": "ReceiptCheckOut"
+   },
+   "ReceiptDetailOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "purchased_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Purchased At"
+     },
+     "merchant": {
+      "type": "string",
+      "title": "Merchant"
+     },
+     "branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Branch"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "receipt_kind": {
+      "type": "string",
+      "title": "Receipt Kind"
+     },
+     "total_amount": {
+      "type": "string",
+      "title": "Total Amount"
+     },
+     "reliability_state": {
+      "type": "string",
+      "enum": [
+       "verified",
+       "accepted",
+       "accepted_with_limitations",
+       "pending_verification",
+       "quarantined",
+       "corrected",
+       "reversed",
+       "rejected"
+      ],
+      "title": "Reliability State"
+     },
+     "verification_status": {
+      "type": "string",
+      "title": "Verification Status"
+     },
+     "signal_count": {
+      "type": "integer",
+      "title": "Signal Count"
+     },
+     "claim_count": {
+      "type": "integer",
+      "title": "Claim Count"
+     },
+     "observation_count": {
+      "type": "integer",
+      "title": "Observation Count"
+     },
+     "fiscal_sign": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fiscal Sign"
+     },
+     "terminal_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terminal Id"
+     },
+     "receipt_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Receipt Number"
+     },
+     "discount_amount": {
+      "type": "string",
+      "title": "Discount Amount"
+     },
+     "vat_amount": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vat Amount"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/LineOut"
+      },
+      "type": "array",
+      "title": "Lines"
+     },
+     "claims": {
+      "items": {
+       "$ref": "#/components/schemas/ClaimOut"
+      },
+      "type": "array",
+      "title": "Claims"
+     },
+     "corrections": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Corrections"
+     },
+     "refunds": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Refunds"
+     },
+     "verifications": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Verifications"
+     },
+     "signals": {
+      "items": {
+       "$ref": "#/components/schemas/IntegritySignalOut"
+      },
+      "type": "array",
+      "title": "Signals"
+     },
+     "history": {
+      "items": {
+       "$ref": "#/components/schemas/StateChangeOut"
+      },
+      "type": "array",
+      "title": "History"
+     },
+     "provenance": {
+      "type": "string",
+      "title": "Provenance"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "seller_kind": {
+      "type": "string",
+      "title": "Seller Kind"
+     },
+     "receipt_link": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Receipt Link"
+     },
+     "payments": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Payments"
+     },
+     "line_details": {
+      "items": {
+       "$ref": "#/components/schemas/LineDetailOut"
+      },
+      "type": "array",
+      "title": "Line Details"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "purchased_at",
+     "merchant",
+     "branch",
+     "region_id",
+     "receipt_kind",
+     "total_amount",
+     "reliability_state",
+     "verification_status",
+     "signal_count",
+     "claim_count",
+     "observation_count",
+     "fiscal_sign",
+     "terminal_id",
+     "receipt_number",
+     "discount_amount",
+     "vat_amount",
+     "lines",
+     "claims",
+     "corrections",
+     "refunds",
+     "verifications",
+     "signals",
+     "history",
+     "provenance",
+     "source_id",
+     "dataset_id",
+     "seller_kind",
+     "receipt_link",
+     "payments",
+     "line_details"
+    ],
+    "title": "ReceiptDetailOut",
+    "description": "ReceiptDetail plus what the receipt screen shows: its dataset, the seller kind, the official receipt link (path\nb), the payments and lines with list and effective unit prices."
+   },
+   "ReceiptLinkIn": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "maxLength": 600,
+      "minLength": 10,
+      "title": "Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url"
+    ],
+    "title": "ReceiptLinkIn"
+   },
+   "ReceiptLinkOut": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "check",
+       "epi"
+      ],
+      "title": "Kind"
+     },
+     "terminal_id": {
+      "type": "string",
+      "title": "Terminal Id"
+     },
+     "receipt_number": {
+      "type": "string",
+      "title": "Receipt Number"
+     },
+     "issued_raw": {
+      "type": "string",
+      "title": "Issued Raw"
+     },
+     "issued_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issued At"
+     },
+     "fiscal_sign": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fiscal Sign"
+     },
+     "existing_receipt_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Existing Receipt Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url",
+     "kind",
+     "terminal_id",
+     "receipt_number",
+     "issued_raw",
+     "issued_at",
+     "fiscal_sign",
+     "existing_receipt_id"
+    ],
+    "title": "ReceiptLinkOut"
+   },
+   "ReceiptSummary": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "purchased_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Purchased At"
+     },
+     "merchant": {
+      "type": "string",
+      "title": "Merchant"
+     },
+     "branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Branch"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "receipt_kind": {
+      "type": "string",
+      "title": "Receipt Kind"
+     },
+     "total_amount": {
+      "type": "string",
+      "title": "Total Amount"
+     },
+     "reliability_state": {
+      "type": "string",
+      "enum": [
+       "verified",
+       "accepted",
+       "accepted_with_limitations",
+       "pending_verification",
+       "quarantined",
+       "corrected",
+       "reversed",
+       "rejected"
+      ],
+      "title": "Reliability State"
+     },
+     "verification_status": {
+      "type": "string",
+      "title": "Verification Status"
+     },
+     "signal_count": {
+      "type": "integer",
+      "title": "Signal Count"
+     },
+     "claim_count": {
+      "type": "integer",
+      "title": "Claim Count"
+     },
+     "observation_count": {
+      "type": "integer",
+      "title": "Observation Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "purchased_at",
+     "merchant",
+     "branch",
+     "region_id",
+     "receipt_kind",
+     "total_amount",
+     "reliability_state",
+     "verification_status",
+     "signal_count",
+     "claim_count",
+     "observation_count"
+    ],
+    "title": "ReceiptSummary"
+   },
    "RecordDecisionIn": {
     "properties": {
      "dataset_id": {
@@ -16527,6 +22032,50 @@
     ],
     "title": "ReferenceRateOut"
    },
+   "RegistryGoodOut": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "registries": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Registries"
+     },
+     "mapped_codes": {
+      "type": "integer",
+      "title": "Mapped Codes"
+     },
+     "lines": {
+      "type": "integer",
+      "title": "Lines"
+     },
+     "lines_by_source": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Lines By Source"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "label_uz",
+     "registries",
+     "mapped_codes",
+     "lines",
+     "lines_by_source"
+    ],
+    "title": "RegistryGoodOut"
+   },
    "RegistryOut": {
     "properties": {
      "id": {
@@ -16600,6 +22149,68 @@
      "all"
     ],
     "title": "Reliability"
+   },
+   "ReportOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "html",
+       "zip"
+      ],
+      "title": "Format"
+     },
+     "data_classes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Data Classes"
+     },
+     "sha256": {
+      "type": "string",
+      "title": "Sha256"
+     },
+     "bytes": {
+      "type": "integer",
+      "title": "Bytes"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "generated_by": {
+      "$ref": "#/components/schemas/UserRef"
+     },
+     "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Generated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "format",
+     "data_classes",
+     "sha256",
+     "bytes",
+     "snapshot_id",
+     "generated_by",
+     "generated_at"
+    ],
+    "title": "ReportOut"
    },
    "RequirementOut": {
     "properties": {
@@ -16786,6 +22397,33 @@
      "row_count"
     ],
     "title": "ResultTable"
+   },
+   "ReviewDecision": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "accept",
+       "accept_with_limitations",
+       "quarantine",
+       "reject",
+       "restore"
+      ],
+      "title": "Decision"
+     },
+     "rationale": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 5,
+      "title": "Rationale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "rationale"
+    ],
+    "title": "ReviewDecision"
    },
    "RoleOut": {
     "properties": {
@@ -17712,7 +23350,8 @@
      "group",
      "control",
      "benchmark",
-     "muted"
+     "muted",
+     "scenario"
     ],
     "title": "SeriesRole"
    },
@@ -18235,6 +23874,19 @@
      "start_day"
     ],
     "title": "ShockSpec"
+   },
+   "SignalLink": {
+    "properties": {
+     "signal_id": {
+      "type": "string",
+      "title": "Signal Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "signal_id"
+    ],
+    "title": "SignalLink"
    },
    "SignalOut": {
     "properties": {
@@ -19045,6 +24697,11 @@
       "title": "Observation Count",
       "default": 0
      },
+     "observation_ids_truncated": {
+      "type": "boolean",
+      "title": "Observation Ids Truncated",
+      "default": false
+     },
      "period_start": {
       "anyOf": [
        {
@@ -19110,6 +24767,94 @@
      "provenance"
     ],
     "title": "SourceRef"
+   },
+   "StateChangeOut": {
+    "properties": {
+     "from_state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "From State"
+     },
+     "to_state": {
+      "type": "string",
+      "title": "To State"
+     },
+     "reason_code": {
+      "type": "string",
+      "title": "Reason Code"
+     },
+     "rationale": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rationale"
+     },
+     "actor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Actor"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "from_state",
+     "to_state",
+     "reason_code",
+     "rationale",
+     "actor",
+     "at"
+    ],
+    "title": "StateChangeOut"
+   },
+   "StatusChange": {
+    "properties": {
+     "to": {
+      "type": "string",
+      "enum": [
+       "open",
+       "in_review",
+       "awaiting_evidence",
+       "escalated",
+       "closed_no_action",
+       "closed_referred"
+      ],
+      "title": "To"
+     },
+     "rationale": {
+      "type": "string",
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Rationale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "to",
+     "rationale"
+    ],
+    "title": "StatusChange"
    },
    "StoredResult": {
     "properties": {
@@ -20316,6 +26061,29 @@
      "must_change_password"
     ],
     "title": "UserOut"
+   },
+   "UserRef": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "username": {
+      "type": "string",
+      "title": "Username"
+     },
+     "display_name": {
+      "type": "string",
+      "title": "Display Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "username",
+     "display_name"
+    ],
+    "title": "UserRef"
    },
    "ValidationError": {
     "properties": {

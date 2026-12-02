@@ -44,8 +44,10 @@ anonymous request, but that is not an entitlement, so:
   (`outside_open_window`, with the reason) and in the `uzex_monitoring` dataset note of every snapshot;
 - history grows forward from open data only, one refresh at a time.
 
-The committed `uzex-shakar-2024.csv` (2024) is older than the open window; its entitlement is to be confirmed
-(`data/reference/SOURCES.md`). It is not changed meanwhile.
+The committed `uzex-shakar-2024.csv` (2024) and its `.v1.csv` derivative are older than the open window. They are
+quarantined by sha256 (`ingest.QUARANTINED`, README decision 13): stored and verifiable, counted with the reason in run
+stats and the dataset note, never in a snapshot. Removing them from git waits on the other sessions' synthetic test
+fixtures (`data/reference/SOURCES.md`).
 
 ## Configured coverage (2026-12-02)
 
@@ -59,6 +61,8 @@ reference file (`data/reference/`); a live refresh adds to it only for the confi
 | `uzex_contracts` | active-contract listing, 1,000 rows per page, at most 30 pages per run (the listing had about 10 pages on 2026-12-02). Used for units, not to choose monitoring ids | nothing: the source shows "Ma’lumot yo‘q" until refreshed |
 | `uzex_weekly_quotes` | the import periods the page offers (only the last 4 weeks are public), at most 8 per run, 100 rows per page (the largest length the page offers) | nothing: history starts from the first refresh |
 | `siat_3780` | the dataset CSV at `csv_url`; unit from the dataset page ("1 kg so‘mda") | 41 product rows, monthly, 01.2013–10.2026 (`siat-3780-2026-11-16.csv`) |
+| `narxstat_weekly` | no fetch: narx.stat.uz builds its file from `/api/`, which robots.txt closes to bots. A person downloads each week's file and runs `xray sources ingest <file> --source narxstat_weekly` (`docs/data/NARXSTAT.md`) | nothing committed; 9 weeks (30.09–25.11.2026, 62,094 rows) when the user's downloads are ingested |
+| `narxtahlil_districts` | no fetch (narxtahlil.uz `/api/` is closed to bots) | `tuman-kuzatuv.csv` is quarantined: no rows in a snapshot |
 
 Live checks on 2026-12-02: CBU 2026-11-27 returned 12002.10 UZS per USD; contract 17065 for 25–29.11.2024 matched the
 stored file (one day with prices, 26.11) and has no monitoring rows for November 2026, which is consistent with sugar

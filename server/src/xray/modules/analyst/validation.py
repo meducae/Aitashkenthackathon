@@ -5,8 +5,11 @@ Rules (contracts/blocks.py, contracts/charts.py):
   * every referenced column exists and has a type the use accepts; annotations point at x values in the result;
   * one block never mixes data classes: all results it references share one provenance;
   * key metric values are resolved here from their reference (a model-sent value is discarded);
-  * a number written in a text field must match a number of the block's referenced results within 0.5 % (or the
-    precision it is written with); four-digit years, dates and ordinals such as "5-hafta" are exempt;
+  * a text that states numbers must cite the results they come from (refs); each number must exist in those results
+    at the precision it is written with, by kind: plain values, percentages (with a matching direction word) and
+    ratios have separate pools (numbers.py). Years, dates and ordinals such as "5-hafta" are exempt. This is a
+    consistency check, not verification: whether the sentence attributes a number to the right seller or period
+    is left to the reader, who sees the cited results in the evidence panel;
   * text is plain: no HTML and no markdown links or images.
 Charts get their server fields (chart_id, run id, dataset, units, currency, source references, quality notes) from the
 referenced result. Reasons are written for the model, which receives them as a tool error and may retry."""

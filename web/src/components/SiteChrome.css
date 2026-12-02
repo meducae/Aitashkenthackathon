@@ -42,20 +42,10 @@ html:has(main.public-light) :focus-visible {
 }
 
 /* ------------------------------------------------------------------ header */
-.wordmark__label {
-  font: var(--tz-weight-medium) 11px/1 var(--tz-font-sans);
-  letter-spacing: var(--tz-tracking-caps);
-  color: var(--ink-3);
-}
-
 html:has(main.public-light) .wordmark__name {
   font: var(--tz-weight-bold) 16px/1 var(--tz-font-sans);
   letter-spacing: -0.01em;
   color: var(--pl-ink);
-}
-
-html:has(main.public-light) .wordmark__label {
-  color: var(--pl-ink-3);
 }
 
 html:has(main.public-light) .site-nav a {
@@ -69,21 +59,11 @@ html:has(main.public-light) .site-nav a[aria-current='page'] {
   color: var(--pl-accent);
 }
 
-@media (max-width: 380px) {
-  .wordmark__label {
-    display: none;
-  }
-}
-
 /* Phones: the wordmark and the three links stay on one line each. */
 @media (max-width: 480px) {
   html:has(main.public-light) .wordmark__name {
     font-size: 14px;
     white-space: nowrap;
-  }
-
-  html:has(main.public-light) .wordmark__label {
-    display: none;
   }
 
   html:has(main.public-light) .site-nav {

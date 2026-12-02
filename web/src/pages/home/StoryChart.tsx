@@ -42,6 +42,8 @@ export default function StoryChart({
   const shown = steps.slice(0, Math.min(active, steps.length - 1) + 1)
   const end = steps.at(-1)
 
+  const label = `${title}: kunlik minimal va maksimal narx, ${formatDate(steps[0].period)} – ${formatDate(steps.at(-1)?.period)}. Belgilangan kun: ${formatDate(step.period)}.`
+
   const build = (theme: ChartTheme, base: object) => {
     const marker = {
       symbol: 'circle',
@@ -65,6 +67,8 @@ export default function StoryChart({
     }
     return {
       ...base,
+      // ECharts' aria module writes the container's label; give it ours instead of its generated English summary.
+      aria: { enabled: true, decal: { show: false }, label: { description: label } },
       grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
       legend: {
         top: 0,
@@ -142,7 +146,7 @@ export default function StoryChart({
 
   return (
     <Chart
-      ariaLabel={`${title}: kunlik minimal va maksimal narx, ${formatDate(steps[0].period)} – ${formatDate(steps.at(-1)?.period)}. Belgilangan kun: ${formatDate(step.period)}.`}
+      ariaLabel={label}
       height="100%"
       build={build}
       deps={[data, active, compare]}

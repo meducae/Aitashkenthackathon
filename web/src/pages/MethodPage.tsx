@@ -1,7 +1,7 @@
 import { Link } from '../components/Link'
 import './MethodPage.css'
 
-// Summary of the detector from the team's AI-11 working spec. Thresholds are the spec's
+// Summary of the detector from the team's working spec. Thresholds are the spec's
 // initial engineering hypotheses, labelled as such.
 export function MethodPage() {
   return (

@@ -16,6 +16,7 @@ from uuid import UUID
 
 from pydantic import Field, model_validator
 from sqlalchemy import Connection, and_, desc, func, select
+from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import insert
 
 from xray.contracts.analytics import DEFAULT_DATASET, StrictModel
@@ -375,19 +376,44 @@ def get_signal(conn: Connection, signal_id: UUID) -> SignalOut:
     return _signal_out(row)
 
 
+def lock_signal_keys(conn: Connection, keys: Iterable[str]) -> None:
+    """The per-signal-key transaction lock that investigations take when they attach signals to a case
+    (investigations/service.py _lock_signal_keys): the same SQL and key, so a triage and a case attach on one signal
+    run one after the other. Keys in sorted order, so two writers never wait on each other in a cycle. Re-entrant: a
+    caller that already holds a key's lock takes it again without waiting."""
+    for key in sorted(set(keys)):
+        conn.execute(
+            sql_text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 716))"), {"k": f"inv.signal|{key}"}
+        )
+
+
 def _open_case(conn: Connection, signal_key: str) -> str | None:
-    """The number of the open investigation case that holds this signal's state, if any."""
-    st, c = ana.signal_states, inv.cases
-    return conn.execute(
+    """The number of an open investigation case that holds this signal (linked to it, or holding its state)."""
+    st, c, cs = ana.signal_states, inv.cases, inv.case_signals
+    open_ = c.c.status.not_in(CLOSED_CASE_STATUSES)
+    linked = conn.execute(
+        select(c.c.number)
+        .select_from(cs.join(c, c.c.id == cs.c.case_id))
+        .where(cs.c.signal_key == signal_key, open_)
+        .order_by(c.c.number)
+        .limit(1)
+    ).scalar()
+    if linked is not None:
+        return str(linked)
+    held = conn.execute(
         select(c.c.number)
         .select_from(st.join(c, c.c.id == st.c.case_id))
-        .where(st.c.signal_key == signal_key, c.c.status.not_in(CLOSED_CASE_STATUSES))
+        .where(st.c.signal_key == signal_key, open_)
     ).scalar()
+    return None if held is None else str(held)
 
 
 def triage(conn: Connection, signal_id: UUID, req: TriageRequest, user_id: UUID) -> SignalOut:
-    """Manual triage. Refused while an open investigation case holds the signal: its state follows the case."""
+    """Manual triage. Refused while an open investigation case holds the signal: its state follows the case. The
+    signal key's lock is taken before the open-case check and held until the transaction ends, so a concurrent case
+    attach either commits first (and the triage is refused) or waits until the triage has committed."""
     current = get_signal(conn, signal_id)
+    lock_signal_keys(conn, [current.signal_key])
     case_number = _open_case(conn, current.signal_key)
     if case_number is not None:
         raise Conflict(
@@ -429,8 +455,9 @@ def set_case_state(
     """Investigations only: the triage state of the signals that follow a case (the single writer of
     ana.signal_states besides triage()). Upserts status, reason, case_id, updated_by and updated_at per signal key;
     the case id stays after the case closes, so the state says which case decided it. Any signal key is accepted
-    (cartel screens and daily surveillance signals share the table). The caller holds the per-key locks. As in
-    triage(), dismissing or escalating needs a reason."""
+    (cartel screens and daily surveillance signals share the table). Takes the per-key locks itself (re-entrant when
+    the caller already holds them), so it never interleaves with a triage. As in triage(), dismissing or escalating
+    needs a reason."""
     if status not in CASE_TRIAGE_STATUSES:
         raise ValueError(f"status must be one of {CASE_TRIAGE_STATUSES}")
     text = (reason or "").strip() or None
@@ -439,6 +466,7 @@ def set_case_state(
     keys = sorted({k for k in signal_keys if k})
     if not keys:
         return
+    lock_signal_keys(conn, keys)
     st = ana.signal_states
     now = utcnow()
     stmt = insert(st).values(

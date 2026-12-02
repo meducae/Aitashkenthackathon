@@ -55,6 +55,10 @@ NOT_REFRESHABLE = {
     "uzex_registry_sample": "Tashkilotchi reyestri joyida o‘qiladi; tarmoqdan olinmaydi.",
     "price_observation_csv": "Narx kuzatuvlari CSV fayllari faqat yuklanadi.",
     "soliq_fiscal": "Soliq fiskal cheklari uchun ruxsat etilgan kirish yo‘q: integratsiya ruxsat kutmoqda.",
+    "narxstat_weekly": (
+        "narx.stat.uz faylini /api/ orqali yaratadi (robots.txt taqiqlaydi): inson brauzerda yuklab oladi, "
+        "`xray sources ingest <fayl> --source narxstat_weekly` bilan yuklanadi."
+    ),
 }
 FORBIDDEN_PATHS = ("/trade/offer",)  # offered-lot pages are never crawled, whatever robots.txt says
 _OPTION = re.compile(r'<option[^>]*value="(\d+)"', re.IGNORECASE)

@@ -12,6 +12,7 @@ import { enterprisesRoutes } from '../features/enterprises/routes'
 import { explanationRoutes } from '../features/explanation/routes'
 import { fiscalRoutes } from '../features/fiscal/routes'
 import { goodsRoutes } from '../features/goods/routes'
+import { hypothesesRoutes } from '../features/hypotheses/routes'
 import { localRoutes } from '../features/local/routes'
 import { monitoringRoutes } from '../features/monitoring/routes'
 import { simulatorRoutes } from '../features/simulator/routes'
@@ -50,6 +51,7 @@ export const routes: RouteObject[] = [
       ...localRoutes,
       ...simulatorRoutes,
       ...casesRoutes,
+      ...hypothesesRoutes,
       ...analystRoutes,
       ...sourcesRoutes,
       ...fiscalRoutes,

@@ -47,6 +47,7 @@ def _bundle(conn: Connection, owner_id: str, run_id: str) -> dict[str, Any]:
     return {
         "run": run.model_dump(mode="json"),
         "question": question,
+        "number_check": NUMBER_CHECK_NOTE,
         "blocks": blocks,
         "results": [_result_json(r) for r in [*produced, *extra]],
         "tool_calls": [
@@ -92,6 +93,14 @@ def _result_json(r: results.Stored) -> dict[str, Any]:
     return out
 
 
+# What the server's number check establishes (validation.py, numbers.py), stated wherever answers leave the product.
+NUMBER_CHECK_NOTE = (
+    "Raqamlar tekshiruvi: javob bloklaridagi har bir raqam keltirilgan natijalarda, yozilgan aniqlikda borligi "
+    "tekshirilgan. Bu moslik tekshiruvi, tasdiq emas: raqam qaysi sotuvchi yoki davrga tegishli ekanini natijalardan "
+    "tekshiring."
+)
+
+
 def export_run(conn: Connection, owner_id: str, run_id: str, fmt: str) -> Response:
     bundle = _bundle(conn, owner_id, run_id)
     name = f"ai-tahlil-{run_id[:8]}"
@@ -123,6 +132,7 @@ def _csv(bundle: dict[str, Any]) -> str:
     writer.writerow(
         ["# AI tahlilchi eksporti", bundle["run"]["id"], bundle["run"]["model"], bundle["run"]["mode"]]
     )
+    writer.writerow(["# " + NUMBER_CHECK_NOTE])
     writer.writerow(["# Savol", bundle.get("question") or ""])
     for r in bundle["results"]:
         writer.writerow([])
@@ -216,6 +226,7 @@ def _html(bundle: dict[str, Any]) -> str:
         for note in (r.get("quality") or {}).get("limitations") or []:
             parts.append(f"<p class='muted'>Cheklov: {_e(note)}</p>")
     parts.append(
+        f"<p class='muted'>{_e(NUMBER_CHECK_NOTE)}</p>"
         "<p class='muted'>Statistik signallar tahlilchi uchun yo‘nalish bo‘lib, qoidabuzarlik isboti emas. "
         "Bu mahsulot UZEX yoki davlat xizmati emas.</p></body></html>"
     )

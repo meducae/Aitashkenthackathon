@@ -32,20 +32,75 @@ table on 2026-12-02 (read-only) and checked the evidence it cites. Update a row 
 | 05.7 | Current percentages from current data, provable; a real product (item 7) | in progress: live refresh to 02.12.2026 run by the lead; landing headlines with `number_id`, evidence, pack and `xray verify`; workspace "holati" and stale states; daily scheduled refresh | xray-landing, xray-web, xray-data, lead | README decision 9 |
 | 05.8 | Fiscal receipts as the production retail-price input (user context) | in progress: session started with its brief | xray-fiscal | `docs/sessions/fiscal.md`; README decision 11 |
 
+## 07: Investigation Hypothesis Engine
+
+| # | Requirement | Status | Owner | Evidence |
+|---|---|---|---|---|
+| 07.H01 | H01 Common wholesale cost shock | not started | xray-hypotheses | |
+| 07.H02 | H02 Exchange rate transmission | not started | xray-hypotheses | |
+| 07.H03 | H03 General inflationary pressure (INSUFFICIENT_DATA until official CPI, decision 19) | not started | xray-hypotheses | |
+| 07.H04 | H04 Supply reduction or disruption (open UZEX window only, decision 18) | not started | xray-hypotheses | |
+| 07.H05 | H05 Seasonal demand change | not started | xray-hypotheses | |
+| 07.H06 | H06 Promotion expiration or commercial adjustment (manual receipts only, decision 20) | not started | xray-hypotheses | |
+| 07.H07 | H07 Product composition or package change | not started | xray-hypotheses | |
+| 07.H08 | H08 Centralized chain pricing | not started | xray-hypotheses | |
+| 07.H09 | H09 Local competitive structure (no catchments on real data, decision 22) | not started | xray-hypotheses | |
+| 07.H10 | H10 Price leadership and competitive response | not started | xray-hypotheses | |
+| 07.H11 | H11 Unusual residual synchronization | not started | xray-hypotheses | |
+| 07.H12 | H12 Enterprise-specific cost or pricing policy change (INSUFFICIENT_DATA with exact evidence requests) | not started | xray-hypotheses | |
+| 07.H13 | H13 Auction mechanism and demand pressure (open UZEX window only) | not started | xray-hypotheses | |
+| 07.H14 | H14 Data integrity or observation error | not started | xray-hypotheses | |
+| 07.EVT | Market event normalization (`MarketEvent` contract) | not started | xray-hypotheses (contracts: lead) | |
+| 07.REG | Versioned hypothesis registry (definitions, versions, methodology version) | not started | xray-hypotheses (contracts: lead) | |
+| 07.MTH | Analytical methodology: baseline, benchmark models, out-of-sample, unexplained movement, factor contribution, uncertainty | not started | xray-hypotheses (contracts: lead) | |
+| 07.PRT | Evaluation protocol (12 steps) and the result contract (two status dimensions, no probabilities) | not started | xray-hypotheses (contracts: lead) | |
+| 07.GRF | Evidence graph (relational, PostgreSQL) | not started | xray-hypotheses (contracts: lead) | |
+| 07.ACT | Investigation action engine (evidence requests) | not started | xray-hypotheses (contracts: lead) | |
+| 07.DNA | Market DNA integration (event against history) | not started | xray-dna | |
+| 07.TWN | Digital twin integration (counterfactual from a scenario spec) | not started | xray-simulation | |
+| 07.NXS | NarxStat integration (file import; no live API) | not started | xray-data | |
+| 07.CLD | Claude integration (12 tools once the API exists; never changes a state) | not started | xray-analyst | |
+| 07.API | Backend architecture, data model and API contract | not started | xray-hypotheses (contracts: lead) | |
+| 07.R1 | Workspace region 1: Event summary | not started | xray-hypweb | |
+| 07.R2 | Workspace region 2: Observed versus expected price | not started | xray-hypweb | |
+| 07.R3 | Workspace region 3: Hypothesis matrix | not started | xray-hypweb | |
+| 07.R4 | Workspace region 4: Evidence inspector | not started | xray-hypweb | |
+| 07.R5 | Workspace region 5: Factor explanation | not started | xray-hypweb | |
+| 07.R6 | Workspace region 6: Counterfactual laboratory | not started | xray-hypweb | |
+| 07.R7 | Workspace region 7: Investigation action queue | not started | xray-hypweb | |
+| 07.S01 | Validation scenario 1: Common wholesale shock | not started | xray-hypotheses | |
+| 07.S02 | Validation scenario 2: Exchange-rate movement | not started | xray-hypotheses | |
+| 07.S03 | Validation scenario 3: Repeated group-specific movement (synthetic) | not started | xray-hypotheses | |
+| 07.S04 | Validation scenario 4: Same-owner branches (synthetic) | not started | xray-hypotheses | |
+| 07.S05 | Validation scenario 5: Promotion expiration | not started | xray-hypotheses | |
+| 07.S06 | Validation scenario 6: Missing internal cost data | not started | xray-hypotheses | |
+| 07.S07 | Validation scenario 7: Product mismatch | not started | xray-hypotheses | |
+| 07.S08 | Validation scenario 8: Geographic boundary (synthetic coordinates) | not started | xray-hypotheses | |
+| 07.S09 | Validation scenario 9: Synthetic source contamination | not started | xray-hypotheses | |
+| 07.S10 | Validation scenario 10: Multiple plausible explanations | not started | xray-hypotheses | |
+| 07.S11 | Validation scenario 11: Unavailable fiscal data (INSUFFICIENT_DATA) | not started | xray-hypotheses | |
+| 07.S12 | Validation scenario 12: Counterfactual observational equivalence (simulation) | not started | xray-hypotheses | |
+| 07.S13 | Validation scenario 13: Future data leakage (as-of cutoff) | not started | xray-hypotheses | |
+| 07.S14 | Validation scenario 14: Model uncertainty | not started | xray-hypotheses | |
+| 07.S15 | Validation scenario 15: Evidence update | not started | xray-hypotheses | |
+| 07.VIS | Visual direction (decisions 14 and 17) | not started | xray-hypweb | |
+| 07.MET | Evaluation metrics | not started | xray-hypotheses | |
+| 07.DOD | Definition of done | not started | xray-hypotheses, xray-hypweb, review | |
+
 ## 06: «Narx nazorati» visual brief
 
 | # | Requirement | Status | Owner | Evidence |
 |---|---|---|---|---|
 | 06.1 | Tashkent district map: paper basemap, Uzbek district names, «Shakar · 25-noyabr 2026», per-district values, separate legends for level and weekly change, quiet hatching without data; geometry checked for name, source, date, licence and fit; dated district table without WebGL | not started: session started with its brief | xray-atlas (UI), xray-data (boundaries and licences) | `docs/sessions/atlas.md`; README decision 12 |
 | 06.2 | Region → evidence: Yashnobod sugar 13 000 / 13 000 / 12 917, «−83 so‘m», source, date, district and column leading to the original Excel row; one selection for map, strip, note and chart; no animation of unobserved days | not started; the original narxtahlil Excel files must be downloaded by a person (robots.txt disallows `/api/` for bots) and uploaded through the manual path with sheet, row and column | xray-atlas, xray-data | README decision 12 |
-| 06.3 | UZEX episode jump «Birjada shakar · 8–10-iyul 2024» | blocked: 2024 monitoring history is subscription data (README decision 13); waits for the user's decision; designed meanwhile on the open 4-week window | xray-web | README decision 13 |
+| 06.3 | UZEX episode jump «Birjada shakar · 8–10-iyul 2024» | in progress: by the user's decision the exchange frame uses the open 4-week window; the July 2024 example is replaced by the most recent open-window episode, or the frame says none exists | xray-web | README decision 13 (final) |
 | 06.4 | Store DNA as a decision history (change days, up/down frequency, typical step, observed period, documented events; «Bu do‘kon uchun kuzatuv yuklanmagan» with upload; no store policy from district averages) | not started | xray-dna (API and screen) | |
 | 06.5 | Simulator controls and result in one place (observed solid, scenario dashed; USD change, local cost and store adjustment tied to the model; «Mahalliy xarajat» never called official inflation) | in progress: simulator merged; this composition not yet built | xray-simweb | 5ece88e |
 | 06.6 | Visual language: atlas, product label, price journal; tabular numbers; red only for an openable rule; direction by sign and number besides colour | in progress | xray-atlas, xray-web | `docs/design/DESIGN_SYSTEM.md` |
 | 06.7 | Technology evaluations with official docs, terms and fallbacks: MapLibre GL JS and local GeoJSON, PMTiles, Rive (only if `motion` cannot), Apple SHARP (optional, labelled) | not started | xray-atlas | README decision 12 |
 | 06.8 | Deliverable `docs/design/NARX-NAZORATI.md`: 90-second demo in 5–6 frames (action, real value, purpose, verification path), desktop and narrow compositions, data layers, assets, accessibility, 48-hour order by riskiest dependency | not started | xray-atlas | |
 | 06.9 | Acceptance: −83 recomputed from source rows; another district updates value and source; mismatched periods shown openly; synthetic store label on every view; offline main observation from a local copy; keyboard-only and reduced motion reach the same observation | not started; the supervisor runs them in the browser | xray-atlas, supervisor | |
-| 06.10 | Parity with hackathonuzdec2 (upload cleaning counts, adjacent-day change, consecutive rises and start, one-month scenario formula, xlsx without formulas) | not started: read-only audit | xray-review (audit), owners of each engine | README decision 12 |
+| 06.10 | Parity with hackathonuzdec2 (upload cleaning counts, adjacent-day change, consecutive rises and start, one-month scenario formula, xlsx without formulas) | in progress: audited read-only (24 rows). Equivalent: duplicates, adjacent-day change, consecutive rises and start (with the calendar and floor stated), xlsx without formulas. Missing and assigned: conflicting-price count, the closed-form one-month scenario with per-seller typical step, factor-note columns, NewSpotTable and the public registry collectors, daily trade results; partial: xlsx upload and template, same-day peer list, same-day FX next to a move, up/down/unchanged split. Stated difference: red only for persistent increases (directives 04 and 06), the first rise is a neutral flag | xray-surveillance, xray-data, xray-simulation, xray-dna; audit xray-review | review parity table (24 rows, probe_parity.py) |
 
 ## 01: master directive
 

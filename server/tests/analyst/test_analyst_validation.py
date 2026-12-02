@@ -33,9 +33,9 @@ def stored(result_id: str, provenance: str = "observed_public", **kw: Any) -> St
     rows = kw.pop(
         "rows",
         [
-            ["2025-01-06", "12300000", "E1"],
-            ["2025-01-13", "12450000", "E1"],
-            ["2025-01-20", "12600000", "E2"],
+            ["2025-01-06", "9200000", "E1"],
+            ["2025-01-13", "9350000", "E1"],
+            ["2025-01-20", "9500000", "E2"],
         ],
     )
     values: dict[str, Any] = {
@@ -55,7 +55,7 @@ def stored(result_id: str, provenance: str = "observed_public", **kw: Any) -> St
         "row_count": len(rows),
         "facts": {
             "observations": {"name": "observations", "value": 950, "unit": "kuzatuv"},
-            "change_pct": {"name": "change_pct", "value": 2.44},
+            "change_pct": {"name": "change_pct", "value": 3.26},
         },
         "source_refs": [
             SourceRef(
@@ -98,11 +98,11 @@ def rejected(raw: dict[str, Any], *items: Stored) -> list[str]:
 @pytest.mark.parametrize(
     ("text", "ok"),
     [
-        ("Narx 12 600 000 so‘mga yetdi.", True),
-        ("Narx 12,6 mln so‘m atrofida.", True),
+        ("Narx 9 500 000 so‘mga yetdi.", True),
+        ("Narx 9,5 mln so‘m atrofida.", True),
         ("950 ta kuzatuv.", True),
-        ("O‘sish 2,4 % bo‘ldi.", True),
-        ("Narx 13 000 000 so‘m.", False),
+        ("O‘sish 3,3 % bo‘ldi.", True),
+        ("Narx 10 000 000 so‘m.", False),
         ("O‘sish 7 % bo‘ldi.", False),
         (
             "2025-01-06 dan 2025-01-20 gacha, 3-hafta, 2024-yilda.",
@@ -121,13 +121,11 @@ def test_numbers_must_match_cited_results(text: str, ok: bool) -> None:
 def test_written_number_readings_and_precision() -> None:
     [n] = written_numbers("1,234")
     assert {r.value for r in n.readings} == {1.234, 1234.0}
-    [m] = written_numbers("12,6 mln")
-    assert [r.value for r in m.readings] == [12_600_000.0] and m.readings[0].precision == 50_000
-    assert supported(m, NumberPool(plain=[12_640_000.0])) and not supported(
-        m, NumberPool(plain=[12_660_000.0])
-    )
-    [full] = written_numbers("12 600 001")
-    assert not supported(full, NumberPool(plain=[12_600_000.0]))  # written in full digits: read as exact
+    [m] = written_numbers("9,5 mln")
+    assert [r.value for r in m.readings] == [9_500_000.0] and m.readings[0].precision == 50_000
+    assert supported(m, NumberPool(plain=[9_540_000.0])) and not supported(m, NumberPool(plain=[9_560_000.0]))
+    [full] = written_numbers("9 500 001")
+    assert not supported(full, NumberPool(plain=[9_500_000.0]))  # written in full digits: read as exact
     [p] = written_numbers("narx 5 % ga tushdi")
     assert p.kind == "percent" and p.direction == "down"
     assert supported(p, NumberPool(percent=[-5.0])) and not supported(
@@ -141,8 +139,17 @@ def test_written_number_readings_and_precision() -> None:
     )
 
 
+def test_product_codes_are_not_numbers() -> None:
+    text = "Shakar (TS-2), Avtobenzin A-92 va Dizel EVRO K-4 kotirovkalari."
+    assert [n.text for n in written_numbers(text)] == []
+    assert [n.text for n in written_numbers("Narx 5-hafta, 12-15 oralig‘ida")] == [
+        "12",
+        "15",
+    ]  # a range is checked
+
+
 def _series(n: int) -> Stored:
-    prices = [12_300_000 + (i * 7_919_993) % 1_833_500 for i in range(n)]
+    prices = [9_000_000 + (i * 7_919_993) % 1_800_000 for i in range(n)]
     rows = [[f"2025-{1 + i // 28:02d}-{1 + i % 28:02d}", str(p), "E1"] for i, p in enumerate(prices)]
     facts = {"observations": {"name": "observations", "value": 10, "unit": "kuzatuv"}}
     return stored("res-long", rows=rows, row_count=n, facts=facts)
@@ -163,7 +170,7 @@ def _ok(text: str, *items: Stored, refs: list[str] | None = None) -> bool:
 
 def test_prices_inside_the_range_are_not_supported_by_magnitude_alone() -> None:
     long = _series(41)
-    prices = [12_300_000 + i * (1_833_500 // 400) for i in range(400)]
+    prices = [9_000_000 + i * (1_800_000 // 400) for i in range(400)]
     accepted = [p for p in prices if _ok(f"Narx {p:,} so‘m.".replace(",", " "), long)]
     assert len(accepted) <= 4  # only the column's first, last, min, max, mean or median
     values = [float(v) for v in long.values("price")]
@@ -178,21 +185,31 @@ def test_prices_inside_the_range_are_not_supported_by_magnitude_alone() -> None:
 def test_a_count_never_supports_a_percentage_and_direction_must_match() -> None:
     long = _series(41)
     assert _ok("10 ta kuzatuv.", long) and not _ok("Narx 10 % ga oshdi.", long)
-    assert _ok("Narx 2,4 % ga oshdi.", A) and not _ok("Narx 2,4 % ga tushdi.", A)
-    assert _ok("Narx 2,4 % ga oshdi, lekin hajm kamaydi.", A)
-    assert not _ok("Narx −2,4 % o‘zgardi.", A)
+    assert _ok("Narx 3,3 % ga oshdi.", A) and not _ok("Narx 3,3 % ga tushdi.", A)
+    assert _ok("Narx 3,3 % ga oshdi, lekin hajm kamaydi.", A)
+    assert not _ok("Narx −3,3 % o‘zgardi.", A)
     assert not _ok("Narx o‘n besh foiz oshdi.", A)  # a percentage in words cannot be checked
+
+
+def test_the_change_between_extremes_keeps_its_direction() -> None:
+    # A falling series whose maximum comes first: 9 500 000 -> 8 600 000 is -9,47 %; the spread is +10,47 %.
+    rows = [["2025-01-06", "9500000", "E1"], ["2025-01-13", "9100000", "E1"], ["2025-01-20", "8600000", "E1"]]
+    falling = stored("res-fall", rows=rows, facts={})
+    assert _ok("Narx 9,5 % ga tushdi.", falling)
+    assert not _ok("Narx 10,5 % ga oshdi.", falling) and not _ok("Narx 9,5 % ga oshdi.", falling)
+    rising = stored("res-rise", rows=list(reversed(rows)), facts={})
+    assert _ok("Narx 10,5 % ga oshdi.", rising) and not _ok("Narx 10,5 % ga tushdi.", rising)
 
 
 # ------------------------------------------------------------------------------------------------ one class per block
 
 
 def test_numbers_need_refs_and_one_class_with_a_badge() -> None:
-    observed = stored("res-obs", rows=[["2025-01-06", "12300000", "E1"]], facts={})
+    observed = stored("res-obs", rows=[["2025-01-06", "9200000", "E1"]], facts={})
     synthetic = stored(
         "res-syn", provenance="synthetic_evaluation", rows=[["2025-01-06", "956792", "S-1"]], facts={}
     )
-    mixed = "Bozor narxi 956 792 so‘m/t, kuzatilgan narx esa 12 300 000 so‘m/t"
+    mixed = "Bozor narxi 956 792 so‘m/t, kuzatilgan narx esa 9 200 000 so‘m/t"
     reasons = rejected({"type": "summary", "text": mixed}, observed, synthetic)
     assert any("needs a source" in r for r in reasons)
     reasons = rejected(
@@ -205,7 +222,7 @@ def test_numbers_need_refs_and_one_class_with_a_badge() -> None:
         synthetic,
     )
     block = validate_block(
-        {"type": "summary", "text": "Kuzatilgan narx 12 300 000 so‘m/t.", "refs": [{"result_id": "res-obs"}]},
+        {"type": "summary", "text": "Kuzatilgan narx 9 200 000 so‘m/t.", "refs": [{"result_id": "res-obs"}]},
         scope(observed, synthetic),
     )
     assert block_provenance(block, scope(observed, synthetic)) == "observed_public"
@@ -215,7 +232,7 @@ def test_numbers_need_refs_and_one_class_with_a_badge() -> None:
 
 def test_tool_results_are_trimmed_by_whole_results_into_valid_json() -> None:
     wide = [
-        stored(f"res-{i}", rows=[["2025-01-06", str(12_300_000 + j), "E" * 400] for j in range(30)], facts={})
+        stored(f"res-{i}", rows=[["2025-01-06", str(9_200_000 + j), "E" * 400] for j in range(30)], facts={})
         for i in range(12)
     ]
     text = tool_result_text(wide)
@@ -255,9 +272,9 @@ def test_one_block_never_mixes_data_classes() -> None:
 
 def test_paths_resolve_from_rows_facts_and_aggregates() -> None:
     assert resolve_path(A, "facts.observations") == 950
-    assert resolve_path(A, "rows.2.price") == "12600000"
-    assert aggregate(A, "price", "max") == "12600000"
-    assert aggregate(A, "price", "first") == "12300000"
+    assert resolve_path(A, "rows.2.price") == "9500000"
+    assert aggregate(A, "price", "max") == "9500000"
+    assert aggregate(A, "price", "first") == "9200000"
     with pytest.raises(RefError):
         resolve_path(A, "column.entity.sum")
 
@@ -277,7 +294,7 @@ def test_key_metric_value_is_resolved_by_the_server() -> None:
         },
         scope(A),
     )
-    assert float(block.value) == 12_600_000 and float(block.comparison_value) == 12_300_000
+    assert float(block.value) == 9_500_000 and float(block.comparison_value) == 9_200_000
 
 
 def test_key_metric_needs_a_path() -> None:

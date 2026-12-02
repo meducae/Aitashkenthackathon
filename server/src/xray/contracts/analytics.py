@@ -200,6 +200,7 @@ class SynchronizationRequest(Scope):
     min_group: int = Field(default=3, ge=2, le=20)
     min_control: int = Field(default=3, ge=1, le=50)
     min_gap_pp: float = Field(default=3.0, ge=0.5, le=50.0)
+    as_of: date | None = None  # directive 07: read only what was published by this date (dataset lags)
 
 
 class ResidualCorrelationRequest(Scope):
@@ -207,6 +208,7 @@ class ResidualCorrelationRequest(Scope):
     min_overlap: int = Field(default=26, ge=10, le=260)
     permutations: int = Field(default=499, ge=99, le=4999)
     fdr: float = Field(default=0.05, gt=0.0, le=0.2)
+    as_of: date | None = None  # directive 07: read only what was published by this date (dataset lags)
 
 
 class BenchmarkRequest(Scope):

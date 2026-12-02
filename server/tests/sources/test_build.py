@@ -1,9 +1,11 @@
-"""Snapshot builder over the committed reference files: datasets, classes, calendars, factors, determinism, promotion.
+"""Snapshot builder over the committed reference files and the synthetic monitoring fixture: datasets, classes, calendars, factors, determinism, promotion.
 The organizer-registry reconciliation is in test_reconciliation.py (marked `dataset`)."""
 
 from __future__ import annotations
 
+import hashlib
 import json
+from pathlib import Path
 from typing import Any
 
 import duckdb
@@ -21,6 +23,11 @@ from xray.warehouse.build import build_snapshot
 from xray.warehouse.contract import contract_tables
 
 PRICE_CSV = (get_settings().reference_dir / "examples" / "price-observations-v1.csv").read_bytes()
+SYNTHETIC = Path(__file__).parent / "fixtures" / "uzex-synthetic-monitoring.csv"
+REAL_2024_SHA256 = (
+    "c340f7757b1fbc811951bd6490add90a130248954a142c779d31355b5585e3ba",
+    "1e4d2287e0e4597552d9b4a624080d757661e13823f6b7e7dbda8def83c4253b",
+)
 
 
 @pytest.fixture(scope="module")
@@ -29,7 +36,7 @@ def settings() -> Any:
 
 
 @pytest.fixture(scope="module")
-def inputs(engine: Any, settings: Any) -> None:
+def inputs(engine: Any, settings: Any, synthetic_monitoring: Any) -> None:
     store = LocalObjectStore(settings.objects_dir)
     pages, rates = regulatory.pages_from_reference(read_reference(reference_dir()))
     with engine.begin() as conn:
@@ -74,7 +81,7 @@ def test_datasets_and_classes(built: Any) -> None:
     )  # a sample of sellers: weekday_rule (2.3.0)
     assert (
         datasets["uzex_monitoring"]["class"] == "observed_public"
-        and datasets["uzex_monitoring"]["rows"] == 508
+        and datasets["uzex_monitoring"]["rows"] == 58  # the synthetic fixture; the 2024 export is quarantined
     )
     assert datasets["siat_3780"]["class"] == "aggregated_observations"
     rows = _q(
@@ -92,7 +99,7 @@ def test_uzex_sugar_series_and_calendar(built: Any) -> None:
         "SELECT entity_id, price_type, count(*) FROM obs.price_observations WHERE dataset_id = 'uzex_monitoring' "
         "GROUP BY 1, 2 ORDER BY 1, 2",
     )
-    assert len(series) == 4 and sum(s[2] for s in series) == 508
+    assert len(series) == 4 and sum(s[2] for s in series) == 58
     cal_id = _q(built.path, "SELECT calendar_id FROM meta.datasets WHERE dataset_id = 'uzex_monitoring'")[0][
         0
     ]
@@ -103,7 +110,7 @@ def test_uzex_sugar_series_and_calendar(built: Any) -> None:
         "WHERE calendar_id = ? GROUP BY 1",
         cal_id,
     )
-    assert days[0][0] == "weekday_rule" and days[0][2] == 284
+    assert (days[0][0], days[0][1], days[0][2]) == ("weekday_rule", 20, 26)  # 21.09–16.10.2026
     # every observed day is a trading day; weekdays without a row are trading days too (missing, not closed)
     assert (
         _q(
@@ -119,7 +126,7 @@ def test_uzex_sugar_series_and_calendar(built: Any) -> None:
         built.path,
         "SELECT display_label, real_identity FROM obs.entities WHERE dataset_id = 'uzex_monitoring'",
     )
-    assert sorted(entities) == [("Angren Shakar", True), ("Xorazm Shakar", True)]
+    assert sorted(entities) == [("S-01 (sintetik)", True), ("S-02 (sintetik)", True)]
 
 
 def test_factors_are_official_and_separate(built: Any) -> None:
@@ -204,26 +211,42 @@ def test_promote_sets_current(engine: Any, inputs: None, settings: Any) -> None:
 def test_quarantined_and_out_of_window_rows_never_reach_a_snapshot(
     engine: Any, inputs: None, settings: Any, monkeypatch: Any
 ) -> None:
-    """The 2024 sugar file (fetched 02.12.2026 for a subscription-only period) is stored but contributes nothing; the
-    dataset says which file was held back, how many records and why. Other sources are untouched."""
-    monkeypatch.setattr(ingest, "ENFORCE_ENTITLEMENT", True)
-    enforced = build_snapshot(engine, promote=False, settings=settings)
+    """A quarantined document (by sha256) is stored but contributes nothing; the dataset says which file was held back,
+    how many records and why. tuman-kuzatuv.csv (a bot-closed source) is quarantined for real; the synthetic monitoring
+    file stands in for the 2024 export (README decision 13). Other sources are untouched."""
+    sha = hashlib.sha256(SYNTHETIC.read_bytes()).hexdigest()
+    monkeypatch.setitem(ingest.QUARANTINED, sha, "Karantin (test): sintetik hujjat.")
+    held = build_snapshot(engine, promote=False, settings=settings)
     assert _q(
-        enforced.path, "SELECT count(*) FROM obs.price_observations WHERE dataset_id = 'uzex_monitoring'"
+        held.path, "SELECT count(*) FROM obs.price_observations WHERE dataset_id = 'uzex_monitoring'"
     ) == [(0,)]
     assert _q(
-        enforced.path, "SELECT count(*) FROM ref.observations WHERE series_id LIKE 'uzex_monitoring:%'"
+        held.path, "SELECT count(*) FROM ref.observations WHERE series_id LIKE 'uzex_monitoring:%'"
     ) == [(0,)]
     notes = " ".join(
         json.loads(
-            _q(enforced.path, "SELECT notes FROM meta.datasets WHERE dataset_id = 'uzex_monitoring'")[0][0]
+            _q(held.path, "SELECT notes FROM meta.datasets WHERE dataset_id = 'uzex_monitoring'")[0][0]
         )
     )
-    assert "uzex-shakar-2024.csv: 508 ta yozuv kiritilmadi. Karantin:" in notes and "pulli obuna" in notes
+    assert "uzex-synthetic-monitoring.csv: 58 ta yozuv kiritilmadi. Karantin (test)" in notes
     assert (
-        _q(enforced.path, "SELECT count(*) FROM obs.price_observations WHERE dataset_id = 'siat_3780'")[0][0]
-        > 0
+        _q(held.path, "SELECT count(*) FROM obs.price_observations WHERE dataset_id = 'siat_3780'")[0][0] > 0
     )
     assert _q(
-        enforced.path, "SELECT sha256 FROM meta.source_files WHERE name = 'uzex-shakar-2024.csv'"
-    )  # still listed
+        held.path, "SELECT sha256 FROM meta.source_files WHERE name = 'uzex-synthetic-monitoring.csv'"
+    ) == [(sha,)]  # still listed
+    # the 2024 export and its v1 derivative stay quarantined in code
+    assert all("13-qaror" in ingest.QUARANTINED[h] for h in REAL_2024_SHA256)
+    # tuman-kuzatuv.csv cites a robots-disallowed narxtahlil.uz /api/ path with no record of a person downloading it
+    assert _q(
+        held.path, "SELECT count(*) FROM obs.price_observations WHERE dataset_id = 'narxtahlil_districts'"
+    ) == [(0,)]
+    district_notes = " ".join(
+        json.loads(
+            _q(held.path, "SELECT notes FROM meta.datasets WHERE dataset_id = 'narxtahlil_districts'")[0][0]
+        )
+    )
+    assert (
+        "tuman-kuzatuv.csv: 81 ta yozuv kiritilmadi. Karantin:" in district_notes
+        and "robots.txt" in district_notes
+    )
