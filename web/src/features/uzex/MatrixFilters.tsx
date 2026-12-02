@@ -14,7 +14,8 @@ import {
   type SelectOption,
 } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
-import { EPISODE_MODES, MAX_ENTITIES, MAX_PRODUCTS, REGISTRIES, type MatrixFilters } from './filters'
+import { useRegistries } from '../goods/api'
+import { EPISODE_MODES, MAX_ENTITIES, MAX_PRODUCTS, REGISTRY_FALLBACK, REGISTRY_IDS, type MatrixFilters } from './filters'
 import type { SurveillanceDataset } from './types'
 import styles from './UzexPage.module.css'
 
@@ -70,7 +71,14 @@ function AddCombo({
   )
 }
 
+/** Registry names from the regulatory API (the stored legal documents), with a plain fallback while it loads. */
+function useRegistryName(): (id: NonNullable<MatrixFilters['registry']>) => string {
+  const registriesQ = useRegistries(null)
+  return (id) => registriesQ.data?.find((r) => r.id === id)?.name_uz ?? REGISTRY_FALLBACK[id]
+}
+
 export function MatrixFiltersForm({ filters, datasets, dataset, onChange }: MatrixFiltersProps) {
+  const registryName = useRegistryName()
   const productOptions: SelectOption[] = (dataset?.products ?? [])
     .filter((p) => !filters.registry || p.registry_ids.includes(filters.registry))
     .filter((p) => !filters.products.includes(p.product_key))
@@ -100,7 +108,7 @@ export function MatrixFiltersForm({ filters, datasets, dataset, onChange }: Matr
       />
       <Select
         label="Reyestr"
-        options={[{ id: ALL, label: 'Barcha tovarlar' }, ...REGISTRIES.map((r) => ({ id: r.id, label: r.label }))]}
+        options={[{ id: ALL, label: 'Barcha tovarlar' }, ...REGISTRY_IDS.map((id) => ({ id, label: registryName(id) }))]}
         selectedKey={filters.registry ?? ALL}
         onSelectionChange={(key) =>
           onChange({ registry: key === ALL || key === null ? null : (String(key) as MatrixFilters['registry']) })
@@ -187,9 +195,11 @@ export function ActiveFilterChips({
 }) {
   const productLabel = (id: string) => dataset?.products.find((p) => p.product_key === id)?.label ?? id
   const entityLabel = (id: string) => dataset?.entities.find((e) => e.entity_id === id)?.entity_label ?? id
-  const registry = REGISTRIES.find((r) => r.id === filters.registry)
+  const registryName = useRegistryName()
   const chips: { key: string; label: string; remove: () => void }[] = [
-    ...(registry ? [{ key: 'registry', label: `Reyestr: ${registry.short}`, remove: () => onChange({ registry: null }) }] : []),
+    ...(filters.registry
+      ? [{ key: 'registry', label: `Reyestr: ${registryName(filters.registry)}`, remove: () => onChange({ registry: null }) }]
+      : []),
     ...filters.products.map((id) => ({
       key: `p:${id}`,
       label: productLabel(id),

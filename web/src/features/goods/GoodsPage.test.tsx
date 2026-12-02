@@ -56,7 +56,13 @@ const routes: Handler = (url) => {
       ],
     }
   }
-  if (p.endsWith('/observations/series')) return { body: seriesResult() }
+  if (p.endsWith('/observations/series')) {
+    return {
+      body: seriesResult({
+        quality: { limitations: ['Minimal va maksimal narxlar e’lon qilingan chegaralar: savdo yoki taklif chegarasi emas.'] },
+      }),
+    }
+  }
   return { status: 404, body: { title: 'Not found', status: 404, detail: p, code: 'not_found' } }
 }
 
@@ -156,15 +162,32 @@ describe('EntryPage', () => {
     const retail = screen.getByRole('region', { name: 'Chakana' })
     expect(within(wholesale).getByRole('heading', { name: 'uzex.uz shakar savdolari' })).toBeTruthy()
     expect(within(retail).getByRole('heading', { name: 'SIAT chakana narxlari' })).toBeTruthy()
-    expect(within(retail).getByText(/birlik ko‘rsatilmagan/)).toBeTruthy()
     // The synthetic sample is not drawn outside its mode.
     expect(screen.queryByRole('heading', { name: 'Tashkilotchi namunasi' })).toBeNull()
     await waitFor(() => expect(screen.getAllByRole('img', { name: /Shakar · minimal narx/ })).toHaveLength(2))
+    // The unit is the drawn series' own (its price column), even when the dataset has no single unit label.
+    expect(within(retail).getByText(/so‘m\/t ·/)).toBeTruthy()
+    expect(within(retail).queryByText(/birlik ko‘rsatilmagan/)).toBeNull()
+    // The result's caveats are shown under every chart.
+    expect(within(wholesale).getByRole('list', { name: 'Cheklovlar' }).textContent).toContain('savdo yoki taklif chegarasi emas')
     const series = calls.filter((u) => u.pathname.endsWith('/observations/series'))
     expect(series.map((u) => `${u.searchParams.get('dataset_id')}:${u.searchParams.get('price_type')}`).sort()).toEqual([
       'siat_retail:avg',
       'uzex_sugar:range_min',
     ])
+  })
+
+  it('says the unit is not stated only when the series column has none', async () => {
+    stubApi((url) => {
+      if (!url.pathname.endsWith('/observations/series')) return routes(url)
+      const result = seriesResult()
+      const table = result.tables![0]
+      result.tables![0] = { ...table, columns: table.columns.map((c) => (c.name === 'value' ? { ...c, unit: null } : c)) }
+      return { body: result }
+    })
+    renderAt('/tovarlar/el-2')
+    const retail = await screen.findByRole('region', { name: 'Chakana' })
+    expect(await within(retail).findByText(/birlik ko‘rsatilmagan/)).toBeTruthy()
   })
 
   it('says so when the position is not in force on the read date', async () => {

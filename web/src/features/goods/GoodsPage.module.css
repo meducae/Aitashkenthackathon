@@ -303,3 +303,22 @@
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: var(--tz-space-3);
 }
+
+/* A series card while the next selection loads: the previous chart stays, dimmed, with a note (keepPreviousData). */
+.seriesBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  min-width: 0;
+  transition: opacity var(--tz-motion-control) var(--tz-ease-standard);
+}
+
+.seriesBody[data-updating] {
+  opacity: 0.55;
+}
+
+.updating {
+  margin: 0;
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+}

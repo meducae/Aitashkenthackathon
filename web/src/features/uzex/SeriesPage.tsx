@@ -21,6 +21,7 @@ import {
 } from '../../design-system/components'
 import { formatDate, formatDecimalString, formatNumber, formatPercent } from '../../lib/format'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
+import { OBSERVED_FAMILY } from '../shared/dataClass'
 import { useDatasets, useEnterpriseSeries, useRules } from './api'
 import { EPISODE_MODES } from './filters'
 import { STATUS_LABEL, formatPrice } from './matrixModel'
@@ -29,7 +30,18 @@ import { SignalCard } from './SignalCard'
 import type { EnterpriseSeries, Episode, MonitoringRule } from './types'
 import styles from './SeriesPage.module.css'
 
-function SeriesChart({ series, selected, focus }: { series: EnterpriseSeries; selected: Episode | undefined; focus: boolean }) {
+function SeriesChart({
+  series,
+  seriesName,
+  selected,
+  focus,
+}: {
+  series: EnterpriseSeries
+  /** The price type's label (e.g. "Minimal narx"), not its code. */
+  seriesName: string
+  selected: Episode | undefined
+  focus: boolean
+}) {
   const data = useMemo(
     () =>
       series.points
@@ -43,7 +55,7 @@ function SeriesChart({ series, selected, focus }: { series: EnterpriseSeries; se
     <Chart
       height={320}
       ariaLabel={`${series.entity_label}: ${observed} ta kuzatilgan narx, ${series.episodes.length} ta o‘sish epizodi. Batafsil qiymatlar quyidagi jadvallarda.`}
-      deps={[data, series.episodes, selected?.episode_key, series.signals, zoom?.startValue, zoom?.endValue]}
+      deps={[data, seriesName, series.episodes, selected?.episode_key, series.signals, zoom?.startValue, zoom?.endValue]}
       build={(theme, base) => ({
         ...base,
         grid: { left: 72, right: 16, top: 28, bottom: 64 },
@@ -78,7 +90,7 @@ function SeriesChart({ series, selected, focus }: { series: EnterpriseSeries; se
           {
             id: 'price',
             type: 'line',
-            name: series.price_type,
+            name: seriesName,
             data,
             connectNulls: false,
             showSymbol: data.length <= 60,
@@ -304,6 +316,7 @@ export default function SeriesPage() {
   const series = seriesQ.data
   const selected = series ? pickEpisode(series.episodes, params.get('episode'), params.get('date')) : undefined
   const unit = series?.price_unit_label ?? ''
+  const priceTypeLabel = datasetMeta?.price_types.find((p) => p.price_type === series?.price_type)?.label_uz ?? series?.price_type ?? ''
   const back = (location.state as { back?: string } | null)?.back ?? `/uzex${dataset ? `?dataset=${encodeURIComponent(dataset)}` : ''}`
 
   useEffect(() => {
@@ -372,15 +385,18 @@ export default function SeriesPage() {
       {crumbs}
       <PageHeader
         title={series.entity_label}
-        eyebrow={`${series.spec_label} · ${series.price_type} · ${series.price_unit_label}`}
+        eyebrow={`${series.spec_label} · ${priceTypeLabel} · ${series.price_unit_label}`}
         description="Kunlik narx qatori, o‘sish epizodlari va ularning dalillari. Signallar tahlil uchun yo‘nalish, huquqbuzarlik xulosasi emas."
         meta={
           <span className={styles.meta}>
             <DataClassBadge value={series.context.provenance} />
-            <Badge size="sm" icon={series.owner_verified ? 'verified' : 'question'}>
-              {series.owner_id ? `Egasi: ${series.owner_id}` : 'Egasi ko‘rsatilmagan'}
-              {series.owner_verified ? ' · tasdiqlangan' : ' · tasdiqlanmagan'}
-            </Badge>
+            {/* Owners are shown for observed sources only; sample and simulated sellers appear as codes alone. */}
+            {OBSERVED_FAMILY.has(series.context.provenance) && (
+              <Badge size="sm" icon={series.owner_verified ? 'verified' : 'question'}>
+                {series.owner_id ? `Egasi: ${series.owner_id}` : 'Egasi ko‘rsatilmagan'}
+                {series.owner_verified ? ' · tasdiqlangan' : ' · tasdiqlanmagan'}
+              </Badge>
+            )}
             <span>
               {series.context.dataset_label} · {formatDate(series.context.coverage_start)} – {formatDate(series.context.coverage_end)}
             </span>
@@ -393,7 +409,7 @@ export default function SeriesPage() {
       <Section title="Narx qatori" description="Bo‘yalgan oraliqlar: o‘sish epizodlari (oldingi kundan oxirigacha). Uzilishlar: kuzatuvsiz savdo kunlari, to‘ldirilmaydi.">
         <div className={styles.panel}>
           {series.points.length ? (
-            <SeriesChart series={series} selected={selected} focus={Boolean(params.get('episode') || params.get('date'))} />
+            <SeriesChart series={series} seriesName={priceTypeLabel} selected={selected} focus={Boolean(params.get('episode') || params.get('date'))} />
           ) : (
             <p className={styles.muted}>Bu qatorda kuzatuv yo‘q.</p>
           )}
