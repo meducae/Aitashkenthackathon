@@ -1,0 +1,66 @@
+/* Simulation context in the workspace navigation (directive 10 §04): text lines only, no surface of its own; the
+   sidebar gives the frame. Each line stays within the 15rem rail at the 12 px size. */
+.context {
+  display: grid;
+  gap: var(--tz-space-1);
+  min-width: 0;
+  font-size: var(--tz-text-xs);
+  line-height: 1.35;
+  color: var(--tz-color-ink-2);
+}
+
+.label {
+  margin: 0;
+  color: var(--tz-color-sim-text);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.line,
+.scenario,
+.progressLine {
+  margin: 0;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.scenario {
+  overflow: hidden;
+  color: var(--tz-color-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progressLine {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+}
+
+.progress {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--tz-space-1);
+  accent-color: var(--tz-color-sim-text);
+}
+
+.mono {
+  font-family: var(--tz-font-mono);
+}
+
+.compact {
+  margin: 0;
+  color: var(--tz-color-sim-text);
+  font-size: var(--tz-text-2xs);
+  font-weight: var(--tz-weight-bold);
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

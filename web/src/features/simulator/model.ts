@@ -238,6 +238,16 @@ export function pairOnSet(pair: RunPair, setId: string): boolean {
   return parameterSetOf(pair.scenario) === setId && (baselineSet === null || baselineSet === setId)
 }
 
+/** The pair named in the URL (scenario or baseline id), else the newest finished run of the analyst, else the newest.
+ * The lab and its navigation context pick the same run with it. */
+export function pickPair(pairs: RunPair[], runId: string | undefined): RunPair | null {
+  if (runId) {
+    const hit = pairs.find((p) => p.scenario.id === runId || p.baseline?.id === runId)
+    if (hit) return hit
+  }
+  return pairs.find((p) => isDone(p) && !isEvaluationRun(p.scenario)) ?? pairs[0] ?? null
+}
+
 /** Where the current calibrated run stands (directive 09 §12): the run itself, or why there is none. */
 export type CurrentRun =
   | { kind: 'current'; pair: RunPair }
