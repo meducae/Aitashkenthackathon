@@ -1,0 +1,200 @@
+{
+ "items": [
+  {
+   "id": 82,
+   "at": "2026-12-02T11:00:25.237726Z",
+   "actor_id": "01a23668-1262-7ac1-abc5-c3c094b8805d",
+   "actor_username": "simweb-admin",
+   "ip": null,
+   "request_id": "1500b8b2b7d949cc8d23e2136bbff02e",
+   "action": "iam.roles_changed",
+   "resource_type": "user",
+   "resource_id": "01a23669-ad6f-71c8-8f2b-5aeb62827481",
+   "outcome": "success",
+   "details": {
+    "after": [
+     "auditor",
+     "reviewer"
+    ],
+    "before": [
+     "reviewer"
+    ]
+   }
+  },
+  {
+   "id": 81,
+   "at": "2026-12-02T11:00:25.146379Z",
+   "actor_id": "01a23668-1262-7ac1-abc5-c3c094b8805d",
+   "actor_username": null,
+   "ip": null,
+   "request_id": "9363531bc17248b2924ec2e19fec80f1",
+   "action": "iam.user_created",
+   "resource_type": "user",
+   "resource_id": "01a23669-ad6f-71c8-8f2b-5aeb62827481",
+   "outcome": "success",
+   "details": {
+    "roles": [
+     "reviewer"
+    ],
+    "username": "rec-reviewer"
+   }
+  },
+  {
+   "id": 80,
+   "at": "2026-12-02T11:00:25.021152Z",
+   "actor_id": "01a23668-1262-7ac1-abc5-c3c094b8805d",
+   "actor_username": "simweb-admin",
+   "ip": "127.0.0.1",
+   "request_id": "4f00479aaba74fb1829df40b004c2ab0",
+   "action": "auth.login",
+   "resource_type": null,
+   "resource_id": null,
+   "outcome": "success",
+   "details": {}
+  },
+  {
+   "id": 79,
+   "at": "2026-12-02T10:59:03.659433Z",
+   "actor_id": "01a23668-1262-7ac1-abc5-c3c094b8805d",
+   "actor_username": "simweb-admin",
+   "ip": null,
+   "request_id": "d5e9a09e65fa404bb81482809b8cde1b",
+   "action": "iam.roles_changed",
+   "resource_type": "user",
+   "resource_id": "01a23668-6eb0-7f28-a4e0-ec06490eada3",
+   "outcome": "success",
+   "details": {
+    "after": [
+     "analyst",
+     "investigator"
+    ],
+    "before": [
+     "analyst"
+    ]
+   }
+  },
+  {
+   "id": 78,
+   "at": "2026-12-02T10:59:03.542792Z",
+   "actor_id": "01a23668-1262-7ac1-abc5-c3c094b8805d",
+   "actor_username": null,
+   "ip": null,
+   "request_id": "aea0bd0716c34006bf58c74ec25682c2",
+   "action": "iam.user_created",
+   "resource_type": "user",
+   "resource_id": "01a23668-6eb0-7f28-a4e0-ec06490eada3",
+   "outcome": "success",
+   "details": {
+    "roles": [
+     "analyst"
+    ],
+    "username": "rec-analyst"
+   }
+  },
+  {
+   "id": 77,
+   "at": "2026-12-02T10:59:03.312725Z",
+   "actor_id": "01a23668-1262-7ac1-abc5-c3c094b8805d",
+   "actor_username": "simweb-admin",
+   "ip": "127.0.0.1",
+   "request_id": "0305ac949c5d4763a5a5fb6cb9dc525d",
+   "action": "auth.login",
+   "resource_type": null,
+   "resource_id": null,
+   "outcome": "success",
+   "details": {}
+  },
+  {
+   "id": 76,
+   "at": "2026-12-02T10:58:39.906380Z",
+   "actor_id": null,
+   "actor_username": null,
+   "ip": null,
+   "request_id": null,
+   "action": "iam.user_created",
+   "resource_type": "user",
+   "resource_id": "01a23668-1262-7ac1-abc5-c3c094b8805d",
+   "outcome": "success",
+   "details": {
+    "roles": [
+     "admin"
+    ],
+    "username": "simweb-admin"
+   }
+  },
+  {
+   "id": 75,
+   "at": "2026-12-02T10:36:29.262826Z",
+   "actor_id": "01a23609-2e15-7292-813b-94758387742c",
+   "actor_username": "simweb",
+   "ip": "127.0.0.1",
+   "request_id": "5edcad5d9f9f41f4b42e32f8fc5cba10",
+   "action": "auth.login",
+   "resource_type": null,
+   "resource_id": null,
+   "outcome": "success",
+   "details": {}
+  },
+  {
+   "id": 74,
+   "at": "2026-12-02T10:35:42.296667Z",
+   "actor_id": "01a23609-2e15-7292-813b-94758387742c",
+   "actor_username": "simweb",
+   "ip": "127.0.0.1",
+   "request_id": "bb0b03fccb984078af5f2ed83904850e",
+   "action": "auth.login",
+   "resource_type": null,
+   "resource_id": null,
+   "outcome": "success",
+   "details": {}
+  },
+  {
+   "id": 73,
+   "at": "2026-12-02T10:35:18.166283Z",
+   "actor_id": "01a23609-2e15-7292-813b-94758387742c",
+   "actor_username": "simweb",
+   "ip": "127.0.0.1",
+   "request_id": "714bbab1465d4e06b64ff5a2d4e39569",
+   "action": "auth.login",
+   "resource_type": null,
+   "resource_id": null,
+   "outcome": "success",
+   "details": {}
+  },
+  {
+   "id": 72,
+   "at": "2026-12-02T10:34:57.158699Z",
+   "actor_id": "01a23609-2e15-7292-813b-94758387742c",
+   "actor_username": "simweb",
+   "ip": "127.0.0.1",
+   "request_id": "cf1454c422bd4d5da1138a5b329b560f",
+   "action": "auth.login",
+   "resource_type": null,
+   "resource_id": null,
+   "outcome": "success",
+   "details": {}
+  },
+  {
+   "id": 1,
+   "at": "2026-12-02T09:15:01.056139Z",
+   "actor_id": null,
+   "actor_username": null,
+   "ip": null,
+   "request_id": null,
+   "action": "iam.user_created",
+   "resource_type": "user",
+   "resource_id": "01a23609-2e15-7292-813b-94758387742c",
+   "outcome": "success",
+   "details": {
+    "roles": [
+     "analyst"
+    ],
+    "username": "simweb"
+   }
+  }
+ ],
+ "total": 82,
+ "limit": 100,
+ "offset": 0,
+ "next_cursor": null
+}

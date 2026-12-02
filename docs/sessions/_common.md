@@ -42,6 +42,8 @@ migrations and `docs/architecture/CONTRACTS.md`, and reviews and merges your bra
 - These folders are READ-ONLY: `~/Desktop/hackathonuzdec2`, `~/Desktop/UZEX(saralash)`, `~/Desktop/UZEX-final`,
   `~/Desktop/IntroGerib`. Never write, move or delete there, and never copy the organizer's CSVs into git.
 - No secrets in code, logs or commits. Never read keys from other projects' `.env` files.
+- Never read any `.env` file, not even filtered (`cat .env | grep -v …`): it holds secrets. Configuration names and
+  defaults are in `server/src/xray/settings.py` and `server/.env.example`.
 - The State Emblem intro (`web/src/intro`, `web/public/emblem`, `web/assets-src`, `web/scripts/build-emblem-*`) stays
   untouched, and its tests stay green.
 - Do not present the product as a UZEX or state service. Keep the footer disclaimer.
