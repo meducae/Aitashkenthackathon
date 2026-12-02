@@ -117,6 +117,10 @@ describe('observed product series', () => {
     const empty = seriesResult()
     empty.tables![0] = { ...empty.tables![0], rows: [], row_count: 0 }
     expect(seriesChart(empty, 'k')).toBeNull()
+    // A window with only gap rows (null prices, observations = 0) has nothing to draw.
+    const gaps = seriesResult()
+    gaps.tables![0] = { ...gaps.tables![0], rows: [['2024-01-02', null, 0], ['2024-01-03', null, 0]], row_count: 2 }
+    expect(seriesChart(gaps, 'k')).toBeNull()
   })
 
   it('draws both bounds of a range series as separate lines', () => {
@@ -125,15 +129,20 @@ describe('observed product series', () => {
       ...range.tables![0],
       columns: [
         { name: 'period', type: 'date', role: 'dimension', label_uz: 'Sana' },
-        { name: 'min', type: 'decimal', role: 'measure', label_uz: 'Minimal' },
-        { name: 'max', type: 'decimal', role: 'measure', label_uz: 'Maksimal' },
+        { name: 'value_min', type: 'decimal', role: 'measure', label_uz: 'Minimal' },
+        { name: 'value_max', type: 'decimal', role: 'measure', label_uz: 'Maksimal' },
+        { name: 'observations', type: 'integer', role: 'measure', label_uz: 'Kuzatuvlar' },
+        { name: 'entities', type: 'integer', role: 'measure', label_uz: 'Sotuvchilar' },
       ],
-      rows: [['2024-01-02', '1', '2']],
+      rows: [['2024-01-02', '1', '2', 3, 2], ['2024-01-03', null, null, 0, 0]],
     }
+    // Another table first: the chart still reads the contract's `series` table.
+    range.tables = [{ name: 'notes', title_uz: 'Izoh', columns: [], rows: [], row_count: 0 }, range.tables![0]]
     const chart = seriesChart(range, 'k')!
+    expect(chart.table.name).toBe('series')
     expect(chart.descriptor.series.map((s) => [s.y_column, s.role])).toEqual([
-      ['min', 'primary'],
-      ['max', 'group'],
+      ['value_min', 'primary'],
+      ['value_max', 'group'],
     ])
   })
 })

@@ -68,13 +68,14 @@ export const RUN_STATUS: Record<SurveillanceRunOut['status'], { label: string; t
 
 /** The last row of a single observed series: its date and first measure, as the API returned them. */
 export function lastObservation(result: AnalyticResult | undefined): { date: string; value: unknown; unit: string | null } | null {
-  const table = result?.tables?.[0]
+  const table = result?.tables?.find((t) => t.name === 'series') ?? result?.tables?.[0]
   if (!table || table.rows.length === 0) return null
   const x = table.columns.findIndex((c) => c.role === 'dimension' && (c.type === 'date' || c.type === 'datetime'))
   const y = table.columns.findIndex((c) => c.role === 'measure' && (c.type === 'decimal' || c.type === 'number'))
   if (x < 0 || y < 0) return null
-  const row = table.rows[table.rows.length - 1]
-  return { date: String(row[x]), value: row[y], unit: table.columns[y].unit ?? null }
+  // Periods without observations are null rows (chart gaps): the last observation is the last row with a value.
+  const row = table.rows.findLast((r) => r[y] !== null && r[y] !== undefined && r[y] !== '')
+  return row ? { date: String(row[x]), value: row[y], unit: table.columns[y].unit ?? null } : null
 }
 
 /** ISO date `days` before `today` (calendar arithmetic, local). */
