@@ -1,5 +1,6 @@
 """Rule seeding against PostgreSQL: a stored default version is refreshed to the code's params only while no
-surveillance run has recorded it; once a run used it, it stays as stored. Each test rolls back its transaction."""
+surveillance run has recorded it; once a run used it, it stays as stored. Each test runs in one transaction that is
+rolled back, so the rows it deletes and inserts never reach other tests."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from sqlalchemy import Connection, delete, select
 
 from xray.db.schema import ana
 from xray.modules.surveillance import store
-from xray.modules.surveillance.rules import default_rules, load_active_rules, seed_default_rules
+from xray.modules.surveillance.rules import METHOD_ID, default_rules, load_active_rules, seed_default_rules
 
 STALE = {"mode": "strict", "min_move_pct": 0.0, "max_gap_trading_days": 2, "max_flat_run": 2}
 
@@ -20,6 +21,8 @@ def conn(engine) -> Iterator[Connection]:  # type: ignore[no-untyped-def]
     with engine.connect() as c:
         tx = c.begin()
         try:
+            # independent of earlier tests: no surveillance run (episodes and signals cascade) and a stale v1
+            c.execute(delete(ana.screening_runs).where(ana.screening_runs.c.method_id == METHOD_ID))
             c.execute(delete(ana.monitoring_rules).where(ana.monitoring_rules.c.rule_id == "price_episode"))
             c.execute(
                 ana.monitoring_rules.insert().values(

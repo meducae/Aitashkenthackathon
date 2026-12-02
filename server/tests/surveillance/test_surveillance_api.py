@@ -4,6 +4,7 @@ its stored episodes and signals, the Excel export, upload verification and the l
 from __future__ import annotations
 
 import io
+import json
 import statistics
 import time
 import uuid
@@ -19,7 +20,7 @@ from test_surveillance_upload import sample_csv
 
 from xray.db.schema import ana, reg
 from xray.modules.ops.jobs import claim, run_one
-from xray.modules.surveillance import service
+from xray.modules.surveillance import service, store
 from xray.warehouse.access import invalidate_cache
 from xray.warehouse.testing import TRUTH, build_fixture_snapshot
 
@@ -179,7 +180,7 @@ def test_run_job_stores_episodes_and_signals(client, users, engine, current_snap
     users.login(client, ["analyst"])  # no screening.run
     assert client.post(f"{BASE}/runs", json={"dataset_id": DS}).status_code == 403
     users.login(client, ["data_operator"])
-    assert client.get(f"{BASE}/runs", params={"dataset_id": DS}).json() == []
+    before = len(client.get(f"{BASE}/runs", params={"dataset_id": DS}).json())
     bad = client.post(f"{BASE}/runs", json={"dataset_id": "no_such_dataset"})
     assert bad.status_code == 422 and bad.json()["code"] == "unknown_dataset"
     assert client.post(f"{BASE}/runs", json={"dataset_id": DS, "extra": 1}).status_code == 422
@@ -189,6 +190,7 @@ def test_run_job_stores_episodes_and_signals(client, users, engine, current_snap
     assert again.json()["job_id"] == first.json()["job_id"]  # a queued run is not duplicated
     assert _drain(engine) == ["succeeded"]
     runs = client.get(f"{BASE}/runs", params={"dataset_id": DS}).json()
+    assert len(runs) == before + 1
     assert runs[0]["status"] == "succeeded" and runs[0]["snapshot_id"] == current_snapshot
     assert len(runs[0]["rule_versions"]) == 9 and runs[0]["counts"]["episodes"] == 4
 
@@ -278,3 +280,69 @@ def test_matrix_page_latency(client, users, current_snapshot: str) -> None:  # t
         f"warm p50 {p50 * 1000:.0f} ms, p95 {p95 * 1000:.0f} ms"
     )
     assert p95 < 1.0 and cold < 5.0
+
+
+# ---------------------------------------------------------------------------------------------------------- CLI
+
+
+def _cli(capsys, *argv: str) -> tuple[int, dict, str]:  # type: ignore[no-untyped-def]
+    from xray.cli import main
+
+    capsys.readouterr()
+    code = main(["surveillance", "run", *argv])
+    out = capsys.readouterr()
+    return code, (json.loads(out.out) if out.out.strip() else {}), out.err
+
+
+def test_cli_run_wait_one_dataset(engine, current_snapshot: str, capsys) -> None:  # type: ignore[no-untyped-def]
+    code, out, err = _cli(capsys, "--dataset", DS, "--wait")
+    assert code == 0, err
+    [job] = out["jobs"]
+    assert job["status"] == "succeeded" and job["dataset_id"] == DS
+    result = job["result"]
+    assert result["snapshot_id"] == current_snapshot and result["scope"] == "datasets"
+    assert result["rule_versions"]["price_episode"] == "1" and len(result["rule_versions"]) == 9
+    [run] = result["runs"]
+    assert run["dataset_id"] == DS and run["status"] == "succeeded" and run["counts"]["episodes"] == 4
+    with engine.connect() as conn:
+        stored = store.list_runs(conn, DS)[0]
+    assert stored.id == run["run_id"] and stored.rule_versions == result["rule_versions"]
+
+
+def test_cli_run_wait_every_daily_dataset(engine, current_snapshot: str, capsys) -> None:  # type: ignore[no-untyped-def]
+    code, out, err = _cli(capsys, "--wait")
+    assert code == 0, err
+    [job] = out["jobs"]
+    assert job["dataset_id"] == "all_daily" and job["status"] == "succeeded"
+    result = job["result"]
+    assert result["scope"] == "all_daily" and result["skipped_datasets"] == []
+    assert sorted(r["dataset_id"] for r in result["runs"]) == sorted([TRUTH.daily_dataset, TRUTH.dataset_id])
+    assert all(r["status"] == "succeeded" for r in result["runs"])
+    with engine.connect() as conn:
+        for r in result["runs"]:
+            stored = store.list_runs(conn, r["dataset_id"])[0]
+            assert stored.id == r["run_id"] and stored.snapshot_id == current_snapshot
+            assert stored.rule_versions == result["rule_versions"]  # one rule set for the whole job
+
+
+def test_cli_run_queues_and_reuses_covering_jobs(engine, current_snapshot: str, capsys) -> None:  # type: ignore[no-untyped-def]
+    code, out, _ = _cli(capsys, "--dataset", DS)
+    assert code == 0
+    [first] = out["jobs"]
+    assert first["status"] == "queued" and first["reused"] is False
+    _, again, _ = _cli(capsys, "--dataset", DS)
+    assert again["jobs"][0]["job_id"] == first["job_id"] and again["jobs"][0]["reused"] is True
+    _, every, _ = _cli(capsys)
+    assert every["jobs"][0]["dataset_id"] == "all_daily" and every["jobs"][0]["reused"] is False
+    # a queued all-daily job covers a single dataset that has no job of its own
+    _, registry, _ = _cli(capsys, "--dataset", TRUTH.dataset_id)
+    assert (
+        registry["jobs"][0]["job_id"] == every["jobs"][0]["job_id"] and registry["jobs"][0]["reused"] is True
+    )
+    assert _drain(engine) == ["succeeded", "succeeded"]
+
+
+def test_cli_run_rejects_an_unknown_dataset(engine, current_snapshot: str, capsys) -> None:  # type: ignore[no-untyped-def]
+    code, out, err = _cli(capsys, "--dataset", "no_such_dataset", "--wait")
+    assert code == 2 and out == {} and "unknown_dataset" in err
+    assert _drain(engine) == []  # nothing was queued

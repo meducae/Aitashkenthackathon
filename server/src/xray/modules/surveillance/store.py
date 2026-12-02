@@ -27,6 +27,9 @@ from xray.db.schema import ana
 from xray.modules.surveillance.rules import METHOD_ID, RuleSet
 from xray.modules.surveillance.service import METHOD_VERSION, Computation, episode_model
 
+JOB_KIND = "surveillance.run"
+ALL_DAILY = "all_daily"  # job payload scope: every daily dataset of the current snapshot
+
 CHUNK = 1000
 
 
@@ -190,17 +193,23 @@ def latest_run_id(conn: Connection, dataset_id: str, snapshot_id: str) -> UUID |
     ).scalar_one_or_none()
 
 
-def active_run_job(conn: Connection, dataset_id: str) -> Any:
-    """A queued or running surveillance job of this dataset, if any (a second request returns it, not a duplicate)."""
+def active_run_job(conn: Connection, dataset_id: str | None) -> Any:
+    """A queued or running surveillance job covering this request, if any (a second request returns it, not a
+    duplicate). dataset_id None is the all-daily-datasets scope. A dataset is also covered by a *queued* all-daily job
+    (a running one has already pinned its snapshot and may be past the dataset)."""
     from xray.db.schema.ops import jobs
 
+    all_daily = jobs.c.payload["scope"].astext == ALL_DAILY
+    covers = (
+        all_daily
+        if dataset_id is None
+        else or_(
+            jobs.c.payload["dataset_id"].astext == dataset_id, and_(all_daily, jobs.c.status == "queued")
+        )
+    )
     return conn.execute(
         select(jobs.c.id, jobs.c.status)
-        .where(
-            jobs.c.kind == "surveillance.run",
-            jobs.c.status.in_(("queued", "running")),
-            jobs.c.payload["dataset_id"].astext == dataset_id,
-        )
+        .where(jobs.c.kind == JOB_KIND, jobs.c.status.in_(("queued", "running")), covers)
         .order_by(jobs.c.created_at.desc())
         .limit(1)
     ).first()

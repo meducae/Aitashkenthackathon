@@ -32,8 +32,7 @@ from xray.core.timeutil import tashkent_today, utcnow
 from xray.modules.audit import service as audit
 from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
-from xray.modules.ops import jobs
-from xray.modules.surveillance import data, export, service, store, upload
+from xray.modules.surveillance import data, export, runner, service, store, upload
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import (
     RuleSet,
@@ -45,7 +44,7 @@ from xray.modules.surveillance.rules import (
 from xray.warehouse.access import AnalyticsContextImpl, analytics_context
 
 router = APIRouter(prefix="/surveillance", tags=["surveillance"])
-JOB_KIND = "surveillance.run"
+JOB_KIND = store.JOB_KIND
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -214,16 +213,10 @@ def post_run(
     ctx: AnalyticsContextImpl = Depends(analytics_context),
     conn: Connection = DB,
 ) -> JobRef:
-    con = ctx.duck()
-    data.require_dataset(con, body.dataset_id)
-    if not data.daily_price_types(con, body.dataset_id):
-        raise UnprocessableData(
-            "Bu ma’lumotlar to‘plamida kunlik narx qatorlari yo‘q.", code="no_daily_series"
-        )
-    active = store.active_run_job(conn, body.dataset_id)
-    if active is not None:
-        return JobRef(job_id=str(active.id), status=active.status, kind=JOB_KIND)
-    job_id = jobs.enqueue(conn, JOB_KIND, {"dataset_id": body.dataset_id}, created_by=principal.user_id)
+    runner.check_dataset(ctx.duck(), body.dataset_id)
+    job_id, status, created = runner.enqueue_run(conn, body.dataset_id, created_by=principal.user_id)
+    if not created:
+        return JobRef(job_id=str(job_id), status=status, kind=JOB_KIND)
     audit.record(
         conn,
         action="surveillance.run_requested",
