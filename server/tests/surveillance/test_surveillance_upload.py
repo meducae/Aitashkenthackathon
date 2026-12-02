@@ -429,3 +429,14 @@ def test_the_template_is_the_v1_table_with_one_test_row() -> None:
         assert record.line == 2 and record.product_id == "sugar"  # the row after the header
     assert template.template_csv().decode("utf-8-sig").splitlines()[0] == HEADER
     assert set(template.RULES_UZ) == set(PRICE_CSV_V1 + PRICE_CSV_EVENTS)  # every column has its rule
+
+
+def test_the_templates_test_row_sent_back_is_counted_and_said() -> None:
+    """Verification stays equal to ingest, so the SINOV row is not rejected; the result says it is still there."""
+    out = verify(template.template_csv(), Provenance.observed_public, monitored=SUGAR_IN_B)
+    assert out.rows_accepted == 1
+    assert sum("SINOV qatori" in limit for limit in out.limitations) == 1
+    row = ["2026-01-05", "Savdo", "", "sugar", "", "t", "executed", "1000.00", "", "", "r-1"]
+    clean = verify(_csv([row]), Provenance.observed_public, monitored=SUGAR_IN_B)
+    assert clean.rows_accepted == 1
+    assert not any("SINOV qatori" in limit for limit in clean.limitations)

@@ -237,11 +237,14 @@ def test_triage_and_case_state_take_the_signal_lock(
     client, users, engine, current_fixture_snapshot: str
 ) -> None:  # type: ignore[no-untyped-def]
     """Two connections: whichever writer holds a signal key's lock first, the other waits for its commit, so a
-    triage never overwrites the state of a case that attached the signal concurrently."""
+    triage never overwrites the state of a case that attached the signal concurrently. No timing: the test commits
+    only once PostgreSQL reports the other backend waiting on the advisory lock (pg_locks), so a slow machine waits
+    longer instead of failing."""
     import threading
+    import time
     from uuid import UUID, uuid4
 
-    from sqlalchemy import select
+    from sqlalchemy import select, text
 
     from xray.core.errors import Conflict
     from xray.db.schema import iam, inv
@@ -276,18 +279,45 @@ def test_triage_and_case_state_take_the_signal_lock(
 
     def in_thread(fn) -> tuple[threading.Thread, dict]:  # type: ignore[no-untyped-def]
         out: dict = {}
+        started = threading.Event()
 
         def body() -> None:
-            with engine.begin() as conn:
-                try:
-                    fn(conn)
-                    out["outcome"] = "written"
-                except Conflict as exc:
-                    out["outcome"] = exc.code
+            try:
+                with engine.begin() as conn:
+                    out["pid"] = conn.execute(text("SELECT pg_backend_pid()")).scalar_one()
+                    started.set()
+                    try:
+                        fn(conn)
+                        out["outcome"] = "written"
+                    except Conflict as exc:
+                        out["outcome"] = exc.code
+            except Exception as exc:  # reported by the assertions below, never a silent thread death
+                out["error"] = repr(exc)
+            finally:
+                started.set()
 
-        thread = threading.Thread(target=body)
+        thread = threading.Thread(target=body, daemon=True)
         thread.start()
+        assert started.wait(timeout=120), "the writer thread did not start"
         return thread, out
+
+    def wait_for_advisory_wait(thread, out: dict) -> None:  # type: ignore[no-untyped-def]
+        """Block until the thread's backend waits on an advisory lock (the barrier), or fail with what it did."""
+        deadline = time.monotonic() + 120
+        with engine.connect() as probe:
+            while time.monotonic() < deadline:
+                assert "error" not in out and "outcome" not in out, out  # it must not get past the lock
+                waiting = probe.execute(
+                    text(
+                        "SELECT count(*) FROM pg_locks WHERE pid = :pid AND locktype = 'advisory' AND NOT granted"
+                    ),
+                    {"pid": out["pid"]},
+                ).scalar_one()
+                if waiting:
+                    assert thread.is_alive()
+                    return
+                time.sleep(0.02)
+        raise AssertionError(f"backend {out.get('pid')} never waited on the signal key's lock: {out}")
 
     # 1. a case attach holds the lock; a triage started meanwhile waits, then sees the open case and is refused
     with engine.connect() as attach:
@@ -298,11 +328,10 @@ def test_triage_and_case_state_take_the_signal_lock(
         )
         req = store.TriageRequest(status="dismissed", reason="x")
         thread, out = in_thread(lambda c: store.triage(c, UUID(first["id"]), req, uid))
-        thread.join(timeout=1.5)
-        assert thread.is_alive()  # waiting on the signal key's lock
+        wait_for_advisory_wait(thread, out)  # waiting on the signal key's lock
         tx.commit()
-    thread.join(timeout=20)
-    assert not thread.is_alive() and out["outcome"] == "signal_under_open_case"
+    thread.join(timeout=120)
+    assert not thread.is_alive() and out.get("outcome") == "signal_under_open_case", out
     state = client.get(f"/api/v1/signals/{first['id']}").json()
     assert state["status"] == "reviewing" and state["case_id"] == str(case_a)
 
@@ -317,10 +346,9 @@ def test_triage_and_case_state_take_the_signal_lock(
                 c, [second["signal_key"]], status="escalated", case_id=case_b, user_id=uid, reason="ish"
             )
         )
-        thread.join(timeout=1.5)
-        assert thread.is_alive()  # set_case_state takes the lock itself
+        wait_for_advisory_wait(thread, out)  # set_case_state takes the lock itself
         tx.commit()
-    thread.join(timeout=20)
-    assert not thread.is_alive() and out["outcome"] == "written"
+    thread.join(timeout=120)
+    assert not thread.is_alive() and out.get("outcome") == "written", out
     state = client.get(f"/api/v1/signals/{second['id']}").json()
     assert state["status"] == "escalated" and state["case_id"] == str(case_b)

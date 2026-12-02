@@ -22,7 +22,7 @@ import { formatDateTime, formatNumber } from '../../lib/format'
 import { DataClassBadge, NonObservedNotice } from '../shared/DataClassBadge'
 import { ResultLimitations } from '../shared/ResultLimitations'
 import { evidenceDownloadUrl, useEvidence } from './api'
-import { EVIDENCE_KIND, look } from './model'
+import { DECLARED_CLASS_KINDS, DECLARED_CLASS_LABEL, EVIDENCE_KIND, look } from './model'
 import styles from './CasePage.module.css'
 import type { CaseDetail, EvidenceDetail, EvidenceOut } from './types'
 
@@ -165,6 +165,15 @@ function FrozenPayload({ caseId, item }: { caseId: string; item: EvidenceDetail 
   )
 }
 
+function DeclaredClass({ kind }: { kind: string }) {
+  if (!DECLARED_CLASS_KINDS.has(kind)) return null
+  return (
+    <Badge size="sm" tone="warning">
+      {DECLARED_CLASS_LABEL}
+    </Badge>
+  )
+}
+
 function EvidenceDrawer({ caseId, item, onClose }: { caseId: string; item: EvidenceOut; onClose: () => void }) {
   const detail = useEvidence(caseId, item.id)
   return (
@@ -175,6 +184,7 @@ function EvidenceDrawer({ caseId, item, onClose }: { caseId: string; item: Evide
             {look(EVIDENCE_KIND, item.kind).label}
           </Badge>
           <DataClassBadge value={item.data_class} size="sm" />
+          <DeclaredClass kind={item.kind} />
         </div>
         <NonObservedNotice value={item.data_class} />
         {item.description && <p>{item.description}</p>}
@@ -219,6 +229,7 @@ export function EvidencePanel({ detail }: { detail: CaseDetail }) {
             {look(EVIDENCE_KIND, e.kind).label}
           </Badge>
           <DataClassBadge value={e.data_class} size="sm" />
+          <DeclaredClass kind={e.kind} />
           {e.snapshot_id && <code className={styles.muted}>{e.snapshot_id}</code>}
         </span>
       ),

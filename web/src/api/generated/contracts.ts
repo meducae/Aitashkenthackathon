@@ -735,6 +735,7 @@ export interface UploadVerification {
   rows_accepted: number;
   rejected: RejectedRow[];
   rejected_total: number;
+  conflicts_total?: number;
   series: number;
   episodes: Episode[];
   episodes_total: number;

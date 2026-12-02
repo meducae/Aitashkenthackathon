@@ -267,3 +267,21 @@ class CaseDetail(CaseSummary):
     notes: list[NoteOut]
     allowed_transitions: list[CaseStatus]  # for the current user
     permissions: list[str]  # what the current user may do on this case: edit, assign, decide, export
+
+
+class CaseClassCounts(ApiModel):
+    """The cases of one data class by status. A case's class is the one kept on it (fixed at creation or taken from its
+    first linked signal or evidence); a case with no data yet has data_class None. Never summed across classes."""
+
+    data_class: Provenance | None
+    data_class_label: str
+    by_status: dict[str, int]  # every CaseStatus, zeros included
+    open: int  # open, in_review, awaiting_evidence, escalated
+    total: int
+
+
+class CaseOverview(ApiModel):
+    """GET /cases/overview: the command center's case counts (directive 08), over the cases the user may see."""
+
+    scope: Literal["all", "member"]  # all: cases.read_all; member: only the user's own cases
+    classes: list[CaseClassCounts]
