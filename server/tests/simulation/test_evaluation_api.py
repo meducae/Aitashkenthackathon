@@ -50,9 +50,13 @@ def test_evaluation_job_scores_stored_runs_with_split_seeds(client, users, engin
     assert retail["status"] == "succeeded" and retail["split"] == "test"
     assert retail["data_class"] == "simulation_output" and "Sintetik" in retail["label_uz"]
     assert len(retail["run_ids"]) == 8  # 2 values x 2 seeds x (scenario + baseline)
+    holdout = retail["params"]["holdout"]
+    assert holdout["held_out"] == "seeds" and holdout["previous_test_evaluations"] == 0
+    assert "planned_event_design" in holdout["same_across_splits"]
     values = [v["value"] for v in retail["metrics"]["by_value"]]
     assert values == [0.0, 0.3]
     clean = retail["metrics"]["by_value"][0]["scenario"]
+    assert clean["independent_runs"] == 2 and clean["samples"] >= 2
     assert clean["recall_at_20"]["denominator"] == 2 and clean["recall_at_20"]["numerator"] == 2
     assert clean["precision_at_5"]["denominator"] == 10
     baseline = retail["metrics"]["by_value"][0]["baseline"]

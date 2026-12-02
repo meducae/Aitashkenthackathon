@@ -23,6 +23,7 @@ from xray.contracts.results import (
 )
 from xray.core.schemas import Eligibility
 from xray.core.timeutil import utcnow
+from xray.modules.screening.signals.analyses import repeated_parallel_movements, residual_correlation
 from xray.modules.screening.signals.common import DatasetInfo, col, data_context, require_dataset, table
 from xray.modules.screening.signals.exchange_sync import (
     METHOD_ID,
@@ -43,7 +44,7 @@ from xray.modules.screening.signals.methods import METHODS_BY_ID
 from xray.modules.screening.signals.ownership import NOT_VERIFIED, OwnershipView, build_view, fetch_links
 from xray.modules.screening.signals.series import RegistryWeeklySource
 
-__all__ = ["price_synchronization"]
+__all__ = ["price_synchronization", "repeated_parallel_movements", "residual_correlation"]
 
 LIMITATION_WEEKLY = (
     "Haftalik ma’lumot bir haftada bir xil yo‘nalishda bo‘lgan siljishlarni ko‘rsatadi, bir vaqtda qilingan "

@@ -29,7 +29,7 @@ from xray.core.timeutil import utcnow
 from xray.db.schema import ana, sim
 from xray.modules.ops import jobs
 from xray.modules.simulation.calibration import msm
-from xray.modules.simulation.calibration.targets import Target, Window, all_targets
+from xray.modules.simulation.calibration.targets import Target, Window, all_targets, price_level
 from xray.modules.simulation.parameters import ResolvedParameters, resolve, validate_record, with_estimate
 
 JOB_KIND = "simulation.calibration"
@@ -65,6 +65,15 @@ class WindowPair(StrictModel):
         return self
 
 
+class PriceLevelIn(StrictModel):
+    """Initial price level of one scenario product from an observed monthly average (e.g. SIAT), converted."""
+
+    product_key: str = Field(min_length=1, max_length=80)  # the scenario's product key
+    observed_product_key: str = Field(min_length=1, max_length=200)  # obs.price_observations product_key
+    unit_divisor: float = Field(default=1.0, gt=0.0)  # e.g. 1000: so‘m/t -> so‘m/kg
+    unit: str = Field(default="so‘m/birlik", max_length=40)
+
+
 class CalibrationRequest(StrictModel):
     snapshot_id: str | None = None  # default: the current snapshot
     calibration_window: WindowIn
@@ -80,6 +89,7 @@ class CalibrationRequest(StrictModel):
         ],
         WindowPair,
     ] = Field(default_factory=dict)
+    price_levels: list[PriceLevelIn] = Field(default_factory=list, max_length=10)
     agents_per_district: int = Field(
         default=10, ge=3, le=100
     )  # scenario assumption for the dispersion moment
@@ -94,7 +104,7 @@ class CalibrationRequest(StrictModel):
 
 
 class CalibrationRef(ApiModel):
-    job_id: str
+    job_id: str | None
     status: str
     kind: str
     calibration_run_id: str
@@ -150,12 +160,17 @@ def _active_set(conn: Connection) -> Any:
     )
 
 
-def create_calibration(conn: Connection, req: CalibrationRequest, user_id: UUID) -> CalibrationRef:
+def create_calibration(
+    conn: Connection, req: CalibrationRequest, user_id: UUID, *, enqueue: bool = True
+) -> CalibrationRef:
+    """Record a queued calibration run. With enqueue=False the caller executes it inline (no job, job_id null)."""
     snapshot_id, _ = _snapshot(conn, req.snapshot_id)
     active = _active_set(conn)
     run_id = uuid7()
-    job_id = jobs.enqueue(
-        conn, JOB_KIND, {"calibration_run_id": str(run_id)}, created_by=user_id, max_attempts=1
+    job_id = (
+        jobs.enqueue(conn, JOB_KIND, {"calibration_run_id": str(run_id)}, created_by=user_id, max_attempts=1)
+        if enqueue
+        else None
     )
     conn.execute(
         sim.calibration_runs.insert().values(
@@ -174,7 +189,9 @@ def create_calibration(conn: Connection, req: CalibrationRequest, user_id: UUID)
             created_by=user_id,
         )
     )
-    return CalibrationRef(job_id=str(job_id), status="queued", kind=JOB_KIND, calibration_run_id=str(run_id))
+    return CalibrationRef(
+        job_id=str(job_id) if job_id else None, status="queued", kind=JOB_KIND, calibration_run_id=str(run_id)
+    )
 
 
 def get_calibration(conn: Connection, run_id: UUID) -> CalibrationRunOut:
@@ -195,14 +212,23 @@ def list_calibrations(conn: Connection, limit: int, offset: int) -> tuple[list[C
     return [_out(r) for r in rows], total
 
 
+Z_LIMIT = 2.0
+
+
 def _agree(
     cal: float | None, cal_se: float | None, val: float | None, val_se: float | None
 ) -> dict[str, Any]:
-    if cal is None or val is None or cal_se is None or val_se is None:
-        return {"z": None, "consistent": None}
+    if (
+        cal is None
+        or val is None
+        or cal_se is None
+        or val_se is None
+        or not (math.isfinite(cal_se) and math.isfinite(val_se))
+    ):
+        return {"z": None, "consistent": None, "validation_value": val}
     denom = math.sqrt(cal_se**2 + val_se**2)
     z = (val - cal) / denom if denom > 0 else (0.0 if val == cal else math.inf)
-    return {"z": z, "consistent": bool(abs(z) <= 2.0)}
+    return {"z": z, "consistent": bool(abs(z) <= Z_LIMIT), "validation_value": val}
 
 
 def estimates(
@@ -225,6 +251,28 @@ def estimates(
                 {"parameter": name, "target": target.name, "estimate": value, "rejected": problems, **v}
             )
             return
+        if v.get("consistent") is False:  # fails the independent window: stays an assumption, never activated
+            checks.append(
+                {
+                    "parameter": name,
+                    "target": target.name,
+                    "estimate": value,
+                    "rejected": [f"validation_failed: |z| = {abs(v['z']):.1f} > {Z_LIMIT:g}"],
+                    **v,
+                }
+            )
+            return
+        record["validation"] = {
+            "status": "passed" if v.get("consistent") else "not_validated",
+            "z": v.get("z"),
+            "validation_value": v.get("validation_value"),
+            "validation_window": {
+                "start": val[target.name].window.start.isoformat(),
+                "end": val[target.name].window.end.isoformat(),
+            }
+            if target.name in val
+            else None,
+        }
         records.append(record)
         checks.append({"parameter": name, "target": target.name, "estimate": value, **v})
 
@@ -239,7 +287,8 @@ def estimates(
             "inflation_annual_pct",
             pct,
             growth,
-            "mean monthly log growth x 12",
+            "SIAT Tashkent market food categories: equal-weighted mean monthly log growth x 12 "
+            "(a proxy for the general price level, not the CPI); SE clustered by year",
             {"lo": lo, "hi": hi},
             _agree(
                 growth.value, growth.se, val["monthly_price_growth"].value, val["monthly_price_growth"].se
@@ -313,6 +362,54 @@ def estimates(
     return records, checks
 
 
+def level_estimates(
+    levels: list[tuple[PriceLevelIn, Target]], stamp: str, snapshot_id: str
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    records: list[dict[str, Any]] = []
+    checks: list[dict[str, Any]] = []
+    for pl, target in levels:
+        if target.status != "ok" or target.value is None:
+            checks.append(
+                {
+                    "parameter": f"price_level:{pl.product_key}",
+                    "target": target.name,
+                    "rejected": [target.reason],
+                }
+            )
+            continue
+        value = target.value / pl.unit_divisor
+        record = with_estimate(
+            "price_level",
+            value,
+            source=f"{snapshot_id}: {', '.join(target.dataset_ids)} ({', '.join(target.data_classes)}), "
+            f"{pl.observed_product_key}, {target.extra['as_of']}",
+            method=f"latest observed monthly average / {pl.unit_divisor:g} (initial condition, not validated)",
+            calibration_date=stamp,
+            uncertainty={
+                "last_months_min": min(target.extra["last_months"].values()) / pl.unit_divisor,
+                "last_months_max": max(target.extra["last_months"].values()) / pl.unit_divisor,
+            },
+        )
+        record = {**record, "name": f"price_level:{pl.product_key}", "unit": pl.unit}
+        problems = validate_record(record)
+        entry = {
+            "parameter": record["name"],
+            "target": target.name,
+            "estimate": value,
+            "observed": target.value,
+            "observed_unit": target.extra["unit"],
+            "as_of": target.extra["as_of"],
+            "z": None,
+            "consistent": None,
+        }
+        if problems:
+            checks.append({**entry, "rejected": problems})
+            continue
+        records.append(record)
+        checks.append(entry)
+    return records, checks
+
+
 def execute_calibration(
     engine: Engine,
     run_id: UUID,
@@ -324,7 +421,14 @@ def execute_calibration(
 
     t = sim.calibration_runs
     with engine.begin() as conn:
-        row = conn.execute(select(t).where(t.c.id == run_id)).mappings().one()
+        row = conn.execute(select(t).where(t.c.id == run_id).with_for_update()).mappings().one()
+        if (
+            row["status"] != "queued"
+        ):  # executed once: a repeated job never writes a second set of parameter sets
+            raise UnprocessableData(
+                f"Kalibrlash allaqachon bajarilgan yoki bajarilmoqda ({row['status']}).",
+                code="calibration_not_queued",
+            )
         conn.execute(update(t).where(t.c.id == run_id).values(status="running"))
         req = CalibrationRequest.model_validate(
             {k: v for k, v in row["results"]["request"].items() if k != "snapshot_id"}
@@ -344,12 +448,20 @@ def execute_calibration(
         }
         cal = {x.name: x for x in all_targets(con, req.calibration_window.window(), cal_over)}
         val = {x.name: x for x in all_targets(con, req.validation_window.window(), val_over)}
+        level_window = Window(
+            min(req.calibration_window.start, req.validation_window.start),
+            max(req.calibration_window.end, req.validation_window.end),
+        )
+        levels = [(pl, price_level(con, pl.observed_product_key, level_window)) for pl in req.price_levels]
     finally:
         con.close()
     if progress is not None:
         progress({"stage": "targets", "fraction": 0.2})
     stamp = utcnow().date().isoformat()
     records, checks = estimates(base, cal, val, stamp, snapshot_id)
+    level_records, level_checks = level_estimates(levels, stamp, snapshot_id)
+    records += level_records
+    checks += level_checks
 
     dispersion = cal["district_dispersion"]
     grid: list[msm.GridPoint] = []

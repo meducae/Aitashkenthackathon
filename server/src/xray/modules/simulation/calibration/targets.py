@@ -5,14 +5,16 @@ synthetic registry and simulation outputs are never a target. Every target carri
 source references, window and sample size, and a standard error so the validation step can tell agreement from noise.
 
   monthly_price_growth     SIAT average market prices (price_type average_market, freq month): mean month-on-month
-                           log growth across categories, per month then over months (time-clustered standard error)
-                           -> inflation_annual_pct
+                           log growth across categories (equal weights: food categories of Tashkent markets, a proxy
+                           for the general price level, not the CPI), per month then over months; standard error
+                           clustered by calendar year (seasonality is not noise of the trend) -> inflation_annual_pct
   seasonal_amplitude       the same series: per category with >= 24 months, detrended log price regressed on the annual
                            sine and cosine; median amplitude and circular-mean peak across categories (bootstrap over
                            categories) -> seasonal_amplitude_pct, seasonal_peak_day_of_year
-  exchange_daily_moves     uzex.uz published daily range (range_min/range_max, freq day): midpoint change between
-                           consecutive observed days of each series; share of non-zero changes and the standard
-                           deviation of non-zero changes -> wholesale_change_prob_daily, wholesale_change_sd_pct
+  exchange_daily_moves     uzex.uz published daily range (range_min/range_max, freq day), per bound (never averaged):
+                           a pair of consecutive trading days (dataset calendar) is a change when either bound moved;
+                           identical series counted once; day-clustered standard error; the standard deviation of the
+                           bound changes -> wholesale_change_prob_daily, wholesale_change_sd_pct
   usd_uzs_path             CBU rates (obs.factor_observations usd_uzs): log changes per elapsed day -> fx_drift_annual_pct,
                            fx_vol_daily_pct (needs MIN_FX_RETURNS changes)
   district_dispersion      narxtahlil district averages (price_type district_average): cross-district coefficient of
@@ -26,7 +28,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import numpy as np
@@ -34,6 +36,7 @@ import pandas as pd
 
 OBSERVED = ("observed_public", "observed_authorized", "aggregated_observations")
 MIN_GROWTH_MONTHS = 12
+MIN_GROWTH_YEARS = 3
 MIN_SEASONAL_MONTHS = 24
 MIN_DAILY_MOVES = 30
 MIN_FX_RETURNS = 60
@@ -120,9 +123,21 @@ def monthly_growth(con: Any, window: Window) -> Target:
     if target.n < MIN_GROWTH_MONTHS:
         target.reason = f"{target.n} oy (kamida {MIN_GROWTH_MONTHS} kerak)"
         return target
+    years = np.array([d.year for d in per_month.index])
+    if len(set(years.tolist())) < MIN_GROWTH_YEARS:
+        target.reason = (
+            f"{len(set(years.tolist()))} yil (kamida {MIN_GROWTH_YEARS} kerak: xato yillar bo‘yicha)"
+        )
+        return target
     target.status = "ok"
     target.value = float(per_month.mean())
-    target.se = float(per_month.std(ddof=1) / math.sqrt(target.n))
+    # clustered by calendar year: the within-year seasonal swing of food prices is not sampling noise of the trend
+    target.se = _cluster_se(per_month.to_numpy(float), years)
+    target.extra |= {
+        "years": len(set(years.tolist())),
+        "note_uz": "SIAT Toshkent bozorlari oziq-ovqat toifalari, teng vaznli o‘sish: umumiy narx darajasi (IIN) "
+        "emas, uning proksisi",
+    }
     return target
 
 
@@ -166,54 +181,101 @@ def seasonality(con: Any, window: Window, seed: int = 0) -> Target:
     return target
 
 
+def _trading_days(con: Any, dataset_id: str, observed: set[date]) -> tuple[list[date], str]:
+    """The dataset's trading calendar (meta.datasets.calendar_id); without one, Mon-Fri plus observed days."""
+    row = con.execute("SELECT calendar_id FROM meta.datasets WHERE dataset_id = ?", [dataset_id]).fetchone()
+    if row and row[0]:
+        days = [
+            pd.Timestamp(d).date()
+            for (d,) in con.execute(
+                "SELECT cal_date FROM obs.trading_calendar WHERE calendar_id = ? AND is_trading_day ORDER BY 1",
+                [row[0]],
+            ).fetchall()
+        ]
+        if days:
+            return sorted(set(days) | observed), f"calendar:{row[0]}"
+    first, last = min(observed), max(observed)
+    span = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    return sorted(
+        {d for d in span if d.weekday() < 5} | observed
+    ), "weekday_rule (derived: no calendar stored)"
+
+
+def _cluster_se(x: np.ndarray, clusters: np.ndarray) -> float:
+    """Standard error of the mean of x with observations clustered (here: by day)."""
+    n = len(x)
+    mean = float(x.mean())
+    sums = pd.Series(x - mean).groupby(clusters).sum().to_numpy(float)
+    c = len(sums)
+    if c < 2:
+        return float("nan")
+    return float(math.sqrt((sums**2).sum() * c / (c - 1)) / n)
+
+
 def exchange_daily_moves(con: Any, window: Window) -> Target:
+    """Daily moves of the published exchange range, per bound (the pair is never averaged).
+
+    A series is dataset x entity x product with its two bounds. For two consecutive trading days of the dataset's
+    calendar where the series is observed on both, the pair counts as a change when either bound moved (|log change|
+    > 1e-4); the sizes are the log changes of the bounds that moved. Series publishing identical bounds on both days
+    of a pair are counted once. The share's standard error is clustered by day (series move together)."""
     frame = _prices(con, ("range_min", "range_max"), "day", window)
     target = Target("exchange_daily_moves", window, "insufficient", unit="share / percent")
     if frame.empty:
         target.reason = "Birjaning kunlik narx oralig‘i (uzex.uz) oynada yo‘q"
         return target
-    lo = frame[frame["price_type"] == "range_min"].groupby(
-        ["dataset_id", "entity_id", "product_key", "obs_date"]
-    )
-    hi = frame[frame["price_type"] == "range_max"].groupby(
-        ["dataset_id", "entity_id", "product_key", "obs_date"]
-    )
-    mid = pd.concat(
-        [lo["price_value"].min().rename("lo"), hi["price_value"].max().rename("hi")], axis=1
-    ).dropna()
-    mid = (
-        mid.assign(mid=(mid["lo"] + mid["hi"]) / 2)
-        .reset_index()
-        .sort_values(["dataset_id", "entity_id", "product_key", "obs_date"])
-    )
-    # consecutive observed days of the dataset (its activity calendar); a skipped trading day breaks the pair
-    days = {ds: sorted(set(part["obs_date"])) for ds, part in mid.groupby("dataset_id")}
-    position = {(ds, d): i for ds, ds_days in days.items() for i, d in enumerate(ds_days)}
-    g = mid.groupby(["dataset_id", "entity_id", "product_key"], sort=False)
-    prev_date, prev_mid = g["obs_date"].shift(1), g["mid"].shift(1)
-    consecutive = [
-        isinstance(p, date) and position[(ds, d)] - position[(ds, p)] == 1
-        for ds, d, p in zip(mid["dataset_id"], mid["obs_date"], prev_date, strict=True)
-    ]
-    changes = np.log(mid["mid"] / prev_mid)[consecutive].to_numpy(float)
-    target.n = len(changes)
+    keys = ["dataset_id", "entity_id", "product_key", "obs_date"]
+    lo = frame[frame["price_type"] == "range_min"].groupby(keys)["price_value"].min().rename("lo")
+    hi = frame[frame["price_type"] == "range_max"].groupby(keys)["price_value"].max().rename("hi")
+    bounds = pd.concat([lo, hi], axis=1).dropna().reset_index()
+    pairs: list[tuple[str, str, date, float, float, float, float]] = []
+    gaps = 0
+    bases: set[str] = set()
+    for ds, part in bounds.groupby("dataset_id"):
+        days, basis = _trading_days(con, str(ds), set(part["obs_date"]))
+        bases.add(basis)
+        position = {d: i for i, d in enumerate(days)}
+        for (_, product), raw in part.groupby(["entity_id", "product_key"]):
+            series = raw.sort_values("obs_date")
+            rows = list(zip(series["obs_date"], series["lo"], series["hi"], strict=True))
+            for (d0, lo0, hi0), (d1, lo1, hi1) in zip(rows[:-1], rows[1:], strict=True):
+                if position[d1] - position[d0] != 1:
+                    gaps += 1  # a missing trading day in between: no one-day change is computed across it
+                    continue
+                pairs.append((str(ds), str(product), d1, float(lo0), float(hi0), float(lo1), float(hi1)))
     target.__dict__.update(_lineage(frame))
-    if target.n < MIN_DAILY_MOVES:
-        target.reason = f"{target.n} ta ketma-ket kun jufti (kamida {MIN_DAILY_MOVES} kerak)"
-        return target
-    moved = np.abs(changes) > 1e-4
-    freq = float(moved.mean())
-    sizes = 100 * changes[moved]
-    target.status = "ok"
-    target.value = freq
-    target.se = float(math.sqrt(max(freq * (1 - freq), 1e-12) / target.n))
-    sd = float(np.std(sizes, ddof=1)) if len(sizes) > 1 else None
+    unique = sorted(set(pairs))  # identical series (same product, day and bounds on both days) count once
+    duplicates = len(pairs) - len(unique)
+    target.n = len(unique)
     target.extra = {
+        "calendar": sorted(bases),
+        "pairs_across_gaps_skipped": gaps,
+        "identical_series_pairs_dropped": duplicates,
+        "series": int(bounds.groupby(["dataset_id", "entity_id", "product_key"]).ngroups),
+        "note_uz": "Birja kotirovkasining kunlik oralig‘i, chegaralar alohida: ulgurji xarajat o‘zgarishining "
+        "taxminiy ko‘rsatkichi",
+    }
+    if target.n < MIN_DAILY_MOVES:
+        target.reason = f"{target.n} ta ketma-ket savdo kuni jufti (kamida {MIN_DAILY_MOVES} kerak)"
+        return target
+    arr = np.array([u[3:] for u in unique], dtype=float)
+    d_lo, d_hi = np.log(arr[:, 2] / arr[:, 0]), np.log(arr[:, 3] / arr[:, 1])
+    moved_lo, moved_hi = np.abs(d_lo) > 1e-4, np.abs(d_hi) > 1e-4
+    moved = (moved_lo | moved_hi).astype(float)
+    days_of = np.array([u[2].toordinal() for u in unique])
+    sizes = 100 * np.concatenate([d_lo[moved_lo], d_hi[moved_hi]])
+    size_days = np.concatenate([days_of[moved_lo], days_of[moved_hi]])
+    target.status = "ok"
+    target.value = float(moved.mean())
+    target.se = _cluster_se(moved, days_of)
+    sd = float(np.std(sizes, ddof=1)) if len(sizes) > 1 else None
+    change_days = len(set(size_days.tolist()))
+    target.extra |= {
         "change_sd_pct": sd,
-        "change_sd_se": sd / math.sqrt(2 * (len(sizes) - 1)) if sd is not None else None,
-        "nonzero_changes": int(moved.sum()),
-        "series": int(g.ngroups),
-        "note_uz": "Birja kotirovkasining kunlik oralig‘i: ulgurji xarajat o‘zgarishining taxminiy ko‘rsatkichi",
+        "change_sd_se": sd / math.sqrt(2 * (change_days - 1)) if sd is not None and change_days > 1 else None,
+        "changed_pairs": int(moved.sum()),
+        "bound_changes": len(sizes),
+        "change_days": change_days,
     }
     return target
 
@@ -281,6 +343,36 @@ def district_dispersion(con: Any, window: Window) -> Target:
     target.status = "ok"
     target.value = float(np.median(cvs))
     target.se = float(1.2533 * np.std(cvs, ddof=1) / math.sqrt(target.n)) if target.n > 1 else None
+    return target
+
+
+def price_level(con: Any, observed_product_key: str, window: Window) -> Target:
+    """The latest observed monthly average market price of one product in the window (an initial condition for the
+    run's price level, not a fitted moment: it is not validated)."""
+    frame = _prices(con, ("average_market",), "month", window)
+    frame = frame[frame["product_key"] == observed_product_key]
+    target = Target(
+        f"price_level:{observed_product_key}", window, "insufficient", unit="so‘m per published unit"
+    )
+    if frame.empty:
+        target.reason = f"{observed_product_key}: oylik o‘rtacha bozor narxi oynada yo‘q"
+        return target
+    monthly = frame.groupby("obs_date")["price_value"].mean().sort_index()
+    target.__dict__.update(_lineage(frame))
+    target.status = "ok"
+    target.n = len(monthly)
+    target.value = float(monthly.iloc[-1])
+    last = monthly.iloc[-3:]
+    target.extra = {
+        "as_of": monthly.index[-1].isoformat(),
+        "last_months": {d.isoformat(): float(v) for d, v in last.items()},
+        "unit": str(
+            con.execute(
+                "SELECT any_value(unit) FROM obs.price_observations WHERE product_key = ? AND price_type = 'average_market'",
+                [observed_product_key],
+            ).fetchone()[0]
+        ),
+    }
     return target
 
 

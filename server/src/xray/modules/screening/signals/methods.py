@@ -8,6 +8,13 @@ from __future__ import annotations
 from xray.contracts.results import MethodInfo
 from xray.modules.screening.signals.exchange_sync import EXPECTED_WINDOW_WEEKS, METHOD_ID, METHOD_VERSION
 from xray.modules.screening.signals.grouping import Thresholds
+from xray.modules.screening.signals.parallel import METHOD_ID as PARALLEL_METHOD_ID
+from xray.modules.screening.signals.parallel import METHOD_VERSION as PARALLEL_METHOD_VERSION
+from xray.modules.screening.signals.residual import MAX_UNITS_PER_PRODUCT as RESIDUAL_MAX_UNITS
+from xray.modules.screening.signals.residual import METHOD_ID as RESIDUAL_METHOD_ID
+from xray.modules.screening.signals.residual import METHOD_VERSION as RESIDUAL_METHOD_VERSION
+from xray.modules.screening.signals.residual import MIN_MARKET_UNITS as RESIDUAL_MIN_MARKET_UNITS
+from xray.modules.screening.signals.retail_service import RETAIL_DAILY_SYNC
 
 _T = Thresholds()
 
@@ -50,5 +57,56 @@ EXCHANGE_WEEKLY_SYNC = MethodInfo(
     },
 )
 
-METHODS: list[MethodInfo] = [EXCHANGE_WEEKLY_SYNC]
+RESIDUAL_CORRELATION = MethodInfo(
+    method_id=RESIDUAL_METHOD_ID,
+    version=RESIDUAL_METHOD_VERSION,
+    description_uz=(
+        "Birja reyestri, haftalik: birlikning ketma-ket haftalardagi log o‘zgarishi minus o‘sha haftadagi barcha "
+        "birliklar o‘zgarishlarining medianasi (bozor harakati) — qoldiq. Kamida min_overlap umumiy haftasi bo‘lgan "
+        "har bir juft uchun qoldiqlar Pearson korrelyatsiyasi. Aylanma siljish testi: ikkinchi qator umumiy haftalarda "
+        "1..n−1 pozitsiyaga aylantiriladi. Aniq p = (1 + ρ_k ≥ ρ bo‘lgan siljishlar) / (1 + siljishlar); "
+        "p = 1 − Φ((ρ − o‘rtacha ρ_k) / sd ρ_k) — siljish nolli taqsimotining normal yaqinlashuvi. Mahsulot ichida "
+        "p bo‘yicha Benjamini–Hochberg; q ≤ fdr, ρ > 0 va aniq p ≤ fdr bo‘lsa belgilanadi. Natija — statistik "
+        "o‘xshashlik, aloqa emas."
+    ),
+    parameters={
+        "min_overlap": 26,
+        "permutations": 499,
+        "fdr": 0.05,
+        "min_market_units": RESIDUAL_MIN_MARKET_UNITS,
+        "max_units_per_product": RESIDUAL_MAX_UNITS,
+        "test": "one-sided circular shift (exact rank and normal approximation of the shift null), seed per product",
+    },
+    requirements={
+        "consecutive_weeks": "Faqat ketma-ket haftalar orasidagi o‘zgarishlar; uzilish orqali hisoblanmaydi.",
+        "market_move": f"Haftada kamida {RESIDUAL_MIN_MARKET_UNITS} ta birlik o‘zgarishi bo‘lishi kerak.",
+        "overlap": "Juftda kamida min_overlap umumiy hafta bo‘lishi kerak.",
+    },
+)
+
+REPEATED_PARALLEL = MethodInfo(
+    method_id=PARALLEL_METHOD_ID,
+    version=PARALLEL_METHOD_VERSION,
+    description_uz=(
+        "Haftalik sinxronlik hodisalaridan (exchange_weekly_sync, o‘sha chegaralar) guruhga xos siljishlar epizodlari: "
+        "bir mahsulot va yo‘nalishda ketma-ket haftalar, har hafta guruhi oldingisi bilan kamida min_group birlikni "
+        "baham ko‘radi. Keyingi epizod oldingisini takrorlaydi, agar u repeat_window_weeks ichida boshlansa, kamida "
+        "min_group umumiy birlik bo‘lsa va oralig‘ida kamida bitta kuzatilgan signalsiz hafta bo‘lsa (umumiy "
+        "birliklardan kamida min_group tasining yaroqli o‘zgarishi bor, ular hech bir guruhga xos hodisada yo‘q)."
+    ),
+    parameters={
+        "min_move_pct": _T.min_move,
+        "max_spread_pp": _T.max_spread,
+        "min_group": _T.min_group,
+        "min_control": _T.min_control,
+        "min_gap_pp": _T.min_gap,
+        "repeat_window_weeks": 8,
+    },
+    requirements={
+        "quiet_week": "Epizodlar orasida kamida bitta kuzatilgan signalsiz hafta; ma’lumot yo‘q haftalar hisoblanmaydi.",
+        "group": f"Kamida {_T.min_group} ta mustaqil birlik bir yo‘nalishda siljigan bo‘lishi kerak.",
+    },
+)
+
+METHODS: list[MethodInfo] = [EXCHANGE_WEEKLY_SYNC, RESIDUAL_CORRELATION, REPEATED_PARALLEL, RETAIL_DAILY_SYNC]
 METHODS_BY_ID = {m.method_id: m for m in METHODS}

@@ -196,19 +196,32 @@ RATIOS = (
 )
 
 
-def pool(parts: Sequence[dict[str, Any]]) -> dict[str, Any]:
-    """Pool per-replicate metrics: sums of numerators and denominators, the pooled ratio, and the spread of the
-    per-replicate ratios (min, median, max) so the variation between seeds is visible."""
-    out: dict[str, Any] = {"samples": len(parts)}
+def pool(parts: Sequence[dict[str, Any]], run_ids: Sequence[str] | None = None) -> dict[str, Any]:
+    """Pool per-replicate metrics: sums of numerators and denominators, the pooled ratio, the spread of the
+    per-replicate ratios (per_sample) and of the per-run ratios (per_run).
+
+    Replicates of one run share the virtual market and the planned events: only noise differs, so they are not
+    independent evidence. Independent runs (own seed, population and event placement) are counted separately and
+    per_run shows the variation between seeds."""
+    runs_of = list(run_ids) if run_ids is not None else [str(i) for i in range(len(parts))]
+    if len(runs_of) != len(parts):
+        raise ValueError("one run id per part")
+    out: dict[str, Any] = {"samples": len(parts), "independent_runs": len(set(runs_of))}
     for name in RATIOS:
         num = sum(p[name]["numerator"] for p in parts)
         den = sum(p[name]["denominator"] for p in parts)
         per = [p[name]["numerator"] / p[name]["denominator"] for p in parts if p[name]["denominator"]]
+        by_run: dict[str, list[float]] = {}
+        for p, r in zip(parts, runs_of, strict=True):
+            acc = by_run.setdefault(r, [0.0, 0.0])
+            acc[0] += p[name]["numerator"]
+            acc[1] += p[name]["denominator"]
         out[name] = {
             "numerator": num,
             "denominator": den,
             "value": num / den if den else None,
             "per_sample": _spread(per),
+            "per_run": _spread([n / d for n, d in by_run.values() if d]),
         }
     out["precision_at_5"]["filled"] = sum(p["precision_at_5"]["filled"] for p in parts)
     by: dict[str, int] = {}

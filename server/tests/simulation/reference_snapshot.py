@@ -13,6 +13,7 @@ import duckdb
 from sqlalchemy import Engine
 
 from xray.db.schema import ana
+from xray.modules.sources.adapters.public import SIAT_PRODUCTS
 from xray.warehouse.contract import create_contract_tables
 
 REF = Path(__file__).resolve().parents[3] / "data" / "reference"
@@ -54,7 +55,7 @@ def load(con: duckdb.DuckDBPyConnection, *, poison: bool = False) -> None:
                         "UZ:market",
                         None,
                         None,
-                        code,
+                        SIAT_PRODUCTS.get(code, code),
                         f"siat:{code}",
                         name,
                         "retail",
@@ -67,8 +68,8 @@ def load(con: duckdb.DuckDBPyConnection, *, poison: bool = False) -> None:
                         value,
                         value,
                         "UZS",
-                        "unspecified",
-                        "so‘m",
+                        "kg",
+                        "so‘m/kg",
                         None,
                         None,
                         None,
@@ -131,7 +132,7 @@ def load(con: duckdb.DuckDBPyConnection, *, poison: bool = False) -> None:
                     rec["sotuvchi"],
                     None,
                     None,
-                    "shakar",
+                    "sugar",
                     "uzex:shakar:ts2",
                     rec["nav_qadoq"],
                     "exchange",

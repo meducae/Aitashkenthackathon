@@ -1033,6 +1033,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analysis/residual-correlation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Seller-pair co-movement after removing the market move; circular-shift test with FDR. */
+        get: operations["get_residual_correlation_api_v1_analysis_residual_correlation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analysis/parallel-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Episodes of group-specific moves and their repetition. */
+        get: operations["get_repeated_parallel_movements_api_v1_analysis_parallel_movements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analysis/retail-synchronization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AI-11: daily retail shelf-price synchronization. */
+        get: operations["get_retail_synchronization_api_v1_analysis_retail_synchronization_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screening/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Screening Runs */
+        get: operations["list_screening_runs_api_v1_screening_runs_get"];
+        put?: never;
+        /** Start Screening Run */
+        post: operations["start_screening_run_api_v1_screening_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/screening/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Screening Run */
+        get: operations["get_screening_run_api_v1_screening_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Signals */
+        get: operations["list_signals_api_v1_signals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signals/{signal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Signal */
+        get: operations["get_signal_api_v1_signals__signal_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signals/{signal_id}/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Triage Signal */
+        post: operations["triage_signal_api_v1_signals__signal_id__triage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market-dna/profiles": {
         parameters: {
             query?: never;
@@ -1233,6 +1370,23 @@ export interface paths {
         put?: never;
         /** Start Run */
         post: operations["start_run_api_v1_simulation_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/simulation/runs/{run_id}/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run Agents */
+        get: operations["get_run_agents_api_v1_simulation_runs__run_id__agents_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1500,6 +1654,70 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
+        /** AgentOut */
+        AgentOut: {
+            /** Entity Id */
+            entity_id: string;
+            /** Region Id */
+            region_id: string;
+            /** Owner Id */
+            owner_id: string | null;
+            /** Branch Id */
+            branch_id: string | null;
+            /** Owner Disclosed */
+            owner_disclosed: boolean;
+            /** Entrant */
+            entrant: boolean;
+            /** Active From */
+            active_from: string | null;
+            /** Active Until */
+            active_until: string | null;
+            /** Behaviour Withheld */
+            behaviour_withheld: boolean;
+            /** Strategy */
+            strategy: string | null;
+            /** Adjustment Speed */
+            adjustment_speed: number | null;
+            /** Response Lag Days */
+            response_lag_days: number | null;
+            /** Markup */
+            markup: {
+                [key: string]: number;
+            } | null;
+            /** Procurement Multiplier */
+            procurement_multiplier: {
+                [key: string]: number;
+            } | null;
+            /** Demand Weight */
+            demand_weight: {
+                [key: string]: number;
+            };
+        };
+        /** AgentPage */
+        AgentPage: {
+            /** Run Id */
+            run_id: string;
+            /** Role */
+            role: string;
+            /** Items */
+            items: components["schemas"]["AgentOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Sources */
+            sources: components["schemas"]["BehaviourSource"][];
+            /** Notes Uz */
+            notes_uz: string[];
+            /**
+             * Data Class
+             * @default simulation_output
+             * @constant
+             */
+            data_class: "simulation_output";
+        };
         /** AnalyticResult */
         AnalyticResult: {
             /** Kind */
@@ -1556,6 +1774,25 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** BehaviourSource */
+        BehaviourSource: {
+            /** Field */
+            field: string;
+            /** Label Uz */
+            label_uz: string;
+            /** Base */
+            base: number | null;
+            /** Base Source */
+            base_source: string;
+            /** Dispersion Parameter */
+            dispersion_parameter: string | null;
+            /** Dispersion Value */
+            dispersion_value: number | null;
+            /** Identifiability */
+            identifiability: string | null;
+            /** Source */
+            source: string | null;
+        };
         /** Body_post_file_api_v1_sources__source_id__files_post */
         Body_post_file_api_v1_sources__source_id__files_post: {
             /** File */
@@ -1583,7 +1820,7 @@ export interface components {
         /** CalibrationRef */
         CalibrationRef: {
             /** Job Id */
-            job_id: string;
+            job_id: string | null;
             /** Status */
             status: string;
             /** Kind */
@@ -1601,6 +1838,8 @@ export interface components {
             target_windows?: {
                 [key: string]: components["schemas"]["WindowPair"];
             };
+            /** Price Levels */
+            price_levels?: components["schemas"]["PriceLevelIn"][];
             /**
              * Agents Per District
              * @default 10
@@ -3077,6 +3316,38 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[ScreeningRunOut] */
+        Page_ScreeningRunOut_: {
+            /** Items */
+            items: components["schemas"]["ScreeningRunOut"][];
+            /** Total */
+            total?: number | null;
+            /** Limit */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[SignalOut] */
+        Page_SignalOut_: {
+            /** Items */
+            items: components["schemas"]["SignalOut"][];
+            /** Total */
+            total?: number | null;
+            /** Limit */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[SurveillanceSignal] */
         Page_SurveillanceSignal_: {
             /** Items */
@@ -3158,6 +3429,26 @@ export interface components {
              * @default 2
              */
             follower_lag_days: number;
+        };
+        /**
+         * PriceLevelIn
+         * @description Initial price level of one scenario product from an observed monthly average (e.g. SIAT), converted.
+         */
+        PriceLevelIn: {
+            /** Product Key */
+            product_key: string;
+            /** Observed Product Key */
+            observed_product_key: string;
+            /**
+             * Unit Divisor
+             * @default 1
+             */
+            unit_divisor: number;
+            /**
+             * Unit
+             * @default so‘m/birlik
+             */
+            unit: string;
         };
         /**
          * PriceMeasure
@@ -3693,6 +3984,67 @@ export interface components {
             /** Expected Columns */
             expected_columns: string[];
         };
+        /** ScreeningRunOut */
+        ScreeningRunOut: {
+            /** Id */
+            id: string;
+            /** Snapshot Id */
+            snapshot_id: string;
+            /** Method Id */
+            method_id: string;
+            /** Method Version */
+            method_version: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Status */
+            status: string;
+            /** Job Id */
+            job_id: string | null;
+            /** Stats */
+            stats: {
+                [key: string]: unknown;
+            };
+            /** Error */
+            error: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /** ScreeningRunRef */
+        ScreeningRunRef: {
+            /** Job Id */
+            job_id: string;
+            /** Status */
+            status: string;
+            /** Kind */
+            kind: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /** ScreeningRunRequest */
+        ScreeningRunRequest: {
+            /**
+             * Dataset Id
+             * @default uzex_registry_sample
+             */
+            dataset_id: string;
+            /** Snapshot Id */
+            snapshot_id?: string | null;
+            /** Screens */
+            screens?: ("group_sync" | "repeated_parallel_movement" | "price_similarity" | "single_jump" | "dispersion_drop" | "concentration" | "auction_competition")[];
+        };
         /** SessionInfo */
         SessionInfo: {
             user: components["schemas"]["UserOut"];
@@ -3729,6 +4081,86 @@ export interface components {
             channel?: ("costs" | "demand" | "wholesale" | "fx_pass_through" | "supply" | "structure" | "behavior") | null;
             /** Note */
             note?: string | null;
+        };
+        /** SignalOut */
+        SignalOut: {
+            /** Id */
+            id: string;
+            /** Run Id */
+            run_id: string;
+            /** Signal Key */
+            signal_key: string;
+            /** Kind */
+            kind: string;
+            /** Kind Label Uz */
+            kind_label_uz: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Provenance */
+            provenance: string;
+            /** Product Key */
+            product_key: string | null;
+            /** Region Id */
+            region_id: string | null;
+            /** Direction */
+            direction: string | null;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /** Selected Date */
+            selected_date: string | null;
+            /** Title */
+            title: string;
+            /** Metrics */
+            metrics: {
+                [key: string]: unknown;
+            };
+            /** Entities */
+            entities: {
+                [key: string]: unknown;
+            }[];
+            /** Priority Rank */
+            priority_rank: number | null;
+            /** Priority Tier */
+            priority_tier: string;
+            /** Priority Components */
+            priority_components: {
+                [key: string]: unknown;
+            };
+            /** Reliability */
+            reliability: {
+                [key: string]: unknown;
+            };
+            /** Alternatives */
+            alternatives: {
+                [key: string]: unknown;
+            }[];
+            /** Evidence Refs */
+            evidence_refs: {
+                [key: string]: unknown;
+            };
+            /**
+             * Status
+             * @default new
+             * @enum {string}
+             */
+            status: "new" | "reviewing" | "dismissed" | "escalated";
+            /** Status Reason */
+            status_reason?: string | null;
+            /** Status Updated At */
+            status_updated_at?: string | null;
+            /**
+             * Note Uz
+             * @default Signal — tahlilchi uchun yo‘nalish, qoidabuzarlik xulosasi emas. Tartib — ehtimol emas.
+             */
+            note_uz: string;
         };
         /** SimObservation */
         SimObservation: {
@@ -4080,6 +4512,16 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** TriageRequest */
+        TriageRequest: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "reviewing" | "dismissed" | "escalated";
+            /** Reason */
+            reason?: string | null;
+        };
         /** Uncertainty */
         Uncertainty: {
             /** Se */
@@ -4218,8 +4660,11 @@ export type AdminPasswordReset = components['schemas']['AdminPasswordReset'];
 export type AdminUserCreate = components['schemas']['AdminUserCreate'];
 export type AdminUserOut = components['schemas']['AdminUserOut'];
 export type AdminUserPatch = components['schemas']['AdminUserPatch'];
+export type AgentOut = components['schemas']['AgentOut'];
+export type AgentPage = components['schemas']['AgentPage'];
 export type AnalyticResult = components['schemas']['AnalyticResult'];
 export type AuditEventOut = components['schemas']['AuditEventOut'];
+export type BehaviourSource = components['schemas']['BehaviourSource'];
 export type BodyPostFileApiV1SourcesSourceIdFilesPost = components['schemas']['Body_post_file_api_v1_sources__source_id__files_post'];
 export type BodyPostVerifyUploadApiV1SurveillanceVerifyUploadPost = components['schemas']['Body_post_verify_upload_api_v1_surveillance_verify_upload_post'];
 export type CalendarBrief = components['schemas']['CalendarBrief'];
@@ -4293,12 +4738,15 @@ export type PageJobOut = components['schemas']['Page_JobOut_'];
 export type PageQuarantineItemOut = components['schemas']['Page_QuarantineItemOut_'];
 export type PageRunList = components['schemas']['Page_RunList_'];
 export type PageScenarioWithMechanisms = components['schemas']['Page_ScenarioWithMechanisms_'];
+export type PageScreeningRunOut = components['schemas']['Page_ScreeningRunOut_'];
+export type PageSignalOut = components['schemas']['Page_SignalOut_'];
 export type PageSurveillanceSignal = components['schemas']['Page_SurveillanceSignal_'];
 export type ParameterSetOut = components['schemas']['ParameterSetOut'];
 export type PasswordChangeIn = components['schemas']['PasswordChangeIn'];
 export type PermissionOut = components['schemas']['PermissionOut'];
 export type PopulationSpec = components['schemas']['PopulationSpec'];
 export type PriceLeadershipSpec = components['schemas']['PriceLeadershipSpec'];
+export type PriceLevelIn = components['schemas']['PriceLevelIn'];
 export type PriceMeasure = components['schemas']['PriceMeasure'];
 export type PriceTypeOut = components['schemas']['PriceTypeOut'];
 export type PricingSpec = components['schemas']['PricingSpec'];
@@ -4326,8 +4774,12 @@ export type ScenarioSpecIn = components['schemas']['ScenarioSpecIn'];
 export type ScenarioSpecV1 = components['schemas']['ScenarioSpecV1'];
 export type ScenarioWithMechanisms = components['schemas']['ScenarioWithMechanisms'];
 export type SchemaMappingOut = components['schemas']['SchemaMappingOut'];
+export type ScreeningRunOut = components['schemas']['ScreeningRunOut'];
+export type ScreeningRunRef = components['schemas']['ScreeningRunRef'];
+export type ScreeningRunRequest = components['schemas']['ScreeningRunRequest'];
 export type SessionInfo = components['schemas']['SessionInfo'];
 export type ShockSpec = components['schemas']['ShockSpec'];
+export type SignalOut = components['schemas']['SignalOut'];
 export type SimObservation = components['schemas']['SimObservation'];
 export type SnapshotBuildIn = components['schemas']['SnapshotBuildIn'];
 export type SnapshotOut = components['schemas']['SnapshotOut'];
@@ -4342,6 +4794,7 @@ export type SurveillanceSignal = components['schemas']['SurveillanceSignal'];
 export type SweepSpec = components['schemas']['SweepSpec'];
 export type SystemStatus = components['schemas']['SystemStatus'];
 export type TrajectoryPoint = components['schemas']['TrajectoryPoint'];
+export type TriageRequest = components['schemas']['TriageRequest'];
 export type Uncertainty = components['schemas']['Uncertainty'];
 export type UploadOut = components['schemas']['UploadOut'];
 export type UploadVerification = components['schemas']['UploadVerification'];
@@ -6383,6 +6836,331 @@ export interface operations {
             };
         };
     };
+    get_residual_correlation_api_v1_analysis_residual_correlation_get: {
+        parameters: {
+            query?: {
+                dataset_id?: string;
+                product_key?: string[];
+                region_id?: string[];
+                seller_inn?: string[];
+                date_from?: string | null;
+                date_to?: string | null;
+                reliability?: components["schemas"]["Reliability"];
+                measure?: components["schemas"]["PriceMeasure"];
+                min_overlap?: number;
+                permutations?: number;
+                fdr?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_repeated_parallel_movements_api_v1_analysis_parallel_movements_get: {
+        parameters: {
+            query?: {
+                dataset_id?: string;
+                product_key?: string[];
+                region_id?: string[];
+                seller_inn?: string[];
+                date_from?: string | null;
+                date_to?: string | null;
+                reliability?: components["schemas"]["Reliability"];
+                measure?: components["schemas"]["PriceMeasure"];
+                min_move_pct?: number;
+                max_spread_pp?: number;
+                min_group?: number;
+                min_control?: number;
+                min_gap_pp?: number;
+                repeat_window_weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_retail_synchronization_api_v1_analysis_retail_synchronization_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                product_key?: string[];
+                search_region?: string[];
+                control_region?: string[];
+                owner_id?: string[];
+                date_from?: string | null;
+                date_to?: string | null;
+                limit?: number;
+                evidence?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_screening_runs_api_v1_screening_runs_get: {
+        parameters: {
+            query?: {
+                dataset_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ScreeningRunOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_screening_run_api_v1_screening_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScreeningRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningRunRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_screening_run_api_v1_screening_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_signals_api_v1_signals_get: {
+        parameters: {
+            query?: {
+                dataset_id?: string;
+                run_id?: string | null;
+                kind?: ("group_sync" | "repeated_parallel_movement" | "price_similarity" | "single_jump" | "dispersion_drop" | "concentration" | "auction_competition")[];
+                product_key?: string | null;
+                tier?: ("high" | "medium" | "low" | "info")[];
+                status?: ("new" | "reviewing" | "dismissed" | "escalated")[];
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SignalOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_signal_api_v1_signals__signal_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                signal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    triage_signal_api_v1_signals__signal_id__triage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                signal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_profiles_api_v1_market_dna_profiles_get: {
         parameters: {
             query?: {
@@ -6781,6 +7559,9 @@ export interface operations {
             query?: {
                 scenario_id?: string | null;
                 job_id?: string | null;
+                calibrated?: boolean | null;
+                product_key?: string | null;
+                status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -6830,6 +7611,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_agents_api_v1_simulation_runs__run_id__agents_get: {
+        parameters: {
+            query?: {
+                region_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPage"];
                 };
             };
             /** @description Validation Error */
