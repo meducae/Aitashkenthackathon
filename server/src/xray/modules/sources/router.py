@@ -15,6 +15,7 @@ import duckdb
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from sqlalchemy import Connection, text
 
+from xray.contracts.sources import DataFreshnessOut, ExchangeCoverageOut
 from xray.core.db import DB
 from xray.core.errors import ApiError, Conflict, UnprocessableData
 from xray.core.objectstore import LocalObjectStore, ObjectTooLarge
@@ -95,6 +96,30 @@ def get_freshness(
     con: duckdb.DuckDBPyConnection | None = Depends(optional_snapshot),
 ) -> list[FreshnessOut]:
     return service.freshness(conn, con)
+
+
+@router.get(
+    "/data-freshness",
+    response_model=DataFreshnessOut,
+    summary="Joriy snapshot yangiligi: ma’lumot sinfi va to‘plam bo‘yicha (eng yangi kuzatuv, e’lon, keyingi davr)",
+)
+def get_data_freshness(
+    _: Principal = Depends(require("sources.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> DataFreshnessOut:
+    return service.data_freshness(ctx.duck(), ctx.snapshot_id)
+
+
+@router.get(
+    "/exchange-coverage",
+    response_model=ExchangeCoverageOut,
+    summary="Birja qamrovi: har bir mahsulot uchun birja narxi bormi, ro‘yxatda bormi yoki ochiq ma’lumot yo‘qmi",
+)
+def get_exchange_coverage(
+    _: Principal = Depends(require("sources.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> ExchangeCoverageOut:
+    return service.exchange_coverage(ctx.duck(), ctx.snapshot_id)
 
 
 @router.get("/runs", response_model=Page[IngestionRunOut], summary="Yuklash tarixi")

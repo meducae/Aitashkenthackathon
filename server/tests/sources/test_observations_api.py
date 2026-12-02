@@ -307,3 +307,41 @@ def test_registry_entries_carry_periods_and_the_exchange_check(
     shakar = next(e for e in goods if "sugar" in e["product_ids"])
     periods = {c["dataset_id"]: (c["period_start"], c["period_end"]) for c in shakar["coverage"]}
     assert periods["narxstat_weekly"] == ("2026-11-16", "2026-11-23")
+
+
+def test_data_freshness_and_exchange_coverage(
+    client: Any, users: Any, snapshot: str, monkeypatch: Any
+) -> None:
+    import xray.modules.sources.service as sources_service
+
+    monkeypatch.setattr(sources_service, "tashkent_today", lambda: date(2026, 12, 2))
+    users.login(client, ["analyst"])
+    out = client.get("/api/v1/sources/data-freshness").json()
+    assert (out["snapshot_id"], out["contract_version"], out["as_of"]) == (snapshot, "2.4.0", "2026-12-02")
+    ds = {d["dataset_id"]: d for d in out["datasets"]}
+    nx = ds["narxstat_weekly"]  # newest file 25.11 = the week of Monday 23.11; lag at least 2 days
+    assert (nx["freq"], nx["newest_obs_date"], nx["lag_kind"], nx["publication_lag_days"]) == (
+        "week", "2026-11-23", "lower_bound", 2,
+    )  # fmt: skip
+    assert (nx["available_from"], nx["retrospective_basis"], nx["age_days"]) == ("2026-11-30", True, 9)
+    assert (nx["next_period_available_from"], nx["overdue"]) == ("2026-12-07", False)
+    assert nx["newest_receipt_at"] is not None and nx["publication_basis"]
+    wq = ds["uzex_weekly_quotes"]  # the week of 16.11; the next week was due from 30.11 and is not stored
+    assert (wq["newest_obs_date"], wq["next_period_available_from"], wq["overdue"]) == (
+        "2026-11-16", "2026-11-30", True,
+    )  # fmt: skip
+    daily = ds["uzex_monitoring"]
+    assert daily["freq"] == "day" and daily["next_period_available_from"] is None and daily["overdue"] is None
+    classes = {c["data_class"]: c for c in out["classes"]}
+    assert set(classes) == {d["data_class"] for d in out["datasets"]}  # one entry per class, never pooled
+    for data_class, c in classes.items():
+        members = [d for d in out["datasets"] if d["data_class"] == data_class]
+        assert (c["datasets"], c["rows"]) == (len(members), sum(d["rows"] for d in members))
+        assert c["overdue"] == sum(1 for d in members if d["overdue"])
+
+    cov = client.get("/api/v1/sources/exchange-coverage").json()
+    assert (cov["snapshot_id"], cov["data_class"], cov["supported"]) == (snapshot, "observed_public", True)
+    assert {i["product_id"]: i["status"] for i in cov["items"]} == {"sugar": "observed", "cement": "observed"}
+    sugar = next(i for i in cov["items"] if i["product_id"] == "sugar")
+    assert sugar["product_label"] and sugar["contracts_listed"] is None  # no listing stored: unknown, not 0
+    assert "wheat" in cov["not_checked"] and "sugar" not in cov["not_checked"]  # not checked is not absent

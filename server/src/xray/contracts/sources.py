@@ -108,3 +108,81 @@ class SnapshotOut(ApiModel):
     error: dict[str, Any] | None
     created_by: str | None  # username
     job_id: str | None
+
+
+# -------------------------------------------------------------------------- freshness (GET /sources/data-freshness)
+class DatasetFreshnessOut(ApiModel):
+    """How current one dataset of the current snapshot is, read from the snapshot only (meta.datasets, the obs
+    tables, meta.dataset_publication, meta.source_file_receipts) and dated against `as_of` (today in Tashkent)."""
+
+    dataset_id: str
+    source_id: str
+    label: str
+    data_class: Provenance
+    rows: int
+    freq: Literal["day", "week", "month", "quarter"] | None  # of the newest observation
+    newest_obs_date: date | None  # the period start of the newest observation
+    # When the newest observation became (or becomes) public: warehouse/asof.py over meta.dataset_publication.
+    available_from: date | None
+    retrospective_basis: (
+        bool | None
+    )  # True: available_from is a bound (lag lower bound or unknown), not a release
+    publication_lag_days: int | None  # None: unknown, never 0
+    lag_kind: (
+        Literal["stated", "observed", "lower_bound", "unknown"] | None
+    )  # None: snapshot before contract 2.4.0
+    publication_basis: str | None
+    newest_receipt_at: datetime | None  # newest stored file of the dataset; None: no file (or before 2.4.0)
+    age_days: int | None  # as_of - newest_obs_date
+    # The earliest date the next period can be public. None for daily series: the working or trading days ahead
+    # are not known, so a gap is not judged.
+    next_period_available_from: date | None
+    overdue: bool | None  # as_of is past next_period_available_from: the next period should be public by now
+
+
+class ClassFreshnessOut(ApiModel):
+    data_class: Provenance
+    datasets: int
+    rows: int
+    newest_obs_date: date | None
+    newest_receipt_at: datetime | None
+    overdue: int  # datasets of this class whose next period is overdue
+
+
+class DataFreshnessOut(ApiModel):
+    """Freshness per data class and dataset of the current snapshot (the Monitoring Center's KPI strip, /manbalar).
+    GET /sources/freshness stays the per-source reading (received files, runs, expected cadence)."""
+
+    snapshot_id: str
+    contract_version: str | None
+    built_at: datetime | None
+    as_of: date  # today in Tashkent: the date ages and overdue periods are counted to
+    classes: list[ClassFreshnessOut]  # one per data class present, never mixed
+    datasets: list[DatasetFreshnessOut]
+
+
+# ---------------------------------------------------------------- exchange coverage (GET /sources/exchange-coverage)
+class ExchangeCoverageItemOut(ApiModel):
+    product_id: str
+    product_label: str
+    # observed: exchange prices in the snapshot; listed_no_prices: active contracts on the newest complete uzex.uz
+    # listing, no price stored; no_public_exchange_data: none on that listing under our name rules, no price stored.
+    status: Literal["observed", "listed_no_prices", "no_public_exchange_data"]
+    checked_on: date
+    contracts_listed: int | None  # None: no complete listing stored (unknown, not 0)
+    unmapped_listed: (
+        int | None
+    )  # listed contracts our name rules map to no product (the reading depends on them)
+    observed_from: date | None
+    observed_to: date | None
+    datasets: list[str]
+    note_uz: str
+
+
+class ExchangeCoverageOut(ApiModel):
+    snapshot_id: str
+    data_class: Provenance  # observed_public: built from public exchange documents only
+    supported: bool  # False: the snapshot predates contract 2.4.0 (no obs.exchange_coverage)
+    items: list[ExchangeCoverageItemOut]
+    # catalogue products with no row: no exchange price and no complete listing, so not checked (not "absent")
+    not_checked: list[str]
