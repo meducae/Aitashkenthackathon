@@ -2878,6 +2878,10 @@ export interface components {
             /** Period End */
             period_end?: string | null;
             data_class?: components["schemas"]["Provenance"] | null;
+            /** Entity Ids */
+            entity_ids?: string[];
+            /** Market Id */
+            market_id?: string | null;
         };
         /** CaseDetail */
         CaseDetail: {
@@ -2901,6 +2905,12 @@ export interface components {
             product_key: string | null;
             /** Region Id */
             region_id: string | null;
+            /** Entity Ids */
+            entity_ids?: string[];
+            /** Market Id */
+            market_id?: string | null;
+            /** Matched Signal Keys */
+            matched_signal_keys?: string[];
             lead: components["schemas"]["UserRef"] | null;
             /** Signal Count */
             signal_count: number;
@@ -3034,6 +3044,12 @@ export interface components {
             product_key: string | null;
             /** Region Id */
             region_id: string | null;
+            /** Entity Ids */
+            entity_ids?: string[];
+            /** Market Id */
+            market_id?: string | null;
+            /** Matched Signal Keys */
+            matched_signal_keys?: string[];
             lead: components["schemas"]["UserRef"] | null;
             /** Signal Count */
             signal_count: number;

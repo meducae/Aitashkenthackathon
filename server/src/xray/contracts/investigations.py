@@ -37,6 +37,8 @@ CaseStatus = Literal[
     "open", "in_review", "awaiting_evidence", "escalated", "closed_no_action", "closed_referred"
 ]
 Priority = Literal["high", "medium", "low"]
+EntityId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+MarketId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 MemberRole = Literal["lead", "analyst", "reviewer", "observer"]
 NoteKind = Literal["note", "alternative_explanation", "decision_rationale", "review_comment"]
 FactorStatus = Literal["tested", "supported", "unavailable", "unresolved", "rejected"]
@@ -77,6 +79,11 @@ class CaseCreate(ApiModel):
     # The case's data class fixed at creation (e.g. a synthetic evaluation case before any signal or evidence); its
     # family then binds every signal and evidence added later. None: the classes of what is added decide.
     data_class: Provenance | None = None
+    # The case's subject when opened from a scope (a seller's DNA, an episode, a district): the entity ids it is about
+    # (empty: the market) and the area an aggregate covers (opaque for now, e.g. "district:toshkent_shahri:1726290").
+    # Never derived from the signals when not given.
+    entity_ids: list[EntityId] = Field(default_factory=list, max_length=50)
+    market_id: MarketId | None = None
 
 
 class CasePatch(ApiModel):
@@ -227,6 +234,13 @@ class CaseSummary(ApiModel):
     priority: Priority
     product_key: str | None
     region_id: str | None
+    entity_ids: list[str] = Field(
+        default_factory=list
+    )  # the case's subject entities (CaseCreate); empty: the market
+    market_id: str | None = None
+    # GET /cases?signal_key=: the requested keys linked to this case (empty without the filter), so one call maps
+    # many rows to their cases.
+    matched_signal_keys: list[str] = Field(default_factory=list)
     lead: UserRef | None
     signal_count: int
     evidence_count: int

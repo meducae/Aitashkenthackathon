@@ -184,3 +184,41 @@ def test_cases_of_a_signal(client, users, make_signal) -> None:  # type: ignore[
     ]
     too_many = client.get(f"{BASE}/cases", params={"signal_key": [f"k{i}" for i in range(51)]})
     assert too_many.status_code == 422 and too_many.json()["code"] == "too_many_signal_keys"
+
+
+def test_one_call_maps_many_signals_to_their_cases(client, users, make_signal) -> None:  # type: ignore[no-untyped-def]
+    """matched_signal_keys: which of the requested keys each returned case holds; empty without the filter."""
+    users.login(client, ["analyst"])
+    a, b, c = make_signal(), make_signal(), make_signal()
+    first = _create(client, [a], title="Birinchi signal")
+    second = _create(client, [b, c], title="Ikki signal")
+    keys = [f"test|{a}", f"test|{b}", "test|no-such-signal"]
+    found = client.get(f"{BASE}/cases", params={"signal_key": keys}).json()["items"]
+    assert {x["id"]: x["matched_signal_keys"] for x in found} == {
+        first["id"]: [f"test|{a}"],
+        second["id"]: [f"test|{b}"],  # c is linked but was not requested
+    }
+    queue = client.get(f"{BASE}/cases").json()["items"]
+    assert queue and all(x["matched_signal_keys"] == [] for x in queue)
+    assert client.get(f"{BASE}/cases/{second['id']}").json()["matched_signal_keys"] == []
+
+
+def test_a_case_keeps_the_scope_it_was_opened_from(client, users, make_signal) -> None:  # type: ignore[no-untyped-def]
+    """entity_ids and market_id as given (deduplicated, never derived from the signals), in the detail and queue."""
+    users.login(client, ["analyst"])
+    market = "district:toshkent_shahri:1726290"
+    scoped = _create(client, [], title="Hudud bo‘yicha", entity_ids=["E-1", " E-1 ", "E-2"], market_id=market)
+    assert scoped["entity_ids"] == ["E-1", "E-2"] and scoped["market_id"] == market
+    listed = {x["id"]: x for x in client.get(f"{BASE}/cases").json()["items"]}
+    assert (
+        listed[scoped["id"]]["entity_ids"] == ["E-1", "E-2"] and listed[scoped["id"]]["market_id"] == market
+    )
+    from_signal = _create(client, [make_signal()], title="Signal bo‘yicha")
+    assert from_signal["entity_ids"] == [] and from_signal["market_id"] is None  # not derived
+    for bad in (
+        {"entity_ids": [f"E-{i}" for i in range(51)]},
+        {"entity_ids": [""]},
+        {"market_id": "x" * 121},
+    ):
+        resp = client.post(f"{BASE}/cases", json={"title": "Noto‘g‘ri", "summary": "Doira.", **bad})
+        assert resp.status_code == 422, bad

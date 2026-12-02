@@ -52,7 +52,7 @@ def test_a_case_is_found_before_one_is_created(engine, actor, make_signal) -> No
     assert case.lead is not None and case.lead.id == str(analyst.user_id)
     with engine.connect() as conn:
         found = api.open_case_for_signal(conn, analyst, key)
-        assert found is not None and found.id == case.id
+        assert found is not None and found.id == case.id and found.matched_signal_keys == [key]
         assert api.open_case_for_signal(conn, other, key) is None  # not a member: the case is not visible
         assert [c.id for c in api.cases_for_signals(conn, viewer, [key])] == [case.id]  # cases.read_all
         assert api.get_case(conn, analyst, UUID(case.id)).priority_assessment.tier == "medium"
@@ -192,6 +192,7 @@ def test_require_case_is_the_routes_access_check(engine, actor) -> None:  # type
         assert set(row) == set(api.CASE_ROW_FIELDS)
         assert row["id"] == cid and row["number"] == case.number and row["status"] == "open"
         assert row["data_class"] is None
+        assert row["entity_ids"] == [] and row["market_id"] is None
         with pytest.raises(TypeError):
             row["status"] = "closed_no_action"  # type: ignore[index]
         assert api.require_case(conn, auditor, cid, "read")["number"] == case.number  # cases.read_all
