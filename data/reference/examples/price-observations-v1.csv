@@ -1,0 +1,6 @@
+date,entity,owner,product,spec,unit,price_type,price,quantity,region,source_row
+2026-11-02,Do‘kon A (Chilonzor),Savdo tarmog‘i 1,sugar,qadoqlangan 1 kg,kg,retail_shelf,14900,,toshkent_shahri,r-0001
+2026-11-02,Do‘kon B (Yunusobod),Savdo tarmog‘i 2,sugar,qadoqlangan 1 kg,kg,retail_shelf,15200,,toshkent_shahri,r-0002
+2026-11-03,Do‘kon A (Chilonzor),Savdo tarmog‘i 1,sugar,qadoqlangan 1 kg,kg,retail_shelf,14900,,toshkent_shahri,r-0003
+2026-11-03,Do‘kon B (Yunusobod),Savdo tarmog‘i 2,sugar,qadoqlangan 1 kg,kg,retail_shelf,15400,,toshkent_shahri,r-0004
+2026-11-03,Ulgurji ombor C,,flour,1-nav 50 kg qop,t,listed,5200000,12.5,Toshkent viloyati,r-0005

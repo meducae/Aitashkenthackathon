@@ -1,0 +1,106 @@
+{
+ "pages": [
+  {
+   "key": "pq-3386_uz-Cyrl",
+   "document": "pq-3386",
+   "url": "https://lex.uz/uz/docs/3409608",
+   "final_url": "https://lex.uz/uz/docs/3409608",
+   "language": "uz-Cyrl",
+   "role": "official",
+   "edition_query": null,
+   "path": "pq-3386_uz-Cyrl.html",
+   "retrieved_at": "2026-12-02T08:17:59.353628+00:00",
+   "sha256": "7f2f8c6ff77a484a21cb507f6eeed83f9252a855a2cc93f098b989b99444e657",
+   "bytes": 123157,
+   "content_sha256": "d1ec36e202f52ca9b39b9cd006916e40abcd9fc89d2489e16937b946bc4b14d5",
+   "edition_date": "2024-12-28"
+  },
+  {
+   "key": "pq-3386_uz-Latn",
+   "document": "pq-3386",
+   "url": "https://lex.uz/uz/docs/-3409608",
+   "final_url": "https://lex.uz/uz/docs/-3409608",
+   "language": "uz-Latn",
+   "role": "transliteration",
+   "edition_query": null,
+   "path": "pq-3386_uz-Latn.html",
+   "retrieved_at": "2026-12-02T08:18:00.349247+00:00",
+   "sha256": "0b3cdbe53a42ae68822f4c2f50ba3fed56cdc585c1ba579fb19987bc32a9fe17",
+   "bytes": 113149,
+   "content_sha256": "573e7c06ce511fc3d35c76ef8e68236f48ce868645829521dd02ce757a5534d0",
+   "edition_date": "2024-12-28"
+  },
+  {
+   "key": "pq-3386_ru",
+   "document": "pq-3386",
+   "url": "https://lex.uz/ru/docs/3409606",
+   "final_url": "https://lex.uz/ru/docs/3409606",
+   "language": "ru",
+   "role": "translation",
+   "edition_query": null,
+   "path": "pq-3386_ru.html",
+   "retrieved_at": "2026-12-02T08:18:01.381456+00:00",
+   "sha256": "14cc01e89174ab5e9ee5a65f2fdcce24dd7383b54a2cc4ca6fe31347d8c5745b",
+   "bytes": 130559,
+   "content_sha256": "5c79e974cc537af448fad5fbcffcc5c98811472b93191b012000bb55553aa278",
+   "edition_date": "2024-12-28"
+  },
+  {
+   "key": "pq-3386_uz-Cyrl_2024-09-11",
+   "document": "pq-3386",
+   "url": "https://lex.uz/uz/docs/3409608?ONDATE=11.09.2024%2000",
+   "final_url": "https://lex.uz/uz/docs/3409608?ONDATE=11.09.2024%2000",
+   "language": "uz-Cyrl",
+   "role": "official",
+   "edition_query": "11.09.2024",
+   "path": "pq-3386_uz-Cyrl_2024-09-11.html",
+   "retrieved_at": "2026-12-02T08:18:02.369557+00:00",
+   "sha256": "4a6ffe53165254fc56223a08c9b4f810267481b4d24a042cb5fd3a9a89d757c9",
+   "bytes": 123959,
+   "content_sha256": "251bfef0b6ad6d0aae8a5fe13fd1a342467c8c58371d0ec561844c092c4783b6",
+   "edition_date": "2024-09-11"
+  },
+  {
+   "key": "vmq-716_uz-Cyrl",
+   "document": "vmq-716",
+   "url": "https://lex.uz/uz/docs/6321693",
+   "final_url": "https://lex.uz/uz/docs/6321693",
+   "language": "uz-Cyrl",
+   "role": "official",
+   "edition_query": null,
+   "path": "vmq-716_uz-Cyrl.html",
+   "retrieved_at": "2026-12-02T08:18:03.453413+00:00",
+   "sha256": "7b167b97852aacf036a498cc8d3f01b96be3a565dc6f22dd2e108e96f8176aaf",
+   "bytes": 405857,
+   "content_sha256": "8c3def85b63f4d563e07db2500fbee45d15861bc840363392d09a0348db21407",
+   "edition_date": "2025-12-16"
+  },
+  {
+   "key": "vmq-716_uz-Latn",
+   "document": "vmq-716",
+   "url": "https://lex.uz/uz/mact/-6321693",
+   "final_url": "https://lex.uz/uz/mact/-6321693",
+   "language": "uz-Latn",
+   "role": "transliteration",
+   "edition_query": null,
+   "path": "vmq-716_uz-Latn.html",
+   "retrieved_at": "2026-12-02T08:18:04.419351+00:00",
+   "sha256": "72f984f46784d0bde35424bdad4af1ff86f8da7cc150bba74004e010321fe82c",
+   "bytes": 195409,
+   "content_sha256": "3d5fa5956575eb61f4829773eee52595b7c3d7ccc78e8884abbf9baa03910385",
+   "edition_date": "2025-12-16"
+  }
+ ],
+ "rates": [
+  {
+   "key": "cbu-base-rate",
+   "page_url": "https://cbu.uz/uz/monetary-policy/refinancing-rate/",
+   "url": "https://cbu.uz/upload/medialibrary/687/nkagjt1llmks3i6spyzpfyfo3r96h9um/asosiy_stavka.xlsx",
+   "path": "cbu-base-rate.xlsx",
+   "page_path": "cbu-base-rate_page.html",
+   "retrieved_at": "2026-12-02T08:18:06.642570+00:00",
+   "sha256": "59159d3025b920d04350f09972a7cfbfca9928da90232031f23db024e1ed9fc0",
+   "bytes": 21101
+  }
+ ]
+}

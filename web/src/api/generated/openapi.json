@@ -751,6 +751,333 @@
     }
    }
   },
+  "/api/v1/regulatory/registries": {
+   "get": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Get Registries",
+    "operationId": "get_registries_api_v1_regulatory_registries_get",
+    "parameters": [
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RegistryOut"
+         },
+         "title": "Response Get Registries Api V1 Regulatory Registries Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/regulatory/products": {
+   "get": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Get Products",
+    "operationId": "get_products_api_v1_regulatory_products_get",
+    "parameters": [
+     {
+      "name": "registry_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "exchange_listed",
+          "essential_goods"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Registry Id"
+      }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/EntryOut"
+         },
+         "title": "Response Get Products Api V1 Regulatory Products Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/regulatory/documents": {
+   "get": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Get Documents",
+    "operationId": "get_documents_api_v1_regulatory_documents_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/DocumentOut"
+         },
+         "type": "array",
+         "title": "Response Get Documents Api V1 Regulatory Documents Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/regulatory/requirements": {
+   "get": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Get Requirements",
+    "operationId": "get_requirements_api_v1_regulatory_requirements_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/RequirementOut"
+         },
+         "type": "array",
+         "title": "Response Get Requirements Api V1 Regulatory Requirements Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/regulatory/reference-rates": {
+   "get": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Get Reference Rates",
+    "operationId": "get_reference_rates_api_v1_regulatory_reference_rates_get",
+    "parameters": [
+     {
+      "name": "rate_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Rate Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ReferenceRateOut"
+         },
+         "title": "Response Get Reference Rates Api V1 Regulatory Reference Rates Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/regulatory/documents/{slug}/refresh": {
+   "post": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Refresh Document",
+    "operationId": "refresh_document_api_v1_regulatory_documents__slug__refresh_post",
+    "parameters": [
+     {
+      "name": "slug",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Slug"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/regulatory/entries/{entry_id}/products": {
+   "post": {
+    "tags": [
+     "regulatory"
+    ],
+    "summary": "Map Entry Product",
+    "operationId": "map_entry_product_api_v1_regulatory_entries__entry_id__products_post",
+    "parameters": [
+     {
+      "name": "entry_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Entry Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MapEntryIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EntryProductOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/surveillance/datasets": {
    "get": {
     "tags": [
@@ -4419,6 +4746,120 @@
     ],
     "title": "DetectorEvaluationRequest"
    },
+   "DocumentOut": {
+    "properties": {
+     "slug": {
+      "type": "string",
+      "title": "Slug"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "doc_type": {
+      "type": "string",
+      "title": "Doc Type"
+     },
+     "number": {
+      "type": "string",
+      "title": "Number"
+     },
+     "adopted_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Adopted On"
+     },
+     "issuer": {
+      "type": "string",
+      "title": "Issuer"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "versions": {
+      "items": {
+       "$ref": "#/components/schemas/DocumentVersionOut"
+      },
+      "type": "array",
+      "title": "Versions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "slug",
+     "title",
+     "doc_type",
+     "number",
+     "adopted_on",
+     "issuer",
+     "url",
+     "versions"
+    ],
+    "title": "DocumentOut"
+   },
+   "DocumentVersionOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "edition_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Edition Date"
+     },
+     "retrieved_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Retrieved At"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "sha256": {
+      "type": "string",
+      "title": "Sha256"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "current",
+       "superseded"
+      ],
+      "title": "Status"
+     },
+     "amendments": {
+      "items": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Amendments"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "edition_date",
+     "retrieved_at",
+     "url",
+     "sha256",
+     "status",
+     "amendments"
+    ],
+    "title": "DocumentVersionOut"
+   },
    "Eligibility": {
     "properties": {
      "eligible": {
@@ -4534,6 +4975,251 @@
      "signals"
     ],
     "title": "EnterpriseSeries"
+   },
+   "EntryCoverage": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "data_class",
+     "label"
+    ],
+    "title": "EntryCoverage"
+   },
+   "EntryOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "registry_id": {
+      "type": "string",
+      "enum": [
+       "exchange_listed",
+       "essential_goods"
+      ],
+      "title": "Registry Id"
+     },
+     "position": {
+      "type": "string",
+      "title": "Position"
+     },
+     "official_name": {
+      "type": "string",
+      "title": "Official Name"
+     },
+     "name_uz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name Uz"
+     },
+     "name_uzc": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name Uzc"
+     },
+     "name_ru": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name Ru"
+     },
+     "classification_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Classification Code"
+     },
+     "applicability": {
+      "type": "string",
+      "enum": [
+       "wholesale",
+       "retail",
+       "both"
+      ],
+      "title": "Applicability"
+     },
+     "units": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Units"
+     },
+     "footnotes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Footnotes"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "verified_from_source",
+       "team_list_unverified",
+       "expired",
+       "superseded"
+      ],
+      "title": "Status"
+     },
+     "effective_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effective From"
+     },
+     "effective_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effective To"
+     },
+     "document_slug": {
+      "type": "string",
+      "title": "Document Slug"
+     },
+     "edition_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Edition Date"
+     },
+     "product_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Product Ids"
+     },
+     "coverage": {
+      "items": {
+       "$ref": "#/components/schemas/EntryCoverage"
+      },
+      "type": "array",
+      "title": "Coverage"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "registry_id",
+     "position",
+     "official_name",
+     "name_uz",
+     "name_uzc",
+     "name_ru",
+     "classification_code",
+     "applicability",
+     "units",
+     "footnotes",
+     "status",
+     "effective_from",
+     "effective_to",
+     "document_slug",
+     "edition_date",
+     "product_ids",
+     "coverage"
+    ],
+    "title": "EntryOut"
+   },
+   "EntryProductOut": {
+    "properties": {
+     "entry_id": {
+      "type": "string",
+      "title": "Entry Id"
+     },
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "method": {
+      "type": "string",
+      "title": "Method"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "confidence": {
+      "type": "string",
+      "title": "Confidence"
+     },
+     "reviewed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewed At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entry_id",
+     "product_id",
+     "method",
+     "status",
+     "confidence",
+     "reviewed_at"
+    ],
+    "title": "EntryProductOut"
    },
    "Episode": {
     "properties": {
@@ -5128,6 +5814,38 @@
      "password"
     ],
     "title": "LoginIn"
+   },
+   "MapEntryIn": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Product Id"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "confirmed",
+       "needs_review",
+       "rejected"
+      ],
+      "title": "Status",
+      "default": "confirmed"
+     },
+     "rationale": {
+      "type": "string",
+      "maxLength": 2000,
+      "minLength": 3,
+      "title": "Rationale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "rationale"
+    ],
+    "title": "MapEntryIn"
    },
    "MatrixCell": {
     "properties": {
@@ -6365,6 +7083,103 @@
     "type": "object",
     "title": "QualityReport"
    },
+   "ReferenceRateOut": {
+    "properties": {
+     "rate_id": {
+      "type": "string",
+      "title": "Rate Id"
+     },
+     "value": {
+      "type": "string",
+      "title": "Value"
+     },
+     "effective_from": {
+      "type": "string",
+      "format": "date",
+      "title": "Effective From"
+     },
+     "effective_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effective To"
+     },
+     "source_url": {
+      "type": "string",
+      "title": "Source Url"
+     },
+     "retrieved_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Retrieved At"
+     },
+     "sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sha256"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rate_id",
+     "value",
+     "effective_from",
+     "effective_to",
+     "source_url",
+     "retrieved_at",
+     "sha256"
+    ],
+    "title": "ReferenceRateOut"
+   },
+   "RegistryOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "enum": [
+       "exchange_listed",
+       "essential_goods"
+      ],
+      "title": "Id"
+     },
+     "name_uz": {
+      "type": "string",
+      "title": "Name Uz"
+     },
+     "description_uz": {
+      "type": "string",
+      "title": "Description Uz"
+     },
+     "document_slug": {
+      "type": "string",
+      "title": "Document Slug"
+     },
+     "entries_in_force": {
+      "type": "integer",
+      "title": "Entries In Force"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name_uz",
+     "description_uz",
+     "document_slug",
+     "entries_in_force"
+    ],
+    "title": "RegistryOut"
+   },
    "RejectedRow": {
     "properties": {
      "line": {
@@ -6401,6 +7216,61 @@
      "all"
     ],
     "title": "Reliability"
+   },
+   "RequirementOut": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "clause": {
+      "type": "string",
+      "title": "Clause"
+     },
+     "description_uz": {
+      "type": "string",
+      "title": "Description Uz"
+     },
+     "parameters": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "number"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Parameters"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "verified_from_source",
+       "interpretation_needs_review"
+      ],
+      "title": "Status"
+     },
+     "document_slug": {
+      "type": "string",
+      "title": "Document Slug"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "clause",
+     "description_uz",
+     "parameters",
+     "status",
+     "document_slug"
+    ],
+    "title": "RequirementOut"
    },
    "ResultColumn": {
     "properties": {

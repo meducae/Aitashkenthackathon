@@ -277,6 +277,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/regulatory/registries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Registries */
+        get: operations["get_registries_api_v1_regulatory_registries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Products */
+        get: operations["get_products_api_v1_regulatory_products_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Documents */
+        get: operations["get_documents_api_v1_regulatory_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/requirements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Requirements */
+        get: operations["get_requirements_api_v1_regulatory_requirements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/reference-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Reference Rates */
+        get: operations["get_reference_rates_api_v1_regulatory_reference_rates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/documents/{slug}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh Document */
+        post: operations["refresh_document_api_v1_regulatory_documents__slug__refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/entries/{entry_id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Map Entry Product */
+        post: operations["map_entry_product_api_v1_regulatory_entries__entry_id__products_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveillance/datasets": {
         parameters: {
             query?: never;
@@ -1115,6 +1234,53 @@ export interface components {
             detectors?: string[];
             sweep?: components["schemas"]["SweepSpec"] | null;
         };
+        /** DocumentOut */
+        DocumentOut: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Doc Type */
+            doc_type: string;
+            /** Number */
+            number: string;
+            /**
+             * Adopted On
+             * Format: date
+             */
+            adopted_on: string;
+            /** Issuer */
+            issuer: string;
+            /** Url */
+            url: string;
+            /** Versions */
+            versions: components["schemas"]["DocumentVersionOut"][];
+        };
+        /** DocumentVersionOut */
+        DocumentVersionOut: {
+            /** Id */
+            id: string;
+            /** Edition Date */
+            edition_date: string | null;
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+            /** Url */
+            url: string;
+            /** Sha256 */
+            sha256: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "current" | "superseded";
+            /** Amendments */
+            amendments: {
+                [key: string]: string;
+            }[];
+        };
         /**
          * Eligibility
          * @description Whether a calculation's prerequisites hold, and why not when they do not.
@@ -1156,6 +1322,77 @@ export interface components {
             episodes: components["schemas"]["Episode"][];
             /** Signals */
             signals: components["schemas"]["SurveillanceSignal"][];
+        };
+        /** EntryCoverage */
+        EntryCoverage: {
+            /** Dataset Id */
+            dataset_id: string;
+            data_class: components["schemas"]["Provenance"];
+            /** Label */
+            label: string;
+        };
+        /** EntryOut */
+        EntryOut: {
+            /** Id */
+            id: string;
+            /**
+             * Registry Id
+             * @enum {string}
+             */
+            registry_id: "exchange_listed" | "essential_goods";
+            /** Position */
+            position: string;
+            /** Official Name */
+            official_name: string;
+            /** Name Uz */
+            name_uz: string | null;
+            /** Name Uzc */
+            name_uzc: string | null;
+            /** Name Ru */
+            name_ru: string | null;
+            /** Classification Code */
+            classification_code: string | null;
+            /**
+             * Applicability
+             * @enum {string}
+             */
+            applicability: "wholesale" | "retail" | "both";
+            /** Units */
+            units: string[];
+            /** Footnotes */
+            footnotes: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified_from_source" | "team_list_unverified" | "expired" | "superseded";
+            /** Effective From */
+            effective_from: string | null;
+            /** Effective To */
+            effective_to: string | null;
+            /** Document Slug */
+            document_slug: string;
+            /** Edition Date */
+            edition_date: string | null;
+            /** Product Ids */
+            product_ids: string[];
+            /** Coverage */
+            coverage: components["schemas"]["EntryCoverage"][];
+        };
+        /** EntryProductOut */
+        EntryProductOut: {
+            /** Entry Id */
+            entry_id: string;
+            /** Product Id */
+            product_id: string;
+            /** Method */
+            method: string;
+            /** Status */
+            status: string;
+            /** Confidence */
+            confidence: string;
+            /** Reviewed At */
+            reviewed_at: string | null;
         };
         /** Episode */
         Episode: {
@@ -1394,6 +1631,19 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /** MapEntryIn */
+        MapEntryIn: {
+            /** Product Id */
+            product_id: string;
+            /**
+             * Status
+             * @default confirmed
+             * @enum {string}
+             */
+            status: "confirmed" | "needs_review" | "rejected";
+            /** Rationale */
+            rationale: string;
         };
         /** MatrixCell */
         MatrixCell: {
@@ -1864,6 +2114,45 @@ export interface components {
             /** Warnings */
             warnings?: string[];
         };
+        /** ReferenceRateOut */
+        ReferenceRateOut: {
+            /** Rate Id */
+            rate_id: string;
+            /** Value */
+            value: string;
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Effective To */
+            effective_to: string | null;
+            /** Source Url */
+            source_url: string;
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+            /** Sha256 */
+            sha256: string | null;
+        };
+        /** RegistryOut */
+        RegistryOut: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "exchange_listed" | "essential_goods";
+            /** Name Uz */
+            name_uz: string;
+            /** Description Uz */
+            description_uz: string;
+            /** Document Slug */
+            document_slug: string;
+            /** Entries In Force */
+            entries_in_force: number;
+        };
         /** RejectedRow */
         RejectedRow: {
             /** Line */
@@ -1878,6 +2167,26 @@ export interface components {
          * @enum {string}
          */
         Reliability: "eligible" | "all";
+        /** RequirementOut */
+        RequirementOut: {
+            /** Code */
+            code: string;
+            /** Clause */
+            clause: string;
+            /** Description Uz */
+            description_uz: string;
+            /** Parameters */
+            parameters: {
+                [key: string]: string | number;
+            };
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified_from_source" | "interpretation_needs_review";
+            /** Document Slug */
+            document_slug: string;
+        };
         /** ResultColumn */
         ResultColumn: {
             /** Name */
@@ -2495,8 +2804,13 @@ export type DatasetProductOut = components['schemas']['DatasetProductOut'];
 export type DemandSpec = components['schemas']['DemandSpec'];
 export type DetectorEvaluationOut = components['schemas']['DetectorEvaluationOut'];
 export type DetectorEvaluationRequest = components['schemas']['DetectorEvaluationRequest'];
+export type DocumentOut = components['schemas']['DocumentOut'];
+export type DocumentVersionOut = components['schemas']['DocumentVersionOut'];
 export type Eligibility = components['schemas']['Eligibility'];
 export type EnterpriseSeries = components['schemas']['EnterpriseSeries'];
+export type EntryCoverage = components['schemas']['EntryCoverage'];
+export type EntryOut = components['schemas']['EntryOut'];
+export type EntryProductOut = components['schemas']['EntryProductOut'];
 export type Episode = components['schemas']['Episode'];
 export type EpisodeSummary = components['schemas']['EpisodeSummary'];
 export type EvaluationMechanisms = components['schemas']['EvaluationMechanisms'];
@@ -2508,6 +2822,7 @@ export type JobOut = components['schemas']['JobOut'];
 export type JobRef = components['schemas']['JobRef'];
 export type LegendItem = components['schemas']['LegendItem'];
 export type LoginIn = components['schemas']['LoginIn'];
+export type MapEntryIn = components['schemas']['MapEntryIn'];
 export type MatrixCell = components['schemas']['MatrixCell'];
 export type MatrixResponse = components['schemas']['MatrixResponse'];
 export type MatrixRow = components['schemas']['MatrixRow'];
@@ -2535,8 +2850,11 @@ export type ProductMismatchSpec = components['schemas']['ProductMismatchSpec'];
 export type PromotionSpec = components['schemas']['PromotionSpec'];
 export type Provenance = components['schemas']['Provenance'];
 export type QualityReport = components['schemas']['QualityReport'];
+export type ReferenceRateOut = components['schemas']['ReferenceRateOut'];
+export type RegistryOut = components['schemas']['RegistryOut'];
 export type RejectedRow = components['schemas']['RejectedRow'];
 export type Reliability = components['schemas']['Reliability'];
+export type RequirementOut = components['schemas']['RequirementOut'];
 export type ResultColumn = components['schemas']['ResultColumn'];
 export type ResultTable = components['schemas']['ResultTable'];
 export type RoleOut = components['schemas']['RoleOut'];
@@ -3038,6 +3356,206 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemStatus"];
+                };
+            };
+        };
+    };
+    get_registries_api_v1_regulatory_registries_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_products_api_v1_regulatory_products_get: {
+        parameters: {
+            query?: {
+                registry_id?: ("exchange_listed" | "essential_goods") | null;
+                as_of?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_documents_api_v1_regulatory_documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"][];
+                };
+            };
+        };
+    };
+    get_requirements_api_v1_regulatory_requirements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequirementOut"][];
+                };
+            };
+        };
+    };
+    get_reference_rates_api_v1_regulatory_reference_rates_get: {
+        parameters: {
+            query?: {
+                rate_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceRateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_document_api_v1_regulatory_documents__slug__refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    map_entry_product_api_v1_regulatory_entries__entry_id__products_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapEntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryProductOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
