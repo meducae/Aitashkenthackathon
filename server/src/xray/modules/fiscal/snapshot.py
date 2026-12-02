@@ -13,6 +13,8 @@
                         obs.price_observations  the daily per-branch, per-SKU receipt-line prices (price_type
                                              receipt_line, market_type retail, freq day) of lines mapped to a registry
                                              good; the retail synchronization detector and surveillance read these
+Promotion state (promo): `yes` when the receipt prints a discount on the line or on the receipt, otherwise `unknown`,
+never `no` (promo_state; docs/data/FISCAL_RECEIPTS.md section 6). The price is the printed unit price before discounts.
 Only sale (Xarid) receipts yield price observations. A line enters analytics only when its receipt is eligible; the
 other lines are kept with eligible = false so the impact of exclusions can be shown. Deterministic: inputs are sorted,
 nothing reads the clock, and the same stored data gives the same rows.
@@ -53,6 +55,14 @@ NOTES = {
 PRODUCT_LABELS = {p.id: (p.uz, p.ru) for p in products.PRODUCTS}
 
 
+def promo_state(line_discount: Decimal | None, receipt_discount: Decimal | None) -> str:
+    """A printed discount (on the line or on the receipt) is evidence of a promotion: `yes`. Its absence is not
+    evidence of none: a promotion booked as a lowered unit price prints no discount, and a receipt has no field that
+    marks a price as promotional. So an undiscounted line is `unknown`, never `no`."""
+    printed = (line_discount or 0) > 0 or (receipt_discount or 0) > 0
+    return "yes" if printed else "unknown"
+
+
 @dataclass
 class FiscalFile:
     file_id: str
@@ -84,7 +94,7 @@ class FiscalLine:
     unit: str
     unit_price: Decimal
     line_total: Decimal
-    discounted: bool
+    promo: str  # yes | unknown (promo_state); never no
     reliability_state: str
     eligible: bool
     file_id: str
@@ -205,7 +215,7 @@ def gather(conn: Connection) -> FiscalInputs:
                 unit=r.unit,
                 unit_price=r.unit_price,
                 line_total=r.line_total,
-                discounted=bool(r.discount) or bool(r.discount_amount),
+                promo=promo_state(r.discount, r.discount_amount),
                 reliability_state=r.reliability_state,
                 eligible=bool(r.eligible_for_analytics),
                 file_id=str(r.source_file_id),
@@ -266,7 +276,7 @@ def write(con: duckdb.DuckDBPyConnection, inputs: FiscalInputs) -> list[DatasetO
                 dataset_id, provenance, source_id, x.line_id, local.date(), local.replace(tzinfo=None), "day",
                 entity, x.merchant, x.branch_code, product_id, x.product_key, spec, "retail", None, None, None,
                 x.region_id, x.district, "receipt_line", price, float(price), "UZS", unit, unit_label(unit),
-                x.quantity * factor, unit, "yes" if x.discounted else "no", x.reliability_state,
+                x.quantity * factor, unit, x.promo, x.reliability_state,
                 x.eligible and price > 0, x.file_id, x.record_ref,
             ])  # fmt: skip
             k = keys.setdefault(

@@ -10,6 +10,7 @@ from sqlalchemy import select, update
 
 from xray.core.objectstore import LocalObjectStore
 from xray.db.schema import ops, src
+from xray.modules.fiscal import snapshot
 from xray.modules.iam.permissions import ROLES
 from xray.settings import get_settings
 
@@ -128,6 +129,31 @@ def test_link_time_mismatch_is_flagged(client: Any, users: Any, fiscal_db: Any) 
     assert r.status_code == 201 and r.json()["reliability_state"] == "rejected"
     detail = client.get(f"{API}/receipts/{r.json()['receipt_id']}").json()
     assert "FV12" in {sig["rule_id"] for sig in detail["signals"]}
+
+
+def test_printed_discount_is_promo_yes_and_its_absence_unknown(
+    client: Any, users: Any, fiscal_db: Any
+) -> None:
+    """Promotion state of receipt lines in the snapshot (FISCAL_RECEIPTS.md section 6): a discount printed on the line
+    or on the receipt gives `yes`; no printed discount gives `unknown`, never `no`."""
+    users.login(client, ["analyst"])
+
+    def submit(number: str, **over: Any) -> str:
+        url = LINK.replace("r=901", f"r={number}").replace("s=900000000901", f"s=900000000{number}")
+        r = client.post(f"{API}/receipt-checks", json=_body(url=url, **over))
+        assert r.status_code == 201, r.text
+        return str(r.json()["receipt_id"])
+
+    lines = _body()["lines"]
+    on_line = submit("910", cash_amount="28500.00", lines=[{**lines[0], "line_discount": "500.00"}, lines[1]])
+    on_receipt = submit("911", discount_amount="1000.00", cash_amount="28000.00")
+    none = submit("912")
+    with fiscal_db.connect() as conn:
+        promo = {(x.receipt_id, x.line_no): x.promo for x in snapshot.gather(conn).lines}
+    assert (promo[(on_line, 1)], promo[(on_line, 2)]) == ("yes", "unknown")
+    assert (promo[(on_receipt, 1)], promo[(on_receipt, 2)]) == ("yes", "yes")
+    assert (promo[(none, 1)], promo[(none, 2)]) == ("unknown", "unknown")
+    assert "no" not in set(promo.values())
 
 
 def test_stored_transcription_has_no_tin(client: Any, users: Any, fiscal_db: Any) -> None:

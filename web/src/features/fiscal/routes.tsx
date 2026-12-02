@@ -1,13 +1,10 @@
 /**
- * Routes of this workspace area (owned by the area's implementer). Paths are relative to the workspace layout.
- * Replace PendingArea with lazy-loaded pages and set `ready = true` only when every screen here shows real computed
- * results; keep the exported names and the paths.
+ * Routes of Fiskal cheklar. Every section reads the real /api/v1/fiscal endpoints. `ready` stays false until the
+ * browser check with real receipts that users entered by hand (1440, 768 and 390 px) has passed.
  */
 import type { RouteObject } from 'react-router'
-import { PendingArea } from '../../workspace/PendingArea'
+import { FiscalRoute } from './pages'
 
 export const ready = false
 
-export const fiscalRoutes: RouteObject[] = [
-  { path: 'cheklar', element: <PendingArea title="Fiskal cheklar yaxlitligi" /> },
-]
+export const fiscalRoutes: RouteObject[] = [{ path: 'cheklar', element: <FiscalRoute /> }]

@@ -62,6 +62,10 @@ The upload is parsed in memory (`paths.stage_export`). Only its canonical, pseud
 - the original's name, sha256, size, format, record count, safe column names (`^[a-z][a-z0-9_]{0,63}$` only, so a
   data row read as a header never stores its values) and dropped-field counts.
 
+**Access.** For now `fiscal.read` covers the receipts of both paths, shown as merchant codes (lead decision,
+2026-12-02). No authorized data exists yet. When access is granted, the data-sharing terms set the access model,
+possibly with a separate permission for export receipts.
+
 The staged form is deterministic, so the same export again is the same stored file and a duplicate run. The import job
 (`fiscal.import`, `paths.import_export`) reads only the staged form. A file marked `test_fixture` is refused outside
 tests before anything is stored.
@@ -221,7 +225,8 @@ the `product_key` column holds the registry product id. Each mapping carries its
 A line resolves by its exact code first, then by the longest confirmed prefix. Unmapped lines stay in the receipt and
 in `fiscal.line_items`, but never enter the product series. The code length and catalogue prefixes have not yet been
 verified against tasnif.soliq.uz, so no catalogue mapping is seeded: every mapping today comes from a real receipt
-line (`GET /fiscal/mxik`).
+line (`GET /fiscal/mxik`). This is a stated limitation. Before tasnif.soliq.uz is used as a reference, its robots and
+terms are checked and recorded here.
 
 ## 6. Series in the snapshot
 
@@ -235,11 +240,38 @@ line (`GET /fiscal/mxik`).
   - `price_type receipt_line`, `market_type retail`, `freq day`;
   - entity = branch, owner = merchant code;
   - product key = `product_key(product_id, "<dataset> mxik:<code>", unit)`;
-  - price per normalized unit (t, l, pcs, m); only lines mapped to a registry good.
+  - price per normalized unit (t, l, pcs, m): the printed unit price before discounts; only lines mapped to a
+    registry good;
+  - `promo`: `yes` or `unknown`, never `no` (below).
 
 The projection is deterministic and is a no-op without fiscal files. Surveillance reads `receipt_line` daily series.
-The retail synchronization detector currently reads only `retail_shelf`. Receipt-line prices are a different price
-type and are never relabelled as shelf prices.
+Retail synchronization reads `receipt_line` as its own run (xray-simulation, 758eac9), never mixed with
+`retail_shelf`. Receipt-line prices are a different price type and are never relabelled as shelf prices.
+
+### Promotion state (`promo`)
+
+| On the receipt | `promo` |
+|---|---|
+| a discount printed on the line (`line_discount` > 0) or on the receipt (`discount_amount` > 0) | `yes` |
+| no printed discount (zero or empty) | `unknown` |
+| a negative discount (invalid, FV06) | `unknown` |
+
+Reason: a printed discount is evidence that the sale was discounted, so a promotion is assumed. Its absence is not
+evidence that no promotion was running. Nothing in the receipt format requires a promotion to be booked as a
+discount: a promotion booked as a lowered unit price prints only that price. No field, in either path, marks a price
+as promotional. So a receipt can omit a running promotion, and `no` would claim more than the receipt shows.
+The rule is `snapshot.promo_state`.
+
+Consequence (decided 2026-12-02 at xray-simulation's request through the lead): the detector leaves out of group
+voting every pair that touches `yes` or `unknown`. Receipt runs therefore list their pairs as evidence but form no
+cards. A card needs a source that affirms "no promotion", and receipts do not carry one. Two possible sources, neither
+built: the shelf-tag state the submitting analyst records at purchase, or a temporary-reduction filter in the
+detector.
+
+Tests:
+- `test_promo_state_printed_discount_is_yes_absence_is_unknown` (units);
+- `test_printed_discount_is_promo_yes_and_its_absence_unknown` (manual entry: line discount, receipt discount, none);
+- the projection test (the fixture prints no discount, so only `unknown`).
 
 Results over the snapshot:
 - `GET /fiscal/series`: daily min / median / max per branch and SKU, eligible lines only by default;
