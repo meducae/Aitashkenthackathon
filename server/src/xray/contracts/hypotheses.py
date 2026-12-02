@@ -37,9 +37,9 @@ membership; a closed case is read-only (409 case_closed).
   GET  /cases/{id}/hypotheses/report?run_id=             HypothesisReport (structured; the case report embeds it)
 
 Problem codes: 404 case_not_found, market_event_not_found, hypothesis_not_found, hypothesis_run_not_found,
-hypothesis_evaluation_not_found, evidence_request_not_found; 409 case_closed, data_class_mixing (an event or record
-of another class family than the case), run_superseded_input (recalculate of a run that is not the event's latest);
-422 event_untraceable (no source observations), invalid_event_window, unknown_product_key, price_type_required,
+hypothesis_evaluation_not_found, evidence_request_not_found; 409 case_closed, run_superseded_input (recalculate of a run that is not
+the event's latest); 422 mixed_data_class (an event, factor or record of another class family than the case: the
+investigations service's code), event_untraceable (no source observations), invalid_event_window, unknown_product_key, price_type_required,
 synthetic_requires_evaluation_mode, invalid_evidence_record.
 
 Rules (directive 07, README decisions 17-26):
@@ -52,8 +52,11 @@ Rules (directive 07, README decisions 17-26):
     an evaluation names the hypothesis version and the methodology version it used.
   * Evaluations are deterministic: the same event, snapshot, as-of date, registry versions and analyst records give the
     same `result_sha256`. Data after `as_of` is never read (scenario 13). Runs and evidence are append-only.
-  * Data classes are never mixed: an event, its case and its evidence stay in one class family; synthetic events run
-    only in synthetic evaluation mode; simulation output enters only as a counterfactual comparison.
+  * Data classes are never mixed: an event, its case and its evidence stay in one class family (investigations'
+    family()); an observed case refuses synthetic or simulated input (422 mixed_data_class), synthetic events run only
+    in a case created as synthetic, and simulation output enters only as a counterfactual comparison.
+  * Cases, members and the case event log belong to the investigations module (single writer of inv.*): this module
+    calls its service for access checks and events and never writes inv.* itself.
   * Claude never changes an assessment state; the engine runs without the Anthropic key."""
 
 from __future__ import annotations
@@ -749,7 +752,7 @@ class AnalystEvidenceCreate(StrictModel):
 
     event_id: str
     title: ShortText
-    data_class: Provenance  # must be in the case's class family (409 data_class_mixing)
+    data_class: Provenance  # must be in the case's class family (422 mixed_data_class)
     hypothesis_ids: list[HypothesisId] = Field(min_length=1, max_length=14)
     request_id: str | None = None  # the evidence request it answers
     document: DocumentRef | None = None

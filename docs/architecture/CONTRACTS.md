@@ -117,22 +117,24 @@ docstring of `contracts/hypotheses.py`; module `server/src/xray/modules/hypothes
 - **EvidenceRequest**: the directive's nine fields, `review_status`, an ordinal `priority_rank` with its reason and
   components, and its review history. Requests come only from unmet prerequisites and unresolved tests.
 
-Schema request (new tables in `inv`, all append-only except `evidence_requests`):
+Schema request (the module's own tables, linked to cases by id; `inv.*` stays the investigations module's alone, so
+these go in a new schema `hyp`; all append-only except `evidence_requests`):
 
 | Table | Key columns |
 |---|---|
-| `inv.market_events` | id, case_id → cases, event_type, mode, data_class, product_key, dataset_ids (jsonb), observation_start, observation_end, snapshot_id, event (jsonb MarketEvent), content_sha256, created_by, created_at |
-| `inv.hypothesis_definitions` | hypothesis_id (pk, `^H[0-9]{2}$`), family, created_at |
-| `inv.hypothesis_versions` | (hypothesis_id, version) pk, methodology_version, status (active/retired), method_id, method_version, definition (jsonb), content_sha256, created_at |
-| `inv.hypothesis_runs` | id, case_id, event_id → market_events, parent_run_id, trigger, mode, data_class, snapshot_id, as_of, registry_versions (jsonb), methodology_version, analyst_evidence_ids (jsonb), status, error, job_id, created_by, created_at |
-| `inv.hypothesis_evaluations` | id, run_id → runs, case_id, event_id, hypothesis_id, hypothesis_version, evaluation_status, evidence_assessment (check: set ⇔ EVALUATED), method_id, method_version, data_class, result (jsonb), result_sha256, created_at |
-| `inv.hypothesis_evidence` | id, case_id, run_id (null for analyst records), kind, epistemic_type, data_class, title, body (jsonb), dataset_id, snapshot_id, period_start, period_end, method_id, method_version, shared_key, content_sha256, created_by, created_at |
-| `inv.evidence_relationships` | id, run_id, source_type, source_id, target_type, target_id, relationship (check), hypothesis_id, note, created_at |
-| `inv.evidence_requests` | id, case_id, event_id, request_key (unique per case), template_id, hypothesis_id, body (jsonb), current_availability, review_status (check), priority_rank, priority_reason, priority_components (jsonb), last_run_id, created_at, updated_at |
-| `inv.evidence_request_events` | id (bigserial), request_id, at, actor_id, from_status, to_status, note, evidence_id, run_id |
-| `inv.hypothesis_reviews` | id, evaluation_id, case_id, kind, note, created_by, created_at |
-| `inv.counterfactual_comparisons` | id, evaluation_id, case_id, body (jsonb), created_by, created_at (class `simulation_output`) |
+| `hyp.market_events` | id, case_id → cases, event_type, mode, data_class, product_key, dataset_ids (jsonb), observation_start, observation_end, snapshot_id, event (jsonb MarketEvent), content_sha256, created_by, created_at |
+| `hyp.hypothesis_definitions` | hypothesis_id (pk, `^H[0-9]{2}$`), family, created_at |
+| `hyp.hypothesis_versions` | (hypothesis_id, version) pk, methodology_version, status (active/retired), method_id, method_version, definition (jsonb), content_sha256, created_at |
+| `hyp.hypothesis_runs` | id, case_id, event_id → market_events, parent_run_id, trigger, mode, data_class, snapshot_id, as_of, registry_versions (jsonb), methodology_version, analyst_evidence_ids (jsonb), status, error, job_id, created_by, created_at |
+| `hyp.hypothesis_evaluations` | id, run_id → runs, case_id, event_id, hypothesis_id, hypothesis_version, evaluation_status, evidence_assessment (check: set ⇔ EVALUATED), method_id, method_version, data_class, result (jsonb), result_sha256, created_at |
+| `hyp.hypothesis_evidence` | id, case_id, run_id (null for analyst records), kind, epistemic_type, data_class, title, body (jsonb), dataset_id, snapshot_id, period_start, period_end, method_id, method_version, shared_key, content_sha256, created_by, created_at |
+| `hyp.evidence_relationships` | id, run_id, source_type, source_id, target_type, target_id, relationship (check), hypothesis_id, note, created_at |
+| `hyp.evidence_requests` | id, case_id, event_id, request_key (unique per case), template_id, hypothesis_id, body (jsonb), current_availability, review_status (check), priority_rank, priority_reason, priority_components (jsonb), last_run_id, created_at, updated_at |
+| `hyp.evidence_request_events` | id (bigserial), request_id, at, actor_id, from_status, to_status, note, evidence_id, run_id |
+| `hyp.hypothesis_reviews` | id, evaluation_id, case_id, kind, note, created_by, created_at |
+| `hyp.counterfactual_comparisons` | id, evaluation_id, case_id, body (jsonb), created_by, created_at (class `simulation_output`) |
 
 Append-only triggers on every table above except `evidence_requests` (its history is `evidence_request_events`).
-Model estimates reuse `ana.explanation_runs` (an evaluation's `model_reference.id`). Reviews also go to
-`inv.case_events` and the audit trail.
+Model estimates reuse `ana.explanation_runs` (an evaluation's `model_reference.id`). Reviews and request status
+changes also enter the case event log and the audit trail through the investigations service (`record_event`); case
+access checks go through the same service. Synthetic evaluation needs a case class fixed at case creation.
