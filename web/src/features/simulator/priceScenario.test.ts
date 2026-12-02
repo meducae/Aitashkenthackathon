@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { buildOption } from '../../charts/buildOption'
 import recordedDatasets from './fixtures/observation-datasets.json'
 import {
+  AFTER_ONE_MONTH,
   agentModelHref,
   agentShocks,
   changedEntities,
   changedInput,
   eligibleDatasets,
   prefillFromSearch,
+  scenarioChart,
   type EntityRow,
   type Inputs,
   type ObservationDataset,
@@ -106,5 +109,55 @@ describe('agent-model prefill (taxminiy moslik)', () => {
     expect(params('oldindan=bir-oylik&fx=500&mahalliy=5')).toBeNull()
     expect(params('oldindan=bir-oylik&fx=abc&mahalliy=5')).toBeNull()
     expect(params('oldindan=bir-oylik&fx=0&mahalliy=0')).toBeNull()
+  })
+})
+
+describe('scenario chart (chart.v1, series role scenario)', () => {
+  // A lookback table in the server's shape (session/simulation 516ad0f LOOKBACK_COLUMNS); the prices are test inputs.
+  const lookback = {
+    name: 'lookback',
+    title_uz: 'Tanlangan sotuvchining kuzatilgan narxlari (90 kun)',
+    columns: [
+      { name: 'obs_date', type: 'date', role: 'dimension', label_uz: 'Kun' },
+      { name: 'price', type: 'number', role: 'measure', label_uz: 'Kuzatilgan narx' },
+      { name: 'data_class', type: 'string', role: 'annotation', label_uz: 'Ma’lumot sinfi' },
+      { name: 'source_file_id', type: 'string', role: 'identifier', label_uz: 'Manba fayl' },
+      { name: 'source_line', type: 'integer', role: 'identifier', label_uz: 'Manba satri' },
+    ],
+    rows: [
+      ['2026-11-27', 10_000, 'synthetic_evaluation', 'f.csv', 1],
+      ['2026-11-28', 10_100, 'synthetic_evaluation', 'f.csv', 2],
+      ['2026-11-30', 10_000, 'synthetic_evaluation', 'f.csv', 3],
+    ],
+    row_count: 3,
+    truncated: false,
+  } as unknown as Parameters<typeof scenarioChart>[0]
+  const probe = {
+    font: '', text: '', textMuted: '', grid: '', axis: '', crosshair: '', background: '', tooltipBg: '', tooltipText: '', tooltipBorder: '',
+    categorical: ['#111', '#222'], roles: { primary: '#111', group: '', control: '', benchmark: '', muted: '' },
+    up: '', down: '', critical: '', warning: '', sequential: ['', ''] as [string, string],
+  }
+
+  it('draws the observed days solid and the computed one-month end point dashed from the base day', () => {
+    const { table, descriptor, hasScenario } = scenarioChart(lookback, { ...row('D-01', 10_915), base_date: '2026-11-30' }, 'D-01', 'Sun’iy sinov')
+    expect(hasScenario).toBe(true)
+    expect(descriptor.series.map((s) => [s.y_column, s.role])).toEqual([
+      ['observed', 'primary'],
+      ['scenario', 'scenario'],
+    ])
+    expect(table.rows.at(-1)).toEqual([AFTER_ONE_MONTH, null, 10_915])
+    expect(table.rows.at(-2)?.slice(1)).toEqual([10_000, 10_000])
+    expect(table.rows.slice(0, -2).every((r) => r[2] === null)).toBe(true)
+    const option = buildOption(descriptor, table, probe, {}) as { series: { id: string; lineStyle: { type: string } }[] }
+    const styleOf = (col: string) => option.series.find((s) => s.id.startsWith(`${col}:`))!.lineStyle.type
+    expect(styleOf('observed')).toBe('solid')
+    expect(styleOf('scenario')).toBe('dashed')
+  })
+
+  it('draws no scenario line for a seller without a result on the base day', () => {
+    const { descriptor, table, hasScenario } = scenarioChart(lookback, { ...row('D-02', null, 'no_price_on_day'), base_date: null }, 'D-02', 'x')
+    expect(hasScenario).toBe(false)
+    expect(descriptor.series.map((s) => s.role)).toEqual(['primary'])
+    expect(table.rows.some((r) => r[0] === AFTER_ONE_MONTH)).toBe(false)
   })
 })
