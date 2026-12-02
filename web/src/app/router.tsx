@@ -8,10 +8,15 @@ import App from '../App'
 import { adminRoutes } from '../features/admin/routes'
 import { analystRoutes } from '../features/analyst/routes'
 import { casesRoutes } from '../features/cases/routes'
+import { enterprisesRoutes } from '../features/enterprises/routes'
+import { explanationRoutes } from '../features/explanation/routes'
 import { fiscalRoutes } from '../features/fiscal/routes'
-import { marketRoutes } from '../features/market/routes'
-import { signalsRoutes } from '../features/signals/routes'
+import { goodsRoutes } from '../features/goods/routes'
+import { localRoutes } from '../features/local/routes'
+import { monitoringRoutes } from '../features/monitoring/routes'
+import { simulatorRoutes } from '../features/simulator/routes'
 import { sourcesRoutes } from '../features/sources/routes'
+import { uzexRoutes } from '../features/uzex/routes'
 import { DesignPageLazy } from '../pages/DesignPageLazy'
 import { HomePage } from '../pages/HomePage'
 import { LoginPage } from '../pages/LoginPage'
@@ -39,13 +44,25 @@ export const routes: RouteObject[] = [
     ),
     children: [
       { path: '/ish', element: <WorkspaceHome /> },
-      ...marketRoutes,
-      ...signalsRoutes,
+      ...monitoringRoutes,
+      ...uzexRoutes,
+      ...goodsRoutes,
+      ...enterprisesRoutes,
+      ...explanationRoutes,
+      ...localRoutes,
+      ...simulatorRoutes,
       ...casesRoutes,
       ...analystRoutes,
-      ...fiscalRoutes,
       ...sourcesRoutes,
+      ...fiscalRoutes,
       ...adminRoutes,
+      // Routes of the first plan keep working.
+      { path: '/bozor', element: <Navigate to="/monitoring" replace /> },
+      { path: '/tahlil', element: <Navigate to="/uzex" replace /> },
+      { path: '/signallar', element: <Navigate to="/monitoring" replace /> },
+      { path: '/signallar/:signalId', element: <Navigate to="/monitoring" replace /> },
+      { path: '/mahsulot/:key', element: <Navigate to="/tovarlar" replace /> },
+      { path: '/sotuvchi/:inn', element: <Navigate to="/korxonalar" replace /> },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

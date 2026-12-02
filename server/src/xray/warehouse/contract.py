@@ -9,9 +9,15 @@ Layers inside one snapshot file:
   ref.*     real public reference series (SIAT, uzex.uz monitoring, narxtahlil, CBU)
   retail.*  daily retail observations in the AI-11 input contract (authorized exports or synthetic evaluation)
   fiscal.*  projection of fiscal receipt line items with their reliability state (from PostgreSQL)
+  obs.*     contract v2 (directive 04): the unified observation layer every engine reads. One row per observed (or
+            simulated) price, supply quantity or economic factor value, with its data class, price-type semantics and
+            lineage. Surveillance, Market DNA, explanation and the detector read obs.*; simulation runs write the same
+            shape into their own artefacts.
 
 Conventions:
-  * `dataset_id` is on every observation row; analyses filter by one dataset and never mix provenance classes.
+  * `dataset_id` and `data_class` are on every observation row (directive 04 classes: observed_public,
+    observed_authorized, aggregated_observations, estimated_parameters, synthetic_evaluation, simulation_output).
+    Groups, controls and baselines are single-class.
   * product_key = "<product_id>~<8 hex>" where the hash covers product_id, the comparability spec (variant, grade,
     class, marka, size, type, segment, form) and the normalized unit. Observations with different product_keys are
     never compared as the same product. Labels live in norm.product_keys.
@@ -24,9 +30,9 @@ from __future__ import annotations
 
 import duckdb
 
-CONTRACT_VERSION = "1.0.0"
+CONTRACT_VERSION = "2.0.0"
 
-SCHEMAS = ("meta", "raw", "norm", "ana", "ref", "retail", "fiscal")
+SCHEMAS = ("meta", "raw", "norm", "ana", "ref", "retail", "fiscal", "obs")
 
 DDL: tuple[str, ...] = (
     # ------------------------------------------------------------------------------------------------ meta
@@ -166,6 +172,59 @@ DDL: tuple[str, ...] = (
         classification_code VARCHAR, quantity DECIMAL(18,3) NOT NULL, unit VARCHAR NOT NULL, unit_price DECIMAL(18,2) NOT NULL,
         line_total DECIMAL(18,2) NOT NULL, reliability_state VARCHAR NOT NULL, eligible BOOLEAN NOT NULL,
         PRIMARY KEY (line_id))""",
+    # ------------------------------------------------------------------------------------------------ obs (v2)
+    """CREATE TABLE obs.entities (dataset_id VARCHAR NOT NULL, entity_id VARCHAR NOT NULL, entity_type VARCHAR NOT NULL,
+        display_label VARCHAR NOT NULL, owner_id VARCHAR, owner_verified BOOLEAN NOT NULL, region_id VARCHAR,
+        district VARCHAR, real_identity BOOLEAN NOT NULL, PRIMARY KEY (dataset_id, entity_id))""",
+    # entity_type: enterprise | store | branch | market_aggregate | district_aggregate | city_aggregate | virtual_agent
+    # display_label: the name to show. Synthetic and simulated entities get codes (S-3fa9c1, V-0042), never a name
+    # that could be read as a real enterprise; real_identity=true only for observed sources that publish the name.
+    # owner_id: independent economic owner when verified; owner_verified=false means independence is assumed, and
+    # detectors give an unknown owner no group vote.
+    """CREATE TABLE obs.price_observations (
+        dataset_id VARCHAR NOT NULL, data_class VARCHAR NOT NULL, source_id VARCHAR NOT NULL,
+        observation_id VARCHAR NOT NULL, obs_date DATE NOT NULL, obs_ts TIMESTAMP, freq VARCHAR NOT NULL,
+        entity_id VARCHAR NOT NULL, owner_id VARCHAR, branch_id VARCHAR,
+        product_id VARCHAR NOT NULL, product_key VARCHAR NOT NULL, spec_label VARCHAR NOT NULL,
+        market_type VARCHAR NOT NULL, contract_type VARCHAR, auction_type VARCHAR, segment VARCHAR,
+        region_id VARCHAR, district VARCHAR,
+        price_type VARCHAR NOT NULL, price DECIMAL(18,4) NOT NULL, price_value DOUBLE NOT NULL,
+        currency VARCHAR NOT NULL, unit VARCHAR NOT NULL, price_unit_label VARCHAR NOT NULL,
+        quantity DECIMAL(24,6), quantity_unit VARCHAR, promo VARCHAR,
+        reliability_state VARCHAR NOT NULL, eligible BOOLEAN NOT NULL,
+        _file_id VARCHAR NOT NULL, _line BIGINT NOT NULL,
+        PRIMARY KEY (dataset_id, observation_id))""",
+    # freq: day | week | month (the observation granularity; never infer daily behaviour from monthly rows)
+    # market_type: exchange | wholesale | retail
+    # price_type (never interchangeable; series never mix types):
+    #   initial_offered   seller-posted auction start price       listed          listed/offer price
+    #   range_min         published daily minimum (uzex.uz "Minimal narx"; transaction vs offer bound not stated)
+    #   range_max         published daily maximum (uzex.uz "Maksimal narx")
+    #   avg_transaction   average transaction price               executed        one executed deal's unit price
+    #   weighted_avg      quantity-weighted average of executed deals (only with reliable comparable quantities)
+    #   average_market    average market price of a category (SIAT)   district_average  district average (narxtahlil)
+    #   retail_shelf      a store's shelf price                   receipt_line    a fiscal receipt line unit price
+    #   simulated         a simulated agent's price
+    # price is exact (DECIMAL); price_value is the same number as DOUBLE for statistics.
+    """CREATE TABLE obs.supply_observations (dataset_id VARCHAR NOT NULL, data_class VARCHAR NOT NULL,
+        source_id VARCHAR NOT NULL, observation_id VARCHAR NOT NULL, obs_date DATE NOT NULL, freq VARCHAR NOT NULL,
+        entity_id VARCHAR NOT NULL, owner_id VARCHAR, product_key VARCHAR NOT NULL, market_type VARCHAR NOT NULL,
+        offered_qty DECIMAL(24,6), sold_qty DECIMAL(24,6), unit VARCHAR NOT NULL,
+        _file_id VARCHAR NOT NULL, _line BIGINT NOT NULL, PRIMARY KEY (dataset_id, observation_id))""",
+    """CREATE TABLE obs.factor_observations (dataset_id VARCHAR NOT NULL, data_class VARCHAR NOT NULL,
+        factor_id VARCHAR NOT NULL, obs_date DATE NOT NULL, freq VARCHAR NOT NULL, value DOUBLE NOT NULL,
+        unit VARCHAR NOT NULL, source_url VARCHAR, _file_id VARCHAR NOT NULL, _line BIGINT NOT NULL,
+        PRIMARY KEY (dataset_id, factor_id, obs_date))""",
+    # factor_id: usd_uzs (CBU), cbu_base_rate, cpi_* (when a source exists). A fictional dataset's own rates use the
+    # dataset's id and class; real and synthetic factors are never mixed.
+    """CREATE TABLE obs.trading_calendar (calendar_id VARCHAR NOT NULL, cal_date DATE NOT NULL,
+        is_trading_day BOOLEAN NOT NULL, basis VARCHAR NOT NULL, PRIMARY KEY (calendar_id, cal_date))""",
+    # basis: official_schedule | observed_activity (a day with any published observation in that source).
+    # A missing observation on a trading day is "missing", never "unchanged"; non-trading days are not stable days.
+    """CREATE TABLE obs.monitored_products (registry_id VARCHAR NOT NULL, entry_id VARCHAR NOT NULL,
+        position VARCHAR NOT NULL, official_name VARCHAR NOT NULL, product_id VARCHAR NOT NULL,
+        entry_status VARCHAR NOT NULL, document_version_id VARCHAR NOT NULL, effective_from DATE, effective_to DATE,
+        PRIMARY KEY (registry_id, entry_id, product_id))""",
 )
 
 

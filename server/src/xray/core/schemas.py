@@ -21,16 +21,38 @@ class ApiModel(BaseModel):
 
 
 class Provenance(StrEnum):
-    """Where observations come from. Analyses never mix provenance classes inside one group, control or baseline."""
+    """Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
 
-    real_public = "real_public"  # published by an official or public source (SIAT, CBU, uzex.uz monitoring)
-    organizer_fictional = (
-        "organizer_fictional"  # hackathon sample: realistic format, invented entities and prices
+    Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+    aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+    synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+    as calibration targets or parameters, with lineage."""
+
+    observed_public = (
+        "observed_public"  # published by an official or public source (uzex.uz monitoring, CBU rates)
     )
-    synthetic_evaluation = "synthetic_evaluation"  # team-generated scenarios with a sealed ground-truth table
-    authorized_private = (
-        "authorized_private"  # data received under an authorization (fiscal, FAIR PRICE exports)
+    observed_authorized = (
+        "observed_authorized"  # received under an authorization (fiscal, FAIR PRICE exports)
     )
+    aggregated_observations = (
+        "aggregated_observations"  # averages over many sellers (SIAT 3780, narxtahlil districts)
+    )
+    estimated_parameters = "estimated_parameters"  # outputs of Market DNA, price explanation, calibration
+    synthetic_evaluation = "synthetic_evaluation"  # the organizer registry and team-generated test scenarios
+    simulation_output = "simulation_output"  # produced by the market simulation engine
+
+
+DataClass = Provenance
+
+DATA_CLASS_LABELS_UZ: dict[str, str] = {
+    "observed_public": "Kuzatilgan · ochiq manba",
+    "observed_authorized": "Kuzatilgan · ruxsatli",
+    "aggregated_observations": "Agregat kuzatuv",
+    "estimated_parameters": "Baholangan",
+    "synthetic_evaluation": "Sintetik baholash",
+    "simulation_output": "Simulyatsiya",
+}
+OBSERVED_FAMILY = frozenset({"observed_public", "observed_authorized", "aggregated_observations"})
 
 
 class DataContext(ApiModel):

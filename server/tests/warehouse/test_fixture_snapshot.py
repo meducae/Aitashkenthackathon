@@ -69,3 +69,32 @@ def test_quarantined_deals_exist_and_are_not_eligible(snap: Path) -> None:
     assert rows == [("F-Q-1", "quarantined", False, True), ("F-Q-2", "quarantined", False, True)]
     findings = {r[0] for r in con.execute("SELECT record_id FROM meta.quality_findings").fetchall()}
     assert findings == {"F-Q-1", "F-Q-2"}
+
+
+def test_obs_layer_daily_ground_truth(snap: Path) -> None:
+    from xray.warehouse.testing import TRUTH, trading_days
+
+    con = duckdb.connect(str(snap), read_only=True)
+    days = trading_days(120, TRUTH.daily_start, TRUTH.holiday_index)
+    holiday = con.execute(
+        "SELECT cal_date FROM obs.trading_calendar WHERE NOT is_trading_day AND dayofweek(cal_date)"
+        " BETWEEN 1 AND 5"
+    ).fetchall()
+    assert len(holiday) == 1 and holiday[0][0] not in days
+    e3 = con.execute(
+        "SELECT count(*) FROM obs.price_observations WHERE dataset_id = ? AND entity_id = 'E3' AND"
+        " price_type = 'range_min'",
+        [TRUTH.daily_dataset],
+    ).fetchone()[0]
+    assert e3 == 120 - len(TRUTH.gap_days)
+    types = {r[0] for r in con.execute("SELECT DISTINCT price_type FROM obs.price_observations").fetchall()}
+    assert types == {"executed", "initial_offered", "range_min", "range_max"}
+    classes = {r[0] for r in con.execute("SELECT DISTINCT data_class FROM obs.price_observations").fetchall()}
+    assert classes == {"synthetic_evaluation"}
+    labels = [
+        r[0]
+        for r in con.execute(
+            "SELECT display_label FROM obs.entities WHERE dataset_id = 'fixture_registry'"
+        ).fetchall()
+    ]
+    assert labels and all(label.startswith("S-") for label in labels)

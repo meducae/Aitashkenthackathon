@@ -29,6 +29,8 @@ PERMISSIONS: dict[str, str] = {
     "entities.review": "Mahsulot va korxona moslashtirishni tasdiqlash",
     "ownership.manage": "Hujjatlangan egalik aloqalarini kiritish",
     "ai.use": "AI tahlilchidan foydalanish",
+    "simulation.run": "Bozor simulyatsiyasi, kalibrlash va detektor baholashini ishga tushirish",
+    "regulatory.manage": "Normativ reyestr hujjatlarini yangilash va mahsulot moslashtirishni tasdiqlash",
     "admin.users": "Foydalanuvchilar va rollarni boshqarish",
     "admin.audit": "Audit jurnalini ko‘rish",
     "admin.system": "Tizim holati va sozlamalarini ko‘rish",

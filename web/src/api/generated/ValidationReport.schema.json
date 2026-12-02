@@ -1,0 +1,87 @@
+{
+ "$defs": {
+  "ValidationIssue": {
+   "properties": {
+    "path": {
+     "title": "Path",
+     "type": "string"
+    },
+    "code": {
+     "title": "Code",
+     "type": "string"
+    },
+    "message_uz": {
+     "title": "Message Uz",
+     "type": "string"
+    },
+    "severity": {
+     "enum": [
+      "error",
+      "warning"
+     ],
+     "title": "Severity",
+     "type": "string"
+    }
+   },
+   "required": [
+    "path",
+    "code",
+    "message_uz",
+    "severity"
+   ],
+   "title": "ValidationIssue",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "valid": {
+   "title": "Valid",
+   "type": "boolean"
+  },
+  "issues": {
+   "items": {
+    "$ref": "#/$defs/ValidationIssue"
+   },
+   "title": "Issues",
+   "type": "array"
+  },
+  "causal_graph": {
+   "additionalProperties": {
+    "items": {
+     "type": "string"
+    },
+    "type": "array"
+   },
+   "title": "Causal Graph",
+   "type": "object"
+  },
+  "assumptions": {
+   "items": {
+    "additionalProperties": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "type": "object"
+   },
+   "title": "Assumptions",
+   "type": "array"
+  }
+ },
+ "required": [
+  "valid",
+  "issues",
+  "causal_graph",
+  "assumptions"
+ ],
+ "title": "ValidationReport",
+ "type": "object"
+}

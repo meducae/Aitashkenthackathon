@@ -11,9 +11,11 @@ from sqlalchemy import (
     Column,
     Date,
     DateTime,
+    Double,
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     Table,
     Text,
     func,
@@ -72,6 +74,7 @@ screening_runs = Table(
 )
 
 SIGNAL_KINDS = (
+    # Cartel screening (preserved)
     "group_sync",  # same-direction change by a group of independent sellers, compared with an independent control
     "single_jump",  # one seller's change far outside its own recent distribution
     "change_point",  # structural break in a market or seller series
@@ -79,6 +82,16 @@ SIGNAL_KINDS = (
     "concentration",  # concentration rises above a reference level
     "auction_competition",  # weak bidding competition (closing at start price, few distinct buyers)
     "price_similarity",  # persistent residual co-movement of two sellers (statistical, never a relationship)
+    # Daily surveillance (directive 04)
+    "sudden_price_increase",
+    "persistent_price_increase",
+    "sharp_price_swing",  # documented condition: 30-day rise >= CBU base rate (Cabinet resolution No. 716, point 8)
+    "abnormal_market_deviation",
+    "repeated_parallel_movement",
+    "offered_supply_reduction",
+    "unusual_auction_premium",
+    "structural_price_change",
+    "insufficient_data",
 )
 PRIORITY_TIERS = ("high", "medium", "low", "info")
 
@@ -154,5 +167,174 @@ models = Table(
     Column("created_by", UUID(as_uuid=True)),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     CheckConstraint(enum_check("status", ("experimental", "enabled", "rejected", "retired")), name="status"),
+    schema="ana",
+)
+
+
+monitoring_rules = Table(
+    "monitoring_rules",
+    metadata,
+    # Versioned, configurable thresholds of every surveillance signal. A run records the versions it used.
+    Column("rule_id", Text, primary_key=True),  # e.g. persistent_price_increase
+    Column("version", Text, primary_key=True),
+    Column("params", JSONB, nullable=False),
+    Column("legal_basis", Text),  # e.g. "Vazirlar Mahkamasining 716-son qarori, 8-band" when documented
+    Column("description_uz", Text, nullable=False),
+    Column("active", Boolean, nullable=False, server_default=text("false")),
+    Column("created_by", UUID(as_uuid=True)),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    schema="ana",
+)
+
+price_episodes = Table(
+    "price_episodes",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "run_id", UUID(as_uuid=True), ForeignKey("ana.screening_runs.id", ondelete="CASCADE"), nullable=False
+    ),
+    Column("episode_key", Text, nullable=False),  # stable across runs: series + start date + rule version
+    Column("dataset_id", Text, nullable=False),
+    Column("data_class", Text, nullable=False),
+    Column(
+        "series_key", Text, nullable=False
+    ),  # entity x product_key x price_type x unit x market/contract type
+    Column("entity_id", Text, nullable=False),
+    Column("owner_id", Text),
+    Column("product_key", Text, nullable=False),
+    Column("price_type", Text, nullable=False),
+    Column("mode", Text, nullable=False),  # strict | non_decreasing | flat_interrupted
+    Column("before_date", Date, nullable=False),  # last observation before the episode
+    Column("start_date", Date, nullable=False),
+    Column("end_date", Date, nullable=False),
+    Column("before_price", Numeric(18, 4), nullable=False),
+    Column("end_price", Numeric(18, 4), nullable=False),
+    Column("cumulative_pct", Double, nullable=False),  # 100 * (P_end / P_before - 1)
+    Column("increases", Integer, nullable=False),
+    Column("observed_days", Integer, nullable=False),
+    Column("calendar_days", Integer, nullable=False),
+    Column("missing_trading_days", Integer, nullable=False),
+    Column("status", Text, nullable=False),  # ongoing | closed
+    Column("rule_version", Text, nullable=False),
+    Column("evidence_refs", JSONB, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint(enum_check("status", ("ongoing", "closed")), name="status"),
+    Index("ix_price_episodes_run_id", "run_id"),
+    Index("ix_price_episodes_series_key", "series_key"),
+    schema="ana",
+)
+
+DNA_STATUSES = ("observed", "estimated", "assumed_for_simulation", "not_identifiable")
+
+dna_profiles = Table(
+    "dna_profiles",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    # owner | enterprise | store | branch | market_aggregate | district_aggregate | virtual_agent
+    Column("entity_type", Text, nullable=False),
+    Column("entity_id", Text, nullable=False),
+    Column("owner_id", Text),
+    Column("product_key", Text, nullable=False),
+    Column("market_type", Text, nullable=False),  # exchange | wholesale | retail
+    Column("geography", JSONB, nullable=False),
+    Column("window_start", Date, nullable=False),
+    Column("window_end", Date, nullable=False),
+    Column("profile_type", Text, nullable=False),  # wholesale | retail | aggregate
+    Column(
+        "observation_freq", Text, nullable=False
+    ),  # day | week | month: never infer daily rigidity from monthly
+    Column("input_datasets", JSONB, nullable=False),  # [{dataset_id, data_class, snapshot_id}]
+    Column("data_class", Text, nullable=False, server_default=text("'estimated_parameters'")),
+    Column("model_version", Text, nullable=False),
+    Column("snapshot_id", Text),
+    Column("job_id", UUID(as_uuid=True)),
+    Column("created_by", UUID(as_uuid=True)),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Index("ix_dna_profiles_entity", "entity_type", "entity_id", "product_key"),
+    schema="ana",
+)
+
+dna_parameters = Table(
+    "dna_parameters",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "profile_id",
+        UUID(as_uuid=True),
+        ForeignKey("ana.dna_profiles.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("parameter_id", Text, nullable=False),  # e.g. price_change_frequency, fx_pass_through_l0
+    Column(
+        "component", Text, nullable=False
+    ),  # price_behavior | sensitivity | pass_through | rigidity | competition ...
+    Column("value", Double),
+    Column("unit", Text),
+    Column("method", Text, nullable=False),
+    Column("source_dataset", Text, nullable=False),
+    Column("period_start", Date),
+    Column("period_end", Date),
+    Column("n_obs", Integer, nullable=False),
+    Column("coverage", Double),
+    Column("uncertainty", JSONB),  # {se, ci_low, ci_high, level} where justified
+    Column("validation", JSONB),  # out-of-sample metrics, diagnostics
+    Column("model_version", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("note_uz", Text),
+    CheckConstraint(enum_check("status", DNA_STATUSES), name="status"),
+    Index("ix_dna_parameters_profile_id", "profile_id"),
+    schema="ana",
+)
+
+EVIDENCE_STATES = (
+    "supported_by_available_data",
+    "consistent_with_available_data",
+    "insufficient_evidence",
+    "contradicted_by_available_data",
+    "not_evaluated",
+)
+
+explanation_runs = Table(
+    "explanation_runs",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("event", JSONB, nullable=False),  # signal id / episode id / explicit series + interval
+    Column("product_key", Text, nullable=False),
+    Column("scope", JSONB, nullable=False),  # entity, market, geography
+    Column("model_spec", JSONB, nullable=False),  # drivers, lags, transformation, training window
+    Column("benchmark", JSONB, nullable=False),  # membership rule, members, exclusions, comparability
+    Column(
+        "results", JSONB, nullable=False
+    ),  # observed, expected, residual, interval, decomposition, diagnostics
+    Column("status", Text, nullable=False),
+    Column("input_datasets", JSONB, nullable=False),
+    Column("data_class", Text, nullable=False, server_default=text("'estimated_parameters'")),
+    Column("model_version", Text, nullable=False),
+    Column("snapshot_id", Text),
+    Column("job_id", UUID(as_uuid=True)),
+    Column("created_by", UUID(as_uuid=True)),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    schema="ana",
+)
+
+explanation_factors = Table(
+    "explanation_factors",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column(
+        "run_id",
+        UUID(as_uuid=True),
+        ForeignKey("ana.explanation_runs.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("factor", Text, nullable=False),  # usd_uzs, wholesale_price, seasonality, common_market_shock, ...
+    Column("factor_class", Text, nullable=False),  # external | internal | competition
+    Column("evidence_state", Text, nullable=False),
+    Column("contribution_log", Double),  # in log points, only when the decomposition is valid
+    Column("contribution_pct", Double),
+    Column("interval", JSONB),
+    Column("details", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    CheckConstraint(enum_check("evidence_state", EVIDENCE_STATES), name="evidence_state"),
+    CheckConstraint(enum_check("factor_class", ("external", "internal", "competition")), name="factor_class"),
     schema="ana",
 )

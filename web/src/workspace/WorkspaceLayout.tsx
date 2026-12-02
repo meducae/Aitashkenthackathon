@@ -10,7 +10,7 @@ import { PRODUCT_NAME } from '../content'
 import { cx } from '../design-system/cx'
 import { Icon } from '../design-system/icons/Icon'
 import { EASE_STANDARD, motionS } from '../design-system/motion'
-import { NAV, isCurrent } from './nav'
+import { NAV, isCurrent, isListed, isReady } from './nav'
 import styles from './WorkspaceLayout.module.css'
 
 function useWorkspaceSurface() {
@@ -31,7 +31,7 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Ish maydoni bo‘limlari" className={styles.nav}>
       {NAV.map((group) => {
-        const items = group.items.filter((item) => can(item.permission))
+        const items = group.items.filter((item) => can(item.permission) && isListed(item))
         if (!items.length) return null
         return (
           <div key={group.label} className={styles.navGroup}>
@@ -49,6 +49,7 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
                     >
                       <Icon name={item.icon} size={20} filled={current} />
                       <span>{item.label}</span>
+                      {!isReady(item) && <span className={styles.navPending}>qurilmoqda</span>}
                     </NavLink>
                   </li>
                 )

@@ -146,9 +146,20 @@ export type DatasetId = string | null;
 export type Currency = string | null;
 export type DatasetId1 = string;
 /**
- * Where observations come from. Analyses never mix provenance classes inside one group, control or baseline.
+ * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+ *
+ * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+ * aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+ * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+ * as calibration targets or parameters, with lineage.
  */
-export type Provenance = "real_public" | "organizer_fictional" | "synthetic_evaluation" | "authorized_private";
+export type Provenance =
+  | "observed_public"
+  | "observed_authorized"
+  | "aggregated_observations"
+  | "estimated_parameters"
+  | "synthetic_evaluation"
+  | "simulation_output";
 export type SnapshotId = string | null;
 export type Table1 = string | null;
 /**
@@ -488,7 +499,12 @@ export interface Context {
 export type TitleUz = string;
 export type DatasetLabel = string;
 /**
- * Where observations come from. Analyses never mix provenance classes inside one group, control or baseline.
+ * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+ *
+ * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+ * aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+ * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+ * as calibration targets or parameters, with lineage.
  */
 export type CoverageStart = string | null;
 export type CoverageEnd = string | null;
@@ -775,7 +791,12 @@ export type Id1 = string;
 export type Role = "user" | "assistant";
 export type DatasetId2 = string;
 /**
- * Where observations come from. Analyses never mix provenance classes inside one group, control or baseline.
+ * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+ *
+ * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+ * aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+ * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+ * as calibration targets or parameters, with lineage.
  */
 export type PeriodStart1 = string | null;
 export type PeriodEnd1 = string | null;
@@ -839,7 +860,13 @@ export interface Context1 {
   [k: string]: unknown;
 }
 
-export type Provenance1 = "real_public" | "organizer_fictional" | "synthetic_evaluation" | "authorized_private";
+export type Provenance1 =
+  | "observed_public"
+  | "observed_authorized"
+  | "aggregated_observations"
+  | "estimated_parameters"
+  | "synthetic_evaluation"
+  | "simulation_output";
 export interface StoredResult {
   result_id: ResultId;
   tool: Tool;
@@ -862,4 +889,806 @@ export interface Quality {
 }
 export interface Method {
   [k: string]: unknown;
+}
+
+export type Dates = string[];
+export type SeriesKey = string;
+export type EntityId = string;
+export type EntityLabel = string;
+export type OwnerId = string | null;
+export type OwnerVerified = boolean;
+export type ProductKey = string;
+export type SpecLabel = string;
+export type PriceType = string;
+export type PriceUnitLabel = string;
+export type Date = string;
+export type Price = string | null;
+export type ChangePct = number | null;
+export type ChangeAbs = string | null;
+export type Flags = (
+  | "increase"
+  | "decrease"
+  | "unchanged"
+  | "consecutive_increase"
+  | "episode_start"
+  | "episode"
+  | "sudden_increase"
+  | "sharp_price_swing"
+  | "below_min_move"
+)[];
+export type Cells = MatrixCell[];
+export type LastPrice = string | null;
+export type LastChangePct = number | null;
+export type ConsecutiveIncreases = number;
+export type PeriodChangePct = number | null;
+export type EpisodeKey = string;
+export type StartDate = string;
+export type EndDate = string;
+export type BeforePrice = string;
+export type EndPrice = string;
+export type CumulativePct = number;
+export type Increases = number;
+export type Status1 = "ongoing" | "closed";
+export type EpisodesInWindow = number;
+export type TotalRows = number;
+export type Limit = number;
+export type Offset = number;
+export type RuleId = string;
+export type LegalBasis = string | null;
+export type Active = boolean;
+export type Rules = MonitoringRule[];
+export type Flag =
+  | "increase"
+  | "decrease"
+  | "unchanged"
+  | "consecutive_increase"
+  | "episode_start"
+  | "episode"
+  | "sudden_increase"
+  | "sharp_price_swing"
+  | "below_min_move";
+export type MeaningUz = string;
+export type Condition = string;
+export type LegalBasis1 = string | null;
+export type Legend = LegendItem[];
+export interface MatrixResponse {
+  context: DataContext;
+  dates: Dates;
+  calendar: Calendar;
+  rows: Rows;
+  total_rows: TotalRows;
+  limit: Limit;
+  offset: Offset;
+  rules: Rules;
+  legend: Legend;
+  limitations: Limitations;
+}
+export interface Calendar {
+  [k: string]: boolean;
+}
+export interface MatrixRow {
+  series_key: SeriesKey;
+  entity_id: EntityId;
+  entity_label: EntityLabel;
+  owner_id: OwnerId;
+  owner_verified: OwnerVerified;
+  product_key: ProductKey;
+  spec_label: SpecLabel;
+  price_type: PriceType;
+  price_unit_label: PriceUnitLabel;
+  cells: Cells;
+  last_price: LastPrice;
+  last_change_pct: LastChangePct;
+  consecutive_increases: ConsecutiveIncreases;
+  period_change_pct: PeriodChangePct;
+  current_episode: EpisodeSummary | null;
+  episodes_in_window: EpisodesInWindow;
+}
+export interface MatrixCell {
+  date: Date;
+  status: Status;
+  price?: Price;
+  change_pct?: ChangePct;
+  change_abs?: ChangeAbs;
+  flags?: Flags;
+  observation_ids?: ObservationIds;
+}
+export interface EpisodeSummary {
+  episode_key: EpisodeKey;
+  start_date: StartDate;
+  end_date: EndDate;
+  before_price: BeforePrice;
+  end_price: EndPrice;
+  cumulative_pct: CumulativePct;
+  increases: Increases;
+  status: Status1;
+}
+export interface MonitoringRule {
+  rule_id: RuleId;
+  version: Version;
+  params: Params;
+  description_uz: DescriptionUz;
+  legal_basis: LegalBasis;
+  active: Active;
+}
+export interface LegendItem {
+  flag: Flag;
+  meaning_uz: MeaningUz;
+  condition: Condition;
+  legal_basis?: LegalBasis1;
+}
+
+export type DataClass = string;
+export type BeforeDate = string;
+export type ObservedDays = number;
+export type CalendarDays = number;
+export type MissingTradingDays = number;
+export type RuleVersion = string;
+export interface Episode {
+  id: Id;
+  episode_key: EpisodeKey;
+  dataset_id: DatasetId;
+  data_class: DataClass;
+  series_key: SeriesKey;
+  entity_id: EntityId;
+  entity_label: EntityLabel;
+  product_key: ProductKey;
+  price_type: PriceType;
+  mode: Mode;
+  before_date: BeforeDate;
+  start_date: StartDate;
+  end_date: EndDate;
+  before_price: BeforePrice;
+  end_price: EndPrice;
+  cumulative_pct: CumulativePct;
+  increases: Increases;
+  observed_days: ObservedDays;
+  calendar_days: CalendarDays;
+  missing_trading_days: MissingTradingDays;
+  status: Status;
+  rule_version: RuleVersion;
+  observation_ids: ObservationIds;
+}
+
+export type SignalKey = string;
+export type Alternatives = {
+  [k: string]: string;
+}[];
+export type RecommendationUz = string;
+export type EvidenceObservationIds = string[];
+export type PriorityTier = "high" | "medium" | "low" | "info";
+
+export interface SurveillanceSignal {
+  id: Id;
+  signal_key: SignalKey;
+  kind: Kind;
+  data_class: DataClass;
+  title: Title;
+  entity_label: EntityLabel;
+  product_key: ProductKey;
+  start_date: StartDate;
+  end_date: EndDate;
+  observed: Observed;
+  threshold: Threshold;
+  baseline: Baseline;
+  method: Method;
+  rule_version: RuleVersion;
+  data_quality: DataQuality;
+  alternatives: Alternatives;
+  recommendation_uz: RecommendationUz;
+  evidence_observation_ids: EvidenceObservationIds;
+  priority_tier: PriorityTier;
+}
+export interface Observed {
+  [k: string]: number | string | null;
+}
+export interface Threshold {
+  [k: string]: number | string | null;
+}
+export interface Baseline {
+  [k: string]: number | string | null;
+}
+export interface DataQuality {
+  [k: string]: number | string | null;
+}
+
+export type FileSha256 = string;
+export type RowsRead = number;
+export type RowsAccepted = number;
+export type Rejected = {
+  [k: string]: string | number;
+}[];
+export type DataClass1 = string;
+export type Episodes = Episode[];
+export type DataClass2 = string;
+export type EntityLabel1 = string | null;
+export type ProductKey1 = string | null;
+export type StartDate1 = string;
+export type EndDate1 = string;
+export type RuleVersion1 = string;
+export type Signals = SurveillanceSignal[];
+export interface UploadVerification {
+  data_class: DataClass;
+  file_sha256: FileSha256;
+  rows_read: RowsRead;
+  rows_accepted: RowsAccepted;
+  rejected: Rejected;
+  series: Series;
+  episodes: Episodes;
+  signals: Signals;
+  rules: Rules;
+}
+export type SpecVersion = "scenario.v1";
+export type Products = [string, ...string[]];
+/**
+ * @maxItems 14
+ */
+export type Regions =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string, string, string];
+export type HorizonDays = number;
+export type ParameterSetId = string | null;
+export type Owners = number;
+/**
+ * @minItems 1
+ * @maxItems 20
+ */
+export type BranchesPerOwner =
+  | [number]
+  | [number, number]
+  | [number, number, number]
+  | [number, number, number, number]
+  | [number, number, number, number, number]
+  | [number, number, number, number, number, number]
+  | [number, number, number, number, number, number, number]
+  | [number, number, number, number, number, number, number, number]
+  | [number, number, number, number, number, number, number, number, number]
+  | [number, number, number, number, number, number, number, number, number, number]
+  | [number, number, number, number, number, number, number, number, number, number, number]
+  | [number, number, number, number, number, number, number, number, number, number, number, number]
+  | [number, number, number, number, number, number, number, number, number, number, number, number, number]
+  | [number, number, number, number, number, number, number, number, number, number, number, number, number, number]
+  | [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number
+    ]
+  | [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number
+    ]
+  | [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number
+    ]
+  | [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number
+    ]
+  | [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number
+    ]
+  | [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number
+    ];
+/**
+ * @maxItems 14
+ */
+export type Regions1 =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string, string, string];
+export type Elasticity = number;
+export type ElasticityRef = string | null;
+export type Rule = "partial_adjustment";
+export type AdjustmentSpeed = number;
+export type MenuCostThresholdPct = number;
+export type Asymmetry = number;
+export type Markup = number;
+export type Target =
+  | "usd_uzs"
+  | "inflation"
+  | "wholesale_price"
+  | "offered_supply"
+  | "import_cost"
+  | "fuel_transport"
+  | "tax_tariff"
+  | "seasonal_demand"
+  | "local_demand"
+  | "competitor_entry"
+  | "competitor_exit"
+  | "pricing_behavior";
+export type Day = number;
+export type Value1 = number;
+/**
+ * @maxItems 1000
+ */
+export type Trajectory = TrajectoryPoint[];
+export type StartDay = number;
+export type EndDay = number | null;
+/**
+ * @maxItems 30
+ */
+export type Regions2 =
+  | []
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string]
+  | [string, string, string, string, string]
+  | [string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string, string]
+  | [string, string, string, string, string, string, string, string, string, string, string, string, string, string];
+export type Channel =
+  ("costs" | "demand" | "wholesale" | "fx_pass_through" | "supply" | "structure" | "behavior") | null;
+export type Shocks = ShockSpec[];
+/**
+ * @maxItems 10
+ */
+export type CoordinationTests =
+  | []
+  | [CoordinationTest]
+  | [CoordinationTest, CoordinationTest]
+  | [CoordinationTest, CoordinationTest, CoordinationTest]
+  | [CoordinationTest, CoordinationTest, CoordinationTest, CoordinationTest]
+  | [CoordinationTest, CoordinationTest, CoordinationTest, CoordinationTest, CoordinationTest]
+  | [CoordinationTest, CoordinationTest, CoordinationTest, CoordinationTest, CoordinationTest, CoordinationTest]
+  | [
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest
+    ]
+  | [
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest
+    ]
+  | [
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest
+    ]
+  | [
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest,
+      CoordinationTest
+    ];
+export type Owners1 = number;
+export type StartDay1 = number;
+export type DurationDays = number;
+export type MovePct = number;
+export type RepeatEveryDays = number | null;
+export type Seed = number;
+export type Replicates = number;
+
+export interface ScenarioSpecV1 {
+  spec_version?: SpecVersion;
+  name: Name;
+  products: Products;
+  regions?: Regions;
+  start_date: StartDate;
+  horizon_days: HorizonDays;
+  parameter_set_id?: ParameterSetId;
+  population: PopulationSpec;
+  demand?: DemandSpec;
+  pricing?: PricingSpec;
+  shocks?: Shocks;
+  coordination_tests?: CoordinationTests;
+  seed?: Seed;
+  replicates?: Replicates;
+}
+export interface PopulationSpec {
+  owners: Owners;
+  branches_per_owner?: BranchesPerOwner;
+  regions?: Regions1;
+  strategy_mix?: StrategyMix;
+}
+export interface StrategyMix {
+  [k: string]: number;
+}
+export interface DemandSpec {
+  model?: Model;
+  elasticity?: Elasticity;
+  elasticity_ref?: ElasticityRef;
+}
+export interface PricingSpec {
+  rule?: Rule;
+  adjustment_speed?: AdjustmentSpeed;
+  menu_cost_threshold_pct?: MenuCostThresholdPct;
+  asymmetry?: Asymmetry;
+  markup?: Markup;
+}
+export interface ShockSpec {
+  target: Target;
+  unit: Unit;
+  value?: Value;
+  trajectory?: Trajectory;
+  start_day: StartDay;
+  end_day?: EndDay;
+  product_keys?: ProductKeys;
+  regions?: Regions2;
+  channel?: Channel;
+  note?: Note;
+}
+export interface TrajectoryPoint {
+  day: Day;
+  value: Value1;
+}
+/**
+ * Synthetic coordinated pricing for detector validation only (recorded in the hidden truth table).
+ */
+export interface CoordinationTest {
+  owners: Owners1;
+  product_key: ProductKey;
+  start_day: StartDay1;
+  duration_days: DurationDays;
+  move_pct: MovePct;
+  repeat_every_days?: RepeatEveryDays;
+}
+
+export type Valid = boolean;
+export type Code = string;
+export type Issues = ValidationIssue[];
+export type Assumptions = {
+  [k: string]: string | number | null;
+}[];
+
+export interface ValidationReport {
+  valid: Valid;
+  issues: Issues;
+  causal_graph: CausalGraph;
+  assumptions: Assumptions;
+}
+export interface ValidationIssue {
+  path: Path;
+  code: Code;
+  message_uz: MessageUz;
+  severity: Severity;
+}
+export interface CausalGraph {
+  [k: string]: string[];
+}
+
+export type ScenarioId = string;
+export type PairedRunId = string | null;
+export type NAgents = number;
+export type NProducts = number;
+export type EngineVersion = string;
+export type ArtifactSha256 = string | null;
+export interface RunOut {
+  id: Id;
+  scenario_id: ScenarioId;
+  role: Role;
+  paired_run_id: PairedRunId;
+  status: Status;
+  seed: Seed;
+  replicates: Replicates;
+  horizon_days: HorizonDays;
+  n_agents: NAgents;
+  n_products: NProducts;
+  engine_version: EngineVersion;
+  artifact_sha256: ArtifactSha256;
+  progress: Progress;
+  metrics: Metrics;
+  data_class?: DataClass;
+}
+export interface Progress {
+  [k: string]: number | string;
+}
+export interface Metrics {
+  [k: string]: number | string;
+}
+
+export type EntityType = string;
+export type ProfileType = "wholesale" | "retail" | "aggregate";
+export type ObservationFreq = "day" | "week" | "month";
+export type WindowStart = string;
+export type WindowEnd = string;
+export type ParameterId = string;
+export type Component =
+  "price_behavior" | "sensitivity" | "pass_through" | "rigidity" | "competition" | "chain" | "local";
+export type SourceDataset = string;
+export type NObs = number;
+export type Se = number | null;
+export type CiLow = number | null;
+export type CiHigh = number | null;
+export type Level = number | null;
+export type Method1 = string | null;
+export type Validation = {
+  [k: string]: number | string | null;
+} | null;
+export type ModelVersion = string;
+export type NoteUz = string | null;
+export type MissingComponents = string[];
+
+export interface DnaProfileOut {
+  id: Id;
+  context: DataContext;
+  entity_type: EntityType;
+  entity_id: EntityId;
+  entity_label: EntityLabel;
+  owner_id: OwnerId;
+  product_key: ProductKey;
+  market_type: MarketType;
+  profile_type: ProfileType;
+  observation_freq: ObservationFreq;
+  window_start: WindowStart;
+  window_end: WindowEnd;
+  parameters: Parameters;
+  missing_components: MissingComponents;
+}
+export interface DnaParameterOut {
+  parameter_id: ParameterId;
+  component: Component;
+  label_uz: LabelUz;
+  value: Value;
+  unit: Unit;
+  method: Method;
+  source_dataset: SourceDataset;
+  period_start: PeriodStart;
+  period_end: PeriodEnd;
+  n_obs: NObs;
+  coverage: Coverage;
+  uncertainty: Uncertainty | null;
+  validation: Validation;
+  model_version: ModelVersion;
+  status: Status;
+  note_uz?: NoteUz;
+}
+export interface Uncertainty {
+  se?: Se;
+  ci_low?: CiLow;
+  ci_high?: CiHigh;
+  level?: Level;
+  method?: Method1;
+}
+
+export type EventStart = string;
+export type EventEnd = string;
+export type ObservedChangePct = number;
+export type ExpectedChangePct = number | null;
+export type ResidualChangePct = number | null;
+export type DecompositionValid = boolean;
+export type FactorClass = "external" | "internal" | "competition";
+export type EvidenceState =
+  | "supported_by_available_data"
+  | "consistent_with_available_data"
+  | "insufficient_evidence"
+  | "contradicted_by_available_data"
+  | "not_evaluated";
+export type ContributionLog = number | null;
+export type ContributionPct = number | null;
+export type UnavailableVariables = {
+  [k: string]: string;
+}[];
+export interface ExplanationOut {
+  id: Id;
+  context: DataContext;
+  product_key: ProductKey;
+  entity_label: EntityLabel;
+  event_start: EventStart;
+  event_end: EventEnd;
+  observed_change_pct: ObservedChangePct;
+  expected_change_pct: ExpectedChangePct;
+  residual_change_pct: ResidualChangePct;
+  prediction_interval: Uncertainty | null;
+  decomposition_valid: DecompositionValid;
+  factors: Factors;
+  unavailable_variables: UnavailableVariables;
+  benchmark: Benchmark;
+  diagnostics: Diagnostics;
+  model_version: ModelVersion;
+  limitations: Limitations;
+}
+export interface FactorOut {
+  factor: Factor;
+  factor_class: FactorClass;
+  evidence_state: EvidenceState;
+  contribution_log: ContributionLog;
+  contribution_pct: ContributionPct;
+  interval: Uncertainty | null;
+  details: Details;
+}
+export interface Details {
+  [k: string]: number | string | null;
+}
+export interface Benchmark {
+  [k: string]: unknown;
+}
+export interface Diagnostics {
+  [k: string]: number | string | null;
+}
+
+export type RegistryId = "exchange_listed" | "essential_goods";
+export type Position = string;
+export type OfficialName = string;
+export type NameUz = string | null;
+export type NameUzc = string | null;
+export type NameRu = string | null;
+export type ClassificationCode = string | null;
+export type Applicability = "wholesale" | "retail" | "both";
+export type Footnotes = string[];
+export type EffectiveFrom = string | null;
+export type EffectiveTo = string | null;
+export type DocumentSlug = string;
+export type EditionDate = string | null;
+export type ProductIds = string[];
+export type ObservedDatasets = string[];
+
+export interface EntryOut {
+  id: Id;
+  registry_id: RegistryId;
+  position: Position;
+  official_name: OfficialName;
+  name_uz: NameUz;
+  name_uzc: NameUzc;
+  name_ru: NameRu;
+  classification_code: ClassificationCode;
+  applicability: Applicability;
+  units: Units;
+  footnotes: Footnotes;
+  status: Status;
+  effective_from: EffectiveFrom;
+  effective_to: EffectiveTo;
+  document_slug: DocumentSlug;
+  edition_date: EditionDate;
+  product_ids: ProductIds;
+  observed_datasets: ObservedDatasets;
+}
+
+export type EntriesInForce = number;
+
+export interface RegistryOut {
+  id: Id;
+  name_uz: NameUz;
+  description_uz: DescriptionUz;
+  document_slug: DocumentSlug;
+  entries_in_force: EntriesInForce;
 }

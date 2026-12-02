@@ -1,0 +1,216 @@
+"""Daily surveillance (directive 04, uzex_daily_surveillance_engine; area 2 "UZEX Surveillance").
+
+Automates the analysts' spreadsheet: enterprise x date price matrix with daily changes, consecutive increases and
+episodes highlighted by documented conditions. Reads obs.price_observations; one series = dataset x entity x
+product_key x price_type x unit x market/contract type. Price types are never mixed (range_min and range_max are two
+series, never averaged).
+
+Endpoints (/api/v1), permission market.read unless stated:
+  GET  /surveillance/datasets                       datasets with daily price series and their price types
+  GET  /surveillance/uzex/matrix                    MatrixRequest -> MatrixResponse (server-side paging and sorting)
+  GET  /surveillance/uzex/matrix.xlsx               same filters -> Excel workbook (market.export), dataset label in it
+  GET  /surveillance/uzex/enterprises/{entity_id}   ?dataset_id=&product_key=&price_type= -> EnterpriseSeries
+  GET  /surveillance/price-episodes                 EpisodeQuery -> Page[Episode]
+  GET  /surveillance/signals                        SignalQuery -> Page[SurveillanceSignal]   (signals.read)
+  GET  /surveillance/signals/{id}                   SurveillanceSignal with evidence rows      (signals.read)
+  GET  /surveillance/rules                          list[MonitoringRule] (versions, params, legal basis)
+  POST /surveillance/runs                           {dataset_id} -> JobRef (screening.run): episodes + signals
+  POST /surveillance/verify-upload                  multipart CSV (price observation CSV v1) + declared data_class
+                                                    -> UploadVerification: the same engine on the uploaded rows only,
+                                                    with line-level lineage, so a reviewer can recompute a card.
+
+Formulas (fixed): r_t = 100 * (P_t / P_prev - 1) between consecutive observed trading days of one series;
+episode R = 100 * (P_end / P_before - 1) (never a sum of daily percentages). A missing observation on a trading day
+is `missing`, never `unchanged`; non-trading days are not stable-price days; no forward filling."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Literal
+
+from pydantic import Field
+
+from xray.contracts.analytics import StrictModel
+from xray.core.schemas import ApiModel, DataContext, DecimalStr
+
+EpisodeMode = Literal["strict", "non_decreasing", "flat_interrupted"]
+CellStatus = Literal["observed", "missing", "non_trading"]
+# Cell flags; each has a documented condition in MatrixResponse.legend. Red is used only for flagged conditions.
+CellFlag = Literal[
+    "increase",
+    "decrease",
+    "unchanged",
+    "consecutive_increase",
+    "episode_start",
+    "episode",
+    "sudden_increase",
+    "sharp_price_swing",
+    "below_min_move",
+]
+
+
+class MatrixRequest(StrictModel):
+    dataset_id: str
+    registry_id: Literal["exchange_listed", "essential_goods"] | None = None
+    product_key: list[str] = Field(default_factory=list, max_length=20)
+    entity_id: list[str] = Field(default_factory=list, max_length=200)
+    price_type: str | None = None  # default: the dataset's primary daily price type
+    date_from: date | None = None
+    date_to: date | None = None
+    mode: EpisodeMode = "strict"
+    min_move_pct: float = Field(default=0.0, ge=0.0, le=50.0)
+    sort: Literal["cumulative_desc", "consecutive_desc", "last_change_desc", "entity"] = "consecutive_desc"
+    limit: int = Field(default=50, ge=1, le=500)
+    offset: int = Field(default=0, ge=0)
+
+
+class MatrixCell(ApiModel):
+    date: date
+    status: CellStatus
+    price: DecimalStr | None = None
+    change_pct: float | None = None  # vs the previous observed trading day of the series
+    change_abs: DecimalStr | None = None
+    flags: list[CellFlag] = Field(default_factory=list)
+    observation_ids: list[str] = Field(default_factory=list)
+
+
+class EpisodeSummary(ApiModel):
+    episode_key: str
+    start_date: date
+    end_date: date
+    before_price: DecimalStr
+    end_price: DecimalStr
+    cumulative_pct: float
+    increases: int
+    status: Literal["ongoing", "closed"]
+
+
+class MatrixRow(ApiModel):
+    series_key: str
+    entity_id: str
+    entity_label: str  # display label; synthetic sellers are codes, never names
+    owner_id: str | None
+    owner_verified: bool
+    product_key: str
+    spec_label: str
+    price_type: str
+    price_unit_label: str
+    cells: list[MatrixCell]
+    last_price: DecimalStr | None
+    last_change_pct: float | None
+    consecutive_increases: int
+    period_change_pct: float | None  # first to last observed price in the window, ratio-based
+    current_episode: EpisodeSummary | None
+    episodes_in_window: int
+
+
+class LegendItem(ApiModel):
+    flag: CellFlag
+    meaning_uz: str
+    condition: str  # the exact rule, with thresholds and their version
+    legal_basis: str | None = None
+
+
+class MonitoringRule(ApiModel):
+    rule_id: str
+    version: str
+    params: dict[str, float | int | str | bool | None]
+    description_uz: str
+    legal_basis: str | None
+    active: bool
+
+
+class MatrixResponse(ApiModel):
+    context: DataContext
+    dates: list[date]
+    calendar: dict[str, bool]  # ISO date -> is_trading_day (basis in limitations)
+    rows: list[MatrixRow]
+    total_rows: int
+    limit: int
+    offset: int
+    rules: list[MonitoringRule]
+    legend: list[LegendItem]
+    limitations: list[str]
+
+
+class EpisodeQuery(StrictModel):
+    dataset_id: str
+    product_key: list[str] = Field(default_factory=list, max_length=20)
+    entity_id: list[str] = Field(default_factory=list, max_length=200)
+    status: Literal["ongoing", "closed"] | None = None
+    min_cumulative_pct: float | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+    limit: int = Field(default=50, ge=1, le=500)
+    offset: int = Field(default=0, ge=0)
+
+
+class Episode(ApiModel):
+    id: str
+    episode_key: str
+    dataset_id: str
+    data_class: str
+    series_key: str
+    entity_id: str
+    entity_label: str
+    product_key: str
+    price_type: str
+    mode: EpisodeMode
+    before_date: date
+    start_date: date
+    end_date: date
+    before_price: DecimalStr
+    end_price: DecimalStr
+    cumulative_pct: float
+    increases: int
+    observed_days: int
+    calendar_days: int
+    missing_trading_days: int
+    status: Literal["ongoing", "closed"]
+    rule_version: str
+    observation_ids: list[str]
+
+
+class SurveillanceSignal(ApiModel):
+    id: str
+    signal_key: str
+    kind: str  # sudden_price_increase | persistent_price_increase | sharp_price_swing | ...
+    data_class: str
+    title: str
+    entity_label: str | None
+    product_key: str | None
+    start_date: date
+    end_date: date
+    observed: dict[str, float | str | None]  # observed values with units in the keys' documentation
+    threshold: dict[str, float | str | None]
+    baseline: dict[str, float | str | None]
+    method: str
+    rule_version: str
+    data_quality: dict[str, float | str | int | None]
+    alternatives: list[dict[str, str]]
+    recommendation_uz: str
+    evidence_observation_ids: list[str]
+    priority_tier: Literal["high", "medium", "low", "info"]
+
+
+class EnterpriseSeries(ApiModel):
+    context: DataContext
+    entity_id: str
+    entity_label: str
+    product_key: str
+    price_type: str
+    points: list[MatrixCell]
+    episodes: list[Episode]
+    signals: list[SurveillanceSignal]
+
+
+class UploadVerification(ApiModel):
+    data_class: str
+    file_sha256: str
+    rows_read: int
+    rows_accepted: int
+    rejected: list[dict[str, str | int]]  # line, reason
+    series: int
+    episodes: list[Episode]
+    signals: list[SurveillanceSignal]
+    rules: list[MonitoringRule]

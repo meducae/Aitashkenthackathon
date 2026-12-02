@@ -51,6 +51,20 @@ class FixtureTruth:
         default_factory=lambda: tuple(START + timedelta(weeks=w) for w in range(50, 56))
     )
     quarantined_deals: tuple[str, ...] = ("F-Q-1", "F-Q-2")
+    # Daily exchange-style range series (obs layer, dataset fixture_uzex_daily), sugar, 4 enterprises, 120 weekdays
+    # from 2025-01-06; trading day index 50 is a holiday (non-trading for everyone).
+    daily_dataset: str = "fixture_uzex_daily"
+    sugar: str = "sugar~fx000003"
+    daily_start: date = START
+    persistent_entity: str = "E1"  # +1 % on 5 consecutive trading days from trading day 30 (strict episode)
+    persistent_days: tuple[int, ...] = (30, 31, 32, 33, 34)
+    sudden_entity: str = "E2"  # +8 % on trading day 60, flat otherwise
+    sudden_day: int = 60
+    gap_entity: str = "E3"  # flat, no observations on trading days 40-44 (missing, not unchanged)
+    gap_days: tuple[int, ...] = (40, 41, 42, 43, 44)
+    reduction_entity: str = "E4"  # -3 % on trading day 80
+    reduction_day: int = 80
+    holiday_index: int = 50
 
 
 TRUTH = FixtureTruth()
@@ -289,5 +303,130 @@ def build_fixture_snapshot(path: Path) -> FixtureTruth:
             [period, Decimal(str(4800 + 25 * m)), m + 1],
         )
     build_aggregates(con, DATASET)
+    _add_obs_layer(con)
     con.close()
     return TRUTH
+
+
+def seller_code(inn: str) -> str:
+    """Display code for a synthetic or pseudonymised seller: never a name that could be a real enterprise."""
+    import hashlib
+
+    return "S-" + hashlib.sha256(inn.encode()).hexdigest()[:6]
+
+
+def trading_days(n: int, start: date, holiday_index: int) -> list[date]:
+    """Weekdays from `start`; the holiday occupies the weekday after trading day holiday_index - 1."""
+    days: list[date] = []
+    d = start
+    skipped = False
+    while len(days) < n:
+        if d.weekday() < 5:
+            if len(days) == holiday_index and not skipped:
+                skipped = True  # this weekday is a non-trading holiday
+            else:
+                days.append(d)
+        d += timedelta(days=1)
+    return days
+
+
+def _add_obs_layer(con: duckdb.DuckDBPyConnection) -> None:
+    t = TRUTH
+    # Registry deals as observations: one executed and one initial_offered row per realized deal.
+    con.execute("""
+        INSERT INTO obs.entities
+        SELECT DISTINCT dataset_id, seller_inn, 'enterprise', 'S-' || substr(sha256(seller_inn), 1, 6), seller_inn,
+               false, region_id, NULL, false
+        FROM norm.deals
+    """)
+    for price_type, column in (
+        ("executed", "unit_price_uzs_norm"),
+        ("initial_offered", "start_price_uzs_norm"),
+    ):
+        con.execute(f"""
+            INSERT INTO obs.price_observations
+            SELECT dataset_id, 'synthetic_evaluation', 'fixture', deal_id || ':{price_type}', deal_date, deal_ts, 'day',
+                   seller_inn, seller_inn, NULL, product_id, product_key, product_key, 'exchange', contract_form,
+                   auction_type, segment, region_id, NULL, '{price_type}', CAST({column} AS DECIMAL(18,4)), {column},
+                   'UZS', 't', 'so‘m/t', qty_norm, 't', NULL, reliability_state, eligible, _file_id, _line
+            FROM norm.deals WHERE is_realized
+        """)
+    con.execute("""
+        INSERT INTO obs.supply_observations
+        SELECT dataset_id, 'synthetic_evaluation', 'fixture', 'supply:' || deal_id, deal_date, 'day', seller_inn,
+               seller_inn, product_key, 'exchange', qty_norm, CASE WHEN is_realized THEN qty_norm ELSE 0 END, 't',
+               _file_id, _line
+        FROM norm.deals
+    """)
+    # Daily range series with a documented ground truth.
+    days = trading_days(120, t.daily_start, t.holiday_index)
+    calendar_end = days[-1]
+    d = t.daily_start
+    while d <= calendar_end:
+        con.execute(
+            "INSERT INTO obs.trading_calendar VALUES ('fixture_exchange', ?, ?, 'official_schedule')",
+            [d, d in set(days)],
+        )
+        d += timedelta(days=1)
+    con.execute(
+        "INSERT INTO meta.datasets VALUES (?, 'fixture', 'Sinov: kunlik narx oralig‘i (sun’iy)',"
+        " 'synthetic_evaluation', 'exchange_price_range', ?, ?, 0, ?)",
+        [t.daily_dataset, days[0], days[-1], json.dumps(["Faqat avtomatik testlar uchun sun’iy ma’lumot."])],
+    )
+    bases = {"E1": 12_000_000.0, "E2": 12_400_000.0, "E3": 12_200_000.0, "E4": 12_600_000.0}
+    line = 0
+    for entity, base in bases.items():
+        con.execute(
+            "INSERT INTO obs.entities VALUES (?, ?, 'enterprise', ?, ?, false, 'toshkent_viloyati', NULL, false)",
+            [t.daily_dataset, entity, f"Sinov korxona {entity}", entity],
+        )
+        level = base
+        for i, day in enumerate(days):
+            if entity == t.persistent_entity and i in t.persistent_days:
+                level *= 1.01
+            if entity == t.sudden_entity and i == t.sudden_day:
+                level *= 1.08
+            if entity == t.reduction_entity and i == t.reduction_day:
+                level *= 0.97
+            if entity == t.gap_entity and i in t.gap_days:
+                continue
+            for price_type, factor in (("range_min", 1.0), ("range_max", 1.004)):
+                line += 1
+                value = round(level * factor, 2)
+                con.execute(
+                    "INSERT INTO obs.price_observations VALUES (?, 'synthetic_evaluation', 'fixture', ?, ?, NULL, 'day',"
+                    " ?, ?, NULL, 'sugar', ?, 'Shakar TS-2, 50 kg (sinov)', 'exchange', 'spot', NULL, 'domestic',"
+                    " 'toshkent_viloyati', NULL, ?, ?, ?, 'UZS', 't', 'so‘m/t', NULL, NULL, NULL, 'accepted', true,"
+                    " 'fixture_daily', ?)",
+                    [
+                        t.daily_dataset,
+                        f"{entity}:{day.isoformat()}:{price_type}",
+                        day,
+                        entity,
+                        entity,
+                        t.sugar,
+                        price_type,
+                        Decimal(str(value)),
+                        value,
+                        line,
+                    ],
+                )
+    con.execute("UPDATE meta.datasets SET rows = ? WHERE dataset_id = ?", [line, t.daily_dataset])
+    # A synthetic factor series (never mixed with real CBU rates).
+    for i, day in enumerate(days):
+        con.execute(
+            "INSERT INTO obs.factor_observations VALUES (?, 'synthetic_evaluation', 'usd_uzs', ?, 'day', ?,"
+            " 'UZS per USD', NULL, 'fixture_factor', ?)",
+            [t.daily_dataset, day, 12_700.0 + 2.5 * i, i + 1],
+        )
+    for registry, entry, position, name, product in (
+        ("essential_goods", "fixture-b-9", "9", "Shakar", "sugar"),
+        ("essential_goods", "fixture-b-1", "1", "Bug‘doy va un", "flour"),
+        ("exchange_listed", "fixture-a-15", "15", "Цемент", "cement"),
+        ("exchange_listed", "fixture-a-17", "17", "Шакар", "sugar"),
+    ):
+        con.execute(
+            "INSERT INTO obs.monitored_products VALUES (?, ?, ?, ?, ?, 'verified_from_source', 'fixture', NULL,"
+            " NULL)",
+            [registry, entry, position, name, product],
+        )

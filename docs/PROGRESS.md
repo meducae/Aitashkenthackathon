@@ -36,23 +36,70 @@ tests, build, dependency audit, generated-types drift), a backup script, Prometh
 `/metrics` endpoint, and the runbook `docs/operations/DEPLOYMENT.md`. Not yet exercised: the production compose build
 and a restore drill (planned in the verification wave).
 
-## Wave 1 and early wave 2 (helpers in isolated worktrees, started 2026-12-02)
+## Directive 04 pivot (2026-12-02)
 
-| Helper | Area | Status |
-|---|---|---|
-| A | Ingestion adapters, snapshot builder, sources and datasets API, data inventory and quality reports | running |
-| B1 | Market analytics services and REST | running |
-| B2a | Statistical and economic analyses | running |
-| B2b | Synchronized pricing, signals, AI-11 retail detector, evaluation corpus | running |
-| C | Claude AI Market Analyst backend | running |
-| G | Fiscal receipt integrity backend | running |
-| H | Investigations backend | running |
-| Design-system port | UZEX-final generic components, react-aria based | running |
-| D, E, F | Dashboard screens, AI analyst workspace, public landing | start after the port lands |
+The product becomes four engines: WHAT (essential-goods and UZEX daily surveillance), WHY (Market DNA and price
+explanation), WHERE (local markets, district level) and WHAT IF (market simulation lab). Cartel screening remains as
+the detector that the simulator feeds and that is scored against hidden truth. The AI analyst stays standalone and gets
+its tool extensions in stage G. The user's decisions 1-4 still hold (`docs/directives/README.md`).
 
-Wave-2 contracts are fixed: `server/src/xray/contracts/{investigations,fiscal,network}.py`.
+### Stage A: done (lead)
+
+- **Sources verified** (`docs/data/SOURCES_STAGE_A.md`):
+  - Registry A: PQ-3386 annex, 38 positions, item 13 expired.
+  - Registry B: Cabinet of Ministers resolution No. 716, Annex 1, 10 goods. They match the team's list, so the
+    registry is legally verified.
+  - Point 8 of resolution 716 gives the documented "sharp price swing" rule (30-day rise ≥ CBU base rate).
+  - uzex.uz: monitoring min/max per contract; weekly quotes (4 weeks public); robots and attribution rules.
+- **Contracts v2:**
+  - data classes (one enum) and the snapshot `obs.*` observation layer;
+  - `reg` and `sim` schemas; surveillance, DNA, explanation and simulation tables;
+  - migration 0002, tested up, down and up;
+  - API contracts: regulatory, surveillance, dna, simulation;
+  - fixture obs layer with daily ground truth;
+  - navigation refactored to the directive's areas, with readiness gating and old routes redirected.
+- **First-plan subagents:** stopped at the user's request (multi-session instead of subagents). None had committed code.
+  Their findings are recorded below and in the session briefs.
+
+### Stages B-H: parallel Claude Code sessions
+
+| Session | Stage | Scope | Brief |
+|---|---|---|---|
+| `data` | B | Regulatory registries from stored lex.uz text; source ingestion (uzex.uz monitoring, SIAT, narxtahlil, CBU, organizer registry in synthetic mode, price-observation CSV upload); snapshot builder writing `norm.*` and `obs.*`; inventory and quality reports | `docs/sessions/data.md` |
+| `surveillance` | B | Series, daily changes, episodes, monitoring signals including the 716 sharp swing, matrix API, Excel export, upload verification | `docs/sessions/surveillance.md` |
+| `simulation` | E | NumPy engine, scenario spec v1, matched baseline and scenario, hidden truth, detector evaluation with the existing screening detectors, consumer impact, calibration | `docs/sessions/simulation.md` |
+| `dna` | C/D | Market DNA, price explanation, district-level local markets | `docs/sessions/dna.md` |
+| `web` | F | Monitoring Center, UZEX matrix, then DNA, explanation and simulator screens as their APIs land | `docs/sessions/web.md` |
+
+Later: investigations (H), Claude tool extensions (G), fiscal integrity (waits for authorized data).
+
+### Deferred notes from the stopped subagents
+
+- **Fiscal (G):**
+  - list responses need `DataContext` and a `dataset_id` selector;
+  - `GET /fiscal/contract` needs `fiscal.read | sources.read`;
+  - receipts need `market_type` and `channel` (or read them from `receipt_observations.raw`);
+  - `integrity_signals.signal_key` should carry a partial unique index;
+  - child records need lineage columns.
+- **Investigations (H):**
+  - declare `/cases/assignable-users` before `/cases/{id}`;
+  - attachments: an async route that checks auth and size before parsing multipart, and sniffs the type before storing;
+  - normalise floats before content hashes (JSONB round-trip), then re-hash after insert;
+  - closed cases are read-only; at most one lead per case;
+  - a signal cannot be linked to two open cases.
+- **Data platform (A):**
+  - left-join rates, with a class-A rule for USD deals without a rate;
+  - half-even rounding for `amount_uzs`;
+  - snapshot-relative dates in rules L07/L09;
+  - per-file-kind schema mappings;
+  - SIAT and narxtahlil have no unit column, so units must not be invented.
+- **Market (B1):**
+  - `reliability=all` excludes `rejected`;
+  - `/products/resolve` goes before `/products/{key}`;
+  - profile routes take Path parameters plus a small query model.
 
 ## Areas still routed to a pending page
 
-`/bozor`, `/tahlil`, `/mahsulot/:key`, `/sotuvchi/:inn`, `/ai-analyst`, `/signallar`, `/tekshiruvlar`, `/cheklar`,
-`/manbalar`, `/boshqaruv`. Each area replaces `web/src/features/<area>/routes.tsx` when it lands.
+All directive-04 areas (`/monitoring`, `/uzex`, `/tovarlar`, `/korxonalar`, `/narx-izohi`, `/hududlar`, `/simulyator`),
+plus `/tekshiruvlar`, `/ai-analyst`, `/manbalar`, `/cheklar`, `/boshqaruv`. Production navigation lists an area only
+when its routes module sets `ready = true`.

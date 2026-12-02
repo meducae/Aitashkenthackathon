@@ -1,15 +1,17 @@
 /**
- * Workspace navigation (lead-owned). Each entry names the permission the server enforces for its data; entries the
- * user cannot use are hidden, but hiding is only a convenience: every API call is checked on the server.
+ * Workspace navigation (lead-owned), the information architecture of directive 04: WHAT happened (monitoring), WHY
+ * (Market DNA and explanation), WHERE (local markets), WHAT IF (simulation), plus investigations, the AI analyst and
+ * data. Each entry names the permission the server enforces for its data; hiding entries is only a convenience.
  */
 import type { IconName } from '../design-system/icons/registry'
+import { AREA_READY } from '../features/registry'
 
 export interface NavItem {
   to: string
   label: string
   icon: IconName
   permission: string
-  /** Paths that also mark this entry as current (detail pages). */
+  /** Paths that also mark this entry as current. */
   match?: string[]
 }
 
@@ -20,16 +22,28 @@ export interface NavGroup {
 
 export const NAV: NavGroup[] = [
   {
-    label: 'Bozor',
+    label: 'Monitoring',
     items: [
-      { to: '/bozor', label: 'Bozor sharhi', icon: 'chart-bars', permission: 'market.read' },
-      { to: '/tahlil', label: 'Bozor tahlili', icon: 'chart2', permission: 'market.read', match: ['/mahsulot', '/sotuvchi'] },
+      { to: '/monitoring', label: 'Monitoring markazi', icon: 'gauge', permission: 'market.read' },
+      { to: '/uzex', label: 'UZEX kuzatuvi', icon: 'trade', permission: 'market.read' },
+      { to: '/tovarlar', label: 'Muhim tovarlar', icon: 'box2', permission: 'market.read' },
     ],
   },
   {
-    label: 'Raqobat',
+    label: 'Tahlil',
     items: [
-      { to: '/signallar', label: 'Signallar navbati', icon: 'pulse', permission: 'signals.read' },
+      { to: '/korxonalar', label: 'Korxonalar va Market DNA', icon: 'building', permission: 'market.read' },
+      { to: '/narx-izohi', label: 'Narx izohi', icon: 'graph', permission: 'market.read' },
+      { to: '/hududlar', label: 'Mahalliy bozorlar', icon: 'map-pin', permission: 'market.read' },
+    ],
+  },
+  {
+    label: 'Laboratoriya',
+    items: [{ to: '/simulyator', label: 'Bozor simulyatori', icon: 'flask', permission: 'market.read' }],
+  },
+  {
+    label: 'Ish',
+    items: [
       { to: '/tekshiruvlar', label: 'Tekshiruvlar', icon: 'courthouse', permission: 'cases.read' },
       { to: '/ai-analyst', label: 'AI tahlilchi', icon: 'agent', permission: 'ai.use' },
     ],
@@ -37,8 +51,8 @@ export const NAV: NavGroup[] = [
   {
     label: 'Ma’lumot',
     items: [
+      { to: '/manbalar', label: 'Ma’lumot va metodologiya', icon: 'layer', permission: 'sources.read' },
       { to: '/cheklar', label: 'Fiskal cheklar', icon: 'receipt', permission: 'fiscal.read' },
-      { to: '/manbalar', label: 'Manbalar va sifat', icon: 'layer', permission: 'sources.read' },
     ],
   },
   {
@@ -47,13 +61,25 @@ export const NAV: NavGroup[] = [
   },
 ]
 
+/** Production lists only ready areas; development also lists the rest, marked as under construction. */
+export function isListed(item: NavItem): boolean {
+  return AREA_READY[item.to] === true || import.meta.env.DEV
+}
+
+export function isReady(item: NavItem): boolean {
+  return AREA_READY[item.to] === true
+}
+
 export function isCurrent(item: NavItem, pathname: string): boolean {
   if (pathname === item.to || pathname.startsWith(`${item.to}/`)) return true
   return (item.match ?? []).some((p) => pathname === p || pathname.startsWith(`${p}/`))
 }
 
-/** First workspace route the user may open (after login or from "/ish"). */
+/** First workspace area the user may open (after login or from /ish). */
 export function homeFor(can: (permission: string) => boolean): string {
-  for (const group of NAV) for (const item of group.items) if (can(item.permission)) return item.to
-  return '/boshqaruv'
+  for (const group of NAV) {
+    for (const item of group.items) if (can(item.permission) && isReady(item)) return item.to
+  }
+  for (const group of NAV) for (const item of group.items) if (can(item.permission) && isListed(item)) return item.to
+  return '/kirish'
 }

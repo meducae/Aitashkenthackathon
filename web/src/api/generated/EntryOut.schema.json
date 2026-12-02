@@ -1,0 +1,177 @@
+{
+ "properties": {
+  "id": {
+   "title": "Id",
+   "type": "string"
+  },
+  "registry_id": {
+   "enum": [
+    "exchange_listed",
+    "essential_goods"
+   ],
+   "title": "Registry Id",
+   "type": "string"
+  },
+  "position": {
+   "title": "Position",
+   "type": "string"
+  },
+  "official_name": {
+   "title": "Official Name",
+   "type": "string"
+  },
+  "name_uz": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Name Uz"
+  },
+  "name_uzc": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Name Uzc"
+  },
+  "name_ru": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Name Ru"
+  },
+  "classification_code": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Classification Code"
+  },
+  "applicability": {
+   "enum": [
+    "wholesale",
+    "retail",
+    "both"
+   ],
+   "title": "Applicability",
+   "type": "string"
+  },
+  "units": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Units",
+   "type": "array"
+  },
+  "footnotes": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Footnotes",
+   "type": "array"
+  },
+  "status": {
+   "enum": [
+    "verified_from_source",
+    "team_list_unverified",
+    "expired",
+    "superseded"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "effective_from": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Effective From"
+  },
+  "effective_to": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Effective To"
+  },
+  "document_slug": {
+   "title": "Document Slug",
+   "type": "string"
+  },
+  "edition_date": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Edition Date"
+  },
+  "product_ids": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Product Ids",
+   "type": "array"
+  },
+  "observed_datasets": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Observed Datasets",
+   "type": "array"
+  }
+ },
+ "required": [
+  "id",
+  "registry_id",
+  "position",
+  "official_name",
+  "name_uz",
+  "name_uzc",
+  "name_ru",
+  "classification_code",
+  "applicability",
+  "units",
+  "footnotes",
+  "status",
+  "effective_from",
+  "effective_to",
+  "document_slug",
+  "edition_date",
+  "product_ids",
+  "observed_datasets"
+ ],
+ "title": "EntryOut",
+ "type": "object"
+}

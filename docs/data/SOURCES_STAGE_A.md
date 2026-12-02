@@ -1,0 +1,84 @@
+# Stage A source verification (2026-12-02)
+
+Read from the live public pages on 2026-12-02. The regulatory module stores each legal text it parses with URL,
+retrieval time, sha256 and edition date. The facts below are what the pages showed during the check; the registry module
+recomputes them from stored text.
+
+## Registry A: exchange-listed goods (PQ-3386)
+
+- Source: [lex.uz/uz/docs/3409608](https://lex.uz/uz/docs/3409608). Presidential resolution PQ-3386 of 14.11.2017,
+  in force from 15.11.2017.
+- Editions listed: 15.11.2017 … 11.09.2024, 28.12.2024 (newest).
+- Amendments cited:
+  - PF-5370 (06.03.2018), PF-5497 (01.08.2018), PF-5755 (27.06.2019), PF-6010 (18.06.2020), PF-6075 (27.09.2020);
+  - PF-139 (11.09.2024), which amends point 1(b) and the annex;
+  - PF-229 (27.12.2024), under which annex item 13 expires on 01.01.2025.
+- The single, unnumbered annex lists goods that monopolies and legal entities with at least 50% state ownership
+  (and their affiliates) sell on the domestic market **only through exchange trading**, on market principles.
+  - 38 numbered positions; position 13 is no longer shown (expired), so 37 names are in force.
+  - No HS codes and no units are given.
+  - Footnote `*` (items 23-27, cotton products) applies to all sellers regardless of legal form. Footnote `**` (item
+    38, silver) is NKMK only.
+- Items as published, in Uzbek Cyrillic:
+  - 1 Автомобиль бензини · 2 Экстракцион бензин · 3 Дизель ёқилғиси · 4 Полипропилен · 5 Полиэтилен ·
+    6 Поливинилхлорид (ПВХ) · 7 Техник олтингугурт · 8 Кўмир · 9 Минерал ўғитлар · 10 Катодли мис ·
+    11 Мисли катанка · 12 Иккиламчи алюминий
+  - 13 (expired 01.01.2025)
+  - 14 Метал рух · 15 Цемент · 16 Цементли клинкер · 17 Шакар · 18 Этил спирти · 19 Буғдой · 20 Арпа (Ячмень) ·
+    21 Пахта-толаси · 22 Пахта линти · 23 Ўсимлик ёғи (пахта)* · 24 Экстракция ёғи (пахта)* ·
+    25 Пахта чигити шелухаси* · 26 Пахта чигити шроти* · 27 Техник чигит* · 28 Техник мойлар · 29 Ўчоқ мойи ·
+    30 Буғдой уни · 31 Омухта ем · 32 Ёқилғи мазути · 33 Суюлтирилган газ · 34 Хўжалик совуни ·
+    35 Нефть эриткичи · 36 Нефть битуми · 37 Мис купороси · 38 Кумуш**
+
+## Registry B: socially significant goods (Cabinet of Ministers resolution No. 716)
+
+- Source: [lex.uz/uz/mact/-6321693](https://lex.uz/uz/mact/-6321693). Cabinet of Ministers resolution No. 716 of
+  19.12.2022, edition 29.03.2024 (amended by resolution No. 165 of 28.03.2024).
+  - The page text was only partly retrieved (39,960 of 71,248 characters). Annex 1 and points 1-8 were fully visible;
+    the later stages of Annex 2 and Annex 3 were not.
+- Annex 1, "Ijtimoiy ahamiyatga ega mahsulotlar ro‘yxati", 10 goods, industrially produced or imported:
+  - 1 Bug‘doy va un · 2 Qolipli non · 3 Mol go‘shti · 4 Parranda go‘shti · 5 Tuxum
+  - 6 Paxta yog‘i · 7 Kungaboqar yog‘i · 8 Guruch · 9 Shakar · 10 Sut (qadoqlangan)
+  - These match the team's list exactly, so Registry B is **verified from a legal source** (status
+    `verified_from_source`), not only a team list.
+- Monitoring provisions visible in the text:
+  - Point 2(a): the Competition Committee monitors price dynamics and analyses their causes.
+  - Point 6: daily price monitoring in markets, shops, retail chains and exchanges, using statistics, customs data and
+    other lawful sources.
+  - **Point 8: a sharp price swing is a rise over the last 30 days at or above the Central Bank base rate.** This is a
+    documented monitoring condition. The surveillance engine implements it as `sharp_price_swing` and needs the CBU
+    base-rate history (`reg.reference_rates`, stored with source and date).
+  - Annex 2, stage 4 (partly visible): checks that exchange-only goods are released onto the exchange in full, and checks
+    for reduced supply or manipulation. This is relevant to `offered_supply_reduction`.
+
+## uzex.uz public data
+
+- **robots.txt** (both hosts):
+  - Allowed: `/WeeklyQuotes`, `/Home/Monitoring`, `/Servis`, `/Trade/ContractsSumNew`, `/Trade/List`.
+  - Disallowed: `/Trade/Offer*`, `/Trade/OffersSum*`, `/Search/Index` and others. So the "Birja savdolariga qo‘yildi"
+    lot pages (offered supply) must not be crawled.
+- **Data use:** the footer says data used from the site must link to www.uzex.uz. Attribution is shown on every surface that uses it.
+- **Price-level monitoring** `uzex.uz/home/monitoring?contractid=<id>&start=YYYY-MM-DD&end=YYYY-MM-DD` (exclusive end):
+  - Per listing date: "Minimal narx" and "Maksimal narx" in UZEX, with the seller embedded in the contract name.
+  - The source does not say whether these are transaction or offer bounds, so they are stored as price types
+    `range_min` / `range_max` and are never averaged.
+  - No public listing of contract ids was found.
+  - Fuels, oils, polymers, cotton products and sugar have moved to the spot system (`spot.uzex.uz`, not yet checked).
+  - Current repository data: contracts 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags, 2024
+    (`data/reference/uzex-shakar-2024.csv`).
+- **Weekly quotes** `uzex.uz/WeeklyQuotes`:
+  - Product, current price, change and % change, per week, domestic and export; paginated, with a PDF per import.
+  - The price unit is not stated in the table header.
+  - Only the last 4 weeks are public. Longer history is a paid subscription (`/Servis`: 12, 24 months or all data).
+- **Not available publicly:** per-seller offered and sold volumes (paid Servis templates) and start-versus-final auction
+  prices. The surveillance engine computes these indicators only where such data exists, which today means only the
+  synthetic registry in evaluation mode.
+
+## Consequences for the plan
+
+- Observed seller-level daily data today is two sugar sellers, 2024, as daily min and max. It is enough to run the
+  daily matrix, the episodes and the 716 sharp-swing rule on real data. It is too few owners for a group screen, which
+  needs at least three independent owners.
+- More observed exchange series need contract ids from a legitimate public listing or from the analysts themselves.
+  The adapter takes a list of contract ids as configuration, invents no ids and respects robots and attribution.
+- `spot.uzex.uz` price ranges still need a check before an adapter is written.

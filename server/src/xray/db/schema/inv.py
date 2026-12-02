@@ -15,10 +15,12 @@ from sqlalchemy import (
     Table,
     Text,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from xray.db.metadata import metadata
+from xray.db.schema.src import PROVENANCES as DATA_CLASSES
 from xray.db.types import enum_check
 
 CASE_STATUSES = ("open", "in_review", "awaiting_evidence", "escalated", "closed_no_action", "closed_referred")
@@ -97,9 +99,11 @@ evidence_items = Table(
     Column("storage_key", Text),  # attachments and rendered exports in the object store
     Column("media_type", Text),
     Column("snapshot_id", Text),
+    Column("data_class", Text, nullable=False),  # directive 04 class of the frozen data; reports badge it
     Column("created_by", UUID(as_uuid=True), nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     CheckConstraint(enum_check("kind", EVIDENCE_KINDS), name="kind"),
+    CheckConstraint(enum_check("data_class", DATA_CLASSES), name="data_class"),
     Index("ix_evidence_items_case_id", "case_id"),
     schema="inv",
 )
@@ -147,6 +151,7 @@ reports = Table(
     Column("sha256", Text, nullable=False),
     Column("bytes", BigInteger, nullable=False),
     Column("snapshot_id", Text),
+    Column("data_classes", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
     Column("job_id", UUID(as_uuid=True)),
     Column("generated_by", UUID(as_uuid=True), nullable=False),
     Column("generated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),

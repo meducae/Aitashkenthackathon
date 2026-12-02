@@ -921,12 +921,14 @@
    "type": "object"
   },
   "Provenance": {
-   "description": "Where observations come from. Analyses never mix provenance classes inside one group, control or baseline.",
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
    "enum": [
-    "real_public",
-    "organizer_fictional",
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
     "synthetic_evaluation",
-    "authorized_private"
+    "simulation_output"
    ],
    "title": "Provenance",
    "type": "string"

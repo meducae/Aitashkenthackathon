@@ -22,7 +22,14 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from xray.db.metadata import metadata
 from xray.db.types import enum_check
 
-PROVENANCES = ("real_public", "organizer_fictional", "synthetic_evaluation", "authorized_private")
+PROVENANCES = (
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output",
+)
 SOURCE_KINDS = ("file_bundle", "http_public", "upload_contract", "authorized_api")
 INTEGRATION_STATES = ("connected", "manual_upload", "awaiting_authorization", "disabled", "error")
 RUN_STATUSES = ("queued", "running", "succeeded", "partially_succeeded", "failed", "cancelled")
@@ -69,7 +76,16 @@ source_files = Table(
     Column("detected_encoding", Text),
     Column("row_count", BigInteger),
     Column("columns", ARRAY(Text)),
+    # A file may carry its own data class (e.g. a retail upload that is synthetic evaluation data); NULL = source's.
+    Column("data_class", Text),
+    Column(
+        "file_kind", Text, nullable=False, server_default=text("'default'")
+    ),  # deals, contracts, monitoring, ...
+    Column(
+        "status", Text, nullable=False, server_default=text("'received'")
+    ),  # received | ingested | rejected
     UniqueConstraint("source_id", "sha256", "original_name"),
+    CheckConstraint(f"data_class IS NULL OR {enum_check('data_class', PROVENANCES)}", name="data_class"),
     CheckConstraint(enum_check("origin", ("upload", "fetch", "registered_path")), name="origin"),
     schema="src",
 )
@@ -79,14 +95,16 @@ schema_mappings = Table(
     metadata,
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column("source_id", Text, ForeignKey("src.sources.id"), nullable=False),
+    Column("file_kind", Text, nullable=False, server_default=text("'default'")),
     Column("version", Integer, nullable=False),
     Column("status", Text, nullable=False),  # draft | active | retired
+    # Exact expected headers; `mapping` may also hold patterns (e.g. SIAT adds a month column every month).
     Column("expected_columns", ARRAY(Text), nullable=False),
     Column("mapping", JSONB, nullable=False),  # canonical field -> source column + transform
     Column("notes", Text),
     Column("created_by", UUID(as_uuid=True)),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    UniqueConstraint("source_id", "version"),
+    UniqueConstraint("source_id", "file_kind", "version"),
     CheckConstraint(enum_check("status", ("draft", "active", "retired")), name="status"),
     schema="src",
 )

@@ -92,6 +92,7 @@ class MemberAdd(ApiModel):
 
 class NoteCreate(ApiModel):
     kind: NoteKind = "note"
+    supersedes_id: str | None = None  # a correction is a new note that supersedes an earlier one
     body: Text
     factor: Annotated[str, StringConstraints(max_length=80)] | None = None
     factor_status: FactorStatus | None = None
@@ -129,6 +130,7 @@ class CaseSignalOut(ApiModel):
 class EvidenceOut(ApiModel):
     id: str
     kind: str
+    data_class: str  # directive 04 class of the frozen data
     title: str
     description: str | None
     content_sha256: str
@@ -164,6 +166,7 @@ class CaseEventOut(ApiModel):
 class ReportOut(ApiModel):
     id: str
     format: Literal["html", "zip"]
+    data_classes: list[str]
     sha256: str
     bytes: int
     snapshot_id: str | None

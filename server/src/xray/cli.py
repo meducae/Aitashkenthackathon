@@ -103,7 +103,7 @@ def _openapi(args: argparse.Namespace) -> int:
     from pydantic import TypeAdapter
 
     from xray.app import create_app
-    from xray.contracts import analyst, blocks, charts, results
+    from xray.contracts import analyst, blocks, charts, dna, regulatory, results, simulation, surveillance
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -118,6 +118,17 @@ def _openapi(args: argparse.Namespace) -> int:
         "RunEvent": analyst.RunEvent,
         "SessionDetail": analyst.SessionDetail,
         "StoredResult": analyst.StoredResult,
+        "MatrixResponse": surveillance.MatrixResponse,
+        "Episode": surveillance.Episode,
+        "SurveillanceSignal": surveillance.SurveillanceSignal,
+        "UploadVerification": surveillance.UploadVerification,
+        "ScenarioSpecV1": simulation.ScenarioSpecV1,
+        "ValidationReport": simulation.ValidationReport,
+        "RunOut": simulation.RunOut,
+        "DnaProfileOut": dna.DnaProfileOut,
+        "ExplanationOut": dna.ExplanationOut,
+        "EntryOut": regulatory.EntryOut,
+        "RegistryOut": regulatory.RegistryOut,
     }
     for name, model in schemas.items():
         schema = TypeAdapter(model).json_schema(mode="serialization")
@@ -155,7 +166,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", default=str(REPO_ROOT / "web" / "src" / "api" / "generated"))
     p.set_defaults(fn=_openapi)
     # Module commands.
-    for name in ("sources", "market", "screening", "analyst", "fiscal", "investigations", "network"):
+    for name in (
+        "regulatory",
+        "sources",
+        "surveillance",
+        "market",
+        "screening",
+        "market_dna",
+        "explanation",
+        "simulation",
+        "analyst",
+        "fiscal",
+        "investigations",
+        "network",
+    ):
         dotted = f"xray.modules.{name}.cli"
         try:
             found = importlib.util.find_spec(dotted) is not None

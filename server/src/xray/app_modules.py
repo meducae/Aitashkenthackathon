@@ -19,14 +19,19 @@ log = logging.getLogger("xray.modules")
 MODULES: tuple[str, ...] = (
     "iam",  # authentication, users, roles (lead)
     "ops",  # jobs, health, system status (lead)
-    "sources",  # source registry, ingestion, datasets, quality, quarantine, lineage, snapshots (helper A)
-    "market",  # market analytics services and REST (helper B1)
-    "screening",  # statistical screening, signals, evaluation (helper B2)
-    "analyst",  # AI market analyst (helper C)
-    "fiscal",  # fiscal receipt integrity (wave 2)
-    "investigations",  # cases, evidence, reports (wave 2)
-    "network",  # relationship graphs (wave 2)
-    "public",  # unauthenticated, aggregated public data for the landing page (helper F)
+    "regulatory",  # regulatory product registries from lex.uz (session: surveillance)
+    "sources",  # source registry, ingestion, datasets, quality, quarantine, lineage, snapshots (session: surveillance)
+    "surveillance",  # daily surveillance: matrix, episodes, monitoring signals (session: surveillance)
+    "market",  # market analytics services and REST (synthetic evaluation mode)
+    "screening",  # statistical screening and cartel detectors (stats/, signals/)
+    "market_dna",  # Market DNA profiles and parameters (session: dna)
+    "explanation",  # price explanation and district-level local markets (session: dna)
+    "simulation",  # market digital twin, calibration, detector evaluation, consumer impact (session: simulation)
+    "analyst",  # AI market analyst
+    "investigations",  # cases, evidence, reports
+    "fiscal",  # fiscal receipt integrity (awaiting authorized data)
+    "network",  # relationship graphs
+    "public",  # unauthenticated, aggregated public data for the landing page
 )
 REQUIRED_IN_PROD = tuple(m for m in MODULES if m != "public")
 

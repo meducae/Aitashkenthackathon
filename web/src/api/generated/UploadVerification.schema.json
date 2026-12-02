@@ -1,0 +1,468 @@
+{
+ "$defs": {
+  "Episode": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "episode_key": {
+     "title": "Episode Key",
+     "type": "string"
+    },
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "data_class": {
+     "title": "Data Class",
+     "type": "string"
+    },
+    "series_key": {
+     "title": "Series Key",
+     "type": "string"
+    },
+    "entity_id": {
+     "title": "Entity Id",
+     "type": "string"
+    },
+    "entity_label": {
+     "title": "Entity Label",
+     "type": "string"
+    },
+    "product_key": {
+     "title": "Product Key",
+     "type": "string"
+    },
+    "price_type": {
+     "title": "Price Type",
+     "type": "string"
+    },
+    "mode": {
+     "enum": [
+      "strict",
+      "non_decreasing",
+      "flat_interrupted"
+     ],
+     "title": "Mode",
+     "type": "string"
+    },
+    "before_date": {
+     "format": "date",
+     "title": "Before Date",
+     "type": "string"
+    },
+    "start_date": {
+     "format": "date",
+     "title": "Start Date",
+     "type": "string"
+    },
+    "end_date": {
+     "format": "date",
+     "title": "End Date",
+     "type": "string"
+    },
+    "before_price": {
+     "title": "Before Price",
+     "type": "string"
+    },
+    "end_price": {
+     "title": "End Price",
+     "type": "string"
+    },
+    "cumulative_pct": {
+     "title": "Cumulative Pct",
+     "type": "number"
+    },
+    "increases": {
+     "title": "Increases",
+     "type": "integer"
+    },
+    "observed_days": {
+     "title": "Observed Days",
+     "type": "integer"
+    },
+    "calendar_days": {
+     "title": "Calendar Days",
+     "type": "integer"
+    },
+    "missing_trading_days": {
+     "title": "Missing Trading Days",
+     "type": "integer"
+    },
+    "status": {
+     "enum": [
+      "ongoing",
+      "closed"
+     ],
+     "title": "Status",
+     "type": "string"
+    },
+    "rule_version": {
+     "title": "Rule Version",
+     "type": "string"
+    },
+    "observation_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Observation Ids",
+     "type": "array"
+    }
+   },
+   "required": [
+    "id",
+    "episode_key",
+    "dataset_id",
+    "data_class",
+    "series_key",
+    "entity_id",
+    "entity_label",
+    "product_key",
+    "price_type",
+    "mode",
+    "before_date",
+    "start_date",
+    "end_date",
+    "before_price",
+    "end_price",
+    "cumulative_pct",
+    "increases",
+    "observed_days",
+    "calendar_days",
+    "missing_trading_days",
+    "status",
+    "rule_version",
+    "observation_ids"
+   ],
+   "title": "Episode",
+   "type": "object"
+  },
+  "MonitoringRule": {
+   "properties": {
+    "rule_id": {
+     "title": "Rule Id",
+     "type": "string"
+    },
+    "version": {
+     "title": "Version",
+     "type": "string"
+    },
+    "params": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Params",
+     "type": "object"
+    },
+    "description_uz": {
+     "title": "Description Uz",
+     "type": "string"
+    },
+    "legal_basis": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Legal Basis"
+    },
+    "active": {
+     "title": "Active",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "rule_id",
+    "version",
+    "params",
+    "description_uz",
+    "legal_basis",
+    "active"
+   ],
+   "title": "MonitoringRule",
+   "type": "object"
+  },
+  "SurveillanceSignal": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "signal_key": {
+     "title": "Signal Key",
+     "type": "string"
+    },
+    "kind": {
+     "title": "Kind",
+     "type": "string"
+    },
+    "data_class": {
+     "title": "Data Class",
+     "type": "string"
+    },
+    "title": {
+     "title": "Title",
+     "type": "string"
+    },
+    "entity_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Entity Label"
+    },
+    "product_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Product Key"
+    },
+    "start_date": {
+     "format": "date",
+     "title": "Start Date",
+     "type": "string"
+    },
+    "end_date": {
+     "format": "date",
+     "title": "End Date",
+     "type": "string"
+    },
+    "observed": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Observed",
+     "type": "object"
+    },
+    "threshold": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Threshold",
+     "type": "object"
+    },
+    "baseline": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Baseline",
+     "type": "object"
+    },
+    "method": {
+     "title": "Method",
+     "type": "string"
+    },
+    "rule_version": {
+     "title": "Rule Version",
+     "type": "string"
+    },
+    "data_quality": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Data Quality",
+     "type": "object"
+    },
+    "alternatives": {
+     "items": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object"
+     },
+     "title": "Alternatives",
+     "type": "array"
+    },
+    "recommendation_uz": {
+     "title": "Recommendation Uz",
+     "type": "string"
+    },
+    "evidence_observation_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Evidence Observation Ids",
+     "type": "array"
+    },
+    "priority_tier": {
+     "enum": [
+      "high",
+      "medium",
+      "low",
+      "info"
+     ],
+     "title": "Priority Tier",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "signal_key",
+    "kind",
+    "data_class",
+    "title",
+    "entity_label",
+    "product_key",
+    "start_date",
+    "end_date",
+    "observed",
+    "threshold",
+    "baseline",
+    "method",
+    "rule_version",
+    "data_quality",
+    "alternatives",
+    "recommendation_uz",
+    "evidence_observation_ids",
+    "priority_tier"
+   ],
+   "title": "SurveillanceSignal",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "data_class": {
+   "title": "Data Class",
+   "type": "string"
+  },
+  "file_sha256": {
+   "title": "File Sha256",
+   "type": "string"
+  },
+  "rows_read": {
+   "title": "Rows Read",
+   "type": "integer"
+  },
+  "rows_accepted": {
+   "title": "Rows Accepted",
+   "type": "integer"
+  },
+  "rejected": {
+   "items": {
+    "additionalProperties": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "integer"
+      }
+     ]
+    },
+    "type": "object"
+   },
+   "title": "Rejected",
+   "type": "array"
+  },
+  "series": {
+   "title": "Series",
+   "type": "integer"
+  },
+  "episodes": {
+   "items": {
+    "$ref": "#/$defs/Episode"
+   },
+   "title": "Episodes",
+   "type": "array"
+  },
+  "signals": {
+   "items": {
+    "$ref": "#/$defs/SurveillanceSignal"
+   },
+   "title": "Signals",
+   "type": "array"
+  },
+  "rules": {
+   "items": {
+    "$ref": "#/$defs/MonitoringRule"
+   },
+   "title": "Rules",
+   "type": "array"
+  }
+ },
+ "required": [
+  "data_class",
+  "file_sha256",
+  "rows_read",
+  "rows_accepted",
+  "rejected",
+  "series",
+  "episodes",
+  "signals",
+  "rules"
+ ],
+ "title": "UploadVerification",
+ "type": "object"
+}

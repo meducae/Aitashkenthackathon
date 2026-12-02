@@ -1,12 +1,12 @@
-# Shared contracts (lead-owned)
+# Shared contracts (lead-owned), v2 (directive 04)
 
 Every module builds against the files below. Module owners never change them; they propose changes to the lead.
 Read `docs/directives/README.md` first: its decisions override the directive texts.
 
 | Contract | File | What it fixes |
 |---|---|---|
-| Operational database | `server/src/xray/db/schema/*.py`, migration `server/src/xray/db/migrations/versions/0001_initial_schema.py` | 52 tables in schemas `iam audit ops src ref fiscal ana inv ai`. Append-only triggers on audit, evidence, case events and reliability history. |
-| Analytical snapshot | `server/src/xray/warehouse/contract.py` | DuckDB tables `meta raw norm ana ref retail fiscal`, product_key rules, units, money types. |
+| Operational database | `server/src/xray/db/schema/*.py`, migrations `0001`, `0002` | 72 tables in schemas `iam audit ops src ref reg fiscal ana sim inv ai`. Append-only triggers on 8 history tables (audit, evidence, case events, reliability history, legal text versions, simulation truth, DNA parameters, explanation factors). |
+| Analytical snapshot | `server/src/xray/warehouse/contract.py` (v2.0.0) | DuckDB tables `meta raw norm ana ref retail fiscal obs`. **`obs.*` is the unified observation layer every engine reads** (price, supply, factor observations with data class, price type, owner, lineage; trading calendar; monitored products). |
 | Aggregate definitions | `server/src/xray/warehouse/aggregates.py` | How every `ana.*` table is derived from `norm.deals`. |
 | Snapshot access | `server/src/xray/warehouse/access.py` | `analytics_context` dependency: read-only DuckDB cursor on the current snapshot. |
 | Test fixture | `server/src/xray/warehouse/testing.py` | `build_fixture_snapshot(path)`: synthetic contract-conformant data with a documented ground truth. Tests only. |
@@ -16,6 +16,11 @@ Read `docs/directives/README.md` first: its decisions override the directive tex
 | Analyst blocks | `server/src/xray/contracts/blocks.py` | `blocks.v1`: 12 block types, server-side validation rules. |
 | Analyst API + SSE | `server/src/xray/contracts/analyst.py` | Sessions, turns, runs, results, export, status, suggestions; 7 SSE event types. |
 | Analyst tools | `server/src/xray/contracts/tools.py` | `ToolSpec`, `ToolContext`, deep-mode stage checklist. |
+| Regulatory registries | `server/src/xray/contracts/regulatory.py`, `db/schema/reg.py` | Registry A (PQ-3386 annex) and B (VMQ-716 Annex 1) from stored legal text; monitoring requirements; reference rates. |
+| Daily surveillance | `server/src/xray/contracts/surveillance.py` | Matrix, cells, episodes, monitoring signals, rules, upload verification; formulas fixed. |
+| Market DNA, explanation, local markets | `server/src/xray/contracts/dna.py`, `db/schema/ana.py` | Parameter provenance and statuses, explanation factors with evidence states. |
+| Simulation lab | `server/src/xray/contracts/simulation.py`, `db/schema/sim.py` | Scenario spec v1 (units explicit), runs, truth (evaluation-only), evaluations, consumer impact, calibration, parameter registry. |
+| Investigations, fiscal, network | `server/src/xray/contracts/{investigations,fiscal,network}.py` | Wave-2 APIs (investigations kept; fiscal waits for authorized data). |
 | Permissions | `server/src/xray/modules/iam/permissions.py` | Permission codes and the six roles. |
 | Module registry | `server/src/xray/app_modules.py` | Where module routers and job handlers are discovered. |
 | Web types | `web/src/api/generated/*` (`npm run gen:api`) | TypeScript generated from the Pydantic models. Never edit by hand. |
@@ -37,31 +42,52 @@ Read `docs/directives/README.md` first: its decisions override the directive tex
 - Pagination: `limit` + `offset` and `Page[T]` (`items`, `total`, `limit`, `offset`).
 - Long work runs as a job: an endpoint returns `JobRef` with status 202. Job status: `GET /ops/jobs/{id}`.
 
+## Data classes (directive 04, binding)
+
+`xray.core.schemas.Provenance` (alias `DataClass`) is the one enum, carried by records, datasets, analyses, API
+responses (`DataContext.provenance`), charts and exports:
+
+| Class | Badge (UI) | Today |
+|---|---|---|
+| `observed_public` | Kuzatilgan · ochiq manba | uzex.uz sugar min/max per seller and day; CBU USD/UZS |
+| `observed_authorized` | Kuzatilgan · ruxsatli | none (fiscal, FAIR PRICE exports await authorization) |
+| `aggregated_observations` | Agregat kuzatuv | SIAT 3780 monthly Tashkent averages; narxtahlil weekly district prices |
+| `estimated_parameters` | Baholangan | Market DNA parameters, explanation runs, calibration outputs |
+| `synthetic_evaluation` | Sintetik baholash | the organizer registry (500,000 invented deals), team test scenarios |
+| `simulation_output` | Simulyatsiya | simulation runs |
+
+Groups, controls and baselines are single-class. Observed-family inputs may feed one explanation with lineage (output:
+`estimated_parameters`). `synthetic_evaluation` and `simulation_output` never enter an observed analysis; observed
+data enters a simulation only as calibration targets or parameters, with lineage. Synthetic and simulated entities are
+shown by code (`S-3fa9c1`, `V-0042`), never by a name that could be read as a real enterprise.
+
+Lineage columns in result tables are named `source_file_id` and `source_line` (column names cannot start with `_`).
+
 ## Data honesty rules (binding)
 
-- `uzex_registry_sample` is the organizer's sample registry. Its README says every record is invented. Every
-  surface shows the dataset label `Tashkilotchi namunasi — fiktiv ma’lumot` (DataContext.dataset_label). It holds
-  exchange (wholesale) deals: never call its prices retail prices.
-- Real public data (SIAT 3780, uzex.uz monitoring, narxtahlil.uz, CBU rates) is `real_public` and shows its source.
-- Synthetic evaluation data is `synthetic_evaluation`, exists only in tests and evaluation runs, and is labelled
-  `Sun’iy sinov ma’lumoti`.
+- `uzex_registry_sample` is the organizer's sample registry (class `synthetic_evaluation`): its README says every
+  record is invented. It is shown only in synthetic evaluation mode with the label
+  `Sintetik baholash — tashkilotchi namunasi`; its sellers are pseudonymous codes; its prices are never called market
+  or retail prices.
+- Observed and aggregated public data shows its source; uzex.uz data links to www.uzex.uz (its terms).
 - No analysis mixes provenance classes inside one group, control or baseline.
 - No Soliq / FAIR PRICE data exists. Their integrations show `awaiting_authorization`. Fiscal analyst tools are not
   registered, and `analysis_limitations` names the missing prerequisite.
 - Statistical signals are screening leads, never findings of collusion. Scores are ranks, not probabilities.
 
-## Module ownership (wave 1)
+## Module ownership (directive 04 sessions)
+
+Parallel work runs in separate Claude Code sessions, each in `.claude/worktrees/<name>` on its own branch from
+`platform/v1`. Briefs: `docs/sessions/<name>.md`. The lead reviews and merges.
 
 | Owner | Server | Web |
 |---|---|---|
-| Lead | `core/`, `db/`, `contracts/`, `warehouse/{contract,aggregates,access,testing}.py`, `modules/{iam,audit,ops}`, `app.py`, `app_modules.py`, `cli.py`, migrations | `app/`, `workspace/`, `charts/`, `api/client.ts`, `lib/format.ts`, `design-system/{tokens.css,motion.ts}` |
-| A data platform | `modules/sources/**`, `warehouse/build/**`, `tests/sources/**` | – |
-| B1 market analytics | `modules/market/**`, `tests/market/**` | – |
-| B2 screening | `modules/screening/**`, `tests/screening/**` | – |
-| C analyst backend | `modules/analyst/**`, `tests/analyst/**` | – |
-| D dashboard | – | `features/market/**` |
-| E analyst workspace | – | `features/analyst/**` |
-| F public landing | `modules/public/**`, `tests/public/**` | `pages/HomePage.tsx`, `pages/home/**`, `content.ts` |
+| Lead | `core/`, `db/`, `contracts/`, `warehouse/{contract,aggregates,access,testing}.py`, `modules/{iam,audit,ops}`, `app.py`, `app_modules.py`, `cli.py`, migrations, `docs/architecture/` | `app/`, `workspace/`, `charts/`, `api/client.ts`, `lib/format.ts`, `design-system/{tokens.css,motion.ts}` |
+| Session `data` | `modules/{regulatory,sources}/**`, `warehouse/build/**`, `tests/{regulatory,sources}/**`, `docs/data/**` | – |
+| Session `surveillance` | `modules/surveillance/**`, `tests/surveillance/**` | – |
+| Session `dna` | `modules/{market_dna,explanation}/**`, `modules/screening/stats/**`, `tests/{market_dna,explanation}/**` | – |
+| Session `simulation` | `modules/simulation/**`, `modules/screening/signals/**`, `tests/{simulation,screening}/**` | – |
+| Session `web` | – | `features/**`, `pages/HomePage.tsx`, `pages/home/**`, `content.ts` |
 
-Schema changes: owners do not write Alembic migrations. Add columns or tables only in your own module's schema
-section, list them in your report, and the lead generates the migration when merging.
+Schema changes: owners write no Alembic migrations. Propose table or column changes to the lead (SendMessage), who
+updates the contract and the migration on `platform/v1`; owners then merge `platform/v1` into their branch.

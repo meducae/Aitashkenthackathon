@@ -28,7 +28,7 @@ class Settings(BaseSettings):
 
     # Writable runtime area: content-addressed object store, analytical snapshots, generated reports.
     var_dir: Path = REPO_ROOT / "var"
-    # Read-only source locations. The organizer registry is never copied into git (see docs/data/SOURCES.md).
+    # Read-only source locations. The organizer registry is never copied into git (see data/reference/SOURCES.md).
     registry_dir: Path | None = None
     reference_dir: Path = REPO_ROOT / "data" / "reference"
 

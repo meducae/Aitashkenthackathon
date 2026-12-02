@@ -1,0 +1,37 @@
+{
+ "properties": {
+  "id": {
+   "enum": [
+    "exchange_listed",
+    "essential_goods"
+   ],
+   "title": "Id",
+   "type": "string"
+  },
+  "name_uz": {
+   "title": "Name Uz",
+   "type": "string"
+  },
+  "description_uz": {
+   "title": "Description Uz",
+   "type": "string"
+  },
+  "document_slug": {
+   "title": "Document Slug",
+   "type": "string"
+  },
+  "entries_in_force": {
+   "title": "Entries In Force",
+   "type": "integer"
+  }
+ },
+ "required": [
+  "id",
+  "name_uz",
+  "description_uz",
+  "document_slug",
+  "entries_in_force"
+ ],
+ "title": "RegistryOut",
+ "type": "object"
+}
