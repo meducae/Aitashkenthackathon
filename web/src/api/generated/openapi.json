@@ -9987,6 +9987,94 @@
     }
    }
   },
+  "/api/v1/public/evidence/{number_id}": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Ko‘rsatkich isboti: manba fayllari, aniq qatorlar, formula va metod versiyasi",
+    "operationId": "get_evidence_api_v1_public_evidence__number_id__get",
+    "parameters": [
+     {
+      "name": "number_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 96,
+       "pattern": "^[a-z0-9][a-z0-9._~-]{0,95}$",
+       "description": "e.g. cbu.base_rate",
+       "title": "Number Id"
+      },
+      "description": "e.g. cbu.base_rate"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicEvidence"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/evidence/{number_id}/pack": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Ko‘rsatkich isboti to‘plami (zip)",
+    "operationId": "get_evidence_pack_api_v1_public_evidence__number_id__pack_get",
+    "parameters": [
+     {
+      "name": "number_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 96,
+       "pattern": "^[a-z0-9][a-z0-9._~-]{0,95}$",
+       "description": "e.g. cbu.base_rate",
+       "title": "Number Id"
+      },
+      "description": "e.g. cbu.base_rate"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "rows.csv, sources.csv, method.json",
+      "content": {
+       "application/zip": {}
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/public/registry-coverage": {
    "get": {
     "tags": [
@@ -19458,6 +19546,269 @@
     "title": "Provenance",
     "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage."
    },
+   "PublicEvidence": {
+    "properties": {
+     "number_id": {
+      "type": "string",
+      "title": "Number Id"
+     },
+     "title_uz": {
+      "type": "string",
+      "title": "Title Uz"
+     },
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "computed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Computed At"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "value": {
+      "type": "string",
+      "title": "Value"
+     },
+     "shown": {
+      "type": "string",
+      "title": "Shown"
+     },
+     "precision": {
+      "type": "integer",
+      "title": "Precision"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "formula": {
+      "type": "string",
+      "title": "Formula"
+     },
+     "method_id": {
+      "type": "string",
+      "title": "Method Id"
+     },
+     "method_version": {
+      "type": "string",
+      "title": "Method Version"
+     },
+     "window_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Window Start"
+     },
+     "window_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Window End"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date",
+      "title": "As Of"
+     },
+     "stale": {
+      "type": "boolean",
+      "title": "Stale"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/PublicEvidenceSource"
+      },
+      "type": "array",
+      "title": "Sources"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/PublicEvidenceRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     },
+     "verify_command": {
+      "type": "string",
+      "title": "Verify Command"
+     }
+    },
+    "type": "object",
+    "required": [
+     "number_id",
+     "title_uz",
+     "snapshot_id",
+     "computed_at",
+     "data_class",
+     "value",
+     "shown",
+     "precision",
+     "unit",
+     "formula",
+     "method_id",
+     "method_version",
+     "window_start",
+     "window_end",
+     "as_of",
+     "stale",
+     "sources",
+     "rows",
+     "limitations",
+     "verify_command"
+    ],
+    "title": "PublicEvidence"
+   },
+   "PublicEvidenceRow": {
+    "properties": {
+     "role": {
+      "type": "string",
+      "enum": [
+       "start",
+       "end",
+       "value",
+       "context"
+      ],
+      "title": "Role"
+     },
+     "observation_id": {
+      "type": "string",
+      "title": "Observation Id"
+     },
+     "obs_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Obs Date"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "value": {
+      "type": "string",
+      "title": "Value"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "file_sha256": {
+      "type": "string",
+      "title": "File Sha256"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     }
+    },
+    "type": "object",
+    "required": [
+     "role",
+     "observation_id",
+     "obs_date",
+     "label",
+     "value",
+     "unit",
+     "file_sha256",
+     "url",
+     "line"
+    ],
+    "title": "PublicEvidenceRow",
+    "description": "One observation used, with its lineage: the raw file (sha256) and the line the adapter read it from."
+   },
+   "PublicEvidenceSource": {
+    "properties": {
+     "file_sha256": {
+      "type": "string",
+      "title": "File Sha256"
+     },
+     "file_name": {
+      "type": "string",
+      "title": "File Name"
+     },
+     "bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bytes"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "retrieved_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retrieved At"
+     },
+     "source_label": {
+      "type": "string",
+      "title": "Source Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file_sha256",
+     "file_name",
+     "bytes",
+     "url",
+     "retrieved_at",
+     "source_label"
+    ],
+    "title": "PublicEvidenceSource",
+    "description": "One stored raw file the number was read from."
+   },
    "PublicHighlight": {
     "properties": {
      "kind": {
@@ -19465,7 +19816,9 @@
       "enum": [
        "headline",
        "sugar_daily_range",
-       "usd_uzs"
+       "usd_uzs",
+       "exchange_quote",
+       "cbu_base_rate"
       ],
       "title": "Kind"
      },
@@ -19500,6 +19853,56 @@
      },
      "result": {
       "$ref": "#/components/schemas/AnalyticResult"
+     },
+     "number_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number Id"
+     },
+     "shown": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shown"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "stale": {
+      "type": "boolean",
+      "title": "Stale",
+      "default": false
+     },
+     "expected_cadence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Cadence"
      }
     },
     "type": "object",
@@ -19533,6 +19936,18 @@
       },
       "type": "array",
       "title": "Items"
+     },
+     "freshness_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Freshness Date"
      }
     },
     "type": "object",
