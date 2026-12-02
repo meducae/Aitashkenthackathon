@@ -1,14 +1,13 @@
 /**
- * Routes of this workspace area (owned by the area's session). Paths are relative to the workspace layout.
- * Replace PendingArea with lazy-loaded pages and set `ready = true` only when every screen here shows real computed
- * results: production navigation lists an area only when it is ready.
+ * Routes of the UZEX surveillance area. `ready` stays false until the matrix shows real computed results from the
+ * merged surveillance API (production navigation lists an area only when it is ready).
  */
 import type { RouteObject } from 'react-router'
-import { PendingArea } from '../../workspace/PendingArea'
+import { SeriesRoute, UzexRoute } from './pages'
 
 export const ready = false
 
 export const uzexRoutes: RouteObject[] = [
-  { path: 'uzex', element: <PendingArea title="UZEX kuzatuvi" /> },
-  { path: 'uzex/:entityId', element: <PendingArea title="Korxona narx qatori" /> },
+  { path: 'uzex', element: <UzexRoute /> },
+  { path: 'uzex/:entityId', element: <SeriesRoute /> },
 ]
