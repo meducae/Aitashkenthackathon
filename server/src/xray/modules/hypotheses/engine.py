@@ -77,6 +77,27 @@ EVALUATORS: dict[str, Evaluator] = {
     "H13": market.auction_premium,
     "H14": quality.integrity,
 }
+CODE_METHODS: dict[str, str] = {
+    **explained.METHODS,
+    **market.METHODS,
+    **quality.METHODS,
+    **records.METHODS,
+    **structure.METHODS,
+}
+
+
+def method_mismatches(registry: Registry) -> list[str]:
+    """Registry versions in use (active) whose method has no code here or another code version than the registry's
+    method_version: seeding refuses them (contract: the evaluator's code version equals the registry's)."""
+    out = []
+    for hid in registry.ids():
+        v = registry.active(hid)
+        code = CODE_METHODS.get(v.method_id)
+        if code != v.method_version:
+            out.append(f"{hid} {v.version}: {v.method_id} registry {v.method_version}, code {code or 'none'}")
+    return out
+
+
 METHOD_VERSIONS = {
     "engine": ENGINE_VERSION,
     "explanation": explained.MODEL_VERSION,
@@ -340,7 +361,7 @@ def evaluate(
         "DERIVED_FROM",
         None,
     )
-    requests = plan_requests(ctx, chosen, versions, {h: o for h, (o, _) in outcomes.items()}, run_id)
+    requests = plan_requests(ctx, chosen, versions, {h: o for h, (o, _) in outcomes.items()})
     request_ids: dict[str, list[str]] = {}
     for r in requests:
         for hid in r.hypothesis_ids:
