@@ -584,6 +584,55 @@ def test_teaser_without_stored_results_is_204(anonymous, engine, snapshots, monk
     assert response.content == b""
 
 
+def test_teaser_is_204_when_a_cited_source_has_no_rows_in_the_snapshot(
+    anonymous, engine, snapshots, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    """A run calibrated on rows the current snapshot no longer holds (removed or quarantined) is never shown."""
+    _current(engine, snapshots, "full")
+    targets = {
+        "calibration": [
+            {"name": "monthly_price_growth", "status": "ok", "dataset_ids": ["uzex_monitoring"],
+             "window": {"start": "2024-03-18", "end": "2024-09-03"}},
+        ]
+    }  # fmt: skip
+    monkeypatch.setattr(
+        service,
+        "latest_calibrated_run",
+        lambda _conn: {"id": "run-removed-rows", "calibration_targets": targets},
+    )
+    built: list[str] = []
+    monkeypatch.setattr(service, "_teaser", lambda _conn, run: built.append(run["id"]))
+    response = anonymous.get(f"{API}/simulation-teaser")
+    assert response.status_code == 204 and response.content == b""
+    assert built == []  # rejected before any result is read
+
+
+def test_sources_admissible_needs_rows_of_every_cited_dataset_inside_its_window() -> None:
+    import duckdb
+
+    con = duckdb.connect()
+    con.execute("CREATE SCHEMA obs")
+    for table in ("price_observations", "supply_observations", "factor_observations"):
+        con.execute(f"CREATE TABLE obs.{table} (dataset_id VARCHAR, obs_date DATE)")
+    con.execute("INSERT INTO obs.price_observations VALUES ('weekly', DATE '2026-11-02')")
+    con.execute("INSERT INTO obs.factor_observations VALUES ('cbu', DATE '2026-11-10')")
+
+    def target(
+        datasets: list[str], start: str = "2026-11-01", end: str = "2026-11-30", status: str = "ok"
+    ) -> dict:  # type: ignore[type-arg]
+        return {"status": status, "dataset_ids": datasets, "window": {"start": start, "end": end}}
+
+    def ok(*targets: dict) -> bool:  # type: ignore[type-arg]
+        return service.sources_admissible(con, {"calibration": list(targets)})
+
+    assert ok(target(["weekly", "cbu"]))
+    assert not ok(target(["weekly", "removed"]))  # a cited dataset with no rows at all
+    assert not ok(target(["weekly"], "2024-03-18", "2024-09-03"))  # rows exist, but not inside the window
+    assert ok(target(["weekly"]), target(["gone"], status="insufficient"))  # unused targets are not inputs
+    assert not ok(target([]))  # nothing to check
+    assert not ok()  # no target the run was calibrated on
+
+
 def test_teaser_shows_a_calibrated_run_with_its_label(client, users, engine, snapshots, tmp_path) -> None:  # type: ignore[no-untyped-def]
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "simulation"))
     try:
@@ -622,9 +671,13 @@ def test_teaser_shows_a_calibrated_run_with_its_label(client, users, engine, sna
     assert job.status_code == 202, job.text
     assert drain(engine, "simulation.run") == ["succeeded"]
 
-    _current(engine, snapshots, "full")
     client.cookies.clear()
     client.headers.pop("X-CSRF-Token", None)
+    # On a snapshot without the rows the calibration cited, the run is not admissible and the section stays hidden;
+    # on the snapshot that holds them (the reference series it was calibrated on), it is shown.
+    _current(engine, snapshots, "full")
+    assert client.get(f"{API}/simulation-teaser").status_code == 204
+    _make_current(engine, reference, tmp_path / "reference.duckdb")
     resp = client.get(f"{API}/simulation-teaser")
     assert resp.status_code == 200, resp.text
     teaser = resp.json()
