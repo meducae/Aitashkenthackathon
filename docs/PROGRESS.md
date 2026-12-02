@@ -73,29 +73,46 @@ its tool extensions in stage G. The user's decisions 1-4 still hold (`docs/direc
 
 Later: investigations (H), Claude tool extensions (G), fiscal integrity (waits for authorized data).
 
-### Merged so far (as of 2026-12-02)
+### State of `platform/v1` (2026-12-02, evening)
 
-- **Surveillance (stage B)**, `session/surveillance` → c4df678. Covers:
-  - series with price types never mixed, missing ≠ unchanged, and trading calendars;
-  - three episode modes with ratio-based R;
-  - signals: sudden, persistent, structural, deviation, supply, premium, insufficient data, and the sharp swing
-    (Nizom point 3 of resolution 716, applied per series as the team's analytical application);
-  - the matrix with legend tones, xlsx export without formulas, and verify-upload with `line:<n>` lineage.
-  - 69 tests. The real uzex.uz sugar file (508 rows, 4 series) is recomputed by hand in tests.
-  - Matrix latency on the fixture: p95 11 ms.
-- **Web**, `session/web`: the UZEX matrix (virtualised, sticky, keyboard grid, URL filters, xlsx export,
-  verify-upload panel) and the episode page. Both stay `ready = false` until the slice is verified on real data.
-- **Public page bundle** (lead and web): the workspace and login load lazily, and components are imported by path.
-  The index chunk went from 1,077 kB to 383 kB (122 kB gzip).
-- **Earlier helpers:** the exchange synchronization detector (B2b), the stats foundation with anomalies and
-  structural changes (B2a), and the analyst's Anthropic client layer (C).
-- **Checks:** server 214 passed and 5 skipped (live Anthropic and registry-dataset tests); web 137 passed.
-- **Review:** a read-only review session (`docs/sessions/review.md`) reviews each merged area.
-- **Still open for the vertical slice** (session data):
-  - CBU base-rate rows loaded by the standard seed command;
-  - the real uzex.uz daily sugar dataset in the snapshot with its calendar;
-  - the snapshot builder.
-  - Then: a browser check of real sugar data → matrix → episode → CSV recompute, and `ready = true`.
+- **How work lands.** Each session works in its own Terminal window, worktree and branch and commits only after its
+  own full checks. The lead merges batches on an integration branch in a separate worktree and fast-forwards
+  `platform/v1` only when one gate passes on the combined result: ruff format and lint, mypy, pytest with the
+  project's own options, generated web types current, tsc, oxlint with warnings denied, vitest, the build and the
+  index chunk at or under 400 kB. Session gates queue on a shared lock (`docs/sessions/_common.md`).
+- **Last gate before this update (d6707f8):** server 869 passed and 11 skipped (live model, registry-dataset and
+  network tests); web 432 passed; index chunk 398 kB.
+- **Shared development snapshot `snp_20261202T153817_b0302f`:**
+  - `narxstat_weekly` (aggregated observations): the nine narx.stat.uz weekly files the user downloaded, 62,094 rows,
+    2026-09-28 to 2026-11-23, regions and districts with SOATO codes;
+  - `uzex_weekly_quotes` (observed, public): 2026-10-05 to 2026-11-16;
+  - `cbu_rates` (USD/UZS) and `cbu_base_rate` (observed, public): to 2026-12-02;
+  - `siat_3780` (aggregated observations): monthly, to 2026-10;
+  - `uzex_monitoring`: no rows. Only uzex.uz's open four-week window is used (README decision 13), and the two
+    configured sugar contracts published nothing in it; the 2024 history is quarantined and leaves the repository;
+  - `uzex_registry_sample` (synthetic evaluation): shown only in evaluation mode.
+- **Merged engines and APIs:** regulatory registries; sources with live refresh, the open-window rule and lineage;
+  observations; surveillance (contract v3 with the review fixes); screening with exchange and retail synchronization,
+  residual correlation and parallel movements; simulation with calibration, the calibrated sugar showcase and the
+  one-month price scenario; Market DNA, price explanation, district observations and the decision history;
+  investigations with a stable service API; the fiscal receipt connector; the public landing API with evidence, packs
+  and `xray verify`; the AI analyst.
+- **Merged screens** (an area is listed in production only when its `ready` flag is true, see the table below):
+  the landing, `/monitoring`, `/uzex` with the episode jump, `/tovarlar`, `/korxonalar`, `/hududlar`, `/simulyator`,
+  `/tekshiruvlar` with the hypotheses workspace, `/ai-analyst`, `/manbalar`, `/cheklar`, `/boshqaruv`.
+- **Live model check (2026-12-02, key in `server/.env`, never committed):** the three live tests passed
+  (`XRAY_LIVE_TESTS=1 uv run pytest -q tests/analyst/test_analyst_live.py`). One real standard-mode question through
+  the API finished with 4 tool calls and 5 validated blocks in 34.8 s: 14 input, 3,592 output, 92,807 cache-read and
+  23,792 cache-write tokens, an estimated 0.105 USD. The answer stated that the question could not be answered as
+  asked; the suggestion that produced the question is being fixed.
+- **Reviews:** a read-only review session has reviewed surveillance, data, simulation, the workspace screens, the
+  analyst, the public API, DNA and the hypotheses contract, and re-checked the fixes (reports in its messages; status
+  per requirement in `docs/directives/GAPS.md`).
+- **Open, in order:** the supervisor's independent browser checks on the shared stack; `ready` flags after each
+  owner's real-stack check; exchange coverage for the Registry A goods from the open window and the daily refresh
+  job; snapshot contract 2.4.0 (observation evidence, publication lags, the as-of helper); the hypotheses engine
+  (directive 07) on its audited contract; the user's decisions on committing the nine downloaded files and on the
+  intro's sample panel.
 
 ### Deferred notes from the stopped subagents
 
@@ -122,8 +139,23 @@ Later: investigations (H), Claude tool extensions (G), fiscal integrity (waits f
   - `/products/resolve` goes before `/products/{key}`;
   - profile routes take Path parameters plus a small query model.
 
-## Areas still routed to a pending page
+## Workspace areas and their `ready` flags
 
-All directive-04 areas (`/monitoring`, `/uzex`, `/tovarlar`, `/korxonalar`, `/narx-izohi`, `/hududlar`, `/simulyator`),
-plus `/tekshiruvlar`, `/ai-analyst`, `/manbalar`, `/cheklar`, `/boshqaruv`. Production navigation lists an area only
-when its routes module sets `ready = true`.
+Production navigation lists an area only when its routes module sets `ready = true`, which its owner does after a
+check on the real stack. Generated from `web/src/features/*/routes.tsx` at this update.
+
+| Feature folder | Routes | `ready` |
+|---|---|---|
+| `admin` | — | true |
+| `analyst` | — | true |
+| `cases` | — | false |
+| `enterprises` | — | false |
+| `explanation` | — | false |
+| `fiscal` | — | false |
+| `goods` | — | false |
+| `hypotheses` | — | false |
+| `local` | — | false |
+| `monitoring` | — | false |
+| `simulator` | — | true |
+| `sources` | — | true |
+| `uzex` | — | false |
