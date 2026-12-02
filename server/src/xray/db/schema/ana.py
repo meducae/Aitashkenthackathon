@@ -247,6 +247,7 @@ dna_profiles = Table(
         "observation_freq", Text, nullable=False
     ),  # day | week | month: never infer daily rigidity from monthly
     Column("input_datasets", JSONB, nullable=False),  # [{dataset_id, data_class, snapshot_id}]
+    Column("dataset_id", Text),  # the profiled dataset (migration 0005); NULL for profiles stored before it
     # estimated_parameters when every input is observed-family; a synthetic_evaluation or simulation_output input
     # keeps that class, so a profile of synthetic data never loses its label.
     Column("data_class", Text, nullable=False, server_default=text("'estimated_parameters'")),
@@ -256,6 +257,7 @@ dna_profiles = Table(
     Column("created_by", UUID(as_uuid=True)),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Index("ix_dna_profiles_entity", "entity_type", "entity_id", "product_key", "price_type"),
+    Index("ix_dna_profiles_dataset_id", "dataset_id"),
     schema="ana",
 )
 
@@ -333,6 +335,9 @@ explanation_factors = Table(
         nullable=False,
     ),
     Column("factor", Text, nullable=False),  # usd_uzs, wholesale_price, seasonality, common_market_shock, ...
+    Column(
+        "position", Integer
+    ),  # order in the decomposition (migration 0005); NULL for runs stored before it
     Column("factor_class", Text, nullable=False),  # external | internal | competition
     Column("evidence_state", Text, nullable=False),
     Column("contribution_log", Double),  # in log points, only when the decomposition is valid

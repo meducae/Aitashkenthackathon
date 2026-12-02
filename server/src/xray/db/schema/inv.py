@@ -71,6 +71,8 @@ case_members = Table(
     Column("added_by", UUID(as_uuid=True), nullable=False),
     Column("added_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     CheckConstraint(enum_check("role", MEMBER_ROLES), name="role"),
+    # At most one lead per case (migration 0005); the service also locks the case row.
+    Index("uq_case_members_one_lead", "case_id", unique=True, postgresql_where=text("role = 'lead'")),
     schema="inv",
 )
 

@@ -49,16 +49,22 @@ def _create_user(args: argparse.Namespace) -> int:
         if password != getpass.getpass("Repeat: "):
             print("passwords differ", file=sys.stderr)
             return 2
-    with get_engine().begin() as conn:
-        sync_roles(conn)
-        user_id = create_user(
-            conn,
-            username=args.username,
-            display_name=args.display_name or args.username,
-            password=password,
-            roles=args.roles,
-            must_change_password=not args.no_force_change,
-        )
+    from xray.core.errors import ApiError
+
+    try:
+        with get_engine().begin() as conn:
+            sync_roles(conn)
+            user_id = create_user(
+                conn,
+                username=args.username,
+                display_name=args.display_name or args.username,
+                password=password,
+                roles=args.roles,
+                must_change_password=not args.no_force_change,
+            )
+    except ApiError as exc:  # weak password, taken username, unknown role: one line, no traceback
+        print(f"create-user: {exc.detail}", file=sys.stderr)
+        return 1
     print(f"created user {args.username} ({user_id}) roles={','.join(args.roles)}")
     return 0
 
@@ -202,6 +208,8 @@ def main(argv: list[str] | None = None) -> int:
         "fiscal",
         "investigations",
         "network",
+        "public",  # xray verify <number-id>
+        "auctions",
     ):
         dotted = f"xray.modules.{name}.cli"
         try:
