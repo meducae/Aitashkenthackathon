@@ -102,6 +102,8 @@ Rules:
 | `--tz-radius-lg` (`-card`, `-widget`) | 16 | Product cards and their pictures, category tiles, market widgets |
 | `--tz-radius-xl` (`-panel`, `-dialog`) | 24 | Section panels, dialogs, drawers, the product gallery |
 | `--tz-radius-composer` | 28 | The agent composer only: a pill |
+| `--tz-radius-none` | 0 | Deliberately square: flat sections, frameless stacked rows |
+| `--tz-radius-round` (`-pill`) | 999 | Circles and pills: switch thumbs, step dots, avatars, round icons |
 
 - Borders are 1 px. Controls use `--tz-border-strong`, dividers `--tz-border-default`, and table rows
   `--tz-color-border-subtle`.
