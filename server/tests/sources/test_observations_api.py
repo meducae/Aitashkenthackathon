@@ -1,4 +1,5 @@
-"""GET /observations/datasets, /series and /factors over a snapshot built from the committed reference files."""
+"""GET /observations/datasets, /series and /factors over a snapshot built from the committed reference files, the
+synthetic uzex.uz monitoring fixture and the narx.stat.uz excerpts (tests/sources/fixtures/README.md)."""
 
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ BASE = "/api/v1/observations"
 
 
 @pytest.fixture(scope="module")
-def snapshot(engine: Any) -> Iterator[str]:
+def snapshot(engine: Any, synthetic_monitoring: Any, narxstat_excerpts: Any) -> Iterator[str]:
     settings = get_settings().model_copy(update={"registry_dir": None})
     store = LocalObjectStore(settings.objects_dir)
     pages, rates = regulatory.pages_from_reference(read_reference(reference_dir()))
@@ -52,17 +53,20 @@ def test_requires_market_read(client: Any, users: Any, snapshot: str) -> None:
 def test_datasets_for_a_product(client: Any, users: Any, snapshot: str) -> None:
     users.login(client, ["analyst"])
     ds = _sugar(client)
-    assert {"uzex_monitoring", "siat_3780", "narxtahlil_districts"} <= set(ds)
+    assert {"uzex_monitoring", "siat_3780", "narxstat_weekly"} <= set(ds)
+    assert "narxtahlil_districts" not in ds  # tuman-kuzatuv.csv is quarantined: no rows
     uzex = ds["uzex_monitoring"]
     assert (uzex["data_class"], uzex["market_type"], uzex["entity_level"], uzex["freq"]) == (
         "observed_public", "exchange", "seller", "day",
     )  # fmt: skip
     assert [t["price_type"] for t in uzex["price_types"] if t["primary"]] == ["range"]
     assert uzex["price_unit_label"] == "so‘m/t" and "uzex.uz" in uzex["source_url"]
-    assert ds["narxtahlil_districts"]["price_unit_label"] is None  # the source states no unit
+    assert ds["narxstat_weekly"]["price_unit_label"] == "so‘m/t"  # from 'birlik' kg
     every = {d["dataset_id"]: d for d in client.get(f"{BASE}/datasets").json()}
     assert every["siat_3780"]["price_unit_label"].startswith("birliklar har xil")  # kg, l and 10 dona overall
-    assert ds["narxtahlil_districts"]["entity_level"] == "product"
+    # district and region averages (district_aggregate, region_aggregate) are statistics, never sellers
+    assert ds["narxstat_weekly"]["entity_level"] == "product"
+    assert ds["narxstat_weekly"]["data_class"] == "aggregated_observations"
     assert ds["siat_3780"]["geography"] == "city" and ds["siat_3780"]["freq"] == "month"
     only = client.get(
         f"{BASE}/datasets", params={"product_id": "sugar", "data_class": "observed_public"}
@@ -95,7 +99,7 @@ def test_range_series_on_trading_days_with_gaps(client: Any, users: Any, snapsho
     body = client.get(
         f"{BASE}/series",
         params={"dataset_id": "uzex_monitoring", "product_key": key, "price_type": "range",
-                "date_from": "2024-11-15", "date_to": "2024-11-30"},
+                "date_from": "2026-10-02", "date_to": "2026-10-09"},
     ).json()  # fmt: skip
     table = body["tables"][0]
     assert [c["name"] for c in table["columns"]] == [
@@ -106,8 +110,8 @@ def test_range_series_on_trading_days_with_gaps(client: Any, users: Any, snapsho
         "entities",
     ]
     periods = [r[0] for r in table["rows"]]
-    assert "2024-11-16" not in periods and "2024-11-17" not in periods  # weekend, not a trading day
-    gap = next(r for r in table["rows"] if r[0] == "2024-11-19")
+    assert "2026-10-03" not in periods and "2026-10-04" not in periods  # weekend, not a trading day
+    gap = next(r for r in table["rows"] if r[0] == "2026-10-07")
     assert gap[1:] == [None, None, 0, 0]  # a trading day without observations is a gap, not unchanged
     assert any("dushanba–juma" in text for text in body["quality"]["limitations"])
     assert table["columns"][1]["unit"] == "so‘m/t" and table["columns"][1]["currency"] == "UZS"
@@ -152,8 +156,8 @@ def test_monthly_aggregation_counts_entities(client: Any, users: Any, snapshot: 
         },
     ).json()
     rows = body["tables"][0]["rows"]
-    assert rows[0][0] == "2024-03-01" and all(r[0].endswith("-01") for r in rows)
-    assert max(r[3] for r in rows) == 2 and sum(r[2] for r in rows) == 254
+    assert [r[0] for r in rows] == ["2026-09-01", "2026-10-01"]
+    assert max(r[3] for r in rows) == 2 and sum(r[2] for r in rows) == 29  # (19 + 10) minima
 
 
 def test_factors_default_to_the_official_source(client: Any, users: Any, snapshot: str) -> None:

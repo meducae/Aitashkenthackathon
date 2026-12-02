@@ -23,17 +23,19 @@ HEADER = ",".join(PRICE_CSV_V1)
 
 
 def test_uzex_monitoring_csv_has_four_daily_series() -> None:
-    parsed = uzex.parse_monitoring_csv((REF / "uzex-shakar-2024.csv").read_bytes())
+    """The synthetic monitoring fixture (fixtures/README.md): two sellers, a minimum and a maximum each."""
+    parsed = uzex.parse_monitoring_csv((FIXTURES / "uzex-synthetic-monitoring.csv").read_bytes())
     assert not parsed.errors
-    assert parsed.rows == len(parsed.prices) == 508
+    assert parsed.rows == len(parsed.prices) == 58
     series = {(p.entity_id, p.price_type) for p in parsed.prices}
     assert len(series) == 4
     assert {p.price_type for p in parsed.prices} == {"range_min", "range_max"}
     assert {p.unit for p in parsed.prices} == {"t"} and {p.freq for p in parsed.prices} == {"day"}
     assert {p.product_id for p in parsed.prices} == {"sugar"}
     assert all(p.real_identity and not p.owner_verified for p in parsed.prices)
-    assert len({p.key for p in parsed.prices}) == 508
+    assert len({p.key for p in parsed.prices}) == 58
     assert all("contractid=" in (p.source_url or "") for p in parsed.prices)
+    assert {p.entity_label for p in parsed.prices} == {"S-01 (sintetik)", "S-02 (sintetik)"}
 
 
 def test_siat_zero_is_missing_and_unit_comes_from_metadata() -> None:
