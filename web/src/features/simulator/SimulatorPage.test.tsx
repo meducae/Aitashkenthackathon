@@ -84,6 +84,27 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     expect(screen.getByText(/simulation\.run ruxsati kerak/)).toBeTruthy()
   })
 
+  it('opens the editor prefilled from the one-month scenario, with the mapping named as approximate', async () => {
+    permissions.add('simulation.run')
+    const calls = stubApi()
+    renderPage('/simulyator?oldindan=bir-oylik&fx=10&mahalliy=5')
+    expect(await screen.findByText('Bir oylik ssenariydan: taxminiy moslik')).toBeTruthy()
+    const form = await screen.findByRole('form', { name: 'Ssenariy muharriri' })
+    expect((within(form).getByRole('textbox', { name: /Ssenariy nomi/ }) as HTMLInputElement).value).toContain('taxminiy moslik')
+    fireEvent.click(within(form).getByRole('button', { name: 'Tekshirish va saqlash' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.pathname.endsWith('/simulation/scenarios'))).toBe(true))
+    const posted = calls.find((c) => c.method === 'POST' && c.url.pathname.endsWith('/simulation/scenarios'))!.body as {
+      products: string[]
+      shocks: { target: string; unit: string; value: number; product_keys: string[] }[]
+    }
+    expect(posted.products).toEqual(['shakar'])
+    expect(posted.shocks.map((s) => [s.target, s.unit, s.value, s.product_keys])).toEqual([
+      ['usd_uzs', 'percent_change', 10, []],
+      ['wholesale_price', 'percent_change', 5, ['shakar']],
+      ['fuel_transport', 'percent_change', 5, []],
+    ])
+  })
+
   it('saves a scenario through the server and shows its validation errors instead of a run button', async () => {
     permissions.add('simulation.run')
     const calls = stubApi()

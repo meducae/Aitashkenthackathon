@@ -27,12 +27,18 @@ from xray.modules.sources import ingest, regions
 from xray.modules.sources import products as catalog
 from xray.modules.sources.adapters.uzex import ContractInfo
 from xray.settings import REPO_ROOT, Settings, get_settings
-from xray.warehouse.build import observed
+from xray.warehouse.build import exchange, observed
 from xray.warehouse.build import registry as registry_build
 from xray.warehouse.build.profiles import profile_tables
 from xray.warehouse.contract import CONTRACT_VERSION, contract_tables, create_contract_tables
 
-PUBLIC_SOURCES = ("uzex_monitoring", "uzex_weekly_quotes", "siat_3780", "narxtahlil_districts")
+PUBLIC_SOURCES = (
+    "uzex_monitoring",
+    "uzex_weekly_quotes",
+    "siat_3780",
+    "narxtahlil_districts",
+    "narxstat_weekly",
+)
 
 
 @dataclass
@@ -179,6 +185,10 @@ def _source_file_rows(con: duckdb.DuckDBPyConnection, dataset_id: str, rows: lis
             [str(row.id), dataset_id, row.original_name, row.sha256, row.bytes, row.row_count or 0,
              json.dumps(row.columns or [], ensure_ascii=False), "utf-8", row.origin_ref],
         )  # fmt: skip
+        con.execute(
+            "INSERT OR IGNORE INTO meta.source_file_receipts VALUES (?, ?, ?)",
+            [str(row.id), row.received_at, row.origin],
+        )
 
 
 def _write_dataset(
@@ -194,6 +204,7 @@ def _write_dataset(
         [d.dataset_id, d.source_id, d.label, d.data_class, d.observation_kind, span[0], span[1], d.rows,
          json.dumps(d.notes, ensure_ascii=False), d.calendar_id],
     )  # fmt: skip
+    observed.write_publication(con, d)
 
 
 def build_into(
@@ -286,6 +297,9 @@ def build_into(
             _write_dataset(con, d)
             _source_file_rows(con, d.dataset_id, rows)
             datasets.append(d)
+        stats["exchange_coverage"] = exchange.write_exchange_coverage(
+            con, inputs.files.get("uzex_contracts", []), listing
+        )
         mark("public")
 
         for row in inputs.files.get("price_observation_csv", []):

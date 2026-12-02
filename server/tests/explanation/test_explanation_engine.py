@@ -11,7 +11,7 @@ import pytest
 from xray.contracts.dna import ExplanationOut, ExplanationRequest, FactorOut
 from xray.core.errors import UnprocessableData
 from xray.core.schemas import Provenance
-from xray.modules.explanation.engine import MODEL_VERSION, evidence_state, explain
+from xray.modules.explanation.engine import MODEL_VERSION, evidence_state, explain, minor_contribution
 from xray.modules.market_dna.testing import TRUTH as WORLD
 from xray.modules.market_dna.testing import UZEX
 from xray.warehouse.access import AnalyticsContextImpl
@@ -66,8 +66,10 @@ def test_idiosyncratic_move_stays_in_the_residual(world: AnalyticsContextImpl) -
     out = world_event(world, "R5", WORLD.idiosyncratic_week)
     assert_arithmetic(out)
     assert out.residual_change_pct == pytest.approx(6.0, abs=0.4)
-    assert factor(out, "common_market_shock").evidence_state == "contradicted_by_available_data"
-    assert factor(out, "wholesale_price").evidence_state == "contradicted_by_available_data"
+    for name in ("common_market_shock", "wholesale_price"):  # both acted the move's way, each < 10 % of it
+        small = factor(out, name)
+        assert small.evidence_state == "consistent_with_available_data"
+        assert 0 < small.details["minor_contribution"] < 0.1  # type: ignore[operator]
     assert out.diagnostics["residual_z"] > 5
     pi = out.prediction_interval
     assert pi is not None and not (pi.ci_low <= out.observed_change_pct <= pi.ci_high)  # type: ignore[operator]
@@ -196,19 +198,19 @@ def test_short_history_gives_no_decomposition(fixture: AnalyticsContextImpl) -> 
 
 
 def test_real_exchange_series(reference: AnalyticsContextImpl) -> None:
-    """uzex.uz Angren Shakar, daily minimum: an observed price change explained with observed inputs only."""
+    """Synthetic uzex.uz-shaped S-01, daily minimum: a price change explained with observed-class inputs only."""
     row = (
         reference.duck()
         .execute(
             "WITH s AS (SELECT obs_date, price_value, lag(price_value) OVER (ORDER BY obs_date) AS prev"
-            " FROM obs.price_observations WHERE dataset_id = ? AND entity_id = 'uzex-17065' AND price_type = 'range_min')"
+            " FROM obs.price_observations WHERE dataset_id = ? AND entity_id = 'uzex-s01' AND price_type = 'range_min')"
             " SELECT obs_date FROM s WHERE prev IS NOT NULL AND price_value <> prev ORDER BY obs_date OFFSET 6 LIMIT 1",
             [UZEX],
         )
         .fetchone()
     )
     assert row is not None
-    req = ExplanationRequest(dataset_id=UZEX, product_key="sugar~uzexts2", entity_id="uzex-17065",
+    req = ExplanationRequest(dataset_id=UZEX, product_key="sugar~uzexts2", entity_id="uzex-s01",
                              price_type="range_min", event_start=row[0], event_end=row[0])  # fmt: skip
     out = explain(reference, req).out
     assert out.context.provenance == Provenance.estimated_parameters
@@ -242,17 +244,57 @@ def test_requests_that_cannot_be_explained_are_422(
 
 
 @pytest.mark.parametrize(
-    ("contribution", "se", "observed", "state"),
+    ("contribution", "se", "observed", "state", "minor"),
     [
-        (0.05, 0.01, 0.06, "supported_by_available_data"),
-        (-0.05, 0.01, -0.06, "supported_by_available_data"),  # signs are aligned with the move
-        (0.03, 0.02, 0.06, "consistent_with_available_data"),
-        (-0.03, 0.01, 0.06, "contradicted_by_available_data"),
-        (0.001, 0.001, 0.06, "contradicted_by_available_data"),  # can explain < 10 % at most
-        (-0.01, 0.03, 0.06, "insufficient_evidence"),
-        (0.05, 0.01, 0.002, "contradicted_by_available_data"),  # predicts a material move that did not happen
-        (0.002, 0.003, 0.001, "consistent_with_available_data"),
+        (0.05, 0.01, 0.06, "supported_by_available_data", None),
+        (-0.05, 0.01, -0.06, "supported_by_available_data", None),  # signs are aligned with the move
+        (
+            0.0061,
+            0.001,
+            0.06,
+            "supported_by_available_data",
+            None,
+        ),  # lo > 0 and c just above 10 % of the move
+        (
+            0.0059,
+            0.001,
+            0.06,
+            "consistent_with_available_data",
+            0.0059 / 0.06,
+        ),  # just below: a minor contribution
+        (
+            0.004,
+            0.001,
+            0.10,
+            "consistent_with_available_data",
+            0.04,
+        ),  # significant on the move's side, but small
+        (-0.004, 0.001, -0.10, "consistent_with_available_data", 0.04),
+        (0.03, 0.02, 0.06, "consistent_with_available_data", None),  # interval includes 0, point material
+        (
+            0.001,
+            0.001,
+            0.06,
+            "consistent_with_available_data",
+            0.001 / 0.06,
+        ),  # interval includes 0, point small
+        (-0.03, 0.01, 0.06, "contradicted_by_available_data", None),  # wholly on the other side
+        (-0.01, 0.005, 0.06, "contradicted_by_available_data", None),  # hi just below 0
+        (-0.01, 0.0052, 0.06, "insufficient_evidence", None),  # hi just above 0, c < 0
+        (-0.01, 0.03, 0.06, "insufficient_evidence", None),
+        (
+            0.05,
+            0.01,
+            0.002,
+            "contradicted_by_available_data",
+            None,
+        ),  # predicts a material move that did not happen
+        (0.002, 0.003, 0.001, "consistent_with_available_data", None),  # immaterial move: no share of it
     ],
 )
-def test_evidence_state_rule(contribution: float, se: float, observed: float, state: str) -> None:
+def test_evidence_state_rule(
+    contribution: float, se: float, observed: float, state: str, minor: float | None
+) -> None:
     assert evidence_state(contribution, se, observed) == state
+    share = minor_contribution(contribution, se, observed)
+    assert share == (None if minor is None else pytest.approx(minor, abs=1e-12))

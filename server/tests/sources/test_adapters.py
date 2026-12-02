@@ -6,32 +6,41 @@ import io
 import zipfile
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
 from xray.core.errors import UnprocessableData
 from xray.modules.sources.adapters import public, uzex
-from xray.modules.sources.adapters.common import UNKNOWN_UNIT, price_per_normalized_unit, split_seller
+from xray.modules.sources.adapters.common import (
+    UNKNOWN_UNIT,
+    price_per_normalized_unit,
+    product_for_name,
+    split_seller,
+)
 from xray.modules.sources.adapters.price_csv import PRICE_CSV_V1, parse_price_csv
 from xray.modules.sources.files import drift, guard_archive, sniff
 from xray.settings import get_settings
 
 REF = get_settings().reference_dir
+FIXTURES = Path(__file__).parent / "fixtures"
 HEADER = ",".join(PRICE_CSV_V1)
 
 
 def test_uzex_monitoring_csv_has_four_daily_series() -> None:
-    parsed = uzex.parse_monitoring_csv((REF / "uzex-shakar-2024.csv").read_bytes())
+    """The synthetic monitoring fixture (fixtures/README.md): two sellers, a minimum and a maximum each."""
+    parsed = uzex.parse_monitoring_csv((FIXTURES / "uzex-synthetic-monitoring.csv").read_bytes())
     assert not parsed.errors
-    assert parsed.rows == len(parsed.prices) == 508
+    assert parsed.rows == len(parsed.prices) == 58
     series = {(p.entity_id, p.price_type) for p in parsed.prices}
     assert len(series) == 4
     assert {p.price_type for p in parsed.prices} == {"range_min", "range_max"}
     assert {p.unit for p in parsed.prices} == {"t"} and {p.freq for p in parsed.prices} == {"day"}
     assert {p.product_id for p in parsed.prices} == {"sugar"}
     assert all(p.real_identity and not p.owner_verified for p in parsed.prices)
-    assert len({p.key for p in parsed.prices}) == 508
+    assert len({p.key for p in parsed.prices}) == 58
     assert all("contractid=" in (p.source_url or "") for p in parsed.prices)
+    assert {p.entity_label for p in parsed.prices} == {"S-01 (sintetik)", "S-02 (sintetik)"}
 
 
 def test_siat_zero_is_missing_and_unit_comes_from_metadata() -> None:
@@ -103,6 +112,70 @@ def test_price_csv_rejects_a_changed_header() -> None:
     assert not parsed.prices and parsed.errors[0].code == "header" and parsed.errors[0].line == 1
 
 
+def test_price_csv_conflicting_prices_reject_every_row_of_the_key() -> None:
+    """Parity with surveillance's verify-upload: one key with different prices rejects all its rows, the first
+    included ("Zid narx"); the same price again is an exact duplicate, of which only the later row is rejected."""
+    rows = [
+        HEADER,
+        "2026-11-02,Do‘kon,,sugar,1 kg,kg,retail_shelf,14900,,,",  # 2: conflicts with 4 and 6
+        "2026-11-02,Do‘kon,,sugar,1 kg,kg,retail_shelf,14900.00,,,",  # 3: the same price as 2 -> duplicate
+        "2026-11-02,Do‘kon,,sugar,1 kg,kg,retail_shelf,15100,,,",  # 4
+        "2026-11-02,Do‘kon,,sugar,5 kg,kg,retail_shelf,15100,,,",  # 5: another spec, another key: kept
+        "2026-11-02,Do‘kon,,sugar,1 kg,kg,retail_shelf,15300,,,",  # 6
+        "2026-11-03,Do‘kon,,sugar,1 kg,kg,retail_shelf,14900,,,",  # 7: another day: kept
+    ]
+    parsed = parse_price_csv("\n".join(rows).encode(), "observed_authorized", date(2026, 12, 1))
+    assert sorted(p.line for p in parsed.prices) == [5, 7]
+    assert [(e.line, e.code) for e in parsed.errors] == [
+        (2, "conflicting_price"), (3, "invalid_row"), (4, "conflicting_price"), (6, "conflicting_price"),
+    ]  # fmt: skip
+    by_line = {e.line: e.message for e in parsed.errors}
+    assert by_line[2] == "Zid narx: 4, 6-qatorlar bilan bir kalit, narxlar farq qiladi"
+    assert by_line[4] == "Zid narx: 2, 6-qatorlar bilan bir kalit, narxlar farq qiladi"
+    assert "2-qatorda bor" in by_line[3]
+    two = parse_price_csv("\n".join(rows[:2] + rows[3:4]).encode(), "observed_authorized", date(2026, 12, 1))
+    assert [e.message for e in two.errors][0] == "Zid narx: 3-qator bilan bir kalit, narxlar farq qiladi"
+
+
+def test_price_csv_rejects_control_characters_and_keeps_line_numbers() -> None:
+    rows = [
+        HEADER,
+        "2026-11-02,Do‘kon\x00,,sugar,1 kg,kg,retail_shelf,14900,,,",  # 2: NUL in entity
+        '2026-11-02,"Do‘kon\nikki",,sugar,1 kg,kg,retail_shelf,14901,,,',  # 3-4: a line break inside a cell
+        "2026-11-02,Do‘kon,,sugar,1\tkg,kg,retail_shelf,14902,,,",  # 5: a tab is allowed
+        "2026-11-02,Do‘kon,,sugar,1 kg\x1b,kg,retail_shelf,14903,,,",  # 6: ESC in spec
+    ]
+    parsed = parse_price_csv("\n".join(rows).encode(), "observed_authorized", date(2026, 12, 1))
+    assert [(e.line, e.code) for e in parsed.errors] == [
+        (2, "invalid_text"),
+        (3, "invalid_text"),
+        (6, "invalid_text"),
+    ]
+    assert "U+0000" in parsed.errors[0].message and "U+000A" in parsed.errors[1].message
+    assert [p.line for p in parsed.prices] == [5]  # the line where the row starts, as lineage reads it
+
+
+def test_price_csv_v1_1_events_need_a_note_and_its_source() -> None:
+    header = HEADER + ",omil_turi,omil_izohi,omil_manbasi"
+    rows = [
+        header,
+        "2026-11-02,Do‘kon,,sugar,1 kg,kg,retail_shelf,14900,,,,aksiya,Hafta oxiri chegirmasi,do‘kon e’loni 02.11",
+        "2026-11-03,Do‘kon,,sugar,1 kg,kg,retail_shelf,15900,,,,aksiya,Chegirma tugadi,",  # no source: dropped
+        "2026-11-04,Do‘kon,,sugar,1 kg,kg,retail_shelf,15900,,,,,,",  # no event
+        "2026-11-05,Do‘kon,,sugar,1 kg,kg,retail_shelf,15900,,,",  # too few columns for v1.1
+    ]
+    parsed = parse_price_csv("\n".join(rows).encode(), "observed_authorized", date(2026, 12, 1))
+    assert [(e.line, e.code) for e in parsed.errors] == [(5, "row_width")]
+    first, second, third = parsed.prices
+    assert (first.event_type, first.event_note, first.event_source) == (
+        "aksiya", "Hafta oxiri chegirmasi", "do‘kon e’loni 02.11",
+    )  # fmt: skip
+    assert second.event_type is second.event_note is second.event_source is None and third.event_note is None
+    assert parsed.meta["events_without_source"] == "1"
+    partial = parse_price_csv((HEADER + ",omil_turi\n").encode(), "observed_authorized", date(2026, 12, 1))
+    assert partial.errors[0].code == "header"
+
+
 def test_split_seller_and_units() -> None:
     assert split_seller("Сахар ТС-2, ООО «ANGREN SHAKAR»")[1].endswith("ANGREN SHAKAR»")
     assert price_per_normalized_unit(Decimal("14900"), "kg") == (Decimal("14900000"), "t")
@@ -160,3 +233,102 @@ def test_synthetic_upload_ids_are_codes_not_names() -> None:
     assert (
         record.owner_id is not None and record.owner_id.startswith("O-") and "Olmazor" not in record.owner_id
     )
+
+
+# ------------------------------------------------------------------------------------------- narx.stat.uz weekly
+def test_narxstat_weekly_rows_keep_level_unit_region_and_exact_value() -> None:
+    """Excerpt of the user's 25.11.2026 file (tests/sources/fixtures/README.md): excerpt line 7 is line 4515 there."""
+    parsed = public.parse_narxstat_csv((FIXTURES / "narxstat-2026-11-25-excerpt.csv").read_bytes())
+    assert not parsed.errors and parsed.rows == len(parsed.prices) == 8
+    assert parsed.encoding == "utf-8-sig"
+    by_line = {p.line: p for p in parsed.prices}
+    sugar = by_line[7]
+    assert (sugar.product_id, sugar.raw_value, sugar.unit) == ("sugar", "12916.666666666666", "t")
+    assert (
+        sugar.price == Decimal("12916.666666666666") * 1000
+    )  # per kg as published -> per t, nothing rounded
+    assert (sugar.entity_id, sugar.entity_type, sugar.price_type) == (
+        "narxstat:1726290", "district_aggregate", "district_average",
+    )  # fmt: skip
+    assert (sugar.region_id, sugar.district, sugar.entity_label) == (
+        "toshkent_shahri", "Yashnobod tumani", "Yashnobod tumani",
+    )  # fmt: skip
+    assert (
+        sugar.obs_date == date(2026, 11, 23) and sugar.freq == "week"
+    )  # the Monday; the Wednesday is in notes
+    assert sugar.notes["published_date"] == "2026-11-25" and sugar.published_unit == "so‘m/kg"
+    region = by_line[6]
+    assert (region.entity_id, region.entity_type, region.price_type, region.district) == (
+        "narxstat:1726", "region_aggregate", "average_market", None,
+    )  # fmt: skip
+    assert region.entity_label == "Toshkent shahri (o‘rtacha)" and region.series_id != sugar.series_id
+    eggs = by_line[5]
+    assert (eggs.unit, eggs.region_id) == ("pcs", "andijon")
+    assert eggs.price == Decimal("12929.890872718253") / 10  # "10 dona": the price of one egg
+    assert (by_line[8].unit, by_line[9].unit, by_line[9].product_id) == ("l", "m3", "methane")
+    assert by_line[2].price == Decimal("18562500")  # 18 562.5 so‘m/kg exactly, as the file has it
+    # Not the 716 list's goods: bread from first-grade flour and fresh milk keep their own products.
+    assert (by_line[3].product_id, by_line[4].product_id) == ("bread", "milk_fresh")
+
+
+def test_narxstat_weekly_change_is_computed_from_the_stored_values() -> None:
+    """Yashnobod sugar: 13 000 on 18.11, 12 916.666… on 25.11, a change of −83.33 so‘m/kg (−83 at whole so‘m)."""
+    weeks = [
+        public.parse_narxstat_csv((FIXTURES / f"narxstat-2026-11-{d}-excerpt.csv").read_bytes())
+        for d in (18, 25)
+    ]
+    before, after = (next(p for p in w.prices if p.series_id == "narxstat:1726290:174") for w in weeks)
+    assert (before.obs_date, after.obs_date) == (date(2026, 11, 16), date(2026, 11, 23))
+    change_per_kg = (after.price - before.price) / 1000
+    assert change_per_kg.quantize(Decimal("0.01")) == Decimal("-83.33")
+    assert change_per_kg.quantize(Decimal("1")) == Decimal("-83")
+
+
+def test_narxstat_weekly_refuses_what_it_cannot_vouch_for() -> None:
+    data = (FIXTURES / "narxstat-2026-11-25-excerpt.csv").read_bytes()
+    header, *rows = data.decode("utf-8-sig").split("\r\n")
+    wrong = public.parse_narxstat_csv(("\r\n".join([header.replace("narx_som", "narx"), *rows])).encode())
+    assert [e.code for e in wrong.errors] == ["header"] and not wrong.prices
+    edited = [
+        rows[0].replace(";Guruch;", ";Guruch (import);"),  # a code whose published name changed
+        rows[4].replace(";kg;", ";qop;"),  # a unit the adapter does not know
+        rows[6].replace(";Toshkent shahri;", ";Nomaʼlum;"),
+        rows[1].replace(";tuman;", ";mahalla;"),
+        rows[2].replace(";11800", ";0"),
+        rows[3].rsplit(";", 1)[0],  # a truncated row: one field short
+        rows[5] + ";izoh",  # one field too many: the columns would be misread
+        rows[7].replace(";5849.8", ";5 849,8 – 5 900"),  # a range, not a price
+    ]
+    parsed = public.parse_narxstat_csv(("\r\n".join([header, *edited])).encode())
+    assert [(e.line, e.code) for e in parsed.errors] == [
+        (2, "product_name_changed"), (3, "unknown_unit"), (4, "unknown_region"), (5, "unknown_level"),
+        (6, "non_positive_price"), (7, "invalid_record"), (8, "invalid_record"), (9, "invalid_record"),
+    ]  # fmt: skip
+    assert (
+        parsed.rows == 8 and parsed.prices == []
+    )  # every rejected row is left out, none stored half-understood
+    assert "10 ta maydon" in parsed.errors[5].message and "12 ta maydon" in parsed.errors[6].message
+
+
+def test_diesel_engine_oil_is_not_diesel_fuel() -> None:
+    """uzex.uz weekly quotes list "Dizel moyi …" (engine oil) next to "Dizel yoqilg‘isi …"; only the fuel is diesel."""
+    for name in ("Dizel moyi M10 G2K bochkalarda 205l (dona)", "Dizel moyi M14B2 kanistrlarda 20 l (litr)"):
+        assert product_for_name(name) is None
+    for name in ("Dizel yoqilg'isi EVRO EKO К-4 (litr)", "Dizel yoqilg‘isi", "Dizel yo‘ilg‘isi EVRO L-K-4",
+                 "Дизельное топливо ЕВРО"):  # fmt: skip
+        assert product_for_name(name) == "diesel"
+
+
+def test_price_csv_one_seller_in_two_regions_is_two_observations() -> None:
+    """xray-surveillance's case: the same seller, product and day in two regions are separate observations."""
+    rows = [
+        HEADER,
+        "2026-11-02,Sut Savdo,,milk_packaged,2.5 %,l,retail_shelf,10000,,Toshkent shahri,",
+        "2026-11-02,Sut Savdo,,milk_packaged,2.5 %,l,retail_shelf,14000,,Samarqand,",
+        "2026-11-02,Sut Savdo,,milk_packaged,2.5 %,l,retail_shelf,14500,,Samarqand,",  # same region: a conflict
+        "2026-11-03,Sut Savdo,,milk_packaged,2.5 %,l,retail_shelf,10100,,,",  # no region: key as before
+    ]
+    parsed = parse_price_csv("\n".join(rows).encode(), "observed_authorized", date(2026, 12, 1))
+    assert [(e.line, e.code) for e in parsed.errors] == [(3, "conflicting_price"), (4, "conflicting_price")]
+    assert [(r.line, r.region_id) for r in parsed.prices] == [(2, "toshkent_shahri"), (5, None)]
+    assert parsed.prices[0].key[-1] == "toshkent_shahri" and len(parsed.prices[1].key) == 6

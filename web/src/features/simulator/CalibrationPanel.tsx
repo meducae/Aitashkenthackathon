@@ -227,15 +227,36 @@ type ParamRecord = {
   identifiability: string
   source: string
   uncertainty?: Record<string, number> | null
-  /** calibrated values: the check on the independent window (passed | validation_insufficient | not_tested) */
-  validation?: { status: string; z?: number | null; reason?: string | null } | null
+  /** calibrated values: the check on the independent window (session/simulation 516ad0f adds label_uz, the interval,
+   * the detectable difference and their unit, which is the target's unit, not the parameter's) */
+  validation?: {
+    status: string
+    label_uz?: string | null
+    z?: number | null
+    reason?: string | null
+    validation_interval?: [number, number] | null
+    detectable_difference?: number | null
+    unit?: string | null
+  } | null
 }
 
-/** record.validation.status (session/simulation 9d001e8); an unknown status is shown as the server sent it. */
+/** record.validation.status when the server sends no label_uz (before 516ad0f); otherwise its label is shown as given. */
 const VALIDATION_UZ: Record<string, string> = {
   passed: 'O‘tdi (|z| ≤ 2)',
+  passed_low_power: 'Tasdiqlandi (kuchsiz test)',
   validation_insufficient: 'Tekshiruv uchun ma’lumot yetarli emas: faollashtirilmaydi',
   not_tested: 'Tekshiruv belgilanmagan',
+}
+
+/** The check's interval and detectable difference, in the target's unit (not the parameter's), or null. */
+function validationScale(v: NonNullable<ParamRecord['validation']>): string | null {
+  const unit = v.unit ? ` ${v.unit}` : ''
+  const parts: string[] = []
+  const iv = v.validation_interval
+  if (Array.isArray(iv) && iv.length === 2 && iv.every((x) => typeof x === 'number'))
+    parts.push(`tekshiruv oralig‘i ${formatNumber(iv[0], 3)} … ${formatNumber(iv[1], 3)}${unit}`)
+  if (typeof v.detectable_difference === 'number') parts.push(`aniqlanadigan farq ${formatNumber(v.detectable_difference, 3)}${unit}`)
+  return parts.length ? `${parts.join('; ')} (maqsad birligida)` : null
 }
 
 function ParameterTable({ parameters }: { parameters: ParameterSet }) {
@@ -261,9 +282,10 @@ function ParameterTable({ parameters }: { parameters: ParameterSet }) {
         p.validation ? (
           <span className={styles.sourceCell}>
             <span>
-              {VALIDATION_UZ[p.validation.status] ?? p.validation.status}
+              {p.validation.label_uz || (VALIDATION_UZ[p.validation.status] ?? p.validation.status)}
               {typeof p.validation.z === 'number' ? ` · z ${formatNumber(p.validation.z, 2)}` : ''}
             </span>
+            {validationScale(p.validation) && <span className={styles.muted}>{validationScale(p.validation)}</span>}
             {p.validation.reason && <span className={styles.muted}>{p.validation.reason}</span>}
           </span>
         ) : (

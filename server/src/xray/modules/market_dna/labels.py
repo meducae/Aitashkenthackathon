@@ -5,9 +5,10 @@ from __future__ import annotations
 PARAMETER_LABELS: dict[str, str] = {
     "observation_coverage": "Kuzatuv qamrovi",
     "price_change_frequency": "Narx o‘zgarish chastotasi",
+    "bound_change_frequency": "E’lon qilingan chegaraning o‘zgarish chastotasi",
     "median_positive_change": "O‘sishlar medianasi",
     "median_negative_change": "Pasayishlar medianasi",
-    "median_unchanged_duration": "O‘zgarmagan narx davomiyligi (mediana)",
+    "median_unchanged_duration": "O‘zgarmagan narx davomiyligi (Kaplan–Meier medianasi)",
     "volatility": "O‘zgaruvchanlik (Δlog standart og‘ishi)",
     "upward_episodes": "Ketma-ket o‘sish epizodlari",
     "structural_change_frequency": "Tuzilmaviy o‘zgarishlar chastotasi",

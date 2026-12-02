@@ -1,8 +1,10 @@
-"""Price observation CSV v1 (docs/data/PRICE_OBSERVATION_CSV.md): the judge's or an analyst's upload.
+"""Price observation CSV v1/v1.1 (docs/data/PRICE_OBSERVATION_CSV.md): the judge's or an analyst's upload.
 
 Header, exactly: date,entity,owner,product,spec,unit,price_type,price,quantity,region,source_row
+v1.1 may add, after them and all three together: omil_turi,omil_izohi,omil_manbasi (a documented event).
 Every column is validated; a rejected row is reported with its line number (the header is line 1, so the first data
 row is line 2 in reports) and the reason. The file carries one declared data class, which every row inherits.
+The build and surveillance's verify-upload both call parse_price_csv, so they exclude exactly the same rows.
 """
 
 from __future__ import annotations
@@ -43,6 +45,20 @@ EXCHANGE_TYPES = ("range_min", "range_max", "initial_offered", "exchange_quote")
 REAL_IDENTITY_CLASSES = ("observed_public", "observed_authorized")
 _DECIMAL = re.compile(r"^\d+(?:\.\d{1,4})?$")
 MAX_TEXT = 200
+MAX_NOTE = 500
+PRICE_CSV_EVENTS = ("omil_turi", "omil_izohi", "omil_manbasi")  # v1.1, optional, all three or none
+TEXT_COLUMNS = (
+    "entity",
+    "owner",
+    "product",
+    "spec",
+    "unit",
+    "price_type",
+    "region",
+    "source_row",
+    *PRICE_CSV_EVENTS,
+)
+_CONTROL = re.compile(r"[\x00-\x08\x0a-\x1f]")  # control characters; a tab (\x09) is allowed
 
 
 def market_type(price_type: str) -> str:
@@ -57,6 +73,10 @@ def entity_code(entity: str, prefix: str = "E-") -> str:
     return prefix + hashlib.sha256(entity.encode("utf-8")).hexdigest()[:8]
 
 
+def _lines_text(lines: list[int]) -> str:
+    return ", ".join(map(str, lines)) + ("-qator" if len(lines) == 1 else "-qatorlar")
+
+
 def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
     try:
         text = data.decode("utf-8-sig")
@@ -69,26 +89,42 @@ def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
     out = Parsed(
         columns=header, encoding="utf-8-sig" if data.startswith(b"\xef\xbb\xbf") else "utf-8", rows=0
     )
-    if tuple(h.strip() for h in header) != PRICE_CSV_V1:
+    columns = tuple(h.strip() for h in header)
+    if columns not in (PRICE_CSV_V1, PRICE_CSV_V1 + PRICE_CSV_EVENTS):
         out.errors.append(
             RecordError(
-                1, "header", "sarlavha CSV v1 ga mos emas: " + ",".join(PRICE_CSV_V1), ",".join(header)[:300]
+                1,
+                "header",
+                "sarlavha CSV v1 ga mos emas: "
+                + ",".join(PRICE_CSV_V1)
+                + " (v1.1: oxirida "
+                + ",".join(PRICE_CSV_EVENTS)
+                + ")",
+                ",".join(header)[:300],
             )
         )
         return out
-    seen_keys: dict[tuple[str, ...], int] = {}
+    # key -> price -> first line with that price: the same price again is an exact duplicate (the later row is
+    # rejected); a different price is a conflict, and every row of a conflicting key is rejected (second pass).
+    seen_prices: dict[tuple[str, ...], dict[Decimal, int]] = {}
+    accepted: dict[tuple[str, ...], list[tuple[int, str]]] = {}  # key -> (line, excerpt) of rows kept so far
     seen_rows: dict[str, int] = {}
-    for index, row in enumerate(reader, start=2):
+    end = 1  # the last physical line read; a record's line is its first physical line
+    for row in reader:
+        index, end = end + 1, reader.line_num
         if not any(cell.strip() for cell in row):
             continue
         out.rows += 1
         problems: list[tuple[str, str]] = []
-        if len(row) != len(PRICE_CSV_V1):
-            out.errors.append(
-                RecordError(index, "row_width", f"{len(row)} ustun, kutilgan {len(PRICE_CSV_V1)}")
-            )
+        if len(row) != len(columns):
+            out.errors.append(RecordError(index, "row_width", f"{len(row)} ustun, kutilgan {len(columns)}"))
             continue
-        values = dict(zip(PRICE_CSV_V1, (c.strip() for c in row), strict=True))
+        raw = dict(zip(columns, row, strict=True))
+        for column in TEXT_COLUMNS:
+            bad = _CONTROL.search(raw.get(column, ""))
+            if bad:
+                problems.append(("text", f"{column}: boshqaruv belgisi U+{ord(bad.group()):04X}"))
+        values = {c: v.strip() for c, v in raw.items()}
         day: date | None = None
         try:
             day = (
@@ -104,9 +140,12 @@ def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
             problems.append(("date", f"sana fayl qabul qilingan kundan keyin ({received_on.isoformat()})"))
         if not values["entity"]:
             problems.append(("entity", "bo‘sh"))
-        for column in ("entity", "owner", "spec", "source_row"):
-            if len(values[column]) > MAX_TEXT:
+        for column in ("entity", "owner", "spec", "source_row", "omil_turi"):
+            if len(values.get(column, "")) > MAX_TEXT:
                 problems.append((column, f"{MAX_TEXT} belgidan uzun"))
+        for column in ("omil_izohi", "omil_manbasi"):
+            if len(values.get(column, "")) > MAX_NOTE:
+                problems.append((column, f"{MAX_NOTE} belgidan uzun"))
         if values["product"] not in catalog.BY_ID:
             problems.append(("product", f"katalogda yo‘q: {values['product']!r}"))
         if values["unit"] not in UNITS_V1:
@@ -134,24 +173,26 @@ def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
             first = seen_rows.get(values["source_row"])
             if first is not None:
                 problems.append(("source_row", f"{first}-qatorda takrorlangan"))
-        key = (
+        # One observation per date, seller, product, spec, unit, price type and region: the same seller's price in two
+        # regions is two observations, never a duplicate or a conflict. The region joins the key only when the row
+        # states one, so observation ids of files without regions stay as they were.
+        key: tuple[str, ...] = (
             values["date"], values["entity"], values["product"], spec_text(values["spec"]), values["unit"],
-            values["price_type"],
+            values["price_type"], *((region_id,) if region_id else ()),
         )  # fmt: skip
-        if key in seen_keys:
-            problems.append(("row", f"xuddi shu kuzatuv {seen_keys[key]}-qatorda bor"))
+        if price is not None and price in seen_prices.get(key, {}):
+            problems.append(("row", f"xuddi shu kuzatuv {seen_prices[key][price]}-qatorda bor"))
+        excerpt = ",".join(row)[:300]
         if problems:
             out.errors.append(
                 RecordError(
-                    index,
-                    "invalid_" + problems[0][0],
-                    "; ".join(f"{c}: {m}" for c, m in problems),
-                    ",".join(row)[:300],
+                    index, "invalid_" + problems[0][0], "; ".join(f"{c}: {m}" for c, m in problems), excerpt
                 )
             )
             continue
         assert day is not None and price is not None
-        seen_keys[key] = index
+        seen_prices.setdefault(key, {})[price] = index
+        accepted.setdefault(key, []).append((index, excerpt))
         if values["source_row"]:
             seen_rows[values["source_row"]] = index
         published = UNITS_V1[values["unit"]]
@@ -163,6 +204,10 @@ def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
         # Synthetic and simulated files never carry a name as an identity: the id is the code too.
         entity_label = values["entity"] if real else entity_code(values["entity"])
         owner = values["owner"] if real or not values["owner"] else entity_code(values["owner"], "O-")
+        # An event counts only with its note and its source; a type alone, or a note without a source, is dropped.
+        stated = bool(values.get("omil_izohi") and values.get("omil_manbasi"))
+        if not stated and any(values.get(c) for c in PRICE_CSV_EVENTS):
+            out.meta["events_without_source"] = str(int(out.meta.get("events_without_source", "0")) + 1)
         out.prices.append(
             PriceRecord(
                 line=index,
@@ -189,6 +234,28 @@ def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
                 quantity=norm_qty,
                 key=key,
                 notes={"source_row": values["source_row"]} if values["source_row"] else {},
+                event_type=(values.get("omil_turi") or None) if stated else None,
+                event_note=values["omil_izohi"] if stated else None,
+                event_source=values["omil_manbasi"] if stated else None,
             )
         )
+    # Conflicting prices ("Zid narx"): one key, different prices -> every such row is rejected, the first included.
+    conflicting: dict[int, str] = {}
+    for group, rows in accepted.items():
+        if len(seen_prices[group]) > 1:
+            lines = [line for line, _ in rows]
+            for line, excerpt in rows:
+                others = [other for other in lines if other != line]
+                conflicting[line] = excerpt
+                out.errors.append(
+                    RecordError(
+                        line,
+                        "conflicting_price",
+                        f"Zid narx: {_lines_text(others)} bilan bir kalit, narxlar farq qiladi",
+                        excerpt,
+                    )
+                )
+    if conflicting:
+        out.prices = [p for p in out.prices if p.line not in conflicting]
+        out.errors.sort(key=lambda e: e.line or 0)
     return out

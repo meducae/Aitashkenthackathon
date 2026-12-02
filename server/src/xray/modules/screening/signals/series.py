@@ -2,8 +2,8 @@
 `exchange_sync.FRAME_COLUMNS`; the detector itself (`detect_weekly_sync`) never knows where they came from, so the
 same production code screens the exchange registry and simulated or uploaded observations.
 
-  RegistryWeeklySource      ana.seller_week_returns of a snapshot dataset (the exchange registry, behaviour of
-                            exchange_weekly_sync v1, unchanged)
+  RegistryWeeklySource      ana.seller_week_returns of a snapshot dataset (the exchange registry; exchange_weekly_sync
+                            v2: complete weeks only up to date_to)
   ObservationWeeklySource   obs.price_observations-shaped daily rows of one data class (simulation artefacts,
                             observation uploads): per entity, product and ISO week the median observed price; a move
                             is the log change to the entity's previous observed week, valid only when that week is
@@ -81,8 +81,9 @@ class ObservationWeeklySource:
         if date_from is not None:
             keep = dates >= pd.Timestamp(date_from - timedelta(weeks=EXPECTED_WINDOW_WEEKS + 1))
             obs, dates = obs[keep], dates[keep]
-        if date_to is not None:
-            keep = dates <= pd.Timestamp(date_to)
+        if date_to is not None:  # complete weeks only (exchange_weekly_sync v2): Monday + 6 days <= date_to
+            monday = dates - pd.to_timedelta(dates.dt.weekday, unit="D")
+            keep = monday <= pd.Timestamp(date_to - timedelta(days=6))
             obs, dates = obs[keep], dates[keep]
         if obs.empty:
             return pd.DataFrame(columns=list(FRAME_COLUMNS))

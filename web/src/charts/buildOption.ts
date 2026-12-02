@@ -183,7 +183,8 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
           : spec.kind === 'bar'
             ? 'bar'
             : 'line'
-      const dashed = s.role === 'benchmark' || s.role === 'control'
+      // A scenario path is computed, not observed: dashed beside the observed (solid) series.
+      const dashed = s.role === 'benchmark' || s.role === 'control' || s.role === 'scenario'
       // Identity of a line across updates: its column and its group. Same id -> the line morphs; a new id enters.
       const id = `${spec.y_column}:${s.name}`
       series.push({

@@ -11,6 +11,8 @@ override the directive text where the two conflict.
 | `04-strategic-pivot-surveillance-dna-digital-twin.md` | Strategic pivot: essential-goods and UZEX daily surveillance, Market DNA and price explanation, local markets, market digital twin. Supersedes 01–03 on product logic, priorities, navigation, monitored scope and simulation. |
 | `05-ui-critique-and-market-simulation-dashboard.md` | UI critique: landing page in the UZEX-final language, no frame around the emblem, UZEX-final radii, motion from 02. The market simulation is shown in the dashboard. Re-check 01–04 for ignored items. |
 | `06-narx-nazorati-visual-brief.md` | «Narx nazorati» visual brief: a Tashkent district map with dated values, region → evidence down to the source row, the UZEX episode jump, store DNA as a decision history, simulator controls and result together, MapLibre/PMTiles/Rive/SHARP evaluations, a 90-second demo and acceptance tests. Written against `~/Desktop/hackathonuzdec2` (read-only parity reference). |
+| `07-investigation-hypothesis-engine.md` | Investigation Hypothesis Engine: market events, a versioned registry of 14 economic hypotheses evaluated against evidence (supported / contradicted / unresolved / insufficient, never probabilities), an evidence graph, an action engine, DNA, twin, NarxStat and Claude integration, a 7-region workspace, 15 validation scenarios. |
+| `08-ui-ux-repositioning.md` | UI/UX repositioning of the whole workspace: a visual system with content-aware layouts, compact shapes and a palette derived from the FairTech site; the Monitoring Center as a command center; the AI Analyst as a generative research canvas with a typed block registry; a redesigned 3D mascot; ten screens each with its own composition; verification with screenshots. |
 
 ## User decisions that override the directives
 
@@ -79,13 +81,81 @@ override the directive text where the two conflict.
       nothing derived from it.
     - **Persona:** "Raqobat qo‘mitasi tahlilchisi" is the user persona, not branding: no committee or state identity
       in the UI.
-13. **uzex.uz monitoring: only the open 4-week window (until the user decides otherwise).** uzex.uz states that the
+13. **uzex.uz monitoring: only the open 4-week window (final: the user's decision of 2026-12-02 ~16:18, verbatim: "ochiq
+    4 haftalik ma'lumot bilan davom eting yana malumotlarni topla imkoni bolsa yoki nimadir qil").** uzex.uz states that the
     last 4 weeks are open to all and older data is a paid subscription. Fetches never reach back further than 28 days;
     a document retrieved on day D admits only observations from D − 28 days onward; older rows already stored
-    (including `data/reference/uzex-shakar-2024.csv`, fetched on 2026-12-02 for a 2024 window) are kept but
-    quarantined from every snapshot and surface. History accumulates forward from the open window, archived daily
-    with sha256 and fetch date. Directive 06 frame 3 («Birjada shakar · 8–10-iyul 2024») waits for the user's decision
-    on a subscription or permission.
+    (including `data/reference/uzex-shakar-2024.csv`, fetched on 2026-12-02 for a 2024 window) are
+    excluded from every snapshot and surface; the 2024 file and its derivative leave the repository (removal recorded in
+    `data/reference/SOURCES.md`; history is not rewritten). There is no subscription. History accumulates forward from
+    the open window, archived daily with sha256 and fetch date, and more open sources are collected (data's queue).
+    Directive 06 frame 3 uses the most recent open-window episode, or says that none exists.
+
+14. **Directive 07 radii.** Its "compact 4–8 px where appropriate" is met by the UZEX-final 6 and 8 px steps for the
+    workspace's tables, controls and panels (decision 5); no new radius override and no oversized cards.
+15. **Directive 07 persona.** The Competition Committee analyst is the user persona only (decision 12): no committee or
+    state identity in the UI; the product is not a UZEX or state service.
+16. **Directive 07 routes.** `/investigations/:id/hypotheses` is adapted to the Uzbek workspace and the existing cases
+    (`contracts/investigations.py`), e.g. `/tekshiruvlar/:id/gipotezalar`, entered from signals and alerts, episodes,
+    essential goods, DNA, local markets and existing cases.
+17. **Directive 07 colour.** Green is supporting evidence, never innocence; amber is unresolved; red only for a
+    validation failure or a documented rule deviation, always with an icon and text; neutral is untested or unavailable.
+18. **UZEX history in hypotheses.** Decision 13 holds: UZEX hypotheses (H04, H10, H13) use only the open 4-week window
+    and the forward daily archive; anything needing a longer history returns INSUFFICIENT_DATA naming the window.
+19. **H03 inflation.** INSUFFICIENT_DATA until an official CPI series is ingested with URL, date and sha256, with the
+    circularity disclosed (the product is in the index). Session data checks whether stat.uz or SIAT CPI is openly
+    downloadable under robots and terms; if a person must download it, the exact file list goes to the user.
+20. **Fiscal in hypotheses.** Manual receipts (fiscal path b) may feed H06 and H14 only where present; there is no bulk
+    receipt access, so scenario 11 returns INSUFFICIENT_DATA and no receipts are invented.
+21. **NarxStat.** The weekly CSV export is under the robots-disallowed `/api/`, so a person downloads it; the user's 9
+    files are `narxstat_weekly`, regional and district aggregates, not enterprises. Integration status: "file import; no
+    live API".
+22. **Geography in hypotheses.** No store coordinates exist, so H09 catchments on real data are INSUFFICIENT_DATA;
+    scenario 8 runs on synthetic fixtures with coordinates. A district is not a market.
+23. **Synthetic data in hypotheses.** The organizer registry only in synthetic evaluation mode; scenarios 3, 4 and 12 use
+    isolated synthetic fixtures (tests) or labelled simulation output, never real enterprise names.
+24. **Claude in hypotheses.** The engine runs fully without the API key; analyst tools are registered only once their
+    service exists; Claude never changes an assessment state; no probabilities or confidence percentages.
+25. **No new dependencies for directive 07.** numpy, scipy, pandas, scikit-learn, ruptures and statsmodels are already
+    there; the evidence graph is relational in PostgreSQL (no graph database).
+26. **Directive 07 contracts first.** `MarketEvent`, `HypothesisDefinition` and `HypothesisVersion`,
+    `HypothesisEvaluation` (two separate status dimensions), `EvidenceItem` and `EvidenceRelationship`, `EvidenceRequest`
+    are written first in `contracts/` and `docs/architecture/CONTRACTS.md` and generated for the web. The registry is
+    versioned data with a methodology version, not code branches or hard-coded text.
+
+27. **Rules that bind through the redesign (directive 08).** Every number comes from the analytics services. There are no
+    decorative or fake charts; a "live" or rotating panel rotates only among real series. A "qurilmoqda" placeholder is
+    replaced by an honest, integrated partial state, never by invented values. Observed data and simulation output are
+    visibly distinct on every panel. The intro, the emblem rules and the footer disclaimer are unchanged, and the
+    product is never presented as a UZEX or state service.
+28. **Workspace radii (directive 08 supersedes decision 5 for the workspace).** 6 px for controls and tags, 8 px for
+    panels and tables, at most 12 px for dialogs and popovers; no 16 or 24 px analytical surfaces. The landing keeps its
+    own shapes.
+29. **Palette.** Derived from the FairTech hackathon site, with its URL and retrieval date recorded in
+    `docs/design/DESIGN_SYSTEM.md`. The `--tz-*` token names stay and their values are retuned. Red marks genuine alerts,
+    amber caution or an unresolved state, blue and cyan active analysis; no decorative neon.
+30. **Mascot.** The existing animated 3D asset is UZEX-final's KUBI, the team's earlier project: procedural three.js
+    code, not a model file. That folder is read-only; the code is ported into `web/src/features/mascot` and re-art-directed
+    as a hard-surface analyst robot (navy and graphite body, cobalt and cyan accents, amber only as a warning state) with
+    no UZEX identity. It is lazy-loaded, has a static fallback, respects reduced motion and never appears on dense
+    operational screens. Working name "Mezon", pending the user's confirmation. Provenance and measurements go in
+    `docs/design/MASCOT.md`.
+31. **3D dependencies.** Plain three, already a dependency and used by the intro. React Three Fiber only if the port
+    needs it, after its licence and chunk size are recorded; no drei and no gsap (`motion` covers them).
+32. **Generative UI.** The analyst's existing typed registry (`blocks.v1` with server-side validation) is extended with
+    the block types of directive 08; there is no second registry and no arbitrary UI from the model. The same web
+    components render in the screens and in the analyst's canvas.
+33. **Event name.** Each directive keeps the user's words for the event. The interface names no event (decision 9), and
+    the product name stays.
+34. **Readiness (refines clarification 9 of 04).** An area is listed in production once its honest partial state is
+    verified in a real browser; it does not wait for full data coverage.
+35. **Workspace home.** The command center at `/monitoring` is the workspace home and `/ish` redirects to it. The
+    simulation summary of directive 05 item 4 stays on it as a clearly separated, labelled panel.
+36. **Order and ownership for directive 08.** The visual system (tokens, workspace shell, layout primitives, chart theme)
+    lands first from one owner (session web); the screens then follow in parallel, each in its owner's feature folder.
+    Shared files change only through their owner; the gate and merge rules are unchanged. Sessions verify on their own
+    stacks; the lead and the supervisor check the shared stack. Creating logins for sessions on the shared development
+    database is blocked by the permission system and is not worked around.
 
 ## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
 

@@ -1,5 +1,5 @@
 {
- "name": "real_stack_uzex_sugar",
+ "name": "real_stack_weekly_quote",
  "match": ".*",
  "mode": "any",
  "responses": [
@@ -25,7 +25,7 @@
      "id": "toolu_r1",
      "name": "list_available_datasets",
      "input": {
-      "query": "sugar"
+      "query": "shakar"
      }
     }
    ]
@@ -48,9 +48,9 @@
      "id": "toolu_r2",
      "name": "get_observed_price_series",
      "input": {
-      "dataset_id": "uzex_monitoring",
-      "product_key": "sugar~99742f62",
-      "price_type": "range",
+      "dataset_id": "uzex_weekly_quotes",
+      "product_key": "sugar~3d8a3875",
+      "price_type": "exchange_quote",
       "freq": "week"
      }
     }
@@ -72,7 +72,7 @@
      "input": {
       "block": {
        "type": "summary",
-       "text": "uzex.uz ma’lumotida shakarning haftalik minimal va maksimal narx darajalari ko‘rsatildi. Bu birja shartnomalaridagi narx darajalari, chakana narx emas.",
+       "text": "uzex.uz haftalik birja kotirovkalarida shakar (TS-2) narxi ko‘rsatildi. Bu birja kotirovkasi, chakana narx emas.",
        "refs": [
         {
          "result_id": "{{result:-1}}"
@@ -88,14 +88,14 @@
      "input": {
       "block": {
        "type": "key_metric",
-       "label": "Oxirgi haftadagi maksimal narx",
+       "label": "Oxirgi haftadagi kotirovka",
        "ref": {
         "result_id": "{{result:-1}}",
-        "path": "column.value_max.last"
+        "path": "column.value.last"
        },
        "comparison": {
         "result_id": "{{result:-1}}",
-        "path": "column.value_max.first"
+        "path": "column.value.first"
        },
        "comparison_label": "Birinchi hafta",
        "format": "money"
@@ -111,8 +111,8 @@
        "type": "chart",
        "chart": {
         "chart_type": "line",
-        "title": "Shakar: haftalik narx oralig‘i (uzex.uz)",
-        "description": "Har hafta korxonalar bo‘yicha minimal va maksimal narx darajasining medianasi.",
+        "title": "Shakar (TS-2): haftalik birja kotirovkasi (uzex.uz)",
+        "description": "Har hafta uzex.uz e’lon qilgan birja kotirovkasi; kuzatuv bo‘lmagan hafta bo‘sh qoladi.",
         "query_result_id": "{{result:-1}}",
         "x_axis": {
          "column": "period",
@@ -120,17 +120,13 @@
         },
         "y_axes": [
          {
-          "column": "value_max"
+          "column": "value"
          }
         ],
         "series": [
          {
-          "y_column": "value_min",
-          "label": "Minimal"
-         },
-         {
-          "y_column": "value_max",
-          "label": "Maksimal"
+          "y_column": "value",
+          "label": "Kotirovka"
          }
         ]
        }
@@ -144,14 +140,14 @@
      "input": {
       "block": {
        "type": "finding",
-       "title": "Narx oralig‘i dinamikasi",
-       "text": "Maksimal narx darajasi davr boshidagi qiymatdan oxirgi haftagacha o‘zgargan; bu hisoblangan natija, sababi alohida tekshirilmagan.",
+       "title": "Kotirovka dinamikasi",
+       "text": "Kotirovka ochiq oynaning birinchi haftasidan oxirgi haftasigacha o‘zgargan; bu hisoblangan natija, sababi alohida tekshirilmagan.",
        "epistemic_status": "calculated_finding",
        "significance": "info",
        "refs": [
         {
          "result_id": "{{result:-1}}",
-         "path": "column.value_max.last"
+         "path": "column.value.last"
         }
        ]
       }
@@ -164,7 +160,7 @@
      "input": {
       "block": {
        "type": "methodology",
-       "text": "Har hafta har bir korxona uchun minimal narxlarning eng kichigi va maksimal narxlarning eng kattasi olinadi, so‘ng korxonalar bo‘yicha median hisoblanadi."
+       "text": "Har hafta uzex.uz e’lon qilgan birja kotirovkasi olinadi; kuzatuv bo‘lmagan haftalar bo‘sh qoladi va o‘zgarmagan deb hisoblanmaydi."
       }
      }
     },
@@ -175,7 +171,7 @@
      "input": {
       "block": {
        "type": "limitation",
-       "text": "Ma’lumot faqat ikki korxonani qamraydi va hajm ko‘rsatkichi yo‘q, shuning uchun bozor ulushi yoki talab haqida xulosa qilinmaydi.",
+       "text": "Ma’lumot uzex.uz ochiq oynasi (so‘nggi to‘rt hafta) bilan cheklangan va bitta sotuvchini qamraydi, shuning uchun uzoq muddatli trend yoki bozor ulushi haqida xulosa qilinmaydi.",
        "severity": "material"
       }
      }
@@ -209,8 +205,8 @@
          "question": "SIAT chakana o‘rtacha narxlarida shakar dinamikasini alohida ko‘rsating"
         },
         {
-         "label": "Korxonalar bo‘yicha",
-         "question": "Shakar narxi har bir korxona bo‘yicha qanday o‘zgardi?"
+         "label": "Boshqa tovar",
+         "question": "Dizel yoqilg‘isi kotirovkasi qanday o‘zgardi?"
         }
        ]
       }

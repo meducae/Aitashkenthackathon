@@ -47,6 +47,33 @@ describe('CalibrationPanel', () => {
     expect(within(table).getByText('Boshlang‘ich holat: tekshiruv testi yo‘q')).toBeTruthy()
   })
 
+  it('shows the server’s own validation label and the check’s scale in the target’s unit (516ad0f record shape)', () => {
+    // The fields session/simulation 516ad0f stores on record.validation; the numbers are illustrative test inputs.
+    const lowPower = {
+      ...parameters,
+      parameters: (parameters.parameters as unknown as Record<string, unknown>[]).map((p, i) =>
+        i === 0
+          ? {
+              ...p,
+              validation: {
+                status: 'passed_low_power',
+                label_uz: 'tasdiqlandi (kuchsiz test)',
+                z: 0.4,
+                validation_interval: [-0.012, 0.031],
+                detectable_difference: 0.022,
+                unit: 'log/oy',
+              },
+            }
+          : p,
+      ),
+    } as unknown as ParameterSet
+    render(<CalibrationPanel calibration={calibration} parameters={lowPower} runParameterSetId={SET_ID} />)
+    const table = screen.getByRole('table', { name: /Parametrlar to‘plami/ })
+    expect(within(table).getByText(/^tasdiqlandi \(kuchsiz test\) · z 0,40$/)).toBeTruthy()
+    expect(within(table).queryByText(/O‘tdi/)).toBeNull()
+    expect(within(table).getByText(/tekshiruv oralig‘i −0,012 … 0,031 log\/oy; aniqlanadigan farq 0,022 log\/oy \(maqsad birligida\)/)).toBeTruthy()
+  })
+
   it('says the run used assumptions only when no calibration produced its set', () => {
     render(<CalibrationPanel calibration={null} parameters={undefined} runParameterSetId={null} />)
     expect(screen.getByText('Bu hisob kalibrlanmagan to‘plam bilan hisoblangan')).toBeTruthy()

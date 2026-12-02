@@ -136,6 +136,19 @@ def test_full_run_lifecycle(analyst, engine) -> None:  # type: ignore[no-untyped
     impact = client.get(f"{API}/simulation/runs/{scen['id']}/consumer-impact", params={"group_by": "product"})
     assert impact.status_code == 200, impact.text
     assert impact.json()["context"]["provenance"] == "simulation_output"
+    # intervals as data, and notes in Uzbek number style (space thousands, decimal comma, no decimals on so‘m)
+    body = impact.json()
+    facts = {f["name"]: f for f in body["facts"]}
+    intervals = body["quality"]["coverage"]["intervals"]
+    basket = intervals["fixed_basket_diff"]
+    assert basket["unit"] == "so‘m" and basket["replicates"] == 2 and basket["lo"] <= basket["hi"]
+    assert basket["label_uz"] == "2 replikatsiya oralig‘i"
+    note = facts["fixed_basket_diff"]["note"]
+    assert note.startswith("2 replikatsiya oralig‘i: ") and "." not in note.split(": ", 1)[1]
+    assert "," not in note.split(": ", 1)[1]  # so‘m totals: no decimal part
+    assert (
+        facts["per_unit_diff"]["note"].count(",") == 2 and intervals["per_unit_diff"]["unit"] == "so‘m/birlik"
+    )
 
     cards = client.get(f"{API}/simulation/runs/{scen['id']}/cards").json()
     detectors = {r[0] for r in cards["tables"][0]["rows"]}

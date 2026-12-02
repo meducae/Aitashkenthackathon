@@ -81,3 +81,36 @@ def test_a_gap_week_never_forms_a_move() -> None:
     )
     moves = ObservationWeeklySource(frame).weekly_moves([], None, None)
     assert moves["consecutive"].tolist() == [False, True, False]
+
+
+def test_date_to_counts_complete_weeks_only_in_both_sources(sync_ctx) -> None:  # type: ignore[no-untyped-def]
+    """exchange_weekly_sync v2: a week enters only when week + 6 days <= date_to, so no deal after date_to is read;
+    the registry and the observation source agree."""
+    con = sync_ctx.duck()
+    obs = con.execute(
+        "SELECT data_class, obs_date, entity_id, product_key, price_value, eligible FROM obs.price_observations "
+        "WHERE dataset_id = ? AND price_type = 'initial_offered'",
+        [TRUTH.dataset_id],
+    ).df()
+    week = TRUTH.group_weeks[0]  # a Monday with moves
+    for date_to, included in ((week + timedelta(days=2), False), (week + timedelta(days=6), True)):
+        registry = RegistryWeeklySource(con, TRUTH.dataset_id, "start_price").weekly_moves([], None, date_to)
+        observed = ObservationWeeklySource(obs).weekly_moves([], None, date_to)
+        for frame in (registry, observed):
+            assert all(w + timedelta(days=6) <= date_to for w in frame["week"])
+            assert (week in set(frame["week"])) is included
+        key = ["product_key", "seller_inn", "week"]
+        assert (
+            registry[key]
+            .astype(str)
+            .sort_values(key)
+            .reset_index(drop=True)
+            .equals(observed[key].astype(str).sort_values(key).reset_index(drop=True))
+        )
+
+
+def test_residual_shift_draws_are_seeded_as_in_version_1() -> None:
+    """residual_correlation v2 changed only the weekly input window; its seed string is the version-1 one."""
+    from xray.modules.screening.signals import residual
+
+    assert residual.METHOD_VERSION == "2" and residual.SEED_TAG == "residual_correlation:1"

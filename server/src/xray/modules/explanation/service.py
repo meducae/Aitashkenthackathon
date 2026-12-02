@@ -30,7 +30,7 @@ def store(
             event=e.event,
             product_key=out.product_key,
             scope=e.scope,
-            model_spec={**e.model_spec, "factor_order": [f.factor for f in out.factors]},
+            model_spec=e.model_spec,
             benchmark=e.benchmark,
             results=out.model_dump(mode="json", exclude={"factors", "id"}),
             status=e.status,
@@ -57,8 +57,9 @@ def store(
                     "contribution_pct": f.contribution_pct if out.decomposition_valid else None,
                     "interval": f.interval.model_dump(mode="json") if f.interval else None,
                     "details": f.details,
+                    "position": position,
                 }
-                for f in out.factors
+                for position, f in enumerate(out.factors)
             ],
         )
     return run_id
@@ -77,8 +78,12 @@ def get(conn: Connection, run_id: UUID) -> ExplanationOut:
     if row is None:
         raise NotFound("Narx izohi topilmadi.", code="price_explanation_not_found")
     rows = conn.execute(select(F).where(F.c.run_id == run_id)).all()
-    order = {name: i for i, name in enumerate(row.model_spec.get("factor_order", []))}
-    factors = sorted(rows, key=lambda f: (order.get(f.factor, len(order)), f.factor))
+    # Order of the decomposition: `position` (migration 0005); runs stored before it kept the order in model_spec.
+    legacy = {name: i for i, name in enumerate(row.model_spec.get("factor_order", []))}
+    factors = sorted(
+        rows,
+        key=lambda f: (f.position if f.position is not None else legacy.get(f.factor, len(legacy)), f.factor),
+    )
     body: dict[str, Any] = dict(row.results)
     body["id"] = str(row.id)
     body["factors"] = [

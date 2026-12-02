@@ -84,7 +84,7 @@ describe('SourcesPage', () => {
 
     const cbu = screen.getByText('MB rasmiy kursi').closest('tr') as HTMLElement
     expect(within(cbu).getByText('Eskirgan')).toBeTruthy()
-    expect(within(cbu).getByText('10.07.2024 gacha · 875 kun oldin · kunlik')).toBeTruthy()
+    expect(within(cbu).getByText('16.10.2026 gacha · 47 kun oldin · kunlik')).toBeTruthy()
     expect(within(cbu).getByText('Muvaffaqiyatli')).toBeTruthy()
     expect(within(cbu).getByRole('link', { name: /cbu\.uz/ }).getAttribute('href')).toBe('https://cbu.uz/uz/arkhiv-kursov-valyut/')
 
@@ -97,14 +97,14 @@ describe('SourcesPage', () => {
     const calls = stubApi()
     renderAt('/manbalar?tab=toplamlar')
     const row = (await screen.findByText('uzex.uz narx darajalari')).closest('tr') as HTMLElement
-    expect(within(row).getByText('18.03.2024 – 26.12.2024')).toBeTruthy()
-    expect(within(row).getByText('206 savdo kuni / 284 kun')).toBeTruthy()
+    expect(within(row).getByText('21.09.2026 – 16.10.2026')).toBeTruthy()
+    expect(within(row).getByText('20 savdo kuni / 26 kun')).toBeTruthy()
     fireEvent.click(within(row).getByRole('button', { name: 'Sifat hisoboti: uzex.uz narx darajalari' }))
 
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText('Sifat qoidalari (2, buzilgani 1)')).toBeTruthy()
     expect(within(dialog).getByText('Qabul qilingan:')).toBeTruthy()
-    expect(within(dialog).getByText('c340f7757b1f')).toBeTruthy()
+    expect(within(dialog).getByText('47966262ade4')).toBeTruthy()
     expect(within(dialog).getByText('Kunlik minimal va maksimal narx; bitim darajasidagi ma’lumot emas.')).toBeTruthy()
     expect(calls.some((u) => u.pathname === '/api/v1/sources/datasets/uzex_monitoring/quality')).toBe(true)
   })
@@ -160,10 +160,10 @@ describe('SourcesPage', () => {
   it('lists each regulatory document’s stored editions with their hash', async () => {
     stubApi()
     renderAt('/manbalar?tab=hujjatlar')
-    expect(await screen.findByText('716-son qaror')).toBeTruthy()
+    expect(await screen.findByText('PQ-3386-son qaror')).toBeTruthy()
     expect(screen.getByText('Amaldagi')).toBeTruthy()
     expect(screen.getByText('Eskirgan tahrir')).toBeTruthy()
-    expect(screen.getByText('14cc01e89174')).toBeTruthy()
+    expect(screen.getByText('7f2f8c6ff77a')).toBeTruthy()
   })
 
   it('shows parameter provenance and says calibration has not run', async () => {

@@ -51,7 +51,7 @@ export function TeaserSection({ teaser }: { teaser: PublicSimulationTeaser }) {
                   <dt>{f.label_uz}</dt>
                   <dd>
                     <span className="lp-num">{formatNumber(f.value as number, Math.abs(f.value as number) < 100 ? 2 : 0)}</span>
-                    {f.unit ? ` ${f.unit}` : ''}
+                    {f.unit ? (f.unit === '%' ? '%' : ` ${f.unit}`) : ''}
                     <span className="lp-sim-tag">Simulyatsiya</span>
                   </dd>
                 </div>

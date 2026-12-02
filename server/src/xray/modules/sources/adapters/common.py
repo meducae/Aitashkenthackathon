@@ -99,6 +99,18 @@ class PriceRecord:
     source_url: str | None = None
     key: tuple[str, ...] = ()  # identity across files: the newest file wins for the same key
     notes: dict[str, str] = field(default_factory=dict)
+    # A documented event the source states for this observation (CSV v1.1 omil_turi/omil_izohi/omil_manbasi); kept
+    # only when a note and its source are both stated.
+    event_type: str | None = None
+    event_note: str | None = None
+    event_source: str | None = None
+    # The source's own words for the product when spec_label adds ours (narxtahlil: the column header). None:
+    # spec_label is the source's text. Display labels are made from it (sources/labels.py).
+    source_text: str | None = None
+    # Where in the source the value sits, when the source states it (obs.observation_evidence, contract 2.4.0): the
+    # territory code it gives (narx.stat.uz saoto) and the column the value was read from.
+    soato: str | None = None
+    source_column: str | None = None
 
 
 @dataclass
@@ -200,7 +212,8 @@ NAME_RULES: tuple[tuple[str, str], ...] = (
     (r"^масло хлоп", "cottonseed_oil"),
     (r"^масло подсолн", "sunflower_oil"),
     (r"^(?:а|a)vtobenzin|^автобензин|^бензин автомоб", "gasoline"),
-    (r"^дизтоплив|^дизельн\w* топлив|^dizel", "diesel"),
+    # fuel only: "Dizel moyi" (engine oil) has no catalogue product and stays unmapped (ref.* only)
+    (r"^дизтоплив|^дизельн\w* топлив|^dizel\s+yo\S{1,3}lg", "diesel"),
     (r"^мазут", "mazut"),
     (r"^сжиженн\w* (?:углеводородн\w* )?газ|^suyultirilgan", "lpg"),
     (r"^битум", "bitumen"),

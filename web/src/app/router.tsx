@@ -12,6 +12,7 @@ import { enterprisesRoutes } from '../features/enterprises/routes'
 import { explanationRoutes } from '../features/explanation/routes'
 import { fiscalRoutes } from '../features/fiscal/routes'
 import { goodsRoutes } from '../features/goods/routes'
+import { hypothesesRoutes } from '../features/hypotheses/routes'
 import { localRoutes } from '../features/local/routes'
 import { monitoringRoutes } from '../features/monitoring/routes'
 import { simulatorRoutes } from '../features/simulator/routes'
@@ -19,9 +20,7 @@ import { sourcesRoutes } from '../features/sources/routes'
 import { uzexRoutes } from '../features/uzex/routes'
 import { DesignPageLazy } from '../pages/DesignPageLazy'
 import { HomePage } from '../pages/HomePage'
-import { MethodPage } from '../pages/MethodPage'
-import { WorkspaceHome } from '../workspace/WorkspaceHome'
-import { LoginPageLazy, WorkspaceRootLazy } from './lazyRoots'
+import { LoginPageLazy, MethodPageLazy, WorkspaceHomeLazy, WorkspaceRootLazy } from './lazyRoots'
 
 
 export const routes: RouteObject[] = [
@@ -30,7 +29,7 @@ export const routes: RouteObject[] = [
     element: <App />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'metodologiya', element: <MethodPage /> },
+      { path: 'metodologiya', element: <MethodPageLazy /> },
       { path: 'dizayn', element: <DesignPageLazy /> },
     ],
   },
@@ -41,7 +40,7 @@ export const routes: RouteObject[] = [
   {
     element: <WorkspaceRootLazy />,
     children: [
-      { path: '/ish', element: <WorkspaceHome /> },
+      { path: '/ish', element: <WorkspaceHomeLazy /> },
       ...monitoringRoutes,
       ...uzexRoutes,
       ...goodsRoutes,
@@ -50,6 +49,7 @@ export const routes: RouteObject[] = [
       ...localRoutes,
       ...simulatorRoutes,
       ...casesRoutes,
+      ...hypothesesRoutes,
       ...analystRoutes,
       ...sourcesRoutes,
       ...fiscalRoutes,

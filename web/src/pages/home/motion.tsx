@@ -36,16 +36,16 @@ export function RevealLines({
 
 /**
  * A formatted figure whose characters rise into place from behind a mask, one after another (the "sliding number"
- * pattern, without rolling through other digits, so no wrong value is ever on screen). Screen readers get the text
- * once, from a visually hidden copy.
+ * pattern, without rolling through other digits, so no wrong value is ever on screen). The characters are hidden from
+ * assistive tech; screen readers get one reading, `label` (default: the text), from a visually hidden copy.
  */
-export function SlidingNumber({ text, className }: { text: string; className?: string }) {
+export function SlidingNumber({ text, label, className }: { text: string; label?: string; className?: string }) {
   // Any visible part counts: a figure must never sit masked inside a card that is on screen.
   const [ref, seen] = useInViewOnce<HTMLSpanElement>('0px')
   const still = useReducedMotionPreference()
   return (
     <span ref={ref} className={`lp-sliding ${className ?? ''}`} data-reveal={still ? 'still' : seen ? 'in' : 'out'}>
-      <span className="lp-sr">{text}</span>
+      <span className="lp-sr">{label ?? text}</span>
       {[...text].map((ch, i) => (
         <span key={i} className="lp-sliding__mask" aria-hidden="true">
           <span className="lp-sliding__char" style={{ '--i': i } as CSSProperties}>

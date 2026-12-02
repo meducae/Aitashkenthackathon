@@ -87,6 +87,7 @@ class SourceRef(ApiModel):
     table: str | None = None  # e.g. norm.deals
     observation_ids: list[str] = Field(default_factory=list, max_length=MAX_OBSERVATION_IDS)
     observation_count: int = 0
+    observation_ids_truncated: bool = False  # True when observation_ids lists fewer than observation_count
     period_start: date | None = None
     period_end: date | None = None
     filters: dict[str, Any] = Field(default_factory=dict)

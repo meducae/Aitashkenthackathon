@@ -10,7 +10,7 @@ export interface NavItem {
   to: string
   label: string
   icon: IconName
-  permission: string
+  permission: string | readonly string[] // any of these grants the entry
   /** Paths that also mark this entry as current. */
   match?: string[]
 }
@@ -57,11 +57,23 @@ export const NAV: NavGroup[] = [
   },
   {
     label: 'Tizim',
-    items: [{ to: '/boshqaruv', label: 'Boshqaruv', icon: 'settings', permission: 'admin.users' }],
+    items: [
+      {
+        to: '/boshqaruv',
+        label: 'Boshqaruv',
+        icon: 'settings',
+        permission: ['admin.users', 'admin.audit', 'admin.system'],
+      },
+    ],
   },
 ]
 
 /** Production lists only ready areas; development also lists the rest, marked as under construction. */
+/** Whether the user may see an entry: one permission, or any of several. */
+export function canSee(can: (permission: string) => boolean, item: NavItem): boolean {
+  return typeof item.permission === 'string' ? can(item.permission) : item.permission.some(can)
+}
+
 export function isListed(item: NavItem): boolean {
   return AREA_READY[item.to] === true || import.meta.env.DEV
 }
@@ -78,8 +90,8 @@ export function isCurrent(item: NavItem, pathname: string): boolean {
 /** First workspace area the user may open (after login or from /ish). */
 export function homeFor(can: (permission: string) => boolean): string {
   for (const group of NAV) {
-    for (const item of group.items) if (can(item.permission) && isReady(item)) return item.to
+    for (const item of group.items) if (canSee(can, item) && isReady(item)) return item.to
   }
-  for (const group of NAV) for (const item of group.items) if (can(item.permission) && isListed(item)) return item.to
+  for (const group of NAV) for (const item of group.items) if (canSee(can, item) && isListed(item)) return item.to
   return '/kirish'
 }

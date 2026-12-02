@@ -1,0 +1,236 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import '../../design-system/testing/render'
+import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
+import { ACTIONS, CASE, EVALUATION, EVENT, explanation, GRAPH, MATRIX, oe } from './fixtures.test-helpers'
+import HypothesesPage from './HypothesesPage'
+
+const permissions = new Set<string>()
+vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
+vi.mock('../../charts/Chart', () => ({
+  Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
+}))
+
+beforeAll(() => installLayoutStubs())
+beforeEach(() => {
+  permissions.clear()
+  permissions.add('cases.edit')
+})
+afterEach(() => vi.unstubAllGlobals())
+
+type Answer = { status?: number; body: unknown }
+type Routes = Record<string, Answer | ((url: URL, init?: RequestInit) => Answer)>
+
+/** Answers by path; anything unlisted is a 404 problem, so an unexpected request shows up as a failure. */
+function stubApi(routes: Routes) {
+  const calls: { url: URL; init?: RequestInit }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const url = new URL(input, 'http://localhost')
+      calls.push({ url, init })
+      const r = routes[`${init?.method ?? 'GET'} ${url.pathname}`]
+      const { status = 200, body } = typeof r === 'function' ? r(url, init) : (r ?? { status: 404, body: { title: 'Topilmadi', status: 404, detail: url.pathname, code: 'not_found' } })
+      return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json' } })
+    }),
+  )
+  return calls
+}
+
+/** The page loads several queries: wait on states, not on the 1 s default (slow under full-suite load). */
+const WAIT = { timeout: 5000 }
+configure({ asyncUtilTimeout: 5000 })
+
+const BASE: Routes = {
+  'GET /api/v1/cases/case-1': { body: CASE },
+  'GET /api/v1/cases/case-1/market-events': { body: [EVENT] },
+  'GET /api/v1/cases/case-1/hypotheses': { body: MATRIX },
+  'GET /api/v1/cases/case-1/market-events/ev-1/observed-expected': { body: oe(true) },
+  'GET /api/v1/price-explanations/expl-1': { body: explanation(true) },
+  'GET /api/v1/cases/case-1/evidence-graph': { body: GRAPH },
+  'GET /api/v1/cases/case-1/recommended-actions': { body: ACTIONS },
+  'GET /api/v1/hypothesis-evaluations/eval-H01': { body: EVALUATION },
+  'GET /api/v1/hypotheses/registry': { body: [] },
+}
+
+function renderPage(path = '/tekshiruvlar/case-1/gipotezalar') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/tekshiruvlar/:caseId/gipotezalar" element={<HypothesesPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('HypothesesPage', () => {
+  it('shows the event, both status dimensions per hypothesis and no probability anywhere', async () => {
+    stubApi(BASE)
+    renderPage()
+    const matrix = await screen.findByRole('region', { name: 'Gipotezalar jadvali' }, WAIT)
+    const rows = within(matrix).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(5)
+    const h03 = rows.find((r) => r.textContent?.includes('H03')) as HTMLElement
+    expect(within(h03).getByText('Ma’lumot yetarli emas')).toBeTruthy()
+    // No assessment for a hypothesis that was not evaluated: missing data is not evidence against it.
+    expect(within(h03).getByText('Baho yo‘q')).toBeTruthy()
+    expect(h03.textContent).toContain('Rasmiy ISN qatori · Ochiq manba bor, yuklanmagan')
+    // The next step comes from the action engine's queue, which loads alongside the matrix.
+    expect(await within(h03).findByText('Rasmiy ISN qatorini yuklash')).toBeTruthy()
+    // Two supported explanations are named together, not reduced to one.
+    expect(screen.getByText('Bir nechta tushuntirish bir vaqtda qo‘llab-quvvatlanadi')).toBeTruthy()
+    // Shared evidence is counted once and marked.
+    const h01 = rows.find((r) => r.textContent?.includes('H01')) as HTMLElement
+    expect(within(h01).getByText('(1 umumiy)')).toBeTruthy()
+    expect(screen.getByText('Test mahsulot · Test spetsifikatsiya')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/ehtimollik\s*\d|\d+\s*% ishonch|confidence/i)
+  })
+
+  it('uses red only for the failed evaluation', async () => {
+    stubApi(BASE)
+    renderPage()
+    const matrix = await screen.findByRole('region', { name: 'Gipotezalar jadvali' }, WAIT)
+    const critical = matrix.querySelectorAll('[data-tone="critical"]')
+    expect(critical).toHaveLength(1)
+    expect(critical[0].textContent).toContain('Hisob xatosi')
+  })
+
+  it('filters the matrix by assessment', async () => {
+    stubApi(BASE)
+    renderPage()
+    const matrix = await screen.findByRole('region', { name: 'Gipotezalar jadvali' }, WAIT)
+    fireEvent.click(screen.getByRole('radio', { name: /Hal qilinmagan \(2\)/ }))
+    await waitFor(() => expect(within(matrix).getAllByRole('row')).toHaveLength(3))
+  })
+
+  it('opens a hypothesis in the inspector with its shared evidence and source rows', async () => {
+    const calls = stubApi({
+      ...BASE,
+      'GET /api/v1/sources/lineage': {
+        status: 404,
+        body: { title: 'Topilmadi', status: 404, detail: 'x', code: 'observation_not_found' },
+      },
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /H01 Umumiy ulgurji xarajat shoki: batafsil/ }, WAIT))
+    const inspector = await screen.findByRole('region', { name: /Dalillar inspektori/ })
+    expect(await within(inspector).findByText('Hodisa kuzatuvlari')).toBeTruthy()
+    expect(within(inspector).getByText('Mustaqil emas')).toBeTruthy()
+    expect(within(inspector).getAllByRole('button', { name: 'H02' }).length).toBeGreaterThan(0)
+    fireEvent.click(within(inspector).getByRole('button', { name: /Manba qatorlari \(2\)/ }))
+    await waitFor(() => expect(calls.some((c) => c.url.pathname === '/api/v1/sources/lineage' && c.url.searchParams.get('dataset_id') === 'test_dataset')).toBe(true))
+  })
+
+  it('draws the expected interval and the waterfall only when the model supports them', async () => {
+    stubApi(BASE)
+    renderPage()
+    expect(await screen.findByRole('img', { name: /Kutilgan o‘zgarish \+2,0%/ })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: /omillarga ajratilishi/ })).toBeTruthy()
+  })
+
+  it('says why there is no expected price, and draws no waterfall for an invalid decomposition', async () => {
+    stubApi({
+      ...BASE,
+      'GET /api/v1/cases/case-1/market-events/ev-1/observed-expected': { body: oe(false) },
+    })
+    renderPage()
+    expect(await screen.findByText('Moslash oynasida kuzatuvlar yetarli emas.')).toBeTruthy()
+    expect(screen.queryByRole('img', { name: /Kutilgan o‘zgarish/ })).toBeNull()
+    // Without a model there is no explanation run to decompose.
+    expect(screen.getByText(/narx izohi modeli ishga tushirilmagan/)).toBeTruthy()
+  })
+
+  it('compares factors without a waterfall when the decomposition is not valid', async () => {
+    stubApi({ ...BASE, 'GET /api/v1/price-explanations/expl-1': { body: explanation(false) } })
+    renderPage()
+    expect(await screen.findByText('Narx o‘zgarishi omillarga ajratilmadi')).toBeTruthy()
+    expect(screen.queryByRole('img', { name: /omillarga ajratilishi/ })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Omillar taqqoslanishi' })).toBeTruthy()
+  })
+
+  it('shows evidence requests in rank order with their review state', async () => {
+    stubApi(BASE)
+    renderPage()
+    const queue = await screen.findByRole('region', { name: 'Dalil so‘rovlari' }, WAIT)
+    const rows = within(queue).getAllByRole('row').slice(1)
+    expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['1', '2'])
+    expect(within(rows[1]).getByText('So‘ralgan')).toBeTruthy()
+  })
+
+  it('records a review step with a note through the API', async () => {
+    const calls = stubApi({
+      ...BASE,
+      'POST /api/v1/evidence-requests/req-1/review': (_u, init) => ({ body: { ...ACTIONS.evidence_requests[1], review_status: JSON.parse(String(init?.body)).to } }),
+    })
+    renderPage()
+    const queue = await screen.findByRole('region', { name: 'Dalil so‘rovlari' }, WAIT)
+    const first = within(queue).getAllByRole('row')[1]
+    fireEvent.click(within(first).getByRole('button', { name: 'So‘ralgan' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Izoh' }), { target: { value: 'Rasmiy so‘rov yuborildi' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Qayd etish' }))
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'POST')).toBe(true))
+    const post = calls.find((c) => c.init?.method === 'POST')
+    expect(post?.url.pathname).toBe('/api/v1/evidence-requests/req-1/review')
+    expect(JSON.parse(String(post?.init?.body))).toEqual({ to: 'requested', note: 'Rasmiy so‘rov yuborildi', evidence_id: null })
+  })
+
+  it('keeps a closed case read-only', async () => {
+    stubApi({ ...BASE, 'GET /api/v1/cases/case-1': { body: { ...CASE, status: 'closed_no_action' } } })
+    renderPage()
+    expect(await screen.findByText('Tekshiruv yopilgan')).toBeTruthy()
+    await screen.findByRole('region', { name: 'Dalil so‘rovlari' }, WAIT)
+    expect(screen.queryByRole('button', { name: 'Qayta hisoblash' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Dalil biriktirish' })).toBeNull()
+  })
+
+  it('offers the case’s signal as an event when the case has none', async () => {
+    const calls = stubApi({
+      ...BASE,
+      'GET /api/v1/cases/case-1/market-events': { body: [] },
+      'POST /api/v1/cases/case-1/market-events': { body: EVENT },
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Hodisa sifatida olish' }))
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'POST')).toBe(true))
+    expect(JSON.parse(String(calls.find((c) => c.init?.method === 'POST')?.init?.body))).toEqual({ origin: 'surveillance_signal', signal_id: 'sig-1' })
+  })
+
+  it('offers a scope-only case’s own interval as an event, saying when it is the market median series', async () => {
+    const calls = stubApi({
+      ...BASE,
+      'GET /api/v1/cases/case-1': { body: { ...CASE, signals: [], dataset_id: 'test_dataset', product_key: 'test~product', period_start: '2026-11-03', period_end: '2026-11-04' } },
+      'GET /api/v1/cases/case-1/market-events': { body: [] },
+      'POST /api/v1/cases/case-1/market-events': { body: EVENT },
+    })
+    renderPage()
+    expect(await screen.findByText(/bozorning median narx qatori bo‘yicha tuziladi/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Oraliqni hodisa sifatida olish' }))
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'POST')).toBe(true))
+    expect(JSON.parse(String(calls.find((c) => c.init?.method === 'POST')?.init?.body))).toMatchObject({
+      origin: 'analyst_interval',
+      dataset_id: 'test_dataset',
+      observation_start: '2026-11-03',
+      observation_end: '2026-11-04',
+      entity_ids: [],
+    })
+  })
+
+  it('offers the first evaluation when the event was never evaluated', async () => {
+    stubApi({ ...BASE, 'GET /api/v1/cases/case-1/hypotheses': { body: { ...MATRIX, run: null, rows: [] } } })
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Gipotezalarni baholash' })).toBeTruthy()
+  })
+
+  it('reports an unknown case', async () => {
+    stubApi({ ...BASE, 'GET /api/v1/cases/case-1': { status: 404, body: { title: 'Topilmadi', status: 404, detail: 'case', code: 'case_not_found' } } })
+    renderPage()
+    expect(await screen.findByText('Tekshiruv topilmadi')).toBeTruthy()
+  })
+})

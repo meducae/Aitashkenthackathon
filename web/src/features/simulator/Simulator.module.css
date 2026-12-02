@@ -751,3 +751,77 @@
   font-weight: var(--tz-weight-medium);
   color: var(--tz-color-ink);
 }
+
+/* Bir oylik narx ssenariysi (/simulyator/bir-oylik): controls and result in one place. */
+.scenarioLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tz-space-5);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .scenarioLayout {
+    grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+  }
+
+  .scenarioControls {
+    position: sticky;
+    top: var(--tz-space-4);
+  }
+}
+
+.scenarioControls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  min-width: 0;
+  padding: var(--tz-space-4);
+  border: 1px solid var(--tz-color-border);
+  border-radius: var(--tz-radius-md);
+  background: var(--tz-color-surface);
+}
+
+.scenarioResult {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-width: 0;
+}
+
+.badgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-1) var(--tz-space-2);
+}
+
+.cellStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tz-space-1);
+  min-width: 0;
+}
+
+.notes {
+  margin: 0;
+  padding-left: var(--tz-space-5);
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+}
+
+.stale {
+  opacity: 0.55;
+  transition: opacity var(--tz-duration-2) ease;
+}
+
+/* A live status line: present (and announced) from the start, without a box while it has nothing to say. */
+.liveNote:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

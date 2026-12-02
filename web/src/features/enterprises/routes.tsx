@@ -1,14 +1,13 @@
 /**
- * Routes of this workspace area (owned by the area's session). Paths are relative to the workspace layout.
- * Replace PendingArea with lazy-loaded pages and set `ready = true` only when every screen here shows real computed
- * results: production navigation lists an area only when it is ready.
+ * Routes of Korxonalar va Market DNA (session dna). Not ready yet: verify in a browser on the real snapshot at 1440,
+ * 768 and 390 before listing the area in production navigation.
  */
 import type { RouteObject } from 'react-router'
-import { PendingArea } from '../../workspace/PendingArea'
+import { EnterprisesRoute, EntityRoute } from '../dna/pages'
 
 export const ready = false
 
 export const enterprisesRoutes: RouteObject[] = [
-  { path: 'korxonalar', element: <PendingArea title="Korxonalar va Market DNA" /> },
-  { path: 'korxonalar/:entityId', element: <PendingArea title="Market DNA profili" /> },
+  { path: 'korxonalar', element: <EnterprisesRoute /> },
+  { path: 'korxonalar/:entityId', element: <EntityRoute /> },
 ]

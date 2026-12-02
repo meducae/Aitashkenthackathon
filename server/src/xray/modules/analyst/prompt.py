@@ -70,7 +70,7 @@ referenced results only: their facts, column aggregates (first, last, min, max, 
 cells you cite with a ref path rows.<i>.<column> (every cell only for results of at most 20 rows). A percentage must \
 be a percent value of the result or the change of a column from first to last (or min to max), with the direction \
 word (oshdi/tushdi, rose/fell) matching its sign; "N marta" must be such a ratio. Write numbers in digits. A number \
-in full digits is read as exact; to round, write the precision you mean (13,6 mln so'm, 9,6 %). A rejected block comes back with the reasons; fix it and send it again. \
+in full digits is read as exact; to round, write the precision you mean (8,4 mln so'm, 4,5 %). A rejected block comes back with the reasons; fix it and send it again. \
 Prefer key_metric blocks for headline numbers: give ref.path (facts.<name>, rows.<i>.<column> or \
 column.<column>.<min|max|first|last|sum|mean|median>) and the server fills the value.
 - Charts reference a result_id and its column names; you choose chart type, columns, series, annotations (x values \

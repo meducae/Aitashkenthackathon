@@ -181,6 +181,9 @@ EXTRA_PRODUCTS: tuple[Product, ...] = (
     Product("beans", None, "Фасоль", "Loviya", "Ловия", _FRUIT),
     Product("peas", None, "Горох", "No‘xat", "Нўхот", _FRUIT),
     Product("mung_beans", None, "Маш", "Mosh", "Мош", _FRUIT),
+    Product(
+        "methane", None, "Метан (компримированный газ)", "Metan (siqilgan gaz)", "Метан (сиқилган газ)", _FUEL
+    ),
 )
 
 PRODUCTS: tuple[Product, ...] = REGISTRY_PRODUCTS + EXTRA_PRODUCTS

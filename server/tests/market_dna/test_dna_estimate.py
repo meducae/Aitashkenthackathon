@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 
 import numpy as np
 import pytest
@@ -17,11 +17,14 @@ from xray.modules.market_dna.estimate import (
     Param,
     ProfileDraft,
     _finite,
+    km_median,
     not_posted_note,
+    unchanged_spells,
 )
 from xray.modules.market_dna.labels import PARAMETER_LABELS
 from xray.modules.market_dna.testing import TRUTH as WORLD
 from xray.modules.screening.stats import drivers as dl
+from xray.modules.screening.stats.obs_series import Grid, ObsSeries
 from xray.warehouse.access import AnalyticsContextImpl
 
 Profiles = dict[tuple[str, str], ProfileDraft]
@@ -41,34 +44,104 @@ def test_daily_series_use_the_trading_calendar(daily_profiles: Profiles) -> None
     """120 trading days with one holiday inside: the holiday is not a gap, so 119 valid intervals."""
     e1 = daily_profiles[("E1", "range_min")]
     assert e1.observation_freq == "day"
-    freq = param(e1, "price_change_frequency")
+    freq = param(e1, "bound_change_frequency")
     assert freq.validation == {"changes": 5, "valid_intervals": 119}
     assert freq.value == pytest.approx(5 / 119, abs=1e-8)
     assert freq.uncertainty and freq.uncertainty["ci_low"] < 5 / 119 < freq.uncertainty["ci_high"]
     assert param(e1, "median_positive_change").value == pytest.approx(1.0, abs=1e-6)
     assert param(e1, "upward_episodes").value == 1
-    assert param(e1, "median_unchanged_duration").value == 1  # five consecutive daily +1 % steps
     assert param(e1, "median_negative_change").status == "not_identifiable"
+
+
+def test_published_bounds_give_no_rigidity(daily_profiles: Profiles) -> None:
+    """A daily min or max is not a seller's posted price: its changes are the bound's, and no duration follows."""
+    for (_, price_type), profile in daily_profiles.items():
+        assert price_type in ("range_min", "range_max")
+        ids = {p.parameter_id for p in profile.parameters}
+        assert "bound_change_frequency" in ids and "price_change_frequency" not in ids
+        assert "sotuvchi e’lon qilgan narx emas" in (param(profile, "bound_change_frequency").note_uz or "")
+        for pid in (
+            "implied_price_duration",
+            "median_unchanged_duration",
+            "small_change_share",
+            "round_price_share",
+        ):
+            p = param(profile, pid)
+            assert p.component == "rigidity" and p.status == "not_identifiable" and p.value is None
+            assert "lotlar tarkibi" in (p.note_uz or "")
+        assert "rigidity" in profile.missing_components
+
+
+def test_posted_daily_series_measure_duration(posted_daily_profiles: Profiles) -> None:
+    """The same daily rows as a posted price: implied duration and the Kaplan–Meier median are estimated."""
+    e1 = posted_daily_profiles[("E1", "initial_offered")]
+    assert param(e1, "price_change_frequency").validation == {"changes": 5, "valid_intervals": 119}
     duration = param(e1, "implied_price_duration")
     assert duration.status == "estimated" and duration.unit == "kun"
     assert duration.value == pytest.approx(-1 / math.log(1 - 5 / 119), abs=1e-6)
+    unchanged = param(e1, "median_unchanged_duration")  # five consecutive daily +1 % steps
+    assert unchanged.value == 1 and unchanged.component == "rigidity"
+    assert unchanged.validation == {
+        "completed_spells": 4,
+        "censored_spells": 1,
+    }  # the last spell runs to the end
+    assert "Kaplan–Meier" in unchanged.method
 
 
-def test_single_jumps_are_measured_exactly(daily_profiles: Profiles) -> None:
+def test_single_jumps_are_measured_exactly(daily_profiles: Profiles, posted_daily_profiles: Profiles) -> None:
     e2 = daily_profiles[("E2", "range_min")]
-    assert param(e2, "price_change_frequency").validation == {"changes": 1, "valid_intervals": 119}
+    assert param(e2, "bound_change_frequency").validation == {"changes": 1, "valid_intervals": 119}
     assert param(e2, "median_positive_change").value == pytest.approx(8.0, abs=1e-6)
     e4 = daily_profiles[("E4", "range_min")]
     assert param(e4, "median_negative_change").value == pytest.approx(-3.0, abs=1e-6)
-    unchanged = param(e2, "median_unchanged_duration")
-    assert unchanged.status == "not_identifiable" and "kesilgan" in (unchanged.note_uz or "")
+    unchanged = param(posted_daily_profiles[("E2", "initial_offered")], "median_unchanged_duration")
+    assert unchanged.status == "not_identifiable" and "kamida 5" in (unchanged.note_uz or "")  # one change
+
+
+@pytest.mark.parametrize(
+    ("completed", "censored", "median"),
+    [
+        ([1, 1, 1, 1], [85], 1.0),
+        ([1, 1, 9], [30, 40, 50], 9.0),  # completed spells alone give 1: long spells are the censored ones
+        ([2], [5, 6, 7], None),  # S(2) = 0.75 and no later event: the median is longer than every spell
+        ([3, 3], [], 3.0),
+        ([2, 2], [2], 2.0),  # a spell censored at t is still at risk at t: S(2) = 1 − 2/3
+        ([2], [2, 2], None),  # S(2) = 1 − 1/3: excluding the tied censored spells would wrongly give 2
+    ],
+)
+def test_kaplan_meier_median_counts_censored_spells(
+    completed: list[int], censored: list[int], median: float | None
+) -> None:
+    assert km_median(completed, censored) == median
+
+
+def test_spells_are_censored_at_a_gap() -> None:
+    """Weekly grid positions 0-4, a gap, 7-10. Changes at 1, 3, 8 and 10. The spell from 3 is cut by the gap after
+    position 4 (seen unchanged for 1 period); the spell after the gap starts unseen and is left out; the last spell
+    runs to the window end (0 periods seen)."""
+    index = np.array([0, 1, 2, 3, 4, 7, 8, 9, 10])
+    prices = np.array([10.0, 11.0, 11.0, 12.0, 12.0, 12.0, 13.0, 13.0, 14.0])
+    series = ObsSeries(
+        dataset_id="t",
+        entity_id="E",
+        product_key="p",
+        price_type="retail_shelf",
+        freq="week",
+        source_freq="week",
+        periods=[date(2025, 1, 6) + timedelta(weeks=int(i)) for i in index],
+        price=prices,
+        n_obs=np.ones(len(index)),
+        index=index,
+        grid=Grid(freq="week", basis="calendar_weeks"),
+    )
+    assert unchanged_spells(series) == ([2, 2], [1, 0])
 
 
 def test_a_gap_is_missing_not_unchanged(daily_profiles: Profiles) -> None:
     """E3 is missing on trading days 40-44: those intervals are not counted as 'no change'."""
     e3 = daily_profiles[("E3", "range_min")]
     assert param(e3, "observation_coverage").value == pytest.approx(115 / 120, abs=1e-6)
-    assert param(e3, "price_change_frequency").validation == {"changes": 0, "valid_intervals": 113}
+    assert param(e3, "bound_change_frequency").validation == {"changes": 0, "valid_intervals": 113}
     duration = param(e3, "implied_price_duration")
     assert duration.status == "not_identifiable" and duration.value is None
 
@@ -87,7 +160,7 @@ def test_insufficient_history_leaves_parameters_empty_with_a_reason(
 
     short = estimate(fixture_ctx, "fixture_uzex_daily", entity_id=["E1"], window_end=date(2025, 1, 14))
     profile = short[("E1", "range_min")]
-    for pid in ("price_change_frequency", "volatility", "structural_change_frequency", "level_vs_benchmark"):
+    for pid in ("bound_change_frequency", "volatility", "structural_change_frequency", "level_vs_benchmark"):
         p = param(profile, pid)
         assert p.status == "not_identifiable" and p.value is None and p.note_uz
     assert "price_behavior" not in profile.missing_components  # coverage is still observed
@@ -208,7 +281,13 @@ def test_monthly_aggregate_is_monthly(world_profiles: Profiles) -> None:
 def test_every_parameter_carries_its_provenance(world_profiles: Profiles, daily_profiles: Profiles) -> None:
     for profile in [*world_profiles.values(), *daily_profiles.values()]:
         ids = [p.parameter_id for p in profile.parameters]
-        assert len(ids) == len(set(ids)) == len(PARAMETER_LABELS)
+        # A profile reports either the price's or the published bound's change frequency, never both.
+        other = (
+            "price_change_frequency"
+            if profile.price_type in ("range_min", "range_max")
+            else "bound_change_frequency"
+        )
+        assert len(ids) == len(set(ids)) == len(PARAMETER_LABELS) - 1 and other not in ids
         assert {p.component for p in profile.parameters} == set(COMPONENTS)
         for p in profile.parameters:
             assert p.status in STATUSES
@@ -236,19 +315,22 @@ def test_benchmark_interval_is_reproducible(
 def test_real_exchange_minimum_counts_the_published_changes(
     reference_ctx: AnalyticsContextImpl, estimate: Callable[..., Profiles]
 ) -> None:
-    """uzex.uz Angren Shakar 2024: 161 published days, 12 changes in the daily minimum."""
+    """Synthetic uzex.uz-shaped monitoring, S-01: 120 trading days, 9 changes in the daily minimum."""
     profiles = estimate(reference_ctx, "ref_uzex_sugar")
-    angren = profiles[("uzex-17065", "range_min")]
+    angren = profiles[("uzex-s01", "range_min")]
     assert angren.data_class == Provenance.estimated_parameters
     assert angren.observation_freq == "day" and len(angren.parameters)
-    freq = param(angren, "price_change_frequency")
-    assert freq.validation == {"changes": 12, "valid_intervals": 160}
+    freq = param(angren, "bound_change_frequency")
+    assert freq.validation == {"changes": 9, "valid_intervals": 119}  # the synthetic set has no gaps
     assert freq.status == "observed"
+    assert (
+        param(angren, "implied_price_duration").status == "not_identifiable"
+    )  # a bound is not a posted price
     # Two sellers: no benchmark of at least two other independent units.
     assert param(angren, "level_vs_benchmark").status == "not_identifiable"
     # Three CBU days cannot identify an exchange-rate response.
     assert param(angren, "fx_long_run").status == "not_identifiable"
-    assert ("uzex-17065", "range_max") in profiles
+    assert ("uzex-s01", "range_max") in profiles
 
 
 def test_real_city_averages_are_aggregate_profiles(
@@ -261,8 +343,10 @@ def test_real_city_averages_are_aggregate_profiles(
         param(sugar, "observation_coverage").n_obs == 58
     )  # 2022-01..2026-10; earlier zero cells are missing
     pass_through = param(sugar, "wholesale_long_run")
-    # The exchange sugar series overlaps nine months: wholesale -> retail is reported as not identifiable, honestly.
-    assert pass_through.status == "not_identifiable" and "9" in (pass_through.note_uz or "")
+    # The synthetic exchange series spans six months (May-October 2024), so the wholesale factor changes 5 times on
+    # the monthly grid: wholesale -> retail is reported as not identifiable, honestly.
+    assert pass_through.status == "not_identifiable"
+    assert "omil o‘zgarishlari 5 ta" in (pass_through.note_uz or "")
     assert sugar.data_class == Provenance.estimated_parameters
 
 
@@ -282,6 +366,8 @@ def test_three_weeks_of_district_prices_identify_almost_nothing(
     [
         ("executed", "bitim narxlaridan"),
         ("exchange_quote", "taklif yoki bitim"),
+        ("range_min", "lotlar tarkibi"),
+        ("range_max", "lotlar tarkibi"),
         ("average_market", "tasdiqlanmagan"),
     ],
 )

@@ -17,8 +17,9 @@ from xray.contracts.surveillance import UploadVerification
 from xray.core.errors import UnprocessableData
 from xray.core.schemas import Provenance
 from xray.modules.sources import regions
+from xray.modules.sources.adapters.price_csv import PRICE_CSV_EVENTS
 from xray.modules.sources.catalog import PRICE_CSV_V1
-from xray.modules.surveillance import upload
+from xray.modules.surveillance import template, upload
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import RuleSet, default_rules
 from xray.modules.surveillance.upload import parse_upload
@@ -205,7 +206,57 @@ def test_the_header_is_exactly_csv_v1() -> None:
     for bad in (buf.getvalue(), HEADER.replace("price_type", "type") + "\n", HEADER + ",extra\n"):
         with pytest.raises(UnprocessableData) as err:
             parse_upload(bad.encode(), Provenance.observed_public, RECEIVED)
-        assert err.value.code == "csv_header"
+        assert err.value.code == "csv_header" and "omil_turi" in err.value.detail  # names v1 and v1.1
+
+
+def test_conflicting_prices_are_counted_and_point_at_the_price() -> None:
+    """ "Zid narx": one key with different prices rejects every such row, the first included, and counts them."""
+    raw = _csv(
+        [
+            ["2024-03-04", "A", "", "sugar", "", "t", "range_min", "100", "", "", ""],  # 2
+            [
+                "2024-03-04",
+                "A",
+                "",
+                "sugar",
+                "",
+                "t",
+                "range_min",
+                "105",
+                "",
+                "",
+                "",
+            ],  # 3: same key, other price
+            ["2024-03-05", "A", "", "sugar", "", "t", "range_min", "100", "", "", ""],  # 4: kept
+        ]
+    )
+    out = verify(raw, Provenance.observed_public)
+    assert out.conflicts_total == 2 and out.rows_accepted == 1 and out.rejected_total == 2
+    assert [(r.line, r.column) for r in out.rejected] == [(2, "price"), (3, "price")]
+    assert all(r.reason.startswith("Zid narx") for r in out.rejected)
+    same = _csv([["2024-03-04", "A", "", "sugar", "", "t", "range_min", "100", "", "", ""]] * 2)
+    duplicate = verify(
+        same, Provenance.observed_public
+    )  # the same price again is a duplicate, not a conflict
+    assert duplicate.conflicts_total == 0 and duplicate.rejected_total == 1
+
+
+def test_a_v11_event_without_its_source_is_dropped_and_said() -> None:
+    header = ",".join(PRICE_CSV_V1 + PRICE_CSV_EVENTS)
+    rows = [
+        "2024-03-04,A,,sugar,,t,range_min,100,,,,aksiya,,",  # a type alone: the event is dropped, the price kept
+        "2024-03-05,A,,sugar,,t,range_min,100,,,,aksiya,Chegirma 10 foiz,buyruq-7",  # a stated event: kept
+    ]
+    out = verify((header + "\n" + "\n".join(rows) + "\n").encode(), Provenance.observed_public)
+    assert out.rows_accepted == 2 and out.rejected == []
+    assert [x for x in out.limitations if "omil olib tashlandi" in x] == [
+        "1 ta qatordagi omil olib tashlandi: omil izohi va manbasi birga berilmagan. Bu qatorlarning narxlari saqlandi."
+    ]
+    plain = verify(
+        _csv([["2024-03-04", "A", "", "sugar", "", "t", "range_min", "100", "", "", ""]]),
+        Provenance.observed_public,
+    )
+    assert not any("omil olib tashlandi" in x for x in plain.limitations)
 
 
 @pytest.mark.parametrize(
@@ -311,11 +362,6 @@ def _csv(rows: list[list[str]]) -> bytes:
     return ("\n".join([HEADER, *(",".join(r) for r in rows)]) + "\n").encode()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="parse_price_csv's row key (date, entity, product, spec, unit, price_type) has no region yet, so the second "
-    "region's row is a duplicate (reported to xray-data); remove this marker when the key includes region",
-)
 def test_regions_are_separate_series_never_a_median() -> None:
     """Review M3: one chain's milk in two regions gives two series at the prices charged, not a median of both."""
     rows = []
@@ -372,3 +418,14 @@ def test_upload_series_are_capped_before_computing(monkeypatch: pytest.MonkeyPat
     with pytest.raises(UnprocessableData) as exc:
         verify(raw, Provenance.observed_public)
     assert exc.value.code == "upload_too_many_series" and exc.value.extra == {"max_series": 2, "series": 3}
+
+
+def test_the_template_is_the_v1_table_with_one_test_row() -> None:
+    """Both templates go through the real upload path: the v1 header and one SINOV row, nothing else."""
+    for raw in (template.template_csv(), template.template_xlsx()):
+        up = parse_upload(raw, Provenance.synthetic_evaluation, RECEIVED)
+        assert up.rejected == [] and len(up.records) == 1
+        [(record, _)] = up.records
+        assert record.line == 2 and record.product_id == "sugar"  # the row after the header
+    assert template.template_csv().decode("utf-8-sig").splitlines()[0] == HEADER
+    assert set(template.RULES_UZ) == set(PRICE_CSV_V1 + PRICE_CSV_EVENTS)  # every column has its rule

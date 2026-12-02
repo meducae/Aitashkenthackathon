@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 from collections.abc import Iterator
+from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -25,7 +28,7 @@ from xray.settings import get_settings
 from xray.warehouse.access import invalidate_cache, open_snapshot
 
 BASE = "/api/v1/sources"
-SUGAR_V1 = (get_settings().reference_dir / "uzex-shakar-2024.v1.csv").read_bytes()
+SYNTHETIC_V1 = (Path(__file__).parent / "fixtures" / "uzex-synthetic-monitoring.v1.csv").read_bytes()
 
 
 def _objects() -> set[str]:
@@ -43,7 +46,7 @@ def _drain(engine: Any, kinds: list[str]) -> list[str]:
 
 
 @pytest.fixture(scope="module")
-def seeded(engine: Any) -> Iterator[None]:
+def seeded(engine: Any, synthetic_monitoring: Any, narxstat_excerpts: Any) -> Iterator[None]:
     settings = get_settings().model_copy(update={"registry_dir": None})
     store = LocalObjectStore(settings.objects_dir)
     pages, rates = regulatory.pages_from_reference(read_reference(reference_dir()))
@@ -80,7 +83,9 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
     assert client.get(f"{BASE}/uzex_monitoring").json()["id"] == "uzex_monitoring"
     assert client.get(f"{BASE}/no_such_source").status_code == 404
     files = client.get(f"{BASE}/uzex_monitoring/files").json()
-    assert any(f["original_name"] == "uzex-shakar-2024.csv" and f["status"] == "ingested" for f in files)
+    assert any(
+        f["original_name"] == "uzex-synthetic-monitoring.csv" and f["status"] == "ingested" for f in files
+    )
     fresh = client.get(f"{BASE}/freshness").json()
     assert {f["source_id"]: f["status"] for f in fresh}["price_observation_csv"] == "static"
     fiscal = sources["soliq_fiscal"]  # a documented prerequisite, not an integration
@@ -90,7 +95,7 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
 
 def test_upload_permissions_and_guards(client: Any, users: Any, seeded: None, monkeypatch: Any) -> None:
     users.login(client, ["analyst"])
-    files = {"file": ("uzex-shakar-2024.v1.csv", SUGAR_V1, "text/csv")}
+    files = {"file": ("uzex-synthetic-monitoring.v1.csv", SYNTHETIC_V1, "text/csv")}
     assert client.post(f"{BASE}/price_observation_csv/files", files=files).status_code == 403
     users.login(client, ["data_operator"])
     before = _objects()
@@ -119,7 +124,7 @@ def test_upload_permissions_and_guards(client: Any, users: Any, seeded: None, mo
 
 def test_upload_ingest_duplicate_and_run_detail(client: Any, users: Any, engine: Any, seeded: None) -> None:
     users.login(client, ["data_operator"])
-    files = {"file": ("uzex-shakar-2024.v1.csv", SUGAR_V1, "text/csv")}
+    files = {"file": ("uzex-synthetic-monitoring.v1.csv", SYNTHETIC_V1, "text/csv")}
     first = client.post(
         f"{BASE}/price_observation_csv/files", files=files, data={"data_class": "observed_public"}
     )
@@ -130,7 +135,7 @@ def test_upload_ingest_duplicate_and_run_detail(client: Any, users: Any, engine:
     assert _drain(engine, ["source.ingest_file"]) == ["succeeded"]
     runs = client.get(f"{BASE}/runs", params={"source_id": "price_observation_csv"}).json()
     run = runs["items"][0]
-    assert run["status"] == "succeeded" and run["stats"]["accepted"] == 508 and run["triggered_by"]
+    assert run["status"] == "succeeded" and run["stats"]["accepted"] == 58 and run["triggered_by"]
     detail = client.get(f"{BASE}/runs/{run['id']}").json()
     assert detail["files"][0]["status"] == "ingested" and detail["errors"] == []
     assert detail["mapping"]["expected_columns"][0] == "date"
@@ -208,7 +213,7 @@ def test_snapshot_build_promote_and_reads(client: Any, users: Any, engine: Any, 
     assert datasets["uzex_monitoring"]["calendar"]["basis"] == "weekday_rule"
     upload = next(d for d in datasets.values() if d["source_id"] == "price_observation_csv"
                   and d["data_class"] == "observed_public")  # fmt: skip
-    assert upload["rows"] == 508 and upload["files"][0]["sha256"]
+    assert upload["rows"] == 58 and upload["files"][0]["sha256"]
 
     quality = client.get(f"{BASE}/datasets/siat_3780/quality").json()
     assert quality["missing_published_values"] > 0 and quality["data_class"] == "aggregated_observations"
@@ -224,7 +229,7 @@ def test_snapshot_build_promote_and_reads(client: Any, users: Any, engine: Any, 
     lineage = client.get(
         f"{BASE}/lineage", params={"dataset_id": "uzex_monitoring", "observation_id": obs_id}
     ).json()
-    assert lineage["file"]["name"] == "uzex-shakar-2024.csv" and lineage["line"] >= 2
+    assert lineage["file"]["name"] == "uzex-synthetic-monitoring.csv" and lineage["line"] >= 2
     assert lineage["raw"]["sana"] == lineage["obs_date"] and lineage["ingestion_runs"]
 
     r = client.post(
@@ -283,7 +288,7 @@ def test_every_csv_observation_points_at_the_row_that_holds_its_value(engine: An
            WHERE f.name LIKE '%.csv' AND o.data_class IN ('observed_public', 'aggregated_observations')
            ORDER BY 1, 2"""
     ).fetchall()
-    assert {r[0] for r in rows} >= {"uzex_monitoring", "siat_3780"}
+    assert {r[0] for r in rows} >= {"uzex_monitoring", "siat_3780", "narxstat_weekly"}
     assert {r[4] for r in rows if r[0] == "uzex_monitoring"} == {"range_min", "range_max"}
     bound = {"range_min": "Minimum", "range_max": "Maksimum"}
     wrong = []
@@ -302,6 +307,19 @@ def test_every_csv_observation_points_at_the_row_that_holds_its_value(engine: An
                     and parse_decimal(raw["narx"]).quantize(Decimal("0.0001")) == Decimal(price)
                     and f"contractid={observation_id.split(':')[0]}&" in raw["manba"]
                 )
+            elif (
+                dataset_id == "narxstat_weekly"
+            ):  # territory:code:week (Monday):price type; per kg/litr/m³/10 dona
+                territory, code, week = observation_id.split(":")[:3]
+                published = date.fromisoformat(raw["sana"])
+                monday = published - timedelta(days=published.weekday())
+                per = {"kg": Decimal("0.001"), "litr": Decimal(1), "m³": Decimal(1), "10 dona": Decimal(10)}
+                ok = (
+                    (raw["saoto"], raw["mahsulot_kodi"], monday.isoformat()) == (territory, code, week)
+                    and obs_date == monday
+                    and (parse_decimal(raw["narx_som"]) / per[raw["birlik"]]).quantize(Decimal("0.0001"))
+                    == Decimal(price)
+                )
             elif dataset_id == "siat_3780":  # a row per category, a column per month; prices are per kg there
                 code, period = observation_id.split(":")[:2]
                 cell = raw.get(f"{period[:4]}-M{period[5:7]}", "")
@@ -313,20 +331,21 @@ def test_every_csv_observation_points_at_the_row_that_holds_its_value(engine: An
     con.close()
     assert not wrong, wrong[:3]
 
-    # The four rows xray-web found pointing at other dates (Angren Shakar, contract 17065, July 2024): each minimum
-    # now resolves to its own line of data/reference/uzex-shakar-2024.csv.
+    # The shape that once sent lineage to a neighbouring date (xray-web's four cases in the real export): one
+    # contract's minima, newest first, Minimum above Maksimum, around a weekend. On the synthetic fixture each minimum
+    # resolves to its own line (fixtures/README.md).
     for day, line, value in (
-        ("2024-07-05", 178, "12860000.00"),
-        ("2024-07-08", 176, "12861999.00"),
-        ("2024-07-09", 174, "12876100.00"),
-        ("2024-07-10", 172, "13260000.00"),
+        ("2026-10-01", 22, "12058000.00"),
+        ("2026-10-02", 20, "12063000.00"),
+        ("2026-10-05", 18, "12071000.00"),
+        ("2026-10-06", 16, "12079000.00"),
     ):
-        got_line, raw = lines[f"17065:{day}:range_min:range_min"]
+        got_line, raw = lines[f"900101:{day}:range_min:range_min"]
         assert got_line == line and raw is not None
         assert (raw["sana"], raw["narx_turi"], raw["sotuvchi"], raw["narx"]) == (
             day,
             "Minimum",
-            "Angren Shakar",
+            "S-01 (sintetik)",
             value,
         )
 
@@ -368,19 +387,20 @@ def test_reparse_proves_snapshot_rows_from_the_stored_raw_files(
 
         # Bytes that no longer match the recorded sha256 prove nothing: the record is not parsed.
         row = ingest.get_file(conn, UUID(maximum.document.file_id))
-        assert row.origin_ref and row.origin_ref.startswith(ingest.REFERENCE_PREFIX)
-        tampered = tmp_path / row.origin_ref.removeprefix(ingest.REFERENCE_PREFIX)
-        tampered.parent.mkdir(parents=True, exist_ok=True)
-        original = (
-            get_settings().reference_dir / row.origin_ref.removeprefix(ingest.REFERENCE_PREFIX)
-        ).read_bytes()
-        tampered.write_bytes(original + b"\n")
+        assert (
+            row.origin == "upload" and row.storage_key
+        )  # the synthetic monitoring document, stored by sha256
+        stored = LocalObjectStore(get_settings().objects_dir).path(row.storage_key)
+        target = tmp_path / "tampered-store" / stored.relative_to(get_settings().objects_dir)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(stored.read_bytes() + b"\n")
+        tampered_store = LocalObjectStore(tmp_path / "tampered-store")
         changed = verify.reparse_observations(
             conn,
             con,
             [("uzex_monitoring", maximum.observation_id)],
-            store=LocalObjectStore(tmp_path / "empty-store"),
-            settings=get_settings().model_copy(update={"reference_dir": tmp_path}),
+            store=tampered_store,
+            settings=get_settings(),
         )
         assert changed[0].error == "sha256_mismatch" and changed[0].parsed is None
     con.close()
@@ -391,3 +411,56 @@ def _snapshot_path(engine: Any, snapshot_id: str) -> str:
         return str(
             conn.execute(select(ana.snapshots.c.path).where(ana.snapshots.c.id == snapshot_id)).scalar_one()
         )
+
+
+def test_narxstat_weekly_rows_are_traceable_and_reproducible(engine: Any, seeded: None) -> None:
+    """The person-downloaded narx.stat.uz files (here: the committed excerpts) end up as weekly district and region
+    averages of class aggregated_observations; each row's lineage is its own ';' line, and a re-parse of the stored
+    file reproduces every row."""
+    snapshot_id, path = _current(engine)
+    con = open_snapshot(snapshot_id, path)
+    try:
+        meta = con.execute(
+            "SELECT provenance, observation_kind, notes FROM meta.datasets WHERE dataset_id = 'narxstat_weekly'"
+        ).fetchone()
+        assert meta is not None
+        assert meta[:2] == ("aggregated_observations", "district_retail_prices")
+        notes = " ".join(json.loads(meta[2]))
+        assert "inson" in notes and "28 kun" in notes and "30 kunlik" in notes and "narx.stat.uz" in notes
+        types = con.execute(
+            """SELECT e.entity_type, o.price_type, count(*) FROM obs.price_observations o
+               JOIN obs.entities e ON e.dataset_id = o.dataset_id AND e.entity_id = o.entity_id
+               WHERE o.dataset_id = 'narxstat_weekly' GROUP BY 1, 2 ORDER BY 1"""
+        ).fetchall()
+        assert types == [
+            ("district_aggregate", "district_average", 12),
+            ("region_aggregate", "average_market", 4),
+        ]
+        series = con.execute(
+            """SELECT obs_date, price, _line, observation_id FROM obs.price_observations
+               WHERE dataset_id = 'narxstat_weekly' AND entity_id = 'narxstat:1726290' AND product_id = 'sugar'
+               ORDER BY obs_date"""
+        ).fetchall()
+        assert [(r[0].isoformat(), r[1], r[2]) for r in series] == [
+            ("2026-11-16", Decimal("13000000.0000"), 7),
+            ("2026-11-23", Decimal("12916666.6667"), 7),
+        ]
+        refs = con.execute(
+            "SELECT dataset_id, observation_id FROM obs.price_observations WHERE dataset_id = 'narxstat_weekly'"
+        ).fetchall()
+        with engine.connect() as conn:
+            out = sources_service.lineage(conn, con, snapshot_id, "narxstat_weekly", series[-1][3])
+            reparsed = verify.reparse_observations(conn, con, [(r[0], r[1]) for r in refs])
+        assert out.line == 7 and out.raw is not None
+        assert (out.raw["hudud"], out.raw["mahsulot"], out.raw["narx_som"]) == (
+            "Yashnobod tumani", "Shakar", "12916.666666666666",
+        )  # fmt: skip
+        assert len(reparsed) == 16 and all(r.matches for r in reparsed)
+        # 716 list: bread from first-grade flour and fresh milk are labelled needs_review, never monitored as its goods
+        monitored = con.execute(
+            "SELECT product_id FROM obs.monitored_products WHERE registry_id = 'essential_goods'"
+        ).fetchall()
+        assert {"bread", "milk_fresh"}.isdisjoint({m[0] for m in monitored})
+        assert "milk_packaged" in {m[0] for m in monitored}
+    finally:
+        con.close()

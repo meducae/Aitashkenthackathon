@@ -3,11 +3,20 @@ import { lazy } from 'react'
 import { LazyPage } from '../shared/PageFallback'
 
 const SimulatorPage = lazy(() => import('./SimulatorPage'))
+const PriceScenarioPage = lazy(() => import('./PriceScenarioPage'))
 
 export function SimulatorRoute() {
   return (
     <LazyPage>
       <SimulatorPage />
+    </LazyPage>
+  )
+}
+
+export function PriceScenarioRoute() {
+  return (
+    <LazyPage>
+      <PriceScenarioPage />
     </LazyPage>
   )
 }

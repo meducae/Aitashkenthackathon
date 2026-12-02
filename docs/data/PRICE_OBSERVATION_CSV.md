@@ -1,4 +1,4 @@
-# Price observation CSV v1
+# Price observation CSV v1 (and v1.1)
 
 The upload format for price observations from a judge, an analyst or a partner. The header is fixed by the lead and
 does not change within v1. The validator is `server/src/xray/modules/sources/adapters/price_csv.py`; the upload goes
@@ -7,8 +7,9 @@ through source `price_observation_csv` (`POST /api/v1/sources/price_observation_
 
 Examples:
 
-- `data/reference/uzex-shakar-2024.v1.csv`: 508 real uzex.uz rows (daily minimum and maximum sugar prices of two
-  sellers), upload with class `observed_public`;
+- `server/tests/sources/fixtures/uzex-synthetic-monitoring.v1.csv`: 58 **synthetic** rows (the daily minimum and
+  maximum of two coded sellers, `S-01 (sintetik)` and `S-02 (sintetik)`). Tests upload it; it is not market data. The
+  real 2024 uzex.uz example is quarantined (README decision 13);
 - `data/reference/examples/price-observations-v1.csv`: five illustrative rows showing every column.
 
 ## File
@@ -20,6 +21,9 @@ Examples:
 ```
 date,entity,owner,product,spec,unit,price_type,price,quantity,region,source_row
 ```
+
+- **v1.1** may add exactly these three columns after them, all three together and in this order:
+  `omil_turi,omil_izohi,omil_manbasi`. Any other header rejects the file. A v1 file stays valid as it is.
 
 - The file declares **one data class** at upload (`observed_public`, `observed_authorized`, `aggregated_observations`,
   `synthetic_evaluation`, `simulation_output`). Every row inherits it; classes are never mixed in a file. Each file
@@ -42,6 +46,14 @@ date,entity,owner,product,spec,unit,price_type,price,quantity,region,source_row
 | `quantity` | no | A non-negative number in `unit`, with a dot. |
 | `region` | no | A region id (`toshkent_shahri`) or its name in Uzbek Latin, Cyrillic or Russian, or its ISO 3166-2 code. |
 | `source_row` | no | The row's id in the sender's system; must be unique in the file. |
+| `omil_turi` (v1.1) | no | The kind of a documented event behind the price, e.g. `aksiya` (≤ 200 characters). |
+| `omil_izohi` (v1.1) | no | What the source says happened (≤ 500 characters). |
+| `omil_manbasi` (v1.1) | no | Where it is stated: a document, notice or link (≤ 500 characters). |
+
+An event is kept only when both `omil_izohi` and `omil_manbasi` are filled. A type alone, or a note without its
+source, is dropped and counted (`events_without_source` in the run's stats), and the row's price is kept. A kept
+event stays on the parsed record. Snapshot contract 2.4.0 carries it into the snapshot (`obs.observation_evidence`).
+It is shown as the source's statement, never as a finding.
 
 The market of a row follows from its price type: shelf, receipt and market-average types are `retail`; `range_min`,
 `range_max`, `initial_offered` and `exchange_quote` exist only on an exchange (`exchange`); `listed`,
@@ -53,8 +65,20 @@ The market of a row follows from its price type: shelf, receipt and market-avera
 - Every other problem rejects only its row. Line numbers count the header as line 1, so the first data row is line 2.
   Each rejected row is stored in `src.ingestion_errors` with the line, a code (`invalid_date`, `invalid_entity`,
   `invalid_product`, `invalid_unit`, `invalid_price_type`, `invalid_price`, `invalid_quantity`, `invalid_region`,
-  `invalid_source_row`, `invalid_row`, `row_width`), the message listing every problem of that row, and an excerpt.
-- Two rows with the same date, entity, product, spec, unit and price type are a duplicate: the later one is rejected.
+  `invalid_source_row`, `invalid_row`, `invalid_text`, `conflicting_price`, `row_width`), the message listing every
+  problem of that row, and an excerpt. A row whose quoted cell spans several lines is reported at its first line.
+- A control character (U+0000–U+001F, except a tab) in any text column (`entity`, `owner`, `product`, `spec`,
+  `unit`, `price_type`, `region`, `source_row`, `omil_*`) rejects the row with `invalid_text`. That includes a line
+  break inside a quoted cell.
+- The key of a row is its date, entity, product, spec, unit and price type, plus its resolved region when the row
+  gives one. The same seller's price in two regions is therefore two observations, never a duplicate or a conflict.
+  A row without a region keeps the six-part key, so the observation ids of such files did not change.
+  - **Exact duplicate:** the same key with the same price. The later row is rejected (`invalid_row`), and the first
+    is kept.
+  - **Conflicting prices ("Zid narx"):** the same key with different prices. Every row of that key is rejected, the
+    first included, with `conflicting_price` and a message naming the other lines ("Zid narx: 12, 47-qatorlar bilan
+    bir kalit, narxlar farq qiladi"). No price of a contradictory key reaches a snapshot.
+  - Surveillance's verify-upload parses with the same function, so both exclude exactly the same rows.
 - The run is `succeeded` when every row passed, `partially_succeeded` when some rows were rejected, and `failed` when
   the file was rejected.
 - Uploading the same bytes again is a no-op: the file is stored once per sha256, and the repeat is recorded as a

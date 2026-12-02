@@ -14,7 +14,7 @@ export type ChartType =
   | "region_map"
   | "network";
 export type AxisScale = "time" | "category" | "linear" | "log";
-export type SeriesRole = "primary" | "group" | "control" | "benchmark" | "muted";
+export type SeriesRole = "primary" | "group" | "control" | "benchmark" | "muted" | "scenario";
 /**
  * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
  *
@@ -168,6 +168,7 @@ export interface SourceRef {
    */
   observation_ids?: string[];
   observation_count?: number;
+  observation_ids_truncated?: boolean;
   period_start?: string | null;
   period_end?: string | null;
   filters?: {
@@ -1157,11 +1158,25 @@ export interface EntryOut {
   edition_date: string | null;
   product_ids: string[];
   coverage: EntryCoverage[];
+  exchange_check?: ExchangeCheck | null;
 }
 export interface EntryCoverage {
   dataset_id: string;
   data_class: Provenance;
   label: string;
+  period_start?: string | null;
+  period_end?: string | null;
+}
+/**
+ * What the public exchange shows for an exchange_listed entry, from obs.exchange_coverage of the current snapshot
+ * (contract 2.4.0): observed (exchange prices stored), listed_no_prices (active contracts on the newest complete
+ * uzex.uz listing, no price stored) or no_public_exchange_data (none on that listing under our name rules, no price).
+ */
+export interface ExchangeCheck {
+  status: "observed" | "listed_no_prices" | "no_public_exchange_data";
+  checked_on: string;
+  contracts_listed: number | null;
+  note_uz: string;
 }
 
 export interface RegistryOut {
@@ -1262,6 +1277,8 @@ export interface ObservationProductKey {
   product_key: string;
   label: string;
   spec_label?: string | null;
+  source_label?: string | null;
+  label_basis?: ("catalogue" | "source" | "transliteration") | null;
   price_unit_label?: string | null;
 }
 export interface ObservationPriceType {

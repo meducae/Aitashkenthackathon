@@ -16,10 +16,11 @@ build_dna_world(path): a synthetic (`synthetic_evaluation`) world with a documen
     * an event: R5 +6 % in week 100 with nothing else moving (an idiosyncratic retail move), and a common wholesale
       shock of +8 % in week 90 that passes through to every store.
 
-build_reference_snapshot(path, reference_dir): the real public files of data/reference loaded into the obs layer with
-their observed classes: uzex.uz sugar daily min/max (observed_public, two sellers), CBU USD/UZS (observed_public, 3
-days), SIAT 3780 monthly Tashkent averages (aggregated_observations) and narxtahlil weekly district prices
-(aggregated_observations). Dataset ids here are test ids; the services never hard-code them."""
+build_reference_snapshot(path, reference_dir): the public files of data/reference loaded into the obs layer with
+their observed classes: CBU USD/UZS (observed_public, 3 days), SIAT 3780 monthly Tashkent averages
+(aggregated_observations) and narxtahlil weekly district prices (aggregated_observations); beside them a synthetic
+uzex.uz-shaped monitoring set (`synthetic_monitoring_rows`: two coded sellers, daily min/max, no real value) stands in
+for an observed_public exchange source. Dataset ids here are test ids; the services never hard-code them."""
 
 from __future__ import annotations
 
@@ -383,6 +384,72 @@ def build_twin_world(path: Path) -> WorldTruth:
     return TRUTH
 
 
+def add_posted_copy(path: Path, dataset_id: str, source_type: str, posted_type: str) -> int:
+    """Copy one price type of a built test snapshot as a posted price type (same rows and prices), so rigidity is
+    exercised on a daily posted series. Returns the rows added."""
+    con = duckdb.connect(str(path))
+    con.execute(
+        "INSERT INTO obs.price_observations SELECT * REPLACE (? || ':' || observation_id AS observation_id,"
+        " ? AS price_type) FROM obs.price_observations WHERE dataset_id = ? AND price_type = ?",
+        [posted_type, posted_type, dataset_id, source_type],
+    )
+    added = con.execute(
+        "SELECT count(*) FROM obs.price_observations WHERE dataset_id = ? AND price_type = ?",
+        [dataset_id, posted_type],
+    ).fetchone()
+    con.close()
+    assert added is not None and added[0] > 0, (dataset_id, posted_type)
+    return int(added[0])
+
+
+# Synthetic uzex.uz-shaped monitoring (decision 13: no real file in the repository), with its own parameters: 120
+# weekday trading days from 2024-05-06, so the three CBU July 2024 days overlap; each seller's minimum changes on the
+# listed trading days and its maximum moves with it at a fixed spread.
+SYNTHETIC_MONITORING_START = date(2024, 5, 6)
+SYNTHETIC_MONITORING_DAYS = 120
+SYNTHETIC_SELLERS: dict[str, tuple[str, float, dict[int, float]]] = {
+    "uzex-s01": (
+        "S-01 (sintetik)",
+        11_850_000.0,
+        {
+            7: 40_000,
+            18: -20_000,
+            33: 35_000,
+            47: 10_000,
+            61: -30_000,
+            74: 55_000,
+            88: -15_000,
+            101: 25_000,
+            112: 20_000,
+        },
+    ),  # fmt: skip
+    "uzex-s02": (
+        "S-02 (sintetik)",
+        11_975_000.0,
+        {12: 25_000, 39: -15_000, 66: 30_000, 95: 10_000, 108: -20_000},
+    ),
+}
+SYNTHETIC_SPREAD = 3_000.0
+
+
+def synthetic_monitoring_rows() -> list[tuple[date, str, str, float]]:
+    """(day, entity_id, price_type, price) of the synthetic monitoring set, deterministic."""
+    days: list[date] = []
+    day = SYNTHETIC_MONITORING_START
+    while len(days) < SYNTHETIC_MONITORING_DAYS:
+        if day.weekday() < 5:
+            days.append(day)
+        day += timedelta(days=1)
+    rows: list[tuple[date, str, str, float]] = []
+    for entity_id, (_label, start, steps) in SYNTHETIC_SELLERS.items():
+        level = start
+        for i, d in enumerate(days):
+            level += steps.get(i, 0.0)
+            rows.append((d, entity_id, "range_min", level))
+            rows.append((d, entity_id, "range_max", level + SYNTHETIC_SPREAD))
+    return rows
+
+
 def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
     if path.exists():
         path.unlink()
@@ -390,52 +457,48 @@ def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
     create_contract_tables(con)
     _meta(con, "snp_reference")
     line = 0
-    # uzex.uz monitoring: daily min and max per seller, never averaged.
+    # Synthetic uzex.uz-shaped monitoring: daily min and max per seller, never averaged.
     _dataset(
         con,
         UZEX,
         "uzex.uz",
-        "uzex.uz monitoring: shakar TS-2 (kunlik min/maks)",
+        "uzex.uz monitoring shakli (sintetik test qatori): shakar TS-2 (kunlik min/maks)",
         "observed_public",
         "exchange_price_range",
         "uzex_observed",
     )
-    sellers = {"Angren Shakar": "uzex-17065", "Xorazm Shakar": "uzex-2374"}
-    for name, entity in sellers.items():
+    for entity, (name, _start, _steps) in SYNTHETIC_SELLERS.items():
         con.execute(
             "INSERT INTO obs.entities VALUES (?, ?, 'enterprise', ?, NULL, false, NULL, NULL, true)",
             [UZEX, entity, name],
         )
     days: set[date] = set()
-    with (reference_dir / "uzex-shakar-2024.csv").open(encoding="utf-8") as fh:
-        for row in csv.DictReader(fh):
-            line += 1
-            day = date.fromisoformat(row["sana"])
-            days.add(day)
-            price_type = "range_min" if row["narx_turi"] == "Minimum" else "range_max"
-            _price(
-                con,
-                {
-                    "dataset_id": UZEX,
-                    "data_class": "observed_public",
-                    "source_id": "uzex.uz",
-                    "observation_id": f"{sellers[row['sotuvchi']]}:{day}:{price_type}",
-                    "obs_date": day,
-                    "freq": "day",
-                    "entity_id": sellers[row["sotuvchi"]],
-                    "product_id": "sugar",
-                    "product_key": SUGAR_EXCHANGE_KEY,
-                    "spec_label": row["nav_qadoq"],
-                    "market_type": "exchange",
-                    "price_type": price_type,
-                    "price": float(row["narx"]),
-                    "unit": "t",
-                    "price_unit_label": "so‘m/t",
-                    "region_id": None,
-                    "file_id": "uzex-shakar-2024.csv",
-                    "line": line,
-                },
-            )
+    for day, entity, price_type, price in synthetic_monitoring_rows():
+        line += 1
+        days.add(day)
+        _price(
+            con,
+            {
+                "dataset_id": UZEX,
+                "data_class": "observed_public",
+                "source_id": "uzex.uz",
+                "observation_id": f"{entity}:{day}:{price_type}",
+                "obs_date": day,
+                "freq": "day",
+                "entity_id": entity,
+                "product_id": "sugar",
+                "product_key": SUGAR_EXCHANGE_KEY,
+                "spec_label": "TS-2 · 50 kg qop",
+                "market_type": "exchange",
+                "price_type": price_type,
+                "price": price,
+                "unit": "t",
+                "price_unit_label": "so‘m/t",
+                "region_id": None,
+                "file_id": "uzex-sintetik-monitoring",
+                "line": line,
+            },
+        )
     for day in sorted(days):
         con.execute(
             "INSERT INTO obs.trading_calendar VALUES ('uzex_observed', ?, true, 'observed_activity')", [day]
@@ -510,6 +573,7 @@ def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
         "district_retail_prices",
     )
     districts: set[str] = set()
+    narx_series: set[str] = set()
     with (reference_dir / "tuman-kuzatuv.csv").open(encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             line += 1
@@ -523,7 +587,23 @@ def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
                     [NARX, entity, f"{district} tumani (o‘rtacha)", district],
                 )
             product = NARX_PRODUCTS[row["mahsulot"]]
-            day = date.fromisoformat(row["sana"])
+            published = date.fromisoformat(row["sana"])
+            # As the build: the period is the Monday of the published week.
+            day = published - timedelta(days=published.weekday())
+            # The published date and text stay in ref.observations, joined to the price row by file and line; the
+            # published unit label in ref.series (as the build writes them).
+            series = f"narxtahlil:{district.lower()}:{row['manba_ustuni']}"
+            if series not in narx_series:
+                narx_series.add(series)
+                con.execute(
+                    "INSERT INTO ref.series VALUES (?, ?, 'aggregated_observations', ?, NULL, NULL, 'ko‘rsatilmagan',"
+                    " 'UZS', 'week', 'toshkent_shahri', ?, NULL, 'district_retail', NULL, ?, '{}')",
+                    [series, NARX, f"{row['mahsulot']} — {district}", district, row["manba"]],
+                )
+            con.execute(
+                "INSERT INTO ref.observations VALUES (?, ?, ?, false, ?, 'tuman-kuzatuv.csv', ?)",
+                [series, published, Decimal(row["qiymat"]), row["qiymat"], line],
+            )
             _price(
                 con,
                 {
