@@ -1,0 +1,128 @@
+/*
+ * `/`: the State Emblem intro, on every load (decisions 50, 55). The intro's dark stage fills the viewport; the
+ * emblem's final slot is centred; the disclaimer (and, at rest, the continue action) sits at the foot. When the intro ends, the stage fades out while the page turns to the
+ * sign-in page's canvas, and then the router moves on. The dark colours are the intro's own theme (index.css, as for
+ * its skip button); the hand-over uses the tokens.
+ */
+.page {
+  position: relative;
+  height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: size; /* the slot is sized from the stage, as the engine sizes the emblem */
+  background-color: var(--bg);
+  color: var(--ink);
+  transition: background-color var(--tz-motion-chart) var(--tz-ease-standard);
+}
+
+.page[data-leaving] {
+  background-color: var(--tz-color-canvas);
+}
+
+/*
+ * The size and place the sequence already ends at: computeLayout's centred emblem with the sample hidden
+ * (intro/engine/panels.ts, height × final zoom), so the closing travel into the slot moves nothing.
+ * IntroPage.layout.test.ts keeps these figures in step with the engine.
+ */
+.slot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: calc(var(--intro-final-zoom, 1) * min(66cqh, 80cqw / 0.9829));
+  aspect-ratio: 0.9829;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .slot {
+    height: calc(var(--intro-final-zoom, 1) * min(50cqh, 84cqw / 0.9829));
+  }
+}
+
+.page[data-leaving] :global(.intro-stage),
+.page[data-leaving] .slot,
+.page[data-leaving] .foot {
+  opacity: 0;
+  transition: opacity var(--tz-motion-chart) var(--tz-ease-standard);
+}
+
+/*
+ * The foot: the disclaimer, and at rest the continue action where the skip control sits while the sequence runs. Where
+ * both do not fit on one line, the action wraps above the disclaimer (wrap-reverse) and keeps to the right.
+ */
+.foot {
+  position: absolute;
+  z-index: 1;
+  left: var(--pad);
+  right: calc(var(--pad) + 56px); /* clear of the skip button */
+  bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  gap: var(--tz-space-3) var(--tz-space-6);
+}
+
+.page[data-resting] .foot {
+  right: var(--pad); /* no skip button at rest */
+}
+
+.continue {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  min-height: 44px;
+  padding: 0 var(--tz-space-4);
+  font: var(--tz-type-button);
+  color: var(--bg);
+  background: var(--ink);
+  border: 0;
+  border-radius: var(--tz-radius-button);
+  cursor: pointer;
+}
+
+.continue:hover {
+  background: var(--ink-2);
+}
+
+.continue:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.disclaimer {
+  flex: 1 1 18rem;
+  max-width: 56rem;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font: var(--tz-type-caption);
+  color: var(--ink-2);
+}
+
+.disclaimer a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
+.disclaimer a:hover,
+.disclaimer a:focus-visible {
+  color: var(--ink);
+}
+
+.disclaimer a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

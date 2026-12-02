@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { StrictMode } from 'react'
+import { StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IntroEngine } from '../engine/IntroEngine'
 
@@ -56,15 +56,32 @@ function stubWebGL(available: boolean) {
     available && type === 'webgl2' ? gl : null) as never)
 }
 
-async function mountHome({ strict = false } = {}) {
+/** A page hosting the intro as the app's intro page does: the stage's host, the emblem's slot and the page heading. */
+async function loadHost() {
   vi.resetModules() // fresh in-memory "consumed" flag and WebGL detection cache
-  const { HomePage } = await import('../../pages/HomePage')
+  const { IntroExperience } = await import('../IntroExperience')
+  return function Host() {
+    const [host, setHost] = useState<HTMLElement | null>(null)
+    const [slot, setSlot] = useState<HTMLElement | null>(null)
+    return (
+      <main ref={setHost}>
+        <h1 tabIndex={-1}>Narxlar skriningi</h1>
+        <div ref={setSlot} className="hero__slot" />
+        <IntroExperience host={host} slot={slot} />
+        <a href="https://commons.wikimedia.org/wiki/File:Emblem_of_Uzbekistan.svg">Manba</a>
+      </main>
+    )
+  }
+}
+
+async function mountHome({ strict = false } = {}) {
+  const Host = await loadHost()
   const ui = strict ? (
     <StrictMode>
-      <HomePage />
+      <Host />
     </StrictMode>
   ) : (
-    <HomePage />
+    <Host />
   )
   return render(ui)
 }
@@ -88,7 +105,7 @@ afterEach(() => {
 })
 
 describe('IntroExperience', () => {
-  it('plays once on a first visit and hands the page back when complete', async () => {
+  it('plays on load and hands the page back when complete, remembering nothing', async () => {
     stubWebGL(true)
     await mountHome()
     expect(html().dataset.intro).toBe('loading')
@@ -96,8 +113,8 @@ describe('IntroExperience', () => {
     await waitFor(() => expect(html().dataset.intro).toBe('playing'))
     const [e] = engines
     expect(e.play).toHaveBeenCalledWith(0)
-    expect(sessionStorage.getItem('intro:v1:played')).toBe('1')
-    expect(Number(localStorage.getItem('intro:v1:last-played'))).toBeGreaterThan(0)
+    // Decision 55: nothing is stored, so the next load plays again.
+    expect([sessionStorage.length, localStorage.length]).toEqual([0, 0])
 
     act(() => e.opts.onComplete?.())
     expect(html().dataset.intro).toBeUndefined()
@@ -137,9 +154,21 @@ describe('IntroExperience', () => {
     expect(button.getAttribute('title')).toBe('O‘tkazib yuborish (Esc)')
   })
 
-  it('renders the final frame without animation for a returning session', async () => {
+  it('plays again for a returning visitor: what an older build stored counts for nothing', async () => {
     stubWebGL(true)
     sessionStorage.setItem('intro:v1:played', '1')
+    localStorage.setItem('intro:v1:last-played', String(Date.now()))
+    await mountHome()
+    await waitFor(() => expect(html().dataset.intro).toBe('playing'))
+    expect(engines[0].play).toHaveBeenCalledWith(0)
+  })
+
+  it('renders the final frame without animation under reduced motion', async () => {
+    stubWebGL(true)
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({ matches: query.includes('prefers-reduced-motion'), media: query, addEventListener() {}, removeEventListener() {} }) as never,
+    )
     await mountHome()
     expect(html().dataset.intro).toBeUndefined()
     expect(screen.queryByRole('button', { name: /O‘tkazib yuborish/ })).toBeNull()
@@ -176,7 +205,6 @@ describe('IntroExperience', () => {
       vi.advanceTimersByTime(3300)
     })
     expect(html().dataset.intro).toBeUndefined()
-    expect(sessionStorage.getItem('intro:v1:played')).toBe('1')
   })
 
   it('keeps exactly one engine alive under StrictMode and disposes it on unmount', async () => {
@@ -190,20 +218,17 @@ describe('IntroExperience', () => {
     expect(html().classList.contains('intro-lock')).toBe(false)
   })
 
-  it('does not replay when the homepage mounts again in the same page lifetime', async () => {
+  it('plays again when the page mounts again in the same page lifetime (navigation back to it)', async () => {
     stubWebGL(true)
-    const { HomePage } = await (async () => {
-      vi.resetModules()
-      return import('../../pages/HomePage')
-    })()
-    const first = render(<HomePage />)
+    const Host = await loadHost()
+    const first = render(<Host />)
     await waitFor(() => expect(html().dataset.intro).toBe('playing'))
     first.unmount()
-    sessionStorage.clear() // even with storage unavailable, the in-memory flag holds
-    localStorage.clear()
-    render(<HomePage />)
-    expect(html().dataset.intro).toBeUndefined()
-    expect(screen.queryByRole('button', { name: /O‘tkazib yuborish/ })).toBeNull()
+    render(<Host />)
+    await waitFor(() => expect(html().dataset.intro).toBe('playing'))
+    expect(engines).toHaveLength(2)
+    expect(engines[1].play).toHaveBeenCalledWith(0)
+    expect(screen.getByRole('button', { name: /O‘tkazib yuborish/ })).toBeTruthy()
   })
 })
 

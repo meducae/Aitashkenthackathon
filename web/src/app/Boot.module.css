@@ -1,0 +1,61 @@
+/*
+ * The workspace's first-load splash (decision 55): the emblem's final frame on the navy shell. It fades in after a
+ * short delay, so a chunk already in the cache shows no flash; none under reduced motion.
+ */
+.splash {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--tz-space-2);
+  padding: var(--tz-space-6) var(--tz-gutter) calc(var(--tz-space-6) + 3rem);
+  background: var(--tz-shell-bg);
+  color: var(--tz-shell-text);
+  text-align: center;
+  animation: splash-in var(--tz-motion-panel) var(--tz-ease-standard) 150ms both;
+}
+
+.emblem {
+  width: clamp(120px, 22vmin, 200px);
+  height: auto;
+  margin-bottom: var(--tz-space-4);
+}
+
+.product {
+  margin: 0;
+  font: var(--tz-type-h3);
+}
+
+.state {
+  margin: 0;
+  font: var(--tz-type-caption);
+  color: var(--tz-shell-text-2);
+}
+
+.disclaimer {
+  position: absolute;
+  left: var(--tz-gutter);
+  right: var(--tz-gutter);
+  bottom: max(var(--tz-space-6), env(safe-area-inset-bottom));
+  margin: 0;
+  font: var(--tz-type-caption);
+  color: var(--tz-shell-text-2);
+}
+
+@keyframes splash-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash {
+    animation: none;
+  }
+}
+
+:global(html[data-reduced-motion='true']) .splash {
+  animation: none;
+}
