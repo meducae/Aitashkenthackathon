@@ -27,7 +27,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from xray.core.errors import NotFound, UnprocessableData
 from xray.core.ids import uuid7
-from xray.core.objectstore import LocalObjectStore, sha256_file
+from xray.core.objectstore import LocalObjectStore, StoredObject, sha256_file
 from xray.core.timeutil import utcnow
 from xray.db.schema import src
 from xray.modules.sources import catalog
@@ -205,6 +205,7 @@ def register_file(
     file_kind: str | None = None,
     data_class: str | None = None,
     received_by: UUID | None = None,
+    stored: StoredObject | None = None,
 ) -> tuple[FileRow, bool]:
     """Store a file once per (source, sha256). A registry file is hashed in place and never copied."""
     spec = catalog.SOURCES_BY_ID.get(source_id)
@@ -215,7 +216,9 @@ def register_file(
         raise UnprocessableData(f"Fayl turi aniqlanmadi: {original_name}", code="unknown_file_kind")
     if spec.kind == "upload_contract" and data_class is None:
         raise UnprocessableData("Fayl ma’lumot sinfini e’lon qilishi kerak.", code="data_class_required")
-    if path is not None and data is None and origin == "registered_path":
+    if stored is not None:  # an upload already streamed into the object store under the size cap
+        sha, size, key = stored.sha256, stored.size, stored.key
+    elif path is not None and data is None and origin == "registered_path":
         sha, size, key = sha256_file(path), path.stat().st_size, None
     else:
         if data is None and path is not None:

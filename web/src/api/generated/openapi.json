@@ -1078,6 +1078,790 @@
     }
    }
   },
+  "/api/v1/sources": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Manbalar: holat, fayllar, oxirgi yuklash, yangilik",
+    "operationId": "get_sources_api_v1_sources_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/SourceOut"
+         },
+         "type": "array",
+         "title": "Response Get Sources Api V1 Sources Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/freshness": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Manbalarning yangiligi",
+    "operationId": "get_freshness_api_v1_sources_freshness_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/FreshnessOut"
+         },
+         "type": "array",
+         "title": "Response Get Freshness Api V1 Sources Freshness Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/runs": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Yuklash tarixi",
+    "operationId": "get_runs_api_v1_sources_runs_get",
+    "parameters": [
+     {
+      "name": "source_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Source Id"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_IngestionRunOut_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/runs/{run_id}": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Yuklash tafsiloti va yozuv xatolari",
+    "operationId": "get_run_api_v1_sources_runs__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IngestionRunDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/datasets": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Joriy snapshotdagi to‘plamlar",
+    "operationId": "get_datasets_api_v1_sources_datasets_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/DatasetInventoryOut"
+         },
+         "type": "array",
+         "title": "Response Get Datasets Api V1 Sources Datasets Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/datasets/{dataset_id}/quality": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "To‘plam sifati",
+    "operationId": "get_quality_api_v1_sources_datasets__dataset_id__quality_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DatasetQualityOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/quarantine": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Sifat topilmalari va karantin",
+    "operationId": "get_quarantine_api_v1_sources_quarantine_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "State"
+      }
+     },
+     {
+      "name": "rule_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Rule Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_QuarantineItemOut_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/quarantine/decisions": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Tahlilchi qarorlari tarixi",
+    "operationId": "get_decisions_api_v1_sources_quarantine_decisions_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "record_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Record Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RecordDecisionOut"
+         },
+         "title": "Response Get Decisions Api V1 Sources Quarantine Decisions Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Yozuv bo‘yicha qaror (keyingi snapshotda qo‘llanadi)",
+    "operationId": "post_decision_api_v1_sources_quarantine_decisions_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecordDecisionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecordDecisionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/lineage": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Kuzatuvning kelib chiqishi: fayl, qator, sha256",
+    "operationId": "get_lineage_api_v1_sources_lineage_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "observation_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Observation Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LineageOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/snapshots": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Snapshotlar",
+    "operationId": "get_snapshots_api_v1_sources_snapshots_get",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/SnapshotOut"
+         },
+         "title": "Response Get Snapshots Api V1 Sources Snapshots Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Snapshot qurish (fon vazifasi)",
+    "operationId": "post_snapshot_api_v1_sources_snapshots_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/SnapshotBuildIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobRef"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/snapshots/{snapshot_id}/promote": {
+   "post": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Snapshotni joriy qilish",
+    "operationId": "post_promote_api_v1_sources_snapshots__snapshot_id__promote_post",
+    "parameters": [
+     {
+      "name": "snapshot_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Snapshot Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SnapshotOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/{source_id}": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Manba",
+    "operationId": "get_source_api_v1_sources__source_id__get",
+    "parameters": [
+     {
+      "name": "source_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Source Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SourceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sources/{source_id}/files": {
+   "get": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Manba fayllari",
+    "operationId": "get_files_api_v1_sources__source_id__files_get",
+    "parameters": [
+     {
+      "name": "source_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Source Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/SourceFileOut"
+         },
+         "title": "Response Get Files Api V1 Sources  Source Id  Files Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "sources"
+    ],
+    "summary": "Fayl yuklash",
+    "operationId": "post_file_api_v1_sources__source_id__files_post",
+    "parameters": [
+     {
+      "name": "source_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Source Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_post_file_api_v1_sources__source_id__files_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UploadOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/observations/datasets": {
    "get": {
     "tags": [
@@ -4473,6 +5257,30 @@
     ],
     "title": "AuditEventOut"
    },
+   "Body_post_file_api_v1_sources__source_id__files_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     },
+     "data_class": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Provenance"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "file"
+    ],
+    "title": "Body_post_file_api_v1_sources__source_id__files_post"
+   },
    "Body_post_verify_upload_api_v1_surveillance_verify_upload_post": {
     "properties": {
      "file": {
@@ -4491,6 +5299,34 @@
      "data_class"
     ],
     "title": "Body_post_verify_upload_api_v1_surveillance_verify_upload_post"
+   },
+   "CalendarBrief": {
+    "properties": {
+     "calendar_id": {
+      "type": "string",
+      "title": "Calendar Id"
+     },
+     "basis": {
+      "type": "string",
+      "title": "Basis"
+     },
+     "days": {
+      "type": "integer",
+      "title": "Days"
+     },
+     "trading_days": {
+      "type": "integer",
+      "title": "Trading Days"
+     }
+    },
+    "type": "object",
+    "required": [
+     "calendar_id",
+     "basis",
+     "days",
+     "trading_days"
+    ],
+    "title": "CalendarBrief"
    },
    "CalibrationRef": {
     "properties": {
@@ -4668,6 +5504,88 @@
      "created_at"
     ],
     "title": "CalibrationRunOut"
+   },
+   "ColumnProfileOut": {
+    "properties": {
+     "table_name": {
+      "type": "string",
+      "title": "Table Name"
+     },
+     "column_name": {
+      "type": "string",
+      "title": "Column Name"
+     },
+     "data_type": {
+      "type": "string",
+      "title": "Data Type"
+     },
+     "non_null": {
+      "type": "integer",
+      "title": "Non Null"
+     },
+     "nulls": {
+      "type": "integer",
+      "title": "Nulls"
+     },
+     "distinct_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distinct Count"
+     },
+     "min_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min Value"
+     },
+     "max_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Value"
+     },
+     "examples": {
+      "anyOf": [
+       {
+        "items": {},
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Examples"
+     }
+    },
+    "type": "object",
+    "required": [
+     "table_name",
+     "column_name",
+     "data_type",
+     "non_null",
+     "nulls",
+     "distinct_count",
+     "min_value",
+     "max_value",
+     "examples"
+    ],
+    "title": "ColumnProfileOut"
    },
    "ColumnRole": {
     "type": "string",
@@ -4858,6 +5776,34 @@
     ],
     "title": "DataContext"
    },
+   "DatasetBrief": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "observation_kind": {
+      "type": "string",
+      "title": "Observation Kind"
+     },
+     "freq": {
+      "type": "string",
+      "title": "Freq"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "label",
+     "observation_kind",
+     "freq"
+    ],
+    "title": "DatasetBrief"
+   },
    "DatasetEntityOut": {
     "properties": {
      "entity_id": {
@@ -4875,6 +5821,146 @@
      "entity_label"
     ],
     "title": "DatasetEntityOut"
+   },
+   "DatasetFileOut": {
+    "properties": {
+     "file_id": {
+      "type": "string",
+      "title": "File Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "sha256": {
+      "type": "string",
+      "title": "Sha256"
+     },
+     "bytes": {
+      "type": "integer",
+      "title": "Bytes"
+     },
+     "rows": {
+      "type": "integer",
+      "title": "Rows"
+     },
+     "origin_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Origin Ref"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file_id",
+     "name",
+     "sha256",
+     "bytes",
+     "rows",
+     "origin_ref"
+    ],
+    "title": "DatasetFileOut"
+   },
+   "DatasetInventoryOut": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "observation_kind": {
+      "type": "string",
+      "title": "Observation Kind"
+     },
+     "coverage_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coverage Start"
+     },
+     "coverage_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Coverage End"
+     },
+     "rows": {
+      "type": "integer",
+      "title": "Rows"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Notes"
+     },
+     "calendar": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CalendarBrief"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "files": {
+      "items": {
+       "$ref": "#/components/schemas/DatasetFileOut"
+      },
+      "type": "array",
+      "title": "Files"
+     },
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "source_id",
+     "label",
+     "data_class",
+     "observation_kind",
+     "coverage_start",
+     "coverage_end",
+     "rows",
+     "notes",
+     "calendar",
+     "files",
+     "snapshot_id"
+    ],
+    "title": "DatasetInventoryOut"
    },
    "DatasetProductOut": {
     "properties": {
@@ -4905,6 +5991,70 @@
      "registry_ids"
     ],
     "title": "DatasetProductOut"
+   },
+   "DatasetQualityOut": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "rules": {
+      "items": {
+       "$ref": "#/components/schemas/QualityRuleOut"
+      },
+      "type": "array",
+      "title": "Rules"
+     },
+     "reliability_states": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Reliability States"
+     },
+     "decisions": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Decisions"
+     },
+     "missing_published_values": {
+      "type": "integer",
+      "title": "Missing Published Values"
+     },
+     "unmapped_series": {
+      "type": "integer",
+      "title": "Unmapped Series"
+     },
+     "profiles": {
+      "items": {
+       "$ref": "#/components/schemas/ColumnProfileOut"
+      },
+      "type": "array",
+      "title": "Profiles"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "data_class",
+     "snapshot_id",
+     "rules",
+     "reliability_states",
+     "decisions",
+     "missing_published_values",
+     "unmapped_series",
+     "profiles"
+    ],
+    "title": "DatasetQualityOut"
    },
    "DemandSpec": {
     "properties": {
@@ -5912,6 +7062,51 @@
     ],
     "title": "Fact"
    },
+   "FileKindOut": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "format": {
+      "type": "string",
+      "title": "Format"
+     },
+     "expected_columns": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Expected Columns"
+     },
+     "column_patterns": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Column Patterns"
+     },
+     "mapping_version": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mapping Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "format",
+     "expected_columns",
+     "column_patterns"
+    ],
+    "title": "FileKindOut"
+   },
    "Freq": {
     "type": "string",
     "enum": [
@@ -5921,6 +7116,104 @@
      "quarter"
     ],
     "title": "Freq"
+   },
+   "FreshnessOut": {
+    "properties": {
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "expected_cadence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Cadence"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "fresh",
+       "stale",
+       "static",
+       "never"
+      ],
+      "title": "Status"
+     },
+     "last_received_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Received At"
+     },
+     "last_success_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Success At"
+     },
+     "data_coverage_end": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Data Coverage End"
+     },
+     "age_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Days"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "source_id",
+     "expected_cadence",
+     "status",
+     "last_received_at",
+     "last_success_at",
+     "data_coverage_end",
+     "age_days"
+    ],
+    "title": "FreshnessOut"
    },
    "HTTPValidationError": {
     "properties": {
@@ -5934,6 +7227,338 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "IngestionErrorOut": {
+    "properties": {
+     "file_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File Id"
+     },
+     "record_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Record Ref"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     },
+     "excerpt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Excerpt"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file_id",
+     "record_ref",
+     "code",
+     "message",
+     "excerpt"
+    ],
+    "title": "IngestionErrorOut"
+   },
+   "IngestionRunDetail": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "mode": {
+      "type": "string",
+      "title": "Mode"
+     },
+     "file_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "File Ids"
+     },
+     "stats": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Stats"
+     },
+     "drift": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Drift"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "error_count": {
+      "type": "integer",
+      "title": "Error Count"
+     },
+     "job_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job Id"
+     },
+     "triggered_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Triggered By"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "files": {
+      "items": {
+       "$ref": "#/components/schemas/SourceFileOut"
+      },
+      "type": "array",
+      "title": "Files"
+     },
+     "errors": {
+      "items": {
+       "$ref": "#/components/schemas/IngestionErrorOut"
+      },
+      "type": "array",
+      "title": "Errors"
+     },
+     "errors_truncated": {
+      "type": "boolean",
+      "title": "Errors Truncated"
+     },
+     "mapping": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SchemaMappingOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "source_id",
+     "status",
+     "mode",
+     "file_ids",
+     "stats",
+     "drift",
+     "error",
+     "error_count",
+     "job_id",
+     "triggered_by",
+     "started_at",
+     "finished_at",
+     "files",
+     "errors",
+     "errors_truncated",
+     "mapping"
+    ],
+    "title": "IngestionRunDetail"
+   },
+   "IngestionRunOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "mode": {
+      "type": "string",
+      "title": "Mode"
+     },
+     "file_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "File Ids"
+     },
+     "stats": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Stats"
+     },
+     "drift": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Drift"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "error_count": {
+      "type": "integer",
+      "title": "Error Count"
+     },
+     "job_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job Id"
+     },
+     "triggered_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Triggered By"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "source_id",
+     "status",
+     "mode",
+     "file_ids",
+     "stats",
+     "drift",
+     "error",
+     "error_count",
+     "job_id",
+     "triggered_by",
+     "started_at",
+     "finished_at"
+    ],
+    "title": "IngestionRunOut"
    },
    "JobOut": {
     "properties": {
@@ -6113,6 +7738,141 @@
      "condition"
     ],
     "title": "LegendItem"
+   },
+   "LineageOut": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "observation_id": {
+      "type": "string",
+      "title": "Observation Id"
+     },
+     "table": {
+      "type": "string",
+      "title": "Table"
+     },
+     "obs_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Obs Date"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "price_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Type"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "unit_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Label"
+     },
+     "reliability_state": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reliability State"
+     },
+     "file": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DatasetFileOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     },
+     "ingestion_runs": {
+      "items": {
+       "$ref": "#/components/schemas/RunBrief"
+      },
+      "type": "array",
+      "title": "Ingestion Runs"
+     },
+     "raw": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Raw"
+     },
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "data_class",
+     "observation_id",
+     "table",
+     "obs_date",
+     "entity_label",
+     "product_key",
+     "price_type",
+     "value",
+     "unit_label",
+     "reliability_state",
+     "file",
+     "line",
+     "ingestion_runs",
+     "raw",
+     "snapshot_id"
+    ],
+    "title": "LineageOut"
    },
    "LoginIn": {
     "properties": {
@@ -7008,6 +8768,54 @@
     ],
     "title": "Page[Episode]"
    },
+   "Page_IngestionRunOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/IngestionRunOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[IngestionRunOut]"
+   },
    "Page_JobOut_": {
     "properties": {
      "items": {
@@ -7055,6 +8863,54 @@
      "limit"
     ],
     "title": "Page[JobOut]"
+   },
+   "Page_QuarantineItemOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/QuarantineItemOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[QuarantineItemOut]"
    },
    "Page_RunList_": {
     "properties": {
@@ -7585,6 +9441,269 @@
     "type": "object",
     "title": "QualityReport"
    },
+   "QualityRuleOut": {
+    "properties": {
+     "rule_id": {
+      "type": "string",
+      "title": "Rule Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "classification": {
+      "type": "string",
+      "title": "Classification"
+     },
+     "severity": {
+      "type": "string",
+      "title": "Severity"
+     },
+     "excludes": {
+      "type": "boolean",
+      "title": "Excludes"
+     },
+     "violations": {
+      "type": "integer",
+      "title": "Violations"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rule_id",
+     "title",
+     "classification",
+     "severity",
+     "excludes",
+     "violations",
+     "note"
+    ],
+    "title": "QualityRuleOut"
+   },
+   "QuarantineItemOut": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "record_id": {
+      "type": "string",
+      "title": "Record Id"
+     },
+     "rule_id": {
+      "type": "string",
+      "title": "Rule Id"
+     },
+     "classification": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Classification"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     },
+     "resulting_state": {
+      "type": "string",
+      "title": "Resulting State"
+     },
+     "decision": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decision"
+     },
+     "decision_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decision At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "record_id",
+     "rule_id",
+     "classification",
+     "detail",
+     "resulting_state",
+     "decision",
+     "decision_at"
+    ],
+    "title": "QuarantineItemOut"
+   },
+   "RecordDecisionIn": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "record_id": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Record Id"
+     },
+     "rule_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rule Id"
+     },
+     "decision": {
+      "type": "string",
+      "enum": [
+       "accept",
+       "accept_with_limitations",
+       "reject",
+       "keep_quarantined"
+      ],
+      "title": "Decision"
+     },
+     "rationale": {
+      "type": "string",
+      "maxLength": 2000,
+      "minLength": 5,
+      "title": "Rationale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "record_id",
+     "decision",
+     "rationale"
+    ],
+    "title": "RecordDecisionIn"
+   },
+   "RecordDecisionOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "record_id": {
+      "type": "string",
+      "title": "Record Id"
+     },
+     "rule_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rule Id"
+     },
+     "decision": {
+      "type": "string",
+      "enum": [
+       "accept",
+       "accept_with_limitations",
+       "reject",
+       "keep_quarantined"
+      ],
+      "title": "Decision"
+     },
+     "rationale": {
+      "type": "string",
+      "title": "Rationale"
+     },
+     "actor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Actor"
+     },
+     "supersedes_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Supersedes Id"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "At"
+     },
+     "applies_from": {
+      "type": "string",
+      "title": "Applies From"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "dataset_id",
+     "record_id",
+     "rule_id",
+     "decision",
+     "rationale",
+     "actor",
+     "supersedes_id",
+     "at",
+     "applies_from"
+    ],
+    "title": "RecordDecisionOut"
+   },
    "ReferenceRateOut": {
     "properties": {
      "rate_id": {
@@ -7934,6 +10053,60 @@
      "permissions"
     ],
     "title": "RolesMatrix"
+   },
+   "RunBrief": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "mode": {
+      "type": "string",
+      "title": "Mode"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "stats": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Stats"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "status",
+     "mode",
+     "started_at",
+     "finished_at"
+    ],
+    "title": "RunBrief"
    },
    "RunList": {
     "properties": {
@@ -8403,6 +10576,37 @@
     ],
     "title": "ScenarioWithMechanisms"
    },
+   "SchemaMappingOut": {
+    "properties": {
+     "file_kind": {
+      "type": "string",
+      "title": "File Kind"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "expected_columns": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Expected Columns"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file_kind",
+     "version",
+     "status",
+     "expected_columns"
+    ],
+    "title": "SchemaMappingOut"
+   },
    "SessionInfo": {
     "properties": {
      "user": {
@@ -8681,6 +10885,258 @@
     ],
     "title": "SimObservation"
    },
+   "SnapshotBuildIn": {
+    "properties": {
+     "promote": {
+      "type": "boolean",
+      "title": "Promote",
+      "default": true
+     }
+    },
+    "type": "object",
+    "title": "SnapshotBuildIn"
+   },
+   "SnapshotOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "is_current": {
+      "type": "boolean",
+      "title": "Is Current"
+     },
+     "contract_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contract Version"
+     },
+     "code_version": {
+      "type": "string",
+      "title": "Code Version"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bytes"
+     },
+     "seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seconds"
+     },
+     "tables": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Tables"
+     },
+     "datasets": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Datasets"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By"
+     },
+     "job_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "status",
+     "is_current",
+     "contract_version",
+     "code_version",
+     "created_at",
+     "finished_at",
+     "bytes",
+     "seconds",
+     "tables",
+     "datasets",
+     "error",
+     "created_by",
+     "job_id"
+    ],
+    "title": "SnapshotOut"
+   },
+   "SourceFileOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "original_name": {
+      "type": "string",
+      "title": "Original Name"
+     },
+     "sha256": {
+      "type": "string",
+      "title": "Sha256"
+     },
+     "bytes": {
+      "type": "integer",
+      "title": "Bytes"
+     },
+     "origin": {
+      "type": "string",
+      "title": "Origin"
+     },
+     "origin_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Origin Ref"
+     },
+     "file_kind": {
+      "type": "string",
+      "title": "File Kind"
+     },
+     "data_class": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Provenance"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "received_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Received At"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "row_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Row Count"
+     },
+     "columns": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Columns"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "source_id",
+     "original_name",
+     "sha256",
+     "bytes",
+     "origin",
+     "origin_ref",
+     "file_kind",
+     "data_class",
+     "received_at",
+     "status",
+     "row_count",
+     "columns"
+    ],
+    "title": "SourceFileOut"
+   },
    "SourceFileRef": {
     "properties": {
      "file_id": {
@@ -8703,6 +11159,154 @@
      "sha256"
     ],
     "title": "SourceFileRef"
+   },
+   "SourceOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "provenance": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "adapter": {
+      "type": "string",
+      "title": "Adapter"
+     },
+     "adapter_version": {
+      "type": "string",
+      "title": "Adapter Version"
+     },
+     "integration_state": {
+      "type": "string",
+      "title": "Integration State"
+     },
+     "integration_note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Integration Note"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "license": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "License"
+     },
+     "homepage_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Homepage Url"
+     },
+     "attribution": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Attribution"
+     },
+     "datasets": {
+      "items": {
+       "$ref": "#/components/schemas/DatasetBrief"
+      },
+      "type": "array",
+      "title": "Datasets"
+     },
+     "file_kinds": {
+      "items": {
+       "$ref": "#/components/schemas/FileKindOut"
+      },
+      "type": "array",
+      "title": "File Kinds"
+     },
+     "files_ingested": {
+      "type": "integer",
+      "title": "Files Ingested"
+     },
+     "files_rejected": {
+      "type": "integer",
+      "title": "Files Rejected"
+     },
+     "last_run": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RunBrief"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "freshness": {
+      "$ref": "#/components/schemas/FreshnessOut"
+     },
+     "network_enabled": {
+      "type": "boolean",
+      "title": "Network Enabled"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "kind",
+     "provenance",
+     "adapter",
+     "adapter_version",
+     "integration_state",
+     "integration_note",
+     "description",
+     "license",
+     "homepage_url",
+     "attribution",
+     "datasets",
+     "file_kinds",
+     "files_ingested",
+     "files_rejected",
+     "last_run",
+     "freshness",
+     "network_enabled"
+    ],
+    "title": "SourceOut"
    },
    "SourceRef": {
     "properties": {
@@ -9326,6 +11930,46 @@
      "value"
     ],
     "title": "TrajectoryPoint"
+   },
+   "UploadOut": {
+    "properties": {
+     "file": {
+      "$ref": "#/components/schemas/SourceFileOut"
+     },
+     "duplicate": {
+      "type": "boolean",
+      "title": "Duplicate"
+     },
+     "job": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/JobRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file",
+     "duplicate",
+     "job",
+     "run_id"
+    ],
+    "title": "UploadOut"
    },
    "UploadVerification": {
     "properties": {
