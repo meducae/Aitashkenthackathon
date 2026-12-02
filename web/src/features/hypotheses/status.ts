@@ -8,7 +8,7 @@
  */
 import type { BadgeTone } from '../../design-system/components'
 import type { IconName } from '../../design-system/icons/registry'
-import type { HypothesisEvaluation } from './contract.draft'
+import type { HypothesisEvaluation } from '../../api/generated/contracts'
 
 /** Whether and how the hypothesis was evaluated (the process). Labels are the contract's EVALUATION_STATUS_LABELS_UZ. */
 export type EvaluationStatus = HypothesisEvaluation['evaluation_status']

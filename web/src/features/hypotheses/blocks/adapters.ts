@@ -12,14 +12,14 @@ import type {
   EvidenceRequest,
   HypothesisEvaluation,
   HypothesisMatrix,
-  MatrixRow,
+  HypothesisMatrixRow,
   ObservedExpected,
   RecommendedActions,
-} from '../contract.draft'
+} from '../../../api/generated/contracts'
 import { AVAILABILITY_UZ, EPISTEMIC_UZ, RECORD_STATUS, RELATIONSHIP_UZ, REVIEW_KIND_UZ, type Relationship as LinkRelationship } from '../model'
 import type { ExpectedEndPoint, ExpectedPathStep, EvidenceView, FlowStep, InspectorView, MatrixRowView, NoteView, Relationship, RequestView, SeriesPoint } from './types'
 
-export function matrixRows(rows: readonly MatrixRow[], requests?: ReadonlyMap<string, EvidenceRequest>): MatrixRowView[] {
+export function matrixRows(rows: readonly HypothesisMatrixRow[], requests?: ReadonlyMap<string, EvidenceRequest>): MatrixRowView[] {
   return rows.map((r) => ({
     id: r.hypothesis_id,
     title: r.title_uz,

@@ -5,14 +5,13 @@
  * counterfactual laboratory opens from here as a separate drawer, labelled as simulation.
  */
 import { useMemo, useState, type ReactNode } from 'react'
-import { problemMessage } from '../../api/client'
-import { Button, Notice, Select, TextArea } from '../../design-system/components'
+import { Button, Select, TextArea } from '../../design-system/components'
 import { useEvaluation, useReviewEvaluation } from './api'
 import { EvidenceInspectorBlock, inspectorProps, NotesBlock, notesFromEvaluation } from './blocks'
-import type { EvidenceGraph, HypothesisEvaluation, MatrixRow } from './contract.draft'
+import type { EvidenceGraph, HypothesisEvaluation, HypothesisMatrixRow } from '../../api/generated/contracts'
 import { CounterfactualDrawer } from './CounterfactualLab'
 import { REVIEW_KIND_UZ } from './model'
-import { QueryBlock, Region } from './parts'
+import { ProblemNotice, QueryBlock, Region } from './parts'
 import styles from './HypothesesPage.module.css'
 
 
@@ -29,7 +28,7 @@ export function EvidenceInspector({
   /** Whether the event has a run: before it there is nothing to inspect. */
   evaluated: boolean
   /** The selected matrix row; null until a hypothesis is chosen. */
-  row: MatrixRow | null
+  row: HypothesisMatrixRow | null
   graph: EvidenceGraph | undefined
   canWrite: boolean
   canSimulate: boolean
@@ -94,9 +93,7 @@ function Reviews({ caseId, ev, canWrite }: { caseId: string; ev: HypothesisEvalu
           />
           <TextArea label="Matn" value={note} onChange={setNote} rows={3} isRequired />
           {review.error && (
-            <Notice tone="critical" title="Saqlanmadi">
-              {problemMessage(review.error)}
-            </Notice>
+            <ProblemNotice title="Saqlanmadi" error={review.error} />
           )}
           <div className={styles.actions}>
             <Button type="submit" size="sm" variant="secondary" isLoading={review.isPending} isDisabled={!note.trim()}>

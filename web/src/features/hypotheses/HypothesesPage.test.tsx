@@ -6,7 +6,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import { ACTIONS, CASE, EVALUATION, EVENT, explanation, GRAPH, MATRIX, oe, row, RUN } from './fixtures.test-helpers'
+import { ApiProblem } from '../../api/client'
+import { isServiceMissing } from './api'
 import HypothesesPage from './HypothesesPage'
+import { ProblemNotice } from './parts'
 import { HypothesisSummary } from './summary'
 
 const permissions = new Set<string>()
@@ -45,6 +48,9 @@ function stubApi(routes: Routes) {
 /** The page loads several queries: wait on states, not on the 1 s default (slow under full-suite load). */
 const WAIT = { timeout: 5000 }
 configure({ asyncUtilTimeout: 5000 })
+
+/** FastAPI's answer to a path no router serves (the hypotheses API not deployed yet). */
+const ROUTE_MISSING: Answer = { status: 404, body: { title: 'Not Found', status: 404, detail: 'Not Found', code: 'not_found' } }
 
 const BASE: Routes = {
   'GET /api/v1/cases/case-1': { body: CASE },
@@ -350,10 +356,86 @@ describe('HypothesesPage', () => {
     expect(await screen.findByRole('button', { name: 'Gipotezalarni baholash' })).toBeTruthy()
   })
 
+  it('shows an interim state, not a raw error, while the hypotheses API is not deployed', async () => {
+    stubApi({ ...BASE, 'GET /api/v1/cases/case-1/market-events': ROUTE_MISSING })
+    renderPage()
+    expect(await screen.findByText('Gipotezalar: xizmat hali ulanmagan', undefined, WAIT)).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/Not Found/)).toBeNull()
+    expect(screen.queryByText(/yuklanmadi/)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Tekshiruv sahifasiga qaytish' }).getAttribute('href')).toBe('/tekshiruvlar/case-1')
+  })
+
+  it('retries the event list from the interim state, and still shows a server failure as an error', async () => {
+    let answer: Answer = ROUTE_MISSING
+    stubApi({ ...BASE, 'GET /api/v1/cases/case-1/market-events': () => answer })
+    renderPage()
+    await screen.findByText('Gipotezalar: xizmat hali ulanmagan', undefined, WAIT)
+    answer = { status: 500, body: { title: 'Internal error', status: 500, detail: 'Ichki xato.', code: 'internal_error', request_id: 'feedbeef0000' } }
+    fireEvent.click(screen.getByRole('button', { name: 'Qayta urinish' }))
+    const alert = await screen.findByRole('alert', undefined, WAIT)
+    expect(alert.textContent).toContain('Bozor hodisalari yuklanmadi')
+    expect(alert.textContent).toContain('(so‘rov: feedbeef)')
+  })
+
+  it('says an action’s endpoint is not connected yet instead of a raw error, saving nothing', async () => {
+    stubApi({ ...BASE, 'GET /api/v1/cases/case-1/market-events': { body: page([]) }, 'POST /api/v1/cases/case-1/market-events': ROUTE_MISSING })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Hodisa sifatida olish' }, WAIT))
+    const note = await screen.findByText('Hodisa tuzilmadi: xizmat hali ulanmagan', undefined, WAIT)
+    expect(note.closest('[role="status"]')?.textContent).toContain('hech narsa saqlanmadi')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps the deployed regions working while one endpoint is still missing', async () => {
+    stubApi({ ...BASE, 'GET /api/v1/cases/case-1/market-events/ev-1/observed-expected': ROUTE_MISSING })
+    renderPage()
+    expect(await screen.findByText('Narx qatori: xizmat hali ulanmagan', undefined, WAIT)).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /H01 Umumiy ulgurji xarajat shoki: batafsil/ }, WAIT)).toBeTruthy()
+    expect(screen.queryByText(/Not Found/)).toBeNull()
+  })
+
+  it('still reports a missing record of the module as an error', async () => {
+    stubApi({ ...BASE, 'GET /api/v1/cases/case-1/market-events/ev-1/observed-expected': { status: 404, body: { title: 'Not found', status: 404, detail: 'Hodisa topilmadi.', code: 'event_not_found' } } })
+    renderPage()
+    expect(await screen.findByText('Narx qatori yuklanmadi', undefined, WAIT)).toBeTruthy()
+    expect(screen.getByText(/Hodisa topilmadi\./)).toBeTruthy()
+  })
+
   it('reports an unknown case', async () => {
     stubApi({ ...BASE, 'GET /api/v1/cases/case-1': { status: 404, body: { title: 'Topilmadi', status: 404, detail: 'case', code: 'case_not_found' } } })
     renderPage()
     expect(await screen.findByText('Tekshiruv topilmadi')).toBeTruthy()
+  })
+})
+
+describe('interim states while the API is deployed in steps', () => {
+  const problem = (body: Record<string, unknown>) => new ApiProblem(body as never)
+
+  it('tells a missing route from the module’s own not-found', () => {
+    expect(isServiceMissing(problem(ROUTE_MISSING.body as Record<string, unknown>))).toBe(true)
+    // A 405 means a wrong method on a deployed path: a client bug, shown as an error.
+    expect(isServiceMissing(problem({ title: 'Method Not Allowed', status: 405, detail: 'Method Not Allowed', code: 'method_not_allowed' }))).toBe(false)
+    expect(isServiceMissing(problem({ title: 'Not found', status: 404, detail: 'Hodisa topilmadi.', code: 'event_not_found' }))).toBe(false)
+    expect(isServiceMissing(problem({ title: 'Not found', status: 404, detail: 'Not found', code: 'not_found' }))).toBe(false)
+    expect(isServiceMissing(new TypeError('Failed to fetch'))).toBe(false)
+  })
+
+  it('shows a failed action as interim when its endpoint is missing, otherwise the problem with its request id', () => {
+    const { unmount } = render(<ProblemNotice title="Stsenariy tayyorlanmadi" error={problem({ ...(ROUTE_MISSING.body as Record<string, unknown>), request_id: '0123456789ab' })} />)
+    const note = screen.getByRole('status').textContent ?? ''
+    expect(note).toContain('Stsenariy tayyorlanmadi: xizmat hali ulanmagan')
+    expect(note).toContain('hech narsa saqlanmadi')
+    expect(note).toContain('(so‘rov: 01234567)')
+    expect(screen.queryByText(/Not Found/)).toBeNull()
+    unmount()
+    const { unmount: unmount2 } = render(
+      <ProblemNotice title="Taqqoslanmadi" error={problem({ title: 'x', status: 409, detail: 'Simulyatsiya hali tugamagan.', code: 'run_not_ready', request_id: 'abcdef123456' })} infoCodes={['run_not_ready']} />,
+    )
+    expect(screen.getByRole('status').textContent).toContain('Simulyatsiya hali tugamagan. (so‘rov: abcdef12)')
+    unmount2()
+    render(<ProblemNotice title="Saqlanmadi" error={problem({ title: 'x', status: 500, detail: 'Ichki xato.', code: 'internal_error' })} />)
+    expect(screen.getByRole('alert').textContent).toContain('Ichki xato.')
   })
 })
 

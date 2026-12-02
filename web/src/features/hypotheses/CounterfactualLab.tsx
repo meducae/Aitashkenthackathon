@@ -7,7 +7,6 @@
  * and measures each path against the observed event (the web computes none of it).
  */
 import { useMemo, useState } from 'react'
-import { ApiProblem, problemMessage } from '../../api/client'
 import { Badge, Button, Drawer, Link, Notice } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
 import { formatDateTime, formatNumber } from '../../lib/format'
@@ -16,8 +15,8 @@ import { ScenarioEditor } from '../simulator/ScenarioEditor'
 import type { ScenarioSpecIn } from '../simulator/types'
 import { useCounterfactualCompare, useCounterfactualSpec, useRegistry } from './api'
 import { counterfactualProps, SimulationComparisonBlock } from './blocks'
-import type { AssumptionOut, CounterfactualComparison, MatrixRow } from './contract.draft'
-import { QueryBlock } from './parts'
+import type { AssumptionOut, CounterfactualComparison, HypothesisMatrixRow } from '../../api/generated/contracts'
+import { ProblemNotice, QueryBlock } from './parts'
 import styles from './HypothesesPage.module.css'
 
 const SOURCE_UZ: Record<AssumptionOut['source'], { label: string; tone: 'neutral' | 'info' | 'warning' }> = {
@@ -30,7 +29,7 @@ const SOURCE_UZ: Record<AssumptionOut['source'], { label: string; tone: 'neutral
  * The laboratory as a separate drawer opened from the evidence inspector: the simulation is kept apart from the
  * observed evidence, and everything inside is labelled Simulyatsiya.
  */
-export function CounterfactualDrawer({ row, canRun }: { row: MatrixRow; canRun: boolean }) {
+export function CounterfactualDrawer({ row, canRun }: { row: HypothesisMatrixRow; canRun: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -46,7 +45,7 @@ export function CounterfactualDrawer({ row, canRun }: { row: MatrixRow; canRun: 
   )
 }
 
-export function CounterfactualLab({ row, canRun }: { row: MatrixRow; canRun: boolean }) {
+export function CounterfactualLab({ row, canRun }: { row: HypothesisMatrixRow; canRun: boolean }) {
   const registry = useRegistry()
   return (
     <section id="simulyator" aria-label="Kontrfaktual laboratoriya" className={styles.form}>
@@ -71,7 +70,7 @@ export function CounterfactualLab({ row, canRun }: { row: MatrixRow; canRun: boo
   )
 }
 
-function Lab({ row, mechanism, canRun }: { row: MatrixRow; mechanism: string; canRun: boolean }) {
+function Lab({ row, mechanism, canRun }: { row: HypothesisMatrixRow; mechanism: string; canRun: boolean }) {
   const spec = useCounterfactualSpec()
   const [runIds, setRunIds] = useState<string[]>([])
   if (!spec.data) {
@@ -82,9 +81,7 @@ function Lab({ row, mechanism, canRun }: { row: MatrixRow; mechanism: string; ca
           parametrlaridan stsenariy tayyorlanadi; ishga tushirishdan oldin farazlarni ko‘rib, o‘zgartirasiz.
         </p>
         {spec.error && (
-          <Notice tone="critical" title="Stsenariy tayyorlanmadi">
-            {problemMessage(spec.error)}
-          </Notice>
+          <ProblemNotice title="Stsenariy tayyorlanmadi" error={spec.error} />
         )}
         {canRun ? (
           <div className={styles.actions}>
@@ -169,9 +166,7 @@ function Compare({ evaluationId, runIds }: { evaluationId: string; runIds: reado
         </Button>
       </div>
       {compare.error && (
-        <Notice tone={compare.error instanceof ApiProblem && compare.error.code === 'run_not_ready' ? 'info' : 'critical'} title="Taqqoslanmadi">
-          {problemMessage(compare.error)}
-        </Notice>
+        <ProblemNotice title="Taqqoslanmadi" error={compare.error} infoCodes={['run_not_ready']} />
       )}
       {result && <Comparison result={result} />}
     </>
