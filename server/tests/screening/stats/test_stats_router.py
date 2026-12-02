@@ -115,8 +115,8 @@ def test_invalid_input_is_422(client, users, current_snapshot: str, path: str, p
     assert resp.headers["content-type"].startswith("application/problem+json")
 
 
-def test_unknown_dataset_is_404(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+def test_unknown_dataset_is_422(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
     users.login(client, ["analyst"])
     resp = client.get(ANOMALIES, params={"dataset_id": "missing", "product_key": CEMENT})
-    assert resp.status_code == 404
-    assert resp.json()["code"] == "dataset_not_found"
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "unknown_dataset"
