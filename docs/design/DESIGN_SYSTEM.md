@@ -83,6 +83,10 @@ The call to action is the primary blue (it was the UZEX green). The UZEX brandbo
   frame) and **inspector** (evidence beside the analysis: white with a 2 px navy top rule).
 - Simulation output sits on the violet simulation surface with a visible "Simulyatsiya" tag (`<Panel simulated>`), and
   simulated chart series (`role: 'scenario'`) draw dashed in `--tz-chart-sim`.
+- Demo data (decision 53): where a feature has no real data it runs on a labelled synthetic demo dataset through the
+  same services, marked by one small neutral badge, "Namuna maʼlumot" with a flask glyph (`<DemoBadge>` in
+  components; `<Panel demo>` puts it in a panel head, `<Kpi demo>` under a figure). It sits beside the data class
+  badge, never replaces it, and a panel shows real or demo data, never both.
 - The shell: a deep navy rail (`--tz-shell-*`) with white and blue-grey text and a slim accent bar on the current item,
   beside the light canvas; a 48 px top bar (`--tz-ws-topbar-height`). The phone drawer uses the same navy.
 
@@ -97,8 +101,8 @@ dates, sources and counts. Tabular figures are set on the whole workspace surfac
 | Primitive | Use |
 |---|---|
 | `PageGrid` + `Region span rows fill` | 12 columns from 1024 px (6 from 768, 1 below). Unequal spans (8 + 4, 9 + 3, 7 + 5) give each screen one dominant region; heights follow content. |
-| `Panel level title meta actions footer flush simulated` | The dense panel: a 44 px head, a hairline, the content; `flush` for edge-to-edge tables and charts. |
-| `KpiStrip` + `Kpi` | Key figures in one hairline strip: label, value with unit, a worded trend with an arrow, a meta line; `loading` and `unavailable` states, never an invented value; `alert` adds a red leading rule. |
+| `Panel level title meta actions footer flush simulated demo` | The dense panel: a 44 px head, a hairline, the content; `flush` for edge-to-edge tables and charts; `demo` adds the demo badge. |
+| `KpiStrip` + `Kpi` | Key figures in one hairline strip: label, value with unit, a worded trend with an arrow, a meta line; `loading` and `unavailable` states, never an invented value; `alert` adds a red leading rule; `demo` adds the demo badge. |
 | `WithInspector` + `Inspector` | The evidence inspector beside the analysis from 1280 px (sticky, its own scroll), after it below that. |
 | `Drawer` | Detail on demand: a side sheet, a bottom sheet under 768 px (re-exported from components). |
 
