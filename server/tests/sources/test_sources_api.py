@@ -79,6 +79,9 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
     assert any(f["original_name"] == "uzex-shakar-2024.csv" and f["status"] == "ingested" for f in files)
     fresh = client.get(f"{BASE}/freshness").json()
     assert {f["source_id"]: f["status"] for f in fresh}["price_observation_csv"] == "static"
+    fiscal = sources["soliq_fiscal"]  # a documented prerequisite, not an integration
+    assert fiscal["integration_state"] == "awaiting_authorization" and fiscal["files_ingested"] == 0
+    assert "01.F7" in fiscal["integration_note"] and fiscal["freshness"]["status"] == "never"
 
 
 def test_upload_permissions_and_guards(client: Any, users: Any, seeded: None, monkeypatch: Any) -> None:
