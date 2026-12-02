@@ -42,7 +42,7 @@ export interface PanelProps {
   children: ReactNode;
 }
 
-/** The dense panel: a compact head (title, meta, actions), a hairline, the content. 8 px corners in the workspace. */
+/** The dense panel: a compact head (title, meta, actions), a hairline, the content, on the panel radius (decision 56). */
 export function Panel({
   level = 'primary',
   title,
