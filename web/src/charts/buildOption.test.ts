@@ -94,6 +94,10 @@ describe('buildOption', () => {
     // Two groups, each with a band: six series drawn, two in the legend.
     expect(option.series).toHaveLength(6)
     expect(option.legend).toMatchObject({ show: true, type: 'scroll', data: ['A', 'B'] })
+    // The plot starts below the legend line, so the y-axis name never overlaps it.
+    expect((option as unknown as { grid: { top: number } }).grid.top).toBe(56)
+    const single = buildOption({ ...base, series: [{ y_column: 'price_median' }] }, table, theme, {}) as { grid: { top: number } }
+    expect(single.grid.top).toBe(36)
   })
 
   it('sets a boolean boundaryGap on category axes only', () => {

@@ -82,7 +82,11 @@
 }
 
 .figure {
+  display: flex;
   flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
   color: var(--tz-color-ink);
   font-size: var(--tz-text-sm);
   font-variant-numeric: tabular-nums;

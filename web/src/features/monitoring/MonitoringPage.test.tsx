@@ -134,6 +134,28 @@ describe('MonitoringPage', () => {
     expect(calls.filter((u) => u.pathname.endsWith('/surveillance/runs')).map((u) => u.searchParams.get('dataset_id'))).toEqual(['uzex_sugar'])
   })
 
+  it('flags a stale source: its open episodes are its last state, each R with its date and a link to its evidence', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/sources/freshness')
+        ? {
+            body: [
+              {
+                source_id: 'uzex_sugar', expected_cadence: 'P1D', status: 'stale', last_received_at: null, last_success_at: null,
+                data_coverage_end: '2024-12-31', age_days: 700, note: 'Oxirgi kuzatuv 2024-12-31; kutilgan davriylik P1D.',
+              },
+            ],
+          }
+        : routes(url),
+    )
+    renderAt('/monitoring')
+    expect(await screen.findByText('Maʼlumot eskirgan')).toBeTruthy()
+    expect(screen.getByText(/Oxirgi kuzatuv 2024-12-31; kutilgan davriylik P1D\./)).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Maʼlumot oxirida ochiq qolgan o‘sish epizodlari' })).toBeTruthy()
+    const r = await screen.findByRole('link', { name: /Jami R .*manba dalillari/ })
+    expect(r.getAttribute('href')).toMatch(/#dalil$/)
+    expect(screen.getAllByText('eskirgan').length).toBeGreaterThan(0)
+  })
+
   it('does not call the signals API without signals.read', async () => {
     permissions.clear()
     const calls = stubApi(routes)
