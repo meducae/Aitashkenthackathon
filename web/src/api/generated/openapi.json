@@ -16122,6 +16122,36 @@
       },
       "type": "array",
       "title": "Limitations"
+     },
+     "path": {
+      "items": {
+       "$ref": "#/components/schemas/ExplanationPathStep"
+      },
+      "type": "array",
+      "title": "Path",
+      "default": []
+     },
+     "base_price": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Base Price"
+     },
+     "unit_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Label"
      }
     },
     "type": "object",
@@ -16145,6 +16175,94 @@
      "limitations"
     ],
     "title": "ExplanationOut"
+   },
+   "ExplanationPathStep": {
+    "properties": {
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "observed_log": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed Log"
+     },
+     "expected_log": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Log"
+     },
+     "expected_low_log": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Low Log"
+     },
+     "expected_high_log": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected High Log"
+     },
+     "contributions": {
+      "items": {
+       "$ref": "#/components/schemas/PathContribution"
+      },
+      "type": "array",
+      "title": "Contributions"
+     },
+     "residual_log": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Residual Log"
+     },
+     "n_obs": {
+      "type": "integer",
+      "title": "N Obs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "period",
+     "observed_log",
+     "expected_log",
+     "expected_low_log",
+     "expected_high_log",
+     "contributions",
+     "residual_log",
+     "n_obs"
+    ],
+    "title": "ExplanationPathStep",
+    "description": "One grid period from the base to the end period, every value cumulative from the base (price ≈\nP_base · exp(value)). A missing period keeps observed_log null, never filled; expected values are null when the\ndecomposition is not valid."
    },
    "ExplanationRequest": {
     "properties": {
@@ -20677,6 +20795,36 @@
      "new_password"
     ],
     "title": "PasswordChangeIn"
+   },
+   "PathContribution": {
+    "properties": {
+     "factor": {
+      "type": "string",
+      "title": "Factor"
+     },
+     "log": {
+      "type": "number",
+      "title": "Log"
+     },
+     "se": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Se"
+     }
+    },
+    "type": "object",
+    "required": [
+     "factor",
+     "log",
+     "se"
+    ],
+    "title": "PathContribution"
    },
    "PathPoint": {
     "properties": {

@@ -34,8 +34,10 @@ from xray.contracts.analytics import AnalyticsContext, Freq
 from xray.contracts.dna import (
     EVIDENCE_STATE_LABELS_UZ,
     ExplanationOut,
+    ExplanationPathStep,
     ExplanationRequest,
     FactorOut,
+    PathContribution,
     Uncertainty,
 )
 from xray.core.errors import UnprocessableData
@@ -303,6 +305,101 @@ def seasonal_profile(residuals: dict[int, float], dates: dict[int, date], freq: 
     return Seasonal(effects, counts, sigma, test[0], test[1], test[2])
 
 
+@dataclass(frozen=True)
+class ShockSteps:
+    gamma: float
+    se_gamma: float
+    steps: dict[int, float]  # event row -> benchmark residual shock (log)
+
+
+@dataclass(frozen=True)
+class PathModel:
+    """What the end-point decomposition used, kept per event row for the cumulative path."""
+
+    fit: Fit
+    z_rows: dict[int, np.ndarray]
+    drivers: list[str]
+    seasonal: Seasonal | None
+    shock: ShockSteps | None
+    innovation: float
+
+
+def expected_path(
+    series: ObsSeries,
+    positions: np.ndarray,
+    base_i: int,
+    event_rows: list[int],
+    dates: dict[int, date],
+    model: PathModel | None,
+) -> list[ExplanationPathStep]:
+    """Every grid period from the base to the end, cumulative from the base. Each step applies the end point's own
+    formulas to the steps so far: expected = trend + drivers + seasonality + common shock, variance = k·σ² + the
+    parameters' variance of each term, so the last step reproduces the end-point decomposition exactly."""
+    base_price = float(series.price[base_i])
+    level = dict(zip(series.index.tolist(), series.price.tolist(), strict=True))
+    n_obs = dict(zip(series.index.tolist(), series.n_obs.tolist(), strict=True))
+    base_t = int(series.index[base_i]) - int(positions[0])
+    z_cum = np.zeros(len(model.fit.columns)) if model else None
+    months: list[int] = []
+    shock_cum = 0.0
+    path: list[ExplanationPathStep] = []
+    for k, t in enumerate([base_t, *event_rows]):
+        pos = int(positions[t])
+        price = level.get(pos)
+        observed = math.log(price / base_price) if price is not None else None
+        contributions: list[PathContribution] = []
+        expected = low = high = None
+        if model is not None and z_cum is not None:
+            if k > 0:
+                z_cum = z_cum + model.z_rows[t]
+                months.append(dates[t].month)
+                if model.shock is not None:
+                    shock_cum += model.shock.steps[t]
+            fit = model.fit
+            const = fit.columns.index("const")
+            trend = float(z_cum[const] * fit.coef[const])
+            trend_se = abs(float(z_cum[const])) * math.sqrt(max(float(fit.cov[const, const]), 0.0))
+            contributions.append(PathContribution(factor="trend", log=_r(trend) or 0.0, se=_r(trend_se)))
+            for name in model.drivers:
+                idx = fit.indices(name)
+                zi = z_cum[idx]
+                value = float(zi @ fit.coef[idx])
+                se = math.sqrt(max(float(zi @ fit.cov[np.ix_(idx, idx)] @ zi), 0.0))
+                contributions.append(PathContribution(factor=name, log=_r(value) or 0.0, se=_r(se)))
+            total = float(z_cum @ fit.coef)
+            var = k * model.innovation**2 + max(float(z_cum @ fit.cov @ z_cum), 0.0)
+            if model.seasonal is not None:
+                value, se = model.seasonal.contribution(months)
+                contributions.append(PathContribution(factor="seasonality", log=_r(value) or 0.0, se=_r(se)))
+                total += value
+                var += se * se
+            if model.shock is not None:
+                value = model.shock.gamma * shock_cum
+                se = abs(shock_cum) * model.shock.se_gamma
+                contributions.append(
+                    PathContribution(factor="common_market_shock", log=_r(value) or 0.0, se=_r(se))
+                )
+                total += value
+                var += se * se
+            sd = math.sqrt(var)
+            expected, low, high = total, total - dl.Z95 * sd, total + dl.Z95 * sd
+        path.append(
+            ExplanationPathStep(
+                period=dates[t],
+                observed_log=_r(observed),
+                expected_log=_r(expected),
+                expected_low_log=_r(low),
+                expected_high_log=_r(high),
+                contributions=contributions,
+                residual_log=_r(observed - expected)
+                if observed is not None and expected is not None
+                else None,
+                n_obs=int(n_obs.get(pos, 0)),
+            )
+        )
+    return path
+
+
 # ------------------------------------------------------------------------------------------------ result
 
 
@@ -490,6 +587,7 @@ class Explainer:
         reason = fit if isinstance(fit, str) else None
         components: list[tuple[float, float]] = []  # (log value, se) of every term in the expected movement
         z_event: np.ndarray | None = None
+        z_rows: dict[int, np.ndarray] = {}  # each event row's model terms, for the per-step path
         residuals: dict[int, float] = {}
         if isinstance(fit, Fit):
             z_event = np.zeros(len(fit.columns))
@@ -498,6 +596,7 @@ class Explainer:
                 if z is None:
                     valid, reason = False, "omil qiymati hodisa davrlarining birida yo‘q"
                     break
+                z_rows[t] = z
                 z_event += z
             for row in np.flatnonzero(train).tolist():
                 z = fit.terms(arrays, row)
@@ -581,6 +680,7 @@ class Explainer:
 
         # Common market shock: the benchmark's residual after the same macro model and its own seasonal profile.
         benchmark: dict[str, Any] = {"rule": "—", "members": [], "excluded": []}
+        shock_steps: ShockSteps | None = None
         if "common_market_shock" not in requested:
             self.factors["common_market_shock"] = _not_evaluated(
                 "common_market_shock", "competition", "so‘ralmagan"
@@ -611,6 +711,7 @@ class Explainer:
             if shock is not None:
                 components.append(shock[0])
                 residuals = shock[1]
+                shock_steps = shock[2]
 
         self.factors["retail_benchmark"] = _not_evaluated(
             "retail_benchmark",
@@ -632,6 +733,7 @@ class Explainer:
         }
         prediction_interval = None
         residual = None
+        innovation: float | None = None
         if isinstance(fit, Fit) and valid and expected is not None:
             dof = max(len(residuals) - len(fit.columns) - (11 if seasonal else 0) - 1, 1)
             in_sample = math.sqrt(sum(e * e for e in residuals.values()) / dof)
@@ -687,6 +789,12 @@ class Explainer:
                 "Sintetik baholash ma’lumoti: natija faqat usulni sinash uchun, bozor narxlari haqida emas."
             )
 
+        model = (
+            PathModel(fit, z_rows, list(arrays), seasonal, shock_steps, innovation)
+            if isinstance(fit, Fit) and valid and expected is not None and innovation is not None
+            else None
+        )
+        path = expected_path(series, positions, base_i, event_rows, dates, model)
         classes = [str(d["data_class"]) for d in self.inputs]
         context = output_context(self.con, self.info, self.ctx.snapshot_id, classes)
         context = context.model_copy(update={"provenance": output_class(classes)})
@@ -721,6 +829,9 @@ class Explainer:
             diagnostics=diagnostics,
             model_version=MODEL_VERSION,
             limitations=self.limitations,
+            path=path,
+            base_price=float(series.price[base_i]),
+            unit_label=self._unit_label(key, entity),
         )
         event = {
             "dataset_id": req.dataset_id,
@@ -751,6 +862,27 @@ class Explainer:
         return Explanation(out, event, scope, model_spec, benchmark, self.inputs, status)
 
     # -------------------------------------------------------------------------------------- pieces
+
+    def _unit_label(self, key: SeriesKey, entity: EntityInfo | None) -> str | None:
+        """The series' price unit, from the rows the series is built from (obs_series._load's predicates up to the
+        event end): stated only when they all carry one label, never picked from several."""
+        clauses = [
+            "dataset_id = ?",
+            "product_key = ?",
+            "price_type = ?",
+            "eligible",
+            "price_value > 0",
+            "obs_date <= ?",
+        ]
+        params: list[Any] = [key.dataset_id, key.product_key, key.price_type, self.req.event_end]
+        if entity is not None:
+            clauses.append("entity_id = ?")
+            params.append(entity.entity_id)
+        units = self.con.execute(
+            f"SELECT DISTINCT price_unit_label FROM obs.price_observations WHERE {' AND '.join(clauses)}",
+            params,
+        ).fetchall()
+        return str(units[0][0]) if len(units) == 1 else None
 
     def _market_type(self, key: SeriesKey, entity: EntityInfo | None) -> str:
         sql = (
@@ -946,7 +1078,7 @@ class Explainer:
         deseasonalize: bool,
         observed: float,
         benchmark: dict[str, Any],
-    ) -> tuple[tuple[float, float], dict[int, float]] | None:
+    ) -> tuple[tuple[float, float], dict[int, float], ShockSteps] | None:
         name = "common_market_shock"
         event_bench = bench[event_rows] if event_rows else np.array([])
         if not event_rows or not np.isfinite(event_bench).all():
@@ -996,18 +1128,19 @@ class Explainer:
             )
             return None
         bench_fit, bench_resid = refitted
-        bench_event = 0.0
+        bench_steps: dict[int, float] = {}  # each event row's benchmark residual shock
         for t in event_rows:
             z = bench_fit.terms(arrays, t)
             if z is None:
                 cross_check("benchmark modeli uchun omil qiymati hodisa davrida yo‘q")
                 return None
-            bench_event += float(bench[t] - z @ bench_fit.coef)
+            bench_steps[t] = float(bench[t] - z @ bench_fit.coef)
         if deseasonalize:
             profile = seasonal_profile(bench_resid, dates, freq)
             if not isinstance(profile, str):
                 bench_resid = {t: e - profile.effects[dates[t].month] for t, e in bench_resid.items()}
-                bench_event -= sum(profile.effects[dates[t].month] for t in event_rows)
+                bench_steps = {t: e - profile.effects[dates[t].month] for t, e in bench_steps.items()}
+        bench_event = sum(bench_steps[t] for t in event_rows)
         common = sorted(set(residuals) & set(bench_resid))
         if len(common) < MIN_TRAIN_ROWS:
             cross_check(
@@ -1044,7 +1177,7 @@ class Explainer:
         updated = dict(residuals)
         for t, eb in zip(common, e_b.tolist(), strict=True):
             updated[t] = residuals[t] - gamma * eb
-        return (value, se), updated
+        return (value, se), updated, ShockSteps(gamma, se_gamma, bench_steps)
 
     def _internal_and_competition(
         self,
