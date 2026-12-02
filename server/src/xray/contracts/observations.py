@@ -79,6 +79,10 @@ class ObservationPriceType(ApiModel):
     price_type: str
     label_uz: str
     primary: bool
+    # The geographic level of this price type's series: from the statistics' own level (region_aggregate -> region,
+    # city_aggregate -> city, district_aggregate -> district), else the level the source states (an exchange's
+    # quotes are national), else region when every row names one. None: not known.
+    geography: Literal["national", "region", "city", "district"] | None = None
 
 
 class ObservationDatasetOut(ApiModel):
@@ -91,7 +95,9 @@ class ObservationDatasetOut(ApiModel):
     entity_level: Literal[
         "seller", "product"
     ]  # seller-level series, or product-level (aggregate or quotation) only
-    geography: Literal["national", "region", "city", "district"]
+    # The coarsest level among the price types; "national" only where the source states it. None: no level is
+    # known (an upload whose rows name no region).
+    geography: Literal["national", "region", "city", "district"] | None
     freq: Literal["day", "week", "month"]
     product_keys: list[ObservationProductKey]
     price_types: list[ObservationPriceType]

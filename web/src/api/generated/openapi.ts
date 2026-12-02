@@ -3675,6 +3675,10 @@ export interface components {
             slug: string;
             /** Title */
             title: string;
+            /** Source Title */
+            source_title?: string | null;
+            /** Title Basis */
+            title_basis?: ("source" | "transliteration") | null;
             /** Doc Type */
             doc_type: string;
             /** Number */
@@ -5200,11 +5204,8 @@ export interface components {
              * @enum {string}
              */
             entity_level: "seller" | "product";
-            /**
-             * Geography
-             * @enum {string}
-             */
-            geography: "national" | "region" | "city" | "district";
+            /** Geography */
+            geography: ("national" | "region" | "city" | "district") | null;
             /**
              * Freq
              * @enum {string}
@@ -5248,6 +5249,8 @@ export interface components {
             label_uz: string;
             /** Primary */
             primary: boolean;
+            /** Geography */
+            geography?: ("national" | "region" | "city" | "district") | null;
         };
         /** ObservationProductKey */
         ObservationProductKey: {

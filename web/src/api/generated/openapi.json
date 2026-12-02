@@ -14101,6 +14101,32 @@
       "type": "string",
       "title": "Title"
      },
+     "source_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Title"
+     },
+     "title_basis": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "source",
+         "transliteration"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title Basis"
+     },
      "doc_type": {
       "type": "string",
       "title": "Doc Type"
@@ -18711,12 +18737,19 @@
       "title": "Entity Level"
      },
      "geography": {
-      "type": "string",
-      "enum": [
-       "national",
-       "region",
-       "city",
-       "district"
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "national",
+         "region",
+         "city",
+         "district"
+        ]
+       },
+       {
+        "type": "null"
+       }
       ],
       "title": "Geography"
      },
@@ -18858,6 +18891,23 @@
      "primary": {
       "type": "boolean",
       "title": "Primary"
+     },
+     "geography": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "national",
+         "region",
+         "city",
+         "district"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Geography"
      }
     },
     "type": "object",

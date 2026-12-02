@@ -72,6 +72,34 @@
    "title": "Title",
    "type": "string"
   },
+  "source_title": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Source Title"
+  },
+  "title_basis": {
+   "anyOf": [
+    {
+     "enum": [
+      "source",
+      "transliteration"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Title Basis"
+  },
   "doc_type": {
    "title": "Doc Type",
    "type": "string"

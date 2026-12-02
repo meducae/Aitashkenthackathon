@@ -1190,6 +1190,8 @@ export interface RegistryOut {
 export interface DocumentOut {
   slug: string;
   title: string;
+  source_title?: string | null;
+  title_basis?: ("source" | "transliteration") | null;
   doc_type: string;
   number: string;
   adopted_on: string;
@@ -1264,7 +1266,7 @@ export interface ObservationDatasetOut {
   data_class: Provenance;
   market_type: "exchange" | "wholesale" | "retail";
   entity_level: "seller" | "product";
-  geography: "national" | "region" | "city" | "district";
+  geography: ("national" | "region" | "city" | "district") | null;
   freq: "day" | "week" | "month";
   product_keys: ObservationProductKey[];
   price_types: ObservationPriceType[];
@@ -1285,4 +1287,5 @@ export interface ObservationPriceType {
   price_type: string;
   label_uz: string;
   primary: boolean;
+  geography?: ("national" | "region" | "city" | "district") | null;
 }

@@ -36,7 +36,13 @@ class DocumentVersionOut(ApiModel):
 
 class DocumentOut(ApiModel):
     slug: str
+    # Uzbek Latin. title_basis: source (lex.uz's own Uzbek Latin text of the act, apostrophes typeset) or
+    # transliteration (the official title converted letter by letter when no Latin page is stored; screens mark it).
     title: str
+    # The official title verbatim (lex.uz, Uzbek Cyrillic): evidence, shown as "Manbada: «…»". Always set by this
+    # server; the defaults keep clients and fixtures written before these fields valid.
+    source_title: str | None = None
+    title_basis: Literal["source", "transliteration"] | None = None
     doc_type: str
     number: str
     adopted_on: date

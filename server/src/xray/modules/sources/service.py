@@ -609,7 +609,18 @@ def _registry_row(names: list[str], values: tuple[Any, ...]) -> dict[str, str]:
 def lineage(
     conn: Connection, con: duckdb.DuckDBPyConnection, snapshot_id: str, dataset_id: str, observation_id: str
 ) -> LineageOut:
-    data_class = _dataset_class(con, dataset_id)
+    # An id from an earlier snapshot (pinned case evidence, an old analyst result) may not resolve here: ids of
+    # region-bearing upload rows changed with the region in the key, and datasets can leave a snapshot. Screens show
+    # code observation_not_in_snapshot as "eski identifikator" instead of failing.
+    missing = NotFound(
+        "Eski identifikator: bu kuzatuv joriy snapshotda yo‘q.",
+        code="observation_not_in_snapshot",
+        extra={"snapshot_id": snapshot_id, "dataset_id": dataset_id, "observation_id": observation_id},
+    )
+    known = con.execute("SELECT provenance FROM meta.datasets WHERE dataset_id = ?", [dataset_id]).fetchone()
+    if known is None:
+        raise missing
+    data_class = str(known[0])
     row = con.execute(
         """SELECT o.observation_id, o.obs_date, coalesce(e.display_label, o.entity_id), o.product_key, o.price_type,
                   CAST(o.price AS VARCHAR), o.price_unit_label, o.reliability_state, o._file_id, o._line,
@@ -626,7 +637,7 @@ def lineage(
         [dataset_id, observation_id, dataset_id, observation_id],
     ).fetchone()
     if row is None:
-        raise NotFound("Kuzatuv joriy snapshotda topilmadi.")
+        raise missing
     f = con.execute(
         "SELECT file_id, name, sha256, bytes, rows, origin_ref FROM meta.source_files WHERE file_id = ?",
         [row[8]],

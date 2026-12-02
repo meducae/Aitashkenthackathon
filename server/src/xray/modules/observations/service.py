@@ -79,6 +79,12 @@ def _coverage_note(con: duckdb.DuckDBPyConnection, last: date | None, freq: str)
 NON_OBSERVED = (Provenance.synthetic_evaluation.value, Provenance.simulation_output.value)
 AGGREGATE_ENTITIES = ("market_aggregate", "district_aggregate", "city_aggregate", "region_aggregate")
 Geography = Literal["national", "region", "city", "district"]
+COARSE_FIRST: tuple[Geography, ...] = ("national", "region", "city", "district")
+# The level an aggregate entity stands for. market_aggregate has none of its own (one figure for a whole market).
+ENTITY_GEOGRAPHY: dict[str, Geography] = {
+    "region_aggregate": "region", "city_aggregate": "city", "district_aggregate": "district",
+}  # fmt: skip
+# The level a source states for rows that are not regional statistics: exchange data are one national market.
 GEOGRAPHY: dict[str, Geography] = {
     "uzex_registry_sample": "national",
     "uzex_monitoring": "national",
@@ -157,6 +163,22 @@ def _price_types(types: set[str]) -> set[str]:
     return out
 
 
+def _members(price_type: str) -> tuple[str, ...]:
+    return ("range_min", "range_max") if price_type == RANGE_PAIR else (price_type,)
+
+
+def _type_geography(dataset_id: str, rows: list[tuple[Any, ...]]) -> Geography | None:
+    """One price type's level: the statistics' own level when every row is one (a type mixing levels has none),
+    else the level the source states, else region when every row names a region."""
+    entity_types = {t for r in rows for t in r[12]}
+    if entity_types and entity_types <= ENTITY_GEOGRAPHY.keys():
+        levels = {ENTITY_GEOGRAPHY[t] for t in entity_types}
+        return levels.pop() if len(levels) == 1 else None
+    if dataset_id in GEOGRAPHY:
+        return GEOGRAPHY[dataset_id]
+    return "region" if rows and not any(r[13] for r in rows) else None
+
+
 # ------------------------------------------------------------------------------------------------------ datasets
 def datasets(
     con: duckdb.DuckDBPyConnection, product_id: str | None = None, data_class: list[str] | None = None
@@ -169,7 +191,8 @@ def datasets(
         f"""
         SELECT o.dataset_id, o.product_key, o.price_type, o.freq, o.market_type, o.price_unit_label, o.unit,
                bool_and(e.entity_type IN {AGGREGATE_ENTITIES}) AS aggregate, count(DISTINCT o.region_id),
-               min(o.obs_date), max(o.obs_date), count(*)
+               min(o.obs_date), max(o.obs_date), count(*), list(DISTINCT coalesce(e.entity_type, '')),
+               count(*) FILTER (WHERE o.region_id IS NULL)
         FROM obs.price_observations o
         LEFT JOIN obs.entities e ON e.dataset_id = o.dataset_id AND e.entity_id = o.entity_id
         WHERE {" AND ".join(where)}
@@ -204,9 +227,9 @@ def datasets(
         # One label when every key states the same unit (None: the source states none); otherwise MIXED_UNITS, and
         # each series response carries its own unit.
         unit_labels = {r[5] if r[6] != UNKNOWN_UNIT else None for r in items}
-        geography: Geography = GEOGRAPHY.get(meta[1]) or (
-            "region" if all(r[8] == 1 for r in items) else "national"
-        )
+        levels = {t: _type_geography(meta[1], [r for r in items if r[2] in _members(t)]) for t in types}
+        known = [g for g in levels.values() if g]
+        geography = min(known, key=COARSE_FIRST.index) if known else None
         out.append(
             ObservationDatasetOut(
                 dataset_id=dataset_id,
@@ -219,7 +242,10 @@ def datasets(
                 product_keys=[_product_key(k, labels.get(k)) for k in keys],
                 price_types=[
                     ObservationPriceType(
-                        price_type=t, label_uz=PRICE_TYPE_LABELS.get(t, t), primary=t == primary
+                        price_type=t,
+                        label_uz=PRICE_TYPE_LABELS.get(t, t),
+                        primary=t == primary,
+                        geography=levels[t],
                     )
                     for t in sorted(
                         types,

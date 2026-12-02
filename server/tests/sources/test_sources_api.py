@@ -231,6 +231,9 @@ def test_snapshot_build_promote_and_reads(client: Any, users: Any, engine: Any, 
     ).json()
     assert lineage["file"]["name"] == "uzex-synthetic-monitoring.csv" and lineage["line"] >= 2
     assert lineage["raw"]["sana"] == lineage["obs_date"] and lineage["ingestion_runs"]
+    for dataset_id, observation_id in (("uzex_monitoring", "eski:id"), ("csv_0000dead", obs_id)):
+        r = client.get(f"{BASE}/lineage", params={"dataset_id": dataset_id, "observation_id": observation_id})
+        assert r.status_code == 404 and r.json()["code"] == "observation_not_in_snapshot", r.json()
 
     r = client.post(
         f"{BASE}/quarantine/decisions",
