@@ -317,3 +317,18 @@ def test_diesel_engine_oil_is_not_diesel_fuel() -> None:
     for name in ("Dizel yoqilg'isi EVRO EKO К-4 (litr)", "Dizel yoqilg‘isi", "Dizel yo‘ilg‘isi EVRO L-K-4",
                  "Дизельное топливо ЕВРО"):  # fmt: skip
         assert product_for_name(name) == "diesel"
+
+
+def test_price_csv_one_seller_in_two_regions_is_two_observations() -> None:
+    """xray-surveillance's case: the same seller, product and day in two regions are separate observations."""
+    rows = [
+        HEADER,
+        "2026-11-02,Sut Savdo,,milk_packaged,2.5 %,l,retail_shelf,10000,,Toshkent shahri,",
+        "2026-11-02,Sut Savdo,,milk_packaged,2.5 %,l,retail_shelf,14000,,Samarqand,",
+        "2026-11-02,Sut Savdo,,milk_packaged,2.5 %,l,retail_shelf,14500,,Samarqand,",  # same region: a conflict
+        "2026-11-03,Sut Savdo,,milk_packaged,2.5 %,l,retail_shelf,10100,,,",  # no region: key as before
+    ]
+    parsed = parse_price_csv("\n".join(rows).encode(), "observed_authorized", date(2026, 12, 1))
+    assert [(e.line, e.code) for e in parsed.errors] == [(3, "conflicting_price"), (4, "conflicting_price")]
+    assert [(r.line, r.region_id) for r in parsed.prices] == [(2, "toshkent_shahri"), (5, None)]
+    assert parsed.prices[0].key[-1] == "toshkent_shahri" and len(parsed.prices[1].key) == 6
