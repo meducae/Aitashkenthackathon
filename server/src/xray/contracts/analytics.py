@@ -537,3 +537,19 @@ SERVICES: tuple[ServiceSpec, ...] = (
 )
 
 SERVICES_BY_NAME = {s.name: s for s in SERVICES}
+
+
+def resolve_service(name: str):  # type: ignore[no-untyped-def]
+    """The implementation of a contract service, or None while its owner has not implemented it.
+
+    Used by the analyst tool registry so a tool is registered only when its service exists."""
+    import importlib
+
+    spec = SERVICES_BY_NAME.get(name)
+    if spec is None:
+        return None
+    try:
+        module = importlib.import_module(f"xray.modules.{spec.owner}.service")
+    except ModuleNotFoundError:
+        return None
+    return getattr(module, name, None)
