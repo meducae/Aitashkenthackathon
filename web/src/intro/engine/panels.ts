@@ -1,5 +1,5 @@
 import { SAMPLE_DAYS, SAMPLE_ROWS, SAMPLE_SELLERS, SAMPLE_SIGNAL, SAMPLE_SKU, fmtPct, fmtPp, fmtPrice, lastChange } from '../sample'
-import { LEDGER_ROWS, PHASE, clamp01, easeOutCubic, type IntroFrame } from '../timeline'
+import { LEDGER_ROWS, PHASE, SAMPLE_PANELS, clamp01, easeOutCubic, type IntroFrame } from '../timeline'
 
 /**
  * Product layer of the HUD: what the platform does, shown on a labelled sample (NAMUNA).
@@ -69,11 +69,19 @@ export interface LayoutPlan {
  * Where the product panels go and how large the emblem is while they are on screen.
  * - side: panels left and right of the emblem (wide screens);
  * - dock: emblem raised and shrunk until the tallest panel fits underneath it;
- * - none: too short for either (landscape phones); the emblem story plays without panels.
+ * - none: too short for either (landscape phones), or the sample is hidden (timeline SAMPLE_PANELS = 0); the emblem
+ *   story plays centred, without panels.
  */
-export function computeLayout(width: number, height: number, compact: boolean, aspect: number): LayoutPlan {
+export function computeLayout(
+  width: number,
+  height: number,
+  compact: boolean,
+  aspect: number,
+  panels: boolean = SAMPLE_PANELS > 0,
+): LayoutPlan {
   const zero = (): Rect => ({ x: 0, y: 0, w: 0, h: 0 })
   const layout: PanelLayout = { mode: 'none', left: zero(), right: zero(), dock: zero(), flaggedRowsY: null }
+  if (!panels) return { layout, emblemPx: noneEmblemPx(width, height, compact, aspect), liftPx: 0 } // sample hidden
   const heights = panelHeights(compact)
   const inset = compact ? 16 : 28
 
@@ -105,8 +113,12 @@ export function computeLayout(width: number, height: number, compact: boolean, a
     return { layout, emblemPx: dockPx, liftPx: lift }
   }
 
-  const emblemPx = Math.min(height * (compact ? 0.5 : 0.66), (width * (compact ? 0.84 : 0.8)) / aspect)
-  return { layout, emblemPx, liftPx: 0 }
+  return { layout, emblemPx: noneEmblemPx(width, height, compact, aspect), liftPx: 0 }
+}
+
+/** The centred emblem of the "none" layout: no panels to make room for. */
+function noneEmblemPx(width: number, height: number, compact: boolean, aspect: number) {
+  return Math.min(height * (compact ? 0.5 : 0.66), (width * (compact ? 0.84 : 0.8)) / aspect)
 }
 
 const NOISE = '#%&/\\<>=+*01'
