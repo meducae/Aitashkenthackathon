@@ -214,7 +214,10 @@ def test_threshold_boundaries_gaps_and_zero_prices(client, users, current_snapsh
     assert rows["Z"]["status"] == "no_price_on_day"  # the zero price on the base day is not a base
     assert body["quality"]["exclusion_reasons"] == {"no_price_on_day": 1, "insufficient_history": 1}
     assert body["quality"]["coverage"]["status_counts"]["below_threshold_kept"] == 1
-    assert any("taxminiy" in n for n in body["context"]["notes"])
+    assert any(
+        "taxminiy" in n and "0,01 % dan oshmagan harakatlar hisobga olinmaydi" in n
+        for n in body["context"]["notes"]
+    )
     # a modelled change equal to the threshold is applied (the rule keeps only strictly smaller changes)
     # the table rounds for display: the exact threshold is the median of E's moves, two of them +1 %
     threshold = 100.0 * (10_100.0 / 10_000.0 - 1.0)

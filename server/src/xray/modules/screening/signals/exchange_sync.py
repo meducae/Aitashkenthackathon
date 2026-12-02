@@ -1,4 +1,4 @@
-"""Exchange weekly synchronization (method `exchange_weekly_sync`, version 1).
+"""Exchange weekly synchronization (method `exchange_weekly_sync`, version 2).
 
 Input: consecutive-week seller returns from `ana.seller_week_returns` (start_lr for the start price, price_lr for the
 realized unit price), converted to simple percentages. Only consecutive weeks (gap 1) form a move, so a seller that
@@ -12,6 +12,9 @@ For each product_key, week and direction:
   * coverage: units with a valid move / units active in the 8 preceding weeks, for the whole product and for the
     control set;
   * d = median(group r) - median(control r) in percentage points, then grouping.assess.
+
+Version 2: a week enters a result only when it is complete, week (its Monday) + 6 days <= date_to. Version 1 let in
+the week that contains date_to, i.e. up to six days of deals after it.
 
 Weekly data shows same-week patterns, not simultaneous actions."""
 
@@ -41,7 +44,7 @@ from xray.modules.screening.signals.grouping import (
 from xray.modules.screening.signals.ownership import OwnershipView
 
 METHOD_ID = "exchange_weekly_sync"
-METHOD_VERSION = "1"
+METHOD_VERSION = "2"  # 2: complete weeks only up to date_to
 EXPECTED_WINDOW_WEEKS = 8  # a unit is expected in week w when it traded in one of the 8 preceding weeks
 
 FRAME_COLUMNS = (
@@ -88,8 +91,8 @@ def load_weekly_moves(
 ) -> pd.DataFrame:
     """Seller-week rows with the log return of the chosen measure and the prices on both sides of it.
 
-    Rows from EXPECTED_WINDOW_WEEKS before date_from are loaded for the activity baseline; nothing after date_to is
-    read, so a result for a date never uses later observations."""
+    Rows from EXPECTED_WINDOW_WEEKS before date_from are loaded for the activity baseline. Only complete weeks are
+    read (week + 6 days <= date_to), so no deal after date_to enters a result."""
     lr_col, price_col = (
         ("start_lr", "start_median") if measure == "start_price" else ("price_lr", "price_median")
     )
@@ -102,8 +105,8 @@ def load_weekly_moves(
         where.append("r.week >= ?")
         params.append(date_from - timedelta(weeks=EXPECTED_WINDOW_WEEKS + 1))
     if date_to is not None:
-        where.append("r.week <= ?")
-        params.append(date_to)
+        where.append("r.week <= ?")  # the week's Monday: complete weeks only
+        params.append(date_to - timedelta(days=6))
     if region_ids:
         where.append(
             "r.seller_inn IN (SELECT inn FROM norm.participants WHERE dataset_id = ? "
