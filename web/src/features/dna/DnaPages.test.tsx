@@ -145,6 +145,15 @@ describe('EntityPage', () => {
     expect(screen.getByText('Bu qator uchun DNK profili hali hisoblanmagan.')).toBeTruthy()
   })
 
+  it('opens the price explanation of a decision, prefilled with its own period and the unit', async () => {
+    stubApi(routes)
+    renderAt(`${path}&eval=1`)
+    const table = await screen.findByRole('table', { name: /Narx qarorlari/ })
+    expect(within(table).getByRole('link', { name: 'Izohlash: 01.04.2025' }).getAttribute('href')).toBe(
+      '/narx-izohi?dataset=retail_shelf&product=sugar&start=2025-04-01&end=2025-04-01&entity=E1&price_type=retail_shelf&eval=1',
+    )
+  })
+
   it('traces a decision to its original rows through lineage', async () => {
     const calls = stubApi(routes)
     renderAt(path)
