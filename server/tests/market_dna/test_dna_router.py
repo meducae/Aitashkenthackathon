@@ -119,6 +119,24 @@ def test_estimate_store_and_read_versions(client, users, engine, world_snapshot:
     assert {p["id"] for p in history["items"]} == {profile["id"], latest["items"][0]["id"]}
 
 
+def test_profiles_are_filtered_on_their_dataset_column(client, users, engine, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    """New profiles store dataset_id (migration 0005); a profile stored before it (NULL) is still found by the
+    dataset of its first input."""
+    users.login(client, ["data_operator"])
+    _estimate(client, engine, ["R2"])
+    params = {"dataset_id": TRUTH.dataset_id, "entity_id": "R2"}
+    stored = client.get(f"{BASE}/profiles", params=params).json()["items"][0]
+    with engine.begin() as conn:
+        row = conn.execute(
+            select(ana.dna_profiles).where(ana.dna_profiles.c.id == uuid.UUID(stored["id"]))
+        ).one()
+        assert row.dataset_id == TRUTH.dataset_id
+        conn.execute(update(ana.dna_profiles).where(ana.dna_profiles.c.id == row.id).values(dataset_id=None))
+    legacy = client.get(f"{BASE}/profiles", params=params).json()
+    assert [p["id"] for p in legacy["items"]] == [stored["id"]]
+    assert client.get(f"{BASE}/profiles", params={**params, "dataset_id": "other"}).json()["total"] == 0
+
+
 def test_estimate_needs_screening_run(client, users, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
     users.login(client, ["analyst"])
     resp = client.post(f"{BASE}/estimate", json={"dataset_id": TRUTH.dataset_id})

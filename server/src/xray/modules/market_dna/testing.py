@@ -383,6 +383,24 @@ def build_twin_world(path: Path) -> WorldTruth:
     return TRUTH
 
 
+def add_posted_copy(path: Path, dataset_id: str, source_type: str, posted_type: str) -> int:
+    """Copy one price type of a built test snapshot as a posted price type (same rows and prices), so rigidity is
+    exercised on a daily posted series. Returns the rows added."""
+    con = duckdb.connect(str(path))
+    con.execute(
+        "INSERT INTO obs.price_observations SELECT * REPLACE (? || ':' || observation_id AS observation_id,"
+        " ? AS price_type) FROM obs.price_observations WHERE dataset_id = ? AND price_type = ?",
+        [posted_type, posted_type, dataset_id, source_type],
+    )
+    added = con.execute(
+        "SELECT count(*) FROM obs.price_observations WHERE dataset_id = ? AND price_type = ?",
+        [dataset_id, posted_type],
+    ).fetchone()
+    con.close()
+    assert added is not None and added[0] > 0, (dataset_id, posted_type)
+    return int(added[0])
+
+
 def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
     if path.exists():
         path.unlink()
@@ -510,6 +528,7 @@ def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
         "district_retail_prices",
     )
     districts: set[str] = set()
+    narx_series: set[str] = set()
     with (reference_dir / "tuman-kuzatuv.csv").open(encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             line += 1
@@ -523,7 +542,23 @@ def build_reference_snapshot(path: Path, reference_dir: Path) -> None:
                     [NARX, entity, f"{district} tumani (o‘rtacha)", district],
                 )
             product = NARX_PRODUCTS[row["mahsulot"]]
-            day = date.fromisoformat(row["sana"])
+            published = date.fromisoformat(row["sana"])
+            # As the build: the period is the Monday of the published week.
+            day = published - timedelta(days=published.weekday())
+            # The published date and text stay in ref.observations, joined to the price row by file and line; the
+            # published unit label in ref.series (as the build writes them).
+            series = f"narxtahlil:{district.lower()}:{row['manba_ustuni']}"
+            if series not in narx_series:
+                narx_series.add(series)
+                con.execute(
+                    "INSERT INTO ref.series VALUES (?, ?, 'aggregated_observations', ?, NULL, NULL, 'ko‘rsatilmagan',"
+                    " 'UZS', 'week', 'toshkent_shahri', ?, NULL, 'district_retail', NULL, ?, '{}')",
+                    [series, NARX, f"{row['mahsulot']} — {district}", district, row["manba"]],
+                )
+            con.execute(
+                "INSERT INTO ref.observations VALUES (?, ?, ?, false, ?, 'tuman-kuzatuv.csv', ?)",
+                [series, published, Decimal(row["qiymat"]), row["qiymat"], line],
+            )
             _price(
                 con,
                 {

@@ -1315,6 +1315,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/geographic-markets/observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** District values per period with the previous period, the exact change and the source row */
+        get: operations["list_district_observations_api_v1_geographic_markets_observations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/geographic-markets/{market_id}/competitors": {
         parameters: {
             query?: never;
@@ -8547,6 +8564,42 @@ export interface operations {
                 dataset_id?: string | null;
                 product_key?: string | null;
                 region_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_district_observations_api_v1_geographic_markets_observations_get: {
+        parameters: {
+            query: {
+                dataset_id?: string | null;
+                product_key: string;
+                price_type?: string | null;
+                region_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
             };
             header?: never;
             path?: never;
