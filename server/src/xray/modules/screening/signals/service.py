@@ -30,7 +30,6 @@ from xray.modules.screening.signals.exchange_sync import (
     SyncEvent,
     detect_weekly_sync,
     exclusion_counts,
-    load_weekly_moves,
     valid_moves,
 )
 from xray.modules.screening.signals.grouping import (
@@ -42,6 +41,7 @@ from xray.modules.screening.signals.grouping import (
 )
 from xray.modules.screening.signals.methods import METHODS_BY_ID
 from xray.modules.screening.signals.ownership import NOT_VERIFIED, OwnershipView, build_view, fetch_links
+from xray.modules.screening.signals.series import RegistryWeeklySource
 
 __all__ = ["price_synchronization"]
 
@@ -114,15 +114,8 @@ def price_synchronization(ctx: AnalyticsContext, req: SynchronizationRequest) ->
     if req.product_key and not known:
         return _ineligible(ctx, info, params, method, [f"Mahsulot kaliti topilmadi: {', '.join(unknown)}"])
 
-    frame = load_weekly_moves(
-        con,
-        info.dataset_id,
-        product_keys=known if req.product_key else [],
-        measure=req.measure.value,
-        date_from=req.date_from,
-        date_to=req.date_to,
-        region_ids=req.region_id,
-    )
+    source = RegistryWeeklySource(con, info.dataset_id, req.measure.value, req.region_id)
+    frame = source.weekly_moves(known if req.product_key else [], req.date_from, req.date_to)
     sellers = sorted(frame["seller_inn"].unique()) if not frame.empty else []
     links, warning = fetch_links(ctx, req.date_from, req.date_to)
     ownership = build_view(sellers, links, warning)
