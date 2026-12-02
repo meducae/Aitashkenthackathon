@@ -6,6 +6,7 @@ from __future__ import annotations
 import shutil
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import pytest
@@ -84,3 +85,16 @@ def test_a_lower_bound_is_retrospective(own_world: Path) -> None:
     count, reason = _view(own_world)
     assert count == 0  # the period end still decides: max(bound, period end)
     assert reason == asof.LOWER_BOUND_REASON_UZ
+
+
+def test_an_evaluation_names_the_availability_it_relied_on(own_world: Path, evaluate: Any) -> None:
+    """Retrospective reasons come from what the evaluation read: none under a stated lag, the period-end fallback
+    under an unknown one."""
+    spec = EVENTS["common_shock"]
+    _set_publication(own_world, 0, "stated")
+    stated = evaluate(own_world, spec, hypothesis_ids=("H07",)).get("H07")
+    _set_publication(own_world, None, None)
+    unknown = evaluate(own_world, spec, hypothesis_ids=("H07",)).get("H07")
+    assert not any(r.startswith("hyp_world:") for r in stated.retrospective_reasons_uz)
+    assert f"hyp_world: {asof.PERIOD_END_REASON_UZ}" in unknown.retrospective_reasons_uz
+    assert unknown.retrospective

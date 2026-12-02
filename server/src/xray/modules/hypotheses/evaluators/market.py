@@ -34,6 +34,10 @@ MAD_FLOOR_PP = 0.5  # a baseline of identical premiums still needs a 1.5 p.p. ex
 MAD_K = 3.0
 
 
+# Code version of every method this module implements; seeding refuses a registry version whose method_version differs.
+METHODS = {"supply.co_movement": "1.0.0", "auction.premium_baseline": "1.0.0"}
+
+
 def _window_text(ctx: EvalContext) -> str:
     return f"{ctx.info.coverage_start} – {ctx.info.coverage_end}"
 
