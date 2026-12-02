@@ -107,6 +107,12 @@ SOURCES: tuple[SourceSpec, ...] = (
                     "Barcha yozuvlar o‘ylab topilgan (tashkilotchi README). Bozor yoki chakana narx emas.",
                     "Eksport bitimlari reyestrning o‘z (sintetik) USD kurslari bilan so‘mga o‘girilgan, MB kursi bilan "
                     "emas.",
+                    "Har bir mahsulot kaliti bitta auksion turiga tegishli (ingliz, teskari, ikki tomonlama): auksion "
+                    "turlari bir qatorga aralashtirilmaydi.",
+                    "Teskari auksionda boshlang‘ich narx xaridorning yuqori chegarasi, sotuvchi taklifi emas: bunday "
+                    "bitimlar uchun initial_offered qatori yozilmaydi.",
+                    "Reyestrda faqat bitimlar bor, sotilmagan takliflar yo‘q: taklif qilingan hajm noma’lum (offered_qty "
+                    "bo‘sh); sold_qty bitim hajmi.",
                 ),
             ),
         ),

@@ -50,7 +50,8 @@ def _list(_: argparse.Namespace) -> int:
 
     from xray.core.db import transaction
     from xray.db.schema import src
-    from xray.modules.sources import ingest
+    from xray.modules.sources import ingest, service
+    from xray.settings import get_settings
 
     with transaction() as conn:
         latest = ingest.latest_run_by_source(conn)
@@ -69,9 +70,10 @@ def _list(_: argparse.Namespace) -> int:
                 if run is not None and run.finished_at
                 else "-"
             )
-            print(
-                f"{row.id:<24} {row.provenance:<24} {row.integration_state:<22} files {counts.get(row.id, 0):>3}  {last}"
+            state, _note = service.integration(
+                row.id, row.integration_state, row.integration_note, get_settings().allow_network_sources, run
             )
+            print(f"{row.id:<24} {row.provenance:<24} {state:<16} files {counts.get(row.id, 0):>3}  {last}")
     return 0
 
 

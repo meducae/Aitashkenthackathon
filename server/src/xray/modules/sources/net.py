@@ -15,6 +15,7 @@ import hashlib
 import threading
 import time
 import urllib.robotparser
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from urllib.parse import urlsplit
@@ -71,7 +72,7 @@ class PoliteClient:
     sleep: object = time.sleep  # tests replace it to keep runs fast
     _robots: dict[str, urllib.robotparser.RobotFileParser | None] = field(default_factory=dict)
 
-    def _client(self) -> httpx.Client:
+    def _client(self, on_request: Callable[[httpx.Request], None] | None = None) -> httpx.Client:
         if self.transport is None and not self.settings.allow_network_sources:
             raise NetworkDisabled("Tarmoq manbalari o‘chirilgan (XRAY_ALLOW_NETWORK_SOURCES).")
         return httpx.Client(
@@ -79,6 +80,7 @@ class PoliteClient:
             timeout=self.timeout_s,
             follow_redirects=True,
             headers={"User-Agent": USER_AGENT, "Accept-Language": "uz,ru;q=0.8,en;q=0.5"},
+            event_hooks={"request": [on_request]} if on_request else None,
         )
 
     def _wait_turn(self, host: str) -> None:
@@ -122,7 +124,17 @@ class PoliteClient:
         host = urlsplit(url).netloc
         last_error = "unknown"
         last_status: int | None = None
-        with self._client() as client:
+        first = httpx.URL(url)
+
+        def on_redirect(request: httpx.Request) -> None:
+            """Every redirect hop is checked against its host's robots.txt and paced like a first request."""
+            if request.url == first:
+                return
+            if check_robots and not self.allowed(str(request.url)):
+                raise RobotsDisallowed(f"robots.txt disallows the redirect to {request.url}")
+            self._wait_turn(request.url.netloc.decode("ascii"))
+
+        with self._client(on_redirect) as client:
             for attempt in range(1, self.retries + 2):
                 self._wait_turn(host)
                 retry_after: float | None = None

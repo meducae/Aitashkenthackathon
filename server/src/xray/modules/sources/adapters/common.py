@@ -139,9 +139,12 @@ class Parsed:
     missing: list[tuple[str, date, str, int]] = field(default_factory=list)
 
 
-def product_key(product_id: str, spec_key: str, unit: str, segment: str = "", form: str = "") -> str:
-    """'<product_id>~<8 hex>' over the product, its comparability spec and the normalized unit (contract 2.x)."""
-    joined = "\x1f".join((product_id, spec_key, segment, form, unit))
+def product_key(
+    product_id: str, spec_key: str, unit: str, segment: str = "", form: str = "", auction: str = ""
+) -> str:
+    """'<product_id>~<8 hex>' over the product, its comparability spec and the normalized unit (contract 2.x). An
+    auction type, when given, is part of the identity (a reverse auction's prices are not an english auction's)."""
+    joined = "\x1f".join((product_id, spec_key, segment, form, unit, *((auction,) if auction else ())))
     return f"{product_id}~{hashlib.sha256(joined.encode('utf-8')).hexdigest()[:8]}"
 
 
@@ -223,11 +226,16 @@ def product_for_name(name: str) -> str | None:
     return None
 
 
+_NUMBER = re.compile(r"-?(?:[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+|[0-9]+)(?:[.,][0-9]+)?")
+_CURRENCY_SUFFIX = re.compile(r"\s*(?:сум|сўм|so[‘'ʻ]m|uzs)\.?$", re.IGNORECASE)
+
+
 def parse_decimal(text: str) -> Decimal:
-    """'12 300 000,00', '12300000.00 сум', '1 651 985,49' -> Decimal. Raises ValueError on anything else."""
-    cleaned = re.sub(r"[^\d,.\-]", "", text.replace("\xa0", " "))
-    if cleaned.count(",") == 1 and "." not in cleaned:
-        cleaned = cleaned.replace(",", ".")
-    if not re.fullmatch(r"-?\d+(?:\.\d+)?", cleaned):
+    """An explicitly formatted number: optional minus, ASCII digits with optional space/NBSP thousand groups, at most
+    one decimal comma or point, optionally a trailing currency word ('12 300 000,00', '12300000.00 сум',
+    '1 651 985,49'). Anything else (ranges, footnotes, exponents, letters, other scripts' digits) raises ValueError,
+    so a note cell is never read as a price."""
+    cleaned = _CURRENCY_SUFFIX.sub("", text.strip())
+    if not _NUMBER.fullmatch(cleaned):
         raise ValueError(f"not a number: {text!r}")
-    return Decimal(cleaned)
+    return Decimal(re.sub(r"[ \u00a0\u202f]", "", cleaned).replace(",", "."))

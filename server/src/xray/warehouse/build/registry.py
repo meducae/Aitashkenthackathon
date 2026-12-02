@@ -57,6 +57,11 @@ STATUS = {
     "Аннулирован(Не оплачен)": "annulled",
 }
 AUCTION = {"Английский аукцион": "english", "Обратный аукцион": "reverse", "Двусторонний аукцион": "double"}
+AUCTION_LABELS = {
+    "english": ("ingliz auksioni", "английский аукцион"),
+    "reverse": ("teskari auksion", "обратный аукцион"),
+    "double": ("ikki tomonlama auksion", "двусторонний аукцион"),
+}
 SEGMENT = {"Внутренний": "domestic", "Экспортный": "export"}
 FORM = {"Спот": "spot", "Форвард": "forward", "Фьючерс": "futures"}
 CURRENCY = {"Узбекский сум": "UZS", "Доллар США": "USD"}
@@ -173,11 +178,12 @@ def build_dimensions(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
     # Contract attributes are normalised in Python (ported rules), so an unmapped spelling stops the build.
     rows = con.execute(
         """SELECT "Номер контракта", "Наименование продукта", "Марка товара", "Размер товара", "Сорт товара",
-                  "Тип товара", "Класс товара", "Код ТН ВЭД", "Единица измерения", "Тип контракта", "Форма контракта"
+                  "Тип товара", "Класс товара", "Код ТН ВЭД", "Единица измерения", "Тип контракта", "Форма контракта",
+                  "Тип торгов"
            FROM raw.registry_contracts ORDER BY "Номер контракта" """
     ).fetchall()
     attrs = []
-    for cid, name, marka, size, grade, typ, cls, tnved, unit_raw, kind_ru, form_ru in rows:
+    for cid, name, marka, size, grade, typ, cls, tnved, unit_raw, kind_ru, form_ru, auction_ru in rows:
         pid = catalog.product_id_for(tnved, name)
         spec = {
             "variant": catalog.variant_id_for(pid, name),
@@ -190,15 +196,27 @@ def build_dimensions(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
         unit = UNITS[unit_raw][0]
         segment, form = SEGMENT[kind_ru], FORM[form_ru]
         spec_key = "|".join(f"{k}={v}" for k, v in sorted(spec.items()) if v)
-        key = product_key(pid, spec_key, unit, segment, form)
+        auction = AUCTION.get(auction_ru or "", "")
+        if auction_ru and not auction:
+            raise ValueError(f"unmapped auction type: {auction_ru!r}")
+        key = product_key(pid, spec_key, unit, segment, form, auction)
         attrs.append(
-            (cid, pid, key, json.dumps(spec, ensure_ascii=False, sort_keys=True), unit, segment, form)
+            (
+                cid,
+                pid,
+                key,
+                json.dumps(spec, ensure_ascii=False, sort_keys=True),
+                unit,
+                segment,
+                form,
+                auction,
+            )
         )
     con.execute(
         """CREATE TEMP TABLE contract_attrs (contract_id VARCHAR PRIMARY KEY, product_id VARCHAR, product_key VARCHAR,
-           spec VARCHAR, unit VARCHAR, segment VARCHAR, contract_form VARCHAR)"""
+           spec VARCHAR, unit VARCHAR, segment VARCHAR, contract_form VARCHAR, auction_type VARCHAR)"""
     )
-    con.executemany("INSERT INTO contract_attrs VALUES (?,?,?,?,?,?,?)", attrs)
+    con.executemany("INSERT INTO contract_attrs VALUES (?,?,?,?,?,?,?,?)", attrs)
 
     con.execute(
         f"""
@@ -567,7 +585,7 @@ def write_product_keys(con: duckdb.DuckDBPyConnection) -> None:
     rows = con.execute(
         """
         SELECT c.product_key, any_value(c.product_id), any_value(a.spec), any_value(a.unit),
-               any_value(a.segment), any_value(a.contract_form),
+               any_value(a.segment), any_value(a.contract_form), any_value(a.auction_type),
                list(DISTINCT c.product_name_raw ORDER BY c.product_name_raw),
                count(d.deal_id), count(DISTINCT d.seller_inn), min(d.deal_date), max(d.deal_date)
         FROM norm.contracts c
@@ -577,25 +595,34 @@ def write_product_keys(con: duckdb.DuckDBPyConnection) -> None:
         GROUP BY c.product_key ORDER BY c.product_key
         """
     ).fetchall()
-    for key, pid, spec, unit, segment, form, spellings, n, sellers, first, last in rows:
+    for key, pid, spec, unit, segment, form, auction, spellings, n, sellers, first, last in rows:
         spec_d = json.loads(spec)
         parts = [str(v) for k, v in sorted(spec_d.items()) if v and k != "variant"]
         uz, ru = labels[pid]
         suffix = (" · " + ", ".join(parts)) if parts else ""
+        suffix_uz, suffix_ru = suffix, suffix
+        if auction:
+            suffix_uz += " · " + AUCTION_LABELS[auction][0]
+            suffix_ru += " · " + AUCTION_LABELS[auction][1]
         notes = (
             [] if segment == "domestic" else ["Eksport: reyestrning o‘z USD kursi bilan so‘mga o‘girilgan."]
         )
+        if auction == "reverse":
+            notes.append(
+                "Teskari auksion: boshlang‘ich narx xaridorning yuqori chegarasi, sotuvchi taklifi emas."
+            )
         con.execute(
             "INSERT OR IGNORE INTO norm.product_keys VALUES (?, 'uzex_registry_sample', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
             " ?, ?, ?, ?)",
-            [key, pid, uz + suffix, ru + suffix, spec, unit, unit_label(unit), segment, form,
+            [key, pid, uz + suffix_uz, ru + suffix_ru, spec, unit, unit_label(unit), segment, form,
              json.dumps(spellings, ensure_ascii=False), n, sellers, first, last, json.dumps(notes, ensure_ascii=False)],
         )  # fmt: skip
 
 
 def write_obs(con: duckdb.DuckDBPyConnection) -> None:
-    """obs.*: sellers as coded entities; executed and initial_offered prices per realized deal; supply per deal; the
-    dataset's own USD rates as a synthetic factor (never mixed with CBU's)."""
+    """obs.*: sellers as coded entities; executed prices per realized deal and initial_offered ones except in reverse
+    auctions (there the start price is the buyer's ceiling); deal volume per deal as sold_qty with offered_qty unknown
+    (the registry holds deals, not offers); the dataset's own USD rates as a synthetic factor (never CBU's)."""
     con.execute(
         """
         INSERT INTO obs.entities
@@ -621,13 +648,14 @@ def write_obs(con: duckdb.DuckDBPyConnection) -> None:
                    k.price_unit_label, d.qty_norm, k.unit, NULL, d.reliability_state, d.eligible, d._file_id, d._line
             FROM norm.deals d JOIN norm.product_keys k USING (product_key)
             WHERE d.dataset_id = 'uzex_registry_sample' AND d.is_realized
+              {"AND d.auction_type IS DISTINCT FROM 'reverse'" if price_type == "initial_offered" else ""}
             """
-        )
+        )  # a reverse auction's start price is the buyer's ceiling, not a seller's offer
     con.execute(
         """
         INSERT INTO obs.supply_observations
         SELECT d.dataset_id, 'synthetic_evaluation', 'uzex_registry_sample', 'supply:' || d.deal_id, d.deal_date,
-               'day', d.seller_inn, d.seller_inn, d.product_key, 'exchange', d.qty_norm,
+               'day', d.seller_inn, d.seller_inn, d.product_key, 'exchange', NULL,
                CASE WHEN d.is_realized THEN d.qty_norm ELSE 0 END, k.unit, d._file_id, d._line
         FROM norm.deals d JOIN norm.product_keys k USING (product_key)
         WHERE d.dataset_id = 'uzex_registry_sample'

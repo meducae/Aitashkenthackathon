@@ -155,6 +155,7 @@ def test_monthly_aggregation_counts_entities(client: Any, users: Any, snapshot: 
 def test_factors_default_to_the_official_source(client: Any, users: Any, snapshot: str) -> None:
     users.login(client, ["analyst"])
     usd = client.get(f"{BASE}/factors", params={"factor_id": "usd_uzs"}).json()
+    assert any("tugaydi" in text for text in usd["quality"]["limitations"])  # 3 July 2024 days, built later
     assert usd["context"]["dataset_id"] == "cbu_rates" and usd["context"]["provenance"] == "observed_public"
     assert usd["tables"][0]["rows"][0][:2] == ["2024-07-08", 12603.72]
     rate = client.get(

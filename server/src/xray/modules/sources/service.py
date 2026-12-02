@@ -135,6 +135,35 @@ def _run_brief(run: Any) -> RunBrief:
     )
 
 
+LIVE_SOURCES = (
+    "cbu_rates",
+    "uzex_monitoring",
+    "uzex_contracts",
+    "uzex_weekly_quotes",
+    "siat_3780",
+    "cbu_base_rate",
+)
+
+
+def integration(
+    source_id: str, state: str, note: str | None, network: bool, last_run: Any | None
+) -> tuple[str, str | None]:
+    """The state a screen shows: "connected" only for a source with a live fetcher while network fetching is enabled;
+    otherwise the data comes from stored reference files and the state says so."""
+    if state != "connected":
+        return state, note
+    if source_id not in LIVE_SOURCES or not network:
+        return "manual_upload", (
+            "Jonli yangilash o‘chirilgan (XRAY_ALLOW_NETWORK_SOURCES=false): ma’lumot saqlangan ma’lumotnoma "
+            "fayllaridan, qamrovi to‘plam sanalarida ko‘rsatilgan."
+            if source_id in LIVE_SOURCES
+            else "Jonli yangilash yo‘q: ma’lumot saqlangan ma’lumotnoma fayllaridan."
+        )
+    if last_run is not None and last_run.status == "failed":
+        return "error", "Oxirgi yangilash muvaffaqiyatsiz tugadi; tafsilot yuklash tarixida."
+    return state, note
+
+
 def list_sources(conn: Connection, con: duckdb.DuckDBPyConnection | None) -> list[SourceOut]:
     latest = ingest.latest_run_by_source(conn)
     counts: dict[tuple[str, str], int] = {
@@ -155,6 +184,7 @@ def list_sources(conn: Connection, con: duckdb.DuckDBPyConnection | None) -> lis
     for row in conn.execute(select(src.sources).order_by(src.sources.c.id)):
         spec = catalog.SOURCES_BY_ID.get(row.id)
         run = latest.get(row.id)
+        state, note = integration(row.id, row.integration_state, row.integration_note, network, run)
         out.append(
             SourceOut(
                 id=row.id,
@@ -163,8 +193,8 @@ def list_sources(conn: Connection, con: duckdb.DuckDBPyConnection | None) -> lis
                 provenance=row.provenance,
                 adapter=row.adapter,
                 adapter_version=row.adapter_version,
-                integration_state=row.integration_state,
-                integration_note=row.integration_note,
+                integration_state=state,
+                integration_note=note,
                 description=row.description,
                 license=row.license,
                 homepage_url=row.homepage_url,

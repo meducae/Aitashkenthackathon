@@ -69,6 +69,10 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
     assert uzex["provenance"] == "observed_public" and uzex["files_ingested"] >= 1
     assert uzex["file_kinds"][0]["mapping_version"] >= 1 and uzex["attribution"]
     assert uzex["freshness"]["expected_cadence"] == "P1D"
+    assert (
+        uzex["integration_state"] == "manual_upload"
+        and "XRAY_ALLOW_NETWORK_SOURCES" in uzex["integration_note"]
+    )
     assert client.get(f"{BASE}/uzex_monitoring").json()["id"] == "uzex_monitoring"
     assert client.get(f"{BASE}/no_such_source").status_code == 404
     files = client.get(f"{BASE}/uzex_monitoring/files").json()

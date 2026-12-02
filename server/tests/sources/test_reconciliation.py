@@ -82,6 +82,19 @@ def test_registry_layers(built: Any) -> None:
         assert q("SELECT count(*) FROM norm.participants WHERE name NOT SIMILAR TO '[SB]-[0-9a-f]{8}'") == [
             (0,)
         ]
+        # one auction type per series; no seller "offer" from a reverse auction; deal volume is not offered supply
+        assert q(
+            "SELECT count(*) FROM (SELECT product_key FROM norm.deals WHERE dataset_id = 'uzex_registry_sample' "
+            "GROUP BY 1 HAVING count(DISTINCT auction_type) > 1)"
+        ) == [(0,)]
+        assert q(
+            "SELECT count(*) FROM obs.price_observations o JOIN norm.deals d ON d.deal_id || ':initial_offered' = "
+            "o.observation_id WHERE o.dataset_id = 'uzex_registry_sample' AND d.auction_type = 'reverse'"
+        ) == [(0,)]
+        assert q(
+            "SELECT count(offered_qty), count(sold_qty) > 0 FROM obs.supply_observations "
+            "WHERE dataset_id = 'uzex_registry_sample'"
+        ) == [(0, True)]
     finally:
         con.close()
 
