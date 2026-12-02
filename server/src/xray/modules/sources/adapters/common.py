@@ -71,7 +71,7 @@ class RecordError:
 
 @dataclass
 class PriceRecord:
-    line: int  # 1-based data line in the file (header excluded) or row number in the page
+    line: int  # CSV: the file's line number as an editor shows it (header = 1); HTML: row number in the page
     obs_date: date
     freq: str  # day | week | month
     entity_id: str

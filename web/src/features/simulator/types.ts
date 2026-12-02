@@ -36,47 +36,7 @@ export interface Page<T> {
 export type Freq = 'day' | 'week'
 export type ImpactGroup = 'product' | 'region' | 'month' | 'product_region' | 'total'
 
-/**
- * GET /simulation/runs/{id}/agents (modules/simulation, session/simulation 63ae841). Declared here until the generated
- * types include it (`npm run gen:api` after the merge); the shape follows the server's AgentPage.
- */
-export interface SimAgent {
-  entity_id: string
-  region_id: string
-  owner_id: string | null
-  branch_id: string | null
-  owner_disclosed: boolean
-  entrant: boolean
-  active_from: string | null
-  active_until: string | null
-  behaviour_withheld: boolean
-  strategy: string | null
-  adjustment_speed: number | null
-  response_lag_days: number | null
-  markup: Record<string, number> | null
-  procurement_multiplier: Record<string, number> | null
-  demand_weight: Record<string, number> | null
-}
-
-export interface AgentFieldSource {
-  field: string
-  label_uz: string
-  base: number | null
-  base_source: string
-  dispersion_parameter: string | null
-  dispersion_value: number | null
-  identifiability: string
-  source: string
-}
-
-export interface AgentPage {
-  run_id: string
-  role: string
-  items: SimAgent[]
-  total: number
-  limit: number
-  offset: number
-  sources: AgentFieldSource[]
-  notes_uz: string[]
-  data_class: 'simulation_output'
-}
+/** GET /simulation/runs/{id}/agents: virtual agents with their assumed behaviour and where each field comes from. */
+export type SimAgent = Schemas['AgentOut']
+export type AgentFieldSource = Schemas['BehaviourSource']
+export type AgentPage = Schemas['AgentPage']

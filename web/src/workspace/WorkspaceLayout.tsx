@@ -132,7 +132,6 @@ export function WorkspaceLayout() {
       <aside className={styles.rail}>
         <NavLink to="/" className={styles.brand} aria-label={`${PRODUCT_NAME}, ochiq sahifa`}>
           <span className={styles.brandName}>{PRODUCT_NAME}</span>
-          <span className={styles.brandCode}>AI-11</span>
         </NavLink>
         <Navigation />
       </aside>

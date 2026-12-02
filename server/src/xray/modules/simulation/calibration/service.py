@@ -213,6 +213,13 @@ def list_calibrations(conn: Connection, limit: int, offset: int) -> tuple[list[C
 
 
 Z_LIMIT = 2.0
+LOW_POWER_SHARE = 0.5  # passed_low_power when the detectable difference exceeds this share of |estimate|
+VALIDATION_LABELS_UZ = {
+    "passed": "tasdiqlandi",
+    "passed_low_power": "tasdiqlandi (kuchsiz test)",
+    "validation_insufficient": "tekshirib bo‘lmadi: tekshiruv oynasida ma’lumot yetarli emas",
+    "not_tested": "tekshiruv belgilanmagan",
+}
 NOTE_ACTIVATION_REFUSED = (
     "Faollashtirilmadi: bu baholarni mustaqil oynada tekshirib bo‘lmadi (tekshiruv oynasida ma’lumot yetarli emas). "
     "To‘plam qoralama sifatida saqlandi va ssenariyda aniq ko‘rsatib ishlatilishi mumkin."
@@ -232,7 +239,17 @@ def _agree(
         return {"z": None, "consistent": None, "validation_value": val}
     denom = math.sqrt(cal_se**2 + val_se**2)
     z = (val - cal) / denom if denom > 0 else (0.0 if val == cal else math.inf)
-    return {"z": z, "consistent": bool(abs(z) <= Z_LIMIT), "validation_value": val}
+    # power: the smallest difference the test detects at |z| = Z_LIMIT; when it exceeds half the estimate, a pass
+    # cannot tell the estimate from a value half or twice as large (e.g. 15.5 %/yr against 1.9 %/yr passes)
+    detectable = Z_LIMIT * denom
+    return {
+        "z": z,
+        "consistent": bool(abs(z) <= Z_LIMIT),
+        "validation_value": val,
+        "validation_interval": [val - Z_LIMIT * val_se, val + Z_LIMIT * val_se],
+        "detectable_difference": detectable,
+        "low_power": bool(detectable > LOW_POWER_SHARE * abs(cal)),
+    }
 
 
 def estimates(
@@ -273,11 +290,18 @@ def estimates(
                 }
             )
             return
-        status = "passed" if v.get("consistent") else "validation_insufficient" if tested else "not_tested"
+        if v.get("consistent"):
+            status = "passed_low_power" if v.get("low_power") else "passed"
+        else:
+            status = "validation_insufficient" if tested else "not_tested"
         record["validation"] = {
             "status": status,
+            "label_uz": VALIDATION_LABELS_UZ[status],
             "z": v.get("z"),
             "validation_value": v.get("validation_value"),
+            "validation_interval": v.get("validation_interval"),
+            "detectable_difference": v.get("detectable_difference"),
+            "unit": target.unit,
             "validation_window": {
                 "start": val[target.name].window.start.isoformat(),
                 "end": val[target.name].window.end.isoformat(),
@@ -409,7 +433,11 @@ def level_estimates(
             **record,
             "name": f"price_level:{pl.product_key}",
             "unit": pl.unit,
-            "validation": {"status": "not_tested", "reason": "initial condition (latest observed level)"},
+            "validation": {
+                "status": "not_tested",
+                "label_uz": VALIDATION_LABELS_UZ["not_tested"],
+                "reason": "initial condition; no independent window",
+            },
         }
         problems = validate_record(record)
         entry = {

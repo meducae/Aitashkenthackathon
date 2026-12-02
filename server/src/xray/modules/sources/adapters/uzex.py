@@ -96,7 +96,8 @@ def parse_monitoring_csv(data: bytes, contracts: dict[str, ContractInfo] | None 
     text = data.decode("utf-8-sig")
     reader = csv.DictReader(io.StringIO(text))
     out = Parsed(columns=list(reader.fieldnames or []), encoding="utf-8", rows=0)
-    for line, row in enumerate(reader, start=1):
+    for row in reader:
+        line = reader.line_num  # the file's own line number (header = 1), as lineage reads it
         out.rows += 1
         try:
             day = date.fromisoformat(row["sana"])
@@ -247,6 +248,58 @@ def parse_contracts_html(data: bytes) -> Parsed:
                 warehouse=row[5],
                 product_id=product_for_name(row[1]),
             )
+        )
+    return out
+
+
+DEALS_HEADER = (
+    "Shartnoma sanasi", "Bitim raqami", "Mahsulot narxi (so'm)", "Shartnoma №", "Mahsulot markasi", "Miqdori",
+    "O'lchov birligi", "Shartnoma turi", "Bitimning bajarilish holati",
+)  # fmt: skip
+
+
+def parse_deals_html(data: bytes) -> Parsed:
+    """One page of /Trade/List, the exchange's register of recent deals (a rolling window of about one week). It tells
+    which contracts actually trade: per contract number the product grade and unit of its newest deal on the page. The
+    value column ("Mahsulot narxi") is never read: the page does not say whether it is a unit price or a deal total."""
+    tables, _ = read_tables(data.decode("utf-8", errors="replace"))
+    table = find_table(tables, DEALS_HEADER)
+    out = Parsed(columns=list(DEALS_HEADER) if table else [], encoding="utf-8", rows=0)
+    if table is None:
+        out.errors.append(RecordError(None, "table_missing", "bitimlar reyestri jadvali topilmadi"))
+        return out
+    newest: dict[str, tuple[date, ContractRecord]] = {}
+    days: list[date] = []
+    for line, row in enumerate(table[1:], start=1):
+        out.rows += 1
+        if len(row) != len(DEALS_HEADER) or not row[3].isdigit() or not row[4].strip():
+            out.errors.append(RecordError(line, "invalid_record", "kutilmagan qator", " | ".join(row)[:200]))
+            continue
+        try:
+            day = datetime.strptime(row[0].split()[0], "%d/%m/%Y").date()  # noqa: DTZ007 - calendar date
+        except (ValueError, IndexError):
+            out.errors.append(RecordError(line, "invalid_date", row[0]))
+            continue
+        if row[6] not in UNITS:
+            out.errors.append(RecordError(line, "unknown_unit", f"o‘lchov birligi {row[6]!r}"))
+        days.append(day)
+        record = ContractRecord(
+            line=line,
+            contract_id=row[3],
+            name=row[4].strip(),
+            seller="",
+            lot="",
+            unit_raw=row[6],
+            base_price=None,
+            warehouse="",
+            product_id=product_for_name(row[4]),
+        )
+        if row[3] not in newest or day > newest[row[3]][0]:
+            newest[row[3]] = (day, record)
+    out.contracts = [newest[cid][1] for cid in sorted(newest, key=int)]
+    if days:
+        out.meta.update(
+            first_deal=min(days).isoformat(), last_deal=max(days).isoformat(), deals=str(len(days))
         )
     return out
 

@@ -184,7 +184,9 @@
   padding: var(--tz-space-4) var(--tz-space-6) var(--tz-space-6);
 }
 
-/* Two equal buttons side by side in a confirmation, as on GoInvest. */
+/* Two equal buttons side by side in a confirmation, as on GoInvest. A confirm label names its effect
+   ("Rollarni o‘zgartirish"), so labels wrap instead of clipping, and on a phone the buttons stack full width with the
+   confirmation on top (the order a wrapped footer already uses). */
 .modal[data-emblem] .footer {
   flex-wrap: nowrap;
 }
@@ -192,6 +194,24 @@
 .modal[data-emblem] .footer > * {
   flex: 1 1 0;
   min-width: 0;
+  white-space: normal;
+}
+
+.modal[data-emblem] .footer > * > * {
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .modal[data-emblem] .footer {
+    flex-direction: column-reverse;
+  }
+
+  .modal[data-emblem] .footer > * {
+    flex: none;
+    width: 100%;
+  }
 }
 
 @keyframes tz-overlay-fade {

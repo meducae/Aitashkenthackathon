@@ -128,19 +128,21 @@ def _contracts_context(
     store: LocalObjectStore, inputs: Inputs, settings: Settings
 ) -> tuple[dict[str, ContractInfo], dict[str, observed.SourceFile]]:
     """Per contract: the published name and unit from the newest listing page that has it (uzex.uz ContractsSumNew)."""
-    info: dict[str, ContractInfo] = {}
-    parsed_listing: dict[str, observed.SourceFile] = {}
-    for row in inputs.files.get("uzex_contracts", []):
-        parsed = ingest.parse_stored(row, ingest.read_bytes(row, store, settings))
-        parsed_listing[str(row.id)] = observed.SourceFile(
-            str(row.id), row.original_name, parsed, sha256=row.sha256
-        )
-        stamp = row.received_at.date().isoformat()
-        for c in parsed.contracts:
-            info[c.contract_id] = ContractInfo(
-                c.contract_id, c.name, c.unit_raw, f"uzex.uz shartnomalar ro‘yxati (ContractsSumNew), {stamp}"
-            )
+    info, pages = ingest.contract_context(inputs.files.get("uzex_contracts", []), store, settings)
+    parsed_listing = {
+        str(row.id): observed.SourceFile(str(row.id), row.original_name, parsed, sha256=row.sha256)
+        for row, parsed in pages
+    }
     return info, parsed_listing
+
+
+def _quarantine_notes(files: list[observed.SourceFile]) -> list[str]:
+    """One note per quarantined file of a dataset: its name, how many records were held back and why."""
+    return [
+        f"{f.name}: {f.parsed.meta['quarantined_records']} ta yozuv kiritilmadi. {f.parsed.meta['quarantined']}"
+        for f in files
+        if "quarantined" in f.parsed.meta
+    ]
 
 
 def _load_dimensions(con: duckdb.DuckDBPyConnection) -> None:
@@ -261,6 +263,15 @@ def build_into(
                 con, d, observed._newest_wins(files_parsed), write_ref=True
             )
             stats[source_id]["missing"] = observed.write_missing(con, files_parsed)
+            if any(r.file_kind in ingest.OPEN_WINDOW_KINDS for r in rows):
+                outside = sum(int(f.parsed.meta.get("outside_open_window", "0")) for f in files_parsed)
+                stats[source_id]["outside_open_window"] = outside
+                d.notes.append(
+                    "Monitoring hujjatidan faqat u olingan kundan oldingi "
+                    f"{ingest.MONITORING_OPEN_DAYS} kun ichidagi sanalar olinadi: uzex.uz eslatmasiga ko‘ra "
+                    "(02.12.2026) so‘nggi 4 hafta ochiq, undan eskisi pulli obuna asosida. "
+                    f"Bu snapshotga kiritilmagan eski qatorlar: {outside}; ular fayllarda o‘zgarishsiz saqlangan."
+                )
             if d.freq == "day":
                 # Per-contract monitoring covers only some sellers: a weekday without a row is missing (weekday_rule).
                 observed.write_calendar(con, d, weekdays=source_id == "uzex_monitoring")
@@ -271,6 +282,7 @@ def build_into(
                         "Faqat bitta sotuvchi savdo qilgan shanba boshqa sotuvchi uchun yetishmayotgan savdo kuni "
                         "sanaladi."
                     )
+            d.notes.extend(_quarantine_notes(files_parsed))
             _write_dataset(con, d)
             _source_file_rows(con, d.dataset_id, rows)
             datasets.append(d)
@@ -280,6 +292,7 @@ def build_into(
             parsed = ingest.parse_stored(row, ingest.read_bytes(row, store, settings))
             f = observed.SourceFile(str(row.id), row.original_name, parsed, row.data_class, row.sha256)
             d = observed.upload_dataset(f)
+            d.notes.extend(_quarantine_notes([f]))
             stats[d.dataset_id] = observed.write_prices(con, d, observed._newest_wins([f]), write_ref=False)
             observed.write_calendar(con, d, weekdays=True)  # an upload is a sample of sellers (2.3.0)
             _write_dataset(con, d)
