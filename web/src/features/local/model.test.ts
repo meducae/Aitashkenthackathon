@@ -16,6 +16,7 @@ import {
   unmatchedRows,
   weeksBetween,
   type DistrictObservation,
+  labelledIndices,
 } from './model'
 
 describe('decimal', () => {
@@ -152,3 +153,22 @@ describe('district observations', () => {
     expect(productIdOf('sugar')).toBeNull()
   })
 })
+
+describe('labelledIndices', () => {
+  it('labels every point while there are few', () => {
+    expect(labelledIndices(3, 2)).toEqual([0, 1, 2])
+    expect(labelledIndices(4, 0)).toEqual([0, 1, 2, 3])
+  })
+
+  it('always labels the selected point, then every k-th point outward from it', () => {
+    expect(labelledIndices(9, 8)).toEqual([2, 5, 8])
+    expect(labelledIndices(9, 4)).toEqual([1, 4, 7])
+    expect(labelledIndices(5, 4)).toEqual([0, 2, 4])
+  })
+
+  it('anchors on the latest point when none is selected, and is empty without points', () => {
+    expect(labelledIndices(9, -1)).toEqual([2, 5, 8])
+    expect(labelledIndices(0, 0)).toEqual([])
+  })
+})
+
