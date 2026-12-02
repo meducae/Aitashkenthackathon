@@ -40,15 +40,23 @@ class JobOut(ApiModel):
 OPERATOR_PERMISSIONS = ("sources.manage", "snapshots.build", "screening.run")
 
 
-def can_see_job(principal: Principal, row: dict[str, Any]) -> bool:
+def can_see_job(conn: Connection, principal: Principal, row: dict[str, Any]) -> bool:
     """A job is readable by its creator and by holders of admin.system; a job no user created (system and command-line
-    jobs) also by operators. Everyone else gets the same 404 as for an unknown job."""
+    jobs) also by operators. An investigations job additionally needs read access to its case, for everyone (admins do
+    not read cases). Everyone else gets the same 404 as for an unknown job."""
     if principal.can("admin.system"):
-        return True
-    created_by = row.get("created_by")
-    if created_by is not None:
-        return str(created_by) == str(principal.user_id)
-    return any(principal.can(p) for p in OPERATOR_PERMISSIONS)
+        allowed = True
+    elif row.get("created_by") is not None:
+        allowed = str(row["created_by"]) == str(principal.user_id)
+    else:
+        allowed = any(principal.can(p) for p in OPERATOR_PERMISSIONS)
+    if not allowed:
+        return False
+    if str(row.get("kind", "")).startswith("investigations."):
+        from xray.modules.investigations.api import actor_for, job_visible
+
+        return job_visible(conn, actor_for(principal), row)
+    return True
 
 
 def job_out(row: dict[str, Any]) -> JobOut:
@@ -116,10 +124,24 @@ def list_jobs(
     if status:
         conds.append(jobs_table.c.status == status)
     total = conn.execute(select(func.count()).select_from(jobs_table).where(*conds)).scalar_one()
-    rows = conn.execute(
-        select(jobs_table).where(*conds).order_by(jobs_table.c.created_at.desc()).limit(limit).offset(offset)
-    ).mappings()
-    return Page(items=[job_out(dict(r)) for r in rows], total=total, limit=limit, offset=offset)
+    rows = [
+        dict(r)
+        for r in conn.execute(
+            select(jobs_table)
+            .where(*conds)
+            .order_by(jobs_table.c.created_at.desc())
+            .limit(limit)
+            .offset(offset)
+        ).mappings()
+    ]
+    visible = [r for r in rows if can_see_job(conn, principal, r)]
+    # Investigations jobs the caller may not see are left out of the page; the total is then unknown.
+    return Page(
+        items=[job_out(r) for r in visible],
+        total=total if len(visible) == len(rows) else None,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/ops/jobs/{job_id}", response_model=JobOut)
@@ -129,7 +151,7 @@ def get_job(
     conn: Connection = DB,
 ) -> JobOut:
     row = jobs.get(conn, job_id)
-    if not can_see_job(principal, row):
+    if not can_see_job(conn, principal, row):
         raise NotFound("Vazifa topilmadi.")
     return job_out(row)
 
@@ -140,7 +162,7 @@ def cancel_job(
     principal: Principal = Depends(require_any("admin.system", *OPERATOR_PERMISSIONS)),
     conn: Connection = DB,
 ) -> JobOut:
-    if not can_see_job(principal, jobs.get(conn, job_id)):
+    if not can_see_job(conn, principal, jobs.get(conn, job_id)):
         raise NotFound("Vazifa topilmadi.")
     return job_out(jobs.request_cancel(conn, job_id))
 

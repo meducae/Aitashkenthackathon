@@ -34,6 +34,16 @@ table on 2026-12-02 (read-only) and checked the evidence it cites. Update a row 
 | 05.7 | Current percentages from current data, provable; a real product (item 7) | in progress. Done: open-window snapshot with current weekly quotes and base rate; CBU USD/UZS backfilled to 02.12.2026; landing numbers with stable `number_id`, `GET /public/evidence/{id}`, deterministic packs and `xray verify` (all three landing numbers confirmed from stored raw pages on snp_20261202T122955_35ed57); "holati" dates, stale flags and `#dalil` evidence on /monitoring and /uzex; hackathon wording removed. Open: the user's narx.stat.uz files in the shared snapshot, the scheduled daily refresh, Registry A exchange coverage | xray-landing, xray-web, xray-data, lead | 42ea6b0 (landing ce27b3b, a860bd4); 00f6304 (web 0cd7373); ac98fe0, dfb0172 (data) |
 | 05.8 | Fiscal receipts as the production retail-price input (user context) | in progress: connector merged (canonical receipt and item model, integrity rules and reliability states, MXIK mapping with receipt evidence, authorized export import ready for access, manual receipt entry with link evidence) and `/cheklar` (ready=false); open: the snapshot hook and catalog row (data), real receipts entered by the user for the browser check | xray-fiscal | e15a8c9, a1c4cd1; `docs/data/FISCAL_RECEIPTS.md`; `server/tests/fiscal` |
 
+## 10: cinematic intro and signature navigation
+
+| # | Requirement | Status | Owner | Evidence |
+|---|---|---|---|---|
+| 10.ASCII | Gradient ASCII field behind the emblem, phases A-D on the timeline, one renderer, disposed on exit, fallbacks | not started | xray-landing | README decision 57 |
+| 10.NAV | Signature sidebar: line spine, travelling active marker, workflow groups, collapse with persistence, keyboard and tooltips | not started | xray-web | README decision 58 |
+| 10.SIM | Real against simulated context in navigation with real run state only | not started | xray-simweb (state component), xray-web (placement) | README decision 59 |
+| 10.TRANS | One motion language from the intro into the workspace | not started | xray-landing, xray-web | README decision 60 |
+| 10.VER | Real-browser checks at 390, 768 and 1440, reduced motion, keyboard, frame time and memory | not started | each owner; xray-review |  |
+
 ## User orders of 2026-12-03
 
 | # | Requirement | Status | Owner | Evidence |
