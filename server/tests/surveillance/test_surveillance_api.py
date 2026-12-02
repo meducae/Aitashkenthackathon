@@ -304,7 +304,7 @@ def test_cli_run_wait_one_dataset(engine, current_snapshot: str, capsys) -> None
     assert job["status"] == "succeeded" and job["dataset_id"] == DS
     result = job["result"]
     assert result["snapshot_id"] == current_snapshot and result["scope"] == "datasets"
-    assert result["rule_versions"]["price_episode"] == "1" and len(result["rule_versions"]) == 9
+    assert result["rule_versions"]["price_episode"] == "2" and len(result["rule_versions"]) == 9
     [run] = result["runs"]
     assert run["dataset_id"] == DS and run["status"] == "succeeded" and run["counts"]["episodes"] == 4
     with engine.connect() as conn:

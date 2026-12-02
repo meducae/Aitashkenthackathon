@@ -61,7 +61,7 @@ from xray.modules.surveillance.engine import (
     find_episodes,
     sharp_swings,
 )
-from xray.modules.surveillance.rules import RuleSet, legend
+from xray.modules.surveillance.rules import RuleSet, legend, persistent_condition
 
 METHOD_VERSION = "1"
 DEFAULT_WINDOW_DAYS = 92
@@ -457,7 +457,6 @@ def series_cells(
         for i in range(e.start_index, e.end_index + 1):
             episode_at[i] = e
     swing_flag = {s.index for s in r.swings if s.flagged}
-    min_inc = rules.i("persistent_price_increase", "min_increases")
     sudden_pct = rules.f("sudden_price_increase", "min_change_pct")
     sudden_gap = rules.i("sudden_price_increase", "max_gap_trading_days")
     cells: list[MatrixCell] = []
@@ -477,7 +476,11 @@ def series_cells(
             if i == ep.start_index:
                 flags.append("episode_start")
             flags.append("episode")
-            if ep.increases >= min_inc and change is not None and change.kind == "up":
+            if (
+                change is not None
+                and change.kind == "up"
+                and persistent_condition(rules, ep.increases, ep.cumulative_pct)
+            ):
                 flags.append("consecutive_increase")
         if (
             change is not None

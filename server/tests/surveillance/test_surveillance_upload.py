@@ -210,3 +210,36 @@ def test_a_gap_in_an_upload_is_missing_not_consecutive() -> None:
     assert first.status == "closed"  # the 34 missing weekdays end it
     across = [e for e in out.episodes if e.end_date == late]
     assert [e.missing_trading_days for e in across] == [34]  # disclosed, never 0
+
+
+@pytest.mark.parametrize(
+    ("steps", "red"), [(["100.5", "101", "101.5"], False), (["101", "102", "103"], True)]
+)
+def test_red_cells_only_where_the_persistent_signal_holds(steps: list[str], red: bool) -> None:
+    """Review M2: three increases make an episode; the red consecutive_increase mark (and the persistent signal) also
+    need R >= 2 %. +1.5 % stays a neutral episode, +3 % is red and signalled."""
+    from xray.contracts.surveillance import MatrixRequest
+    from xray.modules.surveillance import service
+    from xray.modules.surveillance.upload import UPLOAD_DATASET, load_into_duckdb
+
+    days = weekdays(6)
+    prices = ["100", "100", *steps, steps[-1]]
+    body = [HEADER] + [
+        f"{d.isoformat()},Alfa,,Shakar,,t,range_min,{p},,," for d, p in zip(days, prices, strict=True)
+    ]
+    raw = "\n".join(body).encode()
+    out = verify_upload(raw, Provenance.observed_public, default_rules(), NO_RATES)
+    assert [e.increases for e in out.episodes] == [3]
+    assert bool([s for s in out.signals if s.kind == "persistent_price_increase"]) is red
+    rows, _, _ = parse_csv(raw)
+    con = load_into_duckdb(rows, Provenance.observed_public)
+    try:
+        service.clear_cache()
+        req = MatrixRequest(dataset_id=UPLOAD_DATASET, date_from=days[0], date_to=days[-1], min_move_pct=0.01)
+        resp = service.matrix(con, f"upload-m2-{red}", req, default_rules(), NO_RATES)
+    finally:
+        con.close()
+        service.clear_cache()
+    cells = resp.rows[0].cells
+    assert [("episode" in c.flags) for c in cells] == [False, False, True, True, True, False]
+    assert any("consecutive_increase" in c.flags for c in cells) is red

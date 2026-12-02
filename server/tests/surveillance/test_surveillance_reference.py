@@ -152,7 +152,7 @@ def test_rounding_jitter_is_not_painted_at_the_default_floor(converted) -> None:
         assert "below_min_move" in c.flags and not painted & set(c.flags), (c.date, c.flags)
         assert c.change_abs is not None and c.change_abs != 0  # the exact change is still shown
     below = next(i for i in resp.legend if i.flag == "below_min_move")
-    assert "0.01 %" in below.condition and "price_episode v1" in below.condition and below.tone == "neutral"
+    assert "0.01 %" in below.condition and "price_episode v2" in below.condition and below.tone == "neutral"
 
     raw_resp, raw_cells = _angren_max_matrix(converted, 0.0)
     by_date = {c.date: c for c in raw_cells}

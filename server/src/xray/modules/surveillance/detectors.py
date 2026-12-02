@@ -27,7 +27,7 @@ from xray.modules.surveillance.engine import (
     TradingCalendar,
     pct_change,
 )
-from xray.modules.surveillance.rules import APPLICATION_716_UZ, LEGAL_BASIS_716, RuleSet
+from xray.modules.surveillance.rules import APPLICATION_716_UZ, LEGAL_BASIS_716, RuleSet, persistent_condition
 
 MAX_EVIDENCE = 500
 LEAD_NOTE_UZ = "Signal — tahlil uchun yo‘nalish, qoidabuzarlik isboti emas."
@@ -363,7 +363,7 @@ def persistent_signals(
     qualifying = [
         (e, b)
         for e, b in zip(episodes, benches, strict=True)
-        if e.increases >= min_inc and e.cumulative_pct >= min_cum
+        if persistent_condition(rules, e.increases, e.cumulative_pct)
     ]
     out: list[SignalDraft] = []
     for number, (e, bench) in enumerate(qualifying, start=1):
