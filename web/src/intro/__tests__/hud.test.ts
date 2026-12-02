@@ -33,7 +33,7 @@ function recorder() {
 
 const W = 1440
 const H = 900
-// Every anchor facing the camera, spread over the frame; the cluster's three anchors close together.
+// Every anchor facing the camera, placed at its own position on a 640 × 700 emblem box.
 const anchors: ProjectedAnchor[] = ANCHORS.map((a) => ({ x: 400 + a.x * 640, y: 100 + a.y * 700, facing: 1 }))
 const bounds = { x0: 400, y0: 100, x1: 1040, y1: 800, cx: 720, cy: 450 }
 
@@ -74,7 +74,8 @@ describe('HUD with the NAMUNA sample hidden (option A, the default)', () => {
 
   it('labels the flagged anchors as observation points when the sample is hidden', () => {
     const labelled = CLUSTER.map((i) => ANCHORS[i]).filter((a) => a.label)
-    for (const a of labelled) expect(hidden.some((t) => a.code.startsWith(t) && t.length > 0)).toBe(true)
+    expect(labelled.length).toBeGreaterThan(0)
+    for (const a of labelled) expect(hidden).toContain(a.code) // the full code, once typed out
   })
 
   it('draws the cluster at the anomaly without any sample text', () => {
