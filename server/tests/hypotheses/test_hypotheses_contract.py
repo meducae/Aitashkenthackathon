@@ -246,6 +246,40 @@ def test_values_cannot_carry_probabilities_or_scores() -> None:
         h.EvidenceItem.model_validate(_item(values={"collusion_score": 3}))
 
 
+@pytest.mark.parametrize(
+    "label",
+    ["Kelishuv ehtimoli", "Ehtimollik", "Ishonch darajasi", "Xavf balli", "Kartel belgisi", "Aybdorlik"],
+)
+def test_uzbek_probability_and_score_terms_are_refused(label: str) -> None:
+    with pytest.raises(ValidationError):
+        h.ComputedMetric(name="value", label_uz=label, value=90.0, unit="%", evidence_id="ev")
+    with pytest.raises(ValidationError):
+        h.AnalyticalTestResult(
+            test_id="t",
+            label_uz=label,
+            method_id="m",
+            method_version="1",
+            outcome="supports",
+            statistics={},
+            reason_uz="r",
+            evidence_ids=[],
+        )
+    with pytest.raises(ValidationError):
+        h.EvidenceItem.model_validate(_item(title_uz=label))
+    with pytest.raises(ValidationError):
+        h.AnalyticalTestResult(
+            test_id="t",
+            label_uz="x",
+            method_id="m",
+            method_version="1",
+            outcome="supports",
+            statistics={"ehtimollik": 0.9},
+            reason_uz="r",
+            evidence_ids=[],
+        )
+    h.ComputedMetric(name="contribution_pct", label_uz="Omil hissasi", value=1.2, unit="%", evidence_id="ev")
+
+
 def _item(**overrides: object) -> dict[str, object]:
     body: dict[str, object] = {
         "evidence_id": "ev",
@@ -284,6 +318,12 @@ def _item(**overrides: object) -> dict[str, object]:
         ("model_estimate", "observed", "observed_public", False),
         ("source_observations", "observed", "synthetic_evaluation", False),
         ("model_estimate", "simulation", "estimated_parameters", False),
+        ("analyst_record", "observed", "observed_authorized", True),
+        ("quality_check", "observed", "aggregated_observations", True),
+        ("model_estimate", "model_estimate", "observed_public", False),
+        ("analytic_result", "model_estimate", "aggregated_observations", False),
+        ("source_observations", "observed", "estimated_parameters", False),
+        ("quality_check", "observed", "estimated_parameters", False),
     ],
 )
 def test_kind_epistemic_type_and_class_are_coupled(
@@ -304,6 +344,12 @@ def test_link_independence_follows_sharing() -> None:
     )
     with pytest.raises(ValidationError):
         h.EvidenceLink(evidence_id="e", relationship="SUPPORTS", shared_with=["H02"], independent=True)
+    with pytest.raises(ValidationError):  # shared with another hypothesis without naming the common evidence
+        h.EvidenceLink(evidence_id="e", relationship="SUPPORTS", shared_with=["H02"], independent=False)
+    # Two links of one hypothesis from the same run or series are dependent too.
+    h.EvidenceLink(evidence_id="e", relationship="SUPPORTS", dependent_via=["run_x"], independent=False)
+    with pytest.raises(ValidationError):
+        h.EvidenceLink(evidence_id="e", relationship="SUPPORTS", dependent_via=["run_x"], independent=True)
 
 
 def test_analyst_record_needs_rows_or_an_attachment() -> None:

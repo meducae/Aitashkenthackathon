@@ -114,19 +114,23 @@ the module docstring of `contracts/hypotheses.py`; module `server/src/xray/modul
   `FAILED`) and `evidence_assessment` (`SUPPORTING_EVIDENCE`, `CONSISTENT_WITH_AVAILABLE_DATA`, `MIXED_EVIDENCE`,
   `CONTRADICTING_EVIDENCE`, `INCONCLUSIVE`), set only when `EVALUATED`; `gated_by` (H07 / H14) only with
   `NOT_EVALUATED` (validators on the evaluation and the matrix row, table checks). No probability, confidence or score:
-  validators reject such names in properties, metric names, statistics and evidence values. `benchmark_reference` is a
+  validators reject such terms (English and Uzbek: ehtimol, ishonch, ball, kartel, aybdor) in property names, metric
+  names and labels, test labels and statistics, evidence values and titles. `benchmark_reference` is a
   typed `BenchmarkDefinition`. `result_sha256` covers the canonical result without ids and timestamps.
 - **As-of and retrospective results**: a run pins its snapshot and reads only observations available by `as_of`
   (`xray.warehouse.asof.available_from`: stated lag from `meta.dataset_publication`, otherwise the end of the
   observation's period). Every reused method runs on that as-of view. `retrospective` and its reasons mark results that
-  relied on the period-end fallback or a lower-bound lag, or on a file retrieved after `as_of`; each used file's sha256
+  relied on the period-end fallback or a lower-bound lag, on a file retrieved after `as_of`, or on an analyst record
+  entered after `as_of` (a record enters a recalculation at the parent's as_of only with that reason); each used file's sha256
   and retrieval date are stored with the run. Runs also store `code_version` and every evaluator and reused-service
   version; `stale` considers registry and method versions and records added or withdrawn since.
-- **Evidence graph**: `EvidenceItem` (kind, epistemic type and data class coupled by a validator, structured values,
+- **Evidence graph**: `EvidenceItem` (kind, epistemic type and data class coupled by a validator: an observation is
+  observed_public, observed_authorized or aggregated_observations, an estimate over real data estimated_parameters; structured values,
   lineage, `shared_key`, `derived_from` ancestors) and `EvidenceRelationship` (`SUPPORTS`, `CONTRADICTS`,
   `CONSISTENT_WITH`, `REQUIRES`, `DEPENDS_ON`, `ALTERNATIVE_TO`, `DERIVED_FROM`, `UNRESOLVED`). An `EvidenceLink` is
   `independent` only when it shares no item and no `DERIVED_FROM` ancestor (model run, signal, driver series; the
-  event's own observation set excepted) with another hypothesis; `shared_evidence` lists the common items.
+  event's own observation set excepted) with any other link, of the same hypothesis or another one (`dependent_via`
+  names them); `shared_evidence` lists the common items.
 - **EvidenceRequest**: the directive's nine fields, an ordinal `priority_rank` with its reason and components, as an
   append-only snapshot per run; only `review_status` (with its history) changes. Requests come only from unmet
   prerequisites and unresolved tests.

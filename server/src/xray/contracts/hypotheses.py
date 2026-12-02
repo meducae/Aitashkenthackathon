@@ -59,8 +59,9 @@ hour per user).
 Rules (directive 07, README decisions 17-26, audit decisions):
   * Two dimensions: `evaluation_status` says whether the method ran; `evidence_assessment` exists only when it ran
     (EVALUATED). Missing data is never evidence against a hypothesis. No probability, confidence percentage or score:
-    validators reject such names in properties, metric names, statistics and evidence values; evidence requests
-    carry an ordinal rank and its reason.
+    validators reject such terms, in English and Uzbek (ehtimol, ishonch, ball, kartel, aybdor), in property names,
+    metric names and labels, test ids, labels and statistics, evidence values and titles; evidence requests carry an
+    ordinal rank and its reason.
   * Every number in an evaluation comes from a computed metric that names the evidence item (and so the analytical
     result and source observations) it came from. Evidence is structured records, never free model text.
   * The registry is versioned data (`server/src/xray/modules/hypotheses/registry/definitions/*.json`, seeded with its
@@ -73,17 +74,19 @@ Rules (directive 07, README decisions 17-26, audit decisions):
     meta.dataset_publication states a lag; otherwise the end of the observation's own period (the next day, the next
     Monday, the next 1st), with the limitation "nashr sanasi noma’lum: davr tugashidan". Every reused method runs on
     that as-of view. Equal event, snapshot, as-of date, registry and method versions and analyst records give the
-    same `result_sha256`.
+    same `result_sha256` on the same code version (floats enter the canonical form at 12 significant digits, values
+    below 1e-12 as zero).
   * Retrospective labelling (directive 07: future observations only in a clearly labelled retrospective analysis):
     an evaluation and its run carry `retrospective` and `retrospective_reasons_uz` when availability was decided by the
-    period-end fallback or a lower-bound lag (the helper's retrospective_basis), or when as_of is earlier than the
-    retrieval date of a file used. The workspace shows those results as "retrospektiv: e’lon sanasi noma’lum" or
+    period-end fallback or a lower-bound lag (the helper's retrospective_basis), when as_of is earlier than the
+    retrieval date of a file used, or when an analyst record entered after as_of is used (a recalculation at the
+    parent's as_of): such a record enters only with that reason. The workspace shows those results as "retrospektiv: e’lon sanasi noma’lum" or
     "retrospektiv qayta tiklash", never as a real-time figure. Each used file's retrieval date is stored with the run.
   * Runs are inserted on completion; runs, evaluations, evidence, relationships, request snapshots, records and
     reviews are append-only. Only an evidence request's review status changes, with its history kept.
-  * Dependence: two evidence links are independent only when they share no DERIVED_FROM ancestor other than the
-    event's own observation set (a model run, a signal, a driver series). Evidence used by several hypotheses is
-    never counted as separate confirmation.
+  * Dependence: an evidence link is independent only when it shares no item and no DERIVED_FROM ancestor other than
+    the event's own observation set (a model run, a signal, a driver series) with any other link, of the same
+    hypothesis or another one. Evidence reached through a common source is never counted as separate confirmation.
   * Data classes are never mixed: an event, its case and its evidence stay in one class family (investigations'
     family()); an observed case refuses synthetic or simulated input (422 mixed_data_class), synthetic events run only
     in a case created as synthetic (inv.cases.data_class, migration 0007), and simulation output enters only as a
@@ -106,8 +109,22 @@ from xray.contracts.investigations import UserRef
 from xray.contracts.simulation import ScenarioSpecV1, ShockTarget
 from xray.core.schemas import ApiModel, DecimalStr, Provenance
 
-# Names a property, metric, statistic or evidence value may not carry: assessments are never probabilities or scores.
-FORBIDDEN_TERMS = ("probability", "probabilit", "likelihood", "confidence", "score", "cartel", "guilt")
+# Terms a property, metric, statistic, label or evidence value may not carry: assessments are never probabilities,
+# confidence levels or scores (English and Uzbek: ehtimol/ehtimollik, ishonch darajasi, ball, kartel, aybdor).
+FORBIDDEN_TERMS = (
+    "probability",
+    "probabilit",
+    "likelihood",
+    "confidence",
+    "score",
+    "cartel",
+    "guilt",
+    "ehtimol",
+    "ishonch",
+    "ball",
+    "kartel",
+    "aybdor",
+)
 
 
 def forbidden_names(names: Any) -> list[str]:
@@ -480,7 +497,7 @@ class AnalyticalTestResult(ApiModel):
 
     @model_validator(mode="after")
     def _no_scores(self) -> AnalyticalTestResult:
-        bad = forbidden_names([self.test_id, *self.statistics])
+        bad = forbidden_names([self.test_id, self.label_uz, *self.statistics])
         if bad:
             raise ValueError(f"forbidden statistic names: {bad}")
         return self
@@ -496,8 +513,8 @@ class ComputedMetric(ApiModel):
 
     @model_validator(mode="after")
     def _no_scores(self) -> ComputedMetric:
-        if forbidden_names([self.name]):
-            raise ValueError(f"forbidden metric name: {self.name}")
+        if forbidden_names([self.name, self.label_uz]):
+            raise ValueError(f"forbidden metric name or label: {self.name} / {self.label_uz}")
         return self
 
 
@@ -523,16 +540,21 @@ class UncertaintyItem(ApiModel):
 class EvidenceLink(ApiModel):
     evidence_id: str
     relationship: RelationshipType
-    # Hypotheses whose evaluative links reach the same item or a common DERIVED_FROM ancestor of it.
+    # Other hypotheses whose evaluative links reach the same item or a common DERIVED_FROM ancestor of it.
     shared_with: list[HypothesisId] = Field(default_factory=list)
-    dependent_via: list[str] = Field(default_factory=list)  # the common ancestor evidence ids
-    independent: bool  # computed from the graph: False when shared_with is not empty
+    # The common item or ancestor evidence ids shared with any other link, of this hypothesis or another one.
+    dependent_via: list[str] = Field(default_factory=list)
+    independent: bool  # computed from the graph: True exactly when dependent_via is empty
 
     @model_validator(mode="after")
     def _independence(self) -> EvidenceLink:
-        if self.independent == bool(self.shared_with):
+        if self.shared_with and not self.dependent_via:
             raise ValueError(
-                "independent is true exactly when the link shares nothing with another hypothesis"
+                "a link shared with another hypothesis names the common evidence in dependent_via"
+            )
+        if self.independent == bool(self.dependent_via):
+            raise ValueError(
+                "independent is true exactly when the link shares no evidence with any other link"
             )
         return self
 
@@ -725,7 +747,7 @@ class EvidenceItem(ApiModel):
     @model_validator(mode="after")
     def _coupled(self) -> EvidenceItem:
         check_epistemic(self.kind, self.epistemic_type, self.data_class)
-        bad = forbidden_names(self.values)
+        bad = forbidden_names([*self.values, self.title_uz])
         if bad:
             raise ValueError(f"forbidden value names: {bad}")
         return self
@@ -733,6 +755,11 @@ class EvidenceItem(ApiModel):
 
 _OBSERVED_KINDS = {"source_observations", "quality_check", "analyst_record"}
 _ESTIMATE_KINDS = {"analytic_result", "model_estimate"}
+_OBSERVED_CLASSES = {
+    Provenance.observed_public,
+    Provenance.observed_authorized,
+    Provenance.aggregated_observations,
+}
 
 
 def check_epistemic(kind: str, epistemic: str, data_class: Provenance) -> None:
@@ -753,6 +780,12 @@ def check_epistemic(kind: str, epistemic: str, data_class: Provenance) -> None:
         raise ValueError(f"{kind} is never an observation")
     if epistemic == "model_estimate" and kind not in _ESTIMATE_KINDS:
         raise ValueError(f"{kind} is not a model estimate")
+    if epistemic == "observed" and cls not in _OBSERVED_CLASSES:
+        raise ValueError(
+            f"an observation is observed_public, observed_authorized or aggregated_observations, not {cls}"
+        )
+    if epistemic == "model_estimate" and cls != Provenance.estimated_parameters:
+        raise ValueError(f"a model estimate over real data is estimated_parameters, not {cls}")
 
 
 class NodeRef(ApiModel):

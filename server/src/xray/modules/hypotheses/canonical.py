@@ -1,4 +1,9 @@
-"""Canonical JSON and hashes: equal inputs give byte-equal documents, so result hashes are reproducible."""
+"""Canonical JSON and hashes: equal inputs give byte-equal documents, so result hashes are reproducible.
+
+Rule: a float enters at 12 significant digits (13326300.0 and 13326300.000000002 are one value at any scale), a
+magnitude below 1e-12 as zero, a non-finite value as null; Decimals as their exact string. Equal hashes are
+guaranteed for equal inputs on the same code version (runs store it): another platform's floating-point results may
+differ beyond the 12th digit, which the rounding absorbs in practice but cannot promise."""
 
 from __future__ import annotations
 
@@ -11,12 +16,13 @@ from enum import Enum
 from typing import Any
 from uuid import UUID
 
-FLOAT_DIGITS = 10
+SIGNIFICANT_DIGITS = 12
+ZERO_BELOW = 1e-12
 
 
 def normalize(value: Any) -> Any:
-    """JSON-ready value with floats rounded to FLOAT_DIGITS significant decimals (platform noise never changes a
-    hash), dates as ISO strings and mappings with sorted keys."""
+    """JSON-ready value: floats at SIGNIFICANT_DIGITS significant digits, dates as ISO strings, mappings with sorted
+    keys."""
     if isinstance(value, bool) or value is None or isinstance(value, str):
         return value
     if isinstance(value, int):
@@ -24,7 +30,9 @@ def normalize(value: Any) -> Any:
     if isinstance(value, float):
         if not math.isfinite(value):
             return None
-        return round(value, FLOAT_DIGITS) + 0.0
+        if abs(value) < ZERO_BELOW:
+            return 0.0
+        return float(f"{value:.{SIGNIFICANT_DIGITS}g}") + 0.0
     if isinstance(value, Decimal):
         return str(value)
     if isinstance(value, datetime | date):
