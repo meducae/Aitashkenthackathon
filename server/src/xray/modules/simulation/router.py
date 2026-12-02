@@ -16,6 +16,8 @@ from xray.core.schemas import JobRef, Page
 from xray.modules.iam.deps import require
 from xray.modules.iam.service import Principal
 from xray.modules.simulation import runs
+from xray.modules.simulation.calibration import service as calibration
+from xray.modules.simulation.calibration.service import CalibrationRef, CalibrationRequest, CalibrationRunOut
 from xray.modules.simulation.evaluation import service as evaluation
 from xray.modules.simulation.evaluation.service import (
     DetectorEvaluationOut,
@@ -181,6 +183,31 @@ def get_evaluation(
     evaluation_id: UUID, _: Principal = Depends(require(READ)), conn: Connection = DB
 ) -> DetectorEvaluationOut:
     return evaluation.get_evaluation(conn, evaluation_id)
+
+
+@router.post("/calibration/runs", response_model=CalibrationRef, status_code=202)
+def start_calibration(
+    req: CalibrationRequest, principal: Principal = Depends(require(WRITE)), conn: Connection = DB
+) -> CalibrationRef:
+    return calibration.create_calibration(conn, req, principal.user_id)
+
+
+@router.get("/calibration/runs", response_model=Page[CalibrationRunOut])
+def list_calibrations(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    _: Principal = Depends(require(READ)),
+    conn: Connection = DB,
+) -> Page[CalibrationRunOut]:
+    items, total = calibration.list_calibrations(conn, limit, offset)
+    return Page(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/calibration/runs/{run_id}", response_model=CalibrationRunOut)
+def get_calibration(
+    run_id: UUID, _: Principal = Depends(require(READ)), conn: Connection = DB
+) -> CalibrationRunOut:
+    return calibration.get_calibration(conn, run_id)
 
 
 def _uuid(value: str) -> UUID:
