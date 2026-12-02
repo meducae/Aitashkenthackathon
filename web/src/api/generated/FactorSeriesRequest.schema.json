@@ -1,0 +1,69 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "factor_id": {
+   "title": "Factor Id",
+   "type": "string"
+  },
+  "dataset_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Dataset Id"
+  },
+  "date_from": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Date From"
+  },
+  "date_to": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Date To"
+  },
+  "freq": {
+   "default": "day",
+   "enum": [
+    "day",
+    "week",
+    "month"
+   ],
+   "title": "Freq",
+   "type": "string"
+  },
+  "limit": {
+   "default": 2000,
+   "maximum": 20000,
+   "minimum": 1,
+   "title": "Limit",
+   "type": "integer"
+  }
+ },
+ "required": [
+  "factor_id"
+ ],
+ "title": "FactorSeriesRequest",
+ "type": "object"
+}

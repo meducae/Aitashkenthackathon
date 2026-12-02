@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import duckdb
 
-CONTRACT_VERSION = "2.1.0"
+CONTRACT_VERSION = "2.2.0"
 
 SCHEMAS = ("meta", "raw", "norm", "ana", "ref", "retail", "fiscal", "obs")
 
@@ -205,6 +205,8 @@ DDL: tuple[str, ...] = (
     #   weighted_avg      quantity-weighted average of executed deals (only with reliable comparable quantities)
     #   average_market    average market price of a category (SIAT)   district_average  district average (narxtahlil)
     #   retail_shelf      a store's shelf price                   receipt_line    a fiscal receipt line unit price
+    #   exchange_quote    a published weekly exchange quotation (uzex.uz WeeklyQuotes "Joriy narx"); the source does
+    #                     not state whether it is an offer or a transaction price; product level, never mixed (2.2.0)
     #   simulated         a simulated agent's price
     # price is exact (DECIMAL); price_value is the same number as DOUBLE for statistics.
     """CREATE TABLE obs.supply_observations (dataset_id VARCHAR NOT NULL, data_class VARCHAR NOT NULL,

@@ -1,0 +1,249 @@
+/**
+ * The judge's path: upload a price observation CSV v1 and see the surveillance card recomputed from its rows only, by
+ * the same engine (POST /surveillance/verify-upload). Lineage is the file's data line numbers (`line:<n>`), so every
+ * episode and signal points back to the rows that produced it.
+ */
+import { type FormEvent, Fragment, useId, useRef, useState } from 'react'
+import { problemMessage } from '../../api/client'
+import { Button, Notice, Select } from '../../design-system/components'
+import { Icon } from '../../design-system/icons/Icon'
+import { formatDate, formatNumber, formatPercent } from '../../lib/format'
+import { DataClassBadge } from '../shared/DataClassBadge'
+import { DATA_CLASS_LABELS_UZ, type DataClass } from '../shared/dataClass'
+import { useVerifyUpload } from './api'
+import { formatPrice } from './matrixModel'
+import { formatLines } from './present'
+import { SignalCard } from './SignalCard'
+import type { Episode, UploadVerification } from './types'
+import styles from './UzexPage.module.css'
+
+/** Header of the CSV v1 observation file, shown so a reviewer can prepare one. */
+const CSV_V1_COLUMNS = ['date', 'entity', 'owner', 'product', 'spec', 'unit', 'price_type', 'price', 'quantity', 'region', 'source_row']
+
+/** Classes an uploaded observation file can declare (estimates and simulation outputs are produced, not uploaded). */
+const UPLOAD_CLASSES: readonly DataClass[] = [
+  'observed_public',
+  'observed_authorized',
+  'aggregated_observations',
+  'synthetic_evaluation',
+]
+
+export function UploadPanel() {
+  const inputId = useId()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [file, setFile] = useState<File | null>(null)
+  const [dataClass, setDataClass] = useState<DataClass>('observed_public')
+  const verify = useVerifyUpload()
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (file) verify.mutate({ file, dataClass })
+  }
+
+  return (
+    <div className={styles.uploadLayout}>
+      <form className={styles.uploadForm} onSubmit={submit} aria-describedby={`${inputId}-help`}>
+        <h2 className={styles.sectionTitle}>CSV tekshiruvi</h2>
+        <p id={`${inputId}-help`} className={styles.muted}>
+          Narx kuzatuvlari CSV v1 fayli (<code>
+            {CSV_V1_COLUMNS.map((column, i) => (
+              <Fragment key={column}>
+                {i > 0 && (
+                  <>
+                    ,<wbr />
+                  </>
+                )}
+                {column}
+              </Fragment>
+            ))}
+          </code>
+          ).
+          Server faqat shu fayl qatorlari bo‘yicha epizod va signallarni qayta hisoblaydi; natija bazaga yozilmaydi.
+        </p>
+        <div className={styles.fileField}>
+          <label htmlFor={inputId} className={styles.fileLabel}>
+            Fayl
+          </label>
+          <input
+            ref={fileRef}
+            id={inputId}
+            type="file"
+            accept=".csv,text/csv"
+            className={styles.fileInput}
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null)
+              verify.reset()
+            }}
+          />
+          {file && (
+            <p className={styles.muted}>
+              {file.name} · {formatNumber(file.size / 1024, 1)} KB
+            </p>
+          )}
+        </div>
+        <Select
+          label="E’lon qilingan maʼlumot sinfi"
+          options={UPLOAD_CLASSES.map((c) => ({ id: c, label: DATA_CLASS_LABELS_UZ[c] }))}
+          selectedKey={dataClass}
+          onSelectionChange={(key) => key !== null && setDataClass(String(key) as DataClass)}
+          description="Fayl shu sinf bilan tekshiriladi; sinflar bir tahlilda aralashtirilmaydi."
+        />
+        <Button type="submit" variant="primary" iconStart="export" isLoading={verify.isPending} isDisabled={!file}>
+          Tekshirish
+        </Button>
+      </form>
+
+      <div className={styles.uploadResult} aria-live="polite">
+        {verify.isError && (
+          <Notice tone="critical" title="Fayl tekshirilmadi">
+            {problemMessage(verify.error)}
+          </Notice>
+        )}
+        {verify.data && <VerificationCard result={verify.data} fileName={file?.name} />}
+        {!verify.data && !verify.isError && (
+          <p className={styles.muted}>Natija shu yerda chiqadi: qabul qilingan va rad etilgan qatorlar, epizodlar va signallar.</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function EpisodeRows({ episodes }: { episodes: readonly Episode[] }) {
+  return (
+    <div className={styles.tableScroll}>
+      <table className={styles.plainTable}>
+        <caption>Epizodlar ({episodes.length})</caption>
+        <thead>
+          <tr>
+            <th scope="col">Korxona · tovar</th>
+            <th scope="col">Davr</th>
+            <th scope="col" className={styles.num}>Oldingi narx</th>
+            <th scope="col" className={styles.num}>Oxirgi narx</th>
+            <th scope="col" className={styles.num}>R</th>
+            <th scope="col" className={styles.num}>O‘sishlar</th>
+            <th scope="col">Qatorlar</th>
+          </tr>
+        </thead>
+        <tbody>
+          {episodes.map((ep) => (
+            <tr key={ep.episode_key}>
+              <th scope="row">
+                {ep.entity_label}
+                <br />
+                <span className={styles.muted}>
+                  {ep.product_key} · {ep.price_type}
+                </span>
+              </th>
+              <td>
+                {formatDate(ep.start_date)} – {formatDate(ep.end_date)}
+                <br />
+                <span className={styles.muted}>
+                  oldingi kun {formatDate(ep.before_date)}
+                  {ep.missing_trading_days > 0 ? ` · ${ep.missing_trading_days} kuzatuvsiz savdo kuni` : ''}
+                </span>
+              </td>
+              <td className={styles.num}>{formatPrice(ep.before_price)}</td>
+              <td className={styles.num}>{formatPrice(ep.end_price)}</td>
+              <td className={styles.num}>{formatPercent(ep.cumulative_pct, 2)}</td>
+              <td className={styles.num}>{ep.increases}</td>
+              <td>
+                <code>{formatLines(ep.observation_ids)}</code>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function VerificationCard({ result, fileName }: { result: UploadVerification; fileName?: string }) {
+  return (
+    <article className={styles.card} aria-label="Tekshiruv natijasi">
+      <header className={styles.cardHead}>
+        <h3 className={styles.sectionTitle}>{fileName ?? 'Yuklangan fayl'}</h3>
+        <DataClassBadge value={result.data_class} />
+      </header>
+      <dl className={styles.factsRow}>
+        <div>
+          <dt>O‘qilgan qatorlar</dt>
+          <dd>{formatNumber(result.rows_read)}</dd>
+        </div>
+        <div>
+          <dt>Qabul qilingan</dt>
+          <dd>{formatNumber(result.rows_accepted)}</dd>
+        </div>
+        <div>
+          <dt>Rad etilgan</dt>
+          <dd>{formatNumber(result.rejected.length)}</dd>
+        </div>
+        <div>
+          <dt>Narx qatorlari</dt>
+          <dd>{formatNumber(result.series)}</dd>
+        </div>
+        <div className={styles.factWide}>
+          <dt>SHA-256</dt>
+          <dd>
+            <code className={styles.hash}>{result.file_sha256}</code>
+          </dd>
+        </div>
+      </dl>
+
+      {result.rejected.length > 0 && (
+        <div className={styles.tableScroll}>
+          <table className={styles.plainTable}>
+            <caption>
+              <Icon name="warning" size={16} /> Rad etilgan qatorlar ({result.rejected.length})
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col" className={styles.num}>Qator</th>
+                <th scope="col">Ustun</th>
+                <th scope="col">Sabab</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.rejected.map((r) => (
+                <tr key={`${r.line}:${r.column ?? ''}:${r.reason}`}>
+                  <td className={styles.num}>{r.line}</td>
+                  <td>{r.column ? <code>{r.column}</code> : '–'}</td>
+                  <td>{r.reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {result.episodes.length > 0 ? (
+        <EpisodeRows episodes={result.episodes} />
+      ) : (
+        <p className={styles.muted}>Fayl qatorlarida o‘sish epizodi topilmadi.</p>
+      )}
+
+      <section aria-label="Signallar">
+        <h4 className={styles.inspectorSub}>Signallar ({result.signals.length})</h4>
+        {result.signals.length === 0 ? (
+          <p className={styles.muted}>Qoidalar bo‘yicha signal chiqmadi.</p>
+        ) : (
+          <div className={styles.signalList}>
+            {result.signals.map((s) => (
+              <SignalCard key={s.signal_key} signal={s} lineage={formatLines(s.evidence_observation_ids)} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {result.rules.length > 0 && (
+        <p className={styles.muted}>
+          Qo‘llangan qoidalar:{' '}
+          {result.rules.map((r) => (
+            <code key={`${r.rule_id}@${r.version}`} className={styles.param}>
+              {r.rule_id}@{r.version}
+            </code>
+          ))}
+        </p>
+      )}
+    </article>
+  )
+}

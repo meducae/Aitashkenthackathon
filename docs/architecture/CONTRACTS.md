@@ -83,7 +83,7 @@ Parallel work runs in separate Claude Code sessions, each in `.claude/worktrees/
 | Owner | Server | Web |
 |---|---|---|
 | Lead | `core/`, `db/`, `contracts/`, `warehouse/{contract,aggregates,access,testing}.py`, `modules/{iam,audit,ops}`, `app.py`, `app_modules.py`, `cli.py`, migrations, `docs/architecture/` | `app/`, `workspace/`, `charts/`, `api/client.ts`, `lib/format.ts`, `design-system/{tokens.css,motion.ts}` |
-| Session `data` | `modules/{regulatory,sources}/**`, `warehouse/build/**`, `tests/{regulatory,sources}/**`, `docs/data/**` | – |
+| Session `data` | `modules/{regulatory,sources,observations}/**`, `warehouse/build/**`, `tests/{regulatory,sources}/**`, `docs/data/**` | – |
 | Session `surveillance` | `modules/surveillance/**`, `tests/surveillance/**` | – |
 | Session `dna` | `modules/{market_dna,explanation}/**`, `modules/screening/stats/**`, `tests/{market_dna,explanation}/**` | – |
 | Session `simulation` | `modules/simulation/**`, `modules/screening/signals/**`, `tests/{simulation,screening}/**` | – |

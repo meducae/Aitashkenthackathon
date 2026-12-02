@@ -1018,7 +1018,11 @@ export interface DnaProfileOut {
   entity_label: string;
   owner_id: string | null;
   product_key: string;
+  price_type: string;
   market_type: string;
+  geography: {
+    [k: string]: string | null;
+  };
   profile_type: "wholesale" | "retail" | "aggregate";
   observation_freq: "day" | "week" | "month";
   window_start: string;
@@ -1104,6 +1108,14 @@ export interface FactorOut {
   };
 }
 
+/**
+ * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+ *
+ * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+ * aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+ * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+ * as calibration targets or parameters, with lineage.
+ */
 export interface EntryOut {
   id: string;
   registry_id: "exchange_listed" | "essential_goods";
@@ -1122,7 +1134,12 @@ export interface EntryOut {
   document_slug: string;
   edition_date: string | null;
   product_ids: string[];
-  observed_datasets: string[];
+  coverage: EntryCoverage[];
+}
+export interface EntryCoverage {
+  dataset_id: string;
+  data_class: Provenance;
+  label: string;
 }
 
 export interface RegistryOut {
@@ -1131,4 +1148,68 @@ export interface RegistryOut {
   description_uz: string;
   document_slug: string;
   entries_in_force: number;
+}
+
+export interface DocumentOut {
+  slug: string;
+  title: string;
+  doc_type: string;
+  number: string;
+  adopted_on: string;
+  issuer: string;
+  url: string;
+  versions: DocumentVersionOut[];
+}
+export interface DocumentVersionOut {
+  id: string;
+  edition_date: string | null;
+  retrieved_at: string;
+  url: string;
+  sha256: string;
+  status: "current" | "superseded";
+  amendments: {
+    [k: string]: string;
+  }[];
+}
+
+
+export interface RequirementOut {
+  code: string;
+  clause: string;
+  description_uz: string;
+  parameters: {
+    [k: string]: string | number;
+  };
+  status: "verified_from_source" | "interpretation_needs_review";
+  document_slug: string;
+}
+
+export interface ReferenceRateOut {
+  rate_id: string;
+  value: string;
+  effective_from: string;
+  effective_to: string | null;
+  source_url: string;
+  retrieved_at: string;
+  sha256: string | null;
+}
+
+export interface ObservationSeriesRequest {
+  dataset_id: string;
+  product_key?: string | null;
+  product_id?: string | null;
+  price_type: string;
+  entity_id?: string | null;
+  freq?: ("day" | "week" | "month") | null;
+  date_from?: string | null;
+  date_to?: string | null;
+}
+
+export interface FactorSeriesRequest {
+  factor_id: string;
+  dataset_id?: string | null;
+  date_from?: string | null;
+  date_to?: string | null;
+  freq?: "day" | "week" | "month";
+  limit?: number;
 }

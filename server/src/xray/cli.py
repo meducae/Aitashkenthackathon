@@ -103,7 +103,17 @@ def _openapi(args: argparse.Namespace) -> int:
     from pydantic import TypeAdapter
 
     from xray.app import create_app
-    from xray.contracts import analyst, blocks, charts, dna, regulatory, results, simulation, surveillance
+    from xray.contracts import (
+        analyst,
+        blocks,
+        charts,
+        dna,
+        observations,
+        regulatory,
+        results,
+        simulation,
+        surveillance,
+    )
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -135,6 +145,12 @@ def _openapi(args: argparse.Namespace) -> int:
         "ExplanationOut": dna.ExplanationOut,
         "EntryOut": regulatory.EntryOut,
         "RegistryOut": regulatory.RegistryOut,
+        "DocumentOut": regulatory.DocumentOut,
+        "DocumentVersionOut": regulatory.DocumentVersionOut,
+        "RequirementOut": regulatory.RequirementOut,
+        "ReferenceRateOut": regulatory.ReferenceRateOut,
+        "ObservationSeriesRequest": observations.ObservationSeriesRequest,
+        "FactorSeriesRequest": observations.FactorSeriesRequest,
     }
     for name, model in schemas.items():
         schema = TypeAdapter(model).json_schema(mode="serialization")

@@ -1,0 +1,62 @@
+{
+ "properties": {
+  "id": {
+   "title": "Id",
+   "type": "string"
+  },
+  "edition_date": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Edition Date"
+  },
+  "retrieved_at": {
+   "format": "date-time",
+   "title": "Retrieved At",
+   "type": "string"
+  },
+  "url": {
+   "title": "Url",
+   "type": "string"
+  },
+  "sha256": {
+   "title": "Sha256",
+   "type": "string"
+  },
+  "status": {
+   "enum": [
+    "current",
+    "superseded"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "amendments": {
+   "items": {
+    "additionalProperties": {
+     "type": "string"
+    },
+    "type": "object"
+   },
+   "title": "Amendments",
+   "type": "array"
+  }
+ },
+ "required": [
+  "id",
+  "edition_date",
+  "retrieved_at",
+  "url",
+  "sha256",
+  "status",
+  "amendments"
+ ],
+ "title": "DocumentVersionOut",
+ "type": "object"
+}

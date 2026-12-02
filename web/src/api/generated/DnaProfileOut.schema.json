@@ -368,9 +368,27 @@
    "title": "Product Key",
    "type": "string"
   },
+  "price_type": {
+   "title": "Price Type",
+   "type": "string"
+  },
   "market_type": {
    "title": "Market Type",
    "type": "string"
+  },
+  "geography": {
+   "additionalProperties": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "title": "Geography",
+   "type": "object"
   },
   "profile_type": {
    "enum": [
@@ -423,7 +441,9 @@
   "entity_label",
   "owner_id",
   "product_key",
+  "price_type",
   "market_type",
+  "geography",
   "profile_type",
   "observation_freq",
   "window_start",
