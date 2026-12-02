@@ -6,3 +6,15 @@ dist/
 .env.*
 !.env.example
 .verify/
+# runtime data and local environments
+var/
+server/.venv/
+server/.pytest_var/
+server/.env
+server/.mypy_cache/
+server/.ruff_cache/
+server/.pytest_cache/
+web/tools/codegen/node_modules/
+*.duckdb
+*.duckdb.wal
+__pycache__/

@@ -6,6 +6,7 @@ export const PRODUCT_CODE = 'AI-11'
 export const nav = [
   { label: 'Jarayon', href: '/#jarayon' },
   { label: 'Metodologiya', href: '/metodologiya' },
+  { label: 'Ish maydoni', href: '/ish' },
 ] as const
 
 export const hero = {

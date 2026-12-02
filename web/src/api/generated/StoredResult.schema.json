@@ -1,0 +1,343 @@
+{
+ "$defs": {
+  "ColumnRole": {
+   "enum": [
+    "dimension",
+    "measure",
+    "identifier",
+    "annotation"
+   ],
+   "title": "ColumnRole",
+   "type": "string"
+  },
+  "ColumnType": {
+   "enum": [
+    "date",
+    "datetime",
+    "number",
+    "integer",
+    "decimal",
+    "string",
+    "boolean"
+   ],
+   "title": "ColumnType",
+   "type": "string"
+  },
+  "Provenance": {
+   "description": "Where observations come from. Analyses never mix provenance classes inside one group, control or baseline.",
+   "enum": [
+    "real_public",
+    "organizer_fictional",
+    "synthetic_evaluation",
+    "authorized_private"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  },
+  "ResultColumn": {
+   "properties": {
+    "name": {
+     "pattern": "^[a-z][a-z0-9_]{0,62}$",
+     "title": "Name",
+     "type": "string"
+    },
+    "type": {
+     "$ref": "#/$defs/ColumnType"
+    },
+    "role": {
+     "$ref": "#/$defs/ColumnRole"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    },
+    "currency": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Currency"
+    },
+    "description": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Description"
+    }
+   },
+   "required": [
+    "name",
+    "type",
+    "role",
+    "label_uz"
+   ],
+   "title": "ResultColumn",
+   "type": "object"
+  },
+  "SourceFileRef": {
+   "properties": {
+    "file_id": {
+     "title": "File Id",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "sha256": {
+     "title": "Sha256",
+     "type": "string"
+    }
+   },
+   "required": [
+    "file_id",
+    "name",
+    "sha256"
+   ],
+   "title": "SourceFileRef",
+   "type": "object"
+  },
+  "SourceRef": {
+   "properties": {
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "provenance": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "snapshot_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Snapshot Id"
+    },
+    "table": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Table"
+    },
+    "observation_ids": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 500,
+     "title": "Observation Ids",
+     "type": "array"
+    },
+    "observation_count": {
+     "default": 0,
+     "title": "Observation Count",
+     "type": "integer"
+    },
+    "period_start": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period Start"
+    },
+    "period_end": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period End"
+    },
+    "filters": {
+     "additionalProperties": true,
+     "title": "Filters",
+     "type": "object"
+    },
+    "method_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Method Id"
+    },
+    "method_version": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Method Version"
+    },
+    "source_files": {
+     "items": {
+      "$ref": "#/$defs/SourceFileRef"
+     },
+     "title": "Source Files",
+     "type": "array"
+    }
+   },
+   "required": [
+    "dataset_id",
+    "provenance"
+   ],
+   "title": "SourceRef",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "result_id": {
+   "title": "Result Id",
+   "type": "string"
+  },
+  "tool": {
+   "title": "Tool",
+   "type": "string"
+  },
+  "dataset_id": {
+   "title": "Dataset Id",
+   "type": "string"
+  },
+  "dataset_label": {
+   "title": "Dataset Label",
+   "type": "string"
+  },
+  "provenance": {
+   "title": "Provenance",
+   "type": "string"
+  },
+  "snapshot_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Snapshot Id"
+  },
+  "params": {
+   "additionalProperties": true,
+   "title": "Params",
+   "type": "object"
+  },
+  "columns": {
+   "items": {
+    "$ref": "#/$defs/ResultColumn"
+   },
+   "title": "Columns",
+   "type": "array"
+  },
+  "rows": {
+   "items": {
+    "items": {},
+    "type": "array"
+   },
+   "title": "Rows",
+   "type": "array"
+  },
+  "row_count": {
+   "title": "Row Count",
+   "type": "integer"
+  },
+  "facts": {
+   "additionalProperties": true,
+   "title": "Facts",
+   "type": "object"
+  },
+  "source_refs": {
+   "items": {
+    "$ref": "#/$defs/SourceRef"
+   },
+   "title": "Source Refs",
+   "type": "array"
+  },
+  "quality": {
+   "additionalProperties": true,
+   "title": "Quality",
+   "type": "object"
+  },
+  "method": {
+   "additionalProperties": true,
+   "title": "Method",
+   "type": "object"
+  },
+  "created_at": {
+   "format": "date-time",
+   "title": "Created At",
+   "type": "string"
+  }
+ },
+ "required": [
+  "result_id",
+  "tool",
+  "dataset_id",
+  "dataset_label",
+  "provenance",
+  "snapshot_id",
+  "params",
+  "columns",
+  "rows",
+  "row_count",
+  "facts",
+  "source_refs",
+  "quality",
+  "method",
+  "created_at"
+ ],
+ "title": "StoredResult",
+ "type": "object"
+}

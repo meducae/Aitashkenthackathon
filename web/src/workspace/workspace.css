@@ -1,0 +1,14 @@
+/* The intro site keeps its own dark theme (index.css). Workspace routes set html[data-surface='workspace'], which
+   switches the page canvas to the light design-system surfaces without touching the intro's styles. */
+html[data-surface='workspace'],
+html[data-surface='workspace'] body {
+  color-scheme: light;
+  background: var(--tz-color-canvas);
+  color: var(--tz-color-ink);
+  font-family: var(--tz-font-sans);
+}
+
+.ws-boot {
+  min-height: 100svh;
+  background: var(--tz-color-canvas);
+}

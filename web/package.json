@@ -10,16 +10,27 @@
     "test": "vitest run",
     "typecheck": "tsc -b",
     "preview": "vite preview",
-    "assets:emblem": "node scripts/build-emblem-assets.mjs"
+    "assets:emblem": "node scripts/build-emblem-assets.mjs",
+    "gen:api": "node scripts/gen-api.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-table": "^8.21.3",
+    "@tanstack/react-virtual": "^3.14.31",
+    "echarts": "^6.1.0",
+    "motion": "^12.43.0",
+    "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
+    "react-aria-components": "^1.22.1",
     "react-dom": "^19.3.1",
+    "react-router": "^7.18.7",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/d3-contour": "^3.0.6",
@@ -30,6 +41,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "d3-contour": "^4.0.3",
     "jsdom": "^31.0.1",
+    "json-schema-to-typescript": "^15.0.4",
     "oxlint": "^1.94.0",
     "sharp": "^0.35.6",
     "typescript": "~7.0.2",

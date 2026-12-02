@@ -1,0 +1,61 @@
+"""The shared fixture snapshot satisfies the contract and the aggregate definitions hold on it."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import duckdb
+import pytest
+
+from xray.warehouse.contract import contract_tables
+from xray.warehouse.testing import CEMENT, TRUTH, build_fixture_snapshot
+
+
+@pytest.fixture(scope="module")
+def snap(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    path = tmp_path_factory.mktemp("snap") / "fixture.duckdb"
+    build_fixture_snapshot(path)
+    return path
+
+
+def test_every_contract_table_exists(snap: Path) -> None:
+    con = duckdb.connect(str(snap), read_only=True)
+    existing = {
+        f"{s}.{t}" for s, t in con.execute("SELECT schema_name, table_name FROM duckdb_tables()").fetchall()
+    }
+    assert set(contract_tables()) <= existing
+
+
+def test_quarantined_deals_are_not_in_aggregates(snap: Path) -> None:
+    con = duckdb.connect(str(snap), read_only=True)
+    eligible = con.execute("SELECT count(*) FROM norm.deals WHERE eligible").fetchone()[0]
+    in_agg = con.execute("SELECT sum(deals) FROM ana.market_day").fetchone()[0]
+    assert eligible == in_agg
+    leaked = con.execute(
+        "SELECT count(*) FROM ana.seller_week, unnest(deal_ids) t(d) WHERE d LIKE 'F-Q-%'"
+    ).fetchone()[0]
+    assert leaked == 0
+
+
+def test_returns_capture_the_group_move(snap: Path) -> None:
+    con = duckdb.connect(str(snap), read_only=True)
+    week = TRUTH.group_weeks[0]
+    rows = dict(
+        con.execute(
+            "SELECT seller_inn, start_lr FROM ana.seller_week_returns WHERE product_key = ? AND week = ?"
+            " AND consecutive",
+            [CEMENT, week],
+        ).fetchall()
+    )
+    for inn in TRUTH.group_sellers:
+        assert rows[inn] == pytest.approx(0.058, abs=0.01)  # ln(1.06) with noise
+    for inn in TRUTH.control_sellers:
+        assert abs(rows[inn]) < 0.01
+
+
+def test_concentration_bounds(snap: Path) -> None:
+    con = duckdb.connect(str(snap), read_only=True)
+    lo, hi, cr4 = con.execute(
+        "SELECT min(hhi_value), max(hhi_value), max(cr4_value) FROM ana.concentration_quarter"
+    ).fetchone()
+    assert 0 < lo <= hi <= 10000 and 0 < cr4 <= 1.0000001

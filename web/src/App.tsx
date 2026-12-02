@@ -1,16 +1,12 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { useEffect } from 'react'
+import { Outlet, useLocation } from 'react-router'
 import { PRODUCT_NAME } from './content'
 import { SiteFooter, SiteHeader } from './components/SiteChrome'
-import { HomePage } from './pages/HomePage'
-import { MethodPage } from './pages/MethodPage'
-import { usePathname } from './router'
 
-// The icon sheet is large; load it only on /dizayn so the home page and intro stay light.
-const DesignPage = lazy(() => import('./pages/DesignPage').then((m) => ({ default: m.DesignPage })))
-
+/** Public pages (intro home, methodology, design kit) with the intro's dark theme, header and footer. */
 export default function App() {
-  const path = usePathname()
-  const route = path.replace(/\/$/, '')
+  const { pathname, hash } = useLocation()
+  const route = pathname.replace(/\/$/, '')
   const isMethod = route === '/metodologiya'
   const isDesign = route === '/dizayn'
 
@@ -22,10 +18,9 @@ export default function App() {
         : `${PRODUCT_NAME} · Raqobat tahlili`
   }, [isMethod, isDesign])
 
-  // Deep links (/#jarayon): the section only exists after the first render, so the browser's own
-  // fragment scroll at load finds nothing. Scroll once the page has rendered.
+  // Deep links (/#jarayon): the section exists only after render, so scroll once the page has rendered.
   useEffect(() => {
-    const raw = window.location.hash.slice(1)
+    const raw = hash.slice(1)
     if (!raw) return
     let id = raw
     try {
@@ -33,8 +28,8 @@ export default function App() {
     } catch {
       /* malformed escape (e.g. #50%): use it as written */
     }
-    document.getElementById(id)?.scrollIntoView()
-  }, [])
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView())
+  }, [hash, pathname])
 
   return (
     <>
@@ -42,13 +37,7 @@ export default function App() {
         Asosiy mazmunga o‘tish
       </a>
       <SiteHeader />
-      {isMethod ? <MethodPage /> : isDesign ? (
-        <Suspense fallback={<main id="main" className="page" />}>
-          <DesignPage />
-        </Suspense>
-      ) : (
-        <HomePage />
-      )}
+      <Outlet />
       <SiteFooter />
     </>
   )

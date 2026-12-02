@@ -1,0 +1,100 @@
+[project]
+name = "xray-server"
+version = "0.1.0"
+description = "Narxlar skriningi: market surveillance and competition-screening backend (modular monolith)."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.120,<1",
+  "uvicorn[standard]>=0.34,<1",
+  "pydantic>=2.11,<3",
+  "pydantic-settings>=2.9,<3",
+  "sqlalchemy>=2.0.40,<3",
+  "psycopg[binary]>=3.2,<4",
+  "alembic>=1.15,<2",
+  "duckdb>=1.3",
+  "numpy>=2.2,<3",
+  "scipy>=1.15,<2",
+  "pandas>=2.2,<3",
+  "scikit-learn>=1.6,<2",
+  "ruptures>=1.1.9,<2",
+  "statsmodels>=0.14.4,<1",
+  "argon2-cffi>=23.1",
+  "httpx>=0.28,<1",
+  "python-multipart>=0.0.20",
+  "openpyxl>=3.1,<4",
+  "defusedxml>=0.7,<1",
+  "anthropic>=0.50,<1",
+  "prometheus-client>=0.21",
+]
+
+[project.optional-dependencies]
+otel = [
+  "opentelemetry-sdk>=1.30",
+  "opentelemetry-exporter-otlp-proto-http>=1.30",
+  "opentelemetry-instrumentation-fastapi>=0.51b0",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "pytest-cov>=6",
+  "hypothesis>=6.130",
+  "ruff>=0.11",
+  "mypy>=1.15",
+]
+
+[project.scripts]
+xray = "xray.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/xray"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -ra --strict-markers"
+markers = [
+  "dataset: needs the organizer registry CSVs (XRAY_REGISTRY_DIR); skipped when absent",
+  "network: reaches a public website; skipped unless XRAY_ALLOW_NETWORK_TESTS=1",
+  "slow: takes more than ~10 s",
+]
+filterwarnings = ["error::DeprecationWarning:xray.*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "C4", "RET", "PIE", "S", "DTZ", "PL"]
+ignore = [
+  "E501",
+  "S101",    # assert is fine in tests and invariants
+  "S608",    # SQL is built only from declared identifiers; values are always bound (see core/sql.py)
+  "PLR0913", # analytical functions take many explicit parameters
+  "PLR2004", # thresholds are named in method specs; literals in tests are fine
+  "PLR0912",
+  "PLR0915",
+  "PLR0911",
+  "B008",    # FastAPI Depends() defaults
+  "PLC0415", # lazy imports keep CLI start-up and optional dependencies cheap; used deliberately
+  "PLR0917", # keyword-heavy service functions
+  "PLW0603", # module-level caches (snapshot pointer) are explicit and lock-free by design
+  "UP046",   # Pydantic generic models keep Generic[T] for compatibility with generated schemas
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "PL", "DTZ"]
+"src/xray/db/migrations/**" = ["E", "F401"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+packages = ["xray"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+no_implicit_optional = true

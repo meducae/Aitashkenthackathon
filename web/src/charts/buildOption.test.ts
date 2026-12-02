@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import type { ChartDescriptor } from '../api/generated/contracts'
+import { buildOption, ChartBuildError, formatValue, type TableLike } from './buildOption'
+import type { ChartTheme } from './theme'
+
+const theme: ChartTheme = {
+  font: 'Onest', text: '#111', textMuted: '#666', grid: '#eee', axis: '#ccc', crosshair: '#999', background: '#fff',
+  tooltipBg: '#fff', tooltipText: '#111', tooltipBorder: '#ccc', categorical: ['#002c7d', '#e69f00', '#009e73'],
+  roles: { primary: '#002c7d', group: '#d55e00', control: '#6b7280', benchmark: '#009e73', muted: '#c9ced6' },
+  up: '#00874f', down: '#d12c3a', critical: '#c8102e', warning: '#f2a531', sequential: ['#ebeff7', '#002c7d'],
+}
+
+const table: TableLike = {
+  columns: [
+    { name: 'week', type: 'date', role: 'dimension', label_uz: 'Hafta' },
+    { name: 'seller', type: 'string', role: 'identifier', label_uz: 'Sotuvchi' },
+    { name: 'price_median', type: 'number', role: 'measure', label_uz: 'Mediana narx', unit: 'so‘m/t', currency: 'UZS' },
+  ],
+  rows: [
+    ['2025-01-06', 'A', 1000],
+    ['2025-01-13', 'A', 1050],
+    ['2025-01-06', 'B', 990],
+    ['2025-01-13', 'B', null],
+  ],
+}
+
+const base: ChartDescriptor = {
+  chart_type: 'line',
+  title: 'Narx',
+  query_result_id: 'r1',
+  x_axis: { column: 'week', scale: 'time' },
+  y_axes: [{ column: 'price_median' }],
+  series: [{ y_column: 'price_median', group_by: 'seller' }],
+}
+
+describe('buildOption', () => {
+  it('plots exactly the result values, one series per group, gaps kept as null', () => {
+    const option = buildOption(base, table, theme, {}) as { series: { name: string; data: unknown[] }[] }
+    expect(option.series.map((s) => s.name)).toEqual(['A', 'B'])
+    expect(option.series[0].data).toEqual([['2025-01-06', 1000], ['2025-01-13', 1050]])
+    expect(option.series[1].data).toEqual([['2025-01-06', 990], ['2025-01-13', null]])
+  })
+
+  it('does not force price axes to zero unless asked', () => {
+    const option = buildOption(base, table, theme, {}) as { yAxis: { scale: boolean; name: string }[] }
+    expect(option.yAxis[0].scale).toBe(true)
+    expect(option.yAxis[0].name).toBe('Mediana narx, so‘m/t')
+    const zero = buildOption({ ...base, y_axes: [{ column: 'price_median', zero_based: true }] }, table, theme, {}) as { yAxis: { scale: boolean }[] }
+    expect(zero.yAxis[0].scale).toBe(false)
+  })
+
+  it('rejects descriptors that reference missing columns or absent annotation points', () => {
+    expect(() => buildOption({ ...base, series: [{ y_column: 'nope' }] }, table, theme, {})).toThrow(ChartBuildError)
+    expect(() =>
+      buildOption({ ...base, annotations: [{ kind: 'vline', x: '2030-01-01', label: 'x' }] }, table, theme, {}),
+    ).toThrow(ChartBuildError)
+  })
+
+  it('places annotations only at x values present in the result', () => {
+    const option = buildOption(
+      { ...base, annotations: [{ kind: 'point', x: '2025-01-13', y_column: 'price_median', label: 'sakrash', severity: 'notable' }] },
+      table, theme, {},
+    ) as { series: { markPoint?: { data: { coord: unknown[] }[] } }[] }
+    expect(option.series[0].markPoint?.data[0].coord).toEqual(['2025-01-13', 1050])
+  })
+
+  it('colours control and benchmark series by role and dashes them', () => {
+    const option = buildOption(
+      { ...base, series: [{ y_column: 'price_median', role: 'control', label: 'Nazorat' }] },
+      { ...table, rows: table.rows.slice(0, 2) }, theme, {},
+    ) as { series: { lineStyle: { color: string; type: string } }[] }
+    expect(option.series[0].lineStyle).toMatchObject({ color: '#6b7280', type: 'dashed' })
+  })
+
+  it('formats values with their unit', () => {
+    expect(formatValue(1234567, table.columns[2])).toBe('1 234 567 so‘m/t')
+    expect(formatValue('2025-01-06', table.columns[0])).toBe('06.01.2025')
+  })
+})

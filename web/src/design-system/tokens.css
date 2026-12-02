@@ -138,6 +138,28 @@
   --tz-chart-volume-up: rgb(0 135 79 / 0.32);
   --tz-chart-volume-down: rgb(209 44 58 / 0.28);
   --tz-chart-vwap: var(--tz-brand-blue);
+  /* Categorical series (Okabe-Ito order, colour-blind safe on white, the brand blue first). Series are also told
+     apart by line style and legend labels, never by colour alone. */
+  --tz-chart-cat-1: var(--tz-brand-blue);
+  --tz-chart-cat-2: #e69f00;
+  --tz-chart-cat-3: #009e73;
+  --tz-chart-cat-4: #cc79a7;
+  --tz-chart-cat-5: #56b4e9;
+  --tz-chart-cat-6: #d55e00;
+  --tz-chart-cat-7: #6b7280;
+  --tz-chart-cat-8: #8c6d1f;
+  /* Analytical roles: the candidate group draws attention without the "critical" red; the control is neutral;
+     the benchmark is dashed. */
+  --tz-chart-role-primary: var(--tz-brand-blue);
+  --tz-chart-role-group: #d55e00;
+  --tz-chart-role-control: #6b7280;
+  --tz-chart-role-benchmark: #009e73;
+  --tz-chart-role-muted: #c9ced6;
+  --tz-chart-seq-low: #ebeff7;
+  --tz-chart-seq-high: var(--tz-brand-blue);
+  --tz-chart-div-neg: #d55e00;
+  --tz-chart-div-mid: #f4f6f9;
+  --tz-chart-div-pos: var(--tz-brand-blue);
   --tz-chart-band: #98a2b3;
   --tz-chart-flat: #98a2b3;
 
@@ -258,6 +280,17 @@
   --tz-duration-3: 240ms;
   --tz-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
+  /* Motion system (docs/directives/README.md). Mirrored in motion.ts; motion.test.ts keeps the two equal.
+     instant: press feedback · hover · control: tabs, toggles, chips · panel: inspectors, drawers, dialogs ·
+     layout: shared-layout moves · chart: ECharts data transitions. Reduced motion sets all of them to 0. */
+  --tz-motion-instant: 110ms;
+  --tz-motion-hover: 150ms;
+  --tz-motion-control: 180ms;
+  --tz-motion-panel: 240ms;
+  --tz-motion-layout: 300ms;
+  --tz-motion-chart: 400ms;
+  --tz-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
   /* Layout */
   --tz-content-participant: 60rem; /* 960: reading pages */
   --tz-content-pro: 90rem; /* 1440 */
@@ -349,6 +382,29 @@
 }
 
 [data-density='compact'] {
+  /* Compact radii for the operational workspace (README decision 3): controls and analytical surfaces 4–8 px,
+     dialogs at most 12 px. Derived radius tokens are re-declared here because custom properties inherit their
+     computed value, so overriding only the base steps would not reach them. */
+  --tz-radius-xs: 4px;
+  --tz-radius-sm: 4px;
+  --tz-radius-md: 6px;
+  --tz-radius-lg: 8px;
+  --tz-radius-xl: 8px;
+  --tz-radius-2xl: 8px;
+  --tz-radius-button: 6px;
+  --tz-radius-input: 6px;
+  --tz-radius-search: 6px;
+  --tz-radius-chip: 4px;
+  --tz-radius-tag: 4px;
+  --tz-radius-popover: 6px;
+  --tz-radius-card: 8px;
+  --tz-radius-widget: 8px;
+  --tz-radius-panel: 8px;
+  --tz-radius-dialog: 12px;
+  --tz-radius-composer: 8px;
+  --tz-radius-1: 4px;
+  --tz-radius-2: 6px;
+  --tz-radius-3: 8px;
   --tz-control-height: 2.25rem; /* 36 */
   --tz-row-height: 2.5rem;
   --tz-cell-pad-x: var(--tz-space-3);
@@ -391,6 +447,12 @@
     --tz-duration-1: 0ms;
     --tz-duration-2: 0ms;
     --tz-duration-3: 0ms;
+    --tz-motion-instant: 0ms;
+    --tz-motion-hover: 0ms;
+    --tz-motion-control: 0ms;
+    --tz-motion-panel: 0ms;
+    --tz-motion-layout: 0ms;
+    --tz-motion-chart: 0ms;
     --tz-ease-standard: linear;
   }
 }
@@ -399,5 +461,11 @@
   --tz-duration-1: 0ms;
   --tz-duration-2: 0ms;
   --tz-duration-3: 0ms;
+  --tz-motion-instant: 0ms;
+  --tz-motion-hover: 0ms;
+  --tz-motion-control: 0ms;
+  --tz-motion-panel: 0ms;
+  --tz-motion-layout: 0ms;
+  --tz-motion-chart: 0ms;
   --tz-ease-standard: linear;
 }

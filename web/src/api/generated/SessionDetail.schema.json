@@ -1,0 +1,1535 @@
+{
+ "$defs": {
+  "AlternativeExplanationBlock": {
+   "properties": {
+    "type": {
+     "const": "alternative_explanation",
+     "default": "alternative_explanation",
+     "title": "Type",
+     "type": "string"
+    },
+    "factor": {
+     "maxLength": 200,
+     "minLength": 1,
+     "title": "Factor",
+     "type": "string"
+    },
+    "status": {
+     "$ref": "#/$defs/FactorStatus"
+    },
+    "text": {
+     "maxLength": 4000,
+     "minLength": 1,
+     "title": "Text",
+     "type": "string"
+    },
+    "refs": {
+     "items": {
+      "$ref": "#/$defs/ResultRef"
+     },
+     "title": "Refs",
+     "type": "array"
+    }
+   },
+   "required": [
+    "factor",
+    "status",
+    "text"
+   ],
+   "title": "AlternativeExplanationBlock",
+   "type": "object"
+  },
+  "Annotation": {
+   "properties": {
+    "kind": {
+     "enum": [
+      "point",
+      "vline",
+      "band",
+      "marker"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "x": {
+     "title": "X",
+     "type": "string"
+    },
+    "x_end": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "X End"
+    },
+    "y_column": {
+     "anyOf": [
+      {
+       "pattern": "^[a-z][a-z0-9_]{0,62}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Y Column"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "severity": {
+     "default": "info",
+     "enum": [
+      "info",
+      "notable",
+      "significant"
+     ],
+     "title": "Severity",
+     "type": "string"
+    }
+   },
+   "required": [
+    "kind",
+    "x",
+    "label"
+   ],
+   "title": "Annotation",
+   "type": "object"
+  },
+  "AxisScale": {
+   "enum": [
+    "time",
+    "category",
+    "linear",
+    "log"
+   ],
+   "title": "AxisScale",
+   "type": "string"
+  },
+  "AxisSpec": {
+   "properties": {
+    "column": {
+     "pattern": "^[a-z][a-z0-9_]{0,62}$",
+     "title": "Column",
+     "type": "string"
+    },
+    "label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Label"
+    },
+    "scale": {
+     "$ref": "#/$defs/AxisScale",
+     "default": "linear"
+    },
+    "zero_based": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Zero Based"
+    }
+   },
+   "required": [
+    "column"
+   ],
+   "title": "AxisSpec",
+   "type": "object"
+  },
+  "BenchmarkRef": {
+   "properties": {
+    "result_id": {
+     "title": "Result Id",
+     "type": "string"
+    },
+    "y_column": {
+     "pattern": "^[a-z][a-z0-9_]{0,62}$",
+     "title": "Y Column",
+     "type": "string"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    }
+   },
+   "required": [
+    "result_id",
+    "y_column",
+    "label"
+   ],
+   "title": "BenchmarkRef",
+   "type": "object"
+  },
+  "ChartBlock": {
+   "properties": {
+    "type": {
+     "const": "chart",
+     "default": "chart",
+     "title": "Type",
+     "type": "string"
+    },
+    "chart": {
+     "$ref": "#/$defs/ChartDescriptor"
+    }
+   },
+   "required": [
+    "chart"
+   ],
+   "title": "ChartBlock",
+   "type": "object"
+  },
+  "ChartDescriptor": {
+   "properties": {
+    "protocol_version": {
+     "const": "chart.v1",
+     "default": "chart.v1",
+     "title": "Protocol Version",
+     "type": "string"
+    },
+    "chart_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Chart Id"
+    },
+    "analysis_run_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Analysis Run Id"
+    },
+    "chart_type": {
+     "$ref": "#/$defs/ChartType"
+    },
+    "title": {
+     "maxLength": 160,
+     "minLength": 1,
+     "title": "Title",
+     "type": "string"
+    },
+    "description": {
+     "anyOf": [
+      {
+       "maxLength": 600,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Description"
+    },
+    "query_result_id": {
+     "title": "Query Result Id",
+     "type": "string"
+    },
+    "table": {
+     "anyOf": [
+      {
+       "pattern": "^[a-z][a-z0-9_]{0,62}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Table"
+    },
+    "x_axis": {
+     "$ref": "#/$defs/AxisSpec"
+    },
+    "y_axes": {
+     "items": {
+      "$ref": "#/$defs/AxisSpec"
+     },
+     "maxItems": 2,
+     "minItems": 1,
+     "title": "Y Axes",
+     "type": "array"
+    },
+    "series": {
+     "items": {
+      "$ref": "#/$defs/SeriesSpec"
+     },
+     "maxItems": 12,
+     "minItems": 1,
+     "title": "Series",
+     "type": "array"
+    },
+    "annotations": {
+     "items": {
+      "$ref": "#/$defs/Annotation"
+     },
+     "maxItems": 40,
+     "title": "Annotations",
+     "type": "array"
+    },
+    "benchmark_reference": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/BenchmarkRef"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "filters": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "title": "Filters",
+     "type": "object"
+    },
+    "aggregation_method": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Aggregation Method"
+    },
+    "dataset_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Dataset Id"
+    },
+    "units": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "title": "Units",
+     "type": "object"
+    },
+    "currency": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Currency"
+    },
+    "source_references": {
+     "items": {
+      "$ref": "#/$defs/SourceRef"
+     },
+     "title": "Source References",
+     "type": "array"
+    },
+    "data_quality_notes": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Data Quality Notes",
+     "type": "array"
+    },
+    "export_configuration": {
+     "$ref": "#/$defs/ExportConfig"
+    }
+   },
+   "required": [
+    "chart_type",
+    "title",
+    "query_result_id",
+    "x_axis",
+    "y_axes",
+    "series"
+   ],
+   "title": "ChartDescriptor",
+   "type": "object"
+  },
+  "ChartType": {
+   "enum": [
+    "line",
+    "bar",
+    "stacked_bar",
+    "volume",
+    "histogram",
+    "boxplot",
+    "scatter",
+    "heatmap",
+    "benchmark",
+    "region_map",
+    "network"
+   ],
+   "title": "ChartType",
+   "type": "string"
+  },
+  "ContextFactor": {
+   "properties": {
+    "factor": {
+     "maxLength": 200,
+     "minLength": 1,
+     "title": "Factor",
+     "type": "string"
+    },
+    "status": {
+     "$ref": "#/$defs/FactorStatus"
+    },
+    "text": {
+     "maxLength": 4000,
+     "minLength": 1,
+     "title": "Text",
+     "type": "string"
+    },
+    "refs": {
+     "items": {
+      "$ref": "#/$defs/ResultRef"
+     },
+     "title": "Refs",
+     "type": "array"
+    }
+   },
+   "required": [
+    "factor",
+    "status",
+    "text"
+   ],
+   "title": "ContextFactor",
+   "type": "object"
+  },
+  "DataTableBlock": {
+   "properties": {
+    "type": {
+     "const": "data_table",
+     "default": "data_table",
+     "title": "Type",
+     "type": "string"
+    },
+    "title": {
+     "maxLength": 200,
+     "minLength": 1,
+     "title": "Title",
+     "type": "string"
+    },
+    "result_id": {
+     "title": "Result Id",
+     "type": "string"
+    },
+    "table": {
+     "anyOf": [
+      {
+       "pattern": "^[a-z][a-z0-9_]{0,62}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Table"
+    },
+    "columns": {
+     "items": {
+      "pattern": "^[a-z][a-z0-9_]{0,62}$",
+      "type": "string"
+     },
+     "maxItems": 12,
+     "minItems": 1,
+     "title": "Columns",
+     "type": "array"
+    },
+    "max_rows": {
+     "default": 20,
+     "maximum": 200,
+     "minimum": 1,
+     "title": "Max Rows",
+     "type": "integer"
+    },
+    "sort_by": {
+     "anyOf": [
+      {
+       "pattern": "^[a-z][a-z0-9_]{0,62}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Sort By"
+    },
+    "sort_desc": {
+     "default": false,
+     "title": "Sort Desc",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "title",
+    "result_id",
+    "columns"
+   ],
+   "title": "DataTableBlock",
+   "type": "object"
+  },
+  "EconomicContextBlock": {
+   "properties": {
+    "type": {
+     "const": "economic_context",
+     "default": "economic_context",
+     "title": "Type",
+     "type": "string"
+    },
+    "factors": {
+     "items": {
+      "$ref": "#/$defs/ContextFactor"
+     },
+     "maxItems": 12,
+     "minItems": 1,
+     "title": "Factors",
+     "type": "array"
+    }
+   },
+   "required": [
+    "factors"
+   ],
+   "title": "EconomicContextBlock",
+   "type": "object"
+  },
+  "EvidenceBlock": {
+   "properties": {
+    "type": {
+     "const": "evidence",
+     "default": "evidence",
+     "title": "Type",
+     "type": "string"
+    },
+    "title": {
+     "anyOf": [
+      {
+       "maxLength": 200,
+       "minLength": 1,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Title"
+    },
+    "refs": {
+     "items": {
+      "$ref": "#/$defs/ResultRef"
+     },
+     "minItems": 1,
+     "title": "Refs",
+     "type": "array"
+    },
+    "sources": {
+     "items": {
+      "$ref": "#/$defs/SourceRef"
+     },
+     "title": "Sources",
+     "type": "array"
+    }
+   },
+   "required": [
+    "refs"
+   ],
+   "title": "EvidenceBlock",
+   "type": "object"
+  },
+  "ExportConfig": {
+   "properties": {
+    "formats": {
+     "items": {
+      "enum": [
+       "csv",
+       "json",
+       "png"
+      ],
+      "type": "string"
+     },
+     "title": "Formats",
+     "type": "array"
+    }
+   },
+   "title": "ExportConfig",
+   "type": "object"
+  },
+  "FactorStatus": {
+   "enum": [
+    "tested",
+    "supported",
+    "unavailable",
+    "unresolved",
+    "rejected"
+   ],
+   "title": "FactorStatus",
+   "type": "string"
+  },
+  "FindingBlock": {
+   "properties": {
+    "type": {
+     "const": "finding",
+     "default": "finding",
+     "title": "Type",
+     "type": "string"
+    },
+    "title": {
+     "maxLength": 200,
+     "minLength": 1,
+     "title": "Title",
+     "type": "string"
+    },
+    "text": {
+     "maxLength": 4000,
+     "minLength": 1,
+     "title": "Text",
+     "type": "string"
+    },
+    "significance": {
+     "default": "info",
+     "enum": [
+      "info",
+      "notable",
+      "significant"
+     ],
+     "title": "Significance",
+     "type": "string"
+    },
+    "epistemic_status": {
+     "enum": [
+      "observed_fact",
+      "calculated_finding",
+      "plausible_interpretation",
+      "unresolved_hypothesis",
+      "missing_evidence"
+     ],
+     "title": "Epistemic Status",
+     "type": "string"
+    },
+    "refs": {
+     "items": {
+      "$ref": "#/$defs/ResultRef"
+     },
+     "minItems": 1,
+     "title": "Refs",
+     "type": "array"
+    }
+   },
+   "required": [
+    "title",
+    "text",
+    "epistemic_status",
+    "refs"
+   ],
+   "title": "FindingBlock",
+   "type": "object"
+  },
+  "FollowUpAction": {
+   "properties": {
+    "label": {
+     "maxLength": 200,
+     "minLength": 1,
+     "title": "Label",
+     "type": "string"
+    },
+    "question": {
+     "maxLength": 4000,
+     "minLength": 1,
+     "title": "Question",
+     "type": "string"
+    },
+    "context": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "title": "Context",
+     "type": "object"
+    }
+   },
+   "required": [
+    "label",
+    "question"
+   ],
+   "title": "FollowUpAction",
+   "type": "object"
+  },
+  "FollowUpBlock": {
+   "properties": {
+    "type": {
+     "const": "follow_up",
+     "default": "follow_up",
+     "title": "Type",
+     "type": "string"
+    },
+    "actions": {
+     "items": {
+      "$ref": "#/$defs/FollowUpAction"
+     },
+     "maxItems": 6,
+     "minItems": 1,
+     "title": "Actions",
+     "type": "array"
+    }
+   },
+   "required": [
+    "actions"
+   ],
+   "title": "FollowUpBlock",
+   "type": "object"
+  },
+  "KeyMetricBlock": {
+   "properties": {
+    "type": {
+     "const": "key_metric",
+     "default": "key_metric",
+     "title": "Type",
+     "type": "string"
+    },
+    "label": {
+     "maxLength": 200,
+     "minLength": 1,
+     "title": "Label",
+     "type": "string"
+    },
+    "ref": {
+     "$ref": "#/$defs/ResultRef"
+    },
+    "format": {
+     "$ref": "#/$defs/ValueFormat",
+     "default": "number"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    },
+    "comparison": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ResultRef"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "comparison_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Comparison Label"
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "integer"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Value"
+    },
+    "comparison_value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "integer"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Comparison Value"
+    }
+   },
+   "required": [
+    "label",
+    "ref"
+   ],
+   "title": "KeyMetricBlock",
+   "type": "object"
+  },
+  "LimitationBlock": {
+   "properties": {
+    "type": {
+     "const": "limitation",
+     "default": "limitation",
+     "title": "Type",
+     "type": "string"
+    },
+    "text": {
+     "maxLength": 4000,
+     "minLength": 1,
+     "title": "Text",
+     "type": "string"
+    },
+    "missing_prerequisite": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Missing Prerequisite"
+    },
+    "severity": {
+     "default": "info",
+     "enum": [
+      "info",
+      "material",
+      "blocking"
+     ],
+     "title": "Severity",
+     "type": "string"
+    }
+   },
+   "required": [
+    "text"
+   ],
+   "title": "LimitationBlock",
+   "type": "object"
+  },
+  "MethodologyBlock": {
+   "properties": {
+    "type": {
+     "const": "methodology",
+     "default": "methodology",
+     "title": "Type",
+     "type": "string"
+    },
+    "text": {
+     "maxLength": 4000,
+     "minLength": 1,
+     "title": "Text",
+     "type": "string"
+    },
+    "method_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Method Ids",
+     "type": "array"
+    }
+   },
+   "required": [
+    "text"
+   ],
+   "title": "MethodologyBlock",
+   "type": "object"
+  },
+  "NarrativeBlock": {
+   "properties": {
+    "type": {
+     "const": "narrative",
+     "default": "narrative",
+     "title": "Type",
+     "type": "string"
+    },
+    "text": {
+     "maxLength": 4000,
+     "minLength": 1,
+     "title": "Text",
+     "type": "string"
+    },
+    "refs": {
+     "items": {
+      "$ref": "#/$defs/ResultRef"
+     },
+     "title": "Refs",
+     "type": "array"
+    }
+   },
+   "required": [
+    "text"
+   ],
+   "title": "NarrativeBlock",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Where observations come from. Analyses never mix provenance classes inside one group, control or baseline.",
+   "enum": [
+    "real_public",
+    "organizer_fictional",
+    "synthetic_evaluation",
+    "authorized_private"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  },
+  "ResultRef": {
+   "properties": {
+    "result_id": {
+     "title": "Result Id",
+     "type": "string"
+    },
+    "path": {
+     "anyOf": [
+      {
+       "pattern": "^(facts\\.[a-z][a-z0-9_]{0,62}|rows\\.\\d{1,5}\\.[a-z][a-z0-9_]{0,62}|column\\.[a-z][a-z0-9_]{0,62}\\.(min|max|first|last|sum|mean|median))$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Path"
+    }
+   },
+   "required": [
+    "result_id"
+   ],
+   "title": "ResultRef",
+   "type": "object"
+  },
+  "SeriesRole": {
+   "enum": [
+    "primary",
+    "group",
+    "control",
+    "benchmark",
+    "muted"
+   ],
+   "title": "SeriesRole",
+   "type": "string"
+  },
+  "SeriesSpec": {
+   "properties": {
+    "y_column": {
+     "pattern": "^[a-z][a-z0-9_]{0,62}$",
+     "title": "Y Column",
+     "type": "string"
+    },
+    "label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Label"
+    },
+    "group_by": {
+     "anyOf": [
+      {
+       "pattern": "^[a-z][a-z0-9_]{0,62}$",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Group By"
+    },
+    "kind": {
+     "default": "line",
+     "enum": [
+      "line",
+      "bar",
+      "area",
+      "scatter"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "axis": {
+     "default": "left",
+     "enum": [
+      "left",
+      "right"
+     ],
+     "title": "Axis",
+     "type": "string"
+    },
+    "role": {
+     "$ref": "#/$defs/SeriesRole",
+     "default": "primary"
+    },
+    "band": {
+     "anyOf": [
+      {
+       "maxItems": 2,
+       "minItems": 2,
+       "prefixItems": [
+        {
+         "pattern": "^[a-z][a-z0-9_]{0,62}$",
+         "type": "string"
+        },
+        {
+         "pattern": "^[a-z][a-z0-9_]{0,62}$",
+         "type": "string"
+        }
+       ],
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Band"
+    }
+   },
+   "required": [
+    "y_column"
+   ],
+   "title": "SeriesSpec",
+   "type": "object"
+  },
+  "SessionState": {
+   "description": "Structured context a follow-up question inherits unless the user changes it.",
+   "properties": {
+    "dataset_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Dataset Id"
+    },
+    "product_keys": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 10,
+     "title": "Product Keys",
+     "type": "array"
+    },
+    "market_type": {
+     "anyOf": [
+      {
+       "enum": [
+        "exchange_wholesale",
+        "retail",
+        "fiscal_retail",
+        "reference_statistics"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Market Type"
+    },
+    "region_ids": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 14,
+     "title": "Region Ids",
+     "type": "array"
+    },
+    "period_start": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period Start"
+    },
+    "period_end": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period End"
+    },
+    "seller_inns": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 50,
+     "title": "Seller Inns",
+     "type": "array"
+    },
+    "reliability": {
+     "default": "eligible",
+     "enum": [
+      "eligible",
+      "all"
+     ],
+     "title": "Reliability",
+     "type": "string"
+    },
+    "language": {
+     "default": "uz",
+     "enum": [
+      "uz",
+      "uz-Cyrl",
+      "ru",
+      "en"
+     ],
+     "title": "Language",
+     "type": "string"
+    }
+   },
+   "title": "SessionState",
+   "type": "object"
+  },
+  "SourceFileRef": {
+   "properties": {
+    "file_id": {
+     "title": "File Id",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "sha256": {
+     "title": "Sha256",
+     "type": "string"
+    }
+   },
+   "required": [
+    "file_id",
+    "name",
+    "sha256"
+   ],
+   "title": "SourceFileRef",
+   "type": "object"
+  },
+  "SourceRef": {
+   "properties": {
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "provenance": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "snapshot_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Snapshot Id"
+    },
+    "table": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Table"
+    },
+    "observation_ids": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 500,
+     "title": "Observation Ids",
+     "type": "array"
+    },
+    "observation_count": {
+     "default": 0,
+     "title": "Observation Count",
+     "type": "integer"
+    },
+    "period_start": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period Start"
+    },
+    "period_end": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period End"
+    },
+    "filters": {
+     "additionalProperties": true,
+     "title": "Filters",
+     "type": "object"
+    },
+    "method_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Method Id"
+    },
+    "method_version": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Method Version"
+    },
+    "source_files": {
+     "items": {
+      "$ref": "#/$defs/SourceFileRef"
+     },
+     "title": "Source Files",
+     "type": "array"
+    }
+   },
+   "required": [
+    "dataset_id",
+    "provenance"
+   ],
+   "title": "SourceRef",
+   "type": "object"
+  },
+  "SummaryBlock": {
+   "properties": {
+    "type": {
+     "const": "summary",
+     "default": "summary",
+     "title": "Type",
+     "type": "string"
+    },
+    "text": {
+     "maxLength": 4000,
+     "minLength": 1,
+     "title": "Text",
+     "type": "string"
+    },
+    "refs": {
+     "items": {
+      "$ref": "#/$defs/ResultRef"
+     },
+     "title": "Refs",
+     "type": "array"
+    }
+   },
+   "required": [
+    "text"
+   ],
+   "title": "SummaryBlock",
+   "type": "object"
+  },
+  "TurnOut": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "seq": {
+     "title": "Seq",
+     "type": "integer"
+    },
+    "role": {
+     "enum": [
+      "user",
+      "assistant"
+     ],
+     "title": "Role",
+     "type": "string"
+    },
+    "text": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Text"
+    },
+    "blocks": {
+     "items": {
+      "discriminator": {
+       "mapping": {
+        "alternative_explanation": "#/$defs/AlternativeExplanationBlock",
+        "chart": "#/$defs/ChartBlock",
+        "data_table": "#/$defs/DataTableBlock",
+        "economic_context": "#/$defs/EconomicContextBlock",
+        "evidence": "#/$defs/EvidenceBlock",
+        "finding": "#/$defs/FindingBlock",
+        "follow_up": "#/$defs/FollowUpBlock",
+        "key_metric": "#/$defs/KeyMetricBlock",
+        "limitation": "#/$defs/LimitationBlock",
+        "methodology": "#/$defs/MethodologyBlock",
+        "narrative": "#/$defs/NarrativeBlock",
+        "summary": "#/$defs/SummaryBlock"
+       },
+       "propertyName": "type"
+      },
+      "oneOf": [
+       {
+        "$ref": "#/$defs/SummaryBlock"
+       },
+       {
+        "$ref": "#/$defs/NarrativeBlock"
+       },
+       {
+        "$ref": "#/$defs/KeyMetricBlock"
+       },
+       {
+        "$ref": "#/$defs/FindingBlock"
+       },
+       {
+        "$ref": "#/$defs/ChartBlock"
+       },
+       {
+        "$ref": "#/$defs/DataTableBlock"
+       },
+       {
+        "$ref": "#/$defs/EvidenceBlock"
+       },
+       {
+        "$ref": "#/$defs/MethodologyBlock"
+       },
+       {
+        "$ref": "#/$defs/LimitationBlock"
+       },
+       {
+        "$ref": "#/$defs/EconomicContextBlock"
+       },
+       {
+        "$ref": "#/$defs/AlternativeExplanationBlock"
+       },
+       {
+        "$ref": "#/$defs/FollowUpBlock"
+       }
+      ]
+     },
+     "title": "Blocks",
+     "type": "array"
+    },
+    "context": {
+     "additionalProperties": true,
+     "title": "Context",
+     "type": "object"
+    },
+    "mode": {
+     "anyOf": [
+      {
+       "enum": [
+        "standard",
+        "deep"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Mode"
+    },
+    "model": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Model"
+    },
+    "run_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Run Id"
+    },
+    "created_at": {
+     "format": "date-time",
+     "title": "Created At",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "seq",
+    "role",
+    "created_at"
+   ],
+   "title": "TurnOut",
+   "type": "object"
+  },
+  "ValueFormat": {
+   "enum": [
+    "number",
+    "integer",
+    "percent",
+    "percent_points",
+    "money"
+   ],
+   "title": "ValueFormat",
+   "type": "string"
+  }
+ },
+ "properties": {
+  "id": {
+   "title": "Id",
+   "type": "string"
+  },
+  "title": {
+   "title": "Title",
+   "type": "string"
+  },
+  "state": {
+   "$ref": "#/$defs/SessionState"
+  },
+  "created_at": {
+   "format": "date-time",
+   "title": "Created At",
+   "type": "string"
+  },
+  "updated_at": {
+   "format": "date-time",
+   "title": "Updated At",
+   "type": "string"
+  },
+  "turns": {
+   "items": {
+    "$ref": "#/$defs/TurnOut"
+   },
+   "title": "Turns",
+   "type": "array"
+  }
+ },
+ "required": [
+  "id",
+  "title",
+  "state",
+  "created_at",
+  "updated_at",
+  "turns"
+ ],
+ "title": "SessionDetail",
+ "type": "object"
+}

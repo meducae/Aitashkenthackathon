@@ -1,10 +1,18 @@
 import type { CSSProperties } from 'react'
 import { PRODUCT_CODE, PRODUCT_NAME, footer, nav } from '../content'
-import { usePathname } from '../router'
+import { useInRouterContext, useLocation } from 'react-router'
 import { Link } from './Link'
 
+function RoutedHeader() {
+  const { pathname } = useLocation()
+  return <HeaderView path={pathname} />
+}
+
 export function SiteHeader() {
-  const path = usePathname()
+  return useInRouterContext() ? <RoutedHeader /> : <HeaderView path={window.location.pathname} />
+}
+
+function HeaderView({ path }: { path: string }) {
   return (
     <header className="site-header reveal-item" style={{ '--r': 'var(--reveal-nav, 1)' } as CSSProperties}>
       <Link href="/" className="wordmark" aria-label={`${PRODUCT_NAME}, bosh sahifa`}>
