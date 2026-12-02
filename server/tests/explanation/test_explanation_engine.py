@@ -198,19 +198,19 @@ def test_short_history_gives_no_decomposition(fixture: AnalyticsContextImpl) -> 
 
 
 def test_real_exchange_series(reference: AnalyticsContextImpl) -> None:
-    """uzex.uz Angren Shakar, daily minimum: an observed price change explained with observed inputs only."""
+    """Synthetic uzex.uz-shaped S-01, daily minimum: a price change explained with observed-class inputs only."""
     row = (
         reference.duck()
         .execute(
             "WITH s AS (SELECT obs_date, price_value, lag(price_value) OVER (ORDER BY obs_date) AS prev"
-            " FROM obs.price_observations WHERE dataset_id = ? AND entity_id = 'uzex-17065' AND price_type = 'range_min')"
+            " FROM obs.price_observations WHERE dataset_id = ? AND entity_id = 'uzex-s01' AND price_type = 'range_min')"
             " SELECT obs_date FROM s WHERE prev IS NOT NULL AND price_value <> prev ORDER BY obs_date OFFSET 6 LIMIT 1",
             [UZEX],
         )
         .fetchone()
     )
     assert row is not None
-    req = ExplanationRequest(dataset_id=UZEX, product_key="sugar~uzexts2", entity_id="uzex-17065",
+    req = ExplanationRequest(dataset_id=UZEX, product_key="sugar~uzexts2", entity_id="uzex-s01",
                              price_type="range_min", event_start=row[0], event_end=row[0])  # fmt: skip
     out = explain(reference, req).out
     assert out.context.provenance == Provenance.estimated_parameters

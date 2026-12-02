@@ -315,13 +315,13 @@ def test_benchmark_interval_is_reproducible(
 def test_real_exchange_minimum_counts_the_published_changes(
     reference_ctx: AnalyticsContextImpl, estimate: Callable[..., Profiles]
 ) -> None:
-    """uzex.uz Angren Shakar 2024: 161 published days, 12 changes in the daily minimum."""
+    """Synthetic uzex.uz-shaped monitoring, S-01: 120 trading days, 9 changes in the daily minimum."""
     profiles = estimate(reference_ctx, "ref_uzex_sugar")
-    angren = profiles[("uzex-17065", "range_min")]
+    angren = profiles[("uzex-s01", "range_min")]
     assert angren.data_class == Provenance.estimated_parameters
     assert angren.observation_freq == "day" and len(angren.parameters)
     freq = param(angren, "bound_change_frequency")
-    assert freq.validation == {"changes": 12, "valid_intervals": 160}  # the reference file has no gaps
+    assert freq.validation == {"changes": 9, "valid_intervals": 119}  # the synthetic set has no gaps
     assert freq.status == "observed"
     assert (
         param(angren, "implied_price_duration").status == "not_identifiable"
@@ -330,7 +330,7 @@ def test_real_exchange_minimum_counts_the_published_changes(
     assert param(angren, "level_vs_benchmark").status == "not_identifiable"
     # Three CBU days cannot identify an exchange-rate response.
     assert param(angren, "fx_long_run").status == "not_identifiable"
-    assert ("uzex-17065", "range_max") in profiles
+    assert ("uzex-s01", "range_max") in profiles
 
 
 def test_real_city_averages_are_aggregate_profiles(
@@ -343,8 +343,10 @@ def test_real_city_averages_are_aggregate_profiles(
         param(sugar, "observation_coverage").n_obs == 58
     )  # 2022-01..2026-10; earlier zero cells are missing
     pass_through = param(sugar, "wholesale_long_run")
-    # The exchange sugar series overlaps nine months: wholesale -> retail is reported as not identifiable, honestly.
-    assert pass_through.status == "not_identifiable" and "9" in (pass_through.note_uz or "")
+    # The synthetic exchange series spans six months (May-October 2024), so the wholesale factor changes 5 times on
+    # the monthly grid: wholesale -> retail is reported as not identifiable, honestly.
+    assert pass_through.status == "not_identifiable"
+    assert "omil o‘zgarishlari 5 ta" in (pass_through.note_uz or "")
     assert sugar.data_class == Provenance.estimated_parameters
 
 
