@@ -311,11 +311,6 @@ def _csv(rows: list[list[str]]) -> bytes:
     return ("\n".join([HEADER, *(",".join(r) for r in rows)]) + "\n").encode()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="parse_price_csv's row key (date, entity, product, spec, unit, price_type) has no region yet, so the second "
-    "region's row is a duplicate (reported to xray-data); remove this marker when the key includes region",
-)
 def test_regions_are_separate_series_never_a_median() -> None:
     """Review M3: one chain's milk in two regions gives two series at the prices charged, not a median of both."""
     rows = []
