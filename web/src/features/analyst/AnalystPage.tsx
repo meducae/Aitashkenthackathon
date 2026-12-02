@@ -1,7 +1,9 @@
 /**
- * /ai-analyst: research sessions (searchable list), the conversation with streamed, validated blocks and tool
- * execution rows, the composer (standard or deep analysis, the inherited scope, stop) and the evidence panel of the
- * selected answer. The page renders only server-validated blocks; text outside blocks is never shown.
+ * /ai-analyst, the research canvas (directives 08 and 09 §14): a collapsible rail of research sessions, the canvas of
+ * one question (its answer's server-validated blocks laid out by intent, the tool steps while it streams, the session's
+ * other questions one click away), the command bar docked under it (standard or deep analysis, the inherited scope,
+ * stop) and the inspector with the evidence of the selected block or the whole answer. Text outside blocks is never
+ * shown.
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
@@ -26,10 +28,11 @@ import {
 } from '../../design-system/components'
 import { formatDateTime, formatDuration, formatNumber } from '../../lib/format'
 import { analystKeys, useAnalystStatus, useCreateSession, useDeleteSession, useSession, useSessions, useSuggestions } from './api'
-import { BlockActionsProvider, BlockView } from './blocks'
-import { EvidencePanel } from './EvidencePanel'
+import { BlockActionsProvider } from './blocks'
+import { Canvas } from './Canvas'
+import { Inspector } from './Inspector'
 import { clearLiveRun, runQuestion, stopRun, useLiveRun } from './liveRun'
-import { type Block, type LiveRun, type Mode, MODE_LABELS, isActive, turnResultIds } from './model'
+import { type Block, type LiveRun, type Mode, MODE_LABELS, isActive } from './model'
 import { ToolRows } from './ToolRows'
 import styles from './Analyst.module.css'
 
@@ -128,22 +131,52 @@ function SessionList({ activeId }: { activeId: string | undefined }) {
   )
 }
 
-// ------------------------------------------------------------------------------------------------ conversation
+// ------------------------------------------------------------------------------------------------ canvas
 
-function Answer({ blocks, selected, onSelect }: { blocks: readonly Block[]; selected: boolean; onSelect: () => void }) {
+/** What the canvas shows: one question and its answer, persisted or streaming in this tab. */
+interface Shown {
+  key: string // the exchange key, or 'live'
+  question: string
+  mode: string | null | undefined
+  blocks: readonly Block[]
+  runId: string | null
+  answered: boolean
+  live: LiveRun | null
+}
+
+function shownOf(e: Exchange): Shown {
+  return {
+    key: e.key,
+    question: e.question?.text ?? '',
+    mode: e.question?.mode,
+    blocks: e.answer?.blocks ?? [],
+    runId: e.answer?.run_id ?? null,
+    answered: e.answer !== null,
+    live: null,
+  }
+}
+
+function TurnNav({ items, current, onPick }: { items: readonly Shown[]; current: string; onPick: (key: string) => void }) {
+  if (items.length < 2) return null
   return (
-    <div className={styles.answer} data-selected={selected || undefined}>
-      {blocks.map((block, i) => (
-        <BlockView key={`${block.type}-${i}`} block={block} />
-      ))}
-      {blocks.length > 0 ? (
-        <div className={styles.answerActions}>
-          <Button size="sm" variant="tertiary" iconStart="document" onPress={onSelect} aria-pressed={selected}>
-            Manbalar va eksport
-          </Button>
-        </div>
-      ) : null}
-    </div>
+    <nav aria-label="Sessiyadagi savollar">
+      <ol className={styles.turnNav}>
+        {items.map((item, i) => (
+          <li key={item.key}>
+            <button
+              type="button"
+              className={styles.turnTab}
+              aria-current={item.key === current ? 'true' : undefined}
+              onClick={() => onPick(item.key)}
+              title={item.question}
+            >
+              <span className={styles.turnNumber}>{formatNumber(i + 1)}</span>
+              <span className={styles.turnText}>{item.question}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
   )
 }
 
@@ -232,10 +265,20 @@ export default function AnalystPage() {
   const create = useCreateSession()
   const [text, setText] = useState('')
   const [mode, setMode] = useState<Mode>('standard')
-  // The answer whose evidence the panel shows; it belongs to one session, so switching sessions resets it.
-  const [selection, setSelection] = useState<{ session: string | undefined; turn: string | null }>({ session: sessionId, turn: null })
-  const selectedTurn = selection.session === sessionId ? selection.turn : null
-  const setSelectedTurn = useCallback((turn: string | null) => setSelection({ session: sessionId, turn }), [sessionId])
+  // The session rail is open on the empty start screen and folded while a question is on the canvas, so the canvas
+  // gets the width; the user's own toggle wins either way.
+  const [railChoice, setRailChoice] = useState<boolean | null>(null)
+  const railOpen = railChoice ?? !sessionId
+  // The question on the canvas (null: the latest) and the block in the inspector (null: the whole answer). Both belong
+  // to one session, so switching sessions resets them.
+  const [view, setView] = useState<{ session: string | undefined; turn: string | null; block: number | null }>({
+    session: sessionId,
+    turn: null,
+    block: null,
+  })
+  const current = view.session === sessionId ? view : { session: sessionId, turn: null, block: null }
+  const pickTurn = useCallback((turn: string | null) => setView({ session: sessionId, turn, block: null }), [sessionId])
+  const pickBlock = useCallback((block: number | null) => setView((v) => ({ ...(v.session === sessionId ? v : { session: sessionId, turn: null }), block })), [sessionId])
   const [announce, setAnnounce] = useState('')
 
   const configured = status.data?.configured ?? false
@@ -244,7 +287,22 @@ export default function AnalystPage() {
 
   const exchanges = useMemo(() => pairTurns(session.data?.turns ?? []), [session.data])
   // The run streamed in this tab replaces its persisted copy until the user moves on.
-  const visible = live ? exchanges.filter((e) => e.answer?.run_id !== live.runId) : exchanges
+  const items: Shown[] = useMemo(() => {
+    const runId = live?.runId ?? null
+    const persisted = (runId ? exchanges.filter((e) => e.answer?.run_id !== runId) : exchanges).map(shownOf)
+    if (!live) return persisted
+    const streamed: Shown = {
+      key: 'live',
+      question: live.question,
+      mode: live.mode,
+      blocks: live.blocks.map((b) => b.block),
+      runId: live.runId,
+      answered: true,
+      live,
+    }
+    return [...persisted, streamed]
+  }, [exchanges, live])
+  const shown = items.find((item) => item.key === current.turn) ?? items[items.length - 1] ?? null
 
   const ask = useCallback(
     async (question: string, selection?: ChartSelection) => {
@@ -258,7 +316,7 @@ export default function AnalystPage() {
         navigate(`/ai-analyst/${id}`)
       }
       setText('')
-      setSelectedTurn('live')
+      setView({ session: id, turn: 'live', block: null })
       setAnnounce('Tahlil boshlandi.')
       const run = await runQuestion(id, trimmed, mode, selection)
       setAnnounce(run.status === 'succeeded' ? 'Tahlil yakunlandi.' : run.status === 'cancelled' ? 'Tahlil to‘xtatildi.' : 'Tahlil xato bilan tugadi.')
@@ -268,27 +326,12 @@ export default function AnalystPage() {
         client.invalidateQueries({ queryKey: analystKeys.status }),
       ])
     },
-    [client, configured, create, mode, navigate, running, sessionId, setSelectedTurn],
+    [client, configured, create, mode, navigate, running, sessionId],
   )
-
-  const selectedBlocks: readonly Block[] = useMemo(() => {
-    if ((selectedTurn === 'live' || selectedTurn === null) && live) return live.blocks.map((b) => b.block)
-    const found = selectedTurn ? exchanges.find((e) => e.answer?.id === selectedTurn) : [...exchanges].reverse().find((e) => e.answer?.blocks?.length)
-    return found?.answer?.blocks ?? []
-  }, [selectedTurn, live, exchanges])
-  const selectedRunId = useMemo(() => {
-    if ((selectedTurn === 'live' || selectedTurn === null) && live) return live.runId
-    const found = selectedTurn ? exchanges.find((e) => e.answer?.id === selectedTurn) : [...exchanges].reverse().find((e) => e.answer?.blocks?.length)
-    return found?.answer?.run_id ?? null
-  }, [selectedTurn, live, exchanges])
-  const evidenceIds = useMemo(() => turnResultIds(selectedBlocks), [selectedBlocks])
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        title="AI tahlilchi"
-        description="Savolga javob faqat tahliliy xizmatlar hisoblagan natijalardan tuziladi: har bir raqam saqlangan natijaga havola qiladi, statistik signal esa qoidabuzarlik isboti emas."
-      />
+      <PageHeader title="AI tahlilchi" description="Har bir raqam saqlangan natijaga havola qiladi; statistik signal qoidabuzarlik isboti emas." />
       <VisuallyHidden>
         <div role="status" aria-live="polite">
           {announce}
@@ -304,42 +347,41 @@ export default function AnalystPage() {
           Model javoblari oldindan yozib olingan stsenariydan olinmoqda (ishlab chiqish tekshiruvi). Vositalar, natijalar va tekshiruvlar haqiqiy.
         </Notice>
       ) : null}
-      <div className={styles.layout}>
-        <SessionList activeId={sessionId} />
+      <div className={styles.layout} data-rail={railOpen ? 'open' : 'closed'}>
+        <div className={styles.rail}>
+          <IconButton
+            icon={railOpen ? 'chevron-left' : 'chevron-right'}
+            label={railOpen ? 'Sessiyalar ro‘yxatini yashirish' : 'Sessiyalar ro‘yxatini ko‘rsatish'}
+            size="sm"
+            variant="tertiary"
+            aria-expanded={railOpen}
+            onPress={() => setRailChoice(!railOpen)}
+          />
+          {railOpen ? <SessionList activeId={sessionId} /> : null}
+        </div>
 
-        <main className={styles.conversation} aria-label="Suhbat">
+        <main className={styles.workspace} aria-label="Tahlil maydoni">
           {session.isError ? <ErrorState title="Sessiya ochilmadi" description={problemMessage(session.error)} onRetry={() => void session.refetch()} /> : null}
           {sessionId && session.isLoading ? <Skeleton lines={6} /> : null}
-          <BlockActionsProvider value={{ ask: (q, sel) => void ask(q, sel), canAsk }}>
-            {visible.map((e) => (
-              <article key={e.key} className={styles.exchange}>
-                {e.question ? (
-                  <p className={styles.question}>
-                    <span className={styles.muted}>{e.question.mode === 'deep' ? MODE_LABELS.deep : 'Savol'}</span>
-                    {e.question.text}
-                  </p>
-                ) : null}
-                {e.answer && e.answer.blocks?.length ? (
-                  <Answer blocks={e.answer.blocks} selected={selectedTurn === e.answer.id} onSelect={() => setSelectedTurn(e.answer?.id ?? null)} />
-                ) : e.answer ? (
+          <TurnNav items={items} current={shown?.key ?? ''} onPick={pickTurn} />
+          {shown ? (
+            <article className={styles.turn} aria-busy={shown.live ? running : undefined}>
+              <header className={styles.turnHead}>
+                <span className={styles.muted}>{shown.mode === 'deep' ? MODE_LABELS.deep : 'Savol'}</span>
+                <h2 className={styles.turnQuestion}>{shown.question}</h2>
+              </header>
+              {shown.live ? <ToolRows tools={shown.live.tools} /> : null}
+              <BlockActionsProvider value={{ ask: (q, sel) => void ask(q, sel), canAsk }}>
+                {shown.blocks.length > 0 ? (
+                  <Canvas blocks={shown.blocks} selected={current.block} onSelect={pickBlock} streaming={shown.live ? isActive(shown.live) : false} />
+                ) : shown.answered && !shown.live ? (
                   <p className={styles.muted}>Bu savolga tekshiruvdan o‘tgan javob bloklari yo‘q.</p>
                 ) : null}
-              </article>
-            ))}
-            {live ? (
-              <article className={styles.exchange} aria-busy={running}>
-                <p className={styles.question}>
-                  <span className={styles.muted}>{live.mode === 'deep' ? MODE_LABELS.deep : 'Savol'}</span>
-                  {live.question}
-                </p>
-                <ToolRows tools={live.tools} />
-                <Answer blocks={live.blocks.map((b) => b.block)} selected={selectedTurn === 'live' || selectedTurn === null} onSelect={() => setSelectedTurn('live')} />
-                <RunFooter run={live} />
-              </article>
-            ) : null}
-          </BlockActionsProvider>
-          {!session.isLoading && visible.length === 0 && !live ? (
-            <>
+              </BlockActionsProvider>
+              {shown.live ? <RunFooter run={shown.live} /> : null}
+            </article>
+          ) : !session.isLoading ? (
+            <section className={styles.hero} aria-label="Tahlilni boshlash">
               <EmptyState
                 icon="agent"
                 title="Bozor bo‘yicha savol bering"
@@ -347,7 +389,7 @@ export default function AnalystPage() {
                 headingLevel={2}
               />
               <Suggestions onAsk={(q) => void ask(q)} disabled={!canAsk} />
-            </>
+            </section>
           ) : null}
 
           <form
@@ -358,45 +400,39 @@ export default function AnalystPage() {
             }}
           >
             <ScopeLine state={session.data?.state} />
-            <TextArea
-              label="Savol"
-              placeholder="Masalan: uzex.uz bo‘yicha shakar narxi oxirgi oylarda qanday o‘zgardi?"
-              rows={3}
-              value={text}
-              onChange={setText}
-              isDisabled={!configured}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                  event.preventDefault()
-                  void ask(text)
-                }
-              }}
-            />
-            <div className={styles.composerBar}>
-              <SegmentedControl label="Tahlil rejimi" options={MODES} value={mode} onChange={setMode} isDisabled={running} size="sm" />
-              {running ? (
-                <Button variant="danger" iconStart="close-circle" onPress={() => void stopRun()}>
-                  To‘xtatish
-                </Button>
-              ) : (
-                <Button type="submit" variant="ai" iconStart="send" isDisabled={!canAsk || !text.trim()}>
-                  Yuborish
-                </Button>
-              )}
+            <div className={styles.composerRow}>
+              <TextArea
+                label="Savol"
+                placeholder="Masalan: uzex.uz bo‘yicha shakar narxi oxirgi oylarda qanday o‘zgardi?"
+                rows={1}
+                value={text}
+                onChange={setText}
+                isDisabled={!configured}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                    event.preventDefault()
+                    void ask(text)
+                  }
+                }}
+              />
+              <div className={styles.composerBar}>
+                <SegmentedControl label="Tahlil rejimi" options={MODES} value={mode} onChange={setMode} isDisabled={running} size="sm" />
+                {running ? (
+                  <Button variant="danger" iconStart="close-circle" onPress={() => void stopRun()}>
+                    To‘xtatish
+                  </Button>
+                ) : (
+                  <Button type="submit" variant="ai" iconStart="send" isDisabled={!canAsk || !text.trim()}>
+                    Yuborish
+                  </Button>
+                )}
+              </div>
             </div>
             {mode === 'deep' ? <p className={styles.muted}>Chuqur tahlil qamrov, nazorat guruhi, muqobil izohlar, sezgirlik va cheklovlarni bosqichma-bosqich tekshiradi; ko‘proq vaqt oladi.</p> : null}
           </form>
         </main>
 
-        <aside className={styles.evidencePanel} aria-label="Dalillar va manbalar">
-          <h2 className={styles.panelTitle}>Dalillar va manbalar</h2>
-          <p className={styles.muted}>
-            Raqamlar tekshiruvi: matndagi har bir raqam keltirilgan natijalarda, yozilgan aniqlikda borligi tekshiriladi.
-            Bu moslik tekshiruvi, tasdiq emas: raqam qaysi sotuvchi yoki davrga tegishli ekanini quyidagi dalillardan
-            tekshiring.
-          </p>
-          <EvidencePanel resultIds={evidenceIds} runId={selectedRunId} />
-        </aside>
+        <Inspector blocks={shown?.blocks ?? []} selected={current.block} runId={shown?.runId ?? null} onClear={() => pickBlock(null)} />
       </div>
     </div>
   )

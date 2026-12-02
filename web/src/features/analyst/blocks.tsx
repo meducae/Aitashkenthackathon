@@ -9,7 +9,7 @@ import type { ResultColumn, SourceRef, StoredResult } from '../../api/generated/
 import type { ChartSelection } from '../../api/generated/openapi'
 import { ResultChart } from '../../charts/ResultChart'
 import { formatValue } from '../../charts/buildOption'
-import { Badge, type BadgeTone, Button, CopyButton, Notice, Skeleton, Table } from '../../design-system/components'
+import { Badge, type BadgeTone, Button, CopyButton, IconButton, Notice, Skeleton, Table } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
 import { formatDate, formatNumber } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
@@ -29,6 +29,32 @@ export interface BlockActions {
 const ActionsContext = createContext<BlockActions>({ ask: () => {}, canAsk: false })
 export const BlockActionsProvider = ActionsContext.Provider
 
+/** Set by the canvas for one block: whether the inspector shows it, and how to toggle that. */
+export interface BlockInspect {
+  selected: boolean
+  toggle: () => void
+}
+
+const InspectContext = createContext<BlockInspect | null>(null)
+export const BlockInspectProvider = InspectContext.Provider
+
+/** Opens the block's stored results in the inspector; only blocks that cite results have it. */
+function InspectButton({ block }: { block: Block }) {
+  const inspect = useContext(InspectContext)
+  if (!inspect || blockResultIds(block).length === 0) return null
+  return (
+    <IconButton
+      className={styles.inspect}
+      icon="document"
+      label={inspect.selected ? 'Inspektorda butun javobni ko‘rsatish' : 'Dalillarini inspektorda ko‘rsatish'}
+      size="sm"
+      variant="tertiary"
+      aria-pressed={inspect.selected}
+      onPress={inspect.toggle}
+    />
+  )
+}
+
 /** The data class of the block's results (the server guarantees one class per block). */
 function useBlockClass(block: Block): string | null {
   const ids = useMemo(() => blockResultIds(block), [block])
@@ -47,6 +73,7 @@ function BlockFrame({ block, label, children }: { block: Block; label?: string; 
       {children}
       <div className={styles.blockMeta}>
         <ClassBadge block={block} />
+        <InspectButton block={block} />
       </div>
     </section>
   )
