@@ -99,7 +99,7 @@ def test_three_of_six_owners_up_8_percent_against_a_flat_control() -> None:
 
 
 def test_everyone_up_8_percent_gives_d_zero_and_no_card() -> None:
-    everyone = {o: 108.0 for o in ("A", "B", "D", "E", "F", "G")}
+    everyone = dict.fromkeys(("A", "B", "D", "E", "F", "G"), 108.0)
     result = run(rows(market(everyone, stayers=0, control={"C0": 108.0, "C1": 108.0, "C2": 108.0})))
     ups = [g for g in result.group_days if g.direction == "up"]
     assert len(ups) == 1
