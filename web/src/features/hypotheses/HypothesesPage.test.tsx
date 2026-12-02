@@ -202,6 +202,26 @@ describe('HypothesesPage', () => {
     expect(JSON.parse(String(calls.find((c) => c.init?.method === 'POST')?.init?.body))).toEqual({ origin: 'surveillance_signal', signal_id: 'sig-1' })
   })
 
+  it('offers a scope-only case’s own interval as an event, saying when it is the market median series', async () => {
+    const calls = stubApi({
+      ...BASE,
+      'GET /api/v1/cases/case-1': { body: { ...CASE, signals: [], dataset_id: 'test_dataset', product_key: 'test~product', period_start: '2026-11-03', period_end: '2026-11-04' } },
+      'GET /api/v1/cases/case-1/market-events': { body: [] },
+      'POST /api/v1/cases/case-1/market-events': { body: EVENT },
+    })
+    renderPage()
+    expect(await screen.findByText(/bozorning median narx qatori bo‘yicha tuziladi/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Oraliqni hodisa sifatida olish' }))
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'POST')).toBe(true))
+    expect(JSON.parse(String(calls.find((c) => c.init?.method === 'POST')?.init?.body))).toMatchObject({
+      origin: 'analyst_interval',
+      dataset_id: 'test_dataset',
+      observation_start: '2026-11-03',
+      observation_end: '2026-11-04',
+      entity_ids: [],
+    })
+  })
+
   it('offers the first evaluation when the event was never evaluated', async () => {
     stubApi({ ...BASE, 'GET /api/v1/cases/case-1/hypotheses': { body: { ...MATRIX, run: null, rows: [] } } })
     renderPage()
