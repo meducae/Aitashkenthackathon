@@ -7,8 +7,10 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import Field
 from sqlalchemy import Connection
 
+from xray.contracts.analytics import StrictModel
 from xray.contracts.results import AnalyticResult
 from xray.contracts.simulation import RunRequest, ValidationReport
 from xray.core.db import DB
@@ -33,9 +35,11 @@ from xray.modules.simulation.results import (
     ObservationPage,
     ObservationsQuery,
     ResultsQuery,
+    RunPaths,
     compare_runs,
     observations_page,
     run_cards,
+    run_paths,
     run_results,
 )
 from xray.modules.simulation.runs import RunList, ScenarioSpecIn, ScenarioWithMechanisms
@@ -141,6 +145,24 @@ def get_results(
     conn: Connection = DB,
 ) -> AnalyticResult:
     return run_results(runs.get_run_row(conn, run_id), q)
+
+
+class PathsQuery(StrictModel):
+    product_key: list[str] = Field(default_factory=list, max_length=30)
+    freq: Literal["day", "week"] = "day"
+
+
+@router.get("/simulation/runs/{run_id}/paths", response_model=RunPaths)
+def get_paths(
+    run_id: UUID,
+    q: Annotated[PathsQuery, Query()],
+    _: Principal = Depends(require(READ)),
+    conn: Connection = DB,
+) -> RunPaths:
+    """A finished run's price paths as a typed payload (simulation_output): the stored spec and its sha256, the
+    paired run, the replicate interval, the agents' 10-90th percentile dispersion and the per-replicate change band
+    from the base period. Read from the stored artefact only."""
+    return run_paths(conn, run_id, product_keys=q.product_key, freq=q.freq)
 
 
 @router.get("/simulation/runs/{run_id}/observations", response_model=ObservationPage)
