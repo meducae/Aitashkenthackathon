@@ -26,7 +26,13 @@ def test_login_session_logout(client, users) -> None:
     assert session.status_code == 200
     assert session.json()["csrf_token"] == body["csrf_token"]
     assert client.post("/api/v1/auth/logout").status_code == 204
-    assert client.get("/api/v1/auth/session").status_code == 401
+    anonymous = client.get("/api/v1/auth/session")
+    assert (
+        anonymous.status_code == 204 and anonymous.content == b""
+    )  # an answer for public pages, not an error
+    assert (
+        client.get("/api/v1/admin/users").status_code == 401
+    )  # protected routes still refuse anonymous callers
 
 
 def test_bad_password_is_recorded_and_locks(client, users, engine) -> None:
@@ -109,7 +115,10 @@ def test_role_change_revokes_sessions(client, users, engine, app) -> None:
         user_id = body["user"]["id"]
         r = client.patch(f"/api/v1/admin/users/{user_id}", json={"roles": ["reviewer"]})
         assert r.status_code == 200 and r.json()["roles"] == ["reviewer"]
-        assert other.get("/api/v1/auth/session").status_code == 401
+        probe = other.get("/api/v1/auth/session")
+        assert probe.status_code == 204  # the revoked session is gone, and its stale cookie is cleared
+        assert "max-age=0" in probe.headers.get("set-cookie", "").lower()
+        assert other.get("/api/v1/admin/users").status_code == 401
 
 
 def test_validation_problem_shape(client) -> None:
