@@ -39,7 +39,7 @@
   width: 2.25rem;
   height: 2.25rem;
   border: var(--tz-border-width) solid var(--tz-color-border-strong);
-  border-radius: 50%;
+  border-radius: var(--tz-radius-round);
   background: var(--tz-color-surface);
   color: var(--tz-color-ink);
 }
