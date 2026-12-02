@@ -4,9 +4,9 @@ inventory and quality, quarantine decisions, lineage and snapshots."""
 from __future__ import annotations
 
 import csv
-import hashlib
 import io
 import json
+import re
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,7 @@ from xray.core.schemas import Provenance
 from xray.core.timeutil import tashkent_today, utcnow
 from xray.db.schema import ana, iam, ops, src
 from xray.modules.sources import catalog, ingest
+from xray.modules.sources.catalog import REGISTRY_DEALS
 from xray.modules.sources.schemas import (
     CalendarBrief,
     ColumnProfileOut,
@@ -47,11 +48,15 @@ from xray.modules.sources.schemas import (
     SourceOut,
 )
 from xray.settings import get_settings
+from xray.warehouse.build.registry import party_code
 
 CADENCE_DAYS = {"P1D": 3, "P7D": 10, "P1M": 45}  # stale after (days since the newest observation)
 MAX_RUN_ERRORS = 1000
 DECIDABLE_DATASETS = ("uzex_registry_sample",)
-IDENTITY_COLUMNS = ("ИНН продавца", "ИНН покупателя", "ИНН")
+# Registry deal columns shown in lineage (an allow-list: any other column is dropped); identity columns become codes.
+LINEAGE_CODED = {"ИНН продавца": "S-", "ИНН покупателя": "B-"}
+LINEAGE_COLUMNS = REGISTRY_DEALS
+_LONG_DIGITS = re.compile(r"\d{9,}")  # INN-like runs in details of snapshots built before codes were keyed
 
 
 def _usernames(conn: Connection, ids: set[Any]) -> dict[Any, str]:
@@ -130,6 +135,35 @@ def _run_brief(run: Any) -> RunBrief:
     )
 
 
+LIVE_SOURCES = (
+    "cbu_rates",
+    "uzex_monitoring",
+    "uzex_contracts",
+    "uzex_weekly_quotes",
+    "siat_3780",
+    "cbu_base_rate",
+)
+
+
+def integration(
+    source_id: str, state: str, note: str | None, network: bool, last_run: Any | None
+) -> tuple[str, str | None]:
+    """The state a screen shows: "connected" only for a source with a live fetcher while network fetching is enabled;
+    otherwise the data comes from stored reference files and the state says so."""
+    if state != "connected":
+        return state, note
+    if source_id not in LIVE_SOURCES or not network:
+        return "manual_upload", (
+            "Jonli yangilash o‘chirilgan (XRAY_ALLOW_NETWORK_SOURCES=false): ma’lumot saqlangan ma’lumotnoma "
+            "fayllaridan, qamrovi to‘plam sanalarida ko‘rsatilgan."
+            if source_id in LIVE_SOURCES
+            else "Jonli yangilash yo‘q: ma’lumot saqlangan ma’lumotnoma fayllaridan."
+        )
+    if last_run is not None and last_run.status == "failed":
+        return "error", "Oxirgi yangilash muvaffaqiyatsiz tugadi; tafsilot yuklash tarixida."
+    return state, note
+
+
 def list_sources(conn: Connection, con: duckdb.DuckDBPyConnection | None) -> list[SourceOut]:
     latest = ingest.latest_run_by_source(conn)
     counts: dict[tuple[str, str], int] = {
@@ -150,6 +184,7 @@ def list_sources(conn: Connection, con: duckdb.DuckDBPyConnection | None) -> lis
     for row in conn.execute(select(src.sources).order_by(src.sources.c.id)):
         spec = catalog.SOURCES_BY_ID.get(row.id)
         run = latest.get(row.id)
+        state, note = integration(row.id, row.integration_state, row.integration_note, network, run)
         out.append(
             SourceOut(
                 id=row.id,
@@ -158,8 +193,8 @@ def list_sources(conn: Connection, con: duckdb.DuckDBPyConnection | None) -> lis
                 provenance=row.provenance,
                 adapter=row.adapter,
                 adapter_version=row.adapter_version,
-                integration_state=row.integration_state,
-                integration_note=row.integration_note,
+                integration_state=state,
+                integration_note=note,
                 description=row.description,
                 license=row.license,
                 homepage_url=row.homepage_url,
@@ -468,7 +503,8 @@ def quarantine(
     ).fetchall()
     items = [
         QuarantineItemOut(
-            dataset_id=r[0], record_id=r[1], rule_id=r[2], classification=r[3], detail=r[4], resulting_state=r[5],
+            dataset_id=r[0], record_id=r[1], rule_id=r[2], classification=r[3],
+            detail=_LONG_DIGITS.sub("•••", r[4]) if r[4] else r[4], resulting_state=r[5],
             decision=r[6], decision_at=r[7],
         )
         for r in rows
@@ -555,11 +591,19 @@ def decisions(
 
 
 # ------------------------------------------------------------------------------------------------------- lineage
-def _masked(name: str, value: str) -> str:
-    if name in IDENTITY_COLUMNS and value:
-        prefix = "B-" if "покупателя" in name else "S-"
-        return prefix + hashlib.sha256(value.encode()).hexdigest()[:6]
-    return value
+def _registry_row(names: list[str], values: tuple[Any, ...]) -> dict[str, str]:
+    """A verbatim registry deal row: catalog columns only, INNs replaced by the same codes the snapshot shows."""
+    key = get_settings().require_pseudonym_key()
+    row = dict(zip(names, values, strict=True))
+    out: dict[str, str] = {}
+    for name in LINEAGE_COLUMNS:
+        if name not in row:
+            continue
+        value = "" if row[name] is None else str(row[name])
+        if name in LINEAGE_CODED and value:
+            value = party_code(LINEAGE_CODED[name], value, key)
+        out[name] = value
+    return out
 
 
 def lineage(
@@ -614,7 +658,7 @@ def lineage(
         values = cursor.fetchone()
         if values is not None:
             names = [d[0] for d in cursor.description or []]
-            raw = {n: _masked(n, str(v)) for n, v in zip(names, values, strict=True) if not n.startswith("_")}
+            raw = _registry_row(names, values)
     elif (
         file is not None
         and data_class in ("observed_public", "aggregated_observations")

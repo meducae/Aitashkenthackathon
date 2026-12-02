@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import zipfile
 from collections.abc import Iterator
 from typing import Any
 
@@ -20,6 +22,11 @@ from xray.warehouse.access import invalidate_cache, open_snapshot
 
 BASE = "/api/v1/sources"
 SUGAR_V1 = (get_settings().reference_dir / "uzex-shakar-2024.v1.csv").read_bytes()
+
+
+def _objects() -> set[str]:
+    root = get_settings().objects_dir
+    return {p.name for p in root.rglob("*") if p.is_file()} if root.exists() else set()
 
 
 def _drain(engine: Any, kinds: list[str]) -> list[str]:
@@ -62,6 +69,10 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
     assert uzex["provenance"] == "observed_public" and uzex["files_ingested"] >= 1
     assert uzex["file_kinds"][0]["mapping_version"] >= 1 and uzex["attribution"]
     assert uzex["freshness"]["expected_cadence"] == "P1D"
+    assert (
+        uzex["integration_state"] == "manual_upload"
+        and "XRAY_ALLOW_NETWORK_SOURCES" in uzex["integration_note"]
+    )
     assert client.get(f"{BASE}/uzex_monitoring").json()["id"] == "uzex_monitoring"
     assert client.get(f"{BASE}/no_such_source").status_code == 404
     files = client.get(f"{BASE}/uzex_monitoring/files").json()
@@ -75,6 +86,7 @@ def test_upload_permissions_and_guards(client: Any, users: Any, seeded: None, mo
     files = {"file": ("uzex-shakar-2024.v1.csv", SUGAR_V1, "text/csv")}
     assert client.post(f"{BASE}/price_observation_csv/files", files=files).status_code == 403
     users.login(client, ["data_operator"])
+    before = _objects()
     r = client.post(
         f"{BASE}/uzex_registry_sample/files", files={"file": ("deals_2024.csv", b"a,b\n", "text/csv")}
     )
@@ -87,6 +99,7 @@ def test_upload_permissions_and_guards(client: Any, users: Any, seeded: None, mo
         data={"data_class": "observed_public"},
     )
     assert r.status_code == 422 and r.json()["code"] == "format_mismatch"
+    assert _objects() == before  # refused uploads are checked before anything is stored
     import xray.modules.sources.router as router_module
 
     small = get_settings().model_copy(update={"max_upload_mb": 0})
@@ -121,6 +134,30 @@ def test_upload_ingest_duplicate_and_run_detail(client: Any, users: Any, engine:
     assert again.status_code == 202 and again.json()["duplicate"] is True and again.json()["job"] is None
     dup = client.get(f"{BASE}/runs/{again.json()['run_id']}").json()
     assert dup["stats"]["skipped"] == 1 and dup["stats"]["duplicate_of"] == body["file"]["id"]
+    other = client.post(
+        f"{BASE}/price_observation_csv/files", files=files, data={"data_class": "observed_authorized"}
+    )
+    assert other.status_code == 409 and other.json()["code"] == "data_class_conflict"
+
+
+def test_malformed_workbook_is_rejected_cleanly(client: Any, users: Any, engine: Any, seeded: None) -> None:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml", "<Types/>")
+        zf.writestr("xl/workbook.xml", "not a workbook")
+    users.login(client, ["data_operator"])
+    r = client.post(
+        f"{BASE}/price_observation_csv/files",
+        files={"file": ("narxlar.xlsx", buf.getvalue(), "application/octet-stream")},
+        data={"data_class": "observed_authorized"},
+    )
+    assert r.status_code == 202, r.text
+    assert _drain(engine, ["source.ingest_file"]) == ["succeeded"]
+    files = client.get(f"{BASE}/price_observation_csv/files").json()
+    assert next(f for f in files if f["id"] == r.json()["file"]["id"])["status"] == "rejected"
+    runs = client.get(f"{BASE}/runs", params={"source_id": "price_observation_csv"}).json()["items"]
+    detail = client.get(f"{BASE}/runs/{runs[0]['id']}").json()
+    assert "bad_workbook" in str(detail["errors"]) + str(detail["error"]) + str(detail["stats"])
 
 
 def test_upload_with_record_errors(client: Any, users: Any, engine: Any, seeded: None) -> None:

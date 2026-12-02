@@ -72,13 +72,13 @@ def parse_siat_csv(data: bytes, url: str | None = None) -> Parsed:
         product_id = SIAT_PRODUCTS.get(code)
         for i, period in months:
             raw = row[i].strip()
-            if raw in ("", "0", "0.0", "0,0"):
-                out.missing.append((f"siat_3780:{code}", period, raw, line))
-                continue  # zero is a missing value in this dataset, never a price
             try:
-                value = Decimal(raw.replace(",", "."))
-            except InvalidOperation:
+                value = parse_decimal(raw) if raw else Decimal(0)
+            except ValueError:
                 out.errors.append(RecordError(line, "invalid_value", f"{header[i]}: {raw!r}"))
+                continue
+            if value == 0:  # an empty or zero cell (any spelling) is a missing value here, never a price
+                out.missing.append((f"siat_3780:{code}", period, raw, line))
                 continue
             if value < 0:
                 out.errors.append(RecordError(line, "negative_value", f"{header[i]}: {raw}"))

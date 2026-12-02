@@ -60,6 +60,8 @@ def test_datasets_for_a_product(client: Any, users: Any, snapshot: str) -> None:
     assert [t["price_type"] for t in uzex["price_types"] if t["primary"]] == ["range"]
     assert uzex["price_unit_label"] == "so‘m/t" and "uzex.uz" in uzex["source_url"]
     assert ds["narxtahlil_districts"]["price_unit_label"] is None  # the source states no unit
+    every = {d["dataset_id"]: d for d in client.get(f"{BASE}/datasets").json()}
+    assert every["siat_3780"]["price_unit_label"].startswith("birliklar har xil")  # kg, l and 10 dona overall
     assert ds["narxtahlil_districts"]["entity_level"] == "product"
     assert ds["siat_3780"]["geography"] == "city" and ds["siat_3780"]["freq"] == "month"
     only = client.get(
@@ -155,6 +157,7 @@ def test_monthly_aggregation_counts_entities(client: Any, users: Any, snapshot: 
 def test_factors_default_to_the_official_source(client: Any, users: Any, snapshot: str) -> None:
     users.login(client, ["analyst"])
     usd = client.get(f"{BASE}/factors", params={"factor_id": "usd_uzs"}).json()
+    assert any("tugaydi" in text for text in usd["quality"]["limitations"])  # 3 July 2024 days, built later
     assert usd["context"]["dataset_id"] == "cbu_rates" and usd["context"]["provenance"] == "observed_public"
     assert usd["tables"][0]["rows"][0][:2] == ["2024-07-08", 12603.72]
     rate = client.get(
@@ -164,3 +167,14 @@ def test_factors_default_to_the_official_source(client: Any, users: Any, snapsho
     assert [r[1] for r in rate["tables"][0]["rows"]] == [13.5, 14.0]
     missing = client.get(f"{BASE}/factors", params={"factor_id": "cpi_food"})
     assert missing.status_code == 422 and missing.json()["code"] == "no_observed_factor_source"
+
+
+def test_window_span_is_refused_before_periods_are_generated(client: Any, users: Any, snapshot: str) -> None:
+    users.login(client, ["analyst"])
+    key = _sugar(client)["uzex_monitoring"]["product_keys"][0]["product_key"]
+    r = client.get(
+        f"{BASE}/series",
+        params={"dataset_id": "uzex_monitoring", "product_key": key, "price_type": "range", "freq": "week",
+                "date_from": "0001-01-01", "date_to": "9999-12-31"},
+    )  # fmt: skip
+    assert r.status_code == 422 and r.json()["code"] == "window_too_long"

@@ -53,8 +53,8 @@ def market_type(price_type: str) -> str:
     return "exchange" if price_type in EXCHANGE_TYPES else "wholesale"
 
 
-def entity_code(entity: str) -> str:
-    return "E-" + hashlib.sha256(entity.encode("utf-8")).hexdigest()[:6]
+def entity_code(entity: str, prefix: str = "E-") -> str:
+    return prefix + hashlib.sha256(entity.encode("utf-8")).hexdigest()[:8]
 
 
 def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
@@ -160,13 +160,15 @@ def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
         if quantity is not None:
             norm_qty = quantity * (Decimal("0.001") if values["unit"] == "kg" else Decimal(1))
         real = data_class in REAL_IDENTITY_CLASSES
+        # Synthetic and simulated files never carry a name as an identity: the id is the code too.
         entity_label = values["entity"] if real else entity_code(values["entity"])
+        owner = values["owner"] if real or not values["owner"] else entity_code(values["owner"], "O-")
         out.prices.append(
             PriceRecord(
                 line=index,
                 obs_date=day,
                 freq="day",
-                entity_id=values["entity"],
+                entity_id=values["entity"] if real else entity_label,
                 entity_label=entity_label,
                 entity_type="enterprise",
                 real_identity=real,
@@ -181,7 +183,7 @@ def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
                 published_unit=f"so‘m/{values['unit']}",
                 market_type=market_type(values["price_type"]),
                 series_id="",
-                owner_id=values["owner"] or None,
+                owner_id=owner or None,
                 owner_verified=bool(values["owner"]),
                 region_id=region_id,
                 quantity=norm_qty,

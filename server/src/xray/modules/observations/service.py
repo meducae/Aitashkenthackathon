@@ -48,6 +48,28 @@ METHOD_VERSION = "1.0"
 FREQ_ORDER = {"day": 0, "week": 1, "month": 2}
 TRUNC = {"day": "day", "week": "week", "month": "month"}
 STEP = {"day": "INTERVAL 1 DAY", "week": "INTERVAL 7 DAY", "month": "INTERVAL 1 MONTH"}
+DAYS_PER_PERIOD = {"day": 1, "week": 7, "month": 31}
+MIXED_UNITS = "birliklar har xil: har bir qator o‘z birligida"
+STALE_AFTER_DAYS = {
+    "day": 14,
+    "week": 28,
+    "month": 75,
+}  # a series ending earlier than this before the build says so
+
+
+def _coverage_note(con: duckdb.DuckDBPyConnection, last: date | None, freq: str) -> str | None:
+    built = con.execute("SELECT CAST(max(built_at) AS DATE) FROM meta.snapshot").fetchone()
+    if last is None or built is None or built[0] is None:
+        return None
+    gap = (built[0] - last).days
+    if gap <= STALE_AFTER_DAYS.get(freq, 14):
+        return None
+    return (
+        f"Qator {last.isoformat()} da tugaydi: snapshot sanasi ({built[0].isoformat()}) gacha {gap} kun yangi "
+        "ma’lumot yo‘q; bu joriy holat emas."
+    )
+
+
 NON_OBSERVED = (Provenance.synthetic_evaluation.value, Provenance.simulation_output.value)
 AGGREGATE_ENTITIES = ("market_aggregate", "district_aggregate", "city_aggregate")
 Geography = Literal["national", "region", "city", "district"]
@@ -168,7 +190,9 @@ def datasets(
         market = max(
             {r[4] for r in primary_rows}, key=lambda m: sum(x[11] for x in primary_rows if x[4] == m)
         )
-        unit_labels = {r[5] for r in items if r[6] != UNKNOWN_UNIT}
+        # One label when every key states the same unit (None: the source states none); otherwise MIXED_UNITS, and
+        # each series response carries its own unit.
+        unit_labels = {r[5] if r[6] != UNKNOWN_UNIT else None for r in items}
         geography: Geography = GEOGRAPHY.get(meta[1]) or (
             "region" if all(r[8] == 1 for r in items) else "national"
         )
@@ -198,7 +222,7 @@ def datasets(
                         key=lambda t: (t != primary, PRIMARY_ORDER.index(t) if t in PRIMARY_ORDER else 99),
                     )
                 ],
-                price_unit_label=sorted(unit_labels)[0] if len(unit_labels) == 1 else None,
+                price_unit_label=next(iter(unit_labels)) if len(unit_labels) == 1 else MIXED_UNITS,
                 coverage_start=min(r[9] for r in items),
                 coverage_end=max(r[10] for r in items),
                 source_url=_source_url(meta[1]),
@@ -272,6 +296,11 @@ def series(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: ObservationSer
             ).fetchall()
         ]
     else:
+        if (end - start).days // DAYS_PER_PERIOD[freq] > MAX_INLINE_ROWS:  # before any period is generated
+            raise UnprocessableData(
+                f"Oyna juda uzun (eng ko‘pi {MAX_INLINE_ROWS} davr). Oynani qisqartiring yoki chastotani kattalashtiring.",
+                code="window_too_long",
+            )
         periods = _periods(con, freq, start, end)
     if len(periods) > MAX_INLINE_ROWS:
         raise UnprocessableData(
@@ -392,6 +421,8 @@ def series(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: ObservationSer
         )
     if freq != source_freq:
         limitations.append(f"Manba chastotasi {source_freq}; qator {freq} bo‘yicha yig‘ilgan.")
+    if note := _coverage_note(con, last, source_freq):
+        limitations.append(note)
     if meta[3] == Provenance.synthetic_evaluation.value:
         limitations.append("Sintetik baholash — tashkilotchi namunasi: bozor yoki chakana narx emas.")
     if meta[3] == Provenance.simulation_output.value:
@@ -546,6 +577,8 @@ def factors(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: FactorSeriesR
         )
     if truncated:
         limitations.append(f"Faqat oxirgi {req.limit} davr ko‘rsatilgan.")
+    if note := _coverage_note(con, last, source_freq):
+        limitations.append(note)
     if classes[0] in NON_OBSERVED:
         limitations.append("Sintetik baholash to‘plamining o‘z kursi: rasmiy MB kursi emas.")
     files = con.execute(

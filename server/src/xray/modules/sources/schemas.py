@@ -2,15 +2,35 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import Field
 
+from xray.contracts.sources import (
+    CalendarBrief,
+    DatasetFileOut,
+    DatasetInventoryOut,
+    FreshnessOut,
+    FreshnessStatus,
+    LineageOut,
+    RunBrief,
+    SnapshotOut,
+)
 from xray.core.schemas import ApiModel, JobRef, Provenance
 
+__all__ = [  # the models shared with other screens live in xray.contracts.sources
+    "CalendarBrief",
+    "DatasetFileOut",
+    "DatasetInventoryOut",
+    "FreshnessOut",
+    "FreshnessStatus",
+    "LineageOut",
+    "RunBrief",
+    "SnapshotOut",
+]
+
 Decision = Literal["accept", "accept_with_limitations", "reject", "keep_quarantined"]
-FreshnessStatus = Literal["fresh", "stale", "static", "never"]
 
 
 class DatasetBrief(ApiModel):
@@ -26,26 +46,6 @@ class FileKindOut(ApiModel):
     expected_columns: list[str]
     column_patterns: list[str]
     mapping_version: int | None = None
-
-
-class RunBrief(ApiModel):
-    id: str
-    status: str
-    mode: str
-    started_at: datetime | None
-    finished_at: datetime | None
-    stats: dict[str, Any] = Field(default_factory=dict)
-
-
-class FreshnessOut(ApiModel):
-    source_id: str
-    expected_cadence: str | None  # ISO 8601 duration (P1D, P7D, P1M) or "static"
-    status: FreshnessStatus
-    last_received_at: datetime | None  # newest file received
-    last_success_at: datetime | None  # newest succeeded or partially succeeded run
-    data_coverage_end: date | None  # newest observation in the current snapshot
-    age_days: int | None  # days since the newest observation
-    note: str | None = None
 
 
 class SourceOut(ApiModel):
@@ -131,37 +131,6 @@ class UploadOut(ApiModel):
     run_id: str | None  # the recorded no-op run, when the file is a duplicate
 
 
-class CalendarBrief(ApiModel):
-    calendar_id: str
-    basis: str  # official_schedule | weekday_rule | observed_activity
-    days: int
-    trading_days: int
-
-
-class DatasetFileOut(ApiModel):
-    file_id: str
-    name: str
-    sha256: str
-    bytes: int
-    rows: int
-    origin_ref: str | None
-
-
-class DatasetInventoryOut(ApiModel):
-    dataset_id: str
-    source_id: str
-    label: str
-    data_class: Provenance
-    observation_kind: str
-    coverage_start: date | None
-    coverage_end: date | None
-    rows: int
-    notes: list[str]
-    calendar: CalendarBrief | None
-    files: list[DatasetFileOut]
-    snapshot_id: str
-
-
 class QualityRuleOut(ApiModel):
     rule_id: str
     title: str
@@ -228,42 +197,6 @@ class RecordDecisionOut(ApiModel):
     supersedes_id: str | None
     at: datetime
     applies_from: str  # "next snapshot": decisions take effect when a snapshot is built
-
-
-class LineageOut(ApiModel):
-    dataset_id: str
-    data_class: Provenance
-    observation_id: str
-    table: str
-    obs_date: date
-    entity_label: str
-    product_key: str
-    price_type: str | None
-    value: str | None  # exact decimal as text
-    unit_label: str | None
-    reliability_state: str | None
-    file: DatasetFileOut | None
-    line: int
-    ingestion_runs: list[RunBrief]
-    raw: dict[str, str] | None  # the verbatim source row when it is safe to show (identities masked as codes)
-    snapshot_id: str
-
-
-class SnapshotOut(ApiModel):
-    id: str
-    status: str  # building | ready | failed | retired
-    is_current: bool
-    contract_version: str | None
-    code_version: str
-    created_at: datetime
-    finished_at: datetime | None
-    bytes: int | None
-    seconds: float | None
-    tables: dict[str, int]
-    datasets: list[dict[str, Any]]
-    error: dict[str, Any] | None
-    created_by: str | None  # username
-    job_id: str | None
 
 
 class SnapshotBuildIn(ApiModel):

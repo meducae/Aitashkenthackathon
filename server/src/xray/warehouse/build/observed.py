@@ -339,8 +339,18 @@ def dataset_for(source_id: str) -> DatasetOut:
 
 
 def upload_dataset(file: SourceFile) -> DatasetOut:
-    types = sorted({r.price_type for r in file.parsed.prices})
-    kind = KIND_BY_PRICE_TYPE.get(types[0], "retail_observations") if types else "retail_observations"
+    counts: dict[str, int] = {}
+    for r in file.parsed.prices:
+        k = KIND_BY_PRICE_TYPE.get(r.price_type, "retail_observations")
+        counts[k] = counts.get(k, 0) + 1
+    kind = max(sorted(counts), key=lambda k: counts[k]) if counts else "retail_observations"
+    notes = [f"Narx kuzatuvlari CSV v1; fayl e’lon qilgan sinf: {file.data_class}."]
+    if len(counts) > 1:
+        notes.append(
+            "Faylda bir nechta kuzatuv turi bor ("
+            + ", ".join(f"{k}: {counts[k]}" for k in sorted(counts))
+            + "); to‘plam turi eng ko‘p uchraganiga ko‘ra, har bir qator o‘z narx turini saqlaydi."
+        )
     return DatasetOut(
         dataset_id=f"csv_{file.sha256[:8]}",
         source_id="price_observation_csv",
@@ -348,5 +358,5 @@ def upload_dataset(file: SourceFile) -> DatasetOut:
         data_class=file.data_class or "observed_authorized",
         observation_kind=kind,
         freq="day",
-        notes=[f"Narx kuzatuvlari CSV v1; fayl e’lon qilgan sinf: {file.data_class}."],
+        notes=notes,
     )

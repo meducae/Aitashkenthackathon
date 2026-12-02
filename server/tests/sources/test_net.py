@@ -102,3 +102,16 @@ def test_client_errors_are_not_retried() -> None:
     with pytest.raises(net.FetchFailed):
         client.get("https://z.test/missing")
     assert calls["n"] == 1
+
+
+def test_a_redirect_into_a_disallowed_path_is_refused() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /Trade/Offer\n")
+        if request.url.path == "/home/monitoring":
+            return httpx.Response(302, headers={"location": "https://uzex.test/Trade/OffersSum"})
+        return httpx.Response(200, text="offers")
+
+    client, sleeps = _client(handler)
+    with pytest.raises(net.RobotsDisallowed):
+        client.get("https://uzex.test/home/monitoring?contractid=1")

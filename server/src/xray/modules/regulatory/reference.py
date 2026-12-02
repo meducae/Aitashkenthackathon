@@ -179,6 +179,9 @@ def parse_rate_workbook(data: bytes) -> list[RatePeriod]:
     """Rows of the first sheet ('Amal qilish muddati', '%'). A period that spans 01.01.2020 is split: CBU states the base
     rate exists from that day and the refinancing rate was set equal to it, so the same published value is the
     refinancing rate before and the base rate from that day."""
+    from xray.modules.sources.files import guard_archive
+
+    guard_archive(data)  # a zip bomb never reaches openpyxl
     wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     ws = wb.worksheets[0]
     periods: list[RatePeriod] = []
