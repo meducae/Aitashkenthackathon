@@ -14,6 +14,7 @@ import { useAuth } from '../../app/auth'
 import { ResultChart } from '../../charts/ResultChart'
 import {
   Badge,
+  DemoBadge,
   EmptyState,
   ErrorState,
   Link,
@@ -179,6 +180,7 @@ export default function MonitoringPage() {
         surveillancePending={datasetsQ.isPending}
         dataFreshness={canSources ? dataFreshnessQ : null}
       />
+      {surveillance && <FocusCards surveillance={surveillance} />}
       <PageGrid>
         <MarketPanels productKey={filters.product} onProductChange={(product) => update({ product })} />
         <Region span={12}>
@@ -233,7 +235,8 @@ function StatusStrip({
   const casesQ = useOpenCaseCount(canCases)
   // Without a surveillance dataset (and not loading one) its two figures have no source to read.
   const noDataset = !dataset && !surveillancePending
-  const sample = surveillance?.demo ? dataset?.label : undefined
+  // Each surveillance figure names its data class and source: the organizer's sample carries the Kpi's own demo badge.
+  const source = dataset ? <KpiSource surveillance={surveillance} /> : undefined
 
   return (
     <KpiStrip label="Monitoring holati">
@@ -241,19 +244,120 @@ function StatusStrip({
         <Kpi
           label="Yuqori ustuvorlikdagi signallar"
           {...(noDataset ? { status: 'unavailable' as const, unavailableText: 'Kuzatuv to‘plami yo‘q' } : countCell(highQ, surveillancePending))}
-          meta={leadsQ.data && !leadsQ.isPlaceholderData ? `Jami signallar: ${formatNumber(leadsQ.data.total ?? 0)}` : sample}
+          unit="ta"
+          meta={
+            <>
+              {leadsQ.data && !leadsQ.isPlaceholderData && <span>Jami signallar: {formatNumber(leadsQ.data.total ?? 0)}</span>}
+              {source}
+            </>
+          }
           demo={surveillance?.demo}
         />
       )}
       <Kpi
         label="Davom etayotgan o‘sish epizodlari"
         {...(noDataset ? { status: 'unavailable' as const, unavailableText: 'Kuzatuv to‘plami yo‘q' } : countCell(episodesQ, surveillancePending))}
-        meta={dataset?.coverage_end ? `Holat: ${formatDate(dataset.coverage_end)}` : undefined}
+        unit="ta"
+        meta={
+          <>
+            {dataset?.coverage_end && <span>Holat: {formatDate(dataset.coverage_end)}</span>}
+            {source}
+          </>
+        }
         demo={surveillance?.demo}
       />
-      {canCases && <Kpi label="Ochiq tekshiruvlar" {...countCell(casesQ)} meta="Sizga ko‘rinadiganlari" />}
+      {canCases && <Kpi label="Ochiq tekshiruvlar" {...countCell(casesQ)} unit="ta" meta="Sizga ko‘rinadiganlari" />}
       {dataFreshness && <OverdueKpi query={dataFreshness} />}
     </KpiStrip>
+  )
+}
+
+/** A surveillance figure's source line: its dataset, and the data class unless the Kpi already shows the demo badge. */
+function KpiSource({ surveillance }: { surveillance: Surveillance | null }) {
+  if (!surveillance) return null
+  const { dataset, demo } = surveillance
+  return (
+    <span className={styles.kpiSource}>
+      <span>Manba: {dataset.label}</span>
+      {!demo && <DataClassBadge value={dataset.data_class} size="sm" />}
+    </span>
+  )
+}
+
+const FOCUS = 3
+
+/**
+ * The command view's focus row: the first ongoing episodes and the first leads in the service's priority order, as
+ * compact cards linking to their series. It reads the same pages as the strip and the panels (shared cache).
+ */
+function FocusCards({ surveillance }: { surveillance: Surveillance }) {
+  const { dataset, demo } = surveillance
+  const { can } = useAuth()
+  const canSignals = can('signals.read')
+  const episodesQ = useEpisodes(episodesQuery(dataset))
+  const leadsQ = useSignals(canSignals ? leadsQuery(dataset) : null)
+  const episodesReady = !episodesQ.isPending && !episodesQ.isPlaceholderData
+  const leadsReady = !canSignals || (!leadsQ.isPending && !leadsQ.isPlaceholderData)
+  const episodes = episodesReady && !episodesQ.isError ? (episodesQ.data?.items ?? []).slice(0, FOCUS) : []
+  const leads = canSignals && leadsReady && !leadsQ.isError ? (leadsQ.data?.items ?? []).slice(0, FOCUS) : []
+  // Errors are stated by the panels below; here only what loaded is shown.
+  if (episodesReady && leadsReady && episodes.length === 0 && leads.length === 0) {
+    if (episodesQ.isError || leadsQ.isError) return null
+    return (
+      <section className={styles.focus} aria-label="Diqqat markazida">
+        <p className={styles.muted}>Diqqat markazida: {dataset.label} bo‘yicha davom etayotgan epizod yoki signal yo‘q.</p>
+      </section>
+    )
+  }
+  return (
+    <section className={styles.focus} aria-label="Diqqat markazida">
+      <ul className={styles.focusList}>
+        {!episodesReady && <li className={styles.focusCard} aria-busy="true"><Skeleton shape="block" height="4.5rem" /></li>}
+        {episodes.map((e) => (
+          <li key={`e-${e.id}`} className={styles.focusCard}>
+            <span className={styles.focusKind}>
+              O‘sish epizodi
+              {demo ? <DemoBadge /> : <DataClassBadge value={dataset.data_class} size="sm" />}
+            </span>
+            <Link href={episodeHref(e, demo)} className={styles.clamp}>
+              <span title={e.entity_label}>{e.entity_label}</span>
+            </Link>
+            <span className={styles.mutedClamp} title={seriesLabel(dataset, e.product_key, e.price_type)}>
+              {seriesLabel(dataset, e.product_key, e.price_type)}
+            </span>
+            <span className={styles.focusMeta}>
+              <span>Jami R {formatPercent(e.cumulative_pct, 2)}</span>
+              <span>Boshlangan: {formatDate(e.start_date)}</span>
+            </span>
+          </li>
+        ))}
+        {!leadsReady && <li className={styles.focusCard} aria-busy="true"><Skeleton shape="block" height="4.5rem" /></li>}
+        {leads.map((s) => {
+          const href = signalHref(s, dataset.dataset_id, demo)
+          return (
+            <li key={`s-${s.id}`} className={styles.focusCard}>
+              <span className={styles.focusKind}>
+                Signal
+                <PriorityBadge tier={s.priority_tier} />
+                {demo && <DemoBadge />}
+              </span>
+              {href ? (
+                <Link href={href} className={styles.clamp2}>
+                  <span title={s.title}>{s.title}</span>
+                </Link>
+              ) : (
+                <span className={styles.clamp2} title={s.title}>
+                  {s.title}
+                </span>
+              )}
+              <span className={styles.focusMeta}>
+                {s.start_date === s.end_date ? formatDate(s.end_date) : `${formatDate(s.start_date)} – ${formatDate(s.end_date)}`}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

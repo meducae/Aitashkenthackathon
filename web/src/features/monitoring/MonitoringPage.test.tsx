@@ -236,6 +236,22 @@ describe('MonitoringPage', () => {
     expect(screen.queryByText('Namuna maʼlumot')).toBeNull()
   })
 
+  it('opens with a focus row: the first ongoing episodes and leads as compact cards linking to their series', async () => {
+    stubApi(routes)
+    renderAt('/monitoring')
+    const focus = await screen.findByRole('region', { name: 'Diqqat markazida' })
+    expect((await within(focus).findByRole('link', { name: 'Korxona E1' })).getAttribute('href')).toMatch(/^\/uzex\/E1\?/)
+    expect(plain(within(focus).getByText(/^Jami R /).textContent)).toBe('Jami R +3,10%')
+    expect((await within(focus).findByRole('link', { name: 'Keskin kunlik o‘sish' })).getAttribute('href')).toBe(
+      '/uzex/E1?dataset=uzex_sugar&product=sugar&price_type=range_min&date=2024-01-05',
+    )
+    // A lead without a seller has no series to open.
+    expect(within(focus).getByText('Mahsulot bo‘yicha o‘sish').closest('a')).toBeNull()
+    // Each surveillance figure names its source; observed data carries no demo badge.
+    expect(within(screen.getByLabelText('Monitoring holati')).getAllByText(/^Manba: /)).toHaveLength(2)
+    expect(within(focus).queryByText('Namuna maʼlumot')).toBeNull()
+  })
+
   it('opens the market panels on the product in the URL', async () => {
     const calls = stubApi(routes)
     renderAt('/monitoring?product=apples~53b11850')
