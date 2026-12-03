@@ -339,3 +339,23 @@
   border-bottom: 1px solid var(--tz-color-border);
   font-size: var(--tz-text-sm);
 }
+
+/* Price changes from the service, in the market colours (the sign and arrow stay printed). */
+.up,
+.down {
+  display: inline-block;
+  padding: 0 var(--tz-space-1);
+  border-radius: var(--tz-radius-1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.up {
+  color: var(--tz-color-up-text);
+  background: var(--tz-color-up-soft);
+}
+
+.down {
+  color: var(--tz-color-down-text);
+  background: var(--tz-color-down-soft);
+}

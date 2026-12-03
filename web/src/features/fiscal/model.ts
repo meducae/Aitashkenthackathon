@@ -42,9 +42,9 @@ export const STATE_LOOK: Record<string, Look> = {
   verified: { label: 'Organ tasdiqlagan', tone: 'success', icon: 'verified' },
   accepted: { label: 'Qabul qilingan', tone: 'success', icon: 'check-circle' },
   accepted_with_limitations: { label: 'Cheklov bilan qabul', tone: 'info', icon: 'info' },
-  pending_verification: { label: 'Tekshiruv kutilmoqda', tone: 'neutral', icon: 'hourglass' },
+  pending_verification: { label: 'Tekshiruv kutilmoqda', tone: 'info', icon: 'hourglass' },
   quarantined: { label: 'Karantinda', tone: 'warning', icon: 'warning' },
-  corrected: { label: 'Tuzatilgan', tone: 'neutral', icon: 'edit' },
+  corrected: { label: 'Tuzatilgan', tone: 'primary', icon: 'edit' },
   reversed: { label: 'To‘liq qaytarilgan', tone: 'neutral', icon: 'refund' },
   rejected: { label: 'Rad etilgan', tone: 'critical', icon: 'critical' },
 }

@@ -181,7 +181,7 @@ export default function RetailPage({ today }: { today?: string }) {
   }
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-density="compact">
       <PageHeader
         title="Chakana narxlar"
         description="Ruxsatli eksportlardagi javon narxlari, aksiyalar va mavjudlik. Tarmoq narxi filiallarga tarqatilmaydi; yig‘ish muvaffaqiyatsizligi mahsulot yo‘qligi deb hisoblanmaydi."

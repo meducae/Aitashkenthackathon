@@ -105,7 +105,7 @@ export default function FiscalPage() {
   }
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-density="compact">
       <PageHeader
         title="Fiskal cheklar"
         description="Chek dalillari va ularning yaxlitligi. Sotuvchilar faqat kalitli kodlar bilan ko‘rsatiladi."
