@@ -163,9 +163,9 @@ them.
 
 ## 5. Screenshot states (phase B)
 
-**Not for the deck.** In the final, `/cheklar` and `/chakana` are hidden from the navigation (`ready = false`,
-docs/PRODUCT.md, 2026-12-03) and are next stages. Don't capture them for slides. The states below stay for a juror who
-asks to see the retail engines by URL; the §1–§4 facts are unchanged.
+**In the final**, `/cheklar` and `/chakana` are visible in the «Ma’lumot» group (user, 2026-12-04 00:25); decision 72. Whether the deck
+shows them is the deck owners' call. Any capture keeps the «Namuna ma’lumot» banner visible; the §1–§4 facts are
+unchanged.
 
 Sign in at `/kirish` with the judge persona "Tahlilchi (hakam)" (one tap). Every retail state shows the
 "Namuna ma’lumot" banner, and every screenshot must keep it visible.
