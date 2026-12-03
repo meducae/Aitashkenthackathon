@@ -95,6 +95,23 @@ const NOT_MEASURABLE = 'o‘lchanmaydi'
 const noTargets = (r: Row) => r.scenario.targets === 0
 const scored = (r: Row, x: Ratio | undefined) => (noTargets(r) ? NOT_MEASURABLE : ratio(x))
 
+/**
+ * Aniqlik@5's ceiling, from the evaluation itself: each sample has five slots, so with T targets in S samples at most
+ * min(T, 5S) of the 5S slots can be hits (one hidden episode per sample caps it at 20 %). Null when there is no ceiling
+ * below 100 % or nothing to compute it from.
+ */
+function precisionCeiling(rows: Row[]): string | null {
+  const r = rows.find((x) => (x.scenario.targets ?? 0) > 0 && (x.scenario.samples ?? 0) > 0 && (x.scenario.precision_at_5?.denominator ?? 0) > 0)
+  if (!r) return null
+  const targets = r.scenario.targets ?? 0
+  const samples = r.scenario.samples ?? 1
+  const slots = r.scenario.precision_at_5?.denominator ?? 1
+  const ceiling = Math.min(targets, slots) / slots
+  if (ceiling >= 1) return null
+  const perSample = targets / samples
+  return `Aniqlik@5: har namunada ${formatNumber(perSample, Number.isInteger(perSample) ? 0 : 1)} maqsad: eng ko‘pi ${formatPercent(ceiling * 100, 0, false)}.`
+}
+
 interface Row {
   e: DetectorEvaluation
   value: unknown
@@ -142,6 +159,7 @@ function EvaluationTable({ rows }: { rows: DetectorEvaluation[] }) {
   ]
   return (
     <>
+      {precisionCeiling(flat) && <p className={styles.note}>{precisionCeiling(flat)}</p>}
       {flat.some(noTargets) && (
         <p className={styles.note}>
           Yashirin kelishuvsiz ssenariy (maqsadlar 0): aniqlik, qamrov va kechikish o‘lchanmaydi; soxta kartalar sanaladi.

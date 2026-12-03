@@ -51,6 +51,19 @@ describe('EvaluationPanel', () => {
     expect(url.searchParams.get('tab')).toBe('detectors')
   })
 
+  it('notes the Aniqlik@5 ceiling the evaluation itself sets: one target a sample caps it at 20 %', async () => {
+    const oneEach = structuredClone(recordedEval) as typeof recordedEval
+    const scenario = (oneEach.metrics as { by_value: { scenario: Record<string, unknown> }[] }).by_value[0].scenario
+    scenario.samples = 15
+    scenario.targets = 15
+    scenario.precision_at_5 = { value: 0.2, numerator: 15, denominator: 75 }
+    stubApi((call) =>
+      call.url.pathname.endsWith('/detector-evaluations') ? { body: { ...REC.evaluations, items: [oneEach] } } : recorded(call),
+    )
+    renderPanel()
+    expect(await screen.findByText(/^Aniqlik@5: har namunada 1 maqsad: eng ko‘pi 20\s?%\.$/)).toBeTruthy()
+  })
+
   it('shows the measured precision when the scenario hides coordination', async () => {
     const withTargets = structuredClone(recordedEval) as typeof recordedEval
     const scenario = (withTargets.metrics as { by_value: { scenario: Record<string, unknown> }[] }).by_value[0].scenario
