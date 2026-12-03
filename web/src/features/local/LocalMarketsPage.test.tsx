@@ -613,6 +613,15 @@ describe('LocalMarketsPage: republic, region, district (directive 09 §11)', () 
     expect(calls.filter((u) => u.pathname.endsWith('/observations/regions'))).toHaveLength(0)
   })
 
+  it('puts Mezon beside the evidence: «Dalilni ochish» only once the source row has loaded, and it opens the source rows', async () => {
+    stubApi(api())
+    renderAt('/hududlar?region=1726&district=1726290')
+    const sheet = await screen.findByRole('article', { name: 'Shakar, Yashnobod' })
+    await within(sheet).findByText('narxtahlil-2026-11-25.csv')
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Dalilni ochish' }))
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Manba')
+  })
+
   it('puts the region’s own row above its districts only when it shares their published unit', async () => {
     stubApi(api({ regions: (url) => ({ body: regionsResult({ period: url.searchParams.get('period'), published: true }) }) }))
     renderAt('/hududlar?viloyat=1726')

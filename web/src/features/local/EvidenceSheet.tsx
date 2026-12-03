@@ -5,6 +5,7 @@
  * row has no observation id, the sheet says the source line is not available; it never shows one as available.
  */
 import type { UseQueryResult } from '@tanstack/react-query'
+import { useRef } from 'react'
 import { problemMessage } from '../../api/client'
 import { Chart } from '../../charts/Chart'
 import { Notice, Skeleton } from '../../design-system/components'
@@ -12,6 +13,7 @@ import { Icon } from '../../design-system/icons/Icon'
 import { Swap } from '../../design-system/motionPrimitives'
 import { formatDate } from '../../lib/format'
 import { HypothesisEntry, type CaseScope } from '../hypotheses/entry'
+import { Mezon, type MezonState } from '../mezon'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
 import { isDataClass } from '../shared/dataClass'
 import { useLineages, type LineageOut } from '../shared/sourcesApi'
@@ -284,13 +286,26 @@ export function EvidenceSheet({
   // Both rows behind the change (shared lineage cache with the other evidence screens).
   const ids = row?.observationId ? [row.observationId, ...(row.previousObservationId ? [row.previousObservationId] : [])] : []
   const [lineage, previousLineage] = useLineages(datasetId, ids) as [UseQueryResult<LineageOut>?, UseQueryResult<LineageOut>?]
+  const sourcesRef = useRef<HTMLElement>(null)
 
   if (!district) {
     return (
       <div className={styles.sheetEmpty}>
+        <Mezon size="compact" state="kutish" />
         <p>Tumanni xaritada yoki jadvalda tanlang: qiymat, oldingi kuzatuvdan o‘zgarish va manba satri shu yerda ochiladi.</p>
       </div>
     )
+  }
+
+  // Mezon (decision 74): «tanlash» once a district is chosen, «dalil tayyor» only when the chosen week's source row has
+  // loaded with real data, «kutish» otherwise (no row that week, no source row to read, an error). Its «Dalilni ochish»
+  // brings the source rows into view and focus.
+  const mezon: MezonState = !row?.observationId ? 'kutish' : lineage?.data ? 'dalil_tayyor' : lineage?.isError ? 'kutish' : 'tanlash'
+  const openSources = () => {
+    const el = sourcesRef.current
+    if (!el) return
+    el.scrollIntoView?.({ block: 'nearest' })
+    el.focus()
   }
 
   const title = `${productLabel}, ${district.label}`
@@ -304,9 +319,12 @@ export function EvidenceSheet({
     <Swap swapKey={`${district.soato}:${period}`} token="panel">
       <article className={styles.sheet} aria-labelledby="evidence-title">
         <header className={styles.sheetHeader}>
-          <h2 id="evidence-title" className={styles.sheetTitle}>
-            {title}
-          </h2>
+          <div className={styles.sheetHeading}>
+            <h2 id="evidence-title" className={styles.sheetTitle}>
+              {title}
+            </h2>
+            <Mezon size="compact" state={mezon} selectionKey={district.soato} onOpenEvidence={mezon === 'dalil_tayyor' ? openSources : undefined} />
+          </div>
           <div className={styles.sheetMeta}>
             <DataClassBadge value={dataClass} size="sm" />
             <span>{datasetLabel}</span>
@@ -351,7 +369,7 @@ export function EvidenceSheet({
             {series.length > 1 ? <SeriesChart series={series} published={published} period={period} unit={value.unit} label={title} /> : null}
             <p className={styles.caption}>Nuqtalar — kuzatilgan haftalar; ular orasidagi kunlar kuzatilmagan.</p>
 
-            <section className={styles.sources} aria-label="Manba">
+            <section ref={sourcesRef} tabIndex={-1} className={styles.sources} aria-label="Manba">
               <h3 className={styles.sourcesTitle}>Manba</h3>
               <dl className={styles.facts}>
                 <dt>Manba</dt>
