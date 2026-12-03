@@ -921,6 +921,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/surveillance/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ko‘lam bo‘yicha hisoblar: har biri o‘z birligi bilan (hodisa yoki qator) */
+        get: operations["get_summary_api_v1_surveillance_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveillance/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hodisalar: bir shartnomaning min va maks epizodlari va signallari bitta davr ostida */
+        get: operations["get_events_api_v1_surveillance_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveillance/movers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eng ko‘p oshgan va pasaygan qatorlar: bitta taqqoslanadigan davr */
+        get: operations["get_movers_api_v1_surveillance_movers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveillance/price-episodes": {
         parameters: {
             query?: never;
@@ -5781,6 +5832,8 @@ export interface components {
             stale: boolean;
             /** Signal Ids */
             signal_ids?: string[];
+            /** Source Pages */
+            source_pages?: components["schemas"]["SourcePage"][];
         };
         /**
          * EpisodeBenchmark
@@ -5974,6 +6027,47 @@ export interface components {
             /** Label Uz */
             label_uz: string;
         };
+        /** EventMember */
+        EventMember: {
+            /** Episode Id */
+            episode_id: string;
+            /** Episode Key */
+            episode_key: string;
+            /** Series Key */
+            series_key: string;
+            /** Price Type */
+            price_type: string;
+            /** Price Type Label */
+            price_type_label: string;
+            /**
+             * Before Date
+             * Format: date
+             */
+            before_date: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /** Before Price */
+            before_price: string;
+            /** End Price */
+            end_price: string;
+            /** Cumulative Pct */
+            cumulative_pct: number;
+            /** Increases */
+            increases: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ongoing" | "closed";
+        };
         /** EventOriginRef */
         EventOriginRef: {
             /**
@@ -5997,6 +6091,39 @@ export interface components {
             simulation_run_id?: string | null;
             /** Rule Version */
             rule_version?: string | null;
+        };
+        /** EventSignal */
+        EventSignal: {
+            /** Signal Id */
+            signal_id: string;
+            /** Signal Key */
+            signal_key: string;
+            /** Kind */
+            kind: string;
+            /** Kind Label */
+            kind_label: string;
+            /** Rule Id */
+            rule_id: string;
+            /** Rule Version */
+            rule_version: string;
+            /** Price Type */
+            price_type: string | null;
+            /** Title */
+            title: string;
+            /** Priority Tier */
+            priority_tier: string;
+            /** State */
+            state: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
         };
         /** EventSourceFile */
         EventSourceFile: {
@@ -8984,6 +9111,52 @@ export interface components {
             /** Active */
             active: boolean;
         };
+        /** MoverRow */
+        MoverRow: {
+            /** Series Key */
+            series_key: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Entity Label */
+            entity_label: string;
+            /** Product Key */
+            product_key: string;
+            /** Product Label */
+            product_label: string;
+            /** Price Type */
+            price_type: string;
+            /** Price Type Label */
+            price_type_label: string;
+            /** Unit Label */
+            unit_label: string;
+            /** Contract Ids */
+            contract_ids: string[];
+            /**
+             * From Date
+             * Format: date
+             */
+            from_date: string;
+            /**
+             * To Date
+             * Format: date
+             */
+            to_date: string;
+            /** From Price */
+            from_price: string;
+            /** To Price */
+            to_price: string;
+            /** Pct */
+            pct: number;
+        };
+        /** MoversWindow */
+        MoversWindow: {
+            /** From Date */
+            from_date: string | null;
+            /** To Date */
+            to_date: string | null;
+            /** Basis */
+            basis: string;
+        };
         /** MxikMappingOut */
         MxikMappingOut: {
             /** Code */
@@ -9659,6 +9832,22 @@ export interface components {
         Page_SourceProductOut_: {
             /** Items */
             items: components["schemas"]["SourceProductOut"][];
+            /** Total */
+            total?: number | null;
+            /** Limit */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[SurveillanceEvent] */
+        Page_SurveillanceEvent_: {
+            /** Items */
+            items: components["schemas"]["SurveillanceEvent"][];
             /** Total */
             total?: number | null;
             /** Limit */
@@ -12183,6 +12372,18 @@ export interface components {
             /** Network Enabled */
             network_enabled: boolean;
         };
+        /**
+         * SourcePage
+         * @description The source's own page for one contract over given days (uzex.uz /home/monitoring?contractid=…&start=…&end=…,
+         *     end exclusive), from the observation's stored page URL (surveillance/sources.py). Absent where no page URL with a
+         *     contract id is stored.
+         */
+        SourcePage: {
+            /** Contract Id */
+            contract_id: string;
+            /** Url */
+            url: string;
+        };
         /** SourceProductOut */
         SourceProductOut: {
             /** Id */
@@ -12389,6 +12590,23 @@ export interface components {
             /** Refs */
             refs?: components["schemas"]["ResultRef"][];
         };
+        /** SummaryCount */
+        SummaryCount: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "events_open" | "signals_open" | "events_ongoing" | "episodes_ongoing" | "data_limits";
+            /** Label */
+            label: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "event" | "row";
+            /** Value */
+            value: number;
+        };
         /** SurveillanceDataset */
         SurveillanceDataset: {
             /** Dataset Id */
@@ -12410,6 +12628,90 @@ export interface components {
             series_count: number;
             /** Source Url */
             source_url: string | null;
+        };
+        /**
+         * SurveillanceEvent
+         * @description One contract's move over one window: its min and max episodes and every signal on them (events.py).
+         */
+        SurveillanceEvent: {
+            /** Event Key */
+            event_key: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Data Class */
+            data_class: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Entity Label */
+            entity_label: string;
+            /** Product Key */
+            product_key: string;
+            /** Product Label */
+            product_label: string;
+            /** Unit Label */
+            unit_label: string | null;
+            /** Contract Ids */
+            contract_ids: string[];
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * End Date
+             * Format: date
+             */
+            end_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ongoing" | "closed";
+            /** Open */
+            open: boolean;
+            /**
+             * Priority Tier
+             * @enum {string}
+             */
+            priority_tier: "high" | "medium" | "low" | "info" | "none";
+            /** Members */
+            members: components["schemas"]["EventMember"][];
+            /** Signals */
+            signals: components["schemas"]["EventSignal"][];
+            /** Source Pages */
+            source_pages: components["schemas"]["SourcePage"][];
+        };
+        /**
+         * SurveillanceMovers
+         * @description GET /surveillance/movers: rises and falls on one comparable window (movers.py).
+         */
+        SurveillanceMovers: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Data Class */
+            data_class: string;
+            /** As Of */
+            as_of: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "all" | "social_basket";
+            /** Scope Label */
+            scope_label: string;
+            /** Scope Basis */
+            scope_basis: string;
+            window: components["schemas"]["MoversWindow"];
+            /** Ranked */
+            ranked: number;
+            /** Left Out */
+            left_out: number;
+            /** Guarded */
+            guarded: number;
+            /** Rises */
+            rises: components["schemas"]["MoverRow"][];
+            /** Falls */
+            falls: components["schemas"]["MoverRow"][];
         };
         /**
          * SurveillanceOverview
@@ -12519,6 +12821,41 @@ export interface components {
              * @enum {string}
              */
             priority_tier: "high" | "medium" | "low" | "info";
+        };
+        /**
+         * SurveillanceSummary
+         * @description GET /surveillance/summary: the counts of one dataset's latest run in one scope, each with its unit.
+         */
+        SurveillanceSummary: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Data Class */
+            data_class: string;
+            /** Snapshot Id */
+            snapshot_id: string;
+            /** Run Id */
+            run_id: string | null;
+            /** As Of */
+            as_of: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "all" | "social_basket";
+            /** Scope Label */
+            scope_label: string;
+            /** Scope Basis */
+            scope_basis: string;
+            /** Product Id */
+            product_id?: string | null;
+            /** Product Key */
+            product_key?: string[];
+            /** Products */
+            products: number;
+            /** Series */
+            series: number;
+            /** Counts */
+            counts: components["schemas"]["SummaryCount"][];
         };
         /** SweepSpec */
         SweepSpec: {
@@ -12992,7 +13329,9 @@ export type EvaluationRef = components['schemas']['EvaluationRef'];
 export type EvaluationReview = components['schemas']['EvaluationReview'];
 export type EvaluationReviewOut = components['schemas']['EvaluationReviewOut'];
 export type EventMarker = components['schemas']['EventMarker'];
+export type EventMember = components['schemas']['EventMember'];
 export type EventOriginRef = components['schemas']['EventOriginRef'];
+export type EventSignal = components['schemas']['EventSignal'];
 export type EventSourceFile = components['schemas']['EventSourceFile'];
 export type EvidenceBlock = components['schemas']['EvidenceBlock'];
 export type EvidenceCreate = components['schemas']['EvidenceCreate'];
@@ -13106,6 +13445,8 @@ export type MethodologyBlock = components['schemas']['MethodologyBlock'];
 export type ModelReference = components['schemas']['ModelReference'];
 export type ModelScore = components['schemas']['ModelScore'];
 export type MonitoringRule = components['schemas']['MonitoringRule'];
+export type MoverRow = components['schemas']['MoverRow'];
+export type MoversWindow = components['schemas']['MoversWindow'];
 export type MxikMappingOut = components['schemas']['MxikMappingOut'];
 export type MxikOut = components['schemas']['MxikOut'];
 export type NarrativeBlock = components['schemas']['NarrativeBlock'];
@@ -13145,6 +13486,7 @@ export type PageScreeningRunOut = components['schemas']['Page_ScreeningRunOut_']
 export type PageSessionSummary = components['schemas']['Page_SessionSummary_'];
 export type PageSignalOut = components['schemas']['Page_SignalOut_'];
 export type PageSourceProductOut = components['schemas']['Page_SourceProductOut_'];
+export type PageSurveillanceEvent = components['schemas']['Page_SurveillanceEvent_'];
 export type PageSurveillanceSignal = components['schemas']['Page_SurveillanceSignal_'];
 export type ParallelMove = components['schemas']['ParallelMove'];
 export type ParallelPeer = components['schemas']['ParallelPeer'];
@@ -13254,6 +13596,7 @@ export type SnapshotOut = components['schemas']['SnapshotOut'];
 export type SourceFileOut = components['schemas']['SourceFileOut'];
 export type SourceFileRef = components['schemas']['SourceFileRef'];
 export type SourceOut = components['schemas']['SourceOut'];
+export type SourcePage = components['schemas']['SourcePage'];
 export type SourceProductOut = components['schemas']['SourceProductOut'];
 export type SourceRef = components['schemas']['SourceRef'];
 export type StateChangeOut = components['schemas']['StateChangeOut'];
@@ -13261,11 +13604,15 @@ export type StatusChange = components['schemas']['StatusChange'];
 export type StoredResult = components['schemas']['StoredResult'];
 export type Suggestion = components['schemas']['Suggestion'];
 export type SummaryBlock = components['schemas']['SummaryBlock'];
+export type SummaryCount = components['schemas']['SummaryCount'];
 export type SurveillanceDataset = components['schemas']['SurveillanceDataset'];
+export type SurveillanceEvent = components['schemas']['SurveillanceEvent'];
+export type SurveillanceMovers = components['schemas']['SurveillanceMovers'];
 export type SurveillanceOverview = components['schemas']['SurveillanceOverview'];
 export type SurveillanceRunOut = components['schemas']['SurveillanceRunOut'];
 export type SurveillanceRunRequest = components['schemas']['SurveillanceRunRequest'];
 export type SurveillanceSignal = components['schemas']['SurveillanceSignal'];
+export type SurveillanceSummary = components['schemas']['SurveillanceSummary'];
 export type SweepSpec = components['schemas']['SweepSpec'];
 export type SystemStatus = components['schemas']['SystemStatus'];
 export type TargetCheck = components['schemas']['TargetCheck'];
@@ -15000,6 +15347,111 @@ export interface operations {
             };
         };
     };
+    get_summary_api_v1_surveillance_summary_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                scope?: "all" | "social_basket";
+                product_id?: string | null;
+                product_key?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveillanceSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_events_api_v1_surveillance_events_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                scope?: "all" | "social_basket";
+                product_id?: string | null;
+                product_key?: string[];
+                status?: ("open" | "ongoing") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SurveillanceEvent_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_movers_api_v1_surveillance_movers_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                scope?: "all" | "social_basket";
+                product_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveillanceMovers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_episodes_api_v1_surveillance_price_episodes_get: {
         parameters: {
             query: {
@@ -15008,6 +15460,7 @@ export interface operations {
                 entity_id?: string[];
                 status?: ("ongoing" | "closed") | null;
                 min_cumulative_pct?: number | null;
+                scope?: "all" | "social_basket";
                 date_from?: string | null;
                 date_to?: string | null;
                 limit?: number;
@@ -15047,6 +15500,7 @@ export interface operations {
                 product_key?: string[];
                 entity_id?: string[];
                 tier?: ("high" | "medium" | "low" | "info") | null;
+                scope?: "all" | "social_basket";
                 date_from?: string | null;
                 date_to?: string | null;
                 limit?: number;
