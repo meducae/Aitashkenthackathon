@@ -27,7 +27,7 @@ from xray.modules.observations import market_watch as mw
 from xray.modules.regulatory import service as regulatory
 from xray.modules.regulatory.cli import reference_dir
 from xray.modules.regulatory.reference import read_reference
-from xray.modules.sources import ingest
+from xray.modules.sources import ingest, regions
 from xray.settings import get_settings
 from xray.warehouse.access import context_for, invalidate_cache
 from xray.warehouse.build import build_snapshot, observed
@@ -262,3 +262,23 @@ def test_web_fixtures_follow_the_contract(name: str) -> None:
         lots = [r for r in rows if r.unit is None]
         assert lots and all(any(f.startswith(mw.LOT_NOTE) for f in r.quality.flags) for r in lots)
         assert all(Decimal(r.latest.value_min) > 1_000_000 for r in bands)  # type: ignore[arg-type]
+
+
+def test_every_row_names_its_own_place(client: Any, users: Any, snapshot: str) -> None:
+    """2026-12-03 audit: SIAT's Toshkent-city row read «Respublika» in the overview and «toshkent_shahri» in the Toshkent
+    view. Each row names the place its prices describe: a city price is never shown as the national one."""
+    users.login(client, ["analyst"])
+    rows = _rows(client.get(f"{BASE}/market-watch", params={"origin": "observed"}).json())
+    places = {(r["dataset_id"], r["place"]) for r in rows}
+    assert {p for d, p in places if d == "siat_3780"} == {"Toshkent shahri"}
+    # a series of several regions is «Barcha hududlar»; a series of one region (as in this fixture) is that region
+    allowed = {r.uz for r in regions.REGIONS} | {"Barcha hududlar"}
+    assert {p for d, p in places if d == "narxstat_weekly"} <= allowed
+    assert {p for d, p in places if d == "uzex_monitoring"} == {"Respublika"}
+    tashkent = _rows(
+        client.get(f"{BASE}/market-watch", params={"origin": "observed", "region": "1726"}).json()
+    )
+    assert {r["place"] for r in tashkent if r["dataset_id"] in ("siat_3780", "narxstat_weekly")} == {
+        "Toshkent shahri"
+    }
+    assert not any(r["place"] and "_" in r["place"] for r in tashkent)  # never a raw id

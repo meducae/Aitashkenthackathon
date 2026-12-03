@@ -287,6 +287,10 @@ class MarketWatchRow(ApiModel):
     geography: Geography | None
     region: str | None  # the unit of a region- or district-level row (SOATO)
     district: str | None
+    # The place the row's prices describe, in Uzbek: «Respublika» for national rows, the region's name for a region view
+    # or a single-region series (SIAT: «Toshkent shahri»), «Barcha hududlar» for a series pooled over regions. None:
+    # a district row (the screen names the district). A city price is never shown as the national one.
+    place: str | None = None
     unit: str | None  # normalised unit code (t, kg, l, pcs); None: the source states none
     price_unit_label: str | None  # "so‘m/t"; None: "birlik ko‘rsatilmagan" (never a unit for a lot price)
     currency: Literal["UZS"] = "UZS"

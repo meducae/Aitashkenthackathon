@@ -202,7 +202,7 @@ function Row({
 }: { row: MarketWatchRow; benchmark: boolean } & RowProps) {
   const selected = selectedKey != null && selectedKey === row.product_key
   const change = firstChange(row)
-  const place = row.geography === 'national' || !row.region ? 'Respublika' : (regionBySoato(row.region)?.label ?? row.region)
+  const place = row.place ?? (row.geography === 'national' || !row.region ? 'Respublika' : (regionBySoato(row.region)?.label ?? row.region))
   const latest = row.latest
   const price =
     latest.value != null

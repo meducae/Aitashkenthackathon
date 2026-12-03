@@ -8545,6 +8545,8 @@ export interface components {
             region: string | null;
             /** District */
             district: string | null;
+            /** Place */
+            place?: string | null;
             /** Unit */
             unit: string | null;
             /** Price Unit Label */

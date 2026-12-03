@@ -64,7 +64,7 @@ from xray.modules.observations.service import (
     _primary,
     _product_label,
 )
-from xray.modules.sources import catalog, products
+from xray.modules.sources import catalog, products, regions
 from xray.modules.sources.adapters.common import UNKNOWN_UNIT
 
 log = logging.getLogger("xray.observations.market_watch")
@@ -164,6 +164,7 @@ class _Series:
     last_day: date | None = None
     # observation ids with an open (undecided) scale-step finding in the review queue (decision 69)
     suspect: frozenset[str] = frozenset()
+    regions: set[str] = field(default_factory=set)  # the region ids the series' rows carry
 
 
 def _trunc(day: date, freq: str) -> date:
@@ -293,6 +294,8 @@ def _load(
         s = series.get(sk)
         if s is None:
             s = series[sk] = _Series(ds, key, pid, main, market, freq, unit, unit_label, level, *unit_id)
+        if rid:
+            s.regions.add(rid)
         raw[sk][(entity, day)][ptype].extend(zip(prices, oids, strict=True))
     for sk, cells in raw.items():
         s = series[sk]
@@ -333,6 +336,22 @@ SCALE_STEP_REASON = (
     "Manba qiymatida 10–1000 barobar sakrash (birlik yoki kasr xatosi ehtimoli): sifat navbatida ko‘rib "
     "chiqilmaguncha solishtirilmaydi."
 )
+
+
+NATIONAL_PLACE = "Respublika"
+ALL_REGIONS_PLACE = "Barcha hududlar"
+
+
+def _place(s: _Series) -> str | None:
+    if s.geography == "national":
+        return NATIONAL_PLACE
+    if s.geography not in ("region", "city"):
+        return None
+    rid = s.region or (next(iter(s.regions)) if len(s.regions) == 1 else None)
+    if rid:
+        region = regions.BY_ID.get(rid)
+        return region.uz if region else None
+    return ALL_REGIONS_PLACE if s.regions else None
 
 
 def _open_scale_steps(con: duckdb.DuckDBPyConnection, datasets: list[str]) -> dict[str, set[str]]:
@@ -567,6 +586,7 @@ def _row(
         freq=s.freq,  # type: ignore[arg-type]
         geography=s.geography,
         region=s.region,
+        place=_place(s),
         district=s.district,
         unit=s.unit if unit_known else None,
         price_unit_label=s.unit_label if unit_known else None,
