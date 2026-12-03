@@ -7,7 +7,7 @@ HCC platform, Nasdaq, cartel screening and the integrated workflow. Read both. T
 - PosoKanei and Keyvoto;
 - our own retail-price and fiscal-receipt capabilities.
 
-Checked on 2026-12-03 between 14:10 and 14:20:
+Checked on 2026-12-03 between 14:10 and 14:27 (the live retail figures after round 2 at 14:27):
 - the code: platform/v1 at `e2f47c3`, read-only (the cited files are identical on session/fiscal `ffc5b60`);
 - the live server: https://xray.86-106-181-114.sslip.io, read-only, signed in as the judge persona "Tahlilchi (hakam)";
 - the sources: web search on 2026-12-03, and `docs/research/posokanei-keyvoto.md` (retrieved earlier the same day).
@@ -111,7 +111,7 @@ So every statement about them is **NV**: press [P] or third-party [T].
 | A 30-day mean that includes promotions as the comparison basis | NV [P] | S1, S2 | **OV**: the same 30-day mean of observed days, with the count of observed days stated and no missing day filled | `retail/promotion.py:6-7,89-95` |
 | Two months of price history | NV [P] | S2 | **OV (sample only)**: history from the first successful collection, gaps left empty | `/chakana?bolim=tarix` |
 | Public read-only API, daily price history, `has_discount` filter | NV [T] | T1, T2 | **OV**: GET endpoints for history, promotions, availability and identity; promotion is a field, never inferred from a price drop | `GET /api/v1/retail/{history,promotions,availability,identity}` |
-| EU price comparison (20 products, VAT excluded, "not a representative basket") | NV [P] | S1 | **OP**: xray-intl's benchmark is built and tested but not in the live snapshot; see `differentiation.md` §4 | xray-intl |
+| EU price comparison (20 products, VAT excluded, "not a representative basket") | NV [P] | S1 | **OV (namuna) / OP (real)**: xray-intl's benchmark runs live on its labelled demo dataset only; the real foreign side (stat.gov.kz files) is not ingested on the server; see `differentiation.md` §4 | xray-intl, `e8308e0` |
 | Keyvoto ACI and Promo ACI: online prices, availability and promotions in real time | NV [P], self-reported | S3–S5 | **OV for the method, OP for the data**: availability states that tell a failed collection (`COLLECTION_FAILED`) from a stockout; no live retailer feed | `retail/availability.py:4-5,21` |
 | Retailer and supplier data exchange through an API (Keyvoto PXM) | NV [P], self-reported | S4 | **OV**: authorized retailer export upload (`retail_export v1`), every attempt stored, including failed ones | `POST /api/v1/retail/uploads`, `GET /api/v1/retail/contract` |
 | Measured matching quality | NV (not found) | n/a | **OV**: precision per method on reviewed links, with a Wilson 95% interval | `retail/identity.py:187-220`, `GET /api/v1/retail/precision` |
@@ -151,9 +151,15 @@ Counts from xray-data's check build of `73d69ab` (reported by xray-data):
 
 My isolated production build (13:50) gave the same 1,660 observations, 2,100 listings and 19 products.
 
-**Re-read these on the server after round 2**, with `GET /api/v1/retail/overview?dataset_id=demo_retail`:
-- at 14:17 the live snapshot `snp_20261203T082107_8e42ed` predated the demo stage and returned no facts;
-- the period ends at the snapshot's anchor date, so the dates can move.
+**Live after round 2** (14:27, `GET /api/v1/retail/overview?dataset_id=demo_retail` as "Tahlilchi (hakam)"):
+- snapshot `snp_20261203T092100_4b0329`, coverage 2026-10-05 to 2026-12-03, 3 retailers;
+- 19 source products: 11 exact (GTIN), 3 comparable by unit price, 5 unresolved (in review);
+- 1,660 price observations in the series;
+- 7 failed collections, 6 stated unavailable by the source, 8 not listed in a complete listing.
+
+The 14:17 read returned no facts, because the snapshot then (`snp_20261203T082107_8e42ed`) predated the demo stage.
+The period ends at the snapshot's anchor date, so after a rebuild the dates can move: re-read before a slide quotes
+them.
 
 ## 5. Screenshot states (phase B)
 
