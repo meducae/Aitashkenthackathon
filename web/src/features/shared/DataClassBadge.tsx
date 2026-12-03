@@ -1,27 +1,19 @@
-import { Badge, type BadgeTone, Notice } from '../../design-system/components'
+import { Badge, Notice } from '../../design-system/components'
 import {
   DATA_CLASS_ICON,
+  DATA_CLASS_TONE,
   DATA_CLASS_LABELS_UZ,
   NON_OBSERVED,
   SYNTHETIC_REGISTRY_LABEL,
   isDataClass,
-  type DataClass,
 } from './dataClass'
 
-const TONE: Record<DataClass, BadgeTone> = {
-  observed_public: 'primary',
-  observed_authorized: 'primary',
-  aggregated_observations: 'primary',
-  estimated_parameters: 'neutral',
-  synthetic_evaluation: 'warning',
-  simulation_output: 'warning',
-}
 
 /** The data class of a record, result or screen: a glyph and the Uzbek label, never colour alone. */
 export function DataClassBadge({ value, size = 'md' }: { value: string | null | undefined; size?: 'md' | 'sm' }) {
   if (!isDataClass(value)) return null
   return (
-    <Badge tone={TONE[value]} icon={DATA_CLASS_ICON[value]} size={size}>
+    <Badge tone={DATA_CLASS_TONE[value]} icon={DATA_CLASS_ICON[value]} size={size}>
       {DATA_CLASS_LABELS_UZ[value]}
     </Badge>
   )

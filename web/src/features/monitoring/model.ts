@@ -1,30 +1,56 @@
 /**
- * Presentation model of the Monitoring Center (/monitoring). Every figure comes from the surveillance, observations
- * and regulatory APIs; this module only builds links, picks the newest run and reads the last row of a series.
+ * Presentation model of the Monitoring Center (/monitoring). Every figure comes from the surveillance, observations,
+ * sources and regulatory APIs; this module only picks datasets, builds links and reads the last row of a series.
  */
 import type { AnalyticResult } from '../../api/generated/contracts'
 import type { BadgeTone } from '../../design-system/components'
 import type { IconName } from '../../design-system/icons/registry'
-import type { Episode, SurveillanceDataset, SurveillanceRunOut, SurveillanceSignal } from '../uzex/types'
+import type { Episode, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
 
 export interface MonitoringParams {
   /** Surveillance dataset of the events and episodes panels; null: the first eligible one. */
   dataset: string | null
+  /** The organizer's synthetic sample on purpose (eval=1), even where observed data exists. */
   synthetic: boolean
+  /** Product key of the market panels (map and series); null: the default product. */
+  product: string | null
 }
 
 const ID = /^[\w.:-]{1,128}$/
+const PRODUCT_KEY = /^[a-z0-9_]+~[0-9a-f]{8}$/
 
 export function parseMonitoringParams(params: URLSearchParams): MonitoringParams {
   const dataset = params.get('dataset')
-  return { dataset: dataset && ID.test(dataset) ? dataset : null, synthetic: params.get('eval') === '1' }
+  const product = params.get('product')
+  return {
+    dataset: dataset && ID.test(dataset) ? dataset : null,
+    synthetic: params.get('eval') === '1',
+    product: product && PRODUCT_KEY.test(product) ? product : null,
+  }
 }
 
 export function toMonitoringParams(p: MonitoringParams): URLSearchParams {
   const out = new URLSearchParams()
   if (p.dataset) out.set('dataset', p.dataset)
   if (p.synthetic) out.set('eval', '1')
+  if (p.product) out.set('product', p.product)
   return out
+}
+
+/** Shared with /uzex: observed surveillance data, or the organizer's sample as labelled demo data (decision 53). */
+export { surveillancePool } from '../uzex/filters'
+
+/** A dataset's schedule state from GET /sources/data-freshness: overdue, on time, or no schedule to judge by. */
+export type FreshnessStatus = 'overdue' | 'on_time' | 'unscheduled'
+
+export function freshnessStatus(overdue: boolean | null | undefined): FreshnessStatus {
+  return overdue === true ? 'overdue' : overdue === false ? 'on_time' : 'unscheduled'
+}
+
+export const FRESHNESS_STATUS: Record<FreshnessStatus, { label: string; tone: BadgeTone; icon: IconName }> = {
+  overdue: { label: 'Kechikmoqda', tone: 'warning', icon: 'hourglass' },
+  on_time: { label: 'O‘z vaqtida', tone: 'success', icon: 'check-circle' },
+  unscheduled: { label: 'Jadval belgilanmagan', tone: 'neutral', icon: 'calendar' },
 }
 
 function seriesPath(entityId: string, query: Record<string, string>, synthetic: boolean): string {
@@ -50,20 +76,6 @@ export function signalHref(sig: SurveillanceSignal, datasetId: string, synthetic
     { dataset: datasetId, product: sig.product_key, price_type: sig.price_type, date: sig.end_date },
     synthetic,
   )
-}
-
-/** The newest run by finish (or start) time; the API lists newest first, this does not rely on it. */
-export function latestRun(runs: readonly SurveillanceRunOut[] | undefined): SurveillanceRunOut | undefined {
-  const when = (r: SurveillanceRunOut) => r.finished_at ?? r.started_at ?? ''
-  return runs?.reduce<SurveillanceRunOut | undefined>((best, r) => (!best || when(r) > when(best) ? r : best), undefined)
-}
-
-export const RUN_STATUS: Record<SurveillanceRunOut['status'], { label: string; tone: BadgeTone; icon: IconName }> = {
-  queued: { label: 'Navbatda', tone: 'neutral', icon: 'hourglass' },
-  running: { label: 'Hisoblanmoqda', tone: 'info', icon: 'pulse' },
-  succeeded: { label: 'Hisoblangan', tone: 'success', icon: 'check-circle' },
-  failed: { label: 'Xato bilan tugagan', tone: 'critical', icon: 'critical' },
-  cancelled: { label: 'Bekor qilingan', tone: 'neutral', icon: 'close-circle' },
 }
 
 /** The last row of a single observed series: its date and first measure, as the API returned them. */

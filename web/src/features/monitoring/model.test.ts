@@ -1,41 +1,48 @@
 import { describe, expect, it } from 'vitest'
 import { seriesResult } from '../goods/fixtures.test-helpers'
 import { DATASETS, episode, signal } from '../uzex/fixtures.test-helpers'
-import type { SurveillanceRunOut } from '../uzex/types'
 import {
   daysBefore,
   episodeHref,
   lastObservation,
-  latestRun,
+  freshnessStatus,
   parseMonitoringParams,
   seriesLabel,
   signalHref,
+  surveillancePool,
   toMonitoringParams,
 } from './model'
 
-function run(id: string, finished: string | null, started: string | null = null): SurveillanceRunOut {
-  return { id, dataset_id: 'uzex_sugar', status: 'succeeded', snapshot_id: 's', rule_versions: {}, counts: {}, started_at: started, finished_at: finished }
-}
-
 describe('monitoring model', () => {
-  it('keeps the dataset and mode in the URL and rejects odd ids', () => {
-    const p = parseMonitoringParams(new URLSearchParams('dataset=uzex_sugar&eval=1'))
-    expect(p).toEqual({ dataset: 'uzex_sugar', synthetic: true })
-    expect(toMonitoringParams(p).toString()).toBe('dataset=uzex_sugar&eval=1')
-    expect(parseMonitoringParams(new URLSearchParams('dataset=a%20b%3Cx'))).toEqual({ dataset: null, synthetic: false })
+  it('keeps the dataset, mode and product in the URL and rejects odd values', () => {
+    const p = parseMonitoringParams(new URLSearchParams('dataset=uzex_sugar&eval=1&product=sugar~25740219'))
+    expect(p).toEqual({ dataset: 'uzex_sugar', synthetic: true, product: 'sugar~25740219' })
+    expect(toMonitoringParams(p).toString()).toBe('dataset=uzex_sugar&eval=1&product=sugar%7E25740219')
+    expect(parseMonitoringParams(new URLSearchParams('dataset=a%20b%3Cx&product=sugar'))).toEqual({ dataset: null, synthetic: false, product: null })
+  })
+
+  it('uses observed surveillance data, and the synthetic sample as labelled demo only without it or on purpose', () => {
+    const observed = DATASETS.filter((d) => d.data_class !== 'synthetic_evaluation')
+    const sample = DATASETS.filter((d) => d.data_class === 'synthetic_evaluation')
+    expect(observed.length).toBeGreaterThan(0)
+    expect(sample.length).toBeGreaterThan(0)
+    expect(surveillancePool(DATASETS, false)).toEqual({ pool: observed, demo: false })
+    expect(surveillancePool(DATASETS, true)).toEqual({ pool: sample, demo: true })
+    // No observed surveillance data: the sample stands in as demo data (README decision 53), never mixed.
+    expect(surveillancePool(sample, false)).toEqual({ pool: sample, demo: true })
+  })
+
+  it('reads a dataset schedule state from the service flag', () => {
+    expect(freshnessStatus(true)).toBe('overdue')
+    expect(freshnessStatus(false)).toBe('on_time')
+    expect(freshnessStatus(null)).toBe('unscheduled')
+    expect(freshnessStatus(undefined)).toBe('unscheduled')
   })
 
   it('links episodes and signals to their analysis on /uzex', () => {
     expect(episodeHref(episode(), false)).toBe('/uzex/E1?dataset=uzex_sugar&product=sugar&price_type=range_min&episode=E1%3A2024-01-03')
     expect(signalHref(signal(), 'uzex_sugar', true)).toBe('/uzex/E1?dataset=uzex_sugar&product=sugar&price_type=range_min&date=2024-01-05&eval=1')
     expect(signalHref(signal({ entity_id: null }), 'uzex_sugar', false)).toBeNull()
-  })
-
-  it('picks the newest run by finish or start time', () => {
-    expect(latestRun([run('a', '2024-01-02T10:00:00Z'), run('b', '2024-01-03T10:00:00Z'), run('c', null, '2024-01-03T09:00:00Z')])?.id).toBe('b')
-    expect(latestRun([run('c', null, '2024-01-04T09:00:00Z'), run('b', '2024-01-03T10:00:00Z')])?.id).toBe('c')
-    expect(latestRun([])).toBeUndefined()
-    expect(latestRun(undefined)).toBeUndefined()
   })
 
   it('reads the last observation of a series as returned, with its unit', () => {

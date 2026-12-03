@@ -8,6 +8,7 @@ import { problemMessage } from '../../api/client'
 import { useAuth } from '../../app/auth'
 import {
   Button,
+  DemoBadge,
   Drawer,
   EmptyState,
   ErrorState,
@@ -30,7 +31,7 @@ import {
   PAGE_SIZE,
   SORTS,
   activeFilterCount,
-  eligibleDatasets,
+  surveillancePool,
   parseFilters,
   seriesSearch,
   toMatrixQuery,
@@ -65,7 +66,8 @@ export default function UzexPage() {
   const tab = params.get('tab') === 'csv' ? 'csv' : 'matrix'
 
   const datasetsQ = useDatasets()
-  const eligible = useMemo(() => eligibleDatasets(datasetsQ.data ?? [], filters.synthetic), [datasetsQ.data, filters.synthetic])
+  // Observed data; without any (or with eval=1) the organizer's sample, labelled as demo data (README decision 53).
+  const { pool: eligible, demo } = useMemo(() => surveillancePool(datasetsQ.data ?? [], filters.synthetic), [datasetsQ.data, filters.synthetic])
   const requested = filters.dataset ? datasetsQ.data?.find((d) => d.dataset_id === filters.dataset) : undefined
   const blocked = Boolean(requested && !eligible.includes(requested))
   const dataset = blocked ? undefined : (requested ?? eligible[0])
@@ -119,11 +121,12 @@ export default function UzexPage() {
   const openSeries = useCallback(
     (row: MatrixRow, date: string | null) => {
       if (!dataset) return
-      navigate(`/uzex/${encodeURIComponent(row.entity_id)}?${seriesSearch(row, dataset.dataset_id, filters.synthetic, date)}`, {
+      // The sample opens in its own mode on the series page too (eval=1), whether chosen or standing in.
+      navigate(`/uzex/${encodeURIComponent(row.entity_id)}?${seriesSearch(row, dataset.dataset_id, demo, date)}`, {
         state: { back: `${location.pathname}${location.search}` },
       })
     },
-    [dataset, filters.synthetic, navigate, location.pathname, location.search],
+    [dataset, demo, navigate, location.pathname, location.search],
   )
   const onOpenEpisode = useCallback((row: MatrixRow, date: string | null) => openSeries(row, date), [openSeries])
   const onOpenSeries = useCallback((row: MatrixRow) => openSeries(row, null), [openSeries])
@@ -161,6 +164,7 @@ export default function UzexPage() {
         dataset ? (
           <span className={styles.headerMeta}>
             <DataClassBadge value={dataset.data_class} />
+            {demo && <DemoBadge />}
             <span>
               {dataset.label} · {formatDate(dataset.coverage_start)} – {formatDate(dataset.coverage_end)} ·{' '}
               {formatNumber(dataset.series_count)} narx qatori

@@ -284,6 +284,11 @@
   }
 }
 
+/* A narrow host region (the command center) keeps the sides in one column at every width. */
+.sides[data-stacked] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .side {
   display: flex;
   flex-direction: column;
