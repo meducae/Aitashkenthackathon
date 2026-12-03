@@ -23,7 +23,6 @@ import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { FactorWaterfallBlock, ObservedExpectedBlock, fromExplanation } from '../hypotheses/blocks'
 import { HypothesisEntry } from '../hypotheses/entry'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
-import { OBSERVED_FAMILY, type DataClass } from '../shared/dataClass'
 import { isForbidden, useExplanation, useObservationDatasets, type ExplanationOut } from './api'
 import {
   benchmarkView,
@@ -386,7 +385,7 @@ export default function ExplanationPage() {
         <span>{ex.context.dataset_label}</span>
         {ex.unit_label && <span>narx birligi: {ex.unit_label}</span>}
         {/* The source's link only for its own observations: the organizer's synthetic sample is not uzex.uz data. */}
-        <SourceLink url={OBSERVED_FAMILY.has(dataClass as DataClass) ? datasetsQ.data?.find((d) => d.dataset_id === ex.context.dataset_id)?.source_url : null} />
+        <SourceLink url={runObserved(dataClass) ? datasetsQ.data?.find((d) => d.dataset_id === ex.context.dataset_id)?.source_url : null} />
       </p>
       <NonObservedNotice value={dataClass} datasetLabel={ex.context.dataset_label} />
       <KeyFigures ex={ex} />
