@@ -52,6 +52,18 @@ _SUGAR_2024 = (
     "Karantin: 02.12.2026 da hackathonuzdec2/collect_uzex.py 2024 yil oynasi uchun olgan; uzex.uz ochiq 4 haftalik "
     "oynasidan eski (undan eskisi pulli obuna). Foydalanuvchi qarorigacha snapshotga kiritilmaydi (13-qaror)."
 )
+# Decision 13: the removed 2024 file is named on no snapshot or surface; its stored bytes keep their own name.
+SHOWN_NAMES: dict[str, str] = {
+    "c340f7757b1fbc811951bd6490add90a130248954a142c779d31355b5585e3ba": "2024 yilgi uzex.uz fayli",
+    "1e4d2287e0e4597552d9b4a624080d757661e13823f6b7e7dbda8def83c4253b": "2024 yilgi uzex.uz fayli (v1 ko‘chirmasi)",
+}
+
+
+def shown_name(sha256: str, name: str) -> str:
+    """The name a snapshot and every surface show for a stored file (decision 13 hides the removed 2024 file)."""
+    return SHOWN_NAMES.get(sha256, name)
+
+
 QUARANTINED: dict[str, str] = {
     # uzex-shakar-2024.csv and its .v1.csv derivative, removed from the repository on 2026-12-03 (decision 13); the
     # hashes stay so that a re-delivered copy is still held back.

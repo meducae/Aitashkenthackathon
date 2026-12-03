@@ -8139,6 +8139,8 @@ export interface components {
             entities: number;
             /** Reason */
             reason?: string | null;
+            /** Missing Periods */
+            missing_periods?: number | null;
         };
         /** MarketWatchCount */
         MarketWatchCount: {

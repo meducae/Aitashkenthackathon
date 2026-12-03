@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
@@ -97,6 +98,12 @@ GEOGRAPHY: dict[str, Geography] = {
     "uzex_weekly_quotes": "national",
     "siat_3780": "city",
     "narxtahlil_districts": "district",
+    # fiscal's retail and receipt datasets: branch and regional-catalogue rows carry region_id (sources.regions ids);
+    # chain-catalogue rows carry none and stay out of every region
+    "retail_authorized_export": "region",
+    "demo_retail": "region",
+    "fiscal_authorized_export": "region",
+    "fiscal_receipt_check": "region",
 }
 PRICE_TYPE_LABELS = {
     RANGE_PAIR: "Narx oralig‘i (minimal – maksimal)",
@@ -859,6 +866,28 @@ def regions(
             change,
         ]
 
+    # One fixed domain for maps and replays (directive 11 §7): every period of the series at this level, each unit's
+    # value read as in the table (entity period medians, then their median); changes between consecutive periods.
+    domain: dict[date, dict[Any, Decimal]] = defaultdict(dict)
+    for r in con.execute(
+        f"""WITH per_entity AS (
+                SELECT {trunc} AS period, o.region_id, o.entity_id, median(o.price) AS v
+                FROM obs.price_observations o WHERE {where} AND o.eligible GROUP BY 1, 2, 3)
+            SELECT period, {unit_key.replace("o.", "")}, median(v) FROM per_entity
+            WHERE {unit_key.replace("o.", "")} IS NOT NULL GROUP BY 1, 2""",
+        params,
+    ).fetchall():
+        domain[r[0]][r[1]] = Decimal(str(r[2]))
+    all_values = [v for by_unit in domain.values() for v in by_unit.values()]
+    ordered = sorted(domain)
+    pct_max: Decimal | None = None
+    for before_p, now_p in zip(ordered, ordered[1:], strict=False):
+        for unit, now_v in domain[now_p].items():
+            before_v = domain[before_p].get(unit)
+            if before_v:
+                step = abs((now_v - before_v) / before_v * 100).quantize(Decimal("0.01"))
+                pct_max = step if pct_max is None else max(pct_max, step)
+
     def region_label(region_id: Any) -> str | None:
         region = region_ref.BY_ID.get(region_id) if region_id else None
         return region.uz if region else region_id
@@ -1068,6 +1097,27 @@ def regions(
             ),
             Fact(name="level", label_uz="Daraja", value=level),
             Fact(name="units_with_data", label_uz="Qiymati bor hududlar", value=with_data, unit="hudud"),
+            Fact(
+                name="series_value_min",
+                label_uz="Qatorning eng kichik qiymati (barcha davrlar)",
+                value=_dec(min(all_values)) if all_values else None,
+                unit=unit_out,
+                exact=True,
+            ),
+            Fact(
+                name="series_value_max",
+                label_uz="Qatorning eng katta qiymati (barcha davrlar)",
+                value=_dec(max(all_values)) if all_values else None,
+                unit=unit_out,
+                exact=True,
+            ),
+            Fact(
+                name="series_change_pct_abs_max",
+                label_uz="Ketma-ket davrlar orasidagi eng katta o‘zgarish (mutlaq)",
+                value=_dec(pct_max) if pct_max is not None else None,
+                unit="%",
+                exact=True,
+            ),
             Fact(name="product", label_uz="Mahsulot", value=_product_label(product_id)),
             Fact(
                 name="available_from",

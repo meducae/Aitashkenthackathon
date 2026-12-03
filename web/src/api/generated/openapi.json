@@ -28509,6 +28509,17 @@
        }
       ],
       "title": "Reason"
+     },
+     "missing_periods": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Missing Periods"
      }
     },
     "type": "object",
