@@ -94,7 +94,7 @@ implies an agreement between sellers.
   - `owner_verified: false`.
 - **Next step offered:** the "Narx izohi" link (`/narx-izohi`, the price explanation), and the investigation case.
 - **URL:** https://xray.86-106-181-114.sslip.io/uzex/MAKSAM%20CHIRCHIK?dataset=uzex_monitoring&product=ammonium_nitrate~78f38dfe&price_type=range_max&episode=3d3b6369a0d36ed5602fcd0c03c83d65
-- **Naming:** this names a real company on public uzex.uz data. On a slide, I recommend masking the name (for example "Ishlab chiqaruvchi A") or showing it only with the caption "statistik signal — qoidabuzarlik dalili emas". The lead decides.
+- **Naming (the lead's decision, 2026-12-03):** on slides and in screenshots the seller appears as **«Sotuvchi A»**. The product and the real figures stay. The caption reads **«statistik signal — qoidabuzarlik dalili emas»**. Mask the name in a screenshot; never alter a figure. The real name stays only in this internal evidence file.
 
 ## 5. A market-wide shock against a subset of sellers
 
@@ -163,5 +163,5 @@ Take these as "Tergovchi (hakam)" at 1920×1080.
 - **"Where are the cartel screens in the UI?"** They're reachable through the API, the AI analyst and hypotheses; there's no dedicated page.
 - **"Thresholds?"** They are versioned engineering hypotheses (5 %, 3 rises and 2 %, 3 pp, 60 % coverage), not tuned on a sealed set.
   - Detector metrics are the twin's evidence (§15, xray-simulation), not this file's.
-- **Naming real companies:** see §4.
+- **Naming real companies:** masked as «Sotuvchi A» (see §4).
 - **Counts move:** a new snapshot or run changes every number above. Re-read them at capture.
