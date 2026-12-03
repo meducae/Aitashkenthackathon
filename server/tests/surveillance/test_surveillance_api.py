@@ -746,3 +746,30 @@ def test_market_watch_counts_are_the_runs_open_leads_per_row(engine, current_sna
     with engine.connect() as conn:
         cells, _ = market.counts_for_rows(conn, current_snapshot, rows)
     assert cells["one"][1].count == len(expected) - 1
+
+
+def test_market_watch_shows_the_counts_through_datas_registry(engine, current_snapshot, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The provider as data's registry calls it: its cells reach data's own rows, and only its two fields."""
+    from xray.modules.observations import market_watch as mw
+    from xray.modules.surveillance import market
+    from xray.modules.surveillance.runner import run_datasets
+    from xray.warehouse.access import context_for
+
+    service.clear_cache()
+    assert run_datasets(engine, [DS])["runs"][0]["status"] == "succeeded"
+    provider = mw.Provider(
+        "surveillance.counts", "surveillance", "xray.modules.surveillance.market:market_watch_counts",
+        fields=("episodes", "signals"),
+    )  # fmt: skip
+    monkeypatch.setattr(mw, "PROVIDERS", (provider,))
+    ctx = context_for(None, current_snapshot)
+    out = mw.market_watch(
+        ctx.duck(), current_snapshot, mw.MarketWatchRequest(dataset_id=DS, origin="synthetic")
+    )
+    rows = [r for g in out.groups for r in g.rows]
+    assert rows and [(p.provider_id, p.status) for p in out.providers] == [("surveillance.counts", "ok")]
+    with engine.connect() as conn:
+        expected, _ = market.counts_for_rows(conn, current_snapshot, rows)
+    assert expected and out.providers[0].cells_filled == 2 * len(expected)
+    for r in rows:
+        assert (r.episodes, r.signals) == expected.get(r.row_id, (None, None))
