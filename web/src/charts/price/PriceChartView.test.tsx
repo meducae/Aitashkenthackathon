@@ -121,7 +121,7 @@ describe('PriceChart', () => {
 
   it('draws recorded observations with gaps as gaps, turns the library’s logo into a caption link and states source, frequency, unit and period', () => {
     render(<PriceChartView {...BASE} />)
-    expect(lc.options).toMatchObject({ layout: { attributionLogo: false } })
+    expect(lc.options).toMatchObject({ layout: { attributionLogo: false }, rightPriceScale: { entireTextOnly: true } })
     const main = primary()
     expect(main.def).toBe('Line')
     expect(main.data?.[3]).toEqual({ time: weekly[3] })

@@ -213,7 +213,8 @@ export default function PriceChartView({
         attributionLogo: false,
       },
       grid: { vertLines: { visible: false }, horzLines: { color: t.grid } },
-      rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.12, bottom: 0.08 } },
+      // A corner label that would be cut by the pane's edge is left out rather than drawn half (the clipped top tick).
+      rightPriceScale: { borderVisible: false, entireTextOnly: true, scaleMargins: { top: 0.12, bottom: 0.08 } },
       timeScale: {
         borderVisible: false,
         rightOffset: 2,
