@@ -229,6 +229,9 @@ export function blockName(block: Block): string {
   return kind
 }
 
+/** The evidence panel's element id: Mezon's «Dalilni ochish» moves focus there. */
+export const EVIDENCE_PANEL_ID = 'analyst-evidence'
+
 /** One line (decision 56): what the server's number check establishes, and that it is not a verification. */
 export const NUMBER_CHECK_NOTE = 'Matndagi raqamlar keltirilgan natijalarda borligi tekshirilgan; bu tasdiq emas.'
 

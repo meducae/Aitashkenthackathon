@@ -37,6 +37,7 @@ import {
   useSession,
   useSessions,
   useSuggestions,
+  useStoredResults,
 } from './api'
 import { BlockActionsProvider } from './blocks'
 import { Canvas } from './Canvas'
@@ -45,7 +46,8 @@ import { ContextChip } from './ContextChip'
 import { contextFromSearch, withoutContext } from './context'
 import { Inspector } from './Inspector'
 import { clearLiveRun, runQuestion, stopRun, useLiveRun } from './liveRun'
-import { type Block, type LiveRun, type Mode, MODE_LABELS, isActive, scopeNames } from './model'
+import { evidenceState } from './mascotState'
+import { type Block, EVIDENCE_PANEL_ID, type LiveRun, type Mode, MODE_LABELS, isActive, scopeNames, turnResultIds } from './model'
 import { ToolRows } from './ToolRows'
 import styles from './Analyst.module.css'
 
@@ -342,6 +344,16 @@ export default function AnalystPage() {
   }, [exchanges, live])
   const shown = items.find((item) => item.key === current.turn) ?? items[items.length - 1] ?? null
 
+  // Mezon's «Dalil tayyor» needs the answer's cited results loaded with rows (the inspector reads the same queries)
+  const citedIds = useMemo(() => turnResultIds(shown?.blocks ?? []), [shown?.blocks])
+  const evidence = evidenceState(useStoredResults(citedIds))
+  const openEvidence = useCallback(() => {
+    pickBlock(null)
+    const panel = document.getElementById(EVIDENCE_PANEL_ID)
+    const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    panel?.scrollIntoView?.({ block: 'start', behavior: still ? 'auto' : 'smooth' })
+    panel?.focus({ preventScroll: true })
+  }, [pickBlock])
   const ask = useCallback(
     async (question: string, selection?: ChartSelection) => {
       const trimmed = question.trim()
@@ -372,7 +384,16 @@ export default function AnalystPage() {
       <PageHeader
         title="AI tahlilchi"
         description="Har bir raqam saqlangan natijaga havola qiladi; statistik signal qoidabuzarlik isboti emas."
-        actions={<AnalystMascot configured={status.data?.configured ?? true} run={live} blocks={shown?.blocks ?? []} />}
+        actions={
+          <AnalystMascot
+            configured={status.data?.configured ?? true}
+            run={isActive(live) ? live : (shown?.live ?? null)}
+            blocks={shown?.blocks ?? []}
+            evidence={evidence}
+            inspected={current.block}
+            onOpenEvidence={openEvidence}
+          />
+        }
       />
       <VisuallyHidden>
         <div role="status" aria-live="polite">

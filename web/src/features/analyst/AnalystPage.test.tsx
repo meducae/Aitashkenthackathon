@@ -464,6 +464,10 @@ describe('research canvas', () => {
     expect(container.querySelector('[aria-busy="true"]')).toBeNull()
   })
 
+
+    // Mezon: the cited results have loaded with rows, so «Dalilni ochish» is offered and moves focus to the evidence
+    await user.click(await screen.findByRole('button', { name: /Dalilni ochish/ }))
+    expect(document.activeElement).toBe(inspector)
   it('moves between the session’s questions and collapses the session rail', async () => {
     stubApi({ turns: [...PERSISTED('Birinchi savol', 1), ...PERSISTED('Ikkinchi savol', 2)] })
     const user = userEvent.setup()
