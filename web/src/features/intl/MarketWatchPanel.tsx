@@ -32,6 +32,7 @@ import {
   type WatchFilters,
   direction,
   firstChange,
+  formatChange,
   hasBenchmark,
   matchesSearch,
   watchQuery,
@@ -261,7 +262,7 @@ function Row({
       <td className={styles.num}>
         {change ? (
           <span className={styles.change} data-direction={direction(change.pct)}>
-            {formatPercent(change.pct)}
+            {formatChange(change.pct)}
           </span>
         ) : (
           '—'
