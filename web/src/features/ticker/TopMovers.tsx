@@ -55,7 +55,8 @@ interface ViewProps {
 function TopMoversView({ query, datasetId, renderItem }: ViewProps) {
   const watch = useMarketWatch(query)
   if (watch.isPending) return <div className={styles.strip} aria-busy="true" aria-label="Eng ko‘p o‘zgarganlar yuklanmoqda" />
-  if (watch.isError || !watch.data) return null // the ticker beside it states the read model's errors
+  // The ticker beside it states the read model's errors; a body without groups is not a market watch.
+  if (watch.isError || !Array.isArray(watch.data?.groups)) return null
   const group = pickGroup(tickerGroups(watch.data, datasetId))
   const ranked = group ? rankMovers(group.rows) : { rises: [], falls: [] }
   if (!group || (!ranked.rises.length && !ranked.falls.length)) {
