@@ -6,7 +6,7 @@
  * the current snapshot. Without observed daily exchange data the surveillance panels run on the organizer's synthetic
  * sample through the same services, each marked "Namuna maʼlumot" (README decision 53); no panel mixes the two.
  */
-import { useEffect, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import type { DataFreshnessOut } from '../../api/generated/openapi'
@@ -52,6 +52,9 @@ import {
   type MonitoringParams,
 } from './model'
 import styles from './MonitoringPage.module.css'
+
+// The market ticker (directive 11 §8), loaded on its own so the page's chunk does not carry it; read only here.
+const MarketTicker = lazy(() => import('../ticker/MarketTicker').then((m) => ({ default: m.MarketTickerStandalone })))
 
 const EPISODES = 8
 const LEADS = 8
@@ -149,6 +152,11 @@ export default function MonitoringPage() {
   const built = dataFreshnessQ.data?.built_at
   return (
     <div className={styles.page}>
+      <div className={styles.ticker}>
+        <Suspense fallback={null}>
+          <MarketTicker />
+        </Suspense>
+      </div>
       <PageHeader
         title="Monitoring markazi"
         meta={built ? <span className={styles.meta}>Joriy snapshot: {formatDateTime(built)}</span> : undefined}
