@@ -2,12 +2,11 @@
  * Adapters from the hypotheses contract to what the regions draw, and the Uzbek words for its enums. Pure functions:
  * every number they return is an API value or an exact unit conversion of one (percent ↔ log points).
  */
-import type { ExplanationOut } from '../../api/generated/contracts'
+import type { AnalystEvidenceOut, EvidenceRequest, ExplanationOut, HypothesisMatrixRow, MarketEvent, MarketEventSource, ObservedExpected } from '../../api/generated/contracts'
 import type { CaseRef } from './api'
 import { isMarketId } from './marketId'
 import type { Decomposition, EventMarker, MovementComparison } from './charts'
 import type { MatrixRowView } from './blocks/types'
-import type { EvidenceRequest, MarketEvent, MarketEventSource, MatrixRow, ObservedExpected } from './contract.draft'
 import { assessmentOf, EVALUATION_STATUS, isUnresolved, type EvidenceAssessment, type StatusPresentation } from './status'
 
 export type Availability = EvidenceRequest['current_availability']
@@ -252,7 +251,7 @@ export function shortId(id: string) {
 }
 
 /** Rows by what they show: the assessment when evaluated, otherwise the evaluation status; in first-seen order. */
-export function stateTally(rows: readonly MatrixRow[]): { p: StatusPresentation; ids: string[] }[] {
+export function stateTally(rows: readonly HypothesisMatrixRow[]): { p: StatusPresentation; ids: string[] }[] {
   const out = new Map<string, { p: StatusPresentation; ids: string[] }>()
   for (const r of rows) {
     const p = r.evaluation_status === 'EVALUATED' ? assessmentOf(r.evaluation_status, r.evidence_assessment) : EVALUATION_STATUS[r.evaluation_status]
@@ -261,4 +260,18 @@ export function stateTally(rows: readonly MatrixRow[]): { p: StatusPresentation;
     out.set(p.label, entry)
   }
   return [...out.values()]
+}
+
+/** Kinds of an analyst's review note on an evaluation (it never changes the evaluation's status). */
+export const REVIEW_KIND_UZ: Record<string, string> = {
+  note: 'Izoh',
+  accepted_for_case: 'Tekshiruv uchun qabul qilindi',
+  disputed: 'E’tiroz',
+  needs_rerun: 'Qayta hisoblash kerak',
+}
+
+export const RECORD_STATUS: Record<AnalystEvidenceOut['status'], { label: string; tone: 'neutral' | 'info' }> = {
+  active: { label: 'Faol', tone: 'info' },
+  superseded: { label: 'Almashtirilgan', tone: 'neutral' },
+  withdrawn: { label: 'Qaytarib olingan', tone: 'neutral' },
 }

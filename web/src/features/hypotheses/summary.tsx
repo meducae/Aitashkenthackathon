@@ -7,7 +7,7 @@
 import { formatNumber } from '../../lib/format'
 import { Link } from '../../design-system/components'
 import { useMarketEvents, useMatrix, useRecommendedActions } from './api'
-import type { EvidenceRequest } from './contract.draft'
+import type { EvidenceRequest } from '../../api/generated/contracts'
 import { stateTally } from './model'
 import { RetrospectiveLabel, StatusBadge } from './parts'
 import styles from './HypothesesPage.module.css'

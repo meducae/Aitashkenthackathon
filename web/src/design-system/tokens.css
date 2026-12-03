@@ -3,8 +3,11 @@
  * durations. Three layers, top to bottom (docs/design/DESIGN_SYSTEM.md):
  *   1. Brand: directive 08's palette, derived from the FairTech hackathon site as inspected live
  *      (https://hackaton.fairtech.uz/, 2026-12-02): deep institutional navy, cobalt and institutional blue, cool light
- *      surfaces, and its copper highlight kept for caution only. Values marked "site" are the site's computed colours;
- *      the rest are derived from them. The UZEX brandbook colours stay below as reference values only.
+ *      surfaces. Values marked "site" are the site's computed colours; the rest are derived from them. Decision 56
+ *      then takes the neutral system (grey hairlines, ink, surfaces, hovers, scrim, caution, soft tints) and the radius
+ *      scale from the team's earlier project UZEX-final, but not its brand blue #002c7d or CTA green #00874f: those are
+ *      the UZEX brandbook colours (the reference values below), and the product must never read as UZEX. The primary
+ *      stays the cobalt and the call to action is the primary.
  *   2. Semantic: the roles the interface needs (brand-primary, surface-secondary, status-negative, ...).
  *   3. Component: the --tz-color-* names the components read, mapped onto the semantic layer.
  * Contrast is WCAG 2.2 relative luminance on white unless stated. Breakpoints are literal media queries (custom
@@ -25,7 +28,7 @@
   --tz-brand-copper: #a9541f; /* site: its highlight; here caution text only, 5.28:1 */
   --tz-brand-green: #00874f; /* UZEX brandbook green, kept for the positive chart line only */
   --tz-brand-white: #ffffff;
-  --tz-brand-grey: #d6e3f3; /* site: hairlines */
+  --tz-brand-grey: #d9dada; /* UZEX-final's neutral grey (decision 56) */
   --tz-brand-blue-tint: #4f6eb4;
   --tz-brand-green-tint: #6ebc84;
   /* UZEX brandbook reference values (p.6 sample 2), not used for the product's identity. */
@@ -39,41 +42,42 @@
   --tz-brand-pressed: #163a9c; /* derived: white on it 9.91:1 */
   --tz-brand-subtle: #eaf0fc; /* derived: selected rows and chips; the primary on it 5.95:1 */
   --tz-surface-primary: #ffffff;
-  --tz-surface-secondary: #f6faff; /* site: the page canvas; ink on it 13.42:1 */
+  --tz-surface-secondary: #f4f6f9; /* UZEX-final's canvas (decision 56); ink on it 16.06:1 */
   --tz-surface-elevated: #ffffff; /* menus and dialogs: white with a border, never a shadow */
-  --tz-text-primary: var(--tz-brand-navy);
-  --tz-text-secondary: #4b6586; /* site: secondary text, 5.99:1 on white, 5.72:1 on the canvas */
-  --tz-border-default: #d6e3f3; /* site: dividers and panel edges */
-  --tz-border-strong: #768ca9; /* derived: control boundaries, 3.45:1 on white, 3.29:1 on the canvas (WCAG 1.4.11) */
+  --tz-text-primary: #0f1a2e; /* UZEX-final's ink (decision 56), 17.39:1 on white */
+  --tz-text-secondary: #5b6577; /* UZEX-final's secondary text, 5.88:1 on white, 5.43:1 on the canvas */
+  --tz-border-default: #e4e7ec; /* UZEX-final's neutral hairline: dividers and panel edges */
+  --tz-border-strong: #7d8696; /* neutral, in UZEX-final's grey family but darker than its #c9ced6 (1.58:1): control
+     boundaries need 3:1 (WCAG 1.4.11), 3.67:1 on white, 3.39:1 on the canvas */
   --tz-status-positive: #00774a; /* supporting evidence and rises read as positive, 5.62:1 */
   --tz-status-negative: #c8102e; /* genuine alerts only, 5.88:1 */
-  --tz-status-warning: var(--tz-brand-copper); /* caution and unresolved states, 5.28:1 */
-  --tz-status-neutral: #4b6586;
+  --tz-status-warning: #9a5200; /* UZEX-final's caution amber-brown, 5.86:1 */
+  --tz-status-neutral: #5b6577;
 
   /* 3. Component. */
   --tz-color-ink: var(--tz-text-primary);
-  --tz-color-ink-2: #2b4364; /* secondary emphasis, 10.05:1 */
+  --tz-color-ink-2: #344054; /* secondary emphasis, 10.46:1 */
   --tz-color-ink-3: var(--tz-text-secondary);
-  --tz-color-ink-disabled: #9aaabf; /* disabled controls only (exempt from contrast minimums) */
+  --tz-color-ink-disabled: #98a2b3; /* disabled controls only (exempt from contrast minimums) */
 
   --tz-color-canvas: var(--tz-surface-secondary);
   --tz-color-surface: var(--tz-surface-primary);
-  --tz-color-surface-sunken: #f1f6fc; /* site: its alternate band; chips, wells and tiles inside a white panel */
-  --tz-color-surface-hover: #eaf1fa;
+  --tz-color-surface-sunken: #f6f7fb; /* chips, wells and tiles inside a white panel */
+  --tz-color-surface-hover: #eef1f5;
   --tz-color-surface-inverse: var(--tz-text-primary);
   --tz-color-on-inverse: #ffffff;
-  --tz-color-on-inverse-2: #aec6e6; /* site, dark theme: 9.56:1 on the shell navy */
+  --tz-color-on-inverse-2: #b4bccb; /* secondary text on an inverse (ink) fill */
   --tz-color-border: var(--tz-border-default);
-  --tz-color-border-subtle: #e6eef8; /* table row dividers */
+  --tz-color-border-subtle: #eef0f3; /* table row dividers */
   --tz-color-border-strong: var(--tz-border-strong);
-  --tz-color-border-hover: #5f7896;
-  --tz-color-row-hover: #f3f7fd;
+  --tz-color-border-hover: #5b6577; /* darker than the control edge, so hover reads */
+  --tz-color-row-hover: #f7f9fc;
   --tz-color-tab-idle: var(--tz-text-secondary);
-  --tz-color-track: #c3d2e6; /* switch track when off */
+  --tz-color-track: #c9ced6; /* switch track when off */
   --tz-color-tooltip: var(--tz-text-primary);
   --tz-color-selection: var(--tz-brand-primary);
   --tz-color-on-selection: #ffffff;
-  --tz-color-scrim: rgb(15 36 64 / 0.55); /* behind dialogs and sheets */
+  --tz-color-scrim: rgb(15 26 46 / 0.55); /* behind dialogs and sheets */
 
   /* Primary actions, links, focus and selection: the brand blue. */
   --tz-color-primary: var(--tz-brand-primary);
@@ -94,7 +98,7 @@
   /* Sides. KERAK (demand, bids) buys in the brand green, BOR (supply, asks) sells in the exchange red. */
   --tz-color-kerak: var(--tz-status-positive);
   --tz-color-kerak-strong: var(--tz-brand-green);
-  --tz-color-kerak-soft: #e9f5ef;
+  --tz-color-kerak-soft: #ebf5f0;
   --tz-color-bor: var(--tz-status-negative);
   --tz-color-bor-strong: var(--tz-status-negative);
   --tz-color-bor-soft: #fcedef;
@@ -102,28 +106,28 @@
   /* Market movement. Shapes (candles, sparklines, bars) use the plain colours; text uses the -text shades. */
   --tz-color-up: var(--tz-brand-green);
   --tz-color-up-text: var(--tz-status-positive);
-  --tz-color-up-soft: #e9f5ef;
+  --tz-color-up-soft: #ebf5f0;
   --tz-color-down: #d12c3a;
   --tz-color-down-text: var(--tz-status-negative);
   --tz-color-down-soft: #fcedef;
 
-  /* AI and active analysis are marked in the restrained cyan, apart from the action blue (directive 08). */
-  --tz-color-ai: var(--tz-brand-cyan);
-  --tz-color-ai-text: var(--tz-brand-cyan);
+  /* AI and active analysis use the primary, as UZEX-final marks them (decision 56). */
+  --tz-color-ai: var(--tz-brand-primary);
+  --tz-color-ai-text: var(--tz-brand-primary);
   --tz-color-on-ai: #ffffff;
-  --tz-color-ai-soft: #e6f5fa; /* the cyan on it 5.21:1 */
+  --tz-color-ai-soft: var(--tz-brand-subtle); /* the primary on it 5.95:1 */
   --tz-gradient-brand: linear-gradient(to bottom, var(--tz-brand-green) 0 50%, var(--tz-brand-blue) 50% 100%);
 
   /* Status. Always paired with an icon and a word: colour alone never carries meaning. */
   --tz-color-critical: var(--tz-status-negative);
   --tz-color-on-critical: #ffffff;
   --tz-color-critical-soft: #fcedef;
-  --tz-color-warning: var(--tz-status-warning); /* caution and unresolved states, 4.76:1 on its soft tint */
-  --tz-color-warning-fill: #e8964a; /* chart bands and dots: copper-amber, never text */
-  --tz-color-warning-soft: #fdf1e6; /* copper text on it 4.76:1 */
+  --tz-color-warning: var(--tz-status-warning); /* caution and unresolved states, 5.40:1 on its soft tint */
+  --tz-color-warning-fill: #f2a531; /* chart bands and dots: amber, never text */
+  --tz-color-warning-soft: #fff4e5; /* the caution text on it 5.40:1 */
   --tz-color-success: var(--tz-status-positive);
-  --tz-color-success-soft: #e9f5ef;
-  --tz-color-info: var(--tz-brand-blue-text);
+  --tz-color-success-soft: #ebf5f0;
+  --tz-color-info: var(--tz-brand-primary);
   --tz-color-info-soft: var(--tz-brand-subtle);
   --tz-color-focus: var(--tz-brand-primary);
 
@@ -132,7 +136,7 @@
   --tz-chart-bg: #ffffff;
   --tz-chart-grid: #e6eef8;
   --tz-chart-axis-text: var(--tz-text-secondary);
-  --tz-chart-crosshair: #8ea6c4;
+  --tz-chart-crosshair: #98a2b3;
   --tz-chart-crosshair-label: var(--tz-text-primary);
   --tz-chart-line: var(--tz-brand-blue);
   --tz-chart-line-label: var(--tz-brand-blue); /* last-price label fill: white text 6.80:1 */
@@ -189,7 +193,7 @@
      toolbars and KPI strips · inspector: evidence and detail beside the analysis, marked by a navy top rule. */
   --tz-panel-primary-bg: var(--tz-color-surface);
   --tz-panel-primary-border: var(--tz-border-default);
-  --tz-panel-secondary-bg: #fbfdff;
+  --tz-panel-secondary-bg: #fcfcfd;
   --tz-panel-secondary-border: var(--tz-color-border-subtle);
   --tz-panel-utility-bg: var(--tz-color-surface-sunken);
   --tz-panel-utility-border: transparent;
@@ -445,27 +449,10 @@
   --tz-text-body: var(--tz-text-sm);
 }
 
-/* Workspace geometry (README decision 28, superseding decision 5 inside the workspace): 6 px controls and tags, 8 px
-   panels, tables and cards, 12 px at most for dialogs; no 16 or 24 px analytical surfaces. The landing keeps its own. */
+/* Workspace geometry (README decision 56, superseding decision 28's 6/8/12 flattening): the workspace keeps the :root
+   radius scale learned from UZEX-final (6 tags, 8 badges and tooltips, 12 controls and popovers, 16 cards, 24 panels
+   and dialogs, 28 the composer). Only the shell's top bar height is set here. */
 html[data-surface='workspace'] {
-  --tz-radius-xs: 6px;
-  --tz-radius-sm: 6px;
-  --tz-radius-md: 6px;
-  --tz-radius-lg: 8px;
-  --tz-radius-xl: 8px;
-  --tz-radius-2xl: 8px;
-  --tz-radius-pill: 6px; /* badges and eyebrows are tags here; true circles use --tz-radius-round */
-  --tz-radius-button: 6px;
-  --tz-radius-input: 6px;
-  --tz-radius-search: 6px;
-  --tz-radius-chip: 6px;
-  --tz-radius-tag: 6px;
-  --tz-radius-popover: 8px;
-  --tz-radius-card: 8px;
-  --tz-radius-widget: 8px;
-  --tz-radius-panel: 8px;
-  --tz-radius-dialog: 12px;
-  --tz-radius-composer: 8px;
   --tz-ws-topbar-height: 3rem; /* the shell's top bar; sticky inspectors sit under it */
 }
 

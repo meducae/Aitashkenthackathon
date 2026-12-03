@@ -33,10 +33,10 @@ from xray.core.errors import UnprocessableData
 from xray.core.schemas import DATA_CLASS_LABELS_UZ, Provenance
 from xray.modules.sources import products as catalog
 from xray.modules.sources.adapters.common import PriceRecord
-from xray.modules.sources.adapters.price_csv import parse_price_csv
+from xray.modules.sources.adapters.price_csv import PRICE_CSV_EVENTS, parse_price_csv
 from xray.modules.sources.catalog import PRICE_CSV_V1
 from xray.modules.sources.files import sniff, xlsx_to_csv
-from xray.modules.surveillance import data
+from xray.modules.surveillance import data, template
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import RuleSet
 from xray.modules.surveillance.service import compute_dataset, signal_model
@@ -73,6 +73,8 @@ class Upload:
     records: list[tuple[PriceRecord, str]]  # in the build's order (by record key)
     rejected: list[RejectedRow]
     rows_read: int
+    conflicts: int  # rows rejected as "Zid narx" (one key, different prices)
+    events_without_source: int  # v1.1 event cells dropped for lack of a note and its source (prices kept)
 
 
 def _csv_bytes(raw: bytes) -> bytes:
@@ -98,9 +100,14 @@ def _csv_bytes(raw: bytes) -> bytes:
     )
 
 
+CONFLICT = "conflicting_price"
+
+
 def _column(code: str) -> str | None:
+    if code == CONFLICT:
+        return "price"
     name = code.removeprefix("invalid_")
-    return name if name in PRICE_CSV_V1 else None
+    return name if name in PRICE_CSV_V1 + PRICE_CSV_EVENTS else None
 
 
 def parse_upload(raw: bytes, data_class: Provenance, received_on: date) -> Upload:
@@ -112,7 +119,10 @@ def parse_upload(raw: bytes, data_class: Provenance, received_on: date) -> Uploa
         if error.code == "header":
             raise UnprocessableData(
                 "CSV v1 sarlavhasi mos emas. Sarlavha aynan shunday bo‘lishi kerak: "
-                + ",".join(PRICE_CSV_V1),
+                + ",".join(PRICE_CSV_V1)
+                + " (v1.1: oxirida "
+                + ",".join(PRICE_CSV_EVENTS)
+                + ").",
                 code="csv_header",
             )
     if parsed.rows > MAX_ROWS:
@@ -128,6 +138,8 @@ def parse_upload(raw: bytes, data_class: Provenance, received_on: date) -> Uploa
             RejectedRow(line=e.line or 1, reason=e.message, column=_column(e.code)) for e in parsed.errors
         ],
         rows_read=parsed.rows,
+        conflicts=sum(e.code == CONFLICT for e in parsed.errors),
+        events_without_source=int(parsed.meta.get("events_without_source", "0")),
     )
 
 
@@ -165,6 +177,29 @@ LIMIT_DECLARED = (
     "Ma’lumot sinfini fayl yuklovchi e’lon qilgan; tizim uni tekshirmaydi. Kuzatilgan bo‘lmagan sinflarda "
     "sotuvchi va egasi nomlari kod bilan almashtiriladi."
 )
+
+
+def _events_dropped(up: Upload) -> str | None:
+    if not up.events_without_source:
+        return None
+    return (
+        f"{up.events_without_source} ta qatordagi omil olib tashlandi: omil izohi va manbasi birga berilmagan. "
+        "Bu qatorlarning narxlari saqlandi."
+    )
+
+
+def _template_rows(up: Upload) -> str | None:
+    """The template's test row sent back unchanged is counted like any row (verification stays equal to ingest), and
+    said."""
+    n = sum(1 for r, _ in up.records if r.notes.get("source_row") == template.EXAMPLE["source_row"])
+    if not n:
+        return None
+    return (
+        f"Shablondagi SINOV qatori (source_row {template.EXAMPLE['source_row']}) o‘chirilmagan va kuzatuv sifatida "
+        "hisoblandi. Uni o‘chirib, faylni qayta tekshiring."
+    )
+
+
 LIMIT_UPLOAD_SUPPLY = (
     "Taklif hajmi qisqarishi va auksion ustamasi mezonlari baholanmadi: CSV v1 da bu ma’lumotlar yo‘q."
 )
@@ -234,6 +269,7 @@ def verify_upload(
             rows_accepted=0,
             rejected=rejected[:MAX_REJECTED_SHOWN],
             rejected_total=len(rejected),
+            conflicts_total=up.conflicts,
             series=0,
             episodes=[],
             episodes_total=0,
@@ -243,7 +279,14 @@ def verify_upload(
             limitations=[
                 LIMIT_DECLARED,
                 LIMIT_UPLOAD_SUPPLY,
-                *filter(None, [_capped("Rad etilgan qatorlar", len(rejected), MAX_REJECTED_SHOWN)]),
+                *filter(
+                    None,
+                    [
+                        _events_dropped(up),
+                        _template_rows(up),
+                        _capped("Rad etilgan qatorlar", len(rejected), MAX_REJECTED_SHOWN),
+                    ],
+                ),
             ],
         )
     con = load_into_duckdb(up, monitored)
@@ -272,6 +315,7 @@ def verify_upload(
         rows_accepted=len(up.records),
         rejected=rejected[:MAX_REJECTED_SHOWN],
         rejected_total=len(rejected),
+        conflicts_total=up.conflicts,
         series=len(comp.results),
         episodes=episodes[:MAX_EPISODES_SHOWN],
         episodes_total=len(episodes),
@@ -282,7 +326,7 @@ def verify_upload(
         rules=rules.as_list(),
         limitations=[
             *engine_limits,
-            *filter(None, [basket]),
+            *filter(None, [basket, _events_dropped(up), _template_rows(up)]),
             LIMIT_DECLARED,
             LIMIT_UPLOAD_SUPPLY,
             *filter(None, caps),

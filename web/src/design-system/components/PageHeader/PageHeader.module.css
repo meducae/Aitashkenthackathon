@@ -61,6 +61,38 @@
   line-height: var(--tz-leading-normal);
 }
 
+/* "Batafsil": a quiet text button at the end of the description line. */
+.more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tz-color-primary);
+  font: inherit;
+  font-weight: var(--tz-weight-medium);
+  cursor: pointer;
+}
+
+.more:hover {
+  text-decoration: underline;
+}
+
+.more:focus-visible {
+  border-radius: var(--tz-radius-xs);
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.details {
+  max-width: 72ch;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+  line-height: var(--tz-leading-normal);
+}
+
+.details > * {
+  margin: 0;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

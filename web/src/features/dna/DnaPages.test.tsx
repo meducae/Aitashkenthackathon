@@ -113,7 +113,7 @@ describe('EnterprisesPage', () => {
           : /\/market-dna\/(S1|E1)$/.test(url.pathname)
             ? [] // no stored profiles
             : url.pathname.endsWith('/decision-history')
-            ? history(synthetic ? { entity_id: 'S1', entity_label: 'S-1a2b', context: { dataset_id: 'uzex_registry_sample', dataset_label: 'Tashkilotchi namunasi', provenance: 'synthetic_evaluation' } } : {})
+            ? history(synthetic ? { entity_id: 'S1', entity_label: 'S-1a2b', context: { dataset_id: 'uzex_registry_sample', dataset_label: 'Tashkilotchi namunasi', provenance: 'synthetic_evaluation', demo: false } } : {})
             : routes(url).body
         return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
       }),
@@ -286,7 +286,7 @@ describe('EntityPage', () => {
   it('checks the class of the answer too', async () => {
     stubApi((url) =>
       url.pathname.endsWith('/decision-history')
-        ? { body: history({ owner_id: null, context: { dataset_id: 'retail_shelf', dataset_label: 'Boshqa', provenance: 'synthetic_evaluation' } }) }
+        ? { body: history({ owner_id: null, context: { dataset_id: 'retail_shelf', dataset_label: 'Boshqa', provenance: 'synthetic_evaluation', demo: false } }) }
         : routes(url),
     )
     renderAt(path)

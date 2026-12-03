@@ -11,7 +11,6 @@ import csv
 import io
 import json
 import secrets
-import sys
 import zipfile
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
@@ -47,6 +46,9 @@ BUILT_AT = datetime(
     2026, 12, 2, 10, 0, tzinfo=UTC
 )  # the fixture's build date: freshness is judged at 2026-12-02
 LATEST_WEEK = date(2026, 11, 16)
+SUGAR_ID = numbers.weekly_id(
+    "Shakar (TS-2 toifali)"
+)  # the headline's number: from the spec text, not the key
 # (product_key, product_id, spec, segment, [(week Monday, quote)])
 WEEKLY = [
     ("sugar~pubwq001", "sugar", "Shakar (TS-2 toifali)", "domestic",
@@ -54,6 +56,7 @@ WEEKLY = [
       (date(2026, 11, 9), "11920000"), (LATEST_WEEK, "11920000")]),
     ("sugar~pubwq002", "sugar", "Shakar (TS-1 toifali)", "domestic", [(date(2026, 10, 19), "10250000")]),
     ("flour~pubwq003", "flour", "Un (1-nav)", "domestic", [(date(2026, 10, 5), "4100000"), (LATEST_WEEK, "4059000")]),
+    ("flour~pubwq000", "flour", "Un (oliy nav)", "domestic", [(date(2026, 10, 26), "5000000"), (LATEST_WEEK, "5100000")]),
     ("sugar~pubwq004", "sugar", "Shakar (eksport)", "export",
      [(date(2026, 10, 19), "9000000"), (LATEST_WEEK, "18000000")]),
 ]  # fmt: skip
@@ -267,12 +270,13 @@ def _current(engine, snapshots, name: str) -> str:  # type: ignore[no-untyped-de
 
 def test_anonymous_access(anonymous, engine, snapshots) -> None:  # type: ignore[no-untyped-def]
     snapshot_id = _current(engine, snapshots, "full")
-    for route in ("highlights", "registry-coverage"):
-        resp = anonymous.get(f"{API}/{route}")
-        assert resp.status_code == 200, resp.text
-        assert resp.json()["snapshot_id"] == snapshot_id
-        assert resp.headers["cache-control"] == "public, max-age=60"
-    assert anonymous.get(f"{API}/simulation-teaser").status_code in (200, 204)
+    resp = anonymous.get(f"{API}/highlights")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["snapshot_id"] == snapshot_id
+    assert resp.headers["cache-control"] == "public, max-age=60"
+    # The landing's own routes left with it (decision 50).
+    for gone in ("registry-coverage", "simulation-teaser"):
+        assert anonymous.get(f"{API}/{gone}").status_code == 404
 
 
 def test_highlights_carry_observed_data_only(anonymous, engine, snapshots) -> None:  # type: ignore[no-untyped-def]
@@ -308,7 +312,7 @@ def test_highlights_carry_observed_data_only(anonymous, engine, snapshots) -> No
     # The headline: sugar's weekly quote (the rule picks sugar; TS-1 has no quote in the latest week, the export
     # segment is another market), 4 weeks back from the latest week, the start quote being the one in force then.
     head = items["headline"]
-    assert head["number_id"] == "uzex.wq4w.sugar~pubwq001" and head["stale"] is False
+    assert head["number_id"] == SUGAR_ID and head["stale"] is False
     assert head["shown"] == "+0,21%" and head["expected_cadence"] == "P7D"
     assert (head["period_start"], head["as_of"]) == ("2026-10-26", LATEST_WEEK.isoformat())
     assert (head["source_label"], head["source_url"]) == ("uzex.uz", "https://www.uzex.uz")
@@ -318,12 +322,23 @@ def test_highlights_carry_observed_data_only(anonymous, engine, snapshots) -> No
     assert (Decimal(facts["end_value"]), facts["end_date"]) == (Decimal(11_920_000), LATEST_WEEK.isoformat())
     assert any("Chakana narx emas" in x for x in head["result"]["quality"]["limitations"])
 
+    # Flour has two specs with equal quotes in the window and in history: the rule takes the first spec text in
+    # code-point order ("Un(1-nav)" < "Un(oliynav)"), not the bigger move or the key ("~pubwq000" sorts first), and the
+    # item says it is 1 of 2 with the range and median of both.
     flour = items["exchange_quote"]
     assert (flour["number_id"], flour["shown"], flour["title_uz"]) == (
-        "uzex.wq4w.flour~pubwq003",
+        numbers.weekly_id("Un (1-nav)"),
         "−1,00%",
         "Un (1-nav)",
     )
+    spread = {f["name"]: f["value"] for f in flour["result"]["facts"]}
+    assert spread["spec_count"] == 2
+    assert (spread["spec_change_min_shown"], spread["spec_change_median_shown"], spread["spec_change_max_shown"]) == (
+        "−1,00%", "+0,50%", "+2,00%",
+    )  # fmt: skip
+    assert "spec_count" not in {
+        f["name"] for f in head["result"]["facts"]
+    }  # sugar TS-2 is the only current spec
     assert any(
         "05.10.2026 da e’lon qilingan va 26.10.2026 haftasida" in x
         for x in flour["result"]["quality"]["limitations"]
@@ -378,7 +393,7 @@ def test_history_shows_only_inside_the_open_window(anonymous, engine, snapshots,
 
 def test_evidence_lists_the_rows_the_formula_and_a_pack(anonymous, engine, snapshots) -> None:  # type: ignore[no-untyped-def]
     snapshot_id = _current(engine, snapshots, "full")
-    number_id = "uzex.wq4w.sugar~pubwq001"
+    number_id = SUGAR_ID
     resp = anonymous.get(f"{API}/evidence/{number_id}")
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -417,6 +432,10 @@ def test_evidence_lists_the_rows_the_formula_and_a_pack(anonymous, engine, snaps
         anonymous.get(f"{API}/evidence/{number_id}/pack").content == pack.content
     )  # same evidence, same bytes
 
+    # The id this number was published under before ids stopped embedding the product key still resolves to it.
+    legacy = anonymous.get(f"{API}/evidence/uzex.wq4w.sugar~3d8a3875")
+    assert legacy.status_code == 200 and legacy.json()["number_id"] == number_id
+    assert legacy.json()["shown"] == "+0,21%"
     assert anonymous.get(f"{API}/evidence/uzex.wq4w.sugar~absent").json()["code"] == "unknown_number"
     assert anonymous.get(f"{API}/evidence/other.number").status_code == 404
     assert anonymous.get(f"{API}/evidence/BAD%20ID").status_code == 422
@@ -426,8 +445,6 @@ def test_synthetic_only_snapshot_has_no_highlights(anonymous, engine, snapshots)
     snapshot_id = _current(engine, snapshots, "synthetic")
     body = anonymous.get(f"{API}/highlights").json()
     assert body == {**body, "snapshot_id": snapshot_id, "items": []}
-    coverage = anonymous.get(f"{API}/registry-coverage").json()
-    assert {i["coverage"] for i in coverage["items"]} == {"not_observed"}
 
 
 def test_empty_snapshot_gives_empty_lists(anonymous, engine, snapshots) -> None:  # type: ignore[no-untyped-def]
@@ -435,33 +452,6 @@ def test_empty_snapshot_gives_empty_lists(anonymous, engine, snapshots) -> None:
     resp = anonymous.get(f"{API}/highlights")
     assert resp.status_code == 200, resp.text
     assert resp.json()["items"] == [] and resp.json()["snapshot_id"] == snapshot_id
-    coverage = anonymous.get(f"{API}/registry-coverage")
-    assert coverage.status_code == 200, coverage.text
-    assert all(i["coverage"] == "not_observed" and i["datasets"] == [] for i in coverage.json()["items"])
-
-
-def test_registry_b_coverage(anonymous, engine, snapshots) -> None:  # type: ignore[no-untyped-def]
-    snapshot_id = _current(engine, snapshots, "full")
-    body = anonymous.get(f"{API}/registry-coverage").json()
-    assert body["registry_id"] == "essential_goods" and body["snapshot_id"] == snapshot_id
-    assert body["source_url"].startswith("https://lex.uz/")
-    assert "716-son qarori" in body["legal_basis"] and "1-ilova" in body["legal_basis"]
-    assert [i["position"] for i in body["items"]] == list(
-        range(1, 11)
-    )  # ten goods, counted from the stored text
-    by_name = {i["name_uz"]: i for i in body["items"]}
-    sugar = by_name["Shakar"]
-    # Only observed datasets cover sugar (daily ranges and weekly quotes); the synthetic fixture and the simulated
-    # series do not count.
-    assert sugar["coverage"] == "observed"
-    assert sugar["datasets"] == [
-        "Sinov: uzex.uz haftalik kotirovkalari"
-    ]  # 2024 monitoring: outside the window
-    assert sugar["latest_observation"] == LATEST_WEEK.isoformat()
-    flour = by_name["Bugʻdoy va un"]
-    assert flour["coverage"] == "observed" and flour["datasets"] == ["Sinov: uzex.uz haftalik kotirovkalari"]
-    others = [i for i in body["items"] if i["name_uz"] not in ("Shakar", "Bugʻdoy va un")]
-    assert all(i["coverage"] == "not_observed" and i["latest_observation"] is None for i in others)
 
 
 def test_rate_limit_answers_429_problem(anonymous, engine, snapshots, monkeypatch) -> None:  # type: ignore[no-untyped-def]
@@ -469,7 +459,7 @@ def test_rate_limit_answers_429_problem(anonymous, engine, snapshots, monkeypatc
     monkeypatch.setattr(public_router.limiter, "limit", 3)
     statuses = [anonymous.get(f"{API}/highlights").status_code for _ in range(3)]
     assert statuses == [200, 200, 200]
-    resp = anonymous.get(f"{API}/registry-coverage")  # the limit covers every public route together
+    resp = anonymous.get(f"{API}/evidence/cbu.base_rate")  # the limit covers every public route together
     assert resp.status_code == 429
     assert resp.headers["content-type"].startswith("application/problem+json")
     problem = resp.json()
@@ -554,143 +544,3 @@ def test_cache_is_keyed_by_snapshot(anonymous, engine, snapshots, monkeypatch) -
 
     _current(engine, snapshots, "full")
     assert anonymous.get(f"{API}/highlights").json() == first and calls == [full, empty]
-
-
-def test_teaser_is_204_without_a_calibrated_run(anonymous, engine, snapshots) -> None:  # type: ignore[no-untyped-def]
-    _current(engine, snapshots, "full")
-    with engine.connect() as conn:
-        latest = service.latest_calibrated_run(conn)
-    resp = anonymous.get(f"{API}/simulation-teaser")
-    if latest is None:
-        assert resp.status_code == 204 and resp.content == b""
-    else:  # another module of this test session already made one
-        assert resp.status_code == 200 and resp.json()["run_id"] == str(latest["id"])
-
-
-@pytest.mark.slow
-def test_teaser_without_stored_results_is_204(anonymous, engine, snapshots, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """A calibrated run whose results are missing from the object store hides the section instead of a 500."""
-    _current(engine, snapshots, "full")
-    monkeypatch.setattr(
-        service, "latest_calibrated_run", lambda _conn: {"id": "run-missing", "calibration_targets": {}}
-    )
-
-    def missing(_conn, _run):  # type: ignore[no-untyped-def]
-        raise FileNotFoundError("5dd0e54b")
-
-    monkeypatch.setattr(service, "_teaser", missing)
-    response = anonymous.get(f"{API}/simulation-teaser")
-    assert response.status_code == 204
-    assert response.content == b""
-
-
-def test_teaser_is_204_when_a_cited_source_has_no_rows_in_the_snapshot(
-    anonymous, engine, snapshots, monkeypatch
-) -> None:  # type: ignore[no-untyped-def]
-    """A run calibrated on rows the current snapshot no longer holds (removed or quarantined) is never shown."""
-    _current(engine, snapshots, "full")
-    targets = {
-        "calibration": [
-            {"name": "monthly_price_growth", "status": "ok", "dataset_ids": ["uzex_monitoring"],
-             "window": {"start": "2024-03-18", "end": "2024-09-03"}},
-        ]
-    }  # fmt: skip
-    monkeypatch.setattr(
-        service,
-        "latest_calibrated_run",
-        lambda _conn: {"id": "run-removed-rows", "calibration_targets": targets},
-    )
-    built: list[str] = []
-    monkeypatch.setattr(service, "_teaser", lambda _conn, run: built.append(run["id"]))
-    response = anonymous.get(f"{API}/simulation-teaser")
-    assert response.status_code == 204 and response.content == b""
-    assert built == []  # rejected before any result is read
-
-
-def test_sources_admissible_needs_rows_of_every_cited_dataset_inside_its_window() -> None:
-    import duckdb
-
-    con = duckdb.connect()
-    con.execute("CREATE SCHEMA obs")
-    for table in ("price_observations", "supply_observations", "factor_observations"):
-        con.execute(f"CREATE TABLE obs.{table} (dataset_id VARCHAR, obs_date DATE)")
-    con.execute("INSERT INTO obs.price_observations VALUES ('weekly', DATE '2026-11-02')")
-    con.execute("INSERT INTO obs.factor_observations VALUES ('cbu', DATE '2026-11-10')")
-
-    def target(
-        datasets: list[str], start: str = "2026-11-01", end: str = "2026-11-30", status: str = "ok"
-    ) -> dict:  # type: ignore[type-arg]
-        return {"status": status, "dataset_ids": datasets, "window": {"start": start, "end": end}}
-
-    def ok(*targets: dict) -> bool:  # type: ignore[type-arg]
-        return service.sources_admissible(con, {"calibration": list(targets)})
-
-    assert ok(target(["weekly", "cbu"]))
-    assert not ok(target(["weekly", "removed"]))  # a cited dataset with no rows at all
-    assert not ok(target(["weekly"], "2024-03-18", "2024-09-03"))  # rows exist, but not inside the window
-    assert ok(target(["weekly"]), target(["gone"], status="insufficient"))  # unused targets are not inputs
-    assert not ok(target([]))  # nothing to check
-    assert not ok()  # no target the run was calibrated on
-
-
-def test_teaser_shows_a_calibrated_run_with_its_label(client, users, engine, snapshots, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "simulation"))
-    try:
-        from reference_snapshot import register  # the simulation tests' real reference series
-        from test_calibration import WINDOWS
-        from test_runs_api import drain
-    finally:
-        sys.path.pop(0)
-
-    reference = register(engine, tmp_path)
-    users.login(client, ["analyst"])
-    ref = client.post(
-        "/api/v1/calibration/runs", json={"snapshot_id": reference, "activate": False, **WINDOWS}
-    )
-    assert ref.status_code == 202, ref.text
-    assert drain(engine, "simulation.calibration") == ["succeeded"]
-    calibration = client.get(f"/api/v1/calibration/runs/{ref.json()['calibration_run_id']}").json()
-    parameter_set = calibration["results"]["parameter_sets"][0]["parameter_set_id"]
-    scenario = client.post(
-        "/api/v1/simulation/scenarios",
-        json={
-            "name": "Ommaviy sahifa sinovi",
-            "products": ["a"],
-            "start_date": "2025-01-06",
-            "horizon_days": 28,
-            "parameter_set_id": parameter_set,
-            "population": {"owners": 6},
-            "shocks": [{"target": "wholesale_price", "unit": "percent_change", "value": 10, "start_day": 7}],
-            "replicates": 2,
-        },
-    )
-    assert scenario.status_code == 201, scenario.text
-    job = client.post(
-        "/api/v1/simulation/runs", json={"scenario_id": scenario.json()["id"], "run_detectors": False}
-    )
-    assert job.status_code == 202, job.text
-    assert drain(engine, "simulation.run") == ["succeeded"]
-
-    client.cookies.clear()
-    client.headers.pop("X-CSRF-Token", None)
-    # On a snapshot without the rows the calibration cited, the run is not admissible and the section stays hidden;
-    # on the snapshot that holds them (the reference series it was calibrated on), it is shown.
-    _current(engine, snapshots, "full")
-    assert client.get(f"{API}/simulation-teaser").status_code == 204
-    _make_current(engine, reference, tmp_path / "reference.duckdb")
-    resp = client.get(f"{API}/simulation-teaser")
-    assert resp.status_code == 200, resp.text
-    teaser = resp.json()
-    assert teaser["data_class"] == "simulation_output" == teaser["result"]["context"]["provenance"]
-    assert teaser["label_uz"] == "Simulyatsiya natijasi — kuzatuv emas"
-    assert teaser["scenario_label"] == "Ommaviy sahifa sinovi"
-    assert teaser["calibration_targets"] and all("—" in t for t in teaser["calibration_targets"])
-    assert all(r["provenance"] == "simulation_output" for r in teaser["result"]["source_refs"])
-    table = teaser["result"]["tables"][0]
-    assert table["name"] == "series"
-    assert [c["name"] for c in table["columns"]] == ["period", "value", "value_lo", "value_hi", "baseline"]
-    assert table["rows"] and all(r[1] is not None and r[4] is not None for r in table["rows"])
-    assert {f["name"] for f in teaser["result"]["facts"]} >= {"per_unit_diff", "exp_change"}
-    # Simulated numbers never appear among the observed highlights.
-    highlights = json.dumps(client.get(f"{API}/highlights").json())
-    assert "simulation_output" not in highlights and teaser["run_id"] not in highlights

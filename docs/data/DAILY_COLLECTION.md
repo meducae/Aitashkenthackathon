@@ -1,4 +1,4 @@
-# Daily collection of uzex.uz and CBU data (prepared, not scheduled)
+# Daily collection of uzex.uz and CBU data (installed 2026-12-03)
 
 uzex.uz keeps two kinds of page open for a short time only:
 - the deal register (`/Trade/List`) for about one week;
@@ -7,8 +7,8 @@ uzex.uz keeps two kinds of page open for a short time only:
 Older monitoring data is a paid subscription. Every day nobody collects these pages is a day of history lost
 (Workflow B).
 
-The daily collector exists, but the application never schedules it. A recurring run starts only after the user
-confirms it (see [Schedule](#schedule-not-installed) below).
+The application never schedules the collector itself. On 2026-12-03 the user installed a launchd agent that runs it
+every day at 06:30 Tashkent time (see [Schedule](#schedule-installed-2026-12-03) below).
 
 ```sh
 cd server
@@ -96,6 +96,139 @@ PostgreSQL session advisory lock:
   - The monitoring name adds the seller.
   - One contract was checked, not all.
 
+## Terms of use (checked 2026-12-03)
+
+Read-only checks, at most one request per second with a generic User-Agent, on 2026-12-03 between 01:54 and 01:56
+Tashkent time.
+
+The HTML pages carry dynamic markup, so a page's sha256 identifies the copy read here, not the page for all time.
+Translations from Uzbek are ours.
+
+| Document | URL | sha256 |
+|---|---|---|
+| Home page (the footer is on every page) | https://uzex.uz/ | `02c89186bc70a8ac3e07b90e9445b4252c2567ace4373c07d137be5509455b19` |
+| "Axborot xizmatlari", the paid data product | https://uzex.uz/Servis | `285228213804905b8b19b138adbb04d13c47c50f839c6c89e3468d563bf84944` |
+| Price monitoring index | https://uzex.uz/Home/Monitoring | `41717bf822aba8d7aa7bb113698656b192ba73676b79003996539c1baea6ca63` |
+| Exchange trading rules, the edition amended per the Supervisory Board of 01.06.2026 (PDF, 55 pages, linked from https://uzex.uz/fr/pages/about-documents) | https://old.uzex.uz/files/uploads/биржа-савдолари-коидалари-01-06-2026-холатига-3.pdf | `8850905f88fb62d7fafb5b3e980eb522d2867211c33fce75c972d41065430dff` |
+| Public offer for the exchange's platforms (PDF, linked from https://uzex.uz/fr/pages/clearing-public-offer) | https://old.uzex.uz/files/uploads/oferta-uzb.pdf | `f297f45299d5b5f75f7cb3ca92c05bac720445627d8356732252970b1ad8f8ab` |
+| Information policy rules, 2016 (PDF, linked from https://uzex.uz/fr/pages/other-documents) | https://old.uzex.uz/files/uploads/збекистон-республика-товар-хомаш-биржасининг-ахборот-си-сати.pdf | `9d42ac410602bda36071ecb13ee3bb6e0d744111cb32f4792afba401635996c5` |
+
+old.uzex.uz has no robots.txt (HTTP 404), so nothing there is disallowed. The footer's "Ommaviy oferta" link points
+to `/pages/fr/clearing-public-offer`, which falls under the `/page` prefix that robots.txt disallows. The same page
+was read at `/fr/pages/clearing-public-offer` instead.
+
+What the documents say:
+
+- **Attribution.**
+  - Footer, every page: "Saytdagi ma'lumotlardan foydalanilganda www.uzex.uz veb-saytiga havola qilish majburiy."
+    In English: "When the site's information is used, a link to the www.uzex.uz website is mandatory."
+  - Information policy, item 14(ц), in its list of what the official site must carry: "ахборот материалларидан
+    иборат бўлган жамият корпоратив веб-сайтининг бошқа шахслар томонидан фойдаланилганида, ушбу веб-сайтга
+    маълумот учун мурожаат". In English: "when the company's corporate website, consisting of information materials,
+    is used by other persons, a reference to this website".
+- **Reuse of open information:** trading rules, section XIII "Биржа савдолари тўғрисидаги ахборотни ошкор этиш
+  тартиби" (procedure for disclosing information on exchange trading).
+  - 196: "Биржа биржа савдолари ва уларнинг натижалари бўйича ахборотни ошкор этилишини таъминлайди." In English:
+    "The exchange ensures disclosure of information on exchange trading and its results."
+  - 197: "Биржа ўзининг веб-сайти орқали очиқ ахборотдан эркин фойдаланиш имкониятини таъминлаши шарт." In English:
+    "The exchange must provide the possibility of free use of open information through its website."
+  - 198: "Биржа Бошқаруви биржа савдолари иштирокчилари, шунингдек, савдоларда иштирок этмайдиган ташкилотларга
+    ахборот хизматини кўрсатишнинг шартлари ва тарифларини мустақил белгилайди." In English: "The exchange's
+    Management Board independently sets the terms and tariffs of information services for trading participants and
+    also for organisations that do not take part in trading."
+  - 199: the exchange publicly discloses the quotation sheet (goods offered for trading), the weighted average prices
+    of exchange goods, information on exchange members with contacts, and its tariffs.
+  - 206: "Биржа битими тўғрисидаги ахборот (биржа товарининг миқдори, котировкаси (баҳоси), биржа битими тузилган
+    санасидан ташкари) учинчи шахсларга ошкор қилинмайди." In English: "Information on an exchange deal (other than
+    the quantity of the exchange good, its quotation (price) and the date the deal was concluded) is not disclosed to
+    third parties."
+    - 201 lists the deal content that is a commercial secret, except the product name, quantity, price, time and
+      the members who concluded it.
+    - The public deal register (`/Trade/List`) shows the deal date, deal and contract numbers, price, grade,
+      quantity, unit, contract type and execution status. It names no member.
+  - Interpretation: the rules' first page says disputes over interpretation follow the Russian text. The Uzbek
+    Cyrillic text was read here.
+- **The free 28-day window and the paid history.**
+  - Monitoring index notice: "Eslatma Tovarlarning narx diapazoni bo‘yicha so‘nggi 4 haftalik ma’lumotlar barcha
+    foydalanuvchilar uchun ochiq. 4 haftadan avvalgi ma’lumotlar pulli obuna asosida taqdim etiladi. Obuna bo‘lish
+    uchun so‘rov yuboring. Mas’ul xodimlar Siz bilan bog‘lanib, shartnoma taqdim etadilar." In English: "Note: the
+    last 4 weeks of data on goods' price ranges are open to all users. Data older than 4 weeks is provided on a paid
+    subscription. Send a request to subscribe; the responsible staff will contact you and provide a contract."
+  - `/Servis`: "Mazkur sahifada barcha foydalanuvchilar uchun 4 haftalik ma'lumotlar ochiq e'lon qilinadi. Bir oydan
+    ko`p bo`lgan davr uchun maʼlumotlarni olish yuzasidan axborot xizmatiga obuna boʼlish uchun quyidagi havola orqali
+    soʼrov yuborishingiz mumkin". In English: "On this page 4 weeks of data are published openly for all users. To
+    obtain data for a period longer than one month, you may send a request to subscribe to the information service
+    through the link below."
+  - The products sold:
+    - weekly quotations;
+    - lowest and highest prices (by our reading, the range the monitoring pages show);
+    - offered and sold quantities and average sale price by seller;
+    - the deal register by seller name and region. The public `/Trade/List` names no seller, so the seller and
+      region are only in the paid copy.
+  - Tariffs, VAT included, each for 6 months of access:
+
+    | Package | Data | Price |
+    |---|---|---|
+    | "Standart" | the last 12 months | 922 880 so‘m (USD 120 for non-residents) |
+    | "Unversal" | the last 24 months | 1 845 760 so‘m (USD 240) |
+    | "Premium" | all data | 3 691 520 so‘m (USD 500) |
+
+  - The subscription's own terms were not found on the site. The monitoring notice says staff provide a contract
+    on request.
+- **Public offer:** a contract for "Ishtirokchi", a participant who accepts it.
+  - Acceptance is by registering (for example `https://id.uzex.uz/register`) or by an ERI sign-up confirming
+    consent, by sending an application, or by acts on a platform such as bidding (3.1).
+  - The collector registers, signs and bids nowhere, so it is not a participant.
+  - Among the exchange's rights (4.1) the offer lists the right to "statistik va analitik ma’lumotlarni umumlashtirish
+    va e’lon qilish (maxfiy ma’lumotlarsiz)". In English: "to summarise and publish statistical and analytical data
+    (without confidential data)".
+  - Its confidentiality clause (8.1) binds the contracting parties.
+- **Automated access:** nothing was found beyond robots.txt. No page or clause mentions crawling, scraping, request
+  rates or automated clients.
+
+Where else we looked, finding no terms of data use:
+- `/fr/pages/download-files`, `/fr/pages/other-documents`, `/fr/pages/online-exchange-trades-tariff` (trading
+  tariffs only);
+- the footer and menu links of the home page;
+- the deal register page (no data-use notice beyond the footer).
+
+Not read: the site's Russian and English versions, and the other PDFs (clearing, listing, membership rules).
+
+For the user's decision (not a legal conclusion):
+- The collector keeps copies of pages that uzex.uz publishes openly to everyone. Rule 197 promises free use of open
+  information through the website.
+- The footer makes the link mandatory. The catalogue carries `Manba: www.uzex.uz` (`UZEX_ATTRIBUTION`) into the
+  dataset notes and the results' `source_url`. Whether every surface and export shows it was not checked in this
+  pass.
+- Kept day after day, those copies become a history older than 4 weeks, which uzex.uz sells as a subscription.
+  Rule 198 lets its Management Board set the terms and tariffs of that service.
+- The 4-week notice is on the monitoring index and `/Servis`. The deal register (`/Trade/List`) and the quotation
+  sheet (`/Trade/ContractsSumNew`) pages carry no such notice (copies of 2026-12-02 searched).
+- No text found forbids keeping copies of open pages, and none expressly allows building that history.
+- Options:
+  - run the collector as prepared;
+  - ask uzex.uz first, by phone (71) 207-00-33 or via the subscription request form;
+  - subscribe;
+  - keep only the open 28 days.
+
+### Decision (2026-12-03)
+
+The user's words, relayed verbatim by the supervisor session: "a — faqat oxirgi 28 kun biz tarihni ham ozimizda
+saqlab qolishimiz mumkin buni yangi yechim sifatida berishimz mumkin loyiha hackathonda o'rin olsa unday kelishuvlar
+keyin bo'ladi". In English: "a: only the last 28 days; we can keep the history ourselves too, and offer that as a
+new capability; if the project places in the hackathon, agreements like that come later."
+
+What follows from it (lead decision 54):
+- The collector runs daily (installed, see below).
+- Analyses and screens default to the open window, the last 28 days.
+- Raw pages and observations older than 28 days are kept, not deleted. They are the platform's own accumulated
+  history.
+- "Manba: www.uzex.uz" with its link goes on every surface and export that shows uzex.uz data, as the footer
+  requires.
+- Permission or an agreement with uzex.uz is to be sought later, if the project places. Until then the clauses
+  above stand as recorded.
+- Not done yet: the 28-day default window in the analyses, and a check that every uzex.uz surface shows the link.
+
 ## Request budget
 
 | Item | Requests | Data |
@@ -119,27 +252,102 @@ PostgreSQL session advisory lock:
 - **Snapshot build cost:** the build parses every stored `uzex_contracts` page for units, so build time grows slowly
   with the number of stored listing and register pages.
 
-## Schedule (not installed)
+## Schedule (installed 2026-12-03)
 
-Nothing here is installed. After the user confirms the recurring job, a launchd agent like the one below runs the
-collector at 06:30 Tashkent time. The machine's clock is UTC+5. If the Mac sleeps through 06:30, launchd runs the job
-when it wakes; if the Mac is powered off, that run is missed and the next day's run catches up. Monitoring keeps a
-28-day window, and the register is due every third day. The worker is not needed with `--wait`.
+The user installed the agent by hand on 2026-12-03. The session's own attempt to load it was refused by the
+permission classifier, so the user ran the commands. The supervisor session checked that the installed file is
+byte-identical to the one below, and that `launchctl print gui/$UID/uz.xray.sources-daily` shows it loaded at Hour 6,
+Minute 30. The first scheduled run is at 06:30 the next morning.
+
+- Label: `uz.xray.sources-daily`.
+- File: `~/Library/LaunchAgents/uz.xray.sources-daily.plist`, a user agent, not root.
+- What it runs: `uv run xray sources daily --wait` in the main checkout's `server/`, which is on `platform/v1`.
+- Log: `var/log/sources-daily.log` (gitignored; launchd appends).
+- Settings: `XRAY_ALLOW_NETWORK_SOURCES=true` is the only value in the plist. Everything else comes from the
+  defaults and `server/.env`, as for the API. No secret is in the plist or on a command line.
+- Timing: the machine's time zone is Asia/Tashkent (`/etc/localtime`). If the Mac sleeps through 06:30, launchd runs
+  the job when it wakes. If the Mac is powered off, that run is missed and the next day's run catches up: monitoring
+  keeps a 28-day window, and the register is due every third day.
+- Needs: the dev PostgreSQL (`infra/docker-compose.dev.yml`, port 54330) running at 06:30. Without it, the run fails
+  and the log says so. The worker is not needed with `--wait`.
 
 ```xml
-<!-- ~/Library/LaunchAgents/uz.xray.sources-daily.plist (template; load with launchctl only after confirmation) -->
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>uz.xray.sources-daily</string>
-  <key>ProgramArguments</key><array>
-    <string>/bin/zsh</string><string>-lc</string>
-    <string>cd "$HOME/Desktop/COMPETITION-XRAYAI/server" &amp;&amp; XRAY_ALLOW_NETWORK_SOURCES=true uv run xray sources daily --wait</string>
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>uz.xray.sources-daily</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/uv</string>
+    <string>run</string>
+    <string>xray</string>
+    <string>sources</string>
+    <string>daily</string>
+    <string>--wait</string>
   </array>
-  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>6</integer><key>Minute</key><integer>30</integer></dict>
-  <key>StandardOutPath</key><string>/tmp/xray-sources-daily.log</string>
-  <key>StandardErrorPath</key><string>/tmp/xray-sources-daily.log</string>
-</dict></plist>
+  <key>WorkingDirectory</key>
+  <string>/Users/mac/Desktop/COMPETITION-XRAYAI/server</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>XRAY_ALLOW_NETWORK_SOURCES</key>
+    <string>true</string>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>6</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>/Users/mac/Desktop/COMPETITION-XRAYAI/var/log/sources-daily.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/mac/Desktop/COMPETITION-XRAYAI/var/log/sources-daily.log</string>
+</dict>
+</plist>
 ```
+
+Rollback (the user runs it; changes to the agent go through the user):
+
+```sh
+launchctl bootout gui/$(id -u)/uz.xray.sources-daily
+rm ~/Library/LaunchAgents/uz.xray.sources-daily.plist
+```
+
+Collected data stays in PostgreSQL and `var/objects` after a rollback.
+
+### First collection (by hand, 2026-12-03 02:07–02:11 Tashkent)
+
+Run from the main checkout with `XRAY_ALLOW_NETWORK_SOURCES=true uv run xray sources daily --wait`. It exited 0, and
+its log is `var/log/sources-daily-manual-2026-12-03.log`.
+
+| Source | Run | Requests (ok) | New files | Rows read | Record errors |
+|---|---|---|---|---|---|
+| cbu_rates | succeeded | 1 (1) | 1 | 1 | 0 |
+| uzex_contracts | succeeded (listing and register both due) | 38 (38) | 38 | 37 455 | 217 |
+| uzex_monitoring | succeeded | 152 (152) | 152 | 717 | 0 |
+| uzex_weekly_quotes | succeeded | 1 (1) | 0 | 0 | 0 |
+
+- No request failed, and none was refused by robots.txt.
+- Monitoring discovery:
+  - in-force Registry A covers 19 products;
+  - the register lists 1 220 contracts, of which 717 traded within 28 days;
+  - this run asked for 150 of them (the per-run cap) plus the 2 configured ids;
+  - the rest rotate in over the following runs.
+- Weekly quotes: the checkpoint already holds the newest weeks, so no new week was published since the last import.
+- The 217 contracts record errors:
+  - 129 are units the catalogue does not map yet: декалитр 70, грамм 53, погонный метр 4, сантиметр 1, рулон 1. The
+    decalitre rows are the ethyl spirit position, already on the list of new mappings.
+  - 88 are `invalid_record` "kutilmagan qator" (unexpected row): 167 errors are in register pages and 50 in listing
+    pages.
+  - They are held back as record errors; the rest of each file is ingested.
 
 Snapshots are not built or promoted by the collector; the lead's build makes the new data visible.

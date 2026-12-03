@@ -765,6 +765,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/surveillance/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signallar soni: ma’lumot sinfi bo‘yicha, daraja va holat kesimida
+         * @description The command center's counts (directive 08): the latest run of each daily dataset, one entry per data class.
+         */
+        get: operations["get_overview_api_v1_surveillance_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveillance/uzex/matrix": {
         parameters: {
             query?: never;
@@ -808,6 +828,23 @@ export interface paths {
         };
         /** Korxona narx qatori */
         get: operations["get_enterprise_api_v1_surveillance_uzex_enterprises__entity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveillance/episode-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Epizodning tekshiruv konteksti: korxona, mahsulot, sanalar, taqqoslash, kuzatuvlar, tekshiruv */
+        get: operations["get_episode_context_api_v1_surveillance_episode_context_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -931,6 +968,40 @@ export interface paths {
          * @description Withdrawn (README decision 13): no reference file is served. The route stays so old links get the reason.
          */
         get: operations["get_upload_sample_api_v1_surveillance_upload_sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveillance/upload-template.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CSV v1 shabloni (bitta SINOV qatori bilan) */
+        get: operations["get_upload_template_csv_api_v1_surveillance_upload_template_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveillance/upload-template.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CSV v1 shabloni Excel faylida (ustunlar qoidasi bilan) */
+        get: operations["get_upload_template_xlsx_api_v1_surveillance_upload_template_xlsx_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1959,6 +2030,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tekshiruvlar soni: sinf va holat bo‘yicha
+         * @description The command center's case counts (directive 08), over the cases the user may see.
+         */
+        get: operations["get_cases_overview_api_v1_cases_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/assignable-users": {
         parameters: {
             query?: never;
@@ -2529,40 +2620,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/registry-coverage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Ijtimoiy ahamiyatga ega mahsulotlar (VMQ-716, 1-ilova) va ularning kuzatuv qamrovi */
-        get: operations["get_registry_coverage_api_v1_public_registry_coverage_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/public/simulation-teaser": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Simulyatsiya natijasi (kuzatuv emas): oxirgi kalibrlangan hisob */
-        get: operations["get_simulation_teaser_api_v1_public_simulation_teaser_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2969,6 +3026,24 @@ export interface components {
              */
             data_class: "estimated_parameters";
         };
+        /**
+         * CaseClassCounts
+         * @description The cases of one data class by status. A case's class is the one kept on it (fixed at creation or taken from its
+         *     first linked signal or evidence); a case with no data yet has data_class None. Never summed across classes.
+         */
+        CaseClassCounts: {
+            data_class: components["schemas"]["Provenance"] | null;
+            /** Data Class Label */
+            data_class_label: string;
+            /** By Status */
+            by_status: {
+                [key: string]: number;
+            };
+            /** Open */
+            open: number;
+            /** Total */
+            total: number;
+        };
         /** CaseCreate */
         CaseCreate: {
             /** Title */
@@ -3083,6 +3158,19 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * CaseOverview
+         * @description GET /cases/overview: the command center's case counts (directive 08), over the cases the user may see.
+         */
+        CaseOverview: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "all" | "member";
+            /** Classes */
+            classes: components["schemas"]["CaseClassCounts"][];
+        };
         /** CasePatch */
         CasePatch: {
             /** Title */
@@ -3091,6 +3179,17 @@ export interface components {
             summary?: string | null;
             /** Priority */
             priority?: ("high" | "medium" | "low") | null;
+        };
+        /** CaseRef */
+        CaseRef: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /** CaseSignalOut */
         CaseSignalOut: {
@@ -3383,6 +3482,11 @@ export interface components {
             as_of?: string | null;
             /** Notes */
             notes?: string[];
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
         };
         /**
          * DataFreshnessOut
@@ -4116,6 +4220,61 @@ export interface components {
             stale: boolean;
             /** Signal Ids */
             signal_ids?: string[];
+        };
+        /**
+         * EpisodeBenchmark
+         * @description The comparison the engine made for this episode (detectors.Benchmark.change): the median change of comparable
+         *     series of the same dataset from before_date to end_date, the subject and its verified owner's series excluded.
+         */
+        EpisodeBenchmark: {
+            /** Members */
+            members: number;
+            /** Required */
+            required: number;
+            /** Median Pct */
+            median_pct: number | null;
+            /** Subject Pct */
+            subject_pct: number;
+            /** Deviation Pp */
+            deviation_pp: number | null;
+            /** Series Keys */
+            series_keys: string[];
+            /** Method Uz */
+            method_uz: string;
+        };
+        /**
+         * EpisodeContext
+         * @description An episode's investigation context resolved in one call (directive 09 §7): the seller, product, dates, the
+         *     benchmark the engine used, every matrix cell of the period with its observations and their source lines, the
+         *     episode's signals, the open case that already holds one of them (only if the user may see it), and a case draft
+         *     that POST /cases accepts as it is.
+         */
+        EpisodeContext: {
+            context: components["schemas"]["DataContext"];
+            episode: components["schemas"]["Episode"];
+            /** Entity Label */
+            entity_label: string;
+            /** Owner Id */
+            owner_id: string | null;
+            /** Owner Verified */
+            owner_verified: boolean;
+            /** Spec Label */
+            spec_label: string;
+            /** Price Unit Label */
+            price_unit_label: string;
+            /** Region Id */
+            region_id: string | null;
+            benchmark: components["schemas"]["EpisodeBenchmark"];
+            /** Cells */
+            cells: components["schemas"]["MatrixCell"][];
+            /** Sources */
+            sources: components["schemas"]["ObservationSource"][];
+            /** Signals */
+            signals: components["schemas"]["SurveillanceSignal"][];
+            open_case: components["schemas"]["CaseRef"] | null;
+            case_draft: components["schemas"]["CaseCreate"];
+            /** Limitations */
+            limitations: string[];
         };
         /** EpisodeSummary */
         EpisodeSummary: {
@@ -5506,6 +5665,11 @@ export interface components {
             label: string;
             data_class: components["schemas"]["Provenance"];
             /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /**
              * Market Type
              * @enum {string}
              */
@@ -5577,6 +5741,20 @@ export interface components {
             label_basis?: ("catalogue" | "source" | "transliteration") | null;
             /** Price Unit Label */
             price_unit_label?: string | null;
+        };
+        /**
+         * ObservationSource
+         * @description Where an observation of the episode comes from: the stored source file and its line (meta.source_files).
+         */
+        ObservationSource: {
+            /** Observation Id */
+            observation_id: string;
+            /** File Name */
+            file_name: string | null;
+            /** File Sha256 */
+            file_sha256: string | null;
+            /** Line */
+            line: number | null;
         };
         /** Page[AdminUserOut] */
         Page_AdminUserOut_: {
@@ -6401,56 +6579,6 @@ export interface components {
             items: components["schemas"]["PublicHighlight"][];
             /** Freshness Date */
             freshness_date?: string | null;
-        };
-        /** PublicRegistryCoverage */
-        PublicRegistryCoverage: {
-            /** Registry Id */
-            registry_id: string;
-            /** Title Uz */
-            title_uz: string;
-            /** Legal Basis */
-            legal_basis: string;
-            /** Source Url */
-            source_url: string;
-            /** Snapshot Id */
-            snapshot_id: string;
-            /** Items */
-            items: components["schemas"]["PublicRegistryItem"][];
-        };
-        /** PublicRegistryItem */
-        PublicRegistryItem: {
-            /** Entry Id */
-            entry_id: string;
-            /** Position */
-            position: number;
-            /** Name Uz */
-            name_uz: string;
-            /**
-             * Coverage
-             * @enum {string}
-             */
-            coverage: "observed" | "not_observed";
-            /** Datasets */
-            datasets: string[];
-            /** Latest Observation */
-            latest_observation: string | null;
-        };
-        /** PublicSimulationTeaser */
-        PublicSimulationTeaser: {
-            /**
-             * Data Class
-             * @constant
-             */
-            data_class: "simulation_output";
-            /** Label Uz */
-            label_uz: string;
-            /** Run Id */
-            run_id: string;
-            /** Scenario Label */
-            scenario_label: string;
-            /** Calibration Targets */
-            calibration_targets: string[];
-            result: components["schemas"]["AnalyticResult"];
         };
         /** QualityReport */
         QualityReport: {
@@ -7485,6 +7613,38 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /**
+         * SignalClassCounts
+         * @description One data class's surveillance signals in the current snapshot: the latest succeeded run of each daily dataset of
+         *     that class. Counts by priority tier and by analyst state; never summed with another class (directive 04).
+         */
+        SignalClassCounts: {
+            data_class: components["schemas"]["Provenance"];
+            /** Data Class Label */
+            data_class_label: string;
+            /** Dataset Ids */
+            dataset_ids: string[];
+            /** Computed At */
+            computed_at: string | null;
+            /** High */
+            high: number;
+            /** Medium */
+            medium: number;
+            /** Low */
+            low: number;
+            /** Info */
+            info: number;
+            /** Untriaged */
+            untriaged: number;
+            /** Reviewing */
+            reviewing: number;
+            /** Escalated */
+            escalated: number;
+            /** Dismissed */
+            dismissed: number;
+            /** Total */
+            total: number;
+        };
         /** SignalLink */
         SignalLink: {
             /** Signal Id */
@@ -7688,6 +7848,8 @@ export interface components {
             row_count: number | null;
             /** Columns */
             columns: string[] | null;
+            /** Received By */
+            received_by?: string | null;
         };
         /** SourceFileRef */
         SourceFileRef: {
@@ -7905,6 +8067,18 @@ export interface components {
             series_count: number;
             /** Source Url */
             source_url: string | null;
+        };
+        /**
+         * SurveillanceOverview
+         * @description GET /surveillance/overview: the command center's signal counts (directive 08).
+         */
+        SurveillanceOverview: {
+            /** Snapshot Id */
+            snapshot_id: string;
+            /** Classes */
+            classes: components["schemas"]["SignalClassCounts"][];
+            /** Datasets Without Run */
+            datasets_without_run: string[];
         };
         /** SurveillanceRunOut */
         SurveillanceRunOut: {
@@ -8130,6 +8304,11 @@ export interface components {
             rejected: components["schemas"]["RejectedRow"][];
             /** Rejected Total */
             rejected_total: number;
+            /**
+             * Conflicts Total
+             * @default 0
+             */
+            conflicts_total: number;
             /** Series */
             series: number;
             /** Episodes */
@@ -8292,10 +8471,13 @@ export type CalendarBrief = components['schemas']['CalendarBrief'];
 export type CalibrationRef = components['schemas']['CalibrationRef'];
 export type CalibrationRequest = components['schemas']['CalibrationRequest'];
 export type CalibrationRunOut = components['schemas']['CalibrationRunOut'];
+export type CaseClassCounts = components['schemas']['CaseClassCounts'];
 export type CaseCreate = components['schemas']['CaseCreate'];
 export type CaseDetail = components['schemas']['CaseDetail'];
 export type CaseEventOut = components['schemas']['CaseEventOut'];
+export type CaseOverview = components['schemas']['CaseOverview'];
 export type CasePatch = components['schemas']['CasePatch'];
+export type CaseRef = components['schemas']['CaseRef'];
 export type CaseSignalOut = components['schemas']['CaseSignalOut'];
 export type CaseSummary = components['schemas']['CaseSummary'];
 export type ChartBlock = components['schemas']['ChartBlock'];
@@ -8338,6 +8520,8 @@ export type EntryCoverage = components['schemas']['EntryCoverage'];
 export type EntryOut = components['schemas']['EntryOut'];
 export type EntryProductOut = components['schemas']['EntryProductOut'];
 export type Episode = components['schemas']['Episode'];
+export type EpisodeBenchmark = components['schemas']['EpisodeBenchmark'];
+export type EpisodeContext = components['schemas']['EpisodeContext'];
 export type EpisodeSummary = components['schemas']['EpisodeSummary'];
 export type EvaluationMechanisms = components['schemas']['EvaluationMechanisms'];
 export type EvaluationRef = components['schemas']['EvaluationRef'];
@@ -8405,6 +8589,7 @@ export type ObservationDatasetOut = components['schemas']['ObservationDatasetOut
 export type ObservationPage = components['schemas']['ObservationPage'];
 export type ObservationPriceType = components['schemas']['ObservationPriceType'];
 export type ObservationProductKey = components['schemas']['ObservationProductKey'];
+export type ObservationSource = components['schemas']['ObservationSource'];
 export type PageAdminUserOut = components['schemas']['Page_AdminUserOut_'];
 export type PageAuditEventOut = components['schemas']['Page_AuditEventOut_'];
 export type PageCalibrationRunOut = components['schemas']['Page_CalibrationRunOut_'];
@@ -8448,9 +8633,6 @@ export type PublicEvidenceRow = components['schemas']['PublicEvidenceRow'];
 export type PublicEvidenceSource = components['schemas']['PublicEvidenceSource'];
 export type PublicHighlight = components['schemas']['PublicHighlight'];
 export type PublicHighlights = components['schemas']['PublicHighlights'];
-export type PublicRegistryCoverage = components['schemas']['PublicRegistryCoverage'];
-export type PublicRegistryItem = components['schemas']['PublicRegistryItem'];
-export type PublicSimulationTeaser = components['schemas']['PublicSimulationTeaser'];
 export type QualityReport = components['schemas']['QualityReport'];
 export type QualityRuleOut = components['schemas']['QualityRuleOut'];
 export type QuarantineItemOut = components['schemas']['QuarantineItemOut'];
@@ -8497,6 +8679,7 @@ export type SessionPatch = components['schemas']['SessionPatch'];
 export type SessionState = components['schemas']['SessionState'];
 export type SessionSummary = components['schemas']['SessionSummary'];
 export type ShockSpec = components['schemas']['ShockSpec'];
+export type SignalClassCounts = components['schemas']['SignalClassCounts'];
 export type SignalLink = components['schemas']['SignalLink'];
 export type SignalOut = components['schemas']['SignalOut'];
 export type SimObservation = components['schemas']['SimObservation'];
@@ -8512,6 +8695,7 @@ export type StoredResult = components['schemas']['StoredResult'];
 export type Suggestion = components['schemas']['Suggestion'];
 export type SummaryBlock = components['schemas']['SummaryBlock'];
 export type SurveillanceDataset = components['schemas']['SurveillanceDataset'];
+export type SurveillanceOverview = components['schemas']['SurveillanceOverview'];
 export type SurveillanceRunOut = components['schemas']['SurveillanceRunOut'];
 export type SurveillanceRunRequest = components['schemas']['SurveillanceRunRequest'];
 export type SurveillanceSignal = components['schemas']['SurveillanceSignal'];
@@ -9926,6 +10110,26 @@ export interface operations {
             };
         };
     };
+    get_overview_api_v1_surveillance_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveillanceOverview"];
+                };
+            };
+        };
+    };
     get_matrix_api_v1_surveillance_uzex_matrix_get: {
         parameters: {
             query: {
@@ -10032,6 +10236,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnterpriseSeries"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_episode_context_api_v1_surveillance_episode_context_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                entity_id: string;
+                episode_key: string;
+                product_key?: string | null;
+                price_type?: string | null;
+                series_key?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeContext"];
                 };
             };
             /** @description Validation Error */
@@ -10288,6 +10528,42 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+        };
+    };
+    get_upload_template_csv_api_v1_surveillance_upload_template_csv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_upload_template_xlsx_api_v1_surveillance_upload_template_xlsx_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -12591,6 +12867,26 @@ export interface operations {
             };
         };
     };
+    get_cases_overview_api_v1_cases_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseOverview"];
+                };
+            };
+        };
+    };
     get_assignable_users_api_v1_cases_assignable_users_get: {
         parameters: {
             query?: never;
@@ -13655,53 +13951,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-        };
-    };
-    get_registry_coverage_api_v1_public_registry_coverage_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublicRegistryCoverage"];
-                };
-            };
-        };
-    };
-    get_simulation_teaser_api_v1_public_simulation_teaser_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublicSimulationTeaser"];
-                };
-            };
-            /** @description Kalibrlangan simulyatsiya hisobi hali yo‘q */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

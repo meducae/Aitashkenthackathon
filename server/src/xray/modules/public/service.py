@@ -1,4 +1,5 @@
-"""Public landing data (contract: xray/contracts/public.py), computed through the analytics services.
+"""Public current numbers with their proof (contract: xray/contracts/public.py), computed through the analytics
+services.
 
 - Highlights read only observed-family datasets (observed_public, aggregated_observations) of the current snapshot
   through the observations service. Every result is checked again before it leaves: a result of any other class is
@@ -6,9 +7,6 @@
 - Nothing names or codes a seller. Series are product-level (median across sellers, seller count per period), and the
   observation ids in source_refs are removed because uzex.uz ids carry the contract number, which identifies one
   seller; the observation count and the source files stay.
-- The registry coverage joins Registry B (stored legal text, PostgreSQL) with the observed classes of the snapshot.
-- The simulation teaser is the only place simulation_output appears, with its label; it needs a finished scenario
-  run whose parameter set came from a finished calibration against observed targets.
 """
 
 from __future__ import annotations
@@ -30,25 +28,18 @@ from xray.contracts.observations import (
 from xray.contracts.public import (
     PublicHighlight,
     PublicHighlights,
-    PublicRegistryCoverage,
-    PublicRegistryItem,
-    PublicSimulationTeaser,
 )
 from xray.contracts.results import (
     MAX_INLINE_ROWS,
     AnalyticResult,
-    ColumnRole,
-    ColumnType,
     Fact,
     MethodInfo,
     QualityReport,
-    ResultColumn,
-    ResultTable,
 )
 from xray.core.errors import UnprocessableData
-from xray.core.schemas import DataContext, Eligibility, Provenance
+from xray.core.schemas import Eligibility, Provenance
 from xray.core.timeutil import TASHKENT, utcnow
-from xray.db.schema import reg, sim
+from xray.db.schema import reg
 from xray.modules.observations import service as observations
 from xray.modules.public import numbers
 from xray.modules.public.numbers import OBSERVED, Number
@@ -63,7 +54,6 @@ CLASS_LABELS = {
     Provenance.observed_public: "Kuzatilgan · ochiq manba",
     Provenance.aggregated_observations: "Agregat kuzatuv",
 }
-SIMULATION_LABEL = "Simulyatsiya natijasi — kuzatuv emas"
 ESSENTIAL_GOODS = "essential_goods"
 SUGAR = "sugar"
 UZEX_URL = "https://www.uzex.uz"  # uzex.uz terms: data shown from the site links to www.uzex.uz
@@ -347,17 +337,60 @@ def _registry_products(conn: Connection) -> dict[str, tuple[int, str]]:
     return out
 
 
-def _quotes_by_product(weekly: list[Number], registry: dict[str, tuple[int, str]]) -> list[Number]:
-    """One weekly quote per Registry B product, by annex position: the spec with the most quotes in the window
-    (then the product_key, for a stable choice). The size of the move never decides."""
-    best: dict[str, Number] = {}
+SPEC_RULE = (
+    "Oynada eng ko‘p kotirovkasi bor spetsifikatsiya; teng bo‘lsa, saqlangan tarixda eng ko‘p kotirovkasi bori; "
+    "yana teng bo‘lsa, manbadagi nomi alifbo (Unicode) tartibida birinchisi. O‘zgarish kattaligi tanlovga ta’sir "
+    "qilmaydi."
+)
+
+
+def _spec_order(n: Number) -> tuple[int, int, str]:
+    """SPEC_RULE as a sort key: most quotes in the window, then in the stored history, then the source's spec text.
+    Neither a product key nor the size of the move takes part, so the choice survives any re-keying."""
+    return (-len(n.rows), -n.history, n.spec)
+
+
+def _quotes_by_product(
+    weekly: list[Number], registry: dict[str, tuple[int, str]]
+) -> list[tuple[Number, list[Number]]]:
+    """One weekly quote per Registry B product, by annex position, chosen by SPEC_RULE, with all the product's specs
+    that have a 4-week change (the shown one included)."""
+    peers: dict[str, list[Number]] = {}
     for n in weekly:
-        if n.product_id not in registry:
-            continue
-        held = best.get(n.product_id)
-        if held is None or (len(n.rows), held.product_key or "") > (len(held.rows), n.product_key or ""):
-            best[n.product_id] = n
-    return sorted(best.values(), key=lambda n: registry[n.product_id or ""][0])
+        if n.product_id in registry:
+            peers.setdefault(n.product_id, []).append(n)
+    chosen = [(min(group, key=_spec_order), group) for group in peers.values()]
+    return sorted(chosen, key=lambda c: registry[c[0].product_id or ""][0])
+
+
+def _peer_facts(peers: list[Number]) -> list[Fact]:
+    """'1 of N': how many specs of the product have a 4-week change, their range and median, and the rule that chose
+    the shown one. Nothing when the product has a single spec."""
+    if len(peers) < 2:
+        return []
+    values = sorted(n.value for n in peers)
+    mid = len(values) // 2
+    median = values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
+    exact = [
+        (n, numbers.quantize(v, 2)) for n, v in (("min", values[0]), ("median", median), ("max", values[-1]))
+    ]
+    labels = {"min": "Eng past o‘zgarish", "median": "Mediana o‘zgarish", "max": "Eng yuqori o‘zgarish"}
+    return [
+        Fact(name="spec_count", label_uz="4 haftalik o‘zgarishi bor spetsifikatsiyalar", value=len(peers)),
+        *(
+            Fact(name=f"spec_change_{name}", label_uz=labels[name], value=str(v), unit="%", exact=True)
+            for name, v in exact
+        ),
+        *(
+            Fact(
+                name=f"spec_change_{name}_shown",
+                label_uz=labels[name],
+                value=numbers.shown(v, 2, "%", signed=True),
+            )
+            for name, v in exact
+        ),
+        Fact(name="spec_rule", label_uz="Ko‘rsatilgan spetsifikatsiya qoidasi", value=SPEC_RULE),
+    ]
 
 
 def _swing_rule(conn: Connection) -> list[Fact]:
@@ -384,7 +417,12 @@ def _swing_rule(conn: Connection) -> list[Fact]:
 
 
 def _weekly_item(
-    con: duckdb.DuckDBPyConnection, snapshot_id: str, number: Number, kind: str, today: date | None
+    con: duckdb.DuckDBPyConnection,
+    snapshot_id: str,
+    number: Number,
+    kind: str,
+    today: date | None,
+    peers: list[Number] | None = None,
 ) -> PublicHighlight | None:
     source = _source(number.source_id)
     if source is None or number.product_key is None:
@@ -403,7 +441,8 @@ def _weekly_item(
         return None
     title = number.title_uz if kind == "headline" else number.label
     return _item(
-        kind, title, _with_number(series, number), source, number.window_start or number.as_of, number.as_of,
+        kind, title, _with_number(series, number, _peer_facts(peers or [])), source,
+        number.window_start or number.as_of, number.as_of,
         source_id=number.source_id, today=today, number=number,
     )  # fmt: skip
 
@@ -476,15 +515,15 @@ def highlights(conn: Connection, con: duckdb.DuckDBPyConnection, snapshot_id: st
     is current, and the daily sugar range of uzex.uz monitoring (observed history once its source stopped publishing)."""
     today = freshness_date(con)
     quotes = _quotes_by_product(numbers.weekly_changes(con), _registry_products(conn))
-    hero = next((n for n in quotes if n.product_id == SUGAR), quotes[0] if quotes else None)
+    hero = next((q for q in quotes if q[0].product_id == SUGAR), quotes[0] if quotes else None)
     items: list[PublicHighlight] = []
-    head = _weekly_item(con, snapshot_id, hero, "headline", today) if hero else None
+    head = _weekly_item(con, snapshot_id, hero[0], "headline", today, hero[1]) if hero else None
     if head is not None and not head.stale:
         items.append(head)
     else:
         hero = None
-    for n in quotes:
-        if n is not hero and (item := _weekly_item(con, snapshot_id, n, "exchange_quote", today)):
+    for q in quotes:
+        if q is not hero and (item := _weekly_item(con, snapshot_id, q[0], "exchange_quote", today, q[1])):
             items.append(item)
     if (rate := numbers.base_rate(con)) is not None:
         item = _factor_item(
@@ -499,237 +538,3 @@ def highlights(conn: Connection, con: duckdb.DuckDBPyConnection, snapshot_id: st
     if (history := _history_item(con, snapshot_id, today)) is not None:
         items.append(history)
     return PublicHighlights(snapshot_id=snapshot_id, generated_at=utcnow(), items=items, freshness_date=today)
-
-
-# ------------------------------------------------------------------------------------------- registry coverage
-def _observed_products(con: duckdb.DuckDBPyConnection) -> dict[str, list[tuple[str, str, date]]]:
-    """product_id -> [(dataset_id, dataset label, latest observation)] over observed classes only, counting a source
-    with an open window (numbers.OPEN_WINDOW_DAYS) only inside it."""
-    classes = [c.value for c in OBSERVED]
-    today = freshness_date(con)
-    held = {s: numbers.open_from(s, today) for s in numbers.OPEN_WINDOW_DAYS}
-    out: dict[str, list[tuple[str, str, date]]] = {}
-    windows = [(s, d) for s, d in held.items() if d is not None]
-    window_sql = "".join(" AND NOT (d.source_id = ? AND o.obs_date < ?)" for _ in windows)
-    for product_id, dataset_id, label, latest in con.execute(
-        f"""
-        SELECT o.product_id, o.dataset_id, any_value(d.label), max(o.obs_date)
-        FROM obs.price_observations o JOIN meta.datasets d USING (dataset_id)
-        WHERE o.eligible AND d.provenance IN ({", ".join("?" * len(classes))}) AND o.data_class = d.provenance
-          {window_sql}
-        GROUP BY 1, 2 ORDER BY 1, 2
-        """,
-        [*classes, *(v for w in windows for v in w)],
-    ).fetchall():
-        out.setdefault(str(product_id), []).append((dataset_id, label, latest))
-    return out
-
-
-def registry_coverage(
-    conn: Connection, con: duckdb.DuckDBPyConnection, snapshot_id: str
-) -> PublicRegistryCoverage:
-    registry = conn.execute(
-        select(reg.registries.c.name_uz, reg.documents.c.slug, reg.documents.c.number, reg.documents.c.adopted_on,
-               reg.documents.c.issuer, reg.documents.c.url)
-        .join(reg.documents, reg.documents.c.id == reg.registries.c.document_id)
-        .where(reg.registries.c.id == ESSENTIAL_GOODS)
-    ).first()  # fmt: skip
-    if registry is None:
-        return PublicRegistryCoverage(
-            registry_id=ESSENTIAL_GOODS,
-            title_uz="",
-            legal_basis="",
-            source_url="",
-            snapshot_id=snapshot_id,
-            items=[],
-        )
-    observed = _observed_products(con)
-    entries = regulatory.list_entries(conn, ESSENTIAL_GOODS)
-    items = []
-    for e in entries:
-        covering = [c for p in e.product_ids for c in observed.get(p, [])]
-        labels = sorted({c[1] for c in covering})
-        items.append(
-            PublicRegistryItem(
-                entry_id=e.id,
-                position=int(e.position),
-                name_uz=e.name_uz or e.official_name,
-                coverage="observed" if covering else "not_observed",
-                datasets=labels,
-                latest_observation=max((c[2] for c in covering), default=None),
-            )
-        )
-    editions = sorted({e.edition_date for e in entries if e.edition_date})
-    issuer = registry.issuer.removeprefix("Oʻzbekiston Respublikasi ").removeprefix(
-        "O‘zbekiston Respublikasi "
-    )
-    basis = f"{issuer}ning {_uz_date(registry.adopted_on)}dagi {registry.number}-son qarori bilan tasdiqlangan Nizomga 1-ilova"
-    if editions:
-        basis += f" (lex.uz tahriri: {editions[-1].strftime('%d.%m.%Y')})"
-    return PublicRegistryCoverage(
-        registry_id=ESSENTIAL_GOODS,
-        title_uz=registry.name_uz,
-        legal_basis=basis,
-        source_url=registry.url,
-        snapshot_id=snapshot_id,
-        items=items,
-    )
-
-
-# ---------------------------------------------------------------------------------------------- simulation teaser
-def latest_calibrated_run(conn: Connection) -> dict[str, Any] | None:
-    """The newest finished scenario run whose parameter set came from a finished calibration, with a finished pair."""
-    r, b, p, c = sim.runs, sim.runs.alias("baseline"), sim.parameter_sets, sim.calibration_runs
-    row = (
-        conn.execute(
-            select(r, c.c.targets.label("calibration_targets"), sim.scenarios.c.name.label("scenario_name"))
-            .join(p, p.c.id == r.c.parameter_set_id)
-            .join(c, c.c.id == p.c.calibration_run_id)
-            .join(sim.scenarios, sim.scenarios.c.id == r.c.scenario_id)
-            .join(b, b.c.id == r.c.paired_run_id)
-            .where(
-                r.c.role == "scenario",
-                r.c.status == "succeeded",
-                r.c.artifact_key.is_not(None),
-                r.c.data_class == Provenance.simulation_output.value,
-                b.c.status == "succeeded",
-                c.c.status == "succeeded",
-            )
-            .order_by(r.c.finished_at.desc().nulls_last(), r.c.created_at.desc())
-            .limit(1)
-        )
-        .mappings()
-        .first()
-    )
-    return dict(row) if row else None
-
-
-def _targets(stored: dict[str, Any]) -> list[str]:
-    out = []
-    for t in stored.get("calibration", []):
-        if t.get("status") != "ok":
-            continue
-        window = t.get("window") or {}
-        datasets = ", ".join(t.get("dataset_ids") or [])
-        out.append(f"{t['name']} — {datasets} ({window.get('start')} … {window.get('end')})")
-    return out
-
-
-_OBS_TABLES = ("price_observations", "supply_observations", "factor_observations")
-
-
-def sources_admissible(con: Any, stored: dict[str, Any]) -> bool:
-    """Whether every observed dataset the run's calibration targets cite has rows in the current snapshot inside that
-    target's window. A run calibrated on removed or quarantined rows is not shown on the public page, whatever its
-    label says. A target without datasets or a window cannot be checked and makes the run inadmissible."""
-    used = [t for t in stored.get("calibration", []) if t.get("status") == "ok"]
-    if not used:
-        return False
-    for target in used:
-        window = target.get("window") or {}
-        start, end, datasets = window.get("start"), window.get("end"), target.get("dataset_ids") or []
-        if not (start and end and datasets):
-            return False
-        for dataset in datasets:
-            if not any(
-                con.execute(
-                    f"SELECT 1 FROM obs.{table} WHERE dataset_id = ? AND obs_date BETWEEN ? AND ? LIMIT 1",
-                    [dataset, start, end],
-                ).fetchone()
-                for table in _OBS_TABLES
-            ):
-                return False
-    return True
-
-
-def simulation_teaser(conn: Connection, run: dict[str, Any]) -> PublicSimulationTeaser | None:
-    """The teaser of a calibrated run, or None. The section is optional on a public page: when the run's stored
-    results are missing from this server's object store, it is left out (and logged) rather than answering 500."""
-    try:
-        return _teaser(conn, run)
-    except FileNotFoundError as exc:
-        log.warning(
-            "public teaser skipped: results of run %s missing from the object store (%s)", run["id"], exc
-        )
-        return None
-
-
-def _teaser(conn: Connection, run: dict[str, Any]) -> PublicSimulationTeaser | None:
-    from xray.modules.simulation import runs as sim_runs
-    from xray.modules.simulation.impact import ImpactQuery, consumer_impact
-    from xray.modules.simulation.results import ResultsQuery, run_results
-
-    targets = _targets(run["calibration_targets"] or {})
-    if not targets:
-        return None  # not calibrated against any observed target
-    scenario, baseline = sim_runs.pair_rows(conn, run["id"])
-    if baseline is None:
-        return None
-    scen = run_results(scenario, ResultsQuery(freq="week"))
-    base = run_results(baseline, ResultsQuery(freq="week"))
-    paths = next(t for t in scen.tables if t.name == "price_paths")
-    names = [c.name for c in paths.columns]
-    if not paths.rows:
-        return None
-    product = sorted({r[names.index("product_key")] for r in paths.rows})[0]
-
-    def by_period(result: AnalyticResult) -> dict[str, list[Any]]:
-        t = next(t for t in result.tables if t.name == "price_paths")
-        n = [c.name for c in t.columns]
-        return {str(r[n.index("period")])[:10]: r for r in t.rows if r[n.index("product_key")] == product}
-
-    s_rows, b_rows = by_period(scen), by_period(base)
-    ix = {k: names.index(k) for k in ("price_wavg", "price_wavg_lo", "price_wavg_hi")}
-    unit = paths.columns[ix["price_wavg"]].unit
-    rows = [
-        [period, s[ix["price_wavg"]], s[ix["price_wavg_lo"]], s[ix["price_wavg_hi"]],
-         b_rows[period][ix["price_wavg"]] if period in b_rows else None]
-        for period, s in sorted(s_rows.items())
-    ]  # fmt: skip
-    series = ResultTable(
-        name=SERIES_TABLE,
-        title_uz=f"Simulyatsiya: {product} narx yo‘li (ssenariy va bazaviy)",
-        columns=[
-            ResultColumn(name="period", type=ColumnType.date, role=ColumnRole.dimension, label_uz="Hafta"),
-            ResultColumn(name="value", type=ColumnType.number, role=ColumnRole.measure, label_uz="Ssenariy", unit=unit),
-            ResultColumn(name="value_lo", type=ColumnType.number, role=ColumnRole.measure,
-                         label_uz="Ssenariy — 2,5%", unit=unit),
-            ResultColumn(name="value_hi", type=ColumnType.number, role=ColumnRole.measure,
-                         label_uz="Ssenariy — 97,5%", unit=unit),
-            ResultColumn(name="baseline", type=ColumnType.number, role=ColumnRole.measure, label_uz="Bazaviy",
-                         unit=unit),
-        ],
-        rows=rows,
-        row_count=len(rows),
-    )  # fmt: skip
-    impact = consumer_impact(scenario, baseline, ImpactQuery(group_by="total"))
-    facts = (
-        [f for f in impact.facts if isinstance(f.value, int | float)] if impact.eligibility.eligible else []
-    )
-    result = AnalyticResult(
-        kind="public.simulation_teaser",
-        title_uz=f"Simulyatsiya: {run['scenario_name']}",
-        context=DataContext(
-            dataset_id=f"sim:{scenario['id']}",
-            dataset_label=scen.context.dataset_label,
-            provenance=Provenance.simulation_output,
-            as_of=scenario.get("finished_at"),
-            notes=list(scen.context.notes),
-        ),
-        params={"product_key": product, "freq": "week"},
-        eligibility=Eligibility(eligible=bool(rows)),
-        tables=[series],
-        facts=facts,
-        quality=QualityReport(limitations=[*scen.quality.limitations, *impact.quality.limitations]),
-        method=scen.method,
-        source_refs=[*scen.source_refs, *base.source_refs],
-        computed_at=utcnow(),
-    )
-    return PublicSimulationTeaser(
-        data_class="simulation_output",
-        label_uz=SIMULATION_LABEL,
-        run_id=str(scenario["id"]),
-        scenario_label=str(run["scenario_name"]),
-        calibration_targets=targets,
-        result=result,
-    )

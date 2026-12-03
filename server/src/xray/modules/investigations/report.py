@@ -19,6 +19,7 @@ from xray.core.schemas import DATA_CLASS_LABELS_UZ, OBSERVED_FAMILY
 from xray.db.schema import ana
 from xray.db.schema.inv import case_events, evidence_items, notes
 from xray.modules.investigations import priority, service
+from xray.modules.investigations.evidence import DECLARED_CLASS_KINDS, DECLARED_CLASS_LABEL
 
 DISCLAIMER = (
     "Statistik signal huquqiy xulosa emas. Hisobotdagi signallar va daraja tahlilchilar uchun yo‘naltiruvchi "
@@ -63,6 +64,7 @@ h3{font-size:15px;margin:18px 0 6px}table{border-collapse:collapse;width:100%;ma
 th,td{border:1px solid #d5dae3;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f2f4f8}
 .disclaimer{border:2px solid #b42318;background:#fef3f2;padding:10px 12px;margin:12px 0}
 .class{display:inline-block;border:1px solid #7a8394;border-radius:4px;padding:0 6px;font-size:12px;margin-right:4px}
+.declared{display:inline-block;border:1px dashed #9a6b00;border-radius:4px;padding:0 6px;font-size:12px;color:#7a5500}
 .muted{color:#5b6475}.mono{font-family:ui-monospace,monospace;font-size:12px;word-break:break-all}
 .superseded{color:#7a8394;text-decoration:line-through}
 """
@@ -84,6 +86,13 @@ def _table(headers: Iterable[str], rows: Iterable[Iterable[Any]]) -> str:
 
 def _class_badge(data_class: str) -> str:
     return f'<span class="class">{_e(DATA_CLASS_LABELS_UZ.get(data_class, data_class))} ({_e(data_class)})</span>'
+
+
+def _declared(kind: str) -> str:
+    """Review I1: an analyst-declared class is never shown as if computed."""
+    if kind not in DECLARED_CLASS_KINDS:
+        return ""
+    return f'<span class="declared">{_e(DECLARED_CLASS_LABEL)}</span>'
 
 
 def _result_html(result: dict[str, Any]) -> tuple[str, list[str], list[str]]:
@@ -361,7 +370,8 @@ def render(
     for ev in evidence_rows:
         payload = ev.payload or {}
         out.append(
-            f"<h3>{_e(KIND_UZ.get(ev.kind, ev.kind))}: {_e(ev.title)} {_class_badge(ev.data_class)}</h3>"
+            f"<h3>{_e(KIND_UZ.get(ev.kind, ev.kind))}: {_e(ev.title)} {_class_badge(ev.data_class)}"
+            f"{_declared(ev.kind)}</h3>"
             f"<p class='muted'>snapshot {_e(ev.snapshot_id)}; qo‘shdi {_e(who(ev.created_by))}, {_e(ev.created_at)}; "
             f"sha256 <span class='mono'>{_e(ev.content_sha256)}</span></p>"
         )

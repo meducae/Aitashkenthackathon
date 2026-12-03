@@ -318,6 +318,12 @@ def sniff(data: bytes, filename: str) -> str:
     )
 
 
+# Kinds whose data class is the analyst's declaration, not computed from stored data (review I1): the payload keeps it
+# as declared_data_class, and the case page and the report label it DECLARED_CLASS_LABEL.
+DECLARED_CLASS_KINDS = frozenset({"attachment", "external_document"})
+DECLARED_CLASS_LABEL = "tahlilchi e’lon qilgan sinf"
+
+
 def freeze_attachment(store: Any, data: bytes, filename: str, data_class: str) -> Frozen:
     if not data:
         raise UnprocessableData("Fayl bo‘sh.", code="empty_attachment")
@@ -359,6 +365,7 @@ def add_evidence(
 ) -> EvidenceOut:
     service._accessible(conn, case_id, actor, "edit", lock=True)
     service.check_family(service.case_classes(conn, case_id), [frozen.data_class])
+    service.pin_class(conn, case_id, frozen.data_class)
     payload = normalise(conn, frozen.payload)
     digest = frozen.content_sha256 or content_hash(payload)
     evidence_id = uuid7()

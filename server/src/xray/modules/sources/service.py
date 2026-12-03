@@ -7,6 +7,7 @@ import csv
 import io
 import json
 import re
+from collections.abc import Iterable, Mapping
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -241,7 +242,12 @@ def get_source(conn: Connection, con: duckdb.DuckDBPyConnection | None, source_i
 
 
 # --------------------------------------------------------------------------------------------------------- files
-def file_out(row: Any) -> SourceFileOut:
+def uploader_names(conn: Connection, rows: Iterable[Any]) -> dict[Any, str]:
+    """Usernames of the people who uploaded these source_files rows (fetched and registered files have none)."""
+    return _usernames(conn, {r.received_by for r in rows})
+
+
+def file_out(row: Any, users: Mapping[Any, str] | None = None) -> SourceFileOut:
     return SourceFileOut(
         id=str(row.id),
         source_id=row.source_id,
@@ -256,6 +262,7 @@ def file_out(row: Any) -> SourceFileOut:
         status=row.status,
         row_count=row.row_count,
         columns=list(row.columns) if row.columns else None,
+        received_by=(users or {}).get(row.received_by),
     )
 
 
@@ -265,7 +272,9 @@ def list_files(conn: Connection, source_id: str) -> list[SourceFileOut]:
         .where(src.source_files.c.source_id == source_id)
         .order_by(src.source_files.c.received_at.desc(), src.source_files.c.id)
     )
-    return [file_out(r) for r in rows]
+    files = list(rows)
+    users = uploader_names(conn, files)
+    return [file_out(r, users) for r in files]
 
 
 # ---------------------------------------------------------------------------------------------------------- runs
@@ -346,9 +355,10 @@ def run_detail(conn: Connection, run_id: UUID) -> IngestionRunDetail:
                 expected_columns=list(m.expected_columns),
             )
     base = _run_out(run, total, _usernames(conn, {run.triggered_by}))
+    uploaders = uploader_names(conn, files)
     return IngestionRunDetail(
         **base.model_dump(),
-        files=[file_out(f) for f in files],
+        files=[file_out(f, uploaders) for f in files],
         errors=[
             IngestionErrorOut(
                 file_id=str(e.source_file_id) if e.source_file_id else None,

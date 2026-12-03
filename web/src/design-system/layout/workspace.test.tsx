@@ -56,6 +56,29 @@ describe('workspace layout primitives', () => {
     expect(within(region).getByText('Simulyatsiya')).toBeTruthy()
   })
 
+  it('marks demo data with one small neutral badge on a panel and on a key figure', () => {
+    render(
+      <>
+        <Panel title="Epizodlar" demo>
+          jadval
+        </Panel>
+        <KpiStrip label="Holat">
+          <Kpi label="Epizodlar" value="428" demo />
+          <Kpi label="Tekshiruvlar" value="0" />
+        </KpiStrip>
+      </>,
+    )
+    const region = screen.getByRole('region', { name: 'Epizodlar' })
+    expect(region.hasAttribute('data-demo')).toBe(true)
+    // The word is visible; assistive technology also hears that it is not real market data.
+    expect(within(region).getByText('Namuna maʼlumot')).toBeTruthy()
+    expect(within(region).getByText(/haqiqiy bozor maʼlumoti emas/)).toBeTruthy()
+    const strip = screen.getByLabelText('Holat')
+    const cells = within(strip).getAllByRole('term').map((t) => t.parentElement!)
+    expect(within(cells[0]).getByText('Namuna maʼlumot')).toBeTruthy()
+    expect(within(cells[1]).queryByText('Namuna maʼlumot')).toBeNull()
+  })
+
   it('shows key figures with units and worded trends, and says when a figure is missing', () => {
     render(
       <KpiStrip label="Bozor holati">

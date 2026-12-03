@@ -95,6 +95,24 @@ describe('simulated paths', () => {
   })
 })
 
+describe('simulated paths over dates', () => {
+  it('uses a time axis with the given unit, keeps null values as gaps and draws the band only where both bounds exist', () => {
+    const option = buildSimulatedPaths(
+      [{ id: 's', label: 'Stsenariy', role: 'scenario', points: [['2026-01-05', 0], ['2026-01-12', null], ['2026-01-19', 4]], low: [0, null, 2], high: [0, null, 7] }],
+      theme,
+      {},
+      { x: 'date', unit: '% (bazaviy davrdan)', suffix: ' %' },
+    ) as { xAxis: { type: string }; yAxis: { name: string }; series: { id: string; data: unknown[]; connectNulls?: boolean }[] }
+    expect(option.xAxis.type).toBe('time')
+    expect(option.yAxis.name).toBe('% (bazaviy davrdan)')
+    const byId = new Map(option.series.map((s) => [s.id, s]))
+    expect(byId.get('s')?.data).toEqual([['2026-01-05', 0], ['2026-01-12', null], ['2026-01-19', 4]])
+    expect(byId.get('s:band-base')?.data).toEqual([['2026-01-05', 0], ['2026-01-12', null], ['2026-01-19', 2]])
+    expect(byId.get('s:band')?.data).toEqual([['2026-01-05', 0], ['2026-01-12', null], ['2026-01-19', 5]])
+    expect(option.series.every((s) => s.connectNulls === false)).toBe(true)
+  })
+})
+
 describe('time axis labels', () => {
   it('read back the local date ECharts parsed, whatever the browser time zone', () => {
     // ECharts turns '2026-11-03' into local midnight; east of UTC that instant is still 2 November in UTC.

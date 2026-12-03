@@ -1,10 +1,14 @@
 """Cases (inv.*): creation from stored signals or by hand, membership, status transitions, notes, linked signals and the
 event history. Every action writes one inv.case_events row and one audit event in the caller's transaction.
 
-Access. A user sees a case when they are a member or hold cases.read_all; any other case is "not found". Changes need
-cases.edit and access; a closed case is read-only except for reopening. A decision status (escalated,
-closed_no_action, closed_referred) is entered or left only with cases.decide, and every transition carries a
-rationale (decisions also keep it as a decision_rationale note).
+Access. A user sees a case when they are a member or hold cases.read_all; any other case is "not found". What they
+may do there is what their member role allows (ROLE_RIGHTS) and their global permission grants, both: a lead or
+analyst member edits and assigns, a reviewer member decides, an observer only reads (review R1). A user outside the
+case with cases.read_all (a reviewer or auditor) reads and, with cases.decide, decides; their one write is the
+supervisory review_comment note (review R2, lead decision of 2026-12-03). Members of the lead, analyst and reviewer
+roles export. A closed case is read-only except for reopening. A decision status (escalated, closed_no_action,
+closed_referred) is entered or left only with the right to decide, and every transition carries a rationale
+(decisions also keep it as a decision_rationale note).
 
 Rules kept here (deferred notes of the first build):
 * at most one lead per case: making someone lead turns the previous lead into an analyst, and the lead cannot be
@@ -12,7 +16,10 @@ Rules kept here (deferred notes of the first build):
 * a signal is never linked to two open cases (checked under an advisory lock on its signal key), and a closed case is
   not reopened while one of its signals is in another open case;
 * one data class family per case (real data, synthetic_evaluation or simulation_output), fixed by its first signal or
-  evidence item, so fictional or simulated data never sits beside real observations in one case;
+  evidence item and kept in inv.cases.data_class (review I2), so fictional or simulated data never sits beside real
+  observations in one case, even after a linked signal's run is deleted;
+* a conflict names another case only to a user who may see it (review I3);
+* attachments and external documents carry the analyst's declared class, labelled as declared (review I1);
 * notes are never updated or deleted: a correction is a new note that supersedes an earlier one, once.
 
 ana.signal_states follows the case, written only through screening's set_case_state: linking sets "reviewing", escalation or referral "escalated", closing without
@@ -23,17 +30,20 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 from uuid import UUID
 
-from sqlalchemy import Connection, Integer, and_, case, cast, func, or_, select, text, union_all
+from sqlalchemy import Connection, Integer, and_, case, cast, func, or_, select, text, union_all, update
+from sqlalchemy.dialects.postgresql import distinct_on
 
 from xray.contracts.investigations import (
     DECISION_STATUSES,
     TRANSITIONS,
+    CaseClassCounts,
     CaseCreate,
     CaseDetail,
     CaseEventOut,
+    CaseOverview,
     CasePatch,
     CaseSignalOut,
     CaseStatus,
@@ -48,14 +58,17 @@ from xray.contracts.investigations import (
 )
 from xray.core.errors import Conflict, Forbidden, NotFound, UnprocessableData
 from xray.core.ids import uuid7
-from xray.core.schemas import Page
+from xray.core.schemas import DATA_CLASS_LABELS_UZ, Page, Provenance
 from xray.core.timeutil import tashkent_today
 from xray.db.schema import ana, iam
 from xray.db.schema.inv import case_events, case_members, case_signals, cases, evidence_items, notes
 from xray.modules.audit import service as audit
 from xray.modules.iam.permissions import permissions_for
 from xray.modules.investigations import priority as case_priority
-from xray.modules.screening.signals.store import set_case_state  # the single writer of ana.signal_states
+from xray.modules.screening.signals.store import (  # the single writer of ana.signal_states, and its lock
+    lock_signal_keys,
+    set_case_state,
+)
 
 OPEN_STATUSES = ("open", "in_review", "awaiting_evidence", "escalated")
 CLOSED_STATUSES = ("closed_no_action", "closed_referred")
@@ -171,21 +184,40 @@ def _member_role(conn: Connection, case_id: UUID, user_id: UUID) -> str | None:
     ).scalar_one_or_none()
 
 
+# What a member's role allows on the case (review R1): the user's global permission is needed as well, so a role never
+# adds a power the user lacks. An observer only reads. A user outside the case who holds cases.read_all (reviewers,
+# auditors) reads and, with cases.decide, decides (review R2): the supervisor's one write is the review_comment note.
+ROLE_RIGHTS: dict[str, frozenset[str]] = {
+    "lead": frozenset({"edit", "assign", "export"}),
+    "analyst": frozenset({"edit", "assign", "export"}),
+    "reviewer": frozenset({"decide", "export"}),
+    "observer": frozenset(),
+}
+READ_ALL_RIGHTS = frozenset({"decide"})
+RIGHT_PERMISSION = {
+    "edit": "cases.edit",
+    "assign": "cases.assign",
+    "decide": "cases.decide",
+    "export": "cases.export",
+}
+
+
 def rights(conn: Connection, row: Any, actor: Actor) -> set[str]:
-    """What the actor may do on this case: read, edit, assign, decide, export."""
-    member = _member_role(conn, row["id"], actor.user_id) is not None
-    if not (member or actor.can("cases.read_all")):
+    """What the actor may do on this case: read, edit, assign, decide, export. A member gets what their role allows
+    (ROLE_RIGHTS); cases.read_all adds READ_ALL_RIGHTS, so making a supervisor an observer never takes their review
+    away. Each right also needs its global permission; a closed case allows no edit or assignment."""
+    role = _member_role(conn, row["id"], actor.user_id)
+    read_all = actor.can("cases.read_all")
+    if role is None and not read_all:
         return set()
-    out = {"read"}
+    allowed = ROLE_RIGHTS.get(role, frozenset()) if role is not None else frozenset()
+    if read_all:
+        allowed = allowed | READ_ALL_RIGHTS
     closed = row["status"] in CLOSED_STATUSES
-    if actor.can("cases.edit") and not closed:
-        out.add("edit")
-    if actor.can("cases.assign") and not closed:
-        out.add("assign")
-    if actor.can("cases.decide"):
-        out.add("decide")
-    if actor.can("cases.export"):
-        out.add("export")
+    out = {"read"}
+    for right in allowed:
+        if actor.can(RIGHT_PERMISSION[right]) and not (closed and right in ("edit", "assign")):
+            out.add(right)
     return out
 
 
@@ -361,15 +393,19 @@ def record_event(conn: Connection, case_id: UUID, actor: Actor, type_: str, data
     )
 
 
-def _lock_signal_keys(conn: Connection, keys: Iterable[str]) -> None:
-    for key in sorted(set(keys)):  # one order everywhere, so two requests never wait on each other in a cycle
-        conn.execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 716))"), {"k": f"inv.signal|{key}"}
-        )
+def pin_class(conn: Connection, case_id: UUID, data_class: str) -> None:
+    """A case created without a data class takes the class of its first linked signal or evidence item (review I2):
+    the family then no longer depends on the linked signal's run surviving. Callers hold the case-row lock (or created
+    the row in this transaction) and have checked the family."""
+    conn.execute(
+        update(cases).where(cases.c.id == case_id, cases.c.data_class.is_(None)).values(data_class=data_class)
+    )
 
 
-def _open_case_of(conn: Connection, keys: Iterable[str], other_than: UUID | None) -> dict[str, str]:
-    """signal_key -> number of another open case that holds it."""
+def _open_case_of(
+    conn: Connection, keys: Iterable[str], other_than: UUID | None
+) -> dict[str, tuple[UUID, str]]:
+    """signal_key -> (id, number) of another open case that holds it."""
     wanted = list(set(keys))
     if not wanted:
         return {}
@@ -377,25 +413,39 @@ def _open_case_of(conn: Connection, keys: Iterable[str], other_than: UUID | None
     if other_than is not None:
         cond.append(cases.c.id != other_than)
     rows = conn.execute(
-        select(case_signals.c.signal_key, cases.c.number)
+        select(case_signals.c.signal_key, cases.c.id, cases.c.number)
         .select_from(case_signals.join(cases, cases.c.id == case_signals.c.case_id))
         .where(and_(*cond))
     ).all()
-    return {r.signal_key: r.number for r in rows}
+    return {r.signal_key: (r.id, r.number) for r in rows}
+
+
+def _visible_numbers(conn: Connection, actor: Actor, taken: dict[str, tuple[UUID, str]]) -> list[str]:
+    """The numbers of those other cases that the actor may see (a member, or cases.read_all); a conflict message never
+    names a case the actor cannot open (review I3)."""
+    return sorted(
+        {
+            number
+            for case_id, number in taken.values()
+            if actor.can("cases.read_all") or _member_role(conn, case_id, actor.user_id) is not None
+        }
+    )
 
 
 def _attach_signals(conn: Connection, case_id: UUID, actor: Actor, signals: list[SignalRow]) -> None:
     keys = [s.signal_key for s in signals]
     if len(set(keys)) != len(keys):
         raise UnprocessableData("Bir signal ikki marta berilgan.", code="duplicate_signal")
-    _lock_signal_keys(conn, keys)
+    lock_signal_keys(conn, keys)
     taken = _open_case_of(conn, keys, case_id)
     if taken:
-        key, number = next(iter(sorted(taken.items())))
+        shown = _visible_numbers(conn, actor, taken)
         raise Conflict(
-            f"Signal allaqachon ochiq tekshiruvda: {number}.",
+            f"Signal allaqachon ochiq tekshiruvda: {', '.join(shown)}."
+            if shown
+            else "Signal boshqa ochiq tekshiruvda.",
             code="signal_in_open_case",
-            extra={"case_numbers": sorted(set(taken.values()))},
+            extra={"case_numbers": shown},
         )
     already = set(
         conn.execute(
@@ -407,6 +457,8 @@ def _attach_signals(conn: Connection, case_id: UUID, actor: Actor, signals: list
     if already:
         raise Conflict("Signal bu tekshiruvga allaqachon bog‘langan.", code="signal_already_linked")
     check_family(case_classes(conn, case_id), [s.data_class for s in signals])
+    if signals:
+        pin_class(conn, case_id, signals[0].data_class)
     for s in signals:
         conn.execute(
             case_signals.insert().values(
@@ -520,14 +572,15 @@ def change_status(conn: Connection, actor: Actor, case_id: UUID, body: StatusCha
         )
     keys = [s.signal_key for s in linked_signals(conn, case_id)]
     if current in CLOSED_STATUSES:  # reopening
-        _lock_signal_keys(conn, keys)
+        lock_signal_keys(conn, keys)
         taken = _open_case_of(conn, keys, case_id)
         if taken:
+            shown = _visible_numbers(conn, actor, taken)
             raise Conflict(
-                "Tekshiruvni qayta ochib bo‘lmaydi: uning signali boshqa ochiq tekshiruvda "
-                f"({', '.join(sorted(set(taken.values())))}).",
+                "Tekshiruvni qayta ochib bo‘lmaydi: uning signali boshqa ochiq tekshiruvda"
+                + (f" ({', '.join(shown)})." if shown else "."),
                 code="signal_in_open_case",
-                extra={"case_numbers": sorted(set(taken.values()))},
+                extra={"case_numbers": shown},
             )
     closing = body.to in CLOSED_STATUSES
     values: dict[str, Any] = {"status": body.to}
@@ -634,7 +687,10 @@ def remove_member(conn: Connection, actor: Actor, case_id: UUID, user_id_text: s
 
 
 def add_note(conn: Connection, actor: Actor, case_id: UUID, body: NoteCreate) -> UUID:
-    _accessible(conn, case_id, actor, "edit", lock=True)
+    # a supervisory note needs the right to decide (a reviewer outside the case has no edit right, review R2)
+    row = _accessible(conn, case_id, actor, "decide" if body.kind == "review_comment" else "edit", lock=True)
+    if row["status"] in CLOSED_STATUSES:
+        raise Conflict("Yopilgan tekshiruv faqat o‘qiladi; avval uni qayta oching.", code="case_closed")
     if body.kind == "decision_rationale":
         raise UnprocessableData(
             "Qaror asosi holat o‘zgarishi bilan birga yoziladi.", code="decision_rationale_via_status"
@@ -829,6 +885,61 @@ def list_cases(
         limit=limit,
         offset=offset,
     )
+
+
+NO_CLASS_LABEL = "Ma’lumot bog‘lanmagan"
+
+
+def overview(conn: Connection, actor: Actor) -> CaseOverview:
+    """The command center's case counts (GET /cases/overview) over the cases the actor may see, by data class and
+    status. A case counts under the class kept on it; an older case without one under its earliest linked signal or
+    evidence item's class; a case with no data under None. Classes are never summed together; a case holds one
+    family, so its other classes, if any, are of the same family as the one it counts under."""
+    c = cases.c
+    visible: list[Any] = []
+    if not actor.can("cases.read_all"):
+        visible.append(
+            c.id.in_(select(case_members.c.case_id).where(case_members.c.user_id == actor.user_id))
+        )
+    items = union_all(
+        select(
+            case_signals.c.case_id.label("case_id"),
+            ana.signals.c.provenance.label("c"),
+            case_signals.c.linked_at.label("at"),
+        ).select_from(case_signals.join(ana.signals, ana.signals.c.id == case_signals.c.signal_id)),
+        select(evidence_items.c.case_id, evidence_items.c.data_class, evidence_items.c.created_at),
+    ).subquery()
+    first = (
+        select(items.c.case_id, items.c.c)
+        .ext(distinct_on(items.c.case_id))
+        .order_by(items.c.case_id, items.c.at)
+        .subquery()
+    )
+    klass = func.coalesce(c.data_class, first.c.c)
+    counts: dict[str | None, dict[str, int]] = {}
+    for data_class, status, n in conn.execute(
+        select(klass, c.status, func.count())
+        .select_from(cases.outerjoin(first, first.c.case_id == c.id))
+        .where(and_(True, *visible))
+        .group_by(klass, c.status)
+    ):
+        counts.setdefault(data_class, {})[status] = n
+    order = [p.value for p in Provenance]
+    out = []
+    for data_class in sorted(counts, key=lambda k: order.index(k) if k in order else len(order)):
+        by_status = {s: counts[data_class].get(s, 0) for s in get_args(CaseStatus)}
+        out.append(
+            CaseClassCounts(
+                data_class=Provenance(data_class) if data_class else None,
+                data_class_label=DATA_CLASS_LABELS_UZ.get(data_class, data_class)
+                if data_class
+                else NO_CLASS_LABEL,
+                by_status=by_status,
+                open=sum(by_status[s] for s in OPEN_STATUSES),
+                total=sum(by_status.values()),
+            )
+        )
+    return CaseOverview(scope="all" if actor.can("cases.read_all") else "member", classes=out)
 
 
 def detail(conn: Connection, actor: Actor, case_id: UUID) -> CaseDetail:

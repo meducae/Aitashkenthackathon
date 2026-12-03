@@ -1,8 +1,8 @@
-"""/public: anonymous, rate-limited read API for the landing page (contract: xray/contracts/public.py).
+"""/public: anonymous, rate-limited read API for the current numbers and their proof (contract:
+xray/contracts/public.py): the highlights, each number's evidence and its pack, which `xray verify` re-checks.
 
-No route here authenticates or reads the session: they return observed-class aggregates of the current snapshot
-(and, in the teaser, a labelled simulation result). Results are cached per snapshot id; the per-IP limit applies to
-every route before any work is done."""
+No route here authenticates or reads the session: they return observed-class aggregates of the current snapshot.
+Results are cached per snapshot id; the per-IP limit applies to every route before any work is done."""
 
 from __future__ import annotations
 
@@ -11,12 +11,7 @@ from collections.abc import Iterator
 from fastapi import APIRouter, Depends, Path, Request, Response
 from sqlalchemy import Connection
 
-from xray.contracts.public import (
-    PublicEvidence,
-    PublicHighlights,
-    PublicRegistryCoverage,
-    PublicSimulationTeaser,
-)
+from xray.contracts.public import PublicEvidence, PublicHighlights
 from xray.core.db import DB
 from xray.core.errors import NotFound, TooManyRequests
 from xray.modules.iam.deps import client_ip
@@ -127,46 +122,3 @@ def get_evidence_pack(
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": CACHE_CONTROL},
     )
-
-
-@router.get(
-    "/registry-coverage",
-    response_model=PublicRegistryCoverage,
-    summary="Ijtimoiy ahamiyatga ega mahsulotlar (VMQ-716, 1-ilova) va ularning kuzatuv qamrovi",
-)
-def get_registry_coverage(
-    response: Response, ctx: AnalyticsContextImpl = Depends(snapshot), conn: Connection = DB
-) -> PublicRegistryCoverage:
-    response.headers["Cache-Control"] = CACHE_CONTROL
-    return cache.get_or_compute(
-        ("registry_coverage", ctx.snapshot_id),
-        lambda: service.registry_coverage(conn, ctx.duck(), ctx.snapshot_id),
-    )
-
-
-@router.get(
-    "/simulation-teaser",
-    response_model=PublicSimulationTeaser,
-    responses={204: {"description": "Kalibrlangan simulyatsiya hisobi hali yo‘q"}},
-    summary="Simulyatsiya natijasi (kuzatuv emas): oxirgi kalibrlangan hisob",
-)
-def get_simulation_teaser(
-    response: Response, ctx: AnalyticsContextImpl = Depends(snapshot), conn: Connection = DB
-) -> PublicSimulationTeaser | Response:
-    run = service.latest_calibrated_run(conn)
-    teaser = (
-        cache.get_or_compute(
-            ("simulation_teaser", ctx.snapshot_id, str(run["id"])),
-            lambda: (
-                service.simulation_teaser(conn, run)
-                if service.sources_admissible(ctx.duck(), run["calibration_targets"] or {})
-                else None
-            ),
-        )
-        if run is not None
-        else None
-    )
-    if teaser is None:
-        return Response(status_code=204, headers={"Cache-Control": CACHE_CONTROL})
-    response.headers["Cache-Control"] = CACHE_CONTROL
-    return teaser

@@ -22,6 +22,7 @@ from xray.settings import get_settings
 from xray.warehouse import asof
 from xray.warehouse.access import context_for, invalidate_cache
 from xray.warehouse.build import build_snapshot
+from xray.warehouse.contract import CONTRACT_VERSION
 
 BASE = "/api/v1/observations"
 
@@ -250,7 +251,7 @@ def test_contract_2_4_tables_in_a_built_snapshot(snapshot: str) -> None:
     ctx = context_for(None)
     try:
         con = ctx.duck()
-        assert con.execute("SELECT contract_version FROM meta.snapshot").fetchone() == ("2.4.0",)
+        assert con.execute("SELECT contract_version FROM meta.snapshot").fetchone() == (CONTRACT_VERSION,)
         publication = {
             r[0]: r[1:]
             for r in con.execute(
@@ -317,7 +318,11 @@ def test_data_freshness_and_exchange_coverage(
     monkeypatch.setattr(sources_service, "tashkent_today", lambda: date(2026, 12, 2))
     users.login(client, ["analyst"])
     out = client.get("/api/v1/sources/data-freshness").json()
-    assert (out["snapshot_id"], out["contract_version"], out["as_of"]) == (snapshot, "2.4.0", "2026-12-02")
+    assert (out["snapshot_id"], out["contract_version"], out["as_of"]) == (
+        snapshot,
+        CONTRACT_VERSION,
+        "2026-12-02",
+    )
     ds = {d["dataset_id"]: d for d in out["datasets"]}
     nx = ds["narxstat_weekly"]  # newest file 25.11 = the week of Monday 23.11; lag at least 2 days
     assert (nx["freq"], nx["newest_obs_date"], nx["lag_kind"], nx["publication_lag_days"]) == (

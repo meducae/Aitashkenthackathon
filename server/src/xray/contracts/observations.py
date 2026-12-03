@@ -100,6 +100,7 @@ class ObservationDatasetOut(ApiModel):
     dataset_id: str
     label: str
     data_class: Provenance
+    demo: bool = False  # README decision 53: a generated demo dataset (meta.dataset_demo); badge it
     market_type: Literal[
         "exchange", "wholesale", "retail"
     ]  # exchange and wholesale belong to the wholesale side
