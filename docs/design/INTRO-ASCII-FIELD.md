@@ -42,8 +42,14 @@ All four phases fit inside the existing timeline; nothing is added to the intro'
 | D, hand-over | 5.75 – 6.75 (travel) | → 0 | 0.25 |
 
 The field's clock is the integral of its pace, so a change of pace never jumps the pattern. With the level at 0 the
-frame is exactly as without the field. That covers the final frame, the static composition, the sign-in rest and the
-still.
+frame is exactly as without the field. That covers the final frame, the static composition and the still.
+
+**The sign-in rest (/kirish, the user's order of 2026-12-03 07:15).** `sampleRest` starts at the final frame exactly,
+then fades the field in to 0.3 over 2.4 s at the quiet pace (0.35, `REST_FIELD`), below the computational 0.45, and
+sways the emblem by at most 6° of yaw and 1.5° of pitch over the 16 s light period, eased in over its first half
+(`REST_SWAY`; the fastest turn stays under 3°/s). The engine is the same one, at most 30 fps and paused when hidden or
+off screen; reduced motion, Save-Data and no WebGL keep the still. After a sign-in the stage leaves with the field:
+it fades, and from 1024 px narrows to the workspace rail's width and colour (`LoginPage.module.css`).
 
 ## Proof that the emblem is unchanged
 

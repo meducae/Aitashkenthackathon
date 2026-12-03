@@ -168,3 +168,35 @@
   font: var(--tz-type-caption);
   color: var(--tz-color-ink-3);
 }
+
+/*
+ * The entry into the workspace after sign-in (decision 60): the form and the credit fade and the ASCII field dissolves
+ * with the emblem's stage. Where the workspace has its rail (from 1024 px), the stage narrows to the rail's width and
+ * colour, so the spine appears where the stage was; below, the band fades to the canvas. Reduced motion: none.
+ */
+.page[data-leaving] .card,
+.page[data-leaving] .credit,
+.page[data-leaving] .emblemStage {
+  opacity: 0;
+  transition: opacity var(--tz-motion-chart) var(--tz-ease-standard);
+}
+
+@media (min-width: 1024px) {
+  .emblem {
+    --entry-rail: 15rem; /* WorkspaceLayout's .rail */
+    background-color: var(--bg);
+    clip-path: inset(0);
+  }
+
+  .page[data-rail='folded'] .emblem {
+    --entry-rail: 3.5rem; /* .rail[data-collapsed] */
+  }
+
+  .page[data-leaving] .emblem {
+    background-color: var(--tz-shell-bg);
+    clip-path: inset(0 calc(100% - var(--entry-rail)) 0 0);
+    transition:
+      clip-path var(--tz-motion-chart) var(--tz-ease-standard),
+      background-color var(--tz-motion-chart) var(--tz-ease-standard);
+  }
+}

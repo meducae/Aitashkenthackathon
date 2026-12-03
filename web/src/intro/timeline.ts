@@ -305,10 +305,13 @@ function fieldLevel(t: number) {
   return (a + b - c) * d
 }
 
+/** The field's pace while quiet (phase A, and the sign-in page's rest). */
+export const FIELD_FLOW_QUIET = 0.35
+
 /** How fast the field moves: slow while quiet, full while computational, slower again as the emblem turns physical. */
 export function fieldFlow(t: number) {
   const P = PHASE
-  return 0.35 + 0.65 * easeInOutCubic(win(t, P.edge1, P.scanStart)) - 0.75 * easeInOutCubic(win(t, P.scanEnd, P.resolve))
+  return FIELD_FLOW_QUIET + (1 - FIELD_FLOW_QUIET) * easeInOutCubic(win(t, P.edge1, P.scanStart)) - 0.75 * easeInOutCubic(win(t, P.scanEnd, P.resolve))
 }
 
 /** The field's own clock, the integral of fieldFlow, so a change of pace never jumps the pattern (1/240 s steps). */
@@ -413,21 +416,42 @@ export const REST_PERIOD = 16
 /** How far the pass carries the light from where the sequence leaves it. */
 export const REST_SWEEP = { keyAzimuthDeg: 56, envRotation: 0.5, keyIntensity: 0.25 } as const
 
+/**
+ * The ASCII field behind the resting emblem (the user's order of 07:15, decision 57): it fades in from nothing over
+ * `fadeIn` seconds to `level` and moves at the intro's quiet pace, so it reads as the same field the intro ends with.
+ */
+export const REST_FIELD = { level: 0.3, fadeIn: 2.4, pace: FIELD_FLOW_QUIET } as const
+
+/**
+ * The emblem's slow sway at rest: a few degrees of turn and tilt, eased in from stillness over `easeIn` seconds (half a
+ * period, so it never turns faster while starting than while swaying: about 2.4 degrees a second at most).
+ */
+export const REST_SWAY = { yawDeg: 6, pitchDeg: 1.5, easeIn: REST_PERIOD / 2 } as const
+
 const REST_BASE = sampleTimeline(DURATION)
 
 /**
- * The emblem at rest beside the sign-in form: the sequence's final frame with the key light, the studio reflections
- * and a little of the key's strength swept slowly across the relief and back (an eased cosine, period REST_PERIOD).
- * At s = 0 it is the final frame exactly, so the rest continues from the sequence without a jump; the pose, the size
+ * The emblem at rest beside the sign-in form: the sequence's final frame, then
+ * - the key light, the studio reflections and a little of the key's strength swept slowly across the relief and back
+ *   (an eased cosine, period REST_PERIOD);
+ * - the emblem swaying a few degrees in turn and tilt on the same period, eased in from stillness;
+ * - the ASCII field fading in behind it and moving at the intro's quiet pace.
+ * At s = 0 it is the final frame exactly, so the rest continues from the sequence without a jump; the size, the place
  * and every overlay stay as the sequence ends. `s` is seconds of rest shown, paused time excluded.
  */
 export function sampleRest(s: number): IntroFrame {
-  const w = (1 - Math.cos((2 * Math.PI * s) / REST_PERIOD)) / 2
+  const phase = (2 * Math.PI * s) / REST_PERIOD
+  const w = (1 - Math.cos(phase)) / 2
+  const sway = easeInOutCubic(clamp01(s / REST_SWAY.easeIn))
   return {
     ...REST_BASE,
     reveal: { ...REST_BASE.reveal },
+    yaw: REST_BASE.yaw + REST_SWAY.yawDeg * DEG * sway * Math.sin(phase),
+    pitch: REST_BASE.pitch + REST_SWAY.pitchDeg * DEG * sway * Math.sin(phase + Math.PI / 2),
     keyAzimuth: REST_BASE.keyAzimuth + REST_SWEEP.keyAzimuthDeg * DEG * w,
     envRotation: REST_BASE.envRotation + REST_SWEEP.envRotation * w,
     keyIntensity: REST_BASE.keyIntensity + REST_SWEEP.keyIntensity * w,
+    field: REST_FIELD.level * easeOutCubic(clamp01(s / REST_FIELD.fadeIn)),
+    fieldTime: REST_BASE.fieldTime + REST_FIELD.pace * Math.max(0, s),
   }
 }
