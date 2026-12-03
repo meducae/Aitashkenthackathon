@@ -60,9 +60,9 @@
   --tz-color-ink-3: var(--tz-text-secondary);
   --tz-color-ink-disabled: #98a2b3; /* disabled controls only (exempt from contrast minimums) */
 
-  --tz-color-canvas: var(--tz-surface-secondary);
+  --tz-color-canvas: #eff3fa; /* a light cobalt tint instead of grey (market feel, 2026-12-03); ink on it ≥ 4.5:1 */
   --tz-color-surface: var(--tz-surface-primary);
-  --tz-color-surface-sunken: #f6f7fb; /* chips, wells and tiles inside a white panel */
+  --tz-color-surface-sunken: #edf2fd; /* chips, wells, KPI tiles inside a white panel: tinted, not grey */
   --tz-color-surface-hover: #eef1f5;
   --tz-color-surface-inverse: var(--tz-text-primary);
   --tz-color-on-inverse: #ffffff;
@@ -104,12 +104,12 @@
   --tz-color-bor-soft: #fcedef;
 
   /* Market movement. Shapes (candles, sparklines, bars) use the plain colours; text uses the -text shades. */
-  --tz-color-up: var(--tz-brand-green);
+  --tz-color-up: #0f9d58; /* a clear market green for rises (markers, arrows, fills) */
   --tz-color-up-text: var(--tz-status-positive);
-  --tz-color-up-soft: #ebf5f0;
-  --tz-color-down: #d12c3a;
+  --tz-color-up-soft: #dcf5e7; /* up-text on it 4.88:1 */
+  --tz-color-down: #e5243b; /* a clear market red for falls */
   --tz-color-down-text: var(--tz-status-negative);
-  --tz-color-down-soft: #fcedef;
+  --tz-color-down-soft: #fde2e5; /* down-text on it 4.81:1 */
 
   /* AI and active analysis use the primary, as UZEX-final marks them (decision 56). */
   --tz-color-ai: var(--tz-brand-primary);
@@ -142,9 +142,9 @@
   --tz-chart-line-label: var(--tz-brand-blue); /* last-price label fill: white text 6.80:1 */
   --tz-chart-area-top: rgb(31 79 208 / 0.16);
   --tz-chart-area-bottom: rgb(31 79 208 / 0);
-  --tz-chart-up: var(--tz-brand-green);
+  --tz-chart-up: #0f9d58;
   --tz-chart-up-label: var(--tz-brand-green);
-  --tz-chart-down: #d12c3a;
+  --tz-chart-down: #e5243b;
   --tz-chart-down-label: var(--tz-status-negative); /* white text 5.88:1 */
   --tz-chart-volume-up: rgb(0 135 79 / 0.32);
   --tz-chart-volume-down: rgb(209 44 58 / 0.28);
@@ -152,15 +152,32 @@
   /* Categorical series (Okabe-Ito order, colour-blind safe on white, the brand blue first). Series are also told
      apart by line style and legend labels, never by colour alone. */
   --tz-chart-cat-1: var(--tz-brand-blue);
-  --tz-chart-cat-2: #e69f00;
-  --tz-chart-cat-3: #009e73;
-  --tz-chart-cat-4: #cc79a7;
-  --tz-chart-cat-5: #56b4e9;
-  --tz-chart-cat-6: #d55e00;
-  --tz-chart-cat-7: #6b7280;
-  --tz-chart-cat-8: #8c6d1f;
+  --tz-chart-cat-2: #16a34a; /* market palette: blue, green, amber, red, violet, teal, orange, pink */
+  --tz-chart-cat-3: #f59e0b;
+  --tz-chart-cat-4: #dc2626;
+  --tz-chart-cat-5: #7c3aed;
+  --tz-chart-cat-6: #0d9488;
+  --tz-chart-cat-7: #ea580c;
+  --tz-chart-cat-8: #db2777;
   /* Analytical roles: the candidate group draws attention without the "critical" red; the control is neutral;
      the benchmark is dashed. */
+  --tz-series-1: var(--tz-chart-cat-1);
+  --tz-series-2: var(--tz-chart-cat-2);
+  --tz-series-3: var(--tz-chart-cat-3);
+  --tz-series-4: var(--tz-chart-cat-4);
+  --tz-series-5: var(--tz-chart-cat-5);
+  --tz-series-6: var(--tz-chart-cat-6);
+  --tz-series-7: var(--tz-chart-cat-7);
+  --tz-series-8: var(--tz-chart-cat-8);
+  /* Richer accents with their soft fills (text on soft ≥ 4.5:1). */
+  --tz-color-amber: #92400e;
+  --tz-color-amber-soft: #fef3c7;
+  --tz-color-teal: #0f766e;
+  --tz-color-teal-soft: #ccfbf1;
+  --tz-color-violet: #6d28d9;
+  --tz-color-violet-soft: #ede9fe;
+  --tz-color-cyan: #0e7490;
+  --tz-color-cyan-soft: #cffafe;
   --tz-chart-role-primary: var(--tz-brand-blue);
   --tz-chart-role-group: #d55e00;
   --tz-chart-role-control: #6b7280;

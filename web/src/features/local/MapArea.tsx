@@ -10,6 +10,7 @@ import { BoundaryAttribution, MapBoundary } from './mapSupport'
 import { webglAvailable } from './webgl'
 import { LEVEL_CLASSES } from './model'
 import type { MapDistrict } from './DistrictMap'
+import { swatchBackground } from './spatial/ramps'
 import styles from './Local.module.css'
 
 const DistrictMap = lazy(() => import('./DistrictMap'))
@@ -57,7 +58,7 @@ export function MapArea({ file, title, districts, selected, onSelect, range }: M
           <span className={styles.legendTitle}>Narx darajasi{range ? `, ${range.unit}` : ''}</span>
           <span className={styles.legendScale} aria-hidden="true">
             {Array.from({ length: LEVEL_CLASSES }, (_, i) => (
-              <span key={i} className={styles.legendSwatch} style={{ ['--step' as string]: `${(i / (LEVEL_CLASSES - 1)) * 100}%` }} />
+              <span key={i} className={styles.legendSwatch} style={{ background: swatchBackground('sequential', i) }} />
             ))}
           </span>
           {range ? (

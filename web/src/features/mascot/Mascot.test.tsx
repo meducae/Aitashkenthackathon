@@ -78,7 +78,7 @@ describe('Mascot', () => {
       const box = screen.getByTestId('mascot')
       const still = screen.getByTestId('mascot-static')
       expect(box.dataset.mascotState).toBe(state)
-      expect(box.style.getPropertyValue('--mz-size')).toBe('72px')
+      expect(box.style.getPropertyValue('--mz-size')).toBe('120px')
       expect(still.dataset.state).toBe(state)
       expect(still.querySelector('[data-part="slate"]') !== null).toBe(state === 'presenting')
       widths.add(still.querySelector('[data-part="visor"]')!.getAttribute('width'))
@@ -88,13 +88,10 @@ describe('Mascot', () => {
     expect(widths.size).toBe(MASCOT_STATES.length)
   })
 
-  it('mounts the 3D scene only for md and lg on a wide screen with WebGL', async () => {
+  it('mounts the 3D scene at every size on a wide screen with WebGL (sm too: the analyst header, 120 px)', async () => {
     gl.supported = true
     screenIs({ wide: true })
     render(<Mascot state="idle" size="sm" />)
-    await idle()
-    expect(chunk.mounted).toBe(0)
-    render(<Mascot state="idle" size="md" />)
     await waitFor(() => expect(chunk.mounted).toBe(1))
   })
 

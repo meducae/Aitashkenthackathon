@@ -31,6 +31,7 @@ import {
   type MarketChoice,
   type RegistryChoice,
   type WatchFilters,
+  direction,
   firstChange,
   hasBenchmark,
   matchesSearch,
@@ -176,7 +177,7 @@ function Groups({ groups, search, ...rowProps }: { groups: MarketWatchGroup[]; s
     <>
       {shown.map(({ group, rows }) => (
         <section key={group.group} className={styles.group} aria-label={group.label}>
-          <div className={styles.groupHead}>
+          <div className={styles.groupHead} data-group={group.group}>
             <h3 className={styles.groupTitle}>{group.label}</h3>
             {group.data_classes.map((c) => (
               <DataClassBadge key={c} value={c} size="sm" />
@@ -272,7 +273,13 @@ function Row({
         </span>
       </td>
       <td className={styles.num}>
-        {change ? formatPercent(change.pct) : '—'}
+        {change ? (
+          <span className={styles.change} data-direction={direction(change.pct)}>
+            {formatPercent(change.pct)}
+          </span>
+        ) : (
+          '—'
+        )}
         {change && <span className={styles.sub}>{change.label}</span>}
       </td>
       {benchmark && (
