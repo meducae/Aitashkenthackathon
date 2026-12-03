@@ -307,6 +307,12 @@ describe('ExplanationPage', () => {
     expect(await screen.findByText('Kuzatilgan o‘zgarish')).toBeTruthy()
   })
 
+  it('titles a run without a unit as the market series', async () => {
+    stubApi(api(explanationRun({ entity_label: null })))
+    renderAt('/narx-izohi/run-1')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bozor qatori: narx izohi' })).toBeTruthy()
+  })
+
   it('names the product by its dataset label in the eyebrow, not by its key', async () => {
     stubApi(api())
     renderAt('/narx-izohi/run-1')

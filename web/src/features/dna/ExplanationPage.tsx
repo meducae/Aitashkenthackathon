@@ -288,7 +288,8 @@ export default function ExplanationPage() {
   const back = `/narx-izohi${synthetic ? '?eval=1' : ''}`
   // The run's class is its output class: estimated_parameters for a run on observed prices.
   const shown = ex !== undefined && runShown(ex.context.provenance, synthetic) && !ex.context.demo
-  const who = ex && shown ? (ex.entity_label ?? 'Bozor medianasi') : ''
+  // A run without a unit explains the market series (the server's «bozor qatori»): a published average or the units' median.
+  const who = ex && shown ? (ex.entity_label ?? 'Bozor qatori') : ''
 
   useEffect(() => {
     document.title = who ? `${who}: narx izohi` : 'Narx izohi'
