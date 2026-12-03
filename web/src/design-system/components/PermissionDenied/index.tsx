@@ -18,7 +18,8 @@ export interface PermissionDeniedProps {
   requestAccessHref?: string;
   requestAccessLabel?: ReactNode;
   homeHref?: string;
-  headingLevel?: 2 | 3;
+  /** 1 when the state is the whole page (a record route), so the page keeps one h1. */
+  headingLevel?: 1 | 2 | 3;
   className?: string;
 }
 

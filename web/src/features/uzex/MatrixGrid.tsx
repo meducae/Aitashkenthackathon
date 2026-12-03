@@ -21,6 +21,7 @@ import {
   cellTone,
   describeCell,
   episodeSpans,
+  fitDayWidth,
   formatPrice,
   legendMap,
   sparkSegments,
@@ -103,12 +104,19 @@ export function MatrixGrid({
   const narrow = width < 640
   const stickyMetrics = width >= 960
   const entityW = narrow ? 140 : 208
-  const colW = view === 'change' ? 72 : 92
   const coarse = coarsePointer()
   const HEADER_H = coarse ? 44 : 36
   const rowH = view === 'both' ? (coarse ? 44 : 38) : 32
 
   const { dates, rows } = data
+  // Trading days share the visible date area so the latest ones fill it exactly: the grid opens on the latest dates
+  // with no column half hidden under the sticky seller column (metrics stick on the right from 960 px).
+  const tradingDays = useMemo(() => dates.map((d) => data.calendar[d] !== false), [dates, data.calendar])
+  const visibleDatesW = width - entityW - (stickyMetrics ? METRICS_W : 0)
+  const colW = useMemo(
+    () => fitDayWidth(tradingDays, view === 'change' ? 72 : 92, OFF_W, visibleDatesW),
+    [tradingDays, view, visibleDatesW],
+  )
   const legend = useMemo(() => legendMap(data.legend), [data.legend])
   const aligned = useMemo(() => rows.map((row) => alignCells(row, dates)), [rows, dates])
   const spans = useMemo(() => aligned.map(episodeSpans), [aligned])
@@ -150,16 +158,18 @@ export function MatrixGrid({
     colV.measure()
   }, [colW, entityW, colV, data.calendar, dates])
 
-  // A new date axis opens at the latest dates, where the analyst works.
+  const datesW = colV.getTotalSize()
+  // A new date axis opens at the latest dates, where the analyst works; so does a new day width (a resize or another
+  // view), once the virtualizer has measured it (datesW), so the fitted columns line up with the sticky column.
   const datesKey = `${dates[0] ?? ''}:${dates.at(-1) ?? ''}:${dates.length}`
-  // Where the metrics scroll with the dates (narrow screens), stop at the latest date instead of the metrics.
+  // Where the metrics scroll with the dates (narrow screens), stop at the latest date instead of the metrics. The
+  // target is the laid-out width, not scrollWidth: a cell's outline may overflow the canvas by a pixel.
   useLayoutEffect(() => {
     const node = scrollRef.current
-    if (node) node.scrollLeft = node.scrollWidth - node.clientWidth - (stickyMetrics ? 0 : METRICS_W)
+    if (node) node.scrollLeft = entityW + datesW + METRICS_W - node.clientWidth - (stickyMetrics ? 0 : METRICS_W)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [datesKey])
+  }, [datesKey, datesW])
 
-  const datesW = colV.getTotalSize()
   const totalW = entityW + datesW + METRICS_W
   const totalH = rows.length * rowH
 
