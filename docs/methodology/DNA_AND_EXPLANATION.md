@@ -286,9 +286,13 @@ market shock).
 12. **Model comparison** (`model_comparison`, directive 09 §10): the driver model against simple baselines,
     chronologically. Every model is scored on the training rows the driver model uses, with the same rolling origins
     (expanding window from 16 rows), so the one-step errors pair: the driver model, the same design with Huber's
-    M-estimator, drift only, zero change (random walk), a seasonal naive (the change one year earlier; weekly and
-    monthly series with a full year at every origin) and the control-group median (the independent units' change in
-    the same period, entity runs only). Each row gives the out-of-sample RMSE and the paired mean squared-error
+    M-estimator (c = 1.345, MAD scale, iteratively reweighted least squares warm-started from the previous origin),
+    drift only (absent for a trend-only model, which is drift itself), zero change (random walk), a seasonal naive
+    (the change one year earlier; weekly and monthly series with a full year at every origin) and the control-group
+    median (the independent units' change in the same period, entity runs only: a nowcast with information the
+    forecasts lack, labelled so). The driver model's lag count was chosen on these same origins, so its score is
+    mildly optimistic against the baselines; the one-SE margin below and the stated note account for it. Differences
+    are kept to 8 significant digits, so the rule never reads a rounded zero. Each row gives the out-of-sample RMSE and the paired mean squared-error
     difference to the driver model with its standard error; a baseline whose inputs are missing at some origin is
     listed with the reason and no score. **Attribution rule**: the waterfall is drawn only when the model has drivers
     and they forecast better than drift by more than one standard error of the paired difference (the one-SE rule of

@@ -247,26 +247,62 @@ COMPARED_LABELS = {
     "seasonal_naive": "Mavsumiy naive (bir yil oldingi o‘zgarish)",
     "control_median": "Nazorat guruhi medianasi (shu davrdagi mustaqil birliklar)",
 }
+COMPARED_NOTES = {
+    # The peers' change of the same period is known only with it: a nowcast, not a forecast like the others.
+    "control_median": "shu davrdagi maʼlumotdan (nowcast), prognoz emas",
+    "drivers": "lag soni shu tekshiruv nuqtalarida tanlangan: bahosi biroz optimistik",
+}
+TREND_LABEL = "Trend modeli (faqat drift; omil yo‘q)"
 NOT_DEFENSIBLE_UZ = (
-    "Omillar modeli namunadan tashqari prognozda faqat drift modelidan bir standart xatodan ortiq aniqroq emas: "
-    "o‘zgarishni omillarga taqsimlash (waterfall) asoslanmagan, kutilgan yo‘l va uning oralig‘i qoladi."
+    "Omillar modeli namunadan tashqari prognozda faqat drift modelidan bir standart xatodan ortiq aniqroq emas (lag "
+    "soni shu nuqtalarda tanlangani uchun bu solishtirish omillar foydasiga biroz optimistik): o‘zgarishni omillarga "
+    "taqsimlash (waterfall) asoslanmagan, kutilgan yo‘l va uning oralig‘i qoladi."
 )
 
 
-def _huber_errors(x: np.ndarray, y: np.ndarray) -> np.ndarray | None:
-    """Rolling-origin errors of the same design fitted with Huber's M-estimator (statsmodels RLM)."""
-    import statsmodels.api as sm
+HUBER_C = 1.345  # 95 % efficiency at the normal
+HUBER_ITERATIONS = 50
 
+
+def _huber_fit(x: np.ndarray, y: np.ndarray, start: np.ndarray) -> np.ndarray | None:
+    """Huber's M-estimator by iteratively reweighted least squares, scale by the residuals' MAD (re-estimated each
+    step), warm-started; None when the weighted system is singular."""
+    coef = start
+    for _ in range(HUBER_ITERATIONS):
+        resid = y - x @ coef
+        scale = float(np.median(np.abs(resid - np.median(resid)))) / 0.6745
+        if scale <= 0:
+            return coef  # an exact fit: every weight is one
+        u = np.abs(resid) / (HUBER_C * scale)
+        w = np.where(u <= 1.0, 1.0, 1.0 / np.maximum(u, 1e-12))
+        sw = np.sqrt(w)
+        try:
+            new, *_ = np.linalg.lstsq(x * sw[:, None], y * sw, rcond=None)
+        except np.linalg.LinAlgError:
+            return None
+        if np.max(np.abs(new - coef)) < 1e-10 * (1.0 + np.max(np.abs(coef))):
+            return np.asarray(new, dtype=float)
+        coef = np.asarray(new, dtype=float)
+    return coef
+
+
+def _huber_errors(x: np.ndarray, y: np.ndarray) -> np.ndarray | None:
+    """Rolling-origin errors of the same design fitted with Huber's M-estimator: each origin warm-starts from the
+    previous fit, so a long daily series costs milliseconds, not one full estimation per origin."""
+    coef, *_ = np.linalg.lstsq(x[: dl.MIN_TRAIN], y[: dl.MIN_TRAIN], rcond=None)
     errors = []
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        for i in range(dl.MIN_TRAIN, y.size):
-            try:
-                params = sm.RLM(y[:i], x[:i], M=sm.robust.norms.HuberT()).fit().params
-            except (ValueError, np.linalg.LinAlgError):
-                return None
-            errors.append(float(y[i] - x[i] @ params))
+    for i in range(dl.MIN_TRAIN, y.size):
+        fitted = _huber_fit(x[:i], y[:i], np.asarray(coef, dtype=float))
+        if fitted is None:
+            return None
+        coef = fitted
+        errors.append(float(y[i] - x[i] @ coef))
     return np.array(errors, dtype=float)
+
+
+def _sig(value: float | None, digits: int = 8) -> float | None:
+    """Significant-digit rounding: a squared-error difference of 1e-11 keeps its size (the rule reads it)."""
+    return None if value is None or not math.isfinite(value) else float(f"{value:.{digits}g}")
 
 
 def model_comparison(
@@ -295,7 +331,8 @@ def model_comparison(
         errors["drivers_robust"] = _huber_errors(x, yy)
         if errors["drivers_robust"] is None:
             notes["drivers_robust"] = "Huber bahosi yaqinlashmadi"
-    errors["drift"] = dl.rolling_origin_errors(x[:, [const]], yy, dl.MIN_TRAIN)
+    if x.shape[1] > 1:  # with no driver columns the model is drift itself: no second, identical row
+        errors["drift"] = dl.rolling_origin_errors(x[:, [const]], yy, dl.MIN_TRAIN)
     errors["zero_change"] = yy[dl.MIN_TRAIN :]
     season = SEASON_LENGTH.get(freq)
     if season is not None:
@@ -320,21 +357,25 @@ def model_comparison(
     assert base is not None
     scores = []
     for name, err in errors.items():
+        label = TREND_LABEL if name == "drivers" and x.shape[1] == 1 else COMPARED_LABELS[name]
+        note = notes.get(name) or (
+            COMPARED_NOTES.get(name) if not (name == "drivers" and x.shape[1] == 1) else None
+        )
         if err is None:
-            scores.append(ModelScore(model=name, label_uz=COMPARED_LABELS[name], oos_rmse=None, n=0,  # type: ignore[arg-type]
-                                     mse_diff=None, mse_diff_se=None, note_uz=notes.get(name)))  # fmt: skip
+            scores.append(ModelScore(model=name, label_uz=label, oos_rmse=None, n=0,  # type: ignore[arg-type]
+                                     mse_diff=None, mse_diff_se=None, note_uz=note))  # fmt: skip
             continue
         diff = err**2 - base**2
         se = float(np.std(diff, ddof=1) / math.sqrt(diff.size)) if diff.size > 1 else None
         scores.append(
             ModelScore(
                 model=name,  # type: ignore[arg-type]
-                label_uz=COMPARED_LABELS[name],
-                oos_rmse=_r(dl.rmse(err)),
+                label_uz=label,
+                oos_rmse=_sig(dl.rmse(err)),
                 n=int(err.size),
-                mse_diff=_r(float(np.mean(diff)), 10),
-                mse_diff_se=_r(se, 10),
-                note_uz=notes.get(name),
+                mse_diff=_sig(float(np.mean(diff))),
+                mse_diff_se=_sig(se),
+                note_uz=note,
             )
         )
     return scores

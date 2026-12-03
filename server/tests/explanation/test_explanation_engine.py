@@ -6,6 +6,7 @@ from __future__ import annotations
 import math
 from datetime import date, timedelta
 
+import numpy as np
 import pytest
 
 from xray.contracts.dna import ExplanationOut, ExplanationRequest, FactorOut
@@ -158,6 +159,24 @@ def test_models_are_compared_on_the_same_origins(world: AnalyticsContextImpl) ->
     naive = scores["seasonal_naive"]
     assert naive.oos_rmse is None and "52 davr" in (naive.note_uz or "")  # type: ignore[attr-defined]  # under a year
     assert out.attribution_defensible and out.attribution_note_uz is None
+    assert "nowcast" in (scores["control_median"].note_uz or "")  # type: ignore[attr-defined]
+
+
+def test_huber_irls_matches_statsmodels_and_resists_an_outlier() -> None:
+    """The warm-started IRLS gives statsmodels' Huber estimate, and a gross outlier moves it far less than OLS."""
+    import statsmodels.api as sm
+
+    from xray.modules.explanation.engine import _huber_fit
+
+    rng = np.random.default_rng(7)
+    x = np.column_stack([np.ones(80), rng.normal(size=80)])
+    y = 0.2 + 0.5 * x[:, 1] + rng.normal(scale=0.1, size=80)
+    y[10] += 5.0
+    ols, *_ = np.linalg.lstsq(x, y, rcond=None)
+    ours = _huber_fit(x, y, ols)
+    ref = sm.RLM(y, x, M=sm.robust.norms.HuberT()).fit().params
+    assert ours is not None and np.allclose(ours, ref, atol=2e-3)
+    assert abs(ours[0] - 0.2) < abs(ols[0] - 0.2)
 
 
 def test_a_noise_driver_does_not_earn_the_waterfall(world: AnalyticsContextImpl) -> None:
@@ -174,7 +193,9 @@ def test_a_trend_only_model_is_not_judged_and_a_market_has_no_control_group(
     world: AnalyticsContextImpl,
 ) -> None:
     trend = world_event(world, "R1", WORLD.common_shock_week, days=13, drivers=[])
-    assert trend.attribution_defensible and "drivers_robust" not in _scores(trend)
+    scores = _scores(trend)
+    assert trend.attribution_defensible and "drivers_robust" not in scores
+    assert "drift" not in scores and scores["drivers"].label_uz.startswith("Trend modeli")  # type: ignore[attr-defined]
     market = world_event(world, None, WORLD.common_shock_week, days=13, price_type="retail_shelf")  # type: ignore[arg-type]
     assert "control_median" not in _scores(market)
 
