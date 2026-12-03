@@ -18,9 +18,18 @@ vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => auth.pe
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
+// The product page draws on PriceChart (tested on its own with the library mocked); here its inputs are recorded.
+const priceCharts = vi.hoisted(() => [] as Record<string, unknown>[])
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: (props: { title: string } & Record<string, unknown>) => {
+    priceCharts.push(props)
+    return <div role="img" aria-label={props.title} data-price-chart="" />
+  },
+}))
 
 beforeAll(() => installLayoutStubs())
 afterEach(() => {
+  priceCharts.length = 0
   vi.unstubAllGlobals()
   auth.perms.clear()
 })
@@ -197,6 +206,23 @@ describe('EntryPage', () => {
     // The synthetic sample is not drawn outside its mode.
     expect(screen.queryByRole('heading', { name: 'Tashkilotchi namunasi' })).toBeNull()
     await waitFor(() => expect(screen.getAllByRole('img', { name: /Shakar · minimal narx/ })).toHaveLength(2))
+    // On the product page each series is a PriceChart: its observed prices as numbers, its unit, source and frequency.
+    expect(document.querySelectorAll('[data-price-chart]')).toHaveLength(2)
+    expect(priceCharts.at(-1)).toMatchObject({
+      series: [
+        {
+          id: 'value',
+          label: 'Mediana narx',
+          role: 'primary',
+          points: [
+            { time: '2024-01-02', value: 9000000 },
+            { time: '2024-01-03', value: 9050000 },
+          ],
+        },
+      ],
+      unit: 'so‘m/t',
+      disclosure: { source: 'uzex.uz shakar savdolari' },
+    })
     // The unit is the drawn series' own (its price column), even when the dataset has no single unit label.
     expect(within(retail).getByText(/so‘m\/t ·/)).toBeTruthy()
     expect(within(retail).queryByText(/birlik ko‘rsatilmagan/)).toBeNull()
@@ -220,6 +246,8 @@ describe('EntryPage', () => {
     renderAt('/tovarlar/el-2')
     const retail = await screen.findByRole('region', { name: 'Chakana' })
     expect(await within(retail).findByText(/birlik ko‘rsatilmagan/)).toBeTruthy()
+    // The chart is told there is no unit, so it says so itself; it never guesses one.
+    expect(priceCharts.at(-1)?.unit).toBeNull()
   })
 
   it('says so when the position is not in force on the read date', async () => {
@@ -251,6 +279,9 @@ describe('ProductSeries', () => {
 
   it('folds the figures and method in the compact card and keeps the limitations visible', async () => {
     renderCard(true)
+    // The command center's compact card keeps its small ECharts line.
+    expect(await screen.findByRole('img', { name: /Shakar · minimal narx/ })).toBeTruthy()
+    expect(document.querySelector('[data-price-chart]')).toBeNull()
     const toggle = await screen.findByRole('button', { name: 'Usul va ko‘rsatkichlar' })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     // The caveat a reader needs to read the figure stays in view.

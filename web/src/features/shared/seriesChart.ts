@@ -1,5 +1,6 @@
 /** chart.v1 descriptors for observed series results (one dataset, one series, as the API returns them). */
 import type { AnalyticResult, ChartDescriptor, ResultTable } from '../../api/generated/contracts'
+import type { PriceSeries } from '../../charts/PriceChart'
 
 /**
  * A chart.v1 line descriptor for an observed series table: the date dimension on x, each price measure on y (a range
@@ -36,4 +37,32 @@ export function seriesChart(
       series: [spec(first, 0), ...rest.map((c, i) => spec(c, i + 1))],
     },
   }
+}
+
+/**
+ * The same observed table as PriceChart series: its date column against each price column (the first primary, the
+ * rest comparisons), periods without observations kept as gaps. Null when nothing was observed.
+ */
+export function priceSeries(result: AnalyticResult): PriceSeries[] | null {
+  const table = result.tables?.find((t) => t.name === 'series') ?? result.tables?.[0]
+  if (!table || table.rows.length === 0) return null
+  const x = table.columns.find((c) => c.role === 'dimension' && (c.type === 'date' || c.type === 'datetime'))
+  const ys = table.columns.filter((c) => c.role === 'measure' && (c.type === 'decimal' || c.type === 'number'))
+  if (!x || ys.length === 0) return null
+  const xi = table.columns.indexOf(x)
+  const value = (v: unknown): number | null => {
+    if (v === null || v === undefined || v === '') return null
+    const n = Number(v)
+    return Number.isFinite(n) ? n : null
+  }
+  const series = ys.slice(0, 12).map((c, i): PriceSeries => {
+    const yi = table.columns.indexOf(c)
+    return {
+      id: c.name,
+      label: c.label_uz,
+      role: i === 0 ? 'primary' : 'comparison',
+      points: table.rows.map((r) => ({ time: String(r[xi]).slice(0, 10), value: value(r[yi]) })),
+    }
+  })
+  return series.some((s) => s.points.some((p) => p.value !== null)) ? series : null
 }
