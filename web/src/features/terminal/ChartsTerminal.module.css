@@ -1,0 +1,75 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tz-space-3);
+}
+
+.datasetSelect {
+  min-width: 16rem;
+  max-width: 24rem;
+}
+
+.watch {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.watchRow {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--tz-space-2);
+  width: 100%;
+  padding: var(--tz-space-2) var(--tz-space-3);
+  border-inline-start: 2px solid transparent;
+  cursor: pointer;
+  color: var(--tz-color-ink);
+}
+
+.watchRow:hover {
+  background: var(--tz-color-surface-hover);
+}
+
+.watchRow:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: -2px;
+}
+
+.watchRow[data-current] {
+  border-inline-start-color: var(--tz-color-primary);
+  background: var(--tz-color-primary-soft);
+  font-weight: 600;
+}
+
+.watchName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.watchSpec {
+  flex: none;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+}
+
+.dock {
+  display: grid;
+  gap: var(--tz-space-3);
+}
+
+.muted {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+}
+
+.updatable[data-updating] {
+  opacity: 0.6;
+  transition: opacity var(--tz-motion-hover);
+}
