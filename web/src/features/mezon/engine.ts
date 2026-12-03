@@ -8,8 +8,8 @@ import {
   Color,
   DirectionalLight,
   Group,
-  type Material,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   NeutralToneMapping,
   type Object3D,
@@ -18,6 +18,7 @@ import {
   Scene,
   SRGBColorSpace,
   type Texture,
+  Vector3,
   WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -47,14 +48,20 @@ export const DEFAULT_YAW = -0.5
 const TILT = 0.14
 const SMOKED_OPACITY = 0.76
 const CLEAR_OPACITY = 0.14
-const FOCUS_GLOW = { smoked: 2.2, clear: 3.6 }
-const FOCUS_OPACITY = { smoked: 0.72, clear: 1 }
+/** A lit part drawn after the glass: its own material (so its glow can change) and its base place and size. */
+interface Lit {
+  mesh: Mesh
+  material: MeshStandardMaterial
+  base: Vector3
+}
 
 interface Parts {
   root: Object3D
   ring: Object3D
-  glass: Material & { opacity: number }
-  focus: MeshStandardMaterial[]
+  glass: MeshPhysicalMaterial
+  eyes: [Lit, Lit]
+  trace: Lit
+  mark: Lit
 }
 
 function findParts(model: Object3D): Parts {
@@ -64,19 +71,19 @@ function findParts(model: Object3D): Parts {
     return found
   }
   const glassMesh = byName('glass') as Mesh
-  const focus = ['focus_l', 'focus_r'].map((name) => {
+  // The focus points, the trace and the mark are drawn after the glass (which writes no depth), the way a lit line
+  // shows through smoked acrylic; blended under it, the smoke would hide them.
+  const lit = (name: string): Lit => {
     const mesh = byName(name) as Mesh
-    // Each focus point gets its own material so the glow can change without touching the file's shared one. They are
-    // drawn after the glass (which writes no depth), the way a lit point shows through smoked acrylic; blended over
-    // it, the smoke would hide them.
     const material = (mesh.material as MeshStandardMaterial).clone()
     material.transparent = true
     mesh.material = material
     mesh.renderOrder = glassMesh.renderOrder + 1
-    return material
-  })
+    return { mesh, material, base: mesh.position.clone() }
+  }
   byName('body')
-  return { root: model, ring: byName('ring'), glass: glassMesh.material as Material & { opacity: number }, focus }
+  const glass = glassMesh.material as MeshPhysicalMaterial
+  return { root: model, ring: byName('ring'), glass, eyes: [lit('focus_l'), lit('focus_r')], trace: lit('trace'), mark: lit('mark') }
 }
 
 export class MezonEngine {
@@ -211,10 +218,16 @@ export class MezonEngine {
     parts.root.scale.set(1 - 0.008 * pose.breath, 1 + 0.02 * pose.breath, 1 - 0.008 * pose.breath)
     parts.ring.rotation.z = pose.ring
     parts.glass.opacity = SMOKED_OPACITY + (CLEAR_OPACITY - SMOKED_OPACITY) * pose.clarity
-    for (const material of parts.focus) {
-      material.emissiveIntensity = FOCUS_GLOW.smoked + (FOCUS_GLOW.clear - FOCUS_GLOW.smoked) * pose.clarity
-      material.opacity = FOCUS_OPACITY.smoked + (FOCUS_OPACITY.clear - FOCUS_OPACITY.smoked) * pose.clarity
+    for (const eye of parts.eyes) {
+      eye.material.emissiveIntensity = 2.2 + 1.4 * pose.clarity
+      eye.material.opacity = 0.72 + 0.28 * pose.clarity
     }
+    // As the lens clears, the trace dims and the evidence point at the top of its step lights.
+    parts.trace.material.opacity = 0.78 - 0.42 * pose.clarity
+    parts.trace.material.emissiveIntensity = 2.2 - 0.9 * pose.clarity
+    parts.mark.mesh.visible = pose.clarity > 0.01
+    parts.mark.mesh.scale.setScalar(pose.clarity)
+    parts.mark.material.emissiveIntensity = 3.6
   }
 
   private readonly onVisibility = (): void => this.request()

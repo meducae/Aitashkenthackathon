@@ -7,7 +7,11 @@
 //   body             a glazed white shell, a rounded box (superellipsoid), the front a little flatter than a sphere;
 //   glass            a smoked visor on the front, a shallow dome with a thin rim sunk into the body;
 //   focus_l, focus_r two cobalt focus points under the glass, lit from inside so they show through the smoke;
-//   ring             a cobalt half-ring round the optical axis (Z), on the right side at rest. It turns about Z.
+//   trace            a cobalt price line under the glass, below the focus points: a quiet series, one sudden step up;
+//   mark             the evidence point at the top of the step, hidden until Dalil tayyor;
+//   ring             a cobalt half-ring round the optical axis (Z), on the right side at rest, with a measuring scale
+//                    of ticks ("Mezon" is a measure). It turns about Z.
+// The shape's numbers live in src/features/mezon/shape.ts, shared with the motion (Node strips its types).
 // The model faces +Z, Y is up, and it fits in a 1.6 unit cube. Budget (f2-plan): at most 15 000 triangles and 1.5 MB.
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -16,6 +20,7 @@ import { fileURLToPath } from 'node:url'
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { BODY, bodyFront, EYES, MARK, RING, TRACE, TRACE_TUBE, VISOR } from '../src/features/mezon/shape.ts'
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = resolve(WEB, 'public/mezon/mezon.glb')
@@ -46,15 +51,6 @@ const COLOURS = {
 
 // --- Shapes ------------------------------------------------------------------------------------------------------
 
-/** The body: half extents and the squareness exponent of the superellipsoid. */
-const BODY = { a: 0.62, b: 0.5, c: 0.42, p: 2.8 }
-
-/** The body's front surface depth at (x, y), or 0 outside its outline. */
-function bodyFront(x, y) {
-  const rest = 1 - Math.abs(x / BODY.a) ** BODY.p - Math.abs(y / BODY.b) ** BODY.p
-  return rest <= 0 ? 0 : BODY.c * rest ** (1 / BODY.p)
-}
-
 function bodyGeometry() {
   // A unit sphere pushed out radially onto the superellipsoid; the poles' duplicate vertices are merged so the
   // normals are smooth everywhere.
@@ -72,9 +68,6 @@ function bodyGeometry() {
   merged.computeVertexNormals()
   return merged
 }
-
-/** The visor: centre, half extents, squareness, its gap above the body and the dome's rise. */
-const VISOR = { cy: 0.03, w: 0.43, h: 0.25, q: 4, gap: 0.022, rise: 0.05, sink: 0.03 }
 
 function visorOutline(theta) {
   const c = Math.cos(theta)
@@ -120,23 +113,41 @@ function glassGeometry() {
   return geometry
 }
 
-/** The focus points: x offset from the visor's centre, radius and their flattening along Z. */
-const FOCUS = { x: 0.15, r: 0.056, flat: 0.55 }
-
-function focusGeometry(side) {
-  const x = side * FOCUS.x
-  const y = VISOR.cy
-  const geometry = new THREE.SphereGeometry(FOCUS.r, 20, 14)
+/** A focus point, centred on its own origin so the engine can move and scale it; the node carries its place. */
+function focusGeometry() {
+  const geometry = new THREE.SphereGeometry(EYES.r, 20, 14)
   geometry.deleteAttribute('uv')
-  geometry.scale(1, 1, FOCUS.flat)
-  geometry.translate(x, y, bodyFront(x, y) + 0.004)
+  geometry.scale(1, 1, EYES.flat)
   return geometry
 }
 
-/** The ring: radius, tube radius and its plane's depth. At rest it spans the right half, from the bottom to the top. */
-const RING = { radius: 0.7, tube: 0.056, z: 0.06 }
+/** Where a point drawn on the body's front under the glass sits: on the surface, a little above it. */
+const onFront = (x, y, lift) => new THREE.Vector3(x, y, bodyFront(x, y) + lift)
+
+function traceGeometry() {
+  // The price trace as a thin tube along straight segments, lying on the body's front under the glass.
+  const path = new THREE.CurvePath()
+  for (let i = 1; i < TRACE.length; i++) {
+    const [x0, y0] = TRACE[i - 1]
+    const [x1, y1] = TRACE[i]
+    path.add(new THREE.LineCurve3(onFront(x0, y0, TRACE_TUBE), onFront(x1, y1, TRACE_TUBE)))
+  }
+  const geometry = new THREE.TubeGeometry(path, 120, TRACE_TUBE, 6, false)
+  geometry.deleteAttribute('uv')
+  return geometry
+}
+
+/** The evidence point, centred on its own origin so the engine can scale it from nothing. */
+function markGeometry() {
+  const geometry = new THREE.SphereGeometry(MARK.r, 16, 12)
+  geometry.deleteAttribute('uv')
+  geometry.scale(1, 1, 0.6)
+  return geometry
+}
 
 function ringGeometry() {
+  // The half-ring spans the right side at rest, from the bottom to the top, with rounded ends and a measuring scale:
+  // ticks standing out from its outer edge, the middle one longer. They turn with it.
   const arc = new THREE.TorusGeometry(RING.radius, RING.tube, 14, 56, Math.PI)
   arc.rotateZ(-Math.PI / 2)
   const caps = [-1, 1].map((end) => {
@@ -144,9 +155,21 @@ function ringGeometry() {
     cap.translate(0, end * RING.radius, 0)
     return cap
   })
-  for (const part of [arc, ...caps]) part.deleteAttribute('uv')
-  const geometry = mergeGeometries([arc, ...caps])
-  return geometry
+  const ticks = []
+  for (let i = 0; i < RING.ticks; i++) {
+    const phi = -Math.PI / 2 + (Math.PI * (i + 0.5)) / RING.ticks
+    const major = i === (RING.ticks - 1) / 2
+    const length = major ? RING.major : RING.tick
+    const tick = new THREE.BoxGeometry(length, RING.tickWidth, RING.tube * 1.2)
+    const from = RING.radius + RING.tube * 0.6 // rooted inside the tube, so no seam shows
+    tick.translate(from + length / 2, 0, 0)
+    tick.rotateZ(phi)
+    ticks.push(tick)
+  }
+  for (const part of [arc, ...caps, ...ticks]) {
+    part.deleteAttribute('uv')
+  }
+  return mergeGeometries([arc, ...caps, ...ticks])
 }
 
 // --- Materials ---------------------------------------------------------------------------------------------------
@@ -178,6 +201,22 @@ const materials = {
     clearcoat: 1,
     clearcoatRoughness: 0.03,
   }),
+  trace: new THREE.MeshStandardMaterial({
+    name: 'trace',
+    color: COLOURS.cobalt,
+    emissive: COLOURS.cobalt,
+    emissiveIntensity: 1,
+    roughness: 0.5,
+    metalness: 0,
+  }),
+  mark: new THREE.MeshStandardMaterial({
+    name: 'mark',
+    color: COLOURS.cobalt,
+    emissive: COLOURS.cobalt,
+    emissiveIntensity: 1,
+    roughness: 0.4,
+    metalness: 0,
+  }),
   focus: new THREE.MeshStandardMaterial({
     name: 'focus',
     color: COLOURS.cobalt,
@@ -201,10 +240,18 @@ export function buildMezon() {
   root.name = 'mezon'
   const ring = mesh('ring', ringGeometry(), materials.cobalt)
   ring.position.z = RING.z
+  const eyes = [-1, 1].map((side) => {
+    const eye = mesh(side < 0 ? 'focus_l' : 'focus_r', focusGeometry(), materials.focus)
+    eye.position.copy(onFront(side * EYES.x, EYES.y, 0.004))
+    return eye
+  })
+  const mark = mesh('mark', markGeometry(), materials.mark)
+  mark.position.copy(onFront(MARK.x, MARK.y, TRACE_TUBE))
   root.add(
     mesh('body', bodyGeometry(), materials.glaze),
-    mesh('focus_l', focusGeometry(-1), materials.focus),
-    mesh('focus_r', focusGeometry(1), materials.focus),
+    mesh('trace', traceGeometry(), materials.trace),
+    mark,
+    ...eyes,
     mesh('glass', glassGeometry(), materials.smoke),
     ring,
   )

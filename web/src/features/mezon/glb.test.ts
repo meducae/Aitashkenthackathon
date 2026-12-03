@@ -42,9 +42,9 @@ describe('mezon.glb', () => {
     expect(triangles).toBeLessThanOrEqual(15_000)
   })
 
-  it('has the body, the glass, the ring and two focus points as separate meshes', () => {
+  it('has the body, the glass, the ring, two focus points, the price trace and the evidence point as separate meshes', () => {
     const meshOf = new Map(gltf.nodes.filter((n) => n.mesh !== undefined).map((n) => [n.name, n.mesh]))
-    for (const name of ['body', 'glass', 'ring', 'focus_l', 'focus_r']) expect(meshOf.has(name), name).toBe(true)
+    for (const name of ['body', 'glass', 'ring', 'focus_l', 'focus_r', 'trace', 'mark']) expect(meshOf.has(name), name).toBe(true)
     expect(new Set([meshOf.get('body'), meshOf.get('glass'), meshOf.get('ring')]).size).toBe(3)
     expect(gltf.materials.find((m) => m.name === 'smoked_glass')?.alphaMode).toBe('BLEND')
   })

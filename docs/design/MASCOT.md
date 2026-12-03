@@ -6,19 +6,31 @@ directive 08 `<3d_mascot_requirement>` and directive 09 §15 apply. Code: `web/s
 ## The optical instrument (decision 74, directive 12 §4)
 
 Decision 74 gives Mezon a new form: a **small optical instrument** that helps check a price. The name stays. Code:
-`web/src/features/mezon/`. The voxel robot described in the sections after this one remains only until its last
+`web/src/features/mezon/`. The user's order of 4 December 2026 requires that it read as this project's price
+screening. The voxel robot described in the sections after this one remains only until its last
 hosts have switched (analyst, and the simulator guide, which simweb removes). After that it is deleted, together with
 those sections.
 
-**Form.** A glazed white body (a rounded box), a cobalt half-ring passing along its right side, and two cobalt focus
-points under a smoked glass visor on the front. The parts are separate meshes:
+**Form.** A glazed white body (a rounded box) with a smoked glass visor on the front.
+- Under the glass are two cobalt focus points, and below them a cobalt price trace: a quiet series, one sudden step up
+  (the kind of move a signal flags), then a plateau.
+- A cobalt half-ring passes along the right side. It carries a measuring scale of nine ticks, the middle one longer
+  («Mezon» means measure).
+- In Dalil tayyor the trace dims and one bright evidence point lights at the top of the step.
+- The model has no text and no numbers.
+
+The parts are separate meshes:
 
 | Node | Material | Role |
 |---|---|---|
 | `body` | `glaze`: white, clearcoat | the shell |
 | `glass` | `smoked_glass`: ink, alpha blend | the visor; it clears in Dalil tayyor |
 | `focus_l`, `focus_r` | `focus`: cobalt, emissive | the two focus points under the glass |
-| `ring` | `cobalt`: clearcoat | the focus ring; it turns about the optical axis in Tanlash |
+| `trace` | `trace`: cobalt, emissive | the price line under the glass |
+| `mark` | `mark`: cobalt, emissive | the evidence point at the top of the step, shown only in Dalil tayyor |
+| `ring` | `cobalt`: clearcoat | the focus ring with its scale; it turns about the optical axis in Tanlash |
+
+The focus points, the trace and the mark are drawn after the glass, the way a lit line shows through smoked acrylic.
 
 Seen from the side, the visor stands out from the body and the ring stands clear of it, so the depth shows.
 
@@ -29,6 +41,7 @@ Seen from the side, the visor stands out from the body and the ring stands clear
 **Build.** Run from `web/`, and rerun both scripts after a change to the design tokens:
 - `node scripts/build-mezon.mjs` builds the model in plain three.js and exports it with three's `GLTFExporter`, so no
   new dependency is needed.
+  - The shape's numbers live in `src/features/mezon/shape.ts`, which the script imports (Node strips the types).
   - Colours come from the tokens `--tz-color-surface`, `--tz-color-primary` and `--tz-color-ink`.
   - The script fails if the model breaks the budget.
   - The same inputs give the same bytes.
@@ -39,9 +52,9 @@ Seen from the side, the visor stands out from the body and the ring stands clear
 
 | File | Size | sha256 |
 |---|---|---|
-| `mezon.glb` | 178 888 bytes, 9 280 triangles (budget 1.5 MB and 15 000) | `bd5a69cc18025ed0a5eb597a93b231413f1fc687ebc14367fd5fca157fe0b4e0` |
-| `poster-kutish.webp` | 10 140 bytes | `2ab7bef94a639e62244b1ac6609929170f4c546a4c612677b51d53306bb4192e` |
-| `poster-dalil.webp` | 8 878 bytes | `865578a61842e83f3f5889d31ea69132dfeb86cbbbd1cfc23cb76253c0f86894` |
+| `mezon.glb` | 223 380 bytes, 11 180 triangles (budget 1.5 MB and 15 000) | `07a1ee3d9322393fedba3a956b93c4bee431ec4e3a4e9e9c4a2b5e6a8998c8b2` |
+| `poster-kutish.webp` | 12 062 bytes | `b47a741bed6e81b48d5a8f036d00f92b42d661c5351e72195603d2f561c54c7a` |
+| `poster-dalil.webp` | 10 820 bytes | `3a837aa7af17033153938ce3313aefe5d7dfc58ff6c23b3138f8f9b97c36e936` |
 
 **API.**
 
