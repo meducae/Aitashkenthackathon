@@ -74,17 +74,39 @@ Common start: open the URL, tap «Tahlilchi (hakam)» on the sign-in page, then 
    the results arrive (xray-simulation measured about 14 s for a judge rerun through the worker). The new run is the
    judge's own: its numbers differ from the showcase and must not be quoted as the showcase's.
 
+7. **Detector evaluation (directive screenshot 9), evaluation B.** Read live at 14:45. Open
+   `/simulyator?run=01a23b3d-5096-71bb-b16b-17ec402574db` (a run of the evaluation scenario
+   «Detektor baholash: shakar — sintetik kelishuv va umumiy zarba (yashirin haqiqat)»), then «Tahlil» → «Detektor
+   baholash». It is the test split: 5 pairs × 3 observation replicates = 15 samples, with seeds
+   `split_seed(20261202, "test", 0..4)`. The ids and methodology are in `twin.md` §15. The table as deployed:
+
+   | Detector (as labelled) | Aniqlik@5 | Qamrov@20 | Hodisa aniqligi | Hodisa qamrovi | Kechikish | Bazaviyda soxta kartalar |
+   |---|---|---|---|---|---|---|
+   | Chakana: kunlik sinxronlik | 20% (15/75) | 100% (15/15) | 100% (15/15) | 100% (15/15) | 0,0 kun (n=15) | – (no cards) |
+   | Oddiy birga harakat (taqqoslash uchun) | 20% (15/75) | 100% (15/15) | 68% (15/22) | 100% (15/15) | 0,0 kun (n=15) | 100% (3/3) |
+   | Birja: haftalik sinxronlik | 19% (14/75) | 93% (14/15) | 42% (14/33) | 93% (14/15) | 4,0 kun (n=14) | 100% (17/17) |
+   | Kunlik kuzatuv qoidalari | 0% (0/75) | 0% (0/15) | 0% (0/5 707) | 0% (0/15) | – | 100% (3 425/3 425) |
+
+   Keep the «Diqqat: Sintetik baholash» notice in the crop: these numbers describe the detectors on a synthetic
+   scenario with hidden ground truth, not cartel detection accuracy on the real market. 20 % is the Aniqlik@5
+   ceiling here (one hidden episode per sample, one-to-one matching, five slots), not a weak score. Daily
+   surveillance's 0/15 is structural: its single-series cards cannot reach the owner match the scorer requires
+   (`twin.md` §15 has the sentences to reuse). When 5a59b98 (approved, next web round) is deployed, the table adds
+   «Yashirin maqsadlar» (15 for each detector), «Ssenariyda soxta kartalar» and «Umumiy zarba paytida soxta». On a
+   scenario without hidden coordination it shows «o‘lchanmaydi» instead of a 0 % precision.
+8. **One-month price scenario.** `/simulyator/bir-oylik`, live since round 1 (226d5c4); the rail shows «Bir oylik
+   narx ssenariysi» under «Simulyatsiya — kuzatuv emas». It opens on uzex.uz price levels («Kuzatilgan · ochiq
+   manba»), the first product in the open window (ammonium nitrate, a contract), «Minimal narx», and the seller
+   «MAKSAM CHIRCHIK». The chart shows the observed prices up to the base day 02.12.2026 as a solid line and the
+   one-month conditional result as a dashed line (`POST /api/v1/simulation/price-scenario`, 200). To show an effect,
+   set «USD/UZS o‘zgarishi» to 10 and «Mahalliy xarajat o‘zgarishi» to 5: the page recomputes, and the sellers'
+   table shows the new value and the difference. The page says «Prognoz emas; kuzatuvlar o‘zgarmaydi», and
+   «Farazlar va ularning manbasi» lists every input with its source. Sugar has no trades in the open uzex.uz window,
+   so this frame cannot use the sugar example.
+
 Not capturable as results today:
 
-- **Detector evaluation (directive screenshot 9).** `GET /api/v1/detector-evaluations` returns `total: 0` on the server,
-  and the tab «Detektor baholash» says «Bu ssenariy uchun detektor baholashi hali yo‘q» under the label «Diqqat:
-  Sintetik baholash». Capture it only after an evaluation has been run on the server, or leave it out; never show
-  metrics from elsewhere as this server's.
-- **Sensitivity.** Tab «Sezgirlik»: no sensitivity runs exist for this scenario yet.
-- **One-month price scenario.** `/simulyator/bir-oylik` is development-only in the deployed build
-  (`PRICE_SCENARIO_READY = false` in FINAL `0295bae`). The link falls through to the lab, which says «Havoladagi hisob
-  ro‘yxatda topilmadi» and shows the showcase. The change that enables it, `226d5c4` on `session/simweb`, is not
-  deployed.
+- **Sensitivity.** Tab «Sezgirlik»: no sensitivity runs exist for the showcase scenario yet.
 
 ## Done and not done (the lab's UI)
 
@@ -96,9 +118,10 @@ Done and deployed:
   opening by default.
 - The selected run held in the terminal state (`?run=`).
 
+Deployed with round 1 (226d5c4): the one-month page in production, and the run's live context in the workspace rail
+(id, status, period, calibration and scenario, or the one-month page's title).
+
 Not done:
-- The run's live context in the workspace rail. It is in `226d5c4`, which is not deployed.
-- The one-month page in production (see above).
 - A shared time axis between the observed and simulated charts: they are two separate charts.
 - The Simulation mode in the shared terminal layout's panels.
 - A spatial schematic of V-1…V-11 beyond the inspector's list.
@@ -123,5 +146,9 @@ Not done:
 - **The consumer-impact totals are large numbers.** They depend on the model's demand assumptions (agent counts and
   demand shares are scenario assumptions, as the inspector says). They are simulated differences, not national
   consumer losses or cartel damages.
+- **The one-month page shows the unit as «unknown»** («Narx, unknown», «378 182,00 unknown»). The uzex.uz lot prices
+  carry no unit, and the server sends the word `unknown`. A one-line web fix (treat it as no unit, as PriceChart does
+  for lot prices) is proposed to the lead. Until it ships, crop the axis label or pick a product whose unit is
+  published.
 - **PriceChart's screen-reader summary** says «N ta kuzatuv» for simulated points too (web's component,
   `web/src/charts/price/PriceChartView.tsx:451`). It is not visible on the slide, but worth a wording fix.
