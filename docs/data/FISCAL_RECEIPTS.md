@@ -352,8 +352,13 @@ full data under `fiscal.read`; this rule governs only what leaves for the provid
   one-line change (`MIN_LINES`, `MIN_RECEIPTS`, `MIN_MERCHANTS`) if the sample grows.
 - **Payload scan.** `find_fiscal_identifiers(payload)` finds three things: receipt links (`*.soliq.uz/…`), merchant
   codes, and runs of 9 or more digits (STIR, fiscal sign, JSHSHIR, FM digits).
+  - `find_identifiers_in(value)` runs the same scan over a decoded JSON payload. It scans every string and key,
+    with UUIDs taken out first. JSON numbers are measures (amounts, values per tonne, counts) and are not scanned,
+    so an exchange deal total does not trip the digit rule, while the same digits as a string do.
   - The analyst's provider-payload test runs it over every payload.
-  - It is deliberately conservative: a bare amount of 9 or more digits fails it too.
+- **Structural guard.** `FISCAL_DATASETS` names every fiscal dataset id of the snapshot (`fiscal_receipt_check`,
+  `fiscal_authorized_export`, `demo_fiscal`). A tool that reads the snapshot by dataset id refuses these, so fiscal
+  data reaches the provider only through `model_safe`; the payload scan is the backstop.
 
 Tests: `server/tests/fiscal/test_fiscal_privacy.py`.
 

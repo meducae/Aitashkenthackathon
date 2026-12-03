@@ -34,10 +34,13 @@ from xray.core.errors import UnprocessableData
 from xray.core.schemas import Eligibility
 from xray.core.timeutil import utcnow
 from xray.modules.fiscal.analytics import DISPLAY, _col, _context, _dataset, _missing
-from xray.modules.fiscal.mxik import DEMO_DATASET
+from xray.modules.fiscal.mxik import DATASET_BY_SOURCE, DEMO_DATASET
 from xray.modules.fiscal.snapshot import PRODUCT_LABELS
 
 MODEL_SAFE_DATASETS = frozenset({"fiscal_receipt_check"})
+# Every fiscal dataset id of the analytical snapshot. A tool that reads the snapshot by dataset id must refuse these:
+# model_safe is the only way fiscal data reaches the model provider.
+FISCAL_DATASETS = frozenset({*DATASET_BY_SOURCE.values(), DEMO_DATASET})
 MIN_RECEIPTS = 3
 MIN_MERCHANTS = 2
 # With 5 or more lines, the 25th and 75th percentiles (positions (n-1)/4 and 3(n-1)/4) interpolate between interior
@@ -74,11 +77,34 @@ _IDENTIFIERS = (
 )
 
 
+_UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.IGNORECASE)
+
+
 def find_fiscal_identifiers(payload: str) -> list[tuple[str, str]]:
     """Every receipt link, merchant code and run of 9+ digits in `payload`, as (kind, text) pairs; [] when clean."""
     found: list[tuple[str, str]] = []
     for kind, pattern in _IDENTIFIERS:
         found.extend((kind, m.group()) for m in pattern.finditer(payload))
+    return found
+
+
+def find_identifiers_in(value: Any) -> list[tuple[str, str]]:
+    """The same scan over a decoded JSON payload (dicts, lists, strings, numbers), for every provider payload.
+
+    Identifiers travel as strings, so every string and key is scanned, with UUIDs (result and record ids) taken out
+    first. JSON numbers are measures (amounts, values per tonne, counts) and are not scanned, so a deal total of
+    125000000 so‘m does not trip the digit rule while the string "300000009" does."""
+    found: list[tuple[str, str]] = []
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            found.extend(find_fiscal_identifiers(_UUID.sub(" ", item)))
+        elif isinstance(item, dict):
+            for key, child in item.items():
+                stack.extend((child, str(key)))
+        elif isinstance(item, list | tuple):
+            stack.extend(item)
     return found
 
 

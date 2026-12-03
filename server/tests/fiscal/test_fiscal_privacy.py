@@ -16,12 +16,15 @@ import pytest
 from xray.core.errors import UnprocessableData
 from xray.modules.fiscal import snapshot
 from xray.modules.fiscal.privacy import (
+    FISCAL_DATASETS,
     MIN_LINES,
     MIN_MERCHANTS,
     MIN_RECEIPTS,
     MODEL_SAFE_COLUMNS,
+    MODEL_SAFE_DATASETS,
     MODEL_SAFE_FACTS,
     find_fiscal_identifiers,
+    find_identifiers_in,
     model_safe,
 )
 from xray.warehouse.build.snapshot import check_classes
@@ -205,3 +208,27 @@ def test_refuses_unknown_datasets_and_periods_and_reports_a_missing_snapshot(tmp
 )
 def test_identifier_scan(text: str, kinds: list[str]) -> None:
     assert [k for k, _ in find_fiscal_identifiers(text)] == kinds
+
+
+def test_payload_walk_scans_strings_and_leaves_measures() -> None:
+    """Exchange measures (a deal total, a value per tonne) are JSON numbers and pass; the same digits as a string, a
+    planted receipt number or sign, a merchant code in a key, or a link in nested text are caught; UUIDs pass."""
+    clean = {
+        "result_id": "0195f3a2-7c41-7e2b-9d4f-000000000901",
+        "tables": [{"rows": [[125000000, 14500.5, "2026-11-23T12:00:00+05:00", "Shakar"]]}],
+        "facts": [{"name": "deal_total", "value": 9876543210}],
+    }
+    assert find_identifiers_in(clean) == []
+    planted = {
+        "text": "Chek NAMUNA-0007, belgi 900000000901",
+        "rows": [["300000009", 14500]],
+        "by_merchant": {"M-3b31ed01": 2},
+        "notes": [["https://ofd.soliq.uz/check?t=TESTFM0000000009"]],
+    }
+    kinds = sorted(k for k, _ in find_identifiers_in(planted))
+    assert kinds == ["digit_run", "digit_run", "digit_run", "merchant_code", "receipt_link"]
+
+
+def test_fiscal_datasets_name_every_fiscal_dataset() -> None:
+    assert {"fiscal_receipt_check", "fiscal_authorized_export", "demo_fiscal"} == FISCAL_DATASETS  # noqa: SIM300
+    assert MODEL_SAFE_DATASETS < FISCAL_DATASETS
