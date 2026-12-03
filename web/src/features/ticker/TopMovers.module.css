@@ -1,0 +1,117 @@
+/* Top movers: two compact columns, rises and falls, in the market's up and down colours (tokens only). */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--tz-space-3);
+  min-height: 3rem;
+}
+
+.groupNote {
+  grid-column: 1 / -1;
+  margin: 0;
+  font: var(--tz-type-caption);
+  color: var(--tz-text-secondary);
+}
+
+.side {
+  min-width: 0;
+  padding: var(--tz-space-2) var(--tz-space-3);
+  border: 1px solid var(--tz-color-border);
+  border-radius: var(--tz-radius-sm);
+  background: var(--tz-color-surface);
+}
+
+.side[data-direction='up'] {
+  border-top: 3px solid var(--tz-color-up);
+}
+
+.side[data-direction='down'] {
+  border-top: 3px solid var(--tz-color-down);
+}
+
+.title {
+  margin: 0 0 var(--tz-space-1);
+  font: var(--tz-type-caption);
+  font-weight: var(--tz-weight-semibold);
+  color: var(--tz-text-secondary);
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  column-gap: var(--tz-space-3);
+  width: 100%;
+  padding: var(--tz-space-1) var(--tz-space-2);
+  border: 0;
+  border-radius: var(--tz-radius-xs);
+  background: transparent;
+  color: var(--tz-color-ink);
+  font: var(--tz-type-body);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.item:hover,
+.item[aria-current='true'] {
+  background: var(--tz-color-surface-sunken, var(--tz-color-canvas));
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 1px;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--tz-weight-medium);
+}
+
+.price {
+  white-space: nowrap;
+}
+
+.unit,
+.interval {
+  font: var(--tz-type-caption);
+  color: var(--tz-text-secondary);
+}
+
+.interval {
+  grid-column: 1 / -1;
+}
+
+.change {
+  padding: 0 var(--tz-space-2);
+  border-radius: var(--tz-radius-xs);
+  white-space: nowrap;
+  font-weight: var(--tz-weight-semibold);
+}
+
+.change[data-direction='up'] {
+  color: var(--tz-color-up-text);
+  background: var(--tz-color-up-soft);
+}
+
+.change[data-direction='down'] {
+  color: var(--tz-color-down-text);
+  background: var(--tz-color-down-soft);
+}
+
+.empty {
+  margin: 0;
+  font: var(--tz-type-caption);
+  color: var(--tz-text-secondary);
+}
