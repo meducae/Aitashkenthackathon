@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 
+import { DemoBadge } from '../components/DemoBadge';
 import { cx } from '../cx';
 import styles from './workspace.module.css';
 
@@ -29,6 +30,11 @@ export interface PanelProps {
    * as observed data (README decision 27).
    */
   simulated?: boolean;
+  /**
+   * Content computed from labelled synthetic demo data (README decision 53): the small neutral "Namuna maʼlumot" badge
+   * in the head. A panel shows either real data or demo data, never both.
+   */
+  demo?: boolean;
   /** Accessible name when the panel has no visible title. */
   'aria-label'?: string;
   id?: string;
@@ -36,7 +42,7 @@ export interface PanelProps {
   children: ReactNode;
 }
 
-/** The dense panel: a compact head (title, meta, actions), a hairline, the content. 8 px corners in the workspace. */
+/** The dense panel: a compact head (title, meta, actions), a hairline, the content, on the panel radius (decision 56). */
 export function Panel({
   level = 'primary',
   title,
@@ -46,6 +52,7 @@ export function Panel({
   footer,
   flush = false,
   simulated = false,
+  demo = false,
   'aria-label': ariaLabel,
   id,
   className,
@@ -54,7 +61,7 @@ export function Panel({
   const generatedId = useId();
   const headingId = `${id ?? generatedId}-title`;
   const Heading = `h${headingLevel}` as const;
-  const hasHead = title != null || meta != null || actions != null || simulated;
+  const hasHead = title != null || meta != null || actions != null || simulated || demo;
   const named = title != null || ariaLabel != null;
   const Element = named ? 'section' : 'div';
   return (
@@ -64,6 +71,7 @@ export function Panel({
       data-level={level}
       data-flush={flush ? '' : undefined}
       data-simulated={simulated ? '' : undefined}
+      data-demo={demo ? '' : undefined}
       aria-labelledby={title != null ? headingId : undefined}
       aria-label={title == null ? ariaLabel : undefined}
     >
@@ -75,6 +83,7 @@ export function Panel({
             </Heading>
           )}
           {simulated && <span className={styles.simTag}>Simulyatsiya</span>}
+          {demo && <DemoBadge />}
           {meta != null && <span className={styles.panelMeta}>{meta}</span>}
           {actions != null && <div className={styles.panelActions}>{actions}</div>}
         </div>

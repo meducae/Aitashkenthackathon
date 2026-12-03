@@ -38,6 +38,48 @@ depend on how many stores each covers (a scenario assumption). The method scans 
 It keeps every point whose distance to the target is within the χ²(1) 95% bound, and returns several plausible
 parameter sets along that ridge instead of one winner. Each becomes a draft parameter set.
 
+**Grid limits.** The grid stops at the economically plausible limits for one city's retail staples, never at the
+target. Both limits are stated assumptions: the snapshot holds no store-level prices to estimate them from.
+
+| Parameter | Grid | Upper limit means |
+|---|---|---|
+| `markup_dispersion_sd` (log sd of the agent's markup multiplier) | 0, 0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50 | Around the scenario's 12 % markup, the 5th–95th percentile markups are 5.3–27.3 %. At 0.6 the 95th percentile passes 32 %. |
+| `procurement_dispersion_sd` (log sd of the agent's purchase-cost multiplier) | 0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.15 | Purchase costs run from 0.78 to 1.28 times the city mean at the 5th–95th percentiles, so the 95th percentile shop pays 1.64 times what the 5th pays for the same sugar. |
+
+In the engine a markup multiplier moves the price only through the markup, so its effect on log price is about
+0.12 / 1.12 ≈ 0.107 per unit of log sd. A purchase-cost multiplier moves it through the procurement cost share
+(0.75). A district average over *n* stores divides store-level dispersion by about √n.
+
+**Reach.** Every run records `attainable_cv`, the lowest and highest moment the grid attains, and `target_position`:
+`within`, or `above` / `below` when even the nearest attained moment is outside the target's χ²(1) 95 % bound. Outside
+the reach the note says so plainly, with the reach and the assumptions. No grid point is stored, and the two
+parameters stay scenario assumptions with that reason in `parameter_origins`. An edge point is never reported as an
+estimate.
+
+Measured reach (seed 20261202; the agents per district average is the request's `agents_per_district`, default 10):
+
+| Virtual regions × stores per district | Attainable CV |
+|---|---|
+| 12 × 10 (Tashkent city, the default) | 0–0.0355 |
+| 12 × 5 | 0–0.0522 |
+| 12 × 3 | 0.0008–0.0731 |
+| 14 × 10 | 0.0001–0.0358 |
+
+**Finding on the real target (2026-12-03).** On the shared snapshot `snp_20261202T203829_f5ad28` (read-only),
+`district_dispersion` for `toshkent_shahri` has 12 districts and 37 categories, 2026-09-28 … 2026-11-23. Its median CV
+is **0.0773 ± 0.0045** (324 category-weeks). The lead's per-product check gives sugar a median of 0.067. At the
+plausible limits with 10 stores per district average, the model reaches 0.0355. The target is beyond the reach by
+far more than its error, so the run reports `target_position: above` and keeps both dispersion parameters as
+assumptions. Two explanations fit, and the data here cannot tell them apart:
+- **The model has no district-level price component.** Location and store format (bazaar, supermarket, kiosk) move
+  every store of a district together, and the virtual market draws stores independently. A district-level parameter
+  would map to this moment directly.
+- **narx.stat.uz may average few outlets per district.** At 3 per district, plausible limits reach 0.0731. That
+  covers sugar, and it puts the all-category target inside its 95 % bound, but only at the grid's corner (one
+  plausible point). How many outlets a narx.stat.uz district average covers is not stated in the snapshot.
+
+The parameters are not stretched past these limits to hit the target.
+
 ## Validation of each estimate
 
 For an estimate with standard error `cal_se` and the validation-window value `val` with `val_se`:

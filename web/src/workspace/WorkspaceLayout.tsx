@@ -11,7 +11,7 @@ import { cx } from '../design-system/cx'
 import { Icon } from '../design-system/icons/Icon'
 import { EASE_STANDARD, motionS } from '../design-system/motion'
 import { Swap, WorkspaceMotion } from '../design-system/motionPrimitives'
-import { NAV, canSee, isCurrent, isListed, isReady } from './nav'
+import { NAV, canSee, isCurrent, isListed } from './nav'
 import styles from './WorkspaceLayout.module.css'
 
 function useWorkspaceSurface() {
@@ -61,7 +61,6 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
                       )}
                       <Icon name={item.icon} size={20} filled={current} />
                       <span>{item.label}</span>
-                      {!isReady(item) && <span className={styles.navPending}>qurilmoqda</span>}
                     </NavLink>
                   </li>
                 )

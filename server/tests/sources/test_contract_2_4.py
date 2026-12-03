@@ -120,7 +120,8 @@ def test_publication_rows() -> None:
         "uzex_registry_sample": (None, "unknown"),  # synthetic: no publication date
         "csv_1": (None, "unknown"),  # the uploader does not say
     }
-    assert CONTRACT_VERSION == "2.4.0"
+    # The 2.4.0 tables stay in every later contract version (2.5.0 added meta.dataset_demo, decision 53).
+    assert tuple(int(part) for part in CONTRACT_VERSION.split(".")) >= (2, 4, 0)
 
 
 # --------------------------------------------------------------------------------------------- exchange coverage

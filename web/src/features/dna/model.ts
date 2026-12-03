@@ -44,7 +44,8 @@ export function factValue(result: AnalyticResult | undefined, name: string): unk
 /** The price types a 422 price_type_required offers (its `known` list), or none for any other error. */
 export function offeredPriceTypes(error: unknown): string[] {
   if (!(error instanceof ApiProblem) || error.code !== 'price_type_required') return []
-  const known = error.body.known
+  // Decision history and local markets list them as `known`, price explanation as `price_types`.
+  const known = error.body.known ?? error.body.price_types
   return typeof known === 'string' ? known.split(', ').filter(Boolean) : []
 }
 

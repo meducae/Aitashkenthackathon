@@ -19,18 +19,18 @@ import { simulatorRoutes } from '../features/simulator/routes'
 import { sourcesRoutes } from '../features/sources/routes'
 import { uzexRoutes } from '../features/uzex/routes'
 import { DesignPageLazy } from '../pages/DesignPageLazy'
-import { HomePage } from '../pages/HomePage'
+import { IntroPage } from '../pages/IntroPage'
 import { LoginPageLazy, MethodPageLazy, WorkspaceHomeLazy, WorkspaceRootLazy } from './lazyRoots'
 
 
 export const routes: RouteObject[] = [
+  // `/` plays the State Emblem intro on every load, then hands over to the sign-in page or home (decisions 50, 55).
+  { path: '/', element: <IntroPage /> },
   {
-    path: '/',
     element: <App />,
     children: [
-      { index: true, element: <HomePage /> },
-      { path: 'metodologiya', element: <MethodPageLazy /> },
-      { path: 'dizayn', element: <DesignPageLazy /> },
+      { path: '/metodologiya', element: <MethodPageLazy /> },
+      { path: '/dizayn', element: <DesignPageLazy /> },
     ],
   },
   {

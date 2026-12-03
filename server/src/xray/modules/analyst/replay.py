@@ -15,6 +15,10 @@ Result ids are only known at run time, so strings in tool inputs may hold placeh
   {{result:N}}    the N-th result_id (0-based; negative counts from the end) returned by successful tool calls so far
   {{history:N}}   the N-th result id named in the session history of a follow-up question
   {{selection}}   the result_id of the chart selection sent with the question
+  {{lookup:COLUMN:TERM[:TERM...]}}
+                  the COLUMN value of the first row, in this run's successful tool results, whose cells contain every
+                  TERM (case-insensitive): a key read off the catalogue the model was given, as a model reads it, so
+                  a script survives a rebuilt snapshot with new keys
 Responses are streamed as the documented events (message_start, content_block_*, message_delta, message_stop)."""
 
 from __future__ import annotations
@@ -23,13 +27,15 @@ import asyncio
 import copy
 import json
 import re
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-_PLACEHOLDER = re.compile(r"\{\{(result|history):(-?\d+)\}\}|\{\{selection\}\}")
+_PLACEHOLDER = re.compile(
+    r"\{\{(result|history):(-?\d+)\}\}|\{\{selection\}\}|\{\{lookup:(\w+)((?::[^:{}]+)+)\}\}"
+)
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 REPLAY_MODELS = ("claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5")
 
@@ -78,9 +84,8 @@ def _context_text(params: Mapping[str, Any]) -> str:
     return "\n".join(p.get("text", "") for p in first[:-1] if p.get("type") == "text")
 
 
-def result_ids(params: Mapping[str, Any]) -> list[str]:
-    """Result ids of successful tool results in this run, in the order the server returned them."""
-    out: list[str] = []
+def _tool_results(params: Mapping[str, Any]) -> Iterator[dict[str, Any]]:
+    """The results of successful tool calls in this run, as the model received them, in order."""
     for message in params["messages"]:
         if message.get("role") != "user" or isinstance(message.get("content"), str):
             continue
@@ -91,10 +96,28 @@ def result_ids(params: Mapping[str, Any]) -> list[str]:
                 payload = json.loads(part.get("content") or "{}")
             except (TypeError, json.JSONDecodeError):
                 continue
-            for item in payload.get("results") or []:
-                if item.get("result_id"):
-                    out.append(str(item["result_id"]))
-    return out
+            yield from payload.get("results") or []
+
+
+def result_ids(params: Mapping[str, Any]) -> list[str]:
+    """Result ids of successful tool results in this run, in the order the server returned them."""
+    return [str(item["result_id"]) for item in _tool_results(params) if item.get("result_id")]
+
+
+def lookup(params: Mapping[str, Any], column: str, terms: Sequence[str]) -> str | None:
+    """The column's value in the first row shown to the model whose cells contain every term (case-insensitive)."""
+    wanted = [t.casefold() for t in terms]
+    for item in _tool_results(params):
+        names = [c.get("name") for c in item.get("columns") or []]
+        if column not in names:
+            continue
+        at = names.index(column)
+        rows = item.get("rows") or [*(item.get("first_rows") or []), *(item.get("last_rows") or [])]
+        for row in rows:
+            cells = " ".join(str(c) for c in row if c is not None).casefold()
+            if all(t in cells for t in wanted) and row[at] is not None:
+                return str(row[at])
+    return None
 
 
 def history_ids(params: Mapping[str, Any]) -> list[str]:
@@ -121,6 +144,11 @@ def _substitute(value: Any, params: Mapping[str, Any]) -> Any:
         return value
 
     def repl(match: re.Match[str]) -> str:
+        if match.group(3):
+            found_value = lookup(params, match.group(3), match.group(4).split(":")[1:])
+            if found_value is None:
+                raise ReplayError(f"fixture placeholder {match.group(0)} matches no row this run was shown")
+            return found_value
         if match.group(0) == "{{selection}}":
             found = selection_id(params)
             if found is None:

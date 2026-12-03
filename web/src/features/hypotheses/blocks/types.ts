@@ -143,3 +143,98 @@ export interface RequestView {
   status: ReviewStatus
   history: readonly { at: string; actor: string | null; from: ReviewStatus | null; to: ReviewStatus; note?: string | null; evidenceId?: string | null }[]
 }
+
+/** One simulated path: a run's baseline or scenario, its values and, where the run has one, its replicate band. */
+export interface SimulationSeries {
+  id: string
+  label: string
+  role: 'baseline' | 'scenario'
+  runId?: string | null
+  /** x is a day index from day 0, or an ISO date; a null value is a gap. */
+  points: readonly { x: number | string; value: number | null; low?: number | null; high?: number | null }[]
+}
+
+/** One note in an investigation's history: an analyst's review of an evaluation, or an analyst record. */
+export interface NoteView {
+  id: string
+  at: string
+  author: string | null
+  /** What kind of note it is, in words ("E’tiroz", "Tahlilchi yozuvi"). */
+  kind: string
+  text: string
+  /** What it is about (hypothesis ids, an evaluation). */
+  subject?: string | null
+  dataClass?: string | null
+  tags?: readonly { label: string; tone: 'neutral' | 'info' | 'success' | 'warning' }[]
+}
+
+export type FlowStepId = 'alert' | 'event' | 'hypotheses' | 'tests' | 'evidence' | 'missing' | 'next'
+
+/** One step of the investigation flow (directive 09 §9) with its count from the APIs; null when not known yet. */
+export interface FlowStep {
+  id: FlowStepId
+  label: string
+  count: number | null
+  /** The element id of the block that shows this step, when it is on the page. */
+  target?: string | null
+}
+
+/**
+ * Market replay (decision 46) as xray-surveillance's GET /surveillance/replay returns it (ReplayOut); the generated
+ * type fits structurally. Values are sparse (only stored observations), prices are decimal strings, episodes and
+ * signals are as known on each day.
+ */
+export interface ReplayLike {
+  context: { dataset_id: string }
+  data_class: string
+  demo?: boolean
+  product_key: string
+  price_type: string
+  series: readonly ReplaySeriesLike[]
+  series_total: number
+  frames: readonly ReplayFrameLike[]
+  limitations: readonly string[]
+}
+
+export interface ReplaySeriesLike {
+  series_key: string
+  entity_id: string
+  entity_label: string
+  spec_label: string
+  region_id?: string | null
+  price_unit_label: string
+}
+
+export interface ReplayValueLike {
+  series_key: string
+  /** A decimal string, shown as given and parsed only to draw. */
+  price: string
+  observation_ids: readonly string[]
+}
+
+export interface ReplayEpisodeLike {
+  episode_key: string
+  series_key: string
+  start_date: string
+  before_price: string
+  last_price: string
+  increases: number
+  cumulative_pct: number
+  status: 'ongoing' | 'closed'
+}
+
+export interface ReplaySignalLike {
+  signal_key: string
+  kind: string
+  title: string
+  series_key: string
+  priority_tier: 'high' | 'medium' | 'low' | 'info'
+}
+
+export interface ReplayFrameLike {
+  date: string
+  trading_day: boolean
+  values: readonly ReplayValueLike[]
+  episodes: readonly ReplayEpisodeLike[]
+  signals: readonly ReplaySignalLike[]
+}

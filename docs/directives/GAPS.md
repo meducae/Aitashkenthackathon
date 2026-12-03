@@ -34,6 +34,16 @@ table on 2026-12-02 (read-only) and checked the evidence it cites. Update a row 
 | 05.7 | Current percentages from current data, provable; a real product (item 7) | in progress. Done: open-window snapshot with current weekly quotes and base rate; CBU USD/UZS backfilled to 02.12.2026; landing numbers with stable `number_id`, `GET /public/evidence/{id}`, deterministic packs and `xray verify` (all three landing numbers confirmed from stored raw pages on snp_20261202T122955_35ed57); "holati" dates, stale flags and `#dalil` evidence on /monitoring and /uzex; hackathon wording removed. Open: the user's narx.stat.uz files in the shared snapshot, the scheduled daily refresh, Registry A exchange coverage | xray-landing, xray-web, xray-data, lead | 42ea6b0 (landing ce27b3b, a860bd4); 00f6304 (web 0cd7373); ac98fe0, dfb0172 (data) |
 | 05.8 | Fiscal receipts as the production retail-price input (user context) | in progress: connector merged (canonical receipt and item model, integrity rules and reliability states, MXIK mapping with receipt evidence, authorized export import ready for access, manual receipt entry with link evidence) and `/cheklar` (ready=false); open: the snapshot hook and catalog row (data), real receipts entered by the user for the browser check | xray-fiscal | e15a8c9, a1c4cd1; `docs/data/FISCAL_RECEIPTS.md`; `server/tests/fiscal` |
 
+## 10: cinematic intro and signature navigation
+
+| # | Requirement | Status | Owner | Evidence |
+|---|---|---|---|---|
+| 10.ASCII | Gradient ASCII field behind the emblem, phases A-D on the timeline, one renderer, disposed on exit, fallbacks | not started | xray-landing | README decision 57 |
+| 10.NAV | Signature sidebar: line spine, travelling active marker, workflow groups, collapse with persistence, keyboard and tooltips | not started | xray-web | README decision 58 |
+| 10.SIM | Real against simulated context in navigation with real run state only | not started | xray-simweb (state component), xray-web (placement) | README decision 59 |
+| 10.TRANS | One motion language from the intro into the workspace | not started | xray-landing, xray-web | README decision 60 |
+| 10.VER | Real-browser checks at 390, 768 and 1440, reduced motion, keyboard, frame time and memory | not started | each owner; xray-review |  |
+
 ## User orders of 2026-12-03
 
 | # | Requirement | Status | Owner | Evidence |
@@ -54,14 +64,14 @@ table on 2026-12-02 (read-only) and checked the evidence it cites. Update a row 
 | 09.R3 | Product identity engine with five relationship types and a review workflow | not started | xray-fiscal (on the catalogue of xray-data) |  |
 | 09.R4 | Availability intelligence (failed collection never read as a stockout) | not started | xray-fiscal, xray-data (collection attempts stored) |  |
 | 09.R5 | Promotion intelligence | not started; receipt promotion rule exists (yes or unknown, never no) | xray-fiscal | FISCAL_RECEIPTS.md §6 |
-| 09.R6 | Substitution relationships (no elasticity from text) | not started | xray-fiscal, xray-simulation (sensitivity) |  |
-| 09.R7 | International benchmark | not started: only with verified data and defensible matching | xray-fiscal | README decision 48 |
+| 09.R6 | Substitution relationships (no elasticity from text) | not started: full relationship model, similarity kept apart from established substitution, twin integration with elasticity sensitivity (decision 52) | xray-fiscal (relationships), xray-simulation (twin integration) |  |
+| 09.R7 | International benchmark | not started: full engine (matching, currency at the date, VAT, wholesale against retail, logistics, quality, PPP) with an ingestion path; real comparisons with verified official data, otherwise the honest state and the documented search (decisions 48, 52) | xray-intl | README decision 48 |
 | 09.UZEX | UZEX surveillance optimization; matrix opens the episode's investigation context | in progress: engine and matrix exist; episode context planned; daily open-window data accrues | xray-surveillance, xray-web, xray-data | README decision 47 |
 | 09.DNA | Market DNA as a shared asset with explicit parameter states | in progress: profiles and decision history exist; shared parameters endpoint planned | xray-dna | README decision 42 |
 | 09.HYP | Hypothesis engine as the operational core | in progress: contract and engine merging; persistence and API next | xray-hypotheses, xray-hypweb |  |
 | 09.EXP | Explanation and counterfactual modelling with chronological comparison against simple baselines | in progress: explanation exists; model comparison planned | xray-dna |  |
-| 09.LOC | Local market intelligence on authentic geography | in progress: districts of Tashkent and the 14 regions; no mahalla or store data exists | xray-atlas, xray-dna |  |
-| 09.TWIN | Market digital twin: scenarios, ensembles, detector evaluation, consumer impact | in progress: engine, calibration and impact exist; admissibility and the dispersion fix in progress | xray-simulation, xray-simweb |  |
+| 09.LOC | Local market intelligence on authentic geography | in progress: districts of Tashkent and the 14 regions; mahalla aggregation where data carries mahalla codes, real boundaries only, and estimated catchments from verified store locations only, otherwise honest empty states (decision 52) | xray-atlas, xray-dna |  |
+| 09.TWIN | Market digital twin: scenarios, ensembles, detector evaluation, consumer impact | in progress: engine, calibration and impact exist; every section 12 factor (currency, inflation and cost, wholesale, supply disruption, promotion, availability, local demand, competitor entry and exit, substitution, synthetic detector events) with explicit dependencies (decision 52) | xray-simulation, xray-simweb |  |
 | 09.CANVAS | Unified investigation canvas with market replay | not started: planned on the case workspace | xray-surveillance, xray-hypweb | README decision 46 |
 | 09.AI | Adaptive analyst workspace with typed components and optimized tool use | in progress: tools and blocks exist; canvas planned | xray-analyst |  |
 | 09.UI | Complete UI/UX optimization (see 08) | in progress | xray-web and screen owners | README decisions 28-36, 39 |
