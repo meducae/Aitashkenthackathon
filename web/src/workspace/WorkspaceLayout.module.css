@@ -1,13 +1,33 @@
 /* Workspace shell (directive 08): a deep navy rail beside a light analytical canvas. Flat: no shadows; layers part by
    colour and hairlines. Compact density. */
 .shell {
+  /* Directive 15 §7: the sidebar floats, inset from the viewport and parted from the workspace by a gap; its width is
+     the grid's first column, so the workspace never sits under it and resizes with it. */
+  --ws-inset: var(--tz-space-3);
+  --ws-sidebar-w: 15rem;
+  --ws-rail-w: 4rem;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  min-height: 100svh;
+  grid-template-columns: var(--ws-sidebar-w) minmax(0, 1fr);
+  column-gap: var(--ws-inset);
+  /* The page is laid out under the notch and the home indicator (viewport-fit=cover): keep clear of their safe areas. */
+  padding: var(--ws-inset) max(var(--ws-inset), env(safe-area-inset-right)) 0 max(var(--ws-inset), env(safe-area-inset-left));
+  min-height: 100dvh;
   background: var(--tz-color-canvas);
   color: var(--tz-color-ink);
   font: var(--tz-type-body);
   font-variant-numeric: tabular-nums;
+  transition: grid-template-columns var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.shell[data-folded] {
+  --ws-sidebar-w: var(--ws-rail-w);
+}
+
+/* While the edge is dragged the width follows the pointer at once, and nothing is selected by accident. */
+.shell[data-resizing] {
+  cursor: col-resize;
+  user-select: none;
+  transition: none;
 }
 
 .skip {
@@ -26,9 +46,8 @@
 }
 
 /* The rail's geometry (decision 58): spines on one x, icons on another; the collapsed rail keeps both, so nothing
-   moves sideways when it folds. Shared by the drawer's copy of the navigation. */
-.rail,
-.drawer {
+   moves sideways when it folds. */
+.rail {
   --rail-axis: 10px; /* the spines, ticks and the current marker */
   --rail-icon: 18px; /* icons' leading edge */
   --rail-item: var(--tz-control-height);
@@ -36,9 +55,9 @@
 
 .rail {
   position: sticky;
-  top: 0;
-  width: 15rem;
-  height: 100svh;
+  top: var(--ws-inset);
+  height: calc(100dvh - 2 * var(--ws-inset));
+  border-radius: var(--tz-radius-floating, var(--tz-radius-xl));
   overflow: hidden auto;
   background: var(--tz-shell-bg);
   color: var(--tz-shell-text);
@@ -48,12 +67,62 @@
   gap: var(--tz-space-5);
   scrollbar-color: var(--tz-shell-hover) transparent;
   scrollbar-width: thin;
-  transition: width var(--tz-motion-panel) var(--tz-ease-standard);
 }
 
-/* Folded to the icon axis: labels are clipped by the rail's edge as it narrows and fade; names move to tooltips. */
-.rail[data-collapsed] {
-  width: 3.5rem;
+/* Folded to the icon axis (the grid column narrows): labels are clipped by the rail's edge and fade; names move to
+   tooltips. */
+
+/* The right edge's resize handle: a thin line that shows on hover, focus and while dragging. */
+.resizeHandle {
+  position: absolute;
+  top: var(--tz-space-5);
+  bottom: var(--tz-space-5);
+  right: 0;
+  width: 0.5rem;
+  cursor: col-resize;
+  touch-action: none;
+  border-radius: var(--tz-radius-xs);
+}
+
+.resizeHandle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 3px;
+  width: 2px;
+  border-radius: var(--tz-radius-xs);
+  background: transparent;
+  transition: background-color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.resizeHandle:hover::after,
+.resizeHandle:focus-visible::after,
+.shell[data-resizing] .resizeHandle::after {
+  background: var(--tz-shell-accent);
+}
+
+.resizeHandle:focus-visible {
+  outline: 2px solid var(--tz-shell-accent);
+  outline-offset: -2px;
+}
+
+/* Back to the default width, shown only when the width differs from it. */
+.railReset {
+  align-self: flex-start;
+  margin-left: calc(var(--rail-icon) + 2px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tz-shell-text-2);
+  font: var(--tz-type-caption);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.railReset:hover,
+.railReset:focus-visible {
+  color: var(--tz-shell-text);
 }
 
 .brand {
@@ -311,13 +380,12 @@
   outline-offset: 2px;
 }
 
-/* On the navy rail and drawer the focus ring is the rail's accent (9.98:1 on the navy), drawn inside the item so the
+/* On the navy rail the focus ring is the rail's accent (9.98:1 on the navy), drawn inside the item so the
    rail's clipping edge never cuts it. */
 .rail .navItem:focus-visible,
 .rail .brand:focus-visible,
 .rail .railToggle:focus-visible,
-.drawer .navItem:focus-visible,
-.drawer .menuButton:focus-visible {
+.sheet .menuButton:focus-visible {
   outline-color: var(--tz-shell-accent);
   outline-offset: -2px;
 }
@@ -451,90 +519,23 @@
   color: var(--tz-color-ink-3);
 }
 
-.drawerScrim {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: var(--tz-color-scrim);
-}
 
-.drawerScrim[data-entering] {
-  animation: drawer-fade var(--tz-motion-panel) var(--tz-ease-standard);
-}
-
-.drawerScrim[data-exiting] {
-  animation: drawer-fade var(--tz-motion-panel) var(--tz-ease-standard) reverse;
-}
-
-.drawer {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: min(20rem, 86vw);
-  overflow-y: auto;
-  background: var(--tz-shell-bg);
-  color: var(--tz-shell-text);
-}
-
-.drawer[data-entering] {
-  animation: drawer-in var(--tz-motion-panel) var(--tz-ease-standard);
-}
-
-.drawer[data-exiting] {
-  animation: drawer-in var(--tz-motion-panel) var(--tz-ease-standard) reverse;
-}
-
-.drawerDialog {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tz-space-4);
-  min-height: 100%;
-  padding: var(--tz-space-4) var(--tz-space-3);
-  outline: none;
-}
-
-@keyframes drawer-fade {
-  from {
-    opacity: 0;
+/* Tablets keep the icon rail; the fold toggle has nothing to unfold to there (directive 15 §10). */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .railToggle {
+    display: none;
   }
 }
 
-@keyframes drawer-in {
-  from {
-    opacity: 0;
-    transform: translateX(-24px);
-  }
-}
-
-.drawerHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 var(--tz-space-2);
-}
-
-/* The drawer's close button sits on the navy: transparent with the rail's rule. */
-.drawer .menuButton {
-  display: inline-flex;
-  border-color: var(--tz-shell-rule);
-  background: transparent;
-  color: var(--tz-shell-text);
-}
-
-.drawer .menuButton:hover {
-  background: var(--tz-shell-hover);
-}
-
-@media (max-width: 1023px) {
+@media (max-width: 767px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+    column-gap: 0;
   }
 
   .rail {
     display: none;
-  }
-
-  .menuButton {
-    display: inline-flex;
   }
 
   .topbarBrand {
@@ -546,4 +547,159 @@
   .accountName {
     display: none;
   }
+}
+
+/* Phones (directive 15 §9): a floating bottom bar of the primary destinations and the «Ko‘proq» sheet. The page keeps
+   clear of the bar: the column (the page and the disclaimer under it) ends --ws-bottom-inset above the screen's bottom
+   edge, safe area included, on terminal pages too. */
+@media (max-width: 767px) {
+  .shell {
+    --ws-bar-h: 3.75rem;
+    --ws-bottom-inset: calc(var(--ws-bar-h) + 2 * var(--tz-space-3) + env(safe-area-inset-bottom));
+  }
+
+  .column {
+    padding-bottom: var(--ws-bottom-inset);
+  }
+}
+
+.bottomBar {
+  position: fixed;
+  right: max(var(--tz-space-3), env(safe-area-inset-right));
+  bottom: calc(var(--tz-space-3) + env(safe-area-inset-bottom));
+  left: max(var(--tz-space-3), env(safe-area-inset-left));
+  z-index: 40;
+  background: var(--tz-color-surface);
+  border: 1px solid var(--tz-color-separator, var(--tz-color-border));
+  border-radius: var(--tz-radius-floating, var(--tz-radius-xl));
+}
+
+.bottomBar ul {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+  padding: var(--tz-space-1);
+  list-style: none;
+}
+
+.bottomItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tz-space-1);
+  width: 100%;
+  min-height: calc(var(--ws-bar-h) - 2 * var(--tz-space-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--tz-radius-md);
+  background: transparent;
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-label);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--tz-motion-hover) var(--tz-ease-standard),
+    color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.bottomItem[data-current] {
+  background: var(--tz-color-selected, var(--tz-color-primary-soft));
+  color: var(--tz-color-primary);
+}
+
+.bottomItem:focus-visible,
+.sheetItem:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: -2px;
+}
+
+.sheetScrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--tz-color-scrim);
+}
+
+.sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: calc(100dvh - var(--tz-space-8));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--tz-color-surface);
+  border-radius: var(--tz-radius-floating, var(--tz-radius-xl)) var(--tz-radius-floating, var(--tz-radius-xl)) 0 0;
+}
+
+.sheet[data-entering] {
+  animation: sheet-in var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.sheet[data-exiting] {
+  animation: sheet-in var(--tz-motion-panel) var(--tz-ease-standard) reverse;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--tz-space-6));
+  }
+}
+
+.sheetDialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  padding: var(--tz-space-4);
+  outline: none;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheetTitle {
+  font: var(--tz-type-h3);
+}
+
+.sheet .menuButton {
+  display: inline-flex;
+}
+
+.sheetGroupLabel {
+  margin: 0 0 var(--tz-space-1);
+  font: var(--tz-type-label);
+  color: var(--tz-color-ink-3);
+}
+
+.sheetGroup ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheetItem {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-3);
+  min-height: 2.75rem;
+  padding: 0 var(--tz-space-3);
+  border-radius: var(--tz-radius-md);
+  color: var(--tz-color-ink);
+  font: var(--tz-type-nav);
+  text-decoration: none;
+}
+
+.sheetItem[data-current] {
+  background: var(--tz-color-selected, var(--tz-color-primary-soft));
+  color: var(--tz-color-primary);
 }

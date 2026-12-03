@@ -1,13 +1,26 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../design-system/testing/render'
 import { footer } from '../content'
 import { NAV } from './nav'
+import { SIDEBAR_KEY } from './useSidebarPrefs'
 import { RAIL_COLLAPSED_KEY, WorkspaceLayout } from './WorkspaceLayout'
+
+// jsdom has no PointerEvent: a MouseEvent with a pointer id is enough for the resize edge.
+if (typeof window.PointerEvent === 'undefined') {
+  class PointerEventStub extends MouseEvent {
+    pointerId: number
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init)
+      this.pointerId = init.pointerId ?? 1
+    }
+  }
+  ;(window as unknown as { PointerEvent: typeof PointerEventStub }).PointerEvent = PointerEventStub
+}
 
 const auth = vi.hoisted(() => ({ denied: new Set<string>() }))
 vi.mock('../app/auth', () => ({
@@ -135,34 +148,6 @@ describe('WorkspaceLayout rail', () => {
     }
   })
 
-  it('keeps focus inside the phone drawer, closes it on Escape and returns focus to the menu button', async () => {
-    const user = userEvent.setup()
-    renderAt('/uzex')
-    const menu = screen.getByRole('button', { name: 'Bo‘limlar' })
-    await user.click(menu)
-    const drawer = await screen.findByRole('dialog', { name: 'Bo‘limlar' })
-    expect(document.activeElement).toBe(within(drawer).getByRole('button', { name: 'Yopish' }))
-    // Tab past the last destination wraps inside the drawer; it never reaches the page behind it.
-    const links = within(drawer).getAllByRole('link')
-    for (let i = 0; i < links.length + 3; i++) {
-      await user.tab()
-      expect(drawer.contains(document.activeElement)).toBe(true)
-    }
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    // React Aria restores focus on the next frame after the drawer unmounts.
-    await waitFor(() => expect(document.activeElement).toBe(menu))
-  })
-
-  it('closes the phone drawer when a destination is chosen', async () => {
-    const user = userEvent.setup()
-    renderAt('/uzex')
-    await user.click(screen.getByRole('button', { name: 'Bo‘limlar' }))
-    const drawer = await screen.findByRole('dialog', { name: 'Bo‘limlar' })
-    await user.click(within(drawer).getByRole('link', { name: 'Muhim tovarlar' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  })
-
   it('opens folded when that was the last choice', () => {
     localStorage.setItem(RAIL_COLLAPSED_KEY, '1')
     renderAt('/monitoring')
@@ -170,3 +155,134 @@ describe('WorkspaceLayout rail', () => {
     expect(screen.getByRole('button', { name: 'Menyuni yoyish' })).toBeTruthy()
   })
 })
+
+describe('WorkspaceLayout floating sidebar (directive 15 §7)', () => {
+  const viewport = window.innerWidth
+  beforeEach(() => Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 }))
+  afterEach(() => Object.defineProperty(window, 'innerWidth', { configurable: true, value: viewport }))
+  const handle = () => screen.getByRole('separator', { name: 'Menyu kengligi' })
+  const stored = () => JSON.parse(localStorage.getItem(SIDEBAR_KEY) ?? 'null') as { width: number; collapsed: boolean } | null
+  const shellWidth = () => (rail().closest('aside')!.parentElement as HTMLElement).style.getPropertyValue('--ws-sidebar-w')
+
+  it('resizes with the keyboard within its limits and keeps the width', async () => {
+    const user = userEvent.setup()
+    renderAt('/monitoring')
+    expect(handle().getAttribute('aria-valuenow')).toBe('240')
+    handle().focus()
+    await user.keyboard('{ArrowRight}')
+    expect(handle().getAttribute('aria-valuenow')).toBe('248')
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}')
+    expect(handle().getAttribute('aria-valuenow')).toBe('280')
+    await user.keyboard('{End}')
+    expect(handle().getAttribute('aria-valuenow')).toBe('320')
+    await user.keyboard('{Home}')
+    expect(handle().getAttribute('aria-valuenow')).toBe('220')
+    expect(stored()).toEqual({ width: 220, collapsed: false })
+    expect(shellWidth()).toBe('220px')
+  })
+
+  it('follows a drag at once, keeps the width on release, and a double-click restores the default', () => {
+    renderAt('/monitoring')
+    fireEvent.pointerDown(handle(), { button: 0, clientX: 240, pointerId: 1 })
+    fireEvent.pointerMove(handle(), { clientX: 300, pointerId: 1 })
+    expect(shellWidth()).toBe('300px')
+    expect(stored()).toBeNull() // nothing is kept while dragging
+    fireEvent.pointerUp(handle(), { clientX: 300, pointerId: 1 })
+    expect(stored()).toEqual({ width: 300, collapsed: false })
+    fireEvent.pointerDown(handle(), { button: 0, clientX: 300, pointerId: 2 })
+    fireEvent.pointerMove(handle(), { clientX: 900, pointerId: 2 })
+    fireEvent.pointerUp(handle(), { clientX: 900, pointerId: 2 })
+    expect(stored()?.width).toBe(320) // never wider than its limit
+    fireEvent.doubleClick(handle())
+    expect(stored()?.width).toBe(240)
+  })
+
+  it('clamps a stored width to its limits and restores it after unfolding', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(SIDEBAR_KEY, JSON.stringify({ width: 400, collapsed: false }))
+    renderAt('/monitoring')
+    expect(handle().getAttribute('aria-valuenow')).toBe('320')
+    await user.click(screen.getByRole('button', { name: 'Menyuni yig‘ish' }))
+    expect(screen.queryByRole('separator')).toBeNull()
+    expect(localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe('1')
+    await act(async () => {
+      await user.click(screen.getByRole('button', { name: 'Menyuni yoyish' }))
+    })
+    expect(handle().getAttribute('aria-valuenow')).toBe('320')
+    await user.click(screen.getByRole('button', { name: 'Standart kenglik' }))
+    expect(handle().getAttribute('aria-valuenow')).toBe('240')
+  })
+
+  it('keeps the icon rail on a tablet, with no resize edge', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width: 1279px'),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    try {
+      renderAt('/monitoring')
+      expect(rail().closest('aside')!.hasAttribute('data-collapsed')).toBe(true)
+      expect(screen.queryByRole('separator')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+describe('WorkspaceLayout phone navigation (directive 15 §9)', () => {
+  beforeEach(() =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width: 767px'),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    })),
+  )
+  afterEach(() => vi.unstubAllGlobals())
+  const bar = () => screen.getByRole('navigation', { name: 'Asosiy bo‘limlar' })
+
+  it('floats Monitoring, Narxlar, Tekshiruv, AI and «Ko‘proq» at the bottom, marking the current one', () => {
+    renderAt('/grafik')
+    expect(within(bar()).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Monitoring', '/monitoring'],
+      ['Narxlar', '/grafik'],
+      ['Tekshiruv', '/tekshiruvlar'],
+      ['AI', '/ai-analyst'],
+    ])
+    expect(within(bar()).getByRole('link', { name: 'Narxlar' }).getAttribute('aria-current')).toBe('page')
+    expect(within(bar()).getByRole('button', { name: 'Ko‘proq' }).hasAttribute('data-current')).toBe(false)
+  })
+
+  it('opens «Ko‘proq» as a sheet of the other sections, keeps focus in it, closes on Escape and returns focus', async () => {
+    const user = userEvent.setup()
+    renderAt('/uzex/E1')
+    const more = within(bar()).getByRole('button', { name: 'Ko‘proq' })
+    expect(more.hasAttribute('data-current')).toBe(true) // the current page lives in the sheet
+    await user.click(more)
+    const sheet = await screen.findByRole('dialog', { name: 'Ko‘proq bo‘limlar' })
+    expect(document.activeElement).toBe(within(sheet).getByRole('button', { name: 'Yopish' }))
+    const links = within(sheet).getAllByRole('link').map((a) => a.textContent)
+    expect(links).toContain('UZEX kuzatuvi')
+    expect(links).toContain('Ma’lumot va metodologiya')
+    expect(links).not.toContain('Monitoring markazi') // on the bar already
+    expect(within(sheet).getByRole('link', { name: 'UZEX kuzatuvi' }).getAttribute('aria-current')).toBe('true')
+    for (let i = 0; i < links.length + 3; i++) {
+      await user.tab()
+      expect(sheet.contains(document.activeElement)).toBe(true)
+    }
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(more))
+  })
+
+  it('closes the sheet when a section is chosen', async () => {
+    const user = userEvent.setup()
+    renderAt('/monitoring')
+    await user.click(within(bar()).getByRole('button', { name: 'Ko‘proq' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Ko‘proq bo‘limlar' })
+    await user.click(within(sheet).getByRole('link', { name: 'Muhim tovarlar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+})
+

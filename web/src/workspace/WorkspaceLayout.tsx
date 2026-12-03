@@ -2,14 +2,18 @@
  * The operational workspace shell: compact density, light flat surfaces (UZEX-final principles), a navigation rail,
  * a top bar with the data-provenance context and the account menu. Pages render their own header inside <main>.
  *
+ * Directive 15 §7: on desktops the rail is a floating sidebar, inset from the viewport, that the user resizes by its
+ * right edge or folds to its icon axis; width and fold are kept per browser (useSidebarPrefs). Tablets get the icon
+ * rail only (§10). The workspace is the grid's second column, so it never sits under the sidebar and resizes with it.
+ *
  * The rail is a line instrument (README decision 58, directive 10 §03): each workflow group is a spine with a short
  * tick per destination; one marker on the spine travels to the current destination; a sub-page (an episode, a run)
  * adds a branch tick. No pills or fills. It collapses to its icon axis (labels clipped, names in tooltips), and the
  * choice is kept. On the simulator the group's spine turns dashed and says «Simulyatsiya — kuzatuv emas» (decision 59).
  */
 import { LayoutGroup, motion } from 'motion/react'
-import { lazy, Suspense, useCallback, useEffect, useState, type DOMAttributes, type ReactElement } from 'react'
-import { Dialog, Focusable, Modal, ModalOverlay, type FocusableElement } from 'react-aria-components'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type DOMAttributes, type ReactElement } from 'react'
+import { Focusable, type FocusableElement } from 'react-aria-components'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../app/auth'
 import { PRODUCT_NAME, footer } from '../content'
@@ -17,8 +21,10 @@ import { Tooltip } from '../design-system/components'
 import { Icon } from '../design-system/icons/Icon'
 import { EASE_STANDARD, motionS } from '../design-system/motion'
 import { Swap, WorkspaceMotion } from '../design-system/motionPrimitives'
+import { MobileNav } from './MobileNav'
 import { NAV, canSee, isCurrent, isListed } from './nav'
 import { RAIL_COLLAPSED_KEY } from './railPrefs'
+import { SIDEBAR_WIDTH, clampWidth, useMedia, useSidebarPrefs } from './useSidebarPrefs'
 import styles from './WorkspaceLayout.module.css'
 
 function useWorkspaceSurface() {
@@ -36,23 +42,78 @@ function useWorkspaceSurface() {
 /** The rail's collapsed state, kept across visits (localStorage; a private window keeps it for the session). */
 export { RAIL_COLLAPSED_KEY }
 
-function useCollapsedRail(): [boolean, (collapsed: boolean) => void] {
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(RAIL_COLLAPSED_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
-  const set = useCallback((next: boolean) => {
-    setCollapsed(next)
-    try {
-      localStorage.setItem(RAIL_COLLAPSED_KEY, next ? '1' : '0')
-    } catch {
-      // Storage unavailable: the choice holds until the page is closed.
-    }
-  }, [])
-  return [collapsed, set]
+/** Tablets get the icon rail (directive 15 §10); phones the bottom navigation; desktops the resizable sidebar. */
+const TABLET = '(min-width: 768px) and (max-width: 1279px)'
+const PHONE = '(max-width: 767px)'
+const KEY_STEP = 8
+const KEY_STEP_LARGE = 32
+
+/**
+ * The sidebar's right edge (directive 15 §7.2): drag with pointer capture, or use the keyboard (arrows, Shift for
+ * larger steps, Home and End for the limits, Enter folds). A drag moves only the shell's width variable, so no page
+ * renders again until it is released; a double-click restores the default width.
+ */
+function ResizeHandle({
+  width,
+  onLive,
+  onCommit,
+  onFold,
+}: {
+  width: number
+  onLive: (width: number | null) => void
+  onCommit: (width: number) => void
+  onFold: () => void
+}) {
+  const drag = useRef<{ x: number; width: number; last: number } | null>(null)
+  const end = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current
+    if (!d) return
+    drag.current = null
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+    onLive(null)
+    onCommit(d.last)
+  }
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Menyu kengligi"
+      aria-valuemin={SIDEBAR_WIDTH.min}
+      aria-valuemax={SIDEBAR_WIDTH.max}
+      aria-valuenow={width}
+      aria-valuetext={`${width} piksel`}
+      tabIndex={0}
+      className={styles.resizeHandle}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        e.preventDefault()
+        e.currentTarget.setPointerCapture?.(e.pointerId)
+        drag.current = { x: e.clientX, width, last: width }
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current
+        if (!d) return
+        d.last = clampWidth(d.width + e.clientX - d.x, window.innerWidth)
+        onLive(d.last)
+        e.currentTarget.setAttribute('aria-valuenow', String(d.last))
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onDoubleClick={() => onCommit(SIDEBAR_WIDTH.default)}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? KEY_STEP_LARGE : KEY_STEP
+        const next =
+          e.key === 'ArrowRight' ? width + step : e.key === 'ArrowLeft' ? width - step : e.key === 'Home' ? SIDEBAR_WIDTH.min : e.key === 'End' ? SIDEBAR_WIDTH.max : null
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          onFold()
+        } else if (next !== null) {
+          e.preventDefault()
+          onCommit(next)
+        }
+      }}
+    />
+  )
 }
 
 /** Routes whose screens show simulated markets, never observations (decision 59). */
@@ -85,18 +146,17 @@ function RailTip({ show, label, children }: { show: boolean; label: string; chil
   )
 }
 
-function Navigation({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
+function Navigation({ collapsed = false }: { collapsed?: boolean }) {
   const { can } = useAuth()
   const { pathname } = useLocation()
-  const copy = onNavigate ? 'drawer' : 'rail'
   return (
-    // One layout group per copy of the navigation (rail, drawer): the current marker moves within its own copy.
-    <LayoutGroup id={`nav-${copy}`}>
-      <nav id={onNavigate ? undefined : 'ws-nav'} aria-label="Ish maydoni bo‘limlari" className={styles.nav}>
+    // The current marker moves within the sidebar's own layout group.
+    <LayoutGroup id="nav-rail">
+      <nav id="ws-nav" aria-label="Ish maydoni bo‘limlari" className={styles.nav}>
         {NAV.map((group, index) => {
           const items = group.items.filter((item) => canSee(can, item) && isListed(item))
           if (!items.length) return null
-          const labelId = `nav-${copy}-group-${index}`
+          const labelId = `nav-rail-group-${index}`
           const simulated = items.some((item) => SIMULATION_ROUTES.includes(item.to) && isCurrent(item, pathname))
           return (
             <div key={group.label} className={styles.navGroup} data-simulated={simulated || undefined}>
@@ -118,7 +178,6 @@ function Navigation({ collapsed = false, onNavigate }: { collapsed?: boolean; on
                             className={styles.navItem}
                             data-current={current || undefined}
                             aria-current={current ? (nested ? 'true' : 'page') : undefined}
-                            onClick={onNavigate}
                           >
                             <span className={styles.navTick} aria-hidden="true" />
                             {current && (
@@ -197,14 +256,19 @@ function AccountMenu() {
 
 export function WorkspaceLayout() {
   useWorkspaceSurface()
-  const [drawer, setDrawer] = useState(false)
-  const [collapsed, setCollapsed] = useCollapsedRail()
+  const [prefs, setPrefs] = useSidebarPrefs()
+  const tablet = useMedia(TABLET)
+  const phone = useMedia(PHONE)
+  const collapsed = prefs.collapsed || tablet
+  // While the edge is dragged the width lives here only, as the shell's variable; the preference takes it on release.
+  const [live, setLive] = useState<number | null>(null)
   const { pathname } = useLocation()
+  const shellStyle = { '--ws-sidebar-w': collapsed ? undefined : `${live ?? prefs.width}px` } as CSSProperties
 
   return (
     // Motion follows the app's reduced-motion setting as well as the OS one.
     <WorkspaceMotion>
-    <div className={styles.shell} data-density="compact">
+    <div className={styles.shell} data-density="compact" data-folded={collapsed || undefined} data-resizing={live !== null || undefined} style={shellStyle}>
       <a className={styles.skip} href="#ws-main">
         Asosiy mazmunga o‘tish
       </a>
@@ -220,18 +284,28 @@ export function WorkspaceLayout() {
             aria-controls="ws-nav"
             aria-expanded={!collapsed}
             aria-label={collapsed ? 'Menyuni yoyish' : undefined}
-            onClick={() => setCollapsed(!collapsed)}
+            onClick={() => setPrefs({ collapsed: !prefs.collapsed })}
           >
             <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={16} />
             <span className={styles.navLabel}>Menyuni yig‘ish</span>
           </button>
         </RailTip>
+        {!collapsed && prefs.width !== SIDEBAR_WIDTH.default && (
+          <button type="button" className={styles.railReset} onClick={() => setPrefs({ width: SIDEBAR_WIDTH.default })}>
+            Standart kenglik
+          </button>
+        )}
+        {!collapsed && (
+          <ResizeHandle
+            width={prefs.width}
+            onLive={setLive}
+            onCommit={(width) => setPrefs({ width })}
+            onFold={() => setPrefs({ collapsed: true })}
+          />
+        )}
       </aside>
       <div className={styles.column}>
         <header className={styles.topbar}>
-          <button type="button" className={styles.menuButton} aria-label="Bo‘limlar" aria-expanded={drawer} onClick={() => setDrawer(true)}>
-            <Icon name="menu" size={20} />
-          </button>
           <span className={styles.topbarBrand}>{PRODUCT_NAME}</span>
           <div className={styles.topbarSpacer} />
           <AccountMenu />
@@ -248,21 +322,8 @@ export function WorkspaceLayout() {
           {footer.disclaimer} Statistik signallar huquqiy xulosa emas: qarorni vakolatli tahlilchi qabul qiladi.
         </footer>
       </div>
-      {/* The phone and tablet navigation: a modal drawer. React Aria keeps focus inside it, hides the page behind it
-          from assistive technology, closes it on Escape or a press outside and returns focus to the menu button. */}
-      <ModalOverlay isOpen={drawer} onOpenChange={setDrawer} isDismissable className={styles.drawerScrim}>
-        <Modal className={styles.drawer}>
-          <Dialog aria-label="Bo‘limlar" className={styles.drawerDialog}>
-            <div className={styles.drawerHead}>
-              <span className={styles.brandName}>{PRODUCT_NAME}</span>
-              <button type="button" className={styles.menuButton} aria-label="Yopish" onClick={() => setDrawer(false)} autoFocus>
-                <Icon name="close" size={20} />
-              </button>
-            </div>
-            <Navigation onNavigate={() => setDrawer(false)} />
-          </Dialog>
-        </Modal>
-      </ModalOverlay>
+      {/* Phones: the floating bottom bar and its «Ko‘proq» sheet (directive 15 §9). */}
+      {phone && <MobileNav />}
     </div>
     </WorkspaceMotion>
   )

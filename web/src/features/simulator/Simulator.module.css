@@ -263,7 +263,7 @@
   margin: 0;
 }
 
-/* The simulation guide: Mezon beside one line (the editor's first-use hint, a run's wait), never beside charts. */
+/* The simulation guide: one line with its action or progress (the editor's first-use hint, a run's wait). */
 .guide {
   display: flex;
   flex-flow: row wrap;
