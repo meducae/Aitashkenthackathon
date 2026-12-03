@@ -22,6 +22,7 @@
     "@tanstack/react-table": "^8.21.3",
     "@tanstack/react-virtual": "^3.14.31",
     "echarts": "^6.1.0",
+    "lightweight-charts": "^5.3.0",
     "maplibre-gl": "6.20.0",
     "motion": "^12.43.0",
     "openapi-fetch": "^0.17.0",

@@ -217,6 +217,10 @@ describe('TerminalLayout', () => {
 })
 
 describe('terminal modes', () => {
+  it('gates the replay on signals.read, the permission its endpoint needs', () => {
+    expect(TERMINAL_MODES.find((m) => m.id === 'replay')?.permission).toBe('signals.read')
+  })
+
   it('offers a mode only once its route is registered (ready in production, listed in development)', () => {
     const charts = TERMINAL_MODES.find((m) => m.id === 'charts')!
     expect(isModeAvailable(charts, {}, true)).toBe(false)
