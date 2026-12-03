@@ -55,6 +55,7 @@ from xray.modules.analyst.results import (
     RefError,
     Stored,
     resolve_path,
+    unit_of,
 )
 
 BLOCK_ADAPTER: TypeAdapter[Block] = TypeAdapter(Block)
@@ -206,6 +207,10 @@ def validate_block(raw: Any, scope: BlockScope) -> Any:
             + ", ".join(sorted(classes))
             + "); split it into one block per data class"
         )
+    if len({found[r].demo for r in ids}) > 1:  # README decision 53: demo results never stand beside real ones
+        problems.append(
+            "one block cannot mix demo-dataset results (Namuna maʼlumot) with real ones; split it into one block each"
+        )
 
     for ref in _refs_of(block):
         if ref.path is not None:
@@ -299,15 +304,52 @@ def _key_metric(block: KeyMetricBlock, found: dict[str, Stored], problems: list[
         return updates  # reported with the other refs
     if updates["value"] is None:
         problems.append(f"ref {block.ref.path} has no value (null); choose a reference with a value")
+    # Directive 11 §20: the number's unit is its result's, never the model's guess (kilograms versus tons, currency
+    # scaling), a comparison is in the same unit, and the cited results' quality limitations stand beside it.
+    unit = unit_of(found[block.ref.result_id], block.ref.path)
+    if unit is not None:
+        if block.unit and _unit_key(block.unit) != _unit_key(unit):
+            problems.append(
+                f"unit '{block.unit}' is not the unit of {block.ref.path} ('{unit}'); leave unit empty and the server "
+                "fills it"
+            )
+        updates["unit"] = unit
+    cited = [found[block.ref.result_id]]
     if block.comparison is not None:
         if block.comparison.path is None:
             problems.append("comparison.path is required when a comparison is given")
         else:
+            other = found[block.comparison.result_id]
+            cited.append(other)
             with contextlib.suppress(RefError):  # reported with the other refs
-                updates["comparison_value"] = _scalar(
-                    resolve_path(found[block.comparison.result_id], block.comparison.path)
+                updates["comparison_value"] = _scalar(resolve_path(other, block.comparison.path))
+            other_unit = unit_of(other, block.comparison.path)
+            if unit and other_unit and _unit_key(unit) != _unit_key(other_unit):
+                problems.append(
+                    f"comparison {block.comparison.path} is in '{other_unit}' and the value in '{unit}'; compare "
+                    "values in one unit"
                 )
+    updates["quality_notes"] = quality_notes(cited)
     return updates
+
+
+_APOSTROPHES = str.maketrans(dict.fromkeys("ʼ’‘`ʻ", "'"))
+MAX_QUALITY_NOTES = 4
+
+
+def _unit_key(unit: str) -> str:
+    return re.sub(r"\s+", "", unit.translate(_APOSTROPHES).casefold())
+
+
+def quality_notes(results: Iterable[Stored]) -> list[str]:
+    """The data-quality limitations and warnings of the cited results, each once, at most MAX_QUALITY_NOTES."""
+    notes: list[str] = []
+    for stored in results:
+        for key in ("limitations", "warnings"):
+            for note in stored.quality.get(key) or []:
+                if str(note) not in notes:
+                    notes.append(str(note))
+    return notes[:MAX_QUALITY_NOTES]
 
 
 def _scalar(value: Any) -> float | int | str | None:

@@ -7692,6 +7692,8 @@ export interface components {
             value?: number | string | null;
             /** Comparison Value */
             comparison_value?: number | string | null;
+            /** Quality Notes */
+            quality_notes?: string[];
         };
         /** LegendItem */
         LegendItem: {
@@ -12234,6 +12236,11 @@ export interface components {
              * @default false
              */
             truncated: boolean;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
         };
         /** Suggestion */
         Suggestion: {
@@ -12244,6 +12251,11 @@ export interface components {
             state: components["schemas"]["SessionState"];
             /** Requires */
             requires?: string[];
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
         };
         /** SummaryBlock */
         SummaryBlock: {

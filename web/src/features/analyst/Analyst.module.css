@@ -320,6 +320,28 @@
   font-size: var(--tz-text-sm);
 }
 
+/* directive 11 §20: the cited results' data-quality limitations, beside the number */
+.metricNotes {
+  display: grid;
+  gap: var(--tz-space-1);
+  margin: var(--tz-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+}
+
+.metricNotes li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tz-space-1);
+}
+
+.metricNotes li > svg {
+  flex: none;
+  color: var(--tz-color-warning);
+}
+
 .findingHead {
   display: flex;
   flex-wrap: wrap;

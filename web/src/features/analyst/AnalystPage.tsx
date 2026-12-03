@@ -15,6 +15,7 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  DemoBadge,
   EmptyState,
   ErrorState,
   IconButton,
@@ -241,6 +242,7 @@ function Suggestions({ onAsk, disabled }: { onAsk: (question: string) => void; d
       {(suggestions.data ?? []).map((s: Suggestion) => (
         <li key={s.question} className={styles.suggestion}>
           <strong>{s.label}</strong>
+          {s.demo ? <DemoBadge size="sm" /> : null}
           <span className={styles.text}>{s.question}</span>
           {s.requires?.length ? (
             <span className={styles.muted}>Hozircha mumkin emas: {s.requires.join('; ')}</span>

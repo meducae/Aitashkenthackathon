@@ -27052,6 +27052,13 @@
        }
       ],
       "title": "Comparison Value"
+     },
+     "quality_notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Quality Notes"
      }
     },
     "type": "object",
@@ -40302,6 +40309,11 @@
       "type": "boolean",
       "title": "Truncated",
       "default": false
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
      }
     },
     "type": "object",
@@ -40343,6 +40355,11 @@
       },
       "type": "array",
       "title": "Requires"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
      }
     },
     "type": "object",

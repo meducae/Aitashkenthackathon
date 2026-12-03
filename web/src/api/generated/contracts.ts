@@ -75,6 +75,7 @@ export interface KeyMetricBlock {
   comparison_label?: string | null;
   value?: number | string | null;
   comparison_value?: number | string | null;
+  quality_notes?: string[];
 }
 export interface FindingBlock {
   type?: "finding";
@@ -550,6 +551,7 @@ export interface StoredResult {
   table?: string | null;
   eligibility?: Eligibility | null;
   truncated?: boolean;
+  demo?: boolean;
 }
 /**
  * Whether a calculation's prerequisites hold, and why not when they do not.

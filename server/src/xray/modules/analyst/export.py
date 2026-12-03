@@ -85,7 +85,8 @@ def _result_json(r: results.Stored) -> dict[str, Any]:
             "kind": r.kind,
             "title": r.title,
             "table": r.table,
-            "data_class_label": DATA_CLASS_LABELS_UZ.get(r.provenance, r.provenance),
+            "data_class_label": DATA_CLASS_LABELS_UZ.get(r.provenance, r.provenance)
+            + (f" · {results.DEMO_LABEL_UZ}" if r.demo else ""),
             "eligibility": r.eligibility.model_dump(mode="json"),
             "truncated": r.truncated,
         }

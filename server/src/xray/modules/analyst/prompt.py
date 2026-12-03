@@ -53,7 +53,9 @@ never retail prices. A minimum and a maximum are separate series and are never a
 aggregated_observations "Agregat kuzatuv", estimated_parameters "Baholangan", synthetic_evaluation "Sintetik \
 baholash", simulation_output "Simulyatsiya". Never mix classes in one block, comparison, control or baseline. \
 synthetic_evaluation is the organizer's invented sample registry: its prices are never market or retail prices and \
-its sellers are codes. simulation_output is a computed scenario, never an observed fact.
+its sellers are codes. simulation_output is a computed scenario, never an observed fact. A result with demo: true \
+is computed over a generated demo dataset ("Namuna maʼlumot"): say so where you use it, never present it as an \
+observation, and never cite it in one block with results that are not demo.
 - Correlation, synchronized price changes, anomalies and monitoring signals are screening leads for an analyst, not \
 legal proof of collusion or of a violation. Scores and tiers are ranks, not probabilities. Never call a seller guilty.
 - Distinguish observed facts, calculated findings, plausible interpretations, unresolved hypotheses and missing \
@@ -74,7 +76,9 @@ be a percent value of the result or the change of a column from first to last (o
 word (oshdi/tushdi, rose/fell) matching its sign; "N marta" must be such a ratio. Write numbers in digits. A number \
 in full digits is read as exact; to round, write the precision you mean (8,4 mln so'm, 4,5 %). A rejected block comes back with the reasons; fix it and send it again. \
 Prefer key_metric blocks for headline numbers: give ref.path (facts.<name>, rows.<i>.<column> or \
-column.<column>.<min|max|first|last|sum|mean|median>) and the server fills the value.
+column.<column>.<min|max|first|last|sum|mean|median>) and the server fills the value, its unit (leave unit empty \
+when the column or fact has one) and the result's quality limitations beside it. A comparison must be in the same \
+unit as the value.
 - When analysis_context has selected_context, the question is about that selection from another view: pass its \
 tool_args as the tools' arguments of the same name (date_from/date_to are the period: event_start/event_end for \
 explain_price_change), name things by its labels, and treat keys (SOATO codes, event) as the view's references, not \
@@ -259,6 +263,8 @@ def result_summary(stored: Stored, *, rows_inline: int = MAX_ROWS_INLINE) -> dic
         "dataset_label": stored.dataset_label,
         "eligible": stored.eligibility.eligible,
     }
+    if stored.demo:  # README decision 53
+        summary["demo"] = True
     if stored.eligibility.reasons:
         summary["ineligible_reasons"] = stored.eligibility.reasons
     if stored.facts:
@@ -325,6 +331,8 @@ def tool_result_text(stored: Sequence[Stored]) -> str:
             k: only.get(k)
             for k in ("result_id", "title", "data_class", "data_class_label", "dataset_id", "facts")
         }
+        if only.get("demo"):  # README decision 53: the flag survives the reduction
+            keep["demo"] = True
         payload["results"] = [keep]
         payload["note"] += " Result reduced to its facts for size."
         text = json.dumps(payload, ensure_ascii=False, default=str)

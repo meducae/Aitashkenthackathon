@@ -12,6 +12,7 @@ import type { RunEvent, StoredResult } from '../../api/generated/contracts'
 import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import AnalystPage from './AnalystPage'
+import { analystKeys } from './api'
 import { BlockActionsProvider, BlockView } from './blocks'
 import recorded from './fixtures/real_stack.sse?raw'
 import results from './fixtures/real_stack.results.json'
@@ -122,6 +123,7 @@ function stubApi(
       if (p === '/suggestions') {
         return json([
           { label: 'Bozor narxlari dinamikasini tahlil qilish', question: 'Shakar narxi qanday o‘zgardi?', state: {}, requires: [] },
+          { label: 'Chakana o‘rtacha narxlar dinamikasi', question: 'Un narxi qanday o‘zgardi?', state: {}, requires: [], demo: true },
           { label: 'Tranzaksiya ishonchliligi', question: 'Fiskal cheklar?', state: {}, requires: ['Soliq fiskal cheklari: awaiting_authorization'] },
         ])
       }
@@ -309,6 +311,11 @@ describe('AnalystPage', () => {
     expect(screen.getByText(/sugar~00000000 kuzatuvlarda yo‘q/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Tanlovni olib tashlash' }))
     expect(await screen.findByText('Bozor narxlari dinamikasini tahlil qilish')).toBeTruthy()
+    // decision 53: only the suggestion asked of a demo dataset carries the badge
+    const general = screen.getByRole('list', { name: 'Mavjud ma’lumotga mos savollar' })
+    const [real, demo] = within(general).getAllByRole('listitem')
+    expect(within(real).queryByText('Namuna maʼlumot')).toBeNull()
+    expect(within(demo).getByText('Namuna maʼlumot')).toBeTruthy()
     expect(screen.queryByText('Tanlov tekshiruvdan o‘tmadi')).toBeNull()
   })
 
@@ -317,11 +324,34 @@ describe('AnalystPage', () => {
     renderPage()
     expect(await screen.findByText('AI tahlilchi sozlanmagan')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Yuborish' }).hasAttribute('disabled')).toBe(true)
-    expect(screen.getByRole('button', { name: 'Shu savolni berish' }).hasAttribute('disabled')).toBe(true)
+    for (const button of screen.getAllByRole('button', { name: 'Shu savolni berish' })) expect(button.hasAttribute('disabled')).toBe(true)
   })
 })
 
 describe('block registry', () => {
+  it('shows a key metric’s quality notes beside it and marks demo results with the badge (§20, decision 53)', async () => {
+    stubApi()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const demo = { ...RESULTS[SERIES_ID], result_id: 'demo-1', provenance: 'synthetic_evaluation', demo: true } as StoredResult
+    client.setQueryData(analystKeys.result('demo-1'), demo)
+    render(
+      <QueryClientProvider client={client}>
+        <BlockActionsProvider value={{ ask: () => {}, canAsk: true }}>
+          <BlockView block={{ type: 'key_metric', label: 'Namunadagi kuzatuvlar', ref: { result_id: 'demo-1', path: 'facts.observations' }, value: 508, format: 'integer', unit: 'kuzatuv', quality_notes: ['Kunlar orasida bo‘shliqlar bor.'] }} />
+          <BlockView block={{ type: 'key_metric', label: 'Kuzatuvlar soni', ref: { result_id: SERIES_ID, path: 'facts.observations' }, value: 508, format: 'integer' }} />
+        </BlockActionsProvider>
+      </QueryClientProvider>,
+    )
+    const flagged = screen.getByRole('region', { name: 'Namunadagi kuzatuvlar' })
+    expect(within(within(flagged).getByRole('list', { name: 'Ma’lumot sifati' })).getByText('Kunlar orasida bo‘shliqlar bor.')).toBeTruthy()
+    expect(within(flagged).getByText('Namuna maʼlumot')).toBeTruthy()
+    expect(within(flagged).getByText('Sintetik baholash')).toBeTruthy()
+    const real = screen.getByRole('region', { name: 'Kuzatuvlar soni' })
+    await waitFor(() => expect(within(real).getByText('Kuzatilgan · ochiq manba')).toBeTruthy())
+    expect(within(real).queryByText('Namuna maʼlumot')).toBeNull()
+    expect(within(real).queryByRole('list', { name: 'Ma’lumot sifati' })).toBeNull()
+  })
+
   it('renders each of the 12 block types', () => {
     stubApi()
     const ref = { result_id: SERIES_ID }
