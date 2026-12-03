@@ -5,7 +5,8 @@
 * the conditional price scenario of simulation.price_scenario, offered only with per-seller observed prices; it runs
   in a read-only transaction, so it can store nothing;
 * the price explanation: the engine called directly (never service.create), so a question stores no explanation run;
-  every number in its result is the engine's own.
+  every number in its result is the engine's own;
+* a unit's price decision history (market_dna.history), every number the service's own.
 Each tool returns the service's own result, so the analyst shows exactly what the service's screen shows."""
 
 from __future__ import annotations
@@ -22,11 +23,18 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import func, select
 
-from xray.contracts.dna import DistrictObservationsQuery, ExplanationRequest, MarketsQuery
+from xray.contracts.dna import (
+    DecisionHistoryQuery,
+    DistrictObservationsQuery,
+    ExplanationRequest,
+    MarketsQuery,
+)
 from xray.contracts.results import AnalyticResult
 from xray.contracts.tools import ToolContext, ToolSpec
 from xray.core.errors import NotFound
 from xray.core.schemas import Provenance
+from xray.modules.analyst.dna_result import KIND as HISTORY_KIND
+from xray.modules.analyst.dna_result import PARALLEL_NOTE_UZ
 from xray.modules.analyst.explanation_result import KIND as EXPLANATION_KIND
 from xray.modules.analyst.tools import ToolEnv, all_tools, build_registry
 from xray.modules.explanation.engine import explain, pct
@@ -38,6 +46,7 @@ from xray.modules.explanation.local_markets import (
     geographic_markets,
     market_id,
 )
+from xray.modules.market_dna.history import decision_history
 from xray.modules.market_dna.testing import NARX, build_dna_world, build_reference_snapshot
 from xray.modules.market_dna.testing import TRUTH as WORLD
 from xray.modules.simulation.price_scenario import KIND as SCENARIO_KIND
@@ -306,5 +315,50 @@ def test_the_explanation_input_is_strict_and_bounded() -> None:
         "common_market_shock",
     ]
     for bad in ({"drivers": ["weather"]}, {"signal_id": "s"}, {"entity_id": "e" * 121}, {"event_end": None}):
+        with pytest.raises(ValidationError):
+            model.model_validate({**base, **bad})
+
+
+# ------------------------------------------------------------------------------------------- decision history
+
+
+def test_the_decision_history_tool_reports_the_service(tool_context: Any) -> None:
+    ctx = tool_context("world")
+    args = {"dataset_id": WORLD.dataset_id, "entity_id": "R1", "product_key": WORLD.retail_key}
+    result = run(ctx, "get_price_decision_history", **args)
+    out = decision_history(ctx.extras["env"].analytics(ctx), DecisionHistoryQuery.model_validate(args))
+    assert result.kind == HISTORY_KIND and result.context == out.context
+    decisions = rows(result, "decisions")
+    assert len(decisions) == len(out.decisions) > 0
+    for row, d in zip(decisions, out.decisions, strict=True):
+        assert (
+            row["obs_date"],
+            row["previous_price"],
+            row["price"],
+            row["change_pct"],
+            row["direction"],
+        ) == (
+            d.obs_date,
+            d.previous_price,
+            d.price,
+            d.change_pct,
+            d.direction,
+        )
+        assert row["observation_ids"] == ", ".join(r.observation_id for r in d.rows)
+    facts = facts_of(result)
+    for name in ("observations", "changes", "ups", "downs", "up_frequency", "typical_step_pct", "stale"):
+        assert facts[name] == getattr(out, name)
+    if out.parallel_moves:  # a chance-tested question, said so beside the table
+        assert len(rows(result, "parallel_moves")) == len(out.parallel_moves)
+        assert PARALLEL_NOTE_UZ in result.quality.limitations
+    assert set(out.limitations) <= set(result.quality.limitations)
+    assert result.method.version == out.model_version
+
+
+def test_the_decision_history_input_is_strict_and_bounded() -> None:
+    model = spec("get_price_decision_history").input_model
+    base = {"dataset_id": "d", "entity_id": "e", "product_key": "p"}
+    model.model_validate(base)
+    for bad in ({"entity_id": None}, {"window": 4}, {"product_key": "p" * 121}):
         with pytest.raises(ValidationError):
             model.model_validate({**base, **bad})

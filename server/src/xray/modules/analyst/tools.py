@@ -251,6 +251,13 @@ class ExplainInput(StrictModel):
     drivers: list[Driver] = Field(default_factory=lambda: list(DEFAULT_DRIVERS), max_length=7)
 
 
+class DecisionHistoryInput(StrictModel):
+    dataset_id: str = Field(max_length=80)
+    entity_id: str = Field(max_length=120)
+    product_key: str = Field(max_length=120)
+    price_type: str | None = Field(default=None, max_length=40)  # needed when the unit has several
+
+
 class MarketsInput(StrictModel):
     dataset_id: str | None = Field(default=None, max_length=80)  # None: the only dataset with districts
     product_key: str | None = Field(default=None, max_length=120)
@@ -993,6 +1000,15 @@ def _explain(ctx: ToolContext, req: ExplainInput) -> AnalyticResult:
     return explanation_result(out, req.model_dump(mode="json"))
 
 
+def _decision_history(ctx: ToolContext, req: DecisionHistoryInput) -> AnalyticResult:
+    from xray.contracts.dna import DecisionHistoryQuery
+    from xray.modules.analyst.dna_result import decision_history_result
+    from xray.modules.market_dna.history import decision_history
+
+    out = decision_history(env_of(ctx).analytics(ctx), DecisionHistoryQuery.model_validate(req.model_dump()))
+    return decision_history_result(out, req.model_dump(mode="json"))
+
+
 def _local_markets_resolve() -> bool:
     return all(
         _module_function("explanation.local_markets", name) is not None
@@ -1420,6 +1436,20 @@ def all_tools() -> list[tuple[ToolSpec[Any], Callable[[], bool]]]:
             deep_stage="alternatives_context",
             resolves=lambda: _module_function("explanation.engine", "explain") is not None,
             timeout_s=40.0,
+        ),
+        _spec(
+            "get_price_decision_history",
+            "One unit's (seller's or store's) price decisions for one product on the snapshot: each change against "
+            "the adjacent period with its rows, consecutive rises, documented events, up and down shares with 95 % "
+            "intervals, typical step and parallel moves of other units tested against chance (a question for a "
+            "specialist, never a finding). A published bound's history is the bound's, not a store's policy.",
+            "Narx qarorlari tarixi olinmoqda",
+            DecisionHistoryInput,
+            _decision_history,
+            "market.read",
+            available=_has_observations,
+            deep_stage="primary_calculation",
+            resolves=lambda: _module_function("market_dna.history", "decision_history") is not None,
         ),
         _spec(
             "simulate_price_scenario",
