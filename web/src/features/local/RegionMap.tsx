@@ -15,6 +15,7 @@ import { DIRECTION_MARK, DIRECTION_WORD } from './format'
 import { BoundaryAttribution, MapBoundary } from './mapSupport'
 import { webglAvailable } from './webgl'
 import { LEVEL_CLASSES, levelClasses } from './model'
+import { swatchBackground } from './spatial/ramps'
 import { divergingClasses } from './spatial/scales'
 import type { CanvasRegion } from './RegionMapCanvas'
 import { UZBEKISTAN_REGIONS, regionBySoato, type RegionKey } from './regions'
@@ -192,7 +193,7 @@ export function RegionMap({
           </span>
           <span className={styles.legendScale} aria-hidden="true">
             {Array.from({ length: LEVEL_CLASSES }, (_, i) => (
-              <span key={i} className={styles.legendSwatch} style={swatchStyle(scale, i)} />
+              <span key={i} className={styles.legendSwatch} style={{ background: swatchBackground(scale, i) }} />
             ))}
           </span>
           {extremes ? (
@@ -303,17 +304,6 @@ export function RegionMap({
 }
 
 const TOOLTIP_GAP = 12
-
-/** A legend swatch: a step of the sequential ramp, or of the diverging one (negative, zero in the middle, positive). */
-function swatchStyle(scale: 'sequential' | 'diverging', i: number): CSSProperties {
-  if (scale === 'sequential') return { ['--step' as string]: `${(i / (LEVEL_CLASSES - 1)) * 100}%` }
-  const middle = Math.floor(LEVEL_CLASSES / 2)
-  const neg = (Math.max(0, middle - i) / middle) * 100
-  const pos = (Math.max(0, i - middle) / middle) * 100
-  return {
-    background: `color-mix(in srgb, var(--tz-chart-div-pos) ${pos}%, color-mix(in srgb, var(--tz-chart-div-neg) ${neg}%, var(--tz-chart-div-mid)))`,
-  }
-}
 
 function tooltipPosition({ x, y, width, height }: Hover): CSSProperties {
   return {
