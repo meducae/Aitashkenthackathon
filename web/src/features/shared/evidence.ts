@@ -4,6 +4,7 @@
  * role; the formula; the method and its version; the figure as shown; limitations. Built only from API values: the
  * episode (surveillance) and each row's lineage (GET /sources/lineage).
  */
+import { formatDate } from '../../lib/format'
 import type { LineageOut } from './sourcesApi'
 
 export interface EvidenceSource {
@@ -113,6 +114,9 @@ export function evidenceSources(lineages: readonly LineageOut[], fallbackUrl: st
   return [...byFile.values()]
 }
 
+/** The version number of a method version ('market_dna/1.1.0' → '1.1.0'); the full id stays in a tooltip. */
+export const versionNumber = (version: string): string => version.split('/').pop() || version
+
 /** The role of an episode row: the price before the episode, a step, or the last price. */
 export function episodeRole(date: string, episode: { before_date: string; end_date: string }): EvidenceRole {
   if (date === episode.before_date) return 'before'
@@ -141,7 +145,8 @@ export function episodeEvidence(
   return {
     sources: evidenceSources(lineages, sourceUrl),
     rows: lineages.map((l) => evidenceRow(l, episodeRole(l.obs_date, episode))).sort((a, b) => a.date.localeCompare(b.date)),
-    formula: `R = 100 × (${format.price(episode.end_price)} / ${format.price(episode.before_price)} − 1) = ${format.percent(episode.cumulative_pct)}`,
+    // R is the episode's total, from the price before it to its last price; the page's one-day move is shown apart.
+    formula: `Epizod jami R, ${formatDate(episode.before_date)} → ${formatDate(episode.end_date)}: R = 100 × (${format.price(episode.end_price)} / ${format.price(episode.before_price)} − 1) = ${format.percent(episode.cumulative_pct)}`,
     method: { id: 'price_episode', version: episode.rule_version },
     shown: { value: episode.cumulative_pct, precision: 2, text: format.percent(episode.cumulative_pct) },
     limitations,

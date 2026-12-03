@@ -7,7 +7,7 @@ import { useEffect } from 'react'
 import { problemMessage } from '../../api/client'
 import { Badge, Button, Link, Notice, Skeleton } from '../../design-system/components'
 import { formatDateTime, formatDate, formatNumber } from '../../lib/format'
-import type { Evidence, EvidenceRole } from './evidence'
+import { type Evidence, type EvidenceRole, versionNumber } from './evidence'
 import styles from './EvidencePanel.module.css'
 
 const ROLE: Record<EvidenceRole, string> = { before: 'oldingi narx', step: 'o‘sish', end: 'oxirgi narx' }
@@ -48,7 +48,10 @@ export function EvidencePanel({ id, evidence, isPending, error, onRetry }: Evide
     body = (
       <>
         <p className={styles.formula}>
-          {evidence.formula} · <span className={styles.muted}>qoida versiyasi {evidence.method.version}</span>
+          {evidence.formula} ·{' '}
+          <span className={styles.muted} title={`${evidence.method.id}@${evidence.method.version}`}>
+            qoida versiyasi {versionNumber(evidence.method.version)}
+          </span>
         </p>
         {mismatches > 0 && (
           <Notice tone="warning" title="Manba qatori mos kelmaydi">

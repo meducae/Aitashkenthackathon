@@ -3,13 +3,17 @@
  * run's state in one dense band; whose prices, where, under which registry, from which source and how completely
  * observed open on demand. Every value is the MarketEvent as the API normalized it.
  */
-import { Badge } from '../../design-system/components'
+import { Badge, Link } from '../../design-system/components'
 import { formatDate, formatDecimalString, formatNumber, formatPercent } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import type { CaseRef } from './api'
+import { DatasetName } from './parts'
 import type { HypothesisRunSummary, MarketEvent } from '../../api/generated/contracts'
 import {
+  calendarLabel,
   CASE_STATUS_UZ,
+  ENTRY_STATUS_UZ,
+  eventContextLinks,
   EVENT_TYPE_UZ,
   MARKET_TYPE_UZ,
   ORIGIN_UZ,
@@ -34,6 +38,7 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
   const spec = typeof event.product_specification['spec_label'] === 'string' ? event.product_specification['spec_label'] : null
   // A rise or a fall in the market's up/down colours (the sign stays in the text; colour is never the only cue).
   const direction = event.percentage_change > 0 ? 'up' : event.percentage_change < 0 ? 'down' : undefined
+  const links = eventContextLinks(event)
   return (
     <section id="hodisa" aria-labelledby="hodisa-h" className={styles.summary}>
       <div className={styles.strip}>
@@ -56,6 +61,10 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
         <span className={styles.muted}>
           {run ? `${run.retrospective ? 'retrospektiv holat sanasi' : 'holat sanasi'} ${formatDate(run.as_of)}` : 'hali baholanmagan'}
         </span>
+        {/* The event's own context, onward (directive 14 §9): its series, its price explanation, the AI analyst. */}
+        {links.series && <Link href={links.series}>Narx qatori</Link>}
+        {links.explanation && <Link href={links.explanation}>Narx izohi</Link>}
+        {links.analyst && <Link href={links.analyst}>AI tahlilchidan so‘rash</Link>}
       </div>
       <details className={styles.stripDetails}>
         <summary className={styles.muted}>Hodisa tafsilotlari</summary>
@@ -118,7 +127,9 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
               : event.regulatory_entries.map((r) => (
                   <span key={`${r.registry_id}:${r.entry_id}`} className={styles.inline}>
                     {REGISTRY_UZ[r.registry_id] ?? r.registry_id}: {r.position} · {r.official_name}
-                    <span className={styles.muted}>({r.entry_status})</span>
+                    <span className={styles.muted} title={r.entry_status}>
+                      ({ENTRY_STATUS_UZ[r.entry_status] ?? 'holati ko‘rsatilmagan'})
+                    </span>
                   </span>
                 ))}
           </dd>
@@ -128,7 +139,7 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
           <dd>
             {event.source_dataset_versions.map((d) => (
               <span key={d.dataset_id} className={styles.inline}>
-                <code className={styles.code}>{d.dataset_id}</code>
+                <DatasetName id={d.dataset_id} />
                 <DataClassBadge value={d.data_class} size="sm" />
               </span>
             ))}
@@ -144,7 +155,12 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
             {formatNumber(cov.observed)} ta kuzatuv
             {cov.expected != null ? ` / ${formatNumber(cov.expected)} kutilgan` : ''}
             {cov.missing != null && cov.missing > 0 ? ` · ${formatNumber(cov.missing)} ta yo‘q` : ''}
-            {cov.calendar_basis ? <span className={styles.muted}> · kalendar: {cov.calendar_basis}</span> : null}
+            {cov.calendar_basis ? (
+              <span className={styles.muted} title={cov.calendar_basis}>
+                {' '}
+                · {calendarLabel(cov.calendar_basis)}
+              </span>
+            ) : null}
             {(cov.gaps ?? []).length > 0 && (
               <span className={styles.muted}>
                 {' '}

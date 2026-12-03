@@ -4,6 +4,8 @@
  */
 import type { AnalystEvidenceOut, EvidenceRequest, ExplanationOut, HypothesisMatrixRow, MarketEvent, MarketEventSource, ObservedExpected } from '../../api/generated/contracts'
 import { ApiProblem } from '../../api/client'
+import { openAnalyst } from '../analyst/context'
+import { explanationHref } from '../uzex/jumpModel'
 import type { CaseRef } from './api'
 import { isMarketId } from './marketId'
 import type { Decomposition, EventMarker, MovementComparison } from './charts'
@@ -74,7 +76,45 @@ export function methodLabel(method: string): string {
   return METHOD_UZ[method.split('@')[0]] ?? 'Tahliliy usul'
 }
 
-const MODEL_UZ: Record<string, string> = { price_explanation: 'Narx izohi modeli', market_dna: 'Bozor DNKsi modeli' }
+const MODEL_UZ: Record<string, string> = {
+  price_explanation: 'Narx izohi modeli',
+  market_dna: 'Bozor DNKsi modeli',
+  // The other kinds of the hypotheses contract's ModelReference.
+  lag_model: 'Kechikish modeli',
+  seasonal_profile: 'Mavsumiylik profili',
+  residual_correlation: 'Qoldiqlar korrelyatsiyasi',
+  rule: 'Qoida',
+}
+
+/** A ModelReference (kind and version) by its Uzbek name and version, never the raw "kind/version" string. */
+export function modelRefLabel(kind: string, version: string | null | undefined): string {
+  if (!version) return modelLabel(kind)
+  return modelLabel(version.startsWith(`${kind}/`) || version.startsWith(kind) ? version : `${kind}/${version}`)
+}
+
+/** A regulatory registry entry's status (reg.entries.status). */
+export const ENTRY_STATUS_UZ: Record<string, string> = {
+  verified_from_source: 'manbadan tasdiqlangan',
+  team_list_unverified: 'jamoa ro‘yxati, manbadan tasdiqlanmagan',
+  expired: 'muddati o‘tgan',
+  superseded: 'yangisi bilan almashtirilgan',
+}
+
+const CALENDAR_BASIS_UZ: Record<string, string> = {
+  official_schedule: 'rasmiy savdo jadvali',
+  weekday_rule: 'ish kunlari qoidasi',
+  observed_activity: 'kuzatilgan savdo kunlari',
+  observed: 'kuzatilgan savdo kunlari',
+}
+
+/**
+ * The observation calendar in words: a basis (official_schedule, weekday_rule, observed_activity) or a calendar id
+ * ("trading_calendar:<dataset>:observed") read by its last part. The raw value stays available as a tooltip.
+ */
+export function calendarLabel(value: string): string {
+  const basis = CALENDAR_BASIS_UZ[value] ?? CALENDAR_BASIS_UZ[value.split(':').pop() ?? '']
+  return basis ? `savdo kalendari, ${basis}` : 'savdo kalendari'
+}
 
 /** A model version's Uzbek name with its version number ("price_explanation/1.1.0" → "Narx izohi modeli 1.1.0"). */
 export function modelLabel(model: string): string {
@@ -345,4 +385,34 @@ export const RECORD_STATUS: Record<AnalystEvidenceOut['status'], { label: string
   active: { label: 'Faol', tone: 'info' },
   superseded: { label: 'Almashtirilgan', tone: 'neutral' },
   withdrawn: { label: 'Qaytarib olingan', tone: 'neutral' },
+}
+
+/**
+ * Directive 14 §9: the event's context carried to the screens that hold it. These are its one enterprise series on
+ * /uzex, the price explanation and the AI analyst (which reads the stored event itself). They are built from the event
+ * alone, so no key of an earlier selection carries over. Null where the event cannot be pinned to one dataset (and, for
+ * the series, to one exchange enterprise). A synthetic-sample event keeps the synthetic mode (eval=1).
+ */
+export function eventContextLinks(event: MarketEvent): { series: string | null; explanation: string | null; analyst: string | null } {
+  if (event.source_dataset_ids.length !== 1) return { series: null, explanation: null, analyst: null }
+  const dataset = event.source_dataset_ids[0]
+  const synthetic = event.data_origin === 'synthetic_evaluation'
+  const entity = event.enterprise_ids.length === 1 ? event.enterprise_ids[0] : null
+  let series: string | null = null
+  if (entity && event.market_type === 'exchange') {
+    const q = new URLSearchParams({ dataset, product: event.product_key, price_type: event.price_type, date: event.observation_end })
+    if (synthetic) q.set('eval', '1')
+    series = `/uzex/${encodeURIComponent(entity)}?${q.toString()}`
+  }
+  const explanation = explanationHref({
+    dataset_id: dataset,
+    product_key: event.product_key,
+    entity_id: entity,
+    price_type: event.price_type,
+    start_date: event.observation_start,
+    end_date: event.observation_end,
+    data_class: event.data_origin,
+  })
+  const analyst = openAnalyst({ kind: 'price_movement', dataset_id: dataset, product_key: event.product_key, event: `event:${event.event_id}` })
+  return { series, explanation, analyst }
 }

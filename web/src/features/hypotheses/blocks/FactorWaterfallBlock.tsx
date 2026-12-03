@@ -10,6 +10,7 @@ import type { ExplanationOut } from '../../../api/generated/contracts'
 import { Chart } from '../../../charts/Chart'
 import { Badge, Notice } from '../../../design-system/components'
 import { formatNumber, formatPercent } from '../../../lib/format'
+import { sourceText } from '../../dna/explanation'
 import { DataClassBadge } from '../../shared/DataClassBadge'
 import { buildWaterfall } from '../charts'
 import styles from '../HypothesesPage.module.css'
@@ -149,7 +150,9 @@ export function FactorWaterfallBlock({ explanation: ex, title, headingLevel }: F
           <ul className={styles.list} aria-label="Hisobga olinmagan omillar">
             {ex.unavailable_variables.map((u) => (
               <li key={u['factor']}>
-                {u['label_uz'] ?? u['factor']}: <span className={styles.muted}>{u['missing_source'] ?? 'manba yo‘q'}</span>
+                {u['label_uz'] ?? u['factor']}:{' '}
+                {/* A run stored before F1 names the old warehouse tables; dna's sourceText states them in Uzbek. */}
+                <span className={styles.muted}>{u['missing_source'] ? sourceText(u['missing_source']) : 'manba yo‘q'}</span>
               </li>
             ))}
           </ul>
