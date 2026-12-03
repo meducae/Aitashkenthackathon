@@ -173,6 +173,29 @@ def test_parameters_serve_the_stored_set_as_of_a_date(client, users, engine, wor
     assert client.get(f"{BASE}/parameters", params=params).status_code == 403
 
 
+def test_a_plain_parameters_read_needs_no_snapshot(client, users, engine, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    """Stored sets live in PostgreSQL: without as_of they are served even when no snapshot is current; as_of needs the
+    snapshot's publication lags and says so (503 no_snapshot)."""
+    users.login(client, ["data_operator"])
+    _estimate(client, engine, ["R2"])
+    params = {"dataset_id": TRUTH.dataset_id, "entity_id": "R2", "product_key": TRUTH.retail_key}
+    with engine.begin() as conn:
+        conn.execute(
+            update(ana.snapshots).where(ana.snapshots.c.id == world_snapshot).values(is_current=False)
+        )
+    access.invalidate_cache()
+    try:
+        assert client.get(f"{BASE}/parameters", params=params).status_code == 200
+        dated = client.get(f"{BASE}/parameters", params={**params, "as_of": "2030-01-01"})
+        assert dated.status_code == 503 and dated.json()["code"] == "no_snapshot"
+    finally:
+        with engine.begin() as conn:
+            conn.execute(
+                update(ana.snapshots).where(ana.snapshots.c.id == world_snapshot).values(is_current=True)
+            )
+        access.invalidate_cache()
+
+
 def test_estimate_needs_screening_run(client, users, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
     users.login(client, ["analyst"])
     resp = client.post(f"{BASE}/estimate", json={"dataset_id": TRUTH.dataset_id})

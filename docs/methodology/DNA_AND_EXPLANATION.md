@@ -133,10 +133,13 @@ excluding 0 while the truth is 0; the gate removes it).
 `GET /market-dna/parameters` (`dataset_id`, `entity_id`, `product_key`, `price_type`, `as_of`; market.read) serves the
 stored parameter set of one unit and product, the same object as `GET /market-dna/profiles/{id}`, so explanation,
 simulation and the hypothesis engine reuse it by its id and record which set they used. The newest set wins; with
-`as_of`, only a set whose estimation window ended in a period known by then qualifies (`xray.warehouse.asof`: the
-dataset's stated lag, else the end of the period), so no reader gets parameters estimated from rows it could not have
-known. Each parameter keeps its state (observed, estimated, assumed for simulation, not identifiable). Several price
-types give 422 `price_type_required` with `known`; no qualifying set gives 404 `dna_parameters_not_found`. A price
+`as_of`, only a set every input of which was known by then qualifies: for each input dataset of the set (prices,
+factors, wholesale), the window's last day plus that dataset's stated or observed lag, else the end of the window's
+period (`xray.warehouse.asof`), and the latest of these. So no reader gets parameters estimated from rows it could not
+have known. Each parameter keeps its state (observed, estimated, assumed for simulation, not identifiable). The price
+type is decided on every stored set: several give 422 `price_type_required` with `known`, whatever the date; no
+qualifying set gives 404 `dna_parameters_not_found`. A plain read needs no snapshot (sets live in PostgreSQL); `as_of`
+reads the snapshot's publication lags (503 `no_snapshot` without one). A price
 explanation records the unit's set known by its event start as `dna_parameter_set_id`, for comparison with its own,
 independently estimated model (none for the market median or a unit without a set).
 
