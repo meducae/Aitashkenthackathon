@@ -433,10 +433,11 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     const panel = screen.getByRole('tabpanel')
     expect(within(panel).getByText(/Kalibrlash manbalari joriy snapshotda o‘zgarmagan/)).toBeTruthy()
     expect(within(panel).getByText('Kuzatilgan narx qatori yo‘q')).toBeTruthy()
-    const sim = await within(panel).findByRole('figure', { name: 'Simulyatsiya: shakar · bazaviy va ssenariy' })
-    expect(sim.textContent).toContain(`Ssenariy (o‘rtacha): ${weeks.length}`)
-    expect(sim.textContent).toContain('Bazaviy (o‘rtacha)')
-    expect(sim.textContent).toContain('Ssenariy oralig‘i: 97,5%')
+    const sim = await within(panel).findByRole('figure', { name: 'Simulyatsiya: shakar · bazaviy va ssenariy (o‘rtacha, ssenariy oralig‘i 2,5–97,5%)' })
+    expect(sim.textContent).toContain(`Ssenariy: ${weeks.length}`)
+    expect(sim.textContent).toContain('Bazaviy:')
+    expect(sim.textContent).toContain('Oraliq 2,5%:')
+    expect(sim.textContent).toContain('Oraliq 97,5%:')
   })
 
   it('draws the observed monthly series its calibration read, on its own chart', async () => {
