@@ -142,7 +142,8 @@ export function useRunsByDataset(datasetIds: readonly string[]) {
 const CASE_KEYS_PER_REQUEST = 50
 const CASE_PAGE_LIMIT = 200
 /** Case statuses that still take work, as HypothesisEntry counts them (features/hypotheses/entry.tsx). */
-const OPEN_CASE = new Set(['open', 'in_review', 'awaiting_evidence', 'escalated'])
+export const OPEN_CASE_STATUSES = ['open', 'in_review', 'awaiting_evidence', 'escalated'] as const
+const OPEN_CASE = new Set<string>(OPEN_CASE_STATUSES)
 const NO_CASES: ReadonlyMap<string, { id: string }> = new Map()
 
 export interface SignalCases {

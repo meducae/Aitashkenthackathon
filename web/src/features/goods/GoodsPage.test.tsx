@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import EntryPage from './EntryPage'
+import { ProductSeries } from './ProductSeries'
 import { DOCUMENTS, ENTRIES, RATES, REGISTRIES, REQUIREMENTS, dataset, entry, seriesResult } from './fixtures.test-helpers'
 import GoodsPage from './GoodsPage'
 
@@ -211,5 +212,37 @@ describe('EntryPage', () => {
     renderAt('/tovarlar/el-99?as_of=2025-01-10')
     expect(await screen.findByRole('heading', { level: 1, name: 'Pozitsiya topilmadi' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ro‘yxatga qaytish' }).getAttribute('href')).toBe('/tovarlar?as_of=2025-01-10')
+  })
+})
+
+describe('ProductSeries', () => {
+  function renderCard(compact: boolean) {
+    stubApi(routes)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <ProductSeries dataset={dataset()} compact={compact} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('shows the figures and method in full on the product page', async () => {
+    renderCard(false)
+    expect(await screen.findByText(/Usul: Kunlik mediana/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Usul va ko‘rsatkichlar' })).toBeNull()
+  })
+
+  it('folds the figures and method in the compact card and keeps the limitations visible', async () => {
+    renderCard(true)
+    const toggle = await screen.findByRole('button', { name: 'Usul va ko‘rsatkichlar' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    // The caveat a reader needs to read the figure stays in view.
+    const limitation = screen.getByText(/e’lon qilingan chegaralar/)
+    expect(limitation.closest('[hidden]')).toBeNull()
+    fireEvent.click(toggle)
+    await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('true'))
+    expect(screen.getByText(/Usul: Kunlik mediana/)).toBeTruthy()
   })
 })
