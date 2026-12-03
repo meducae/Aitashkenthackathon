@@ -71,6 +71,9 @@ class KeyMetricBlock(ApiModel):
     # Resolved by the server from `ref` / `comparison`; never trusted from the model.
     value: float | int | str | None = None
     comparison_value: float | int | str | None = None
+    # Directive 11 §20, resolved by the server: the cited results' data-quality limitations and warnings, shown beside
+    # the number (unit, scale, coverage, synthetic contamination); never from the model.
+    quality_notes: list[str] = Field(default_factory=list)
 
 
 class FindingBlock(ApiModel):

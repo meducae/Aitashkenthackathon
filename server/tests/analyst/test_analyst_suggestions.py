@@ -146,6 +146,46 @@ def test_the_synthetic_question_needs_a_series_to_compare() -> None:
     assert "Sintetik baholash" in offered.question and offered.state.dataset_id == "sample"
 
 
+def test_demo_data_is_asked_only_where_no_real_dataset_answers() -> None:  # README decision 53
+    real = dataset("quotes", "product", QUOTE, ("cement~a", "Sement M400"))
+    synthetic = {"data_class": Provenance.synthetic_evaluation}
+    demo_quotes = dataset("demo_quotes", "product", QUOTE, ("cement~d", "Sement M500")).model_copy(
+        update=synthetic
+    )
+    demo_retail = dataset("demo_retail", "product", QUOTE, ("flour~d", "Un")).model_copy(
+        update={**synthetic, "market_type": "retail"}
+    )
+    catalog = [real, demo_quotes, demo_retail]
+    counts = {
+        ("quotes", "cement~a", "exchange_quote"): cov(4),
+        ("demo_quotes", "cement~d", "exchange_quote"): cov(
+            6
+        ),  # better covered, still not chosen over real data
+        ("demo_retail", "flour~d", "exchange_quote"): cov(5),
+    }
+    demo = frozenset({"demo_quotes", "demo_retail"})
+    offered = {
+        s.state.dataset_id: s for s in suggestions(frozenset(), catalog, counts, demo) if not s.requires
+    }
+    assert set(offered) == {"quotes", "demo_retail"}  # real quotes answer; no real retail dataset does
+    assert not offered["quotes"].demo and offered["demo_retail"].demo  # the screen badges it
+    # a real dataset that cannot answer (one observed period) leaves its question to the demo
+    thin = {**counts, ("quotes", "cement~a", "exchange_quote"): cov(1)}
+    offered = {s.state.dataset_id: s for s in suggestions(frozenset(), catalog, thin, demo) if not s.requires}
+    assert set(offered) == {"demo_quotes", "demo_retail"} and all(s.demo for s in offered.values())
+
+
+def test_the_snapshot_names_its_demo_datasets(tmp_path: Path) -> None:
+    path = tmp_path / "demo.duckdb"
+    build_fixture_snapshot(path)
+    with duckdb.connect(str(path)) as con:
+        assert module.demo_datasets(con) == frozenset()
+        con.execute("INSERT INTO meta.dataset_demo VALUES ('fixture_registry', 'test', '1', '0')")
+        assert module.demo_datasets(con) == {"fixture_registry"}
+        con.execute("DROP TABLE meta.dataset_demo")
+        assert module.demo_datasets(con) == frozenset()  # a snapshot built before the table existed
+
+
 # ------------------------------------------------------------------------------------- the real fixture snapshot
 
 DAILY = "fixture_uzex_daily"  # min/max range series of sellers (range_min and range_max rows)

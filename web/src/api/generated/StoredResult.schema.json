@@ -392,6 +392,11 @@
    "default": false,
    "title": "Truncated",
    "type": "boolean"
+  },
+  "demo": {
+   "default": false,
+   "title": "Demo",
+   "type": "boolean"
   }
  },
  "required": [
