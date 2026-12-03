@@ -1,4 +1,4 @@
-import { Color, Mesh } from 'three'
+import { Color, InstancedMesh, Mesh } from 'three'
 import { describe, expect, it } from 'vitest'
 import { MascotController } from './controller'
 import { FALLBACK, emissive } from './palette'
@@ -14,27 +14,21 @@ const settle = (state: MascotState) => {
 }
 
 describe('rig', () => {
-  it('is smooth geometry of a few hundred draw-cheap meshes, with nothing left over after dispose', () => {
+  it('is voxels: unit cubes instanced per part, a few dozen draw calls', () => {
     const rig = buildRig(FALLBACK)
-    let meshes = 0
-    let triangles = 0
+    let cubes = 0
     rig.root.traverse((o) => {
-      if (o instanceof Mesh) {
-        meshes += 1
-        const index = o.geometry.index
-        triangles += (index ? index.count : o.geometry.attributes.position.count) / 3
-      }
+      if (o instanceof InstancedMesh) cubes += o.count
     })
-    expect(meshes).toBeLessThan(40)
-    expect(triangles).toBeLessThan(40_000)
+    expect(cubes).toBeGreaterThan(200)
+    expect(rig.drawCalls).toBeLessThan(40)
     rig.dispose()
   })
 
-  it('shows the slate only while presenting and the scan only while thinking', () => {
+  it('shows the slate only while presenting', () => {
     for (const state of MASCOT_STATES) {
       const rig = settle(state)
       expect(rig.parts.slate.visible).toBe(state === 'presenting')
-      expect(rig.parts.scan.visible).toBe(state === 'thinking')
       rig.dispose()
     }
   })
@@ -44,19 +38,28 @@ describe('rig', () => {
     const amber = new Color(emissive(FALLBACK.warning, 0.58))
     const critical = new Color(emissive(FALLBACK.critical, 0.5))
     for (const state of MASCOT_STATES) {
-      const visor = settle(state).lit.visor.emissive
+      const mouth = settle(state).lit.mouth.emissive
       const expected = state === 'warning' ? amber : state === 'error' ? critical : accent
-      expect(visor.getHex()).toBe(expected.getHex())
+      expect(mouth.getHex()).toBe(expected.getHex())
     }
   })
 
-  it('error dims the visor below every other state', () => {
-    const glow = (s: MascotState) => settle(s).lit.visor.emissiveIntensity
+  it('error dims the lights below every other state and lowers the lids', () => {
+    const glow = (s: MascotState) => settle(s).lit.antenna.emissiveIntensity
     for (const state of MASCOT_STATES.filter((s) => s !== 'error')) expect(glow('error')).toBeLessThan(glow(state))
+    expect(settle('error').parts.lidL.visible).toBe(true)
+    expect(settle('idle').parts.lidL.visible).toBe(false)
   })
 
   it('presenting lifts the right arm', () => {
     expect(settle('presenting').parts.armR.rotation.x).toBeLessThan(-0.5)
     expect(settle('idle').parts.armR.rotation.x).toBe(-0)
+  })
+
+  it('has eyes with pupils on the face screen', () => {
+    const rig = settle('idle')
+    expect(rig.parts.pupilL).toBeInstanceOf(Mesh)
+    expect(rig.parts.pupilR.position.x).toBeGreaterThan(rig.parts.pupilL.position.x)
+    rig.dispose()
   })
 })
