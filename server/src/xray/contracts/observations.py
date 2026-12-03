@@ -36,6 +36,7 @@ from xray.contracts.analytics import StrictModel
 from xray.core.schemas import ApiModel, Provenance
 
 SERIES_TABLE = "series"
+REGIONS_TABLE = "regions"  # GET /observations/regions: one period of one series across regions or districts
 RANGE_PAIR = "range"  # price_type for a dataset's range_min/range_max pair: columns value_min and value_max
 
 
@@ -49,6 +50,16 @@ class ObservationSeriesRequest(StrictModel):
     )
     date_from: date | None = None
     date_to: date | None = None
+
+
+class ObservationRegionsRequest(StrictModel):
+    """One period of one series across the geographic units its price type is published for (region or district),
+    e.g. narx.stat.uz average_market for all 14 regions in one week: the command center's regional map."""
+
+    dataset_id: str
+    product_key: str
+    price_type: str  # a price type whose geography is region or district (the min/max pair is not mapped)
+    period: date | None = None  # any day of the period in the dataset's frequency; None: the newest with data
 
 
 class FactorSeriesRequest(StrictModel):
@@ -79,6 +90,10 @@ class ObservationPriceType(ApiModel):
     price_type: str
     label_uz: str
     primary: bool
+    # The geographic level of this price type's series: from the statistics' own level (region_aggregate -> region,
+    # city_aggregate -> city, district_aggregate -> district), else the level the source states (an exchange's
+    # quotes are national), else region when every row names one. None: not known.
+    geography: Literal["national", "region", "city", "district"] | None = None
 
 
 class ObservationDatasetOut(ApiModel):
@@ -91,7 +106,9 @@ class ObservationDatasetOut(ApiModel):
     entity_level: Literal[
         "seller", "product"
     ]  # seller-level series, or product-level (aggregate or quotation) only
-    geography: Literal["national", "region", "city", "district"]
+    # The coarsest level among the price types; "national" only where the source states it. None: no level is
+    # known (an upload whose rows name no region).
+    geography: Literal["national", "region", "city", "district"] | None
     freq: Literal["day", "week", "month"]
     product_keys: list[ObservationProductKey]
     price_types: list[ObservationPriceType]

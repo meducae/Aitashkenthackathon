@@ -9,6 +9,9 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ApiProblem, rawFetch } from '../../api/client'
 import { cellOf, newShock, tableOf } from './model'
 import type { components } from '../../api/generated/openapi'
+import type { ChartDescriptor, ResultColumn } from '../../api/generated/contracts'
+import type { TableLike } from '../../charts/buildOption'
+import { formatDate } from '../../lib/format'
 import type { AnalyticResult, ResultTable, ShockSpec } from './types'
 
 export type ObservationDataset = components['schemas']['ObservationDatasetOut']
@@ -214,4 +217,40 @@ export function eligibleDatasets(all: readonly ObservationDataset[], evaluation:
       (evaluation || d.data_class !== 'synthetic_evaluation') &&
       d.price_types.some((p) => (PRICE_TYPES as readonly string[]).includes(p.price_type)),
   )
+}
+
+export const AFTER_ONE_MONTH = '+1 oy (shartli)'
+
+/** The chart's table and descriptor: one row per observed day, then the scenario's end point. Exported for tests. */
+export function scenarioChart(lookback: ResultTable, row: EntityRow, entityLabel: string, observedLabel: string) {
+  const points = lookback.rows
+    .map((r) => ({ date: String(cellOf(lookback, r, 'obs_date')).slice(0, 10), price: cellOf(lookback, r, 'price') }))
+    .filter((p): p is { date: string; price: number } => typeof p.price === 'number')
+  const base = row.base_date?.slice(0, 10) ?? null
+  const baseIndex = base ? points.findIndex((p) => p.date === base) : -1
+  const hasScenario = baseIndex >= 0 && row.scenario_price !== null
+  const unit = row.unit ?? null
+  const columns: ResultColumn[] = [
+    { name: 'day', type: 'string', role: 'dimension', label_uz: 'Kun' },
+    { name: 'observed', type: 'number', role: 'measure', label_uz: `Kuzatilgan narx · ${entityLabel}`, unit },
+    { name: 'scenario', type: 'number', role: 'measure', label_uz: 'Bir oylik ssenariy (hisoblangan, shartli)', unit },
+  ]
+  const rows: unknown[][] = points.map((p, i) => [formatDate(p.date), p.price, hasScenario && i === baseIndex ? p.price : null])
+  if (hasScenario) rows.push([AFTER_ONE_MONTH, null, row.scenario_price])
+  const table: TableLike = { columns, rows }
+  const descriptor: ChartDescriptor = {
+    protocol_version: 'chart.v1',
+    chart_type: 'line',
+    title: `${entityLabel}: kuzatilgan narx va bir oylik ssenariy`,
+    description: `${observedLabel}: uzluksiz chiziq. ${hasScenario ? 'Bir oylik ssenariy: uzuk chiziq, hisoblangan va shartli.' : 'Ssenariy natijasi yo‘q.'}`,
+    query_result_id: `price-scenario:${entityLabel}`,
+    x_axis: { column: 'day', scale: 'category' },
+    y_axes: [{ column: 'observed', label: 'Narx' }],
+    series: [
+      { y_column: 'observed', role: 'primary', kind: 'line' },
+      ...(hasScenario ? [{ y_column: 'scenario', role: 'scenario' as const, kind: 'line' as const }] : []),
+    ] as ChartDescriptor['series'],
+    annotations: hasScenario ? [{ kind: 'vline', x: formatDate(points[baseIndex].date), label: 'Asos kuni', severity: 'info' }] : [],
+  }
+  return { table, descriptor, hasScenario }
 }

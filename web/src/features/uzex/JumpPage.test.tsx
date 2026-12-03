@@ -131,7 +131,10 @@ describe('JumpPage', () => {
   it('is reached from an episode on the series page', async () => {
     stubApi(routes)
     renderAt('/uzex/E1?dataset=uzex_sugar&product=sugar&price_type=range_min&episode=E1%3A2024-01-03')
-    fireEvent.click(await screen.findByRole('link', { name: 'Shu kunlarda barcha sotuvchilar' }, { timeout: SLOW }))
+    const jump = await screen.findByRole('link', { name: 'Shu kunlarda barcha sotuvchilar' }, { timeout: SLOW })
+    // Beside it, the investigation entry for this episode (scoped to its product, days and class).
+    expect(within(jump.parentElement!).getByRole('button', { name: /Tekshiruv ochish/ })).toBeTruthy()
+    fireEvent.click(jump)
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe(JUMP), { timeout: SLOW })
     expect(await screen.findByRole('list', { name: 'Sotuvchilar' }, { timeout: SLOW })).toBeTruthy()
   })

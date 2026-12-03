@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
 import { ToastProvider } from '../../design-system/components'
-import { DATASETS, enterpriseSeries, matrix, row } from './fixtures.test-helpers'
+import { DATASETS, enterpriseSeries, matrix, row, signal } from './fixtures.test-helpers'
 import SeriesPage from './SeriesPage'
 import { installLayoutStubs } from './testEnv.test-helpers'
 import UzexPage from './UzexPage'
@@ -194,6 +194,36 @@ describe('UzexPage', () => {
     expect(lineageCalls.length).toBeGreaterThan(0)
     expect(screen.getAllByText(/holati: \d{2}\.\d{2}\.\d{4}/).length).toBeGreaterThan(0)
     expect(screen.queryByText('eskirgan')).toBeNull()
+  })
+
+  it('looks up the open cases of all the series signals once, and links each card to its own case', async () => {
+    const second = signal({ id: 's2', signal_key: 'persistent:E1:2024-01-05', kind: 'persistent_price_increase', title: 'Barqaror o‘sish' })
+    const caseCalls: URL[] = []
+    stubApi((url) => {
+      if (url.pathname.endsWith('/api/v1/cases')) {
+        caseCalls.push(url)
+        return {
+          body: {
+            items: [
+              { id: 'c-open', status: 'in_review', matched_signal_keys: ['sudden:E1:2024-01-05'] },
+              // A closed case does not count as the signal's open investigation.
+              { id: 'c-closed', status: 'closed_no_action', matched_signal_keys: ['persistent:E1:2024-01-05'] },
+            ],
+          },
+        }
+      }
+      if (url.pathname.includes('/surveillance/uzex/enterprises/')) return { body: enterpriseSeries({ signals: [signal(), second] }) }
+      return routes(url)
+    })
+    renderAt('/uzex/E1?dataset=uzex_sugar&product=sugar&price_type=range_min&date=2024-01-05')
+    const sudden = (await screen.findAllByRole('article', { name: 'Keskin kunlik o‘sish' }, { timeout: SLOW }))[0]
+    expect(await within(sudden).findByRole('link', { name: 'Gipotezalar' }, { timeout: SLOW })).toBeTruthy()
+    expect(within(sudden).getByRole('link', { name: 'Gipotezalar' }).getAttribute('href')).toBe('/tekshiruvlar/c-open/gipotezalar')
+    const persistent = screen.getAllByRole('article', { name: 'Barqaror o‘sish' })[0]
+    expect(within(persistent).getByRole('button', { name: 'Tekshiruv ochish' })).toBeTruthy()
+    // Every card on the page shared one request carrying both keys.
+    expect(caseCalls).toHaveLength(1)
+    expect(caseCalls[0].searchParams.getAll('signal_key').sort()).toEqual(['persistent:E1:2024-01-05', 'sudden:E1:2024-01-05'])
   })
 
   it('shows no owner identifier for a synthetic sample series (sellers appear as codes only)', async () => {

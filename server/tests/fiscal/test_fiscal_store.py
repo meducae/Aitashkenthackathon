@@ -13,6 +13,7 @@ from uuid import UUID
 
 import duckdb
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import func, select
 
 from xray.core.errors import UnprocessableData
@@ -181,7 +182,7 @@ def test_test_fixture_refused_outside_tests(db: Any, imported: dict[str, Any]) -
     with pytest.raises(UnprocessableData) as exc:
         paths.stage_export(
             db, LocalObjectStore(get_settings().objects_dir), data, original_name="t.csv",
-            settings=get_settings().model_copy(update={"env": "dev"}),
+            settings=get_settings().model_copy(update={"env": "dev", "pseudonym_key": SecretStr("k" * 32)}),
         )  # fmt: skip
     assert exc.value.code == "test_fixture_refused" and db.execute(count).scalar_one() == before
 

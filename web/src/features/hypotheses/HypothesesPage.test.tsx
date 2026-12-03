@@ -5,8 +5,9 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
-import { ACTIONS, CASE, EVALUATION, EVENT, explanation, GRAPH, MATRIX, oe } from './fixtures.test-helpers'
+import { ACTIONS, CASE, EVALUATION, EVENT, explanation, GRAPH, MATRIX, oe, row, RUN } from './fixtures.test-helpers'
 import HypothesesPage from './HypothesesPage'
+import { HypothesisSummary } from './summary'
 
 const permissions = new Set<string>()
 vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
@@ -22,6 +23,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 type Answer = { status?: number; body: unknown }
+const page = <T,>(items: T[]) => ({ items, total: items.length, limit: 100, offset: 0 })
 type Routes = Record<string, Answer | ((url: URL, init?: RequestInit) => Answer)>
 
 /** Answers by path; anything unlisted is a 404 problem, so an unexpected request shows up as a failure. */
@@ -46,7 +48,8 @@ configure({ asyncUtilTimeout: 5000 })
 
 const BASE: Routes = {
   'GET /api/v1/cases/case-1': { body: CASE },
-  'GET /api/v1/cases/case-1/market-events': { body: [EVENT] },
+  'GET /api/v1/cases/case-1/market-events': { body: page([EVENT]) },
+  'GET /api/v1/cases/case-1/hypothesis-records': { body: page([]) },
   'GET /api/v1/cases/case-1/hypotheses': { body: MATRIX },
   'GET /api/v1/cases/case-1/market-events/ev-1/observed-expected': { body: oe(true) },
   'GET /api/v1/price-explanations/expl-1': { body: explanation(true) },
@@ -127,6 +130,33 @@ describe('HypothesesPage', () => {
     await waitFor(() => expect(calls.some((c) => c.url.pathname === '/api/v1/sources/lineage' && c.url.searchParams.get('dataset_id') === 'test_dataset')).toBe(true))
   })
 
+  it('does not carry a cancelled review note over to the next review', async () => {
+    stubApi(BASE)
+    renderPage()
+    const queue = await screen.findByRole('list', { name: 'Dalil so‘rovlari' }, WAIT)
+    const first = queue.children[0] as HTMLElement
+    fireEvent.click(within(first).getByRole('button', { name: 'So‘ralgan' }))
+    let dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Izoh' }), { target: { value: 'qoralama' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Bekor qilish' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(within(first).getByRole('button', { name: 'So‘ralgan' }))
+    dialog = await screen.findByRole('dialog')
+    expect((within(dialog).getByRole('textbox', { name: 'Izoh' }) as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('opens the counterfactual laboratory from the inspector as a separate drawer labelled as simulation', async () => {
+    stubApi(BASE)
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /H01 Umumiy ulgurji xarajat shoki: batafsil/ }, WAIT))
+    const inspector = await screen.findByRole('region', { name: /Dalillar inspektori/ })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(await within(inspector).findByRole('button', { name: 'Kontrfaktual laboratoriya' }, WAIT))
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByText(/simulyatsiya/)).toBeTruthy()
+    expect(await within(drawer).findByText(/simulyator bu mexanizmni takrorlay olmaydi/, undefined, WAIT)).toBeTruthy()
+  })
+
   it('draws the expected interval and the waterfall only when the model supports them', async () => {
     stubApi(BASE)
     renderPage()
@@ -157,10 +187,10 @@ describe('HypothesesPage', () => {
   it('shows evidence requests in rank order with their review state', async () => {
     stubApi(BASE)
     renderPage()
-    const queue = await screen.findByRole('region', { name: 'Dalil so‘rovlari' }, WAIT)
-    const rows = within(queue).getAllByRole('row').slice(1)
-    expect(rows.map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual(['1', '2'])
-    expect(within(rows[1]).getByText('So‘ralgan')).toBeTruthy()
+    const queue = await screen.findByRole('list', { name: 'Dalil so‘rovlari' }, WAIT)
+    const items = [...queue.children] as HTMLElement[]
+    expect(items.map((li) => li.firstElementChild?.textContent)).toEqual(['Navbat 1', 'Navbat 2'])
+    expect(within(items[1]).getByText('So‘ralgan')).toBeTruthy()
   })
 
   it('records a review step with a note through the API', async () => {
@@ -169,8 +199,8 @@ describe('HypothesesPage', () => {
       'POST /api/v1/evidence-requests/req-1/review': (_u, init) => ({ body: { ...ACTIONS.evidence_requests[1], review_status: JSON.parse(String(init?.body)).to } }),
     })
     renderPage()
-    const queue = await screen.findByRole('region', { name: 'Dalil so‘rovlari' }, WAIT)
-    const first = within(queue).getAllByRole('row')[1]
+    const queue = await screen.findByRole('list', { name: 'Dalil so‘rovlari' }, WAIT)
+    const first = queue.children[0] as HTMLElement
     fireEvent.click(within(first).getByRole('button', { name: 'So‘ralgan' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Izoh' }), { target: { value: 'Rasmiy so‘rov yuborildi' } })
@@ -181,11 +211,95 @@ describe('HypothesesPage', () => {
     expect(JSON.parse(String(post?.init?.body))).toEqual({ to: 'requested', note: 'Rasmiy so‘rov yuborildi', evidence_id: null })
   })
 
+  it('labels a retrospective run and evaluation, never as a real-time result', async () => {
+    stubApi({
+      ...BASE,
+      'GET /api/v1/cases/case-1/hypotheses': {
+        body: { ...MATRIX, run: { ...RUN, retrospective: true, retrospective_reasons_uz: ['narx.stat.uz fayli: e’lon sanasi noma’lum'] }, rows: [row({ hypothesis_id: 'H01', retrospective: true })] },
+      },
+      'GET /api/v1/hypothesis-evaluations/eval-H01': { body: { ...EVALUATION, retrospective: true, retrospective_reasons_uz: [] } },
+    })
+    renderPage()
+    const matrix = await screen.findByRole('region', { name: 'Gipotezalar jadvali' }, WAIT)
+    expect(within(matrix).getByText('retrospektiv')).toBeTruthy()
+    expect(screen.getAllByText(/retrospektiv: narx\.stat\.uz fayli: e’lon sanasi noma’lum/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/retrospektiv holat sanasi \(real vaqt emas\)/)).toBeTruthy()
+    fireEvent.click(within(matrix).getByRole('button', { name: /H01 .*: batafsil/ }))
+    const inspector = await screen.findByRole('region', { name: /Dalillar inspektori/ })
+    // Without reasons from the engine the label still says why it is not real time.
+    expect(await within(inspector).findByText(/retrospektiv: e’lon sanasi noma’lum/)).toBeTruthy()
+  })
+
+  it('uploads a document to the case, then attaches the record that references it', async () => {
+    const calls = stubApi({
+      ...BASE,
+      'POST /api/v1/cases/case-1/attachments': { body: { id: 'att-9', kind: 'attachment', data_class: 'observed_public', title: 'Hisob-faktura', content_sha256: 'b'.repeat(64), media_type: 'application/pdf', created_at: '2026-12-02T09:00:00Z' } },
+      'POST /api/v1/cases/case-1/hypothesis-records': { body: {} },
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Dalil biriktirish' }, WAIT))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Sarlavha/ }), { target: { value: 'Hisob-faktura' } })
+    const input = dialog.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['%PDF'], 'faktura.pdf', { type: 'application/pdf' })] } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Biriktirish' }))
+    await waitFor(() => expect(calls.some((c) => c.url.pathname.endsWith('/hypothesis-records') && c.init?.method === 'POST')).toBe(true))
+    const upload = calls.find((c) => c.url.pathname === '/api/v1/cases/case-1/attachments')
+    const form = upload?.init?.body
+    expect(form).toBeInstanceOf(FormData)
+    expect(form instanceof FormData ? form.get('data_class') : null).toBe('observed_public')
+    const record = JSON.parse(String(calls.find((c) => c.url.pathname.endsWith('/hypothesis-records') && c.init?.method === 'POST')?.init?.body))
+    expect(record).toMatchObject({ event_id: 'ev-1', title: 'Hisob-faktura', attachment_evidence_id: 'att-9', hypothesis_ids: ['H03'], verified: false, records: [] })
+    expect(record).not.toHaveProperty('document')
+  })
+
+  it('references an attachment the case already holds without uploading again', async () => {
+    const attachment = { id: 'att-1', kind: 'attachment', data_class: 'observed_public', title: 'Shartnoma', content_sha256: 'c'.repeat(64), media_type: 'application/pdf', created_at: '2026-12-01T09:00:00Z' }
+    const calls = stubApi({
+      ...BASE,
+      'GET /api/v1/cases/case-1': { body: { ...CASE, evidence: [attachment] } },
+      'POST /api/v1/cases/case-1/hypothesis-records': { body: {} },
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Dalil biriktirish' }, WAIT))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Sarlavha/ }), { target: { value: 'Shartnoma bandi' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Biriktirish' }))
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'POST')).toBe(true))
+    expect(calls.some((c) => c.url.pathname.endsWith('/attachments'))).toBe(false)
+    expect(JSON.parse(String(calls.find((c) => c.init?.method === 'POST')?.init?.body)).attachment_evidence_id).toBe('att-1')
+  })
+
+  it('lists the event’s records and withdraws an active one with a reason', async () => {
+    const record = {
+      record_id: 'rec-1', case_id: 'case-1', event_id: 'ev-1', title: 'Xarid hisob-fakturasi', data_class: 'observed_public', hypothesis_ids: ['H01'],
+      request_id: null, attachment_evidence_id: 'att-1', records: [], verified: true, verified_by: { id: 'u1', username: 't', display_name: 'Test tahlilchi' },
+      verified_at: '2026-12-01T10:00:00Z', status: 'active', supersedes: null, superseded_by: null, withdrawn_reason: null, note: null,
+      created_by: { id: 'u1', username: 't', display_name: 'Test tahlilchi' }, created_at: '2026-12-01T10:00:00Z',
+    }
+    const calls = stubApi({
+      ...BASE,
+      'GET /api/v1/cases/case-1/hypothesis-records': { body: page([record, { ...record, record_id: 'rec-0', event_id: 'other-event', title: 'Boshqa hodisa' }]) },
+      'POST /api/v1/hypothesis-records/rec-1/withdraw': { body: { ...record, status: 'withdrawn' } },
+    })
+    renderPage()
+    const list = await screen.findByRole('region', { name: 'Tahlilchi yozuvlari' }, WAIT)
+    expect(within(list).getAllByRole('row')).toHaveLength(2)
+    expect(within(list).getByText(/Ha, Test tahlilchi/)).toBeTruthy()
+    fireEvent.click(within(list).getByRole('button', { name: 'Qaytarib olish' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Sabab/ }), { target: { value: 'Noto‘g‘ri hujjat' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Qaytarib olish' }))
+    await waitFor(() => expect(calls.some((c) => c.init?.method === 'POST')).toBe(true))
+    expect(JSON.parse(String(calls.find((c) => c.init?.method === 'POST')?.init?.body))).toEqual({ reason: 'Noto‘g‘ri hujjat' })
+  })
+
   it('keeps a closed case read-only', async () => {
     stubApi({ ...BASE, 'GET /api/v1/cases/case-1': { body: { ...CASE, status: 'closed_no_action' } } })
     renderPage()
     expect(await screen.findByText('Tekshiruv yopilgan')).toBeTruthy()
-    await screen.findByRole('region', { name: 'Dalil so‘rovlari' }, WAIT)
+    const queue = await screen.findByRole('list', { name: 'Dalil so‘rovlari' }, WAIT)
+    expect(within(queue).queryAllByRole('button', { name: 'So‘ralgan' })).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Qayta hisoblash' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Dalil biriktirish' })).toBeNull()
   })
@@ -193,20 +307,20 @@ describe('HypothesesPage', () => {
   it('offers the case’s signal as an event when the case has none', async () => {
     const calls = stubApi({
       ...BASE,
-      'GET /api/v1/cases/case-1/market-events': { body: [] },
+      'GET /api/v1/cases/case-1/market-events': { body: page([]) },
       'POST /api/v1/cases/case-1/market-events': { body: EVENT },
     })
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Hodisa sifatida olish' }))
     await waitFor(() => expect(calls.some((c) => c.init?.method === 'POST')).toBe(true))
-    expect(JSON.parse(String(calls.find((c) => c.init?.method === 'POST')?.init?.body))).toEqual({ origin: 'surveillance_signal', signal_id: 'sig-1' })
+    expect(JSON.parse(String(calls.find((c) => c.init?.method === 'POST')?.init?.body))).toEqual({ origin: 'signal', signal_id: 'sig-1' })
   })
 
   it('offers a scope-only case’s own interval as an event, saying when it is the market median series', async () => {
     const calls = stubApi({
       ...BASE,
       'GET /api/v1/cases/case-1': { body: { ...CASE, signals: [], dataset_id: 'test_dataset', product_key: 'test~product', period_start: '2026-11-03', period_end: '2026-11-04' } },
-      'GET /api/v1/cases/case-1/market-events': { body: [] },
+      'GET /api/v1/cases/case-1/market-events': { body: page([]) },
       'POST /api/v1/cases/case-1/market-events': { body: EVENT },
     })
     renderPage()
@@ -232,5 +346,35 @@ describe('HypothesesPage', () => {
     stubApi({ ...BASE, 'GET /api/v1/cases/case-1': { status: 404, body: { title: 'Topilmadi', status: 404, detail: 'case', code: 'case_not_found' } } })
     renderPage()
     expect(await screen.findByText('Tekshiruv topilmadi')).toBeTruthy()
+  })
+})
+
+describe('HypothesisSummary for the case page', () => {
+  function renderSummary() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <HypothesisSummary caseId="case-1" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('shows the states of the latest run and the open evidence requests, with a link into the workspace', async () => {
+    stubApi(BASE)
+    renderSummary()
+    const states = await screen.findByRole('list', { name: 'Gipotezalar holati' }, WAIT)
+    expect(within(states).getAllByRole('listitem').length).toBeGreaterThan(0)
+    expect(states.textContent).toContain('H01')
+    expect(await screen.findByText(/Ochiq dalil so‘rovlari: /, undefined, WAIT)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Gipotezalar ish maydonini ochish' }).getAttribute('href')).toBe('/tekshiruvlar/case-1/gipotezalar')
+  })
+
+  it('draws nothing while the case has no market event', async () => {
+    const calls = stubApi({ ...BASE, 'GET /api/v1/cases/case-1/market-events': { body: page([]) } })
+    const { container } = renderSummary()
+    await waitFor(() => expect(calls.some((c) => c.url.pathname.endsWith('/market-events'))).toBe(true))
+    expect(container.textContent).toBe('')
   })
 })

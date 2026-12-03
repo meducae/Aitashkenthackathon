@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from sqlalchemy import MetaData
 
-SCHEMAS = ("iam", "audit", "ops", "src", "ref", "reg", "fiscal", "ana", "sim", "inv", "ai")
+SCHEMAS = ("iam", "audit", "ops", "src", "ref", "reg", "fiscal", "ana", "sim", "inv", "ai", "hyp")
 
 NAMING = {
     "ix": "ix_%(table_name)s_%(column_0_N_name)s",

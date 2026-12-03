@@ -75,3 +75,25 @@ def test_audit_verification_is_typed_and_user_creation_names_its_actor(client, u
             )
         ).scalar_one()
     assert details["actor_username"] == admin["user"]["username"]
+
+
+def test_a_denial_recorded_inside_a_handler_reaches_the_audit_trail(engine) -> None:
+    from xray.modules.iam.deps import record_denial
+
+    record_denial(
+        actor_id=None,
+        actor_username="lead.denial.check",
+        resource_type="service",
+        resource_id="investigations.add_evidence",
+        permission="cases.edit",
+    )
+    with engine.connect() as conn:
+        row = conn.execute(
+            text(
+                "SELECT outcome, resource_type, resource_id, details FROM audit.events "
+                "WHERE action = 'authz.denied' AND actor_username = 'lead.denial.check'"
+            )
+        ).one()
+    assert row.outcome == "denied" and row.resource_type == "service"
+    assert row.resource_id == "investigations.add_evidence"
+    assert row.details == {"reason": "missing_permission", "permission": "cases.edit"}

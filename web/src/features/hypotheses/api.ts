@@ -7,12 +7,13 @@ import { getJson, rawFetch } from '../../api/client'
 import type { ExplanationOut } from '../../api/generated/contracts'
 import type {
   AnalystEvidenceCreate,
+  AnalystEvidenceOut,
+  AnalystEvidenceWithdraw,
   CounterfactualComparison,
   CounterfactualCompareRequest,
   CounterfactualSpec,
   EvaluationReview,
   EvidenceGraph,
-  EvidenceItem,
   EvidenceRequest,
   EvidenceRequestReview,
   HypothesisDefinitionOut,
@@ -26,6 +27,25 @@ import type {
   RecalculateRequest,
   RecommendedActions,
 } from './contract.draft'
+
+/** A paged list (core.schemas.Page). */
+interface Page<T> {
+  items: T[]
+  total?: number | null
+  limit: number
+  offset: number
+}
+
+/** A case attachment as the investigations module returns it (EvidenceOut); the server computes its sha256. */
+export interface CaseAttachment {
+  id: string
+  kind: string
+  data_class: string
+  title: string
+  content_sha256: string
+  media_type: string | null
+  created_at: string
+}
 
 /** The fields of the investigations module's CaseDetail (contracts/investigations.py) this workspace reads. */
 export interface CaseSignalRef {
@@ -50,14 +70,18 @@ export interface CaseRef {
   signals: CaseSignalRef[]
   /** What the current user may do on this case: edit, assign, decide, export. */
   permissions: string[]
+  /** The case's evidence, uploaded attachments among them (an analyst record references one). */
+  evidence?: CaseAttachment[]
   /** The case's scope (CaseSummary), set when it was opened from a product, period or district view. */
   dataset_id?: string | null
   product_key?: string | null
   region_id?: string | null
   period_start?: string | null
   period_end?: string | null
-  /** The scope's sellers or district aggregates (CaseCreate.entity_ids, pending migration 0008); empty: the market. */
+  /** The scope's sellers or district aggregates (CaseCreate.entity_ids); empty: the market. */
   entity_ids?: string[]
+  /** The area an aggregate covers, opaque text on the server (marketId.ts checks it before it is used). */
+  market_id?: string | null
 }
 
 const V1 = '/api/v1'
@@ -72,6 +96,7 @@ export const hypKeys = {
   graph: (caseId: string, runId: string) => ['hypotheses', caseId, 'graph', runId] as const,
   evaluation: (evaluationId: string) => ['hypotheses', 'evaluation', evaluationId] as const,
   actions: (caseId: string, runId: string) => ['hypotheses', caseId, 'actions', runId] as const,
+  records: (caseId: string) => ['hypotheses', caseId, 'records'] as const,
   explanation: (id: string) => ['price-explanations', id] as const,
   registry: ['hypotheses', 'registry'] as const,
   all: (caseId: string) => ['hypotheses', caseId] as const,
@@ -87,7 +112,7 @@ export function useCase(caseId: string) {
 }
 
 export function useMarketEvents(caseId: string) {
-  return useQuery({ queryKey: hypKeys.events(caseId), queryFn: () => getJson<MarketEvent[]>(`${V1}/cases/${enc(caseId)}/market-events`) })
+  return useQuery({ queryKey: hypKeys.events(caseId), queryFn: async () => (await getJson<Page<MarketEvent>>(`${V1}/cases/${enc(caseId)}/market-events`, { limit: 100 })).items })
 }
 
 export function useMatrix(caseId: string, eventId: string | null, runId?: string) {
@@ -101,7 +126,7 @@ export function useMatrix(caseId: string, eventId: string | null, runId?: string
 export function useRuns(caseId: string, eventId: string | null) {
   return useQuery({
     queryKey: hypKeys.runs(caseId, eventId ?? ''),
-    queryFn: () => getJson<HypothesisRunSummary[]>(`${V1}/cases/${enc(caseId)}/hypothesis-runs`, { event_id: eventId }),
+    queryFn: async () => (await getJson<Page<HypothesisRunSummary>>(`${V1}/cases/${enc(caseId)}/hypothesis-runs`, { event_id: eventId, limit: 100 })).items,
     enabled: Boolean(eventId),
   })
 }
@@ -194,8 +219,41 @@ export function useReviewEvaluation(caseId: string) {
   })
 }
 
-export function useAttachEvidence(caseId: string) {
-  return useCaseMutation<AnalystEvidenceCreate, EvidenceItem>(caseId, () => `${V1}/cases/${enc(caseId)}/hypotheses/evidence`)
+/** The case's analyst records, newest first, with their status (active, superseded, withdrawn). */
+export function useRecords(caseId: string) {
+  return useQuery({
+    queryKey: hypKeys.records(caseId),
+    queryFn: async () => (await getJson<Page<AnalystEvidenceOut>>(`${V1}/cases/${enc(caseId)}/hypothesis-records`, { limit: 100 })).items,
+  })
+}
+
+/** Uploads a document as case evidence (POST /cases/{id}/attachments, multipart); the case's evidence list refreshes. */
+export function useUploadAttachment(caseId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ file, title, data_class }: { file: File; title: string; data_class: string }) => {
+      const form = new FormData()
+      form.set('file', file)
+      form.set('title', title)
+      form.set('data_class', data_class)
+      const response = await rawFetch(`${V1}/cases/${enc(caseId)}/attachments`, { method: 'POST', body: form })
+      return (await response.json()) as CaseAttachment
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: hypKeys.case(caseId) }),
+  })
+}
+
+/** An authorized record referencing case attachment evidence; it enters the next run of the hypotheses it names. */
+export function useCreateRecord(caseId: string) {
+  return useCaseMutation<AnalystEvidenceCreate, AnalystEvidenceOut>(caseId, () => `${V1}/cases/${enc(caseId)}/hypothesis-records`)
+}
+
+export function useWithdrawRecord(caseId: string) {
+  return useCaseMutation<AnalystEvidenceWithdraw & { record_id: string }, AnalystEvidenceOut>(
+    caseId,
+    (b) => `${V1}/hypothesis-records/${enc(b.record_id)}/withdraw`,
+    (b): AnalystEvidenceWithdraw => ({ reason: b.reason }),
+  )
 }
 
 export function useCounterfactualSpec() {

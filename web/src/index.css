@@ -371,6 +371,7 @@ html.intro-lock body {
   opacity: 1;
 }
 
+/* Skip: an icon-only control without a frame (decision 49), a 44 px target, a visible focus ring. */
 .intro-skip {
   position: fixed;
   right: var(--pad);
@@ -378,31 +379,25 @@ html.intro-lock body {
   z-index: 40;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  font: 500 11px/1 var(--mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   color: var(--ink-2);
-  background: rgba(6, 7, 8, 0.6);
-  border: 1px solid var(--line);
+  background: none;
+  border: 0;
   cursor: pointer;
-  transition:
-    color 0.2s,
-    border-color 0.2s;
+  transition: color 0.2s;
 }
 
 .intro-skip:hover,
 .intro-skip:focus-visible {
   color: var(--ink);
-  border-color: var(--line-strong);
 }
 
-.intro-skip span {
-  color: var(--ink-3);
-  border: 1px solid var(--line);
-  padding: 2px 4px;
-  font-size: 9px;
+.intro-skip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .intro-loading {

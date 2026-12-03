@@ -96,7 +96,14 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
 def test_upload_permissions_and_guards(client: Any, users: Any, seeded: None, monkeypatch: Any) -> None:
     users.login(client, ["analyst"])
     files = {"file": ("uzex-synthetic-monitoring.v1.csv", SYNTHETIC_V1, "text/csv")}
-    assert client.post(f"{BASE}/price_observation_csv/files", files=files).status_code == 403
+    # analysts upload their own CSV v1 observations (observations.submit): past the permission to the next check
+    r = client.post(f"{BASE}/price_observation_csv/files", files=files)
+    assert r.status_code == 422 and r.json()["code"] == "data_class_required"
+    # ... and nothing else (sources.manage)
+    r = client.post(
+        f"{BASE}/narxstat_weekly/files", files={"file": ("narxtahlil-2026-11-25.csv", b"x", "text/csv")}
+    )
+    assert r.status_code == 403 and r.json()["code"] == "permission_denied"
     users.login(client, ["data_operator"])
     before = _objects()
     r = client.post(
@@ -231,6 +238,9 @@ def test_snapshot_build_promote_and_reads(client: Any, users: Any, engine: Any, 
     ).json()
     assert lineage["file"]["name"] == "uzex-synthetic-monitoring.csv" and lineage["line"] >= 2
     assert lineage["raw"]["sana"] == lineage["obs_date"] and lineage["ingestion_runs"]
+    for dataset_id, observation_id in (("uzex_monitoring", "eski:id"), ("csv_0000dead", obs_id)):
+        r = client.get(f"{BASE}/lineage", params={"dataset_id": dataset_id, "observation_id": observation_id})
+        assert r.status_code == 404 and r.json()["code"] == "observation_not_in_snapshot", r.json()
 
     r = client.post(
         f"{BASE}/quarantine/decisions",

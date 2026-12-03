@@ -20,6 +20,12 @@ Every row of those carries the `test_fixture` marker, and the import refuses a m
 - merchant: a keyed pseudonym of the TIN (`fiscal.merchants.tin_pseudonym`), shown as the code `M-xxxxxxxx`;
 - seller kind: `legal_entity`, `individual_entrepreneur` or `unknown`. A 14-digit TIN is a sole proprietor's personal
   ID, so it is only ever stored as the keyed hash;
+- the key: `XRAY_PSEUDONYM_KEY`. Outside the test suite, every fiscal write (manual entry, export upload) is refused
+  with 503 `pseudonym_key_missing` until it is set (`paths.pseudonym_key`). The development fallback key is printed in
+  the repository, and a TIN (10^9 values) or a structured personal ID hashed under it can be recovered by
+  enumeration. **No re-key:** clear TINs are never stored, so pseudonyms cannot be recomputed. Set the key once,
+  before the first real receipt. Changing it later gives every merchant a second code, so a key change starts a new
+  data epoch, recorded as one, and is never mixed silently;
 - branch (`fiscal.merchant_branches`: branch code, region, district);
 - amounts: the total (JAMI), the receipt discount, the VAT included in the total, and cash / card / other payments;
 - for a refund or correction, the original receipt's identity.
@@ -61,6 +67,15 @@ The upload is parsed in memory (`paths.stage_export`). Only its canonical, pseud
 - the line-numbered record errors;
 - the original's name, sha256, size, format, record count, safe column names (`^[a-z][a-z0-9_]{0,63}$` only, so a
   data row read as a header never stores its values) and dropped-field counts.
+
+The original's name is stored and audited with every run of 9 or more digits masked (`*`), so a TIN or personal
+ID in a file name never reaches the database or the audit log.
+
+**Temporary spool.** The server's multipart parser (Starlette) keeps an upload up to 1 MB in memory and spools a
+larger one to a temporary file in the system temp directory, deleted when the request ends. While the request is
+running, a clear export over 1 MB is on the server's disk. Before real exports arrive, that directory must be on
+encrypted or memory-backed storage, or the upload must change to a streaming body. This is recorded as a deployment
+requirement, not solved in code.
 
 **Access.** For now `fiscal.read` covers the receipts of both paths, shown as merchant codes (lead decision,
 2026-12-02). No authorized data exists yet. When access is granted, the data-sharing terms set the access model,
@@ -197,7 +212,9 @@ consistency conflicts and statistical anomalies.
 | FS02 | statistical_anomaly | low | Miqdor odatiydan katta | Miqdor shu MXIK va birlik median miqdoridan 50 baravar katta. |
 
 **Reliability state**, in order of precedence:
-1. the analyst's latest review decision, with its rationale (`restore` withdraws it);
+1. the analyst's latest review decision, with its rationale (`restore` withdraws it). A manual transcription is
+   capped: `accept` on it gives `accepted_with_limitations` (reason `review_accept_manual`), never `accepted` or
+   `verified`;
 2. corrected by a later receipt → `corrected`; refunds covering the total → `reversed`;
 3. a high-severity validation failure → `rejected`;
 4. a medium validation failure, or a medium or high consistency conflict → `quarantined`;

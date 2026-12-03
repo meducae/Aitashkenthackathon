@@ -7,7 +7,7 @@ import type { ChartTheme } from './theme'
 const theme: ChartTheme = {
   font: 'Onest', text: '#111', textMuted: '#666', grid: '#eee', axis: '#ccc', crosshair: '#999', background: '#fff',
   tooltipBg: '#fff', tooltipText: '#111', tooltipBorder: '#ccc', categorical: ['#002c7d', '#e69f00', '#009e73'],
-  roles: { primary: '#002c7d', group: '#d55e00', control: '#6b7280', benchmark: '#009e73', muted: '#c9ced6' },
+  roles: { primary: '#002c7d', group: '#d55e00', control: '#6b7280', benchmark: '#009e73', muted: '#c9ced6', scenario: '#6e4fc4' },
   up: '#00874f', down: '#d12c3a', critical: '#c8102e', warning: '#f2a531', sequential: ['#ebeff7', '#002c7d'],
 }
 
@@ -83,9 +83,12 @@ describe('buildOption', () => {
         ],
       },
       { ...table, rows: table.rows.slice(0, 2) }, theme, {},
-    ) as { series: { name: string; lineStyle: { type: string } }[] }
+    ) as { series: { name: string; lineStyle: { type: string; color?: string }; itemStyle?: { color?: string } }[] }
     const byName = Object.fromEntries(option.series.map((s) => [s.name, s.lineStyle.type]))
     expect(byName).toMatchObject({ Kuzatilgan: 'solid', Ssenariy: 'dashed' })
+    // Simulated output always wears the simulation violet, never an observed series' colour.
+    const scenario = option.series.find((s) => s.name === 'Ssenariy')!
+    expect(scenario.lineStyle.color ?? scenario.itemStyle?.color).toBe('#6e4fc4')
   })
 
   it('formats values with their unit', () => {

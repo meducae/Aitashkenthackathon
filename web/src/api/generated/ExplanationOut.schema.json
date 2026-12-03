@@ -80,6 +80,94 @@
    "title": "DataContext",
    "type": "object"
   },
+  "ExplanationPathStep": {
+   "description": "One grid period from the base to the end period, every value cumulative from the base (price ≈\nP_base · exp(value)). A missing period keeps observed_log null, never filled; expected values are null when the\ndecomposition is not valid.",
+   "properties": {
+    "period": {
+     "format": "date",
+     "title": "Period",
+     "type": "string"
+    },
+    "observed_log": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Observed Log"
+    },
+    "expected_log": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Expected Log"
+    },
+    "expected_low_log": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Expected Low Log"
+    },
+    "expected_high_log": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Expected High Log"
+    },
+    "contributions": {
+     "items": {
+      "$ref": "#/$defs/PathContribution"
+     },
+     "title": "Contributions",
+     "type": "array"
+    },
+    "residual_log": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Residual Log"
+    },
+    "n_obs": {
+     "title": "N Obs",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "period",
+    "observed_log",
+    "expected_log",
+    "expected_low_log",
+    "expected_high_log",
+    "contributions",
+    "residual_log",
+    "n_obs"
+   ],
+   "title": "ExplanationPathStep",
+   "type": "object"
+  },
   "FactorOut": {
    "properties": {
     "factor": {
@@ -169,6 +257,36 @@
     "details"
    ],
    "title": "FactorOut",
+   "type": "object"
+  },
+  "PathContribution": {
+   "properties": {
+    "factor": {
+     "title": "Factor",
+     "type": "string"
+    },
+    "log": {
+     "title": "Log",
+     "type": "number"
+    },
+    "se": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Se"
+    }
+   },
+   "required": [
+    "factor",
+    "log",
+    "se"
+   ],
+   "title": "PathContribution",
    "type": "object"
   },
   "Provenance": {
@@ -373,6 +491,38 @@
    },
    "title": "Limitations",
    "type": "array"
+  },
+  "path": {
+   "default": [],
+   "items": {
+    "$ref": "#/$defs/ExplanationPathStep"
+   },
+   "title": "Path",
+   "type": "array"
+  },
+  "base_price": {
+   "anyOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Base Price"
+  },
+  "unit_label": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Unit Label"
   }
  },
  "required": [

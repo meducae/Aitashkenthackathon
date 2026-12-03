@@ -114,6 +114,7 @@ def _openapi(args: argparse.Namespace) -> int:
         blocks,
         charts,
         dna,
+        hypotheses,
         observations,
         regulatory,
         results,
@@ -158,12 +159,38 @@ def _openapi(args: argparse.Namespace) -> int:
         "ObservationSeriesRequest": observations.ObservationSeriesRequest,
         "FactorSeriesRequest": observations.FactorSeriesRequest,
         "ObservationDatasetOut": observations.ObservationDatasetOut,
+        "MarketEvent": hypotheses.MarketEvent,
+        "HypothesisMatrix": hypotheses.HypothesisMatrix,
+        "HypothesisEvaluation": hypotheses.HypothesisEvaluation,
+        "EvidenceGraph": hypotheses.EvidenceGraph,
+        "EvidenceRequest": hypotheses.EvidenceRequest,
+        "RecommendedActions": hypotheses.RecommendedActions,
+        "ObservedExpected": hypotheses.ObservedExpected,
+        "CounterfactualSpec": hypotheses.CounterfactualSpec,
+        "CounterfactualComparison": hypotheses.CounterfactualComparison,
+        "HypothesisRunOut": hypotheses.HypothesisRunOut,
+        "HypothesisRunSummary": hypotheses.HypothesisRunSummary,
+        "AnalystEvidenceOut": hypotheses.AnalystEvidenceOut,
+        "HypothesisReport": hypotheses.HypothesisReport,
+        "HypothesisDefinitionOut": hypotheses.HypothesisDefinitionOut,
     }
-    for name, model in schemas.items():
-        schema = TypeAdapter(model).json_schema(mode="serialization")
-        (out / f"{name}.schema.json").write_text(
-            json.dumps(schema, ensure_ascii=False, indent=1), encoding="utf-8"
-        )
+    # Request bodies: exported in validation mode (what the client may send, defaults optional).
+    requests: dict[str, Any] = {
+        "MarketEventSource": hypotheses.MarketEventSource,
+        "EvaluateRequest": hypotheses.EvaluateRequest,
+        "RecalculateRequest": hypotheses.RecalculateRequest,
+        "EvidenceRequestReview": hypotheses.EvidenceRequestReview,
+        "EvaluationReview": hypotheses.EvaluationReview,
+        "AnalystEvidenceCreate": hypotheses.AnalystEvidenceCreate,
+        "AnalystEvidenceWithdraw": hypotheses.AnalystEvidenceWithdraw,
+        "CounterfactualCompareRequest": hypotheses.CounterfactualCompareRequest,
+    }
+    for mode, models in (("serialization", schemas), ("validation", requests)):
+        for name, model in models.items():
+            schema = TypeAdapter(model).json_schema(mode=mode)  # type: ignore[arg-type]
+            (out / f"{name}.schema.json").write_text(
+                json.dumps(schema, ensure_ascii=False, indent=1), encoding="utf-8"
+            )
     print(f"wrote {out}")
     return 0
 
