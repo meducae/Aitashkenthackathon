@@ -30,10 +30,10 @@ retail prices.
 |---|---|
 | `POST /simulation/scenarios`, `POST /simulation/scenarios/{id}/validate`, `POST /simulation/runs`, `POST /simulation/runs/{id}/cancel` (owner only) | `simulation.run` |
 | `GET /simulation/scenarios`, `GET /simulation/scenarios/{id}` | `market.read` |
-| `GET /simulation/runs` (filters include `evaluation`, `showcase`), `GET /simulation/runs/{id}` | `market.read` |
+| `GET /simulation/runs` (filters include `evaluation`, `showcase`; `calibrated=true` and `showcase` list only runs whose calibration is admissible on the current snapshot, `include_history=true` adds the rest, each with `calibration_admissibility`), `GET /simulation/runs/{id}` | `market.read` |
 | `GET /simulation/runs/{id}/results`, `/paths`, `/observations`, `/agents`, `/cards`, `/consumer-impact` | `market.read` |
 | `POST /simulation/compare` | `market.read` |
-| `GET /simulation/parameters` | `market.read` |
+| `GET /simulation/parameters` (the registry defaults and «Joriy kalibrlangan hisob yo‘q» when the active set's calibration is not admissible; CALIBRATION.md) | `market.read` |
 | `POST /simulation/price-scenario` | `market.read` |
 | `POST /detector-evaluations`, `POST /calibration/runs` | `simulation.run` |
 | `GET /detector-evaluations[/{id}]`, `GET /calibration/runs[/{id}]` | `market.read` |

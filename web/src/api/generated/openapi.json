@@ -7328,6 +7328,16 @@
       }
      },
      {
+      "name": "include_history",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Include History"
+      }
+     },
+     {
       "name": "limit",
       "in": "query",
       "required": false,
@@ -12450,6 +12460,87 @@
     "type": "object",
     "title": "AdminUserPatch"
    },
+   "Admissibility": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "admissible",
+       "stale",
+       "inadmissible"
+      ],
+      "title": "Status"
+     },
+     "sources_admissible": {
+      "type": "boolean",
+      "title": "Sources Admissible"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "calibration_run_id": {
+      "type": "string",
+      "title": "Calibration Run Id"
+     },
+     "calibration_snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Calibration Snapshot Id"
+     },
+     "current_snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Snapshot Id"
+     },
+     "targets_checked": {
+      "type": "integer",
+      "title": "Targets Checked"
+     },
+     "problems": {
+      "items": {
+       "$ref": "#/components/schemas/TargetCheck"
+      },
+      "type": "array",
+      "title": "Problems"
+     },
+     "note_uz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "sources_admissible",
+     "label_uz",
+     "calibration_run_id",
+     "calibration_snapshot_id",
+     "current_snapshot_id",
+     "targets_checked",
+     "problems"
+    ],
+    "title": "Admissibility"
+   },
    "AgentOut": {
     "properties": {
      "entity_id": {
@@ -14098,6 +14189,16 @@
       "type": "string",
       "format": "date-time",
       "title": "Created At"
+     },
+     "admissibility": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Admissibility"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "data_class": {
       "type": "string",
@@ -27751,6 +27852,27 @@
      "note_uz": {
       "type": "string",
       "title": "Note Uz"
+     },
+     "calibration_admissibility": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Admissibility"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "skipped_parameter_set_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Skipped Parameter Set Id"
      }
     },
     "type": "object",
@@ -31266,6 +31388,16 @@
       "additionalProperties": true,
       "type": "object",
       "title": "Summary"
+     },
+     "calibration_admissibility": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Admissibility"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -34559,6 +34691,71 @@
      "job_kinds"
     ],
     "title": "SystemStatus"
+   },
+   "TargetCheck": {
+    "properties": {
+     "calibration_run_id": {
+      "type": "string",
+      "title": "Calibration Run Id"
+     },
+     "target": {
+      "type": "string",
+      "title": "Target"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "window_start": {
+      "type": "string",
+      "title": "Window Start"
+     },
+     "window_end": {
+      "type": "string",
+      "title": "Window End"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "missing",
+       "changed",
+       "unpinned"
+      ],
+      "title": "Status"
+     },
+     "rows_then": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rows Then"
+     },
+     "rows_now": {
+      "type": "integer",
+      "title": "Rows Now"
+     },
+     "reason_uz": {
+      "type": "string",
+      "title": "Reason Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "calibration_run_id",
+     "target",
+     "dataset_id",
+     "window_start",
+     "window_end",
+     "status",
+     "rows_then",
+     "rows_now",
+     "reason_uz"
+    ],
+    "title": "TargetCheck"
    },
    "TrajectoryPoint": {
     "properties": {

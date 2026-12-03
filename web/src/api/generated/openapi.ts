@@ -3068,6 +3068,30 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
+        /** Admissibility */
+        Admissibility: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "admissible" | "stale" | "inadmissible";
+            /** Sources Admissible */
+            sources_admissible: boolean;
+            /** Label Uz */
+            label_uz: string;
+            /** Calibration Run Id */
+            calibration_run_id: string;
+            /** Calibration Snapshot Id */
+            calibration_snapshot_id: string | null;
+            /** Current Snapshot Id */
+            current_snapshot_id: string | null;
+            /** Targets Checked */
+            targets_checked: number;
+            /** Problems */
+            problems: components["schemas"]["TargetCheck"][];
+            /** Note Uz */
+            note_uz?: string | null;
+        };
         /** AgentOut */
         AgentOut: {
             /** Entity Id */
@@ -3602,6 +3626,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            admissibility?: components["schemas"]["Admissibility"] | null;
             /**
              * Data Class
              * @default estimated_parameters
@@ -8046,6 +8071,9 @@ export interface components {
             data_class: "estimated_parameters";
             /** Note Uz */
             note_uz: string;
+            calibration_admissibility?: components["schemas"]["Admissibility"] | null;
+            /** Skipped Parameter Set Id */
+            skipped_parameter_set_id?: string | null;
         };
         /** PasswordChangeIn */
         PasswordChangeIn: {
@@ -9320,6 +9348,7 @@ export interface components {
             summary?: {
                 [key: string]: unknown;
             };
+            calibration_admissibility?: components["schemas"]["Admissibility"] | null;
         };
         /** RunOut */
         RunOut: {
@@ -10420,6 +10449,30 @@ export interface components {
             /** Job Kinds */
             job_kinds: string[];
         };
+        /** TargetCheck */
+        TargetCheck: {
+            /** Calibration Run Id */
+            calibration_run_id: string;
+            /** Target */
+            target: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Window Start */
+            window_start: string;
+            /** Window End */
+            window_end: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "missing" | "changed" | "unpinned";
+            /** Rows Then */
+            rows_then: number | null;
+            /** Rows Now */
+            rows_now: number;
+            /** Reason Uz */
+            reason_uz: string;
+        };
         /** TrajectoryPoint */
         TrajectoryPoint: {
             /** Day */
@@ -10688,6 +10741,7 @@ export type AdminPasswordReset = components['schemas']['AdminPasswordReset'];
 export type AdminUserCreate = components['schemas']['AdminUserCreate'];
 export type AdminUserOut = components['schemas']['AdminUserOut'];
 export type AdminUserPatch = components['schemas']['AdminUserPatch'];
+export type Admissibility = components['schemas']['Admissibility'];
 export type AgentOut = components['schemas']['AgentOut'];
 export type AgentPage = components['schemas']['AgentPage'];
 export type AlternativeExplanationBlock = components['schemas']['AlternativeExplanationBlock'];
@@ -11009,6 +11063,7 @@ export type SurveillanceRunRequest = components['schemas']['SurveillanceRunReque
 export type SurveillanceSignal = components['schemas']['SurveillanceSignal'];
 export type SweepSpec = components['schemas']['SweepSpec'];
 export type SystemStatus = components['schemas']['SystemStatus'];
+export type TargetCheck = components['schemas']['TargetCheck'];
 export type TrajectoryPoint = components['schemas']['TrajectoryPoint'];
 export type TriageRequest = components['schemas']['TriageRequest'];
 export type TurnCreate = components['schemas']['TurnCreate'];
@@ -14166,6 +14221,7 @@ export interface operations {
                 status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled") | null;
                 evaluation?: boolean | null;
                 showcase?: string | null;
+                include_history?: boolean;
                 limit?: number;
                 offset?: number;
             };

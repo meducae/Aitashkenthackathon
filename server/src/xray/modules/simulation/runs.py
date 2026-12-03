@@ -31,6 +31,8 @@ from xray.modules.simulation.artifacts import (
     store_artifact,
     temp_workdir,
 )
+from xray.modules.simulation.calibration import admissibility
+from xray.modules.simulation.calibration.admissibility import Admissibility
 from xray.modules.simulation.engine import ENGINE_VERSION, simulate_replicate
 from xray.modules.simulation.evaluation.truth_store import record_truth
 from xray.modules.simulation.mechanisms import EvaluationMechanisms
@@ -59,6 +61,9 @@ class RunList(RunOut):
     job_id: str | None = None
     error: dict[str, Any] | None = None
     summary: dict[str, Any] = Field(default_factory=dict)
+    # a run on a calibrated parameter set: its calibration's verdict on the current snapshot (None: the run used
+    # registry defaults or a set no calibration made). Only `admissible` may be presented as the calibrated twin.
+    calibration_admissibility: Admissibility | None = None
 
 
 # ------------------------------------------------------------------------------------------- scenarios
@@ -73,8 +78,17 @@ def split_spec(stored: dict[str, Any]) -> tuple[ScenarioSpecV1, EvaluationMechan
 
 
 def resolve_parameters(conn: Connection, spec: ScenarioSpecV1) -> ResolvedParameters:
-    """The explicit parameter set, else the newest active set, else the registry defaults (all assumptions)."""
+    return parameters_for(conn, spec)[0]
+
+
+def parameters_for(
+    conn: Connection, spec: ScenarioSpecV1
+) -> tuple[ResolvedParameters, dict[str, Any] | None]:
+    """The explicit parameter set, else the newest active set when its calibration is admissible on the current
+    snapshot, else the registry defaults (all assumptions). The second value records an active set left out
+    (stale or inadmissible), so the run states why it did not use it."""
     t = sim.parameter_sets
+    skipped: dict[str, Any] | None = None
     if spec.parameter_set_id is not None:
         try:
             set_id = UUID(spec.parameter_set_id)
@@ -89,15 +103,26 @@ def resolve_parameters(conn: Connection, spec: ScenarioSpecV1) -> ResolvedParame
             .mappings()
             .first()
         )
+        if row is not None and row["calibration_run_id"] is not None:
+            verdict = admissibility.calibration_admissibility(conn, row["calibration_run_id"])
+            if verdict.status != "admissible":
+                skipped = {
+                    "parameter_set_id": str(row["id"]),
+                    "calibration_run_id": str(row["calibration_run_id"]),
+                    "status": verdict.status,
+                    "label_uz": verdict.label_uz,
+                    "note_uz": admissibility.EMPTY_STATE_UZ,
+                }
+                row = None
     if row is None:
-        return resolve()
+        return resolve(), skipped
     records = list(row["parameters"])
     problems = [p for r in records for p in validate_record(r)]
     if problems:
         raise UnprocessableData(
             "Parametrlar to‘plami yaroqsiz: " + "; ".join(problems[:5]), code="bad_parameters"
         )
-    return resolve(records, str(row["id"]))
+    return resolve(records, str(row["id"])), skipped
 
 
 def scenario_out(row: dict[str, Any]) -> ScenarioWithMechanisms:
@@ -202,6 +227,17 @@ def _flat(metrics: dict[str, Any]) -> dict[str, float | int | str]:
     return out
 
 
+def with_admissibility(conn: Connection, rows: list[dict[str, Any]]) -> list[RunList]:
+    """Runs as listed: each run on a calibrated set carries its calibration's verdict (admissibility.py)."""
+    verdicts = admissibility.by_parameter_set(
+        conn, {r["parameter_set_id"] for r in rows if r["parameter_set_id"] is not None}
+    )
+    return [
+        run_out(r).model_copy(update={"calibration_admissibility": verdicts.get(r["parameter_set_id"])})
+        for r in rows
+    ]
+
+
 def get_run_row(conn: Connection, run_id: UUID) -> dict[str, Any]:
     row = conn.execute(select(sim.runs).where(sim.runs.c.id == run_id)).mappings().first()
     if row is None:
@@ -221,10 +257,15 @@ def list_runs(
     status: str | None = None,
     evaluation: bool | None = None,
     showcase: str | None = None,
+    include_history: bool = False,
 ) -> tuple[list[RunList], int]:
     """Newest first. `calibrated`: the run used a parameter set produced by a calibration run (or not);
     `product_key`: the scenario simulates that product; `evaluation`: the run was made by a detector evaluation
-    (summary.evaluation_job_id) or not; `showcase`: summary.showcase equals the value (e.g. sugar_market)."""
+    (summary.evaluation_job_id) or not; `showcase`: summary.showcase equals the value (e.g. sugar_market).
+
+    `calibrated=true` and `showcase` list only runs whose calibration is admissible on the current snapshot (decision
+    13: never a stale or inadmissible calibration as the calibrated twin); `include_history` lists those too, each
+    with its verdict in calibration_admissibility."""
     t = sim.runs
     conds: list[Any] = []
     if scenario_id is not None:
@@ -253,11 +294,13 @@ def list_runs(
         conds.append(made_by_evaluation if evaluation else ~made_by_evaluation)
     if showcase is not None:
         conds.append(t.c.summary["showcase"].astext == showcase)
+    if (calibrated is True or (showcase is not None and calibrated is None)) and not include_history:
+        conds.append(t.c.parameter_set_id.in_(admissibility.admissible_parameter_set_ids(conn)))
     total = conn.execute(select(func.count()).select_from(t).where(*conds)).scalar_one()
     rows = conn.execute(
         select(t).where(*conds).order_by(desc(t.c.created_at), t.c.role).limit(limit).offset(offset)
     ).mappings()
-    return [run_out(dict(r)) for r in rows], int(total)
+    return with_admissibility(conn, [dict(r) for r in rows]), int(total)
 
 
 def create_runs(
@@ -279,7 +322,7 @@ def create_runs(
     spec, mech = split_spec(row["spec"])
     if seed_override is not None:
         spec = spec.model_copy(update={"seed": seed_override})
-    params = resolve_parameters(conn, spec)
+    params, skipped = parameters_for(conn, spec)
     report = validate_spec(spec, params, mech)
     if not report.valid:
         raise UnprocessableData(
@@ -294,6 +337,7 @@ def create_runs(
         "run_detectors": req.run_detectors,
         "parameter_set_id": params.parameter_set_id,
         "seed_override": seed_override,
+        **({"active_set_skipped": skipped} if skipped else {}),
         **(extra_summary or {}),
     }
     scenario_run = uuid7()

@@ -130,6 +130,49 @@ when its source is admissible today:
 Every record in a new set carries `origin`: `re_estimated`, `inherited` (with its source) or `default` (with the
 reason when an older estimate was not taken). The run's `results.parameter_origins` lists the same for the best set.
 
+## Admissibility on the current snapshot
+
+A calibration stays the calibrated twin only while the sources it cites are still in the current snapshot, unchanged
+(decision 13 on stored runs; `calibration/admissibility.py`).
+
+**What is cited and pinned.** A target cites its datasets when it produced a number (status `ok`). That covers the
+calibration-window and validation-window targets and the observed price levels, which are now stored too
+(`targets.levels`). When the calibration runs, each cited target record gets `pins`: one entry per dataset and file,
+with the file's sha256 (`meta.source_files`, or the file id when the snapshot records no sha256) and the number of
+rows of that file the target's own selection read in its window. The selection is the target's: price type,
+frequency, observed classes, eligible positive prices, the product for a price level, and the chosen region for the
+district dispersion.
+
+**Three cases**, against the current snapshot with the same selection:
+
+| Status | When | Shown |
+|---|---|---|
+| `inadmissible` | a cited dataset has no rows in its target's window: it left the build (quarantine, the window rule), or no snapshot is current | never as calibrated; listed only with `include_history`, with every failing target |
+| `stale` («Eskirgan kalibrlash») | every cited dataset has rows, but not the pinned ones: another file or sha256, rows added or removed; also a calibration that recorded no pins | only with that label; never as the showcase or the public teaser |
+| `admissible` | every pin is the same, or the calibration was made on the current snapshot itself | as calibrated |
+
+A calibration that kept data-derived estimates of the previous active set takes the worse of its own verdict and
+that calibration's; a problem then names the calibration it came from. The trading calendar the exchange target reads
+is a calendar, not an observed source, and is not pinned. A new dataset added in a cited window does not change the
+verdict: the rule is about the sources the calibration cites. Verdicts are cached per calibration run and current
+snapshot, since both are immutable.
+
+**Where it applies.**
+- `GET /simulation/runs` and `GET /simulation/runs/{id}`: every run on a calibrated set carries
+  `calibration_admissibility` with `status`, `sources_admissible`, `label_uz`, the two snapshot ids and the failing
+  targets (`problems`: target, dataset, window, `missing` | `changed` | `unpinned`, rows then and now, reason). Runs
+  on defaults have `null`.
+- `calibrated=true` and `showcase=…` list only admissible runs. `include_history=true` lists the others too, labelled.
+- `GET /simulation/parameters`: when the active set's calibration is not admissible, the response is the registry
+  defaults (`status: defaults`). `note_uz` begins «Joriy kalibrlangan hisob yo‘q», `calibration_admissibility` holds
+  the verdict and `skipped_parameter_set_id` names the active set left out. The simulator offers to run the
+  calibration on the current snapshot.
+- New runs without an explicit set use the defaults in that case and record `summary.active_set_skipped` (set,
+  calibration, status, label). A set named explicitly in the scenario is used as named, and its runs carry the
+  verdict.
+- `GET /calibration/runs[/{id}]`: a succeeded run carries `admissibility`.
+- The public teaser selects with `admissibility.admissible_parameter_set_ids(conn)`.
+
 ## Findings on real data
 
 Pending: re-measured on the current snapshot after the decision-13 rebuild. The 2024 uzex.uz rows are quarantined (README decision 13). The exchange numbers measured
