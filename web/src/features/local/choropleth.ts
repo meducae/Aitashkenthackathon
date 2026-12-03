@@ -66,6 +66,8 @@ export interface ChoroplethOptions {
   /** Which file the attribution names (e.g. «Tuman chegaralari»). */
   onClickArea: (relation: number) => void
   onHoverArea?: (relation: number | null, point: { x: number; y: number } | null) => void
+  /** A 3D view: rotation and pitch by mouse and touch, and a compass (the dashboard's 3D map). */
+  rotate?: boolean
 }
 
 export type FillScale = 'sequential' | 'diverging'
@@ -129,14 +131,15 @@ export function createChoropleth(el: HTMLElement, data: Boundaries, options: Cho
     bounds: bounds(data.features.map((f) => f.geometry)),
     fitBoundsOptions: { padding: 32, animate: false },
     attributionControl: false,
-    dragRotate: false,
-    pitchWithRotate: false,
-    touchPitch: false,
+    dragRotate: Boolean(options.rotate),
+    pitchWithRotate: Boolean(options.rotate),
+    touchPitch: Boolean(options.rotate),
     scrollZoom: false,
     locale: {
       'Map.Title': options.title,
       'NavigationControl.ZoomIn': 'Yaqinlashtirish',
       'NavigationControl.ZoomOut': 'Uzoqlashtirish',
+      'NavigationControl.ResetBearing': 'Shimolga qaytarish',
       'AttributionControl.ToggleAttribution': 'Manba',
     },
   })
@@ -147,7 +150,7 @@ export function createChoropleth(el: HTMLElement, data: Boundaries, options: Cho
     }),
     'bottom-right',
   )
-  map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
+  map.addControl(new NavigationControl({ showCompass: Boolean(options.rotate), visualizePitch: Boolean(options.rotate) }), 'top-right')
   map.on('load', () => {
     map.addImage('hatch', hatch(border))
     map.addLayer(
