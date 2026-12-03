@@ -30,10 +30,13 @@ import {
   entryName,
   parseGoodsParams,
   toGoodsParams,
+  showsUzex,
+  UZEX_URL,
   visibleCoverage,
   type EntryOut,
 } from './model'
 import { ProductDynamics } from './ProductDynamics'
+import { SourceLink } from '../shared/DataClassBadge'
 import styles from './GoodsPage.module.css'
 
 export default function EntryPage() {
@@ -126,6 +129,11 @@ export default function EntryPage() {
         actions={<Link href={`/uzex?registry=${entry.registry_id}${filters.synthetic ? '&eval=1' : ''}`}>UZEX matritsasi (reyestr bo‘yicha)</Link>}
       >
         <CoverageList items={visibleCoverage(entry, filters.synthetic)} empty="Joriy snapshotda bu pozitsiya bo‘yicha kuzatuv yo‘q." />
+        {showsUzex(visibleCoverage(entry, filters.synthetic)) && (
+          <p className={styles.muted}>
+            <SourceLink url={UZEX_URL} />
+          </p>
+        )}
       </Section>
 
       <Section
