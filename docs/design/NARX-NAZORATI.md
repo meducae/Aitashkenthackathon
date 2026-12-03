@@ -218,7 +218,7 @@ Findings (none blocks a check):
 
 | File | Role |
 |---|---|
-| `routes.tsx`, `pages.tsx` | Route `/hududlar`, lazily loaded. `ready` stays false until the browser checks of §9 pass on the merged stack. |
+| `routes.tsx`, `pages.tsx` | Route `/hududlar`, lazily loaded. `ready` is true since the §9 browser checks passed (§9.1, 2026-12-03), so the production nav lists it. |
 | `LocalMarketsPage.tsx` | Composition (§3, §12): the level from the link (`resolveLevel`), breadcrumbs (O‘zbekiston › region › district), product picker, headline with the as-of day, then `RepublicLevel` or `RegionLevel`. |
 | `RepublicLevel.tsx` | The 14 regions' own rows of one week on `RegionMap` with the table beside it; every region opens its districts. A week the link names without region rows: the newest, said so. A product published by district only (422 `unknown_series`): the map is a region chooser. |
 | `RegionLevel.tsx` | One region: its districts' map, the date strip, the evidence sheet, the dated table with the region's own row as the benchmark, the line naming the undrawn cities, SIAT on Toshkent shahri only, limitations. |
