@@ -88,6 +88,7 @@ export const SUMMARY: CaseSummary = {
   priority: 'high',
   product_key: 'sugar~1',
   region_id: null,
+  demo: false,
   lead: ME,
   signal_count: 1,
   evidence_count: 1,

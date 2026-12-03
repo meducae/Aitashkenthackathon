@@ -3130,6 +3130,8 @@ export interface components {
             entity_ids?: string[];
             /** Market Id */
             market_id?: string | null;
+            /** Demo */
+            demo: boolean;
             /** Matched Signal Keys */
             matched_signal_keys?: string[];
             lead: components["schemas"]["UserRef"] | null;
@@ -3293,6 +3295,8 @@ export interface components {
             entity_ids?: string[];
             /** Market Id */
             market_id?: string | null;
+            /** Demo */
+            demo: boolean;
             /** Matched Signal Keys */
             matched_signal_keys?: string[];
             lead: components["schemas"]["UserRef"] | null;

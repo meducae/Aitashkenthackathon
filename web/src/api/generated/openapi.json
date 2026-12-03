@@ -12262,6 +12262,10 @@
       ],
       "title": "Market Id"
      },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo"
+     },
      "matched_signal_keys": {
       "items": {
        "type": "string"
@@ -12429,6 +12433,7 @@
      "priority",
      "product_key",
      "region_id",
+     "demo",
      "lead",
      "signal_count",
      "evidence_count",
@@ -12776,6 +12781,10 @@
       ],
       "title": "Market Id"
      },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo"
+     },
      "matched_signal_keys": {
       "items": {
        "type": "string"
@@ -12824,6 +12833,7 @@
      "priority",
      "product_key",
      "region_id",
+     "demo",
      "lead",
      "signal_count",
      "evidence_count",
