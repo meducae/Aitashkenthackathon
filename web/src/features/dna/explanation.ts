@@ -158,7 +158,7 @@ export function factorRows(ex: ExplanationOut): FactorRow[] {
       lowPct: logToPct(f.interval?.ci_low),
       highPct: logToPct(f.interval?.ci_high),
       minorShare: num(details.minor_contribution),
-      reason: text(details.reason),
+      reason: storedText(text(details.reason)),
     }
   })
 }
@@ -171,13 +171,28 @@ export interface MissingEvidence {
 
 /** What would be needed to tell the explanations apart: the variables without a source, then the requested factors
  * the run could not evaluate, each with the server's own reason. */
+/** Runs stored before the final round name two sources as warehouse tables; they read as new runs do. */
+const STORED_SOURCE_TEXT: readonly [old: string, plain: string][] = [
+  ['obs.price_observations.promo: hodisa davrida aksiya belgisi kuzatilmagan (manba bermaydi)', 'Narx kuzatuvlaridagi aksiya belgisi: hodisa davrida kuzatilmagan (manba bermaydi)'],
+  ['obs.supply_observations: bu qator uchun taklif hajmi kuzatilmagan', 'Taklif hajmi kuzatuvlari: bu qator uchun kuzatilmagan'],
+]
+
+/** A source or reason as the page states it: the stored text, with the old table names replaced. */
+export function sourceText(value: string): string {
+  return STORED_SOURCE_TEXT.find(([old]) => value === old)?.[1] ?? value
+}
+
+function storedText(value: string | null): string | null {
+  return value === null ? null : sourceText(value)
+}
+
 export function missingEvidence(ex: ExplanationOut): MissingEvidence[] {
   const out: MissingEvidence[] = []
   for (const raw of ex.unavailable_variables) {
     const item = raw as Record<string, unknown>
     const factor = text(item.factor) ?? ''
     const need = text(item.missing_source)
-    if (need) out.push({ factor, label: text(item.label_uz) ?? factor, need })
+    if (need) out.push({ factor, label: text(item.label_uz) ?? factor, need: sourceText(need) })
   }
   const listed = new Set(out.map((m) => m.factor))
   for (const row of factorRows(ex)) {

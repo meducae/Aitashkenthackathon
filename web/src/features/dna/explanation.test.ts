@@ -14,6 +14,7 @@ import {
   missingEvidence,
   modelCheck,
   requestBody,
+  sourceText,
 } from './explanation'
 import { DATASETS, explanationRun } from './fixtures.test-helpers'
 
@@ -103,6 +104,27 @@ describe('run figures', () => {
     expect(keys.slice(0, 3)).toEqual(['freq', 'base_period', 'end_period'])
     expect(keys).not.toContain('oos_skill') // shown as the model check, not as a raw row
     expect(keys).not.toContain('residual_z') // not in this run
+  })
+
+  it('states missing sources in Uzbek, also for runs stored with the old table names', () => {
+    const run = explanationRun({
+      unavailable_variables: [{ factor: 'promotions', label_uz: 'Aksiya va chegirmalar', missing_source: 'obs.price_observations.promo: hodisa davrida aksiya belgisi kuzatilmagan (manba bermaydi)' }],
+      factors: [
+        {
+          factor: 'supply_change',
+          factor_class: 'competition',
+          evidence_state: 'not_evaluated',
+          contribution_log: null,
+          contribution_pct: null,
+          interval: null,
+          details: { label_uz: 'Taklif hajmining o‘zgarishi', reason: 'obs.supply_observations: bu qator uchun taklif hajmi kuzatilmagan' },
+        },
+      ],
+    })
+    const needs = missingEvidence(run).map((m) => m.need)
+    expect(needs).toEqual(['Narx kuzatuvlaridagi aksiya belgisi: hodisa davrida kuzatilmagan (manba bermaydi)', 'Taklif hajmi kuzatuvlari: bu qator uchun kuzatilmagan'])
+    expect(needs.join(' ')).not.toMatch(/obs\./)
+    expect(sourceText('boshqa sabab')).toBe('boshqa sabab')
   })
 
   it('reads the diagnostics in Uzbek: frequency, dates, stability, model terms, a tiny p-value as a bound', () => {
