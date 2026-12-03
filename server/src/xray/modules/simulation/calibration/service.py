@@ -29,6 +29,12 @@ from xray.core.timeutil import utcnow
 from xray.db.schema import ana, sim
 from xray.modules.ops import jobs
 from xray.modules.simulation.calibration import msm
+from xray.modules.simulation.calibration.admissibility import (
+    Admissibility,
+    calibration_admissibility,
+    data_derived,
+    with_pins,
+)
 from xray.modules.simulation.calibration.targets import Target, Window, all_targets, price_level
 from xray.modules.simulation.parameters import (
     DEFAULTS_BY_NAME,
@@ -130,10 +136,12 @@ class CalibrationRunOut(ApiModel):
     targets: dict[str, Any]
     results: dict[str, Any]
     created_at: datetime
+    # a succeeded calibration: are the sources it cites unchanged in the current snapshot (admissibility.py)
+    admissibility: Admissibility | None = None
     data_class: Literal["estimated_parameters"] = "estimated_parameters"
 
 
-def _out(row: Any) -> CalibrationRunOut:
+def _out(row: Any, verdict: Admissibility | None = None) -> CalibrationRunOut:
     return CalibrationRunOut(
         id=str(row["id"]),
         method=row["method"],
@@ -147,6 +155,7 @@ def _out(row: Any) -> CalibrationRunOut:
         targets=dict(row["targets"]),
         results=dict(row["results"]),
         created_at=row["created_at"],
+        admissibility=verdict,
     )
 
 
@@ -166,19 +175,12 @@ ORIGIN_LABELS_UZ = {
     "inherited": "oldingi faol to‘plamdan olindi",
     "default": "ro‘yxatning boshlang‘ich qiymati",
 }
-DATA_DERIVED = ("estimated_from_data", "directly_observed")
 REASON_OTHER_SNAPSHOT_UZ = (
     "Oldingi baho olinmadi: manbasi ({source}) joriy snapshotda ({snapshot}) qayta tasdiqlanmadi — manba endi "
     "ruxsat etilmaydi yoki tekshirib bo‘lmaydi (13-qaror)"
 )
 REASON_REJECTED_NOW_UZ = "Oldingi baho olinmadi: shu kalibrlashdagi yangi baho rad etildi ({reasons})"
 NOTE_GENERAL_LEVEL_UZ = "; mahsulot narx darajasi to‘plamda saqlanmaydi, umumiy price_level qo‘llanadi"
-
-
-def _data_derived(record: dict[str, Any]) -> bool:
-    """Estimated from a dataset (direct estimates, simulated moments, observed price levels), as opposed to a
-    registry default, a stated assumption or a research value."""
-    return record["identifiability"] in DATA_DERIVED or record.get("calibration_date") is not None
 
 
 def _source_snapshot(record: dict[str, Any]) -> str:
@@ -210,7 +212,7 @@ def clean_base(
     carried: list[dict[str, Any]] = []
     origins: dict[str, dict[str, Any]] = {}
     for record in active_records:
-        if _data_derived(record) and _source_snapshot(record) != snapshot_id:
+        if data_derived(record) and _source_snapshot(record) != snapshot_id:
             default = DEFAULTS_BY_NAME.get(str(record["name"]))
             reason = REASON_OTHER_SNAPSHOT_UZ.format(source=record.get("source"), snapshot=snapshot_id)
             origins[str(record["name"])] = _origin(
@@ -251,7 +253,7 @@ def kept_records(
         origin = origins[name]
         default = DEFAULTS_BY_NAME.get(name)
         source = r
-        if name in rejected and _data_derived(r):
+        if name in rejected and data_derived(r):
             reason = REASON_REJECTED_NOW_UZ.format(reasons="; ".join(map(str, rejected[name])))
             if default is None:  # a product price level without its estimate: the general level applies
                 kept_origins[name] = _origin("default", None, reason + NOTE_GENERAL_LEVEL_UZ) | {
@@ -317,14 +319,18 @@ def get_calibration(conn: Connection, run_id: UUID) -> CalibrationRunOut:
     )
     if row is None:
         raise NotFound("Kalibrlash topilmadi.")
-    return _out(row)
+    return _out(row, _verdict(conn, row))
 
 
 def list_calibrations(conn: Connection, limit: int, offset: int) -> tuple[list[CalibrationRunOut], int]:
     t = sim.calibration_runs
     total = int(conn.execute(select(func.count()).select_from(t)).scalar_one())
     rows = conn.execute(select(t).order_by(desc(t.c.created_at)).limit(limit).offset(offset)).mappings()
-    return [_out(r) for r in rows], total
+    return [_out(r, _verdict(conn, r)) for r in rows], total
+
+
+def _verdict(conn: Connection, row: Any) -> Admissibility | None:
+    return calibration_admissibility(conn, row["id"]) if row["status"] == "succeeded" else None
 
 
 Z_LIMIT = 2.0
@@ -628,6 +634,12 @@ def execute_calibration(
             max(req.calibration_window.end, req.validation_window.end),
         )
         levels = [(pl, price_level(con, pl.observed_product_key, level_window)) for pl in req.price_levels]
+        # every cited target pinned to the files and rows it read (admissibility on later snapshots)
+        stored = {
+            "calibration": with_pins(con, [x.record() for x in cal.values()]),
+            "validation": with_pins(con, [x.record() for x in val.values()]),
+            "levels": with_pins(con, [t.record() for _, t in levels]),
+        }
     finally:
         con.close()
     if progress is not None:
@@ -643,6 +655,7 @@ def execute_calibration(
     chosen: list[msm.GridPoint] = []
     msm_note = None
     regions, agents_per_region = 0, 0
+    position: dict[str, Any] = {}
     if dispersion.status == "ok" and dispersion.value is not None and dispersion.se:
         regions, agents_per_region = msm.population_size(
             int(dispersion.extra.get("districts", msm.MIN_REGIONS)), req.agents_per_district
@@ -657,8 +670,11 @@ def execute_calibration(
             check=check_cancelled,
         )
         chosen = msm.plausible_sets(grid)
+        position = msm.target_position(
+            grid, dispersion.value, dispersion.se, agents_per_region=agents_per_region
+        )
         if not chosen:
-            msm_note = (
+            msm_note = position["note_uz"] or (
                 "Panjarada maqsadga yaqin nuqta topilmadi: dispersiya parametrlari bu kalibrlashda baholanmadi "
                 "(qiymat va manbasi — parameter_origins da)"
             )
@@ -765,6 +781,9 @@ def execute_calibration(
                 "observed_districts": dispersion.extra.get("districts"),
                 "virtual_regions": regions if grid else None,
                 "agents_per_virtual_region": agents_per_region if grid else None,
+                # the range of moments the grid attains, and where the target lies against it
+                "attainable_cv": position.get("attainable_cv"),
+                "target_position": position.get("position"),
                 **(msm.summary(grid) if grid else {}),
                 "note_uz": msm_note,
             },
@@ -780,11 +799,7 @@ def execute_calibration(
             .where(t.c.id == run_id)
             .values(
                 status="succeeded",
-                targets={
-                    "snapshot_id": snapshot_id,
-                    "calibration": [x.record() for x in cal.values()],
-                    "validation": [x.record() for x in val.values()],
-                },
+                targets={"snapshot_id": snapshot_id, **stored},
                 results=results,
                 output_parameter_set_id=best_id,
             )

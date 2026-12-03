@@ -11,11 +11,14 @@ describe('datasetsForMode', () => {
 })
 
 describe('classAllowed', () => {
-  it('allows observed classes always, the synthetic sample only in evaluation mode, simulations never', () => {
-    expect(classAllowed('observed_authorized', false) && classAllowed('aggregated_observations', true)).toBe(true)
+  it('keeps each mode to its own class: observed outside evaluation, the sample in it, simulations and estimates never', () => {
+    expect(classAllowed('observed_authorized', false) && classAllowed('aggregated_observations', false)).toBe(true)
+    expect(classAllowed('observed_authorized', true)).toBe(false) // never beside the sample
     expect(classAllowed('synthetic_evaluation', false)).toBe(false)
     expect(classAllowed('synthetic_evaluation', true)).toBe(true)
-    expect(classAllowed('simulation_output', true) || classAllowed('estimated_parameters', true)).toBe(false)
+    for (const mode of [false, true]) {
+      expect(classAllowed('simulation_output', mode) || classAllowed('estimated_parameters', mode)).toBe(false)
+    }
   })
 })
 
@@ -38,6 +41,9 @@ describe('offeredPriceTypes', () => {
     expect(offeredPriceTypes(problem('price_type_required', 'range_max, range_min'))).toEqual(['range_max', 'range_min'])
     expect(offeredPriceTypes(problem('unknown_product_key', 'a, b'))).toEqual([])
     expect(offeredPriceTypes(new Error('x'))).toEqual([])
+    // POST /price-explanations names them price_types (engine.py), the history and local markets known.
+    const explain = new ApiProblem({ type: 'about:blank', title: 'x', status: 422, code: 'price_type_required', detail: 'x', price_types: 'executed, initial_offered' } as never)
+    expect(offeredPriceTypes(explain)).toEqual(['executed', 'initial_offered'])
   })
 })
 

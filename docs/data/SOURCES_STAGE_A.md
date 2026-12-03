@@ -111,9 +111,11 @@ Each item below was read from the live page or from a copy saved during the chec
 
 - **Contract listing** `uzex.uz/Trade/ContractsSumNew?page=N&status=1&length=1000` (robots.txt allows it):
   - columns `Shartnoma raqami`, `Nomi`, `Lot`, `O'lchov birligi`, `Bazis narxi`, `Omborning joylashuvi`;
-  - 1,000 rows per page and 10 pages, so about 10,000 active contracts; the seller is embedded in the name;
-  - it is the only public statement of a contract's unit (`тонна`, `литр`, ...), so monitoring prices take their unit
-    from the listing and stay "birlik ko‘rsatilmagan" for a contract the listing does not show;
+  - 1,000 rows per page; 10 pages were seen on 2026-12-02, but the collection of 2026-12-03 found more than 30
+    (30,000 contracts); the seller is embedded in the name;
+  - it is the only public statement of a contract's unit (`тонна`, `литр`, ...) and lot. A monitoring price is the
+    price of one lot: it becomes a unit price only where the listing states both, and otherwise stays a lot price under
+    its own contract, "birlik ko‘rsatilmagan" (`DAILY_COLLECTION.md`, "Monitoring prices are lot prices");
   - contract ids for monitoring are still chosen by analysts (`uzex_monitoring` config `contract_ids`); no id is
     derived automatically and none is invented. Adapter `parse_contracts_html`.
 - **Weekly quotes** `uzex.uz/WeeklyQuotes?importId=N&page=P&length=L`:

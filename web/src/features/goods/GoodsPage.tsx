@@ -80,7 +80,8 @@ export default function GoodsPage() {
   const header = (
     <PageHeader
       title="Muhim tovarlar"
-      description="Huquqiy hujjatlarda belgilangan ikki ro‘yxat: birja savdolari orqali sotiladigan tovarlar va ijtimoiy ahamiyatga ega mahsulotlar. Pozitsiyalar saqlangan hujjat matnidan olinadi."
+      description="Birja tovarlari va ijtimoiy ahamiyatga ega mahsulotlar: ikki huquqiy ro‘yxat."
+      details={<p>Pozitsiyalar saqlangan hujjat matnidan olinadi; har biri o‘z hujjati va tahririga bog‘langan.</p>}
       meta={
         <span className={styles.meta}>
           <Icon name="calendar" size={16} /> {filters.asOf ? `${formatDate(filters.asOf)} holatiga` : 'Bugungi holat'}
@@ -168,7 +169,7 @@ function RegistryPanel({
   const edition = latestEdition(entries)
   const readOn = filters.asOf ?? todayIso()
 
-  const columns: TableColumn<EntryOut>[] = [
+  const allColumns: TableColumn<EntryOut>[] = [
     { id: 'position', header: '№', cell: (e) => e.position, width: '3.5rem', numeric: true },
     {
       id: 'name',
@@ -203,6 +204,11 @@ function RegistryPanel({
       cell: (e) => <CoverageList items={visibleCoverage(e, filters.synthetic)} />,
     },
   ]
+
+  // A column no position fills (no codes or units in this registry) is left out rather than shown as a row of dashes.
+  const columns = allColumns.filter(
+    (c) => (c.id !== 'code' || entries.some((e) => e.classification_code)) && (c.id !== 'units' || entries.some((e) => e.units.length > 0)),
+  )
 
   return (
     <div className={styles.panel}>

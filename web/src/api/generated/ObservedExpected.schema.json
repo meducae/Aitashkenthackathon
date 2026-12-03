@@ -52,7 +52,7 @@
    "type": "object"
   },
   "ExpectedMovement": {
-   "description": "Event-level expected change from the base to the end date (the explanation run's model). A per-date\nexpected path is not published by the explanation engine yet; the workspace never draws one it was not given.",
+   "description": "Event-level expected change from the base to the end date (the explanation run's model).",
    "properties": {
     "base_date": {
      "format": "date",
@@ -105,6 +105,53 @@
     "model"
    ],
    "title": "ExpectedMovement",
+   "type": "object"
+  },
+  "ExpectedPathPoint": {
+   "description": "One grid period of the explanation run's own path (ExplanationOut.path), cumulative from the base period and\nconverted to price with the run's base_price: price = base_price * exp(log). The last point reproduces the\nevent-level decomposition. Only periods the engine published are returned; nothing is interpolated. A period\nwhose expected values are null (no valid decomposition) is left out.",
+   "properties": {
+    "date": {
+     "format": "date",
+     "title": "Date",
+     "type": "string"
+    },
+    "observed": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Observed"
+    },
+    "expected": {
+     "title": "Expected",
+     "type": "number"
+    },
+    "expected_low": {
+     "title": "Expected Low",
+     "type": "number"
+    },
+    "expected_high": {
+     "title": "Expected High",
+     "type": "number"
+    },
+    "n_obs": {
+     "title": "N Obs",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "date",
+    "observed",
+    "expected",
+    "expected_low",
+    "expected_high",
+    "n_obs"
+   ],
+   "title": "ExpectedPathPoint",
    "type": "object"
   },
   "FactorPoint": {
@@ -421,6 +468,13 @@
     }
    ],
    "title": "Expected Unavailable Reason Uz"
+  },
+  "expected_path": {
+   "items": {
+    "$ref": "#/$defs/ExpectedPathPoint"
+   },
+   "title": "Expected Path",
+   "type": "array"
   },
   "factor_timeline": {
    "items": {

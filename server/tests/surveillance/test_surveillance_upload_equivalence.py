@@ -111,7 +111,7 @@ def test_verify_upload_keys_the_file_as_ingest_and_build_do(stored) -> None:  # 
         } == {f"line:{n}" for n in range(2, 70)}
         built_episodes, built_signals = _findings(snapshot, dataset_id)
         memory_episodes, memory_signals = _findings(memory, dataset_id)
-        assert len(built_episodes) == 10 and built_episodes == memory_episodes
+        assert len(built_episodes) == 9 and built_episodes == memory_episodes  # test_surveillance_recompute
         assert built_signals and built_signals == memory_signals
     finally:
         snapshot.close()
@@ -136,4 +136,4 @@ def test_the_endpoint_reports_the_same_findings(stored) -> None:  # type: ignore
     finally:
         snapshot.close()
     assert {s.signal_key for s in out.signals} == {s[0] for s in built_signals}
-    assert out.episodes_total == 10 and out.rows_accepted == 68
+    assert out.episodes_total == 9 and out.rows_accepted == 68

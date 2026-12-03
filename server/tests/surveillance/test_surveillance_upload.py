@@ -17,8 +17,9 @@ from xray.contracts.surveillance import UploadVerification
 from xray.core.errors import UnprocessableData
 from xray.core.schemas import Provenance
 from xray.modules.sources import regions
+from xray.modules.sources.adapters.price_csv import PRICE_CSV_EVENTS
 from xray.modules.sources.catalog import PRICE_CSV_V1
-from xray.modules.surveillance import upload
+from xray.modules.surveillance import template, upload
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import RuleSet, default_rules
 from xray.modules.surveillance.upload import parse_upload
@@ -205,7 +206,57 @@ def test_the_header_is_exactly_csv_v1() -> None:
     for bad in (buf.getvalue(), HEADER.replace("price_type", "type") + "\n", HEADER + ",extra\n"):
         with pytest.raises(UnprocessableData) as err:
             parse_upload(bad.encode(), Provenance.observed_public, RECEIVED)
-        assert err.value.code == "csv_header"
+        assert err.value.code == "csv_header" and "omil_turi" in err.value.detail  # names v1 and v1.1
+
+
+def test_conflicting_prices_are_counted_and_point_at_the_price() -> None:
+    """ "Zid narx": one key with different prices rejects every such row, the first included, and counts them."""
+    raw = _csv(
+        [
+            ["2024-03-04", "A", "", "sugar", "", "t", "range_min", "100", "", "", ""],  # 2
+            [
+                "2024-03-04",
+                "A",
+                "",
+                "sugar",
+                "",
+                "t",
+                "range_min",
+                "105",
+                "",
+                "",
+                "",
+            ],  # 3: same key, other price
+            ["2024-03-05", "A", "", "sugar", "", "t", "range_min", "100", "", "", ""],  # 4: kept
+        ]
+    )
+    out = verify(raw, Provenance.observed_public)
+    assert out.conflicts_total == 2 and out.rows_accepted == 1 and out.rejected_total == 2
+    assert [(r.line, r.column) for r in out.rejected] == [(2, "price"), (3, "price")]
+    assert all(r.reason.startswith("Zid narx") for r in out.rejected)
+    same = _csv([["2024-03-04", "A", "", "sugar", "", "t", "range_min", "100", "", "", ""]] * 2)
+    duplicate = verify(
+        same, Provenance.observed_public
+    )  # the same price again is a duplicate, not a conflict
+    assert duplicate.conflicts_total == 0 and duplicate.rejected_total == 1
+
+
+def test_a_v11_event_without_its_source_is_dropped_and_said() -> None:
+    header = ",".join(PRICE_CSV_V1 + PRICE_CSV_EVENTS)
+    rows = [
+        "2024-03-04,A,,sugar,,t,range_min,100,,,,aksiya,,",  # a type alone: the event is dropped, the price kept
+        "2024-03-05,A,,sugar,,t,range_min,100,,,,aksiya,Chegirma 10 foiz,buyruq-7",  # a stated event: kept
+    ]
+    out = verify((header + "\n" + "\n".join(rows) + "\n").encode(), Provenance.observed_public)
+    assert out.rows_accepted == 2 and out.rejected == []
+    assert [x for x in out.limitations if "omil olib tashlandi" in x] == [
+        "1 ta qatordagi omil olib tashlandi: omil izohi va manbasi birga berilmagan. Bu qatorlarning narxlari saqlandi."
+    ]
+    plain = verify(
+        _csv([["2024-03-04", "A", "", "sugar", "", "t", "range_min", "100", "", "", ""]]),
+        Provenance.observed_public,
+    )
+    assert not any("omil olib tashlandi" in x for x in plain.limitations)
 
 
 @pytest.mark.parametrize(
@@ -269,8 +320,42 @@ def test_a_gap_in_an_upload_is_missing_not_consecutive() -> None:
         0,
     )
     assert first.status == "closed"  # the 34 missing weekdays end it
-    across = [e for e in out.episodes if e.end_date == late]
-    assert [e.missing_trading_days for e in across] == [34]  # disclosed, never 0
+    # review B-1: the jump across 34 missing weekdays is in no episode, so no R spans them
+    assert not [e for e in out.episodes if e.end_date == late]
+
+
+def test_signals_on_a_series_with_too_little_data_rank_at_most_low() -> None:
+    """Review B-1: insufficient_data v2 caps the tier of every signal on a failing series and says why; the same
+    rises on a series with enough days keep their tier."""
+
+    def rows(n: int) -> bytes:
+        days = weekdays(n)
+        prices = [100 + 3 * i for i in range(n)]
+        lines = [
+            f"{d.isoformat()},Alfa,,sugar,,t,range_min,{p},,,r{i}"
+            for i, (d, p) in enumerate(zip(days, prices, strict=True))
+        ]
+        return ("\n".join([HEADER, *lines]) + "\n").encode()
+
+    short = [
+        s
+        for s in verify(rows(6), Provenance.observed_public).signals
+        if s.kind == "persistent_price_increase"
+    ]
+    assert short and all(s.priority_tier == "low" for s in short)
+    assert all(s.data_quality["series_status"] == "insufficient_data" for s in short)
+    assert all(s.data_quality["tier_before_cap"] == "medium" for s in short)
+    assert all(s.data_quality["series_observed_days"] == 6 for s in short)
+    enough = [
+        s
+        for s in verify(rows(12), Provenance.observed_public).signals
+        if s.kind == "persistent_price_increase"
+    ]
+    assert enough and all(
+        s.priority_tier == "medium" and "series_status" not in s.data_quality for s in enough
+    )
+    # the persistent signal says the largest single gap, so a reviewer can check it never exceeds the rule's maximum
+    assert all(s.data_quality["largest_gap_in_episode"] == 0 for s in enough)
 
 
 @pytest.mark.parametrize(
@@ -367,3 +452,121 @@ def test_upload_series_are_capped_before_computing(monkeypatch: pytest.MonkeyPat
     with pytest.raises(UnprocessableData) as exc:
         verify(raw, Provenance.observed_public)
     assert exc.value.code == "upload_too_many_series" and exc.value.extra == {"max_series": 2, "series": 3}
+
+
+def test_the_template_is_the_v1_table_with_one_test_row() -> None:
+    """Both templates go through the real upload path: the v1 header and one SINOV row, nothing else."""
+    for raw in (template.template_csv(), template.template_xlsx()):
+        up = parse_upload(raw, Provenance.synthetic_evaluation, RECEIVED)
+        assert up.rejected == [] and len(up.records) == 1
+        [(record, _)] = up.records
+        assert record.line == 2 and record.product_id == "sugar"  # the row after the header
+    assert template.template_csv().decode("utf-8-sig").splitlines()[0] == HEADER
+    assert set(template.RULES_UZ) == set(PRICE_CSV_V1 + PRICE_CSV_EVENTS)  # every column has its rule
+
+
+def test_the_templates_test_row_sent_back_is_counted_and_said() -> None:
+    """Verification stays equal to ingest, so the SINOV row is not rejected; the result says it is still there."""
+    out = verify(template.template_csv(), Provenance.observed_public, monitored=SUGAR_IN_B)
+    assert out.rows_accepted == 1
+    assert sum("SINOV qatori" in limit for limit in out.limitations) == 1
+    row = ["2026-01-05", "Savdo", "", "sugar", "", "t", "executed", "1000.00", "", "", "r-1"]
+    clean = verify(_csv([row]), Provenance.observed_public, monitored=SUGAR_IN_B)
+    assert clean.rows_accepted == 1
+    assert not any("SINOV qatori" in limit for limit in clean.limitations)
+
+
+def _guard(out: UploadVerification) -> list[Any]:
+    return [s for s in out.signals if str(s.threshold.get("rule", "")).startswith("price_data_guard")]
+
+
+def test_a_tenfold_jump_is_a_data_issue_never_a_rise() -> None:
+    """price_data_guard (snp_20261202T211902_36c47d: "+10,126 % in one day" from two contracts merged into one
+    series): the jump is in no episode and no sudden rise; it is shown as a data issue, and the rises on either side
+    are measured from their own side of the break."""
+    days = weekdays(6)
+    prices = ["1000", "1010", "1020", "104305.20", "104400", "104500"]  # x102.26 on day 4
+    rows = [
+        f"{d.isoformat()},Alfa,,sugar,,t,range_min,{p},,,r{i}"
+        for i, (d, p) in enumerate(zip(days, prices, strict=True))
+    ]
+    out = verify(("\n".join([HEADER, *rows]) + "\n").encode(), Provenance.observed_public)
+    assert [(e.before_price, e.end_price, e.increases) for e in out.episodes] == [
+        (Decimal("1000.0000"), Decimal("1020.0000"), 2),
+        (Decimal("104305.2000"), Decimal("104500.0000"), 2),
+    ]
+    assert max(e.cumulative_pct for e in out.episodes) < 10
+    assert not [s for s in out.signals if s.kind == "sudden_price_increase"]
+    [issue] = _guard(out)
+    assert issue.kind == "insufficient_data" and issue.priority_tier == "info"
+    assert issue.observed["ratio"] == pytest.approx(102.26) and (issue.start_date, issue.end_date) == (
+        days[2],
+        days[3],
+    )
+
+
+def test_a_fall_to_a_tenth_is_a_break_and_a_smaller_fall_a_decrease() -> None:
+    """The guard is symmetric: a tenth of the previous price or less (−90 %) is a break, −89 % is a price move."""
+    days = weekdays(4)
+
+    def run(prices: list[str]) -> UploadVerification:
+        rows = [
+            f"{d.isoformat()},Alfa,,sugar,,t,range_min,{p},,,r{i}"
+            for i, (d, p) in enumerate(zip(days, prices, strict=True))
+        ]
+        return verify(("\n".join([HEADER, *rows]) + "\n").encode(), Provenance.observed_public)
+
+    assert len(_guard(run(["1000", "1000", "100", "101"]))) == 1
+    assert _guard(run(["1000", "1000", "110", "111"])) == []
+
+
+def test_two_prices_on_one_day_are_a_conflict_where_the_source_publishes_one() -> None:
+    """price_data_guard: a series of a one-price-a-day source with two prices on a day has no price that day (no
+    median, no minimum) and a data-issue signal naming both rows; exchange deals of one day are still aggregated."""
+    from xray.modules.surveillance import data, rules, service
+    from xray.modules.surveillance.data import SeriesFilter
+
+    days = weekdays(6)
+    rows = [f"{d.isoformat()},Alfa,,sugar,,t,range_min,{100 + i},,,r{i}" for i, d in enumerate(days)]
+    up = parse_upload(("\n".join([HEADER, *rows]) + "\n").encode(), Provenance.observed_public, RECEIVED)
+    con = upload.load_into_duckdb(up)
+    ds = up.dataset.dataset_id
+    con.execute(
+        "INSERT INTO obs.price_observations SELECT * REPLACE (price * 2 AS price, observation_id || '-b' AS "
+        "observation_id) FROM obs.price_observations WHERE dataset_id = ? AND obs_date = ?",
+        [ds, days[2]],
+    )
+    ids = sorted(
+        r[0]
+        for r in con.execute(
+            "SELECT observation_id FROM obs.price_observations WHERE obs_date = ?", [days[2]]
+        ).fetchall()
+    )
+    con.execute(
+        "UPDATE meta.datasets SET observation_kind = 'exchange_price_range' WHERE dataset_id = ?", [ds]
+    )
+    meta = data.require_dataset(con, ds)
+    [s] = data.load_series(con, meta, SeriesFilter())
+    assert days[2] not in [p.obs_date for p in s.points]
+    assert [(d, list(i)) for d, _, i in s.conflict_days] == [(days[2], ids)]
+    comp = service.compute_dataset(con, meta, default_rules(), NO_RATES, market_signals=False)
+    [issue] = [d for d in comp.signals if (d.subject_key or "").endswith("|data_conflict")]
+    assert issue.priority_tier == "info" and sorted(issue.evidence_ids) == ids
+    # the matrix shows the day as a conflict, with both rows, and no price
+    calendar = data.load_calendar(con, meta)
+    r = service.analyse(s, calendar, service.episode_params(default_rules()), default_rules(), NO_RATES, None)
+    cell = service.series_cells(r, calendar, days, default_rules())[2]
+    assert (cell.status, cell.price, cell.flags, sorted(cell.observation_ids)) == (
+        "missing",
+        None,
+        ["data_conflict"],
+        ids,
+    )
+    flags = {i.flag for i in rules.legend(default_rules(), "strict", 0.01, True)}
+    assert {"scale_break", "data_conflict"} <= flags
+    # deals: many prices a day are normal, and the day's value is aggregated as before
+    con.execute(
+        "UPDATE meta.datasets SET observation_kind = 'executed_transactions' WHERE dataset_id = ?", [ds]
+    )
+    [deals] = data.load_series(con, data.require_dataset(con, ds), SeriesFilter())
+    assert days[2] in [p.obs_date for p in deals.points] and deals.conflict_days == ()

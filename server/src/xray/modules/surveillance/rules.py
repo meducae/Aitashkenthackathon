@@ -5,8 +5,9 @@ seeded idempotently (`seed_default_rules`, `xray surveillance seed-rules`, and a
 changed by inserting a new version and activating it; a run records the versions it used.
 
 Default thresholds and why:
-  price_episode v1             strict mode, any positive move counts (min_move_pct 0), an episode may span at most
-                               2 missing trading days, flat_interrupted tolerates 2 flat days in a row.
+  price_episode v3             strict mode, a move counts from 0.01 %, an episode may span at most 2 missing trading
+                               days per change and a change across a longer gap is in no episode (review B-1),
+                               flat_interrupted tolerates 2 flat days in a row.
   sudden_price_increase v1     one change between consecutive observed trading days >= 5 %.
   persistent_price_increase v1 an upward episode with >= 3 increases and cumulative R >= 2 %.
   sharp_price_swing v1         30-day rise >= the CBU base rate in force on that day (Nizom approved by resolution
@@ -22,7 +23,11 @@ Default thresholds and why:
                                >= 4 active days).
   unusual_auction_premium v1   final/start premium >= 5 % and >= 4 robust z above the product's median premium, with
                                >= 20 deals of the product.
-  insufficient_data v1         a series needs >= 10 observed days and at most 50 % missing trading days."""
+  price_data_guard v1          a price 10x the previous observation or more, or a tenth of it or less, is a scale
+                               break (a data issue, never a move); two prices for one series on one day, where the
+                               source publishes one, are a conflict and the day has no price.
+  insufficient_data v2         a series needs >= 10 observed days and at most 50 % missing trading days; the signals
+                               of a series that fails rank at most low (review B-1)."""
 
 from __future__ import annotations
 
@@ -58,16 +63,17 @@ class RuleDefault:
 DEFAULTS: tuple[RuleDefault, ...] = (
     RuleDefault(
         "price_episode",
-        "2",  # v2: in tolerant modes a drift of min_move_pct below the episode's high ends it (review M1)
-        # 0.01 %: uzex.uz range_max carries 1-so‘m rounding jitter (13 601 999 -> 13 602 000); smaller changes show as
-        # below_min_move with their exact value, and min_move_pct = 0 reproduces the raw spreadsheet.
+        "3",  # v3: a change across a long gap opens no episode (review B-1); v2: the drift floor (review M1)
+        # 0.01 %: a published price rounded to whole so‘m can move by 1 so‘m with no real change, and on a tonne price
+        # of millions of so‘m that is far below 0.01 %; smaller changes show as below_min_move with their exact
+        # value, and min_move_pct = 0 reproduces the raw spreadsheet.
         {"mode": "strict", "min_move_pct": 0.01, "max_gap_trading_days": 2, "max_flat_run": 2},
         "Narx o‘sish epizodi: oxirgi o‘smagan kundan keyingi birinchi o‘sishdan boshlanadi. strict — faqat "
         "ketma-ket o‘sishlar; non_decreasing — o‘zgarmagan kunlar epizodni uzmaydi; flat_interrupted — ko‘pi bilan "
         "max_flat_run o‘zgarmagan kun; ikki yumshoq rejimda ham narx epizod cho‘qqisidan min_move_pct va undan "
-        "ko‘proq pasaysa, epizod tugaydi. Epizod max_gap_trading_days dan ko‘p kuzatilmagan savdo kunidan o‘tmaydi. "
-        "R = 100 × (P_oxirgi / P_oldin − 1). Ma’lum cheklov: uzun bo‘shliqdan keyingi o‘sish yangi epizodni "
-        "boshlashi mumkin; bo‘shliq missing_trading_days da ko‘rsatiladi.",
+        "ko‘proq pasaysa, epizod tugaydi. Epizod max_gap_trading_days dan ko‘p kuzatilmagan savdo kunidan o‘tmaydi: "
+        "bunday bo‘shliqdan o‘tgan o‘zgarish hech bir epizodga kirmaydi va keyingi epizod bo‘shliqdan keyingi "
+        "birinchi kuzatuvdan boshlanadi. R = 100 × (P_oxirgi / P_oldin − 1).",
     ),
     RuleDefault(
         "sudden_price_increase",
@@ -128,11 +134,22 @@ DEFAULTS: tuple[RuleDefault, ...] = (
         "medianasidan robust z bo‘yicha uzoq.",
     ),
     RuleDefault(
-        "insufficient_data",
+        "price_data_guard",
         "1",
+        {"max_ratio": 10.0},
+        "Ma’lumot sifati qo‘riqchisi: ketma-ket ikki kuzatuv orasida narx max_ratio marta yoki undan ko‘p o‘ssa yoki "
+        "shuncha marta yoki undan ko‘p tushsa (10 uchun: 90 % va undan ko‘p), bu narx harakati emas, miqyos uzilishi "
+        "(birlik yoki shartnoma aralashgan bo‘lishi mumkin): o‘zgarish epizodga, keskin o‘sishga va 30 kunlik mezonga "
+        "kirmaydi, ma’lumot muammosi sifatida ko‘rsatiladi. Kuniga bitta narx e’lon qilinadigan manbada bir qatorda "
+        "bir kunda ikki xil narx — ziddiyat: bu kun narxi olinmaydi.",
+    ),
+    RuleDefault(
+        "insufficient_data",
+        "2",  # v2: the signals of a series that fails rank at most low (review B-1)
         {"min_observations": 10, "max_missing_share": 0.5},
         "Ma’lumot yetarli emas: qatorda kuzatuv kunlari kam yoki kuzatilmagan savdo kunlari ulushi katta; yoki "
-        "mezon uchun zarur ma’lumot (masalan, asosiy stavka) saqlanmagan.",
+        "mezon uchun zarur ma’lumot (masalan, asosiy stavka) saqlanmagan. Bunday qatordagi signallarning "
+        "ustuvorligi «past» dan oshmaydi.",
     ),
     RuleDefault(
         "matrix_view",
@@ -255,8 +272,9 @@ def seed_default_rules(conn: Connection) -> int:
                 active=False,
             )
             .on_conflict_do_nothing(index_elements=["rule_id", "version"])
+            .returning(ana.monitoring_rules.c.rule_id)
         )
-        inserted += result.rowcount or 0
+        inserted += len(result.all())  # rowcount is -1 when the driver cannot tell; RETURNING counts exactly
         active = conn.execute(
             select(ana.monitoring_rules.c.version, ana.monitoring_rules.c.created_by).where(
                 ana.monitoring_rules.c.rule_id == d.rule_id, ana.monitoring_rules.c.active
@@ -376,6 +394,8 @@ FLAG_TONES: dict[CellFlag, Literal["neutral", "flag"]] = {
     "consecutive_increase": "flag",
     "sudden_increase": "flag",
     "sharp_price_swing": "flag",
+    "scale_break": "neutral",  # a data issue, not a monitoring condition: never red
+    "data_conflict": "neutral",
 }
 
 
@@ -451,6 +471,21 @@ def legend(
                 + ("" if base_rate_available else " Asosiy stavka saqlanmagan: mezon hisoblanmadi.")
             ),
             rules.legal_basis("sharp_price_swing") or LEGAL_BASIS_716,
+        ),
+        (
+            "scale_break",
+            "Ma’lumot muammosi: narx miqyosi uzilishi",
+            f"P_t ≥ {rules.f('price_data_guard', 'max_ratio'):g} × P_oldingi yoki P_t ≤ P_oldingi / "
+            f"{rules.f('price_data_guard', 'max_ratio'):g} ({rules.tag('price_data_guard')}): birlik yoki shartnoma "
+            "aralashgan bo‘lishi mumkin; narx o‘zgarishi sifatida ko‘rsatilmaydi, epizod va signalga kirmaydi",
+            None,
+        ),
+        (
+            "data_conflict",
+            "Ma’lumot ziddiyati",
+            f"bir kunda shu qatorda bir nechta har xil narx ({rules.tag('price_data_guard')}); kun narxi olinmaydi, "
+            "qatorlar tekshiruv uchun ko‘rsatiladi",
+            None,
         ),
     ]
     return [

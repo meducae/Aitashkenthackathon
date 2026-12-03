@@ -10,6 +10,8 @@ import type {
   SimObservation,
   CalibrationRun,
   DetectorEvaluation,
+  Freq,
+  ParameterSet,
   ResultColumn,
   ResultTable,
   RunList,
@@ -139,7 +141,8 @@ export function pairDescriptor(
       y_column: `${measure}_${s}`,
       label: s === 'b' ? 'Bazaviy' : 'Ssenariy',
       kind: 'line' as const,
-      role: s === 'b' ? ('control' as const) : ('primary' as const),
+      // Both paths are computed; the scenario's is the simulation's own role (dashed, the simulation colour).
+      role: s === 'b' ? ('control' as const) : ('scenario' as const),
       band:
         opts.lo && opts.hi && colIdx(table, `${opts.lo}_${s}`) >= 0 && colIdx(table, `${opts.hi}_${s}`) >= 0
           ? ([`${opts.lo}_${s}`, `${opts.hi}_${s}`] as [string, string])
@@ -230,26 +233,54 @@ export function calibrationOf(run: RunList, calibrations: readonly CalibrationRu
   return calibrations.find((c) => c.status === 'succeeded' && calibratedSetIds([c]).has(set)) ?? null
 }
 
+/** A pair computed with this parameter set: the scenario recorded it, and the baseline too when it records one. */
+export function pairOnSet(pair: RunPair, setId: string): boolean {
+  const baselineSet = pair.baseline ? parameterSetOf(pair.baseline) : null
+  return parameterSetOf(pair.scenario) === setId && (baselineSet === null || baselineSet === setId)
+}
+
+/** The pair named in the URL (scenario or baseline id), else the newest finished run of the analyst, else the newest.
+ * The lab and its navigation context pick the same run with it. */
+export function pickPair(pairs: RunPair[], runId: string | undefined): RunPair | null {
+  if (runId) {
+    const hit = pairs.find((p) => p.scenario.id === runId || p.baseline?.id === runId)
+    if (hit) return hit
+  }
+  return pairs.find((p) => isDone(p) && !isEvaluationRun(p.scenario)) ?? pairs[0] ?? null
+}
+
+/** Where the current calibrated run stands (directive 09 §12): the run itself, or why there is none. */
+export type CurrentRun =
+  | { kind: 'current'; pair: RunPair }
+  /** the active set did not come from a calibration (the registry defaults, or a set without a calibration run) */
+  | { kind: 'not_calibrated'; latest: RunPair | null }
+  /** finished calibrated pairs exist, but none on the active set among those searched: the newest is only a link */
+  | { kind: 'superseded'; latest: RunPair; searched: number; complete: boolean }
+  | { kind: 'no_run'; searched: number; complete: boolean }
+
 /**
- * The newest finished, calibrated, paired run of a product that the analyst started (not a detector-evaluation run).
- * Calibrated means: the run recorded a parameter set that a succeeded calibration run produced.
+ * The current calibrated run of a product: the newest finished, paired, analyst-started run (not a detector-evaluation
+ * run) whose parameter set is the active set, when that set came from a calibration. `runs` is newest first (the
+ * server's order); `complete` says whether they are all the calibrated runs there are (else the search stopped early
+ * and a reason says how many were searched). An older run is never presented as current.
  */
-export function latestCalibratedRun(
+export function currentCalibratedRun(
   runs: readonly RunList[],
-  calibrations: readonly CalibrationRun[],
+  active: Pick<ParameterSet, 'id' | 'calibration_run_id'>,
   product: string,
-): RunPair | null {
-  const calibrated = calibratedSetIds(calibrations)
-  return (
-    pairRuns(runs).find(
-      (p) =>
-        isDone(p) &&
-        p.baseline !== null &&
-        !isEvaluationRun(p.scenario) &&
-        runProducts(p.scenario).includes(product) &&
-        calibrated.has(parameterSetOf(p.scenario) ?? ''),
-    ) ?? null
+  complete = true,
+): CurrentRun {
+  const pairs = pairRuns(runs).filter(
+    (p) => isDone(p) && p.baseline !== null && !isEvaluationRun(p.scenario) && runProducts(p.scenario).includes(product),
   )
+  const latest = pairs[0] ?? null
+  if (!active.id || !active.calibration_run_id) return { kind: 'not_calibrated', latest }
+  const setId = active.id
+  const current = pairs.find((p) => pairOnSet(p, setId))
+  if (current) return { kind: 'current', pair: current }
+  return latest
+    ? { kind: 'superseded', latest, searched: runs.length, complete }
+    : { kind: 'no_run', searched: runs.length, complete }
 }
 
 export function scenarioName(scenarios: readonly Scenario[] | undefined, run: RunList): string {
@@ -460,6 +491,25 @@ export function specFromScenario(s: Scenario): ScenarioSpecIn {
 }
 
 /** Day index of a date within a run (day 0 = start date); used to place shock markers on the time axis. */
+/**
+ * The scenario's shocks in force during one stored period: a day of the day table, or the Monday-labelled week of the
+ * week table (results.py `_period`), where a shock counts when it overlaps any day of that week. Shock days are artifact
+ * day indices from the scenario's start date.
+ */
+export function shocksActiveIn<S extends { start_day: number; end_day?: number | null }>(
+  shocks: readonly S[],
+  startDate: string,
+  period: string,
+  freq: Freq,
+): S[] {
+  const last = freq === 'week' ? dayToDate(period, 6) : period
+  return shocks.filter((s) => {
+    const from = dayToDate(startDate, s.start_day)
+    const to = s.end_day != null ? dayToDate(startDate, s.end_day) : null
+    return from <= last && (to === null || to >= period)
+  })
+}
+
 export function dayToDate(start: string, day: number): string {
   const d = new Date(`${start}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + day)

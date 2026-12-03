@@ -11,7 +11,7 @@ from xray.modules.market_dna.testing import (
     build_dna_world,
     build_reference_snapshot,
     build_twin_world,
-    drop_evidence_table,
+    snapshot_before_2_4_0,
 )
 from xray.warehouse.access import AnalyticsContextImpl, fixture_context
 from xray.warehouse.testing import build_fixture_snapshot
@@ -136,7 +136,7 @@ def reference_before_evidence(tmp_path_factory: pytest.TempPathFactory) -> Itera
     path = tmp_path_factory.mktemp("explanation_pre240") / "reference_pre240.duckdb"
     build_reference_snapshot(path, REFERENCE_DIR)
     con = duckdb.connect(str(path))
-    drop_evidence_table(con)
+    snapshot_before_2_4_0(con)
     con.close()
     yield from _open(path, "snp_explanation_pre240")
 

@@ -192,8 +192,12 @@ def build_view(
     built_at is set to it inside the copy, review N3)."""
     cut = min(as_of, observation_end) if observation_end is not None else as_of
     con = duckdb.connect()
-    create_contract_tables(con)
-    con.execute("ATTACH ? AS src (READ_ONLY)", [path])
+    try:  # a missing or unreadable file closes the in-memory copy before the error leaves (code review 9)
+        create_contract_tables(con)
+        con.execute("ATTACH ? AS src (READ_ONLY)", [path])
+    except BaseException:
+        con.close()
+        raise
     try:
         for table in _COPY_ALL:  # meta.dataset_publication first: the availability filter joins the copy
             if _has_table(con, "src", *table.split(".")):
@@ -239,8 +243,10 @@ def build_view(
                 "SELECT file_id, retrieved_at FROM src.meta.source_files"
             ).fetchall():
                 retrieved[str(file_id)] = at.date() if hasattr(at, "date") and at is not None else at
-    finally:
         con.execute("DETACH src")
-    _drop_uncopied(con)
+        _drop_uncopied(con)
+    except BaseException:
+        con.close()
+        raise
     context = AsOfContext(snapshot_id, con, extras={"ownership_links": sorted(ownership_links or [])})
     return AsOfView(as_of, snapshot_id, context, publications, retrieved)

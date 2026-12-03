@@ -23,10 +23,11 @@ Endpoints (/api/v1). Case rules (investigations.api, the single writer of inv.*)
   GET  /cases/{id}/hypothesis-runs?event_id=             Page[HypothesisRunSummary], newest first
   GET  /hypothesis-evaluations/{evaluation_id}           HypothesisEvaluation
   GET  /hypothesis-evaluations/{evaluation_id}/evidence  EvidenceGraph restricted to that evaluation
-  GET  /cases/{id}/evidence-graph?run_id=                EvidenceGraph of a run (latest by default)
-  GET  /cases/{id}/missing-evidence?run_id=              list[EvidenceRequest] of that run whose availability is
+  GET  /cases/{id}/evidence-graph?event_id=&run_id=      EvidenceGraph of a run (default: as the matrix, the latest
+                                                         run of the event, by default the case's latest event)
+  GET  /cases/{id}/missing-evidence?event_id=&run_id=    list[EvidenceRequest] of that run whose availability is
                                                          not `available_in_snapshot`
-  GET  /cases/{id}/recommended-actions?run_id=           RecommendedActions: the run's own request snapshot (rank,
+  GET  /cases/{id}/recommended-actions?event_id=&run_id= RecommendedActions: the run's own request snapshot (rank,
                                                          reason, availability as derived then) with the current
                                                          review status and history
   POST /cases/{id}/hypothesis-records                    AnalystEvidenceCreate -> AnalystEvidenceOut (an
@@ -44,17 +45,22 @@ Endpoints (/api/v1). Case rules (investigations.api, the single writer of inv.*)
                                                          run ids only) -> CounterfactualComparison: the server loads
                                                          the paths from the simulation service and checks each run's
                                                          stored spec against a spec issued for this event
-  GET  /cases/{id}/hypotheses/report?run_id=             HypothesisReport (structured; the case report embeds it)
+  GET  /cases/{id}/hypotheses/report?event_id=&run_id=   HypothesisReport (structured; the case report embeds it)
 
 Problem codes: 404 case_not_found, market_event_not_found, hypothesis_not_found, hypothesis_run_not_found,
 hypothesis_evaluation_not_found, evidence_request_not_found, analyst_record_not_found, counterfactual_spec_not_found,
-simulation_run_not_found; 409 case_closed, run_superseded_input (recalculate of a run that is not the event's latest),
-record_withdrawn; 422 mixed_data_class (an event, factor or record of another class family than the case: the
+simulation_run_not_found, signal_not_found (also for a signal the actor may not read), price_episode_not_found,
+snapshot_not_found. An object in a case the actor may not see answers with the object's own 404 code, never
+case_not_found. 409 case_closed, run_superseded_input (recalculate of a run that is not the event's latest),
+record_withdrawn, invalid_request_transition (an evidence request review outside the allowed transitions);
+422 signal_kind_not_an_event (the signal kind or direction maps to no event type), event_origin_not_available
+(origin simulation_run: not built), demo_event_on_real_case (an event on
+a demo dataset, decision 53, only on a demo case), mixed_data_class (an event, factor or record of another class family than the case: the
 investigations service's code), event_untraceable (no source observations), invalid_event_window, unknown_product_key,
 price_type_required, synthetic_requires_evaluation_mode, invalid_evidence_record (a record whose entity, product or
 period does not belong to the event, or whose attachment is not evidence of this case), invalid_as_of, run_not_ready,
-counterfactual_spec_mismatch; 429 evaluate_limit (at most 3 queued or running evaluation jobs and 30 runs per rolling
-hour per user).
+counterfactual_spec_mismatch, counterfactual_not_available (the hypothesis has no simulator mechanism); 429 evaluate_limit (at most 3 queued or running evaluation jobs and 30 runs per rolling
+hour per user); 503 snapshot_missing (the snapshot's file is gone).
 
 Rules (directive 07, README decisions 17-26, audit decisions):
   * Two dimensions: `evaluation_status` says whether the method ran; `evidence_assessment` exists only when it ran
@@ -62,8 +68,17 @@ Rules (directive 07, README decisions 17-26, audit decisions):
     validators reject such terms, in English and Uzbek, in property names, metric names and labels, test ids, labels
     and statistics, evidence values and titles. The match is on word tokens: ball, score and their forms as whole
     words; words starting ehtimol, aybdor, kartel, probabilit, likelihood, guilt or cartel; "ishonch" or "confidence"
-    alone or as "ishonch darajasi/bali", "confidence level/score". "ishonch oralig‘i", "confidence interval", ishonchli*, ballon* and z_score stay allowed.
+    alone or as "ishonch darajasi/bali", "confidence level/score". Cyrillic forms too: балл and its forms, words
+    starting эҳтимол/эхтимол, вероятност, картел or айбдор, "ишонч" alone or as "ишонч даражаси".
+    "ishonch oralig‘i", "confidence interval", ishonchli*, ballon* and z_score stay allowed.
     Evidence requests carry an ordinal rank and its reason.
+  * Evidence independence (review N8): a link is dependent when its item and another link's item reach a common
+    DERIVED_FROM ancestor (a model run, a factor series, a benchmark, a record). The event's own observation set is
+    excluded as a common root: every item is computed about the event, so counting it would make every pair
+    dependent. Two statistics computed only from the event series therefore show as independent although they read
+    the same prices. `independent: true` means "no shared derived input beyond the event's observations", not
+    statistically independent evidence: agreement between such statistics is weaker than agreement between methods
+    that read different sources.
   * Every number in an evaluation comes from a computed metric that names the evidence item (and so the analytical
     result and source observations) it came from. Evidence is structured records, never free model text.
   * The registry is versioned data (`server/src/xray/modules/hypotheses/registry/definitions/*.json`, seeded with its
@@ -114,12 +129,19 @@ from xray.contracts.simulation import ScenarioSpecV1, ShockTarget
 from xray.core.schemas import ApiModel, DecimalStr, Provenance
 
 # Terms a property, metric, statistic, label or evidence value may not carry: assessments are never probabilities,
-# confidence levels or scores (English and Uzbek: ehtimol/ehtimollik, ishonch darajasi, ball, kartel, aybdor).
+# confidence levels or scores (English, Uzbek Latin and Cyrillic, Russian: ehtimol/эҳтимол, вероятност*, ishonch
+# darajasi/ишонч даражаси, ball/балл, kartel/картел*, aybdor/айбдор).
 # Matched on word tokens (review N10), so "ballon", "ishonchli", "ishonch oralig‘i", "confidence interval" and z_score
 # stay allowed.
-FORBIDDEN_TOKENS = frozenset({"ball", "bali", "balli", "ballar", "ballari", "score", "scores", "scoring"})
-FORBIDDEN_PREFIXES = ("probabilit", "likelihood", "guilt", "cartel", "ehtimol", "aybdor", "kartel")
-QUALIFIED_TERMS = {"ishonch": ("daraja", "bal"), "confidence": ("level", "score")}
+FORBIDDEN_TOKENS = frozenset(
+    {"ball", "bali", "balli", "ballar", "ballari", "score", "scores", "scoring"}
+    | {"балл", "бали", "балли", "баллар", "баллари", "балла", "баллы", "баллов"}
+)
+FORBIDDEN_PREFIXES = (
+    *("probabilit", "likelihood", "guilt", "cartel", "ehtimol", "aybdor", "kartel"),
+    *("эҳтимол", "эхтимол", "вероятност", "картел", "айбдор"),
+)
+QUALIFIED_TERMS = {"ishonch": ("daraja", "bal"), "ишонч": ("дараж", "бал"), "confidence": ("level", "score")}
 _WORD = re.compile(r"[0-9a-z\u0400-\u04ff‘’ʻʼ`']+")
 
 
@@ -362,6 +384,9 @@ class MarketEvent(ApiModel):
     source_observation_count: int
     source_observation_set_sha256: Sha256  # of the sorted full id list
     data_origin: Provenance
+    # Decision 53: labelled demo data (the event's dataset is listed in the snapshot's meta.dataset_demo). Shown with
+    # "Namuna ma'lumot"; never real data. Additive: False when the snapshot has no demo table.
+    demo: bool = False
     data_quality_status: DataQualityStatus
     data_quality_notes: list[str]
     observation_coverage: ObservationCoverage
@@ -556,7 +581,9 @@ class EvidenceLink(ApiModel):
     shared_with: list[HypothesisId] = Field(default_factory=list)
     # The common item or ancestor evidence ids shared with any other link, of this hypothesis or another one.
     dependent_via: list[str] = Field(default_factory=list)
-    independent: bool  # computed from the graph: True exactly when dependent_via is empty
+    # Computed from the graph: True exactly when dependent_via is empty. The event's own observation set is not a
+    # common root (review N8): statistics read only from the event series count as independent of each other.
+    independent: bool
 
     @model_validator(mode="after")
     def _independence(self) -> EvidenceLink:
@@ -653,6 +680,9 @@ class HypothesisEvaluation(ApiModel):
     source_observation_count: int
     source_dataset_versions: list[DatasetVersion]
     data_origin: Provenance
+    # Decision 53: labelled demo data (the event's dataset is listed in the snapshot's meta.dataset_demo). Shown with
+    # "Namuna ma'lumot"; never real data. Additive: False when the snapshot has no demo table.
+    demo: bool = False
     mode: EvaluationMode
     as_of: date
     snapshot_id: str
@@ -1020,6 +1050,9 @@ class RecalculateRequest(StrictModel):
     snapshot: Literal["parent", "current"] = (
         "parent"  # "current": an explicit, recorded move to a newer snapshot
     )
+    # "parent": the versions the earlier runs used (pinned); "current": an explicit move to the registry's active
+    # versions (trigger registry_update; with no hypothesis_ids, the hypotheses whose version changed).
+    registry: Literal["parent", "current"] = "parent"
     reason: Text
 
 
@@ -1033,6 +1066,7 @@ class HypothesisRunSummary(ApiModel):
     parent_run_id: str | None
     trigger: RunTrigger
     mode: EvaluationMode
+    demo: bool = False  # the event's demo flag (decision 53)
     snapshot_id: str
     as_of: date
     # Directive 07: a result that relied on the period-end fallback or a lower-bound lag, or on a file retrieved after
@@ -1045,9 +1079,8 @@ class HypothesisRunSummary(ApiModel):
     code_version: str  # the server build that ran it
     method_versions: dict[str, str]  # evaluator and reused-service versions (explanation, residual, ...)
     analyst_evidence_ids: list[str]  # the records that entered this run
-    inherited_from: dict[str, str] = Field(
-        default_factory=dict
-    )  # hypothesis id -> run id of an unchanged result
+    # hypothesis id -> the evaluation id of the unchanged result this run reuses
+    inherited_from: dict[str, str] = Field(default_factory=dict)
     # Inserted on completion: "partial" when an evaluator failed (that hypothesis is FAILED, the rest stand).
     status: Literal["succeeded", "partial"]
     # Dependency-aware invalidation: a newer registry or method version, or a record added or withdrawn since, affects
@@ -1082,6 +1115,7 @@ class HypothesisMatrixRow(ApiModel):
     gated_by: list[HypothesisId]
     next_request_id: str | None  # the best-ranked evidence request of this hypothesis
     data_origin: Provenance
+    demo: bool = False  # the evaluation's demo flag
     retrospective: bool
 
     @model_validator(mode="after")
@@ -1119,8 +1153,7 @@ class FactorPoint(ApiModel):
 
 
 class ExpectedMovement(ApiModel):
-    """Event-level expected change from the base to the end date (the explanation run's model). A per-date
-    expected path is not published by the explanation engine yet; the workspace never draws one it was not given."""
+    """Event-level expected change from the base to the end date (the explanation run's model)."""
 
     base_date: date
     end_date: date
@@ -1130,6 +1163,20 @@ class ExpectedMovement(ApiModel):
     residual_change_pct: float
     residual_z: float | None
     model: ModelReference
+
+
+class ExpectedPathPoint(ApiModel):
+    """One grid period of the explanation run's own path (ExplanationOut.path), cumulative from the base period and
+    converted to price with the run's base_price: price = base_price * exp(log). The last point reproduces the
+    event-level decomposition. Only periods the engine published are returned; nothing is interpolated. A period
+    whose expected values are null (no valid decomposition) is left out."""
+
+    date: date  # the grid period (week start, month start or day)
+    observed: float | None  # None for a period without an observation (never filled)
+    expected: float
+    expected_low: float  # 95 % prediction band of the expected path
+    expected_high: float
+    n_obs: int
 
 
 class EventMarker(ApiModel):
@@ -1150,6 +1197,8 @@ class ObservedExpected(ApiModel):
     event_markers: list[EventMarker]
     expected: ExpectedMovement | None
     expected_unavailable_reason_uz: str | None  # set exactly when expected is None
+    # Additive (DNA ExplanationOut.path): empty for runs stored before the path existed or without an explanation.
+    expected_path: list[ExpectedPathPoint] = Field(default_factory=list)
     factor_timeline: list[FactorPoint]
 
 
@@ -1182,7 +1231,7 @@ class CounterfactualCompareRequest(StrictModel):
     issued mechanisms (a baseline run has none); otherwise 422 counterfactual_spec_mismatch."""
 
     run_ids: list[str] = Field(min_length=1, max_length=12)
-    product_key: str | None = None  # default: the spec's first product
+    product_key: str | None = None  # the event's product only (the default); another is unknown_product_key
     tolerance_pp: float = Field(default=1.0, gt=0, le=50)  # paths closer than this are not distinguishable
 
 
@@ -1212,6 +1261,10 @@ class CounterfactualComparison(ApiModel):
     comparison_id: str
     evaluation_id: str
     observed_event_id: str
+    base_date: date  # day 0 of every path: the event's baseline observation (the issued spec's start_date)
+    # (day, cumulative % change from day 0): the event's own observations, median across sellers per date. The
+    # event's data class, never simulated; fits leave day 0 out (0 against 0 by construction).
+    observed: list[tuple[int, float]]
     spec_ids: list[str]
     paths: list[SimulatedPath]
     fits: list[MechanismFit]

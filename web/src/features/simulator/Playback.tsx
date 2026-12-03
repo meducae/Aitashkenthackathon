@@ -1,10 +1,10 @@
 /**
- * Playback of computed simulation states. The scrubber steps through the days stored in the run artefact (the day
- * table of GET /runs/{id}/results); it never interpolates between them, and the figures change in one step per day
- * (no tweening, which would show values the model never computed). The chain shows how a day's state propagates:
+ * Playback of computed simulation states. The scrubber steps through the periods stored in the run artefact (the week
+ * or day table of GET /runs/{id}/results, as the page's period control says); it never interpolates between them, and
+ * the figures change in one step per stored period (no tweening, which would show values the model never computed). The chain shows how a day's state propagates:
  * external factors → wholesale → unit cost → shelf price of the virtual agents → consumers. A layer appears only when
- * the server's result carries its column. The parent keys this component by run and product, so a new run starts at
- * its first stored day.
+ * the server's result carries its column. The parent keys this component by run, product and period, so a new run or
+ * period starts at its first stored state.
  */
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { IconButton, SegmentedControl } from '../../design-system/components'
@@ -14,19 +14,19 @@ import { formatDate } from '../../lib/format'
 import {
   cellOf,
   columnOf,
-  dayToDate,
   formatCell,
   formatInterval,
   numOf,
   pairDescriptor,
   periodsOf,
   rowAt,
+  shocksActiveIn,
   sideBySide,
   tableOf,
   TARGET_LABEL_UZ,
 } from './model'
 import { SimChart } from './parts'
-import type { AnalyticResult, ResultTable, ShockSpec } from './types'
+import type { AnalyticResult, Freq, ResultTable, ShockSpec } from './types'
 import styles from './Simulator.module.css'
 
 interface Stage {
@@ -83,27 +83,33 @@ const STAGES: Stage[] = [
   { id: 'consumers', title: 'Iste’molchilar', icon: 'team', table: 'price_paths', column: 'sales', extra: [{ column: 'expenditure', label: 'Xarajat' }] },
 ]
 
-const SPEEDS = [
-  { id: '4', label: '4 kun/s' },
-  { id: '12', label: '12 kun/s' },
-  { id: '30', label: '30 kun/s' },
-] as const
+const SPEED_IDS = ['4', '12', '30'] as const
+type Speed = (typeof SPEED_IDS)[number]
+
+/** Words for one stored state of each period table. */
+const UNIT: Record<Freq, { one: string; title: string; on: string }> = {
+  day: { one: 'kun', title: 'Kunlik', on: 'Shu kuni' },
+  week: { one: 'hafta', title: 'Haftalik', on: 'Shu haftada' },
+}
 
 export interface PlaybackProps {
   scenario: AnalyticResult
   baseline: AnalyticResult | null
   compare: AnalyticResult | null
   product: string | null
+  /** which stored table the results are: one playback step per stored week or day */
+  freq: Freq
   startDate: string | null
   shocks: readonly ShockSpec[]
 }
 
-export function Playback({ scenario, baseline, compare, product, startDate, shocks }: PlaybackProps) {
+export function Playback({ scenario, baseline, compare, product, freq, startDate, shocks }: PlaybackProps) {
+  const unit = UNIT[freq]
   const sPaths = tableOf(scenario, 'price_paths')
   const frames = useMemo(() => periodsOf(sPaths, product), [sPaths, product])
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]['id']>('12')
+  const [speed, setSpeed] = useState<Speed>(freq === 'day' ? '12' : '4')
   const last = frames.length - 1
   const pos = Math.max(0, Math.min(index, last))
   const current = frames[pos] ?? null
@@ -132,7 +138,7 @@ export function Playback({ scenario, baseline, compare, product, startDate, shoc
   }, [sPaths, bPaths, product])
 
   if (!sPaths || frames.length === 0 || !chart || current === null) {
-    return <p className={styles.muted}>Bu hisobda kunlik holatlar yo‘q.</p>
+    return <p className={styles.muted}>Bu hisobda {unit.title.toLowerCase()} holatlar yo‘q.</p>
   }
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -143,20 +149,14 @@ export function Playback({ scenario, baseline, compare, product, startDate, shoc
   }
 
   const descriptor = pairDescriptor(chart, 'price_wavg', {
-    title: 'Kunlik narx yo‘li: bazaviy va ssenariy (oraliq — replikatsiyalar 2,5–97,5%)',
+    title: `${unit.title} narx yo‘li: bazaviy va ssenariy (oraliq — replikatsiyalar 2,5–97,5%)`,
     yLabel: 'Narx',
     lo: 'price_wavg_lo',
     hi: 'price_wavg_hi',
     marker: { x: current, label: formatDate(current) },
   })
 
-  const activeShocks = startDate
-    ? shocks.filter((s) => {
-        const from = dayToDate(startDate, s.start_day)
-        const to = s.end_day != null ? dayToDate(startDate, s.end_day) : null
-        return current >= from && (to === null || current <= to)
-      })
-    : []
+  const activeShocks = startDate ? shocksActiveIn(shocks, startDate, current, freq) : []
 
   const diffTable = tableOf(compare ?? undefined, 'differences')
   const diffRow = diffTable ? rowAt(diffTable, current, product) : undefined
@@ -169,10 +169,10 @@ export function Playback({ scenario, baseline, compare, product, startDate, shoc
           label={running ? 'To‘xtatish' : 'Ijro etish'}
           onPress={toggle}
         />
-        <IconButton icon="chevron-left" label="Oldingi kun" size="sm" variant="tertiary" isDisabled={pos <= 0} onPress={() => setIndex(Math.max(0, pos - 1))} />
-        <IconButton icon="chevron-right" label="Keyingi kun" size="sm" variant="tertiary" isDisabled={pos >= last} onPress={() => setIndex(Math.min(last, pos + 1))} />
+        <IconButton icon="chevron-left" label={`Oldingi ${unit.one}`} size="sm" variant="tertiary" isDisabled={pos <= 0} onPress={() => setIndex(Math.max(0, pos - 1))} />
+        <IconButton icon="chevron-right" label={`Keyingi ${unit.one}`} size="sm" variant="tertiary" isDisabled={pos >= last} onPress={() => setIndex(Math.min(last, pos + 1))} />
         <label className={styles.scrubber}>
-          <span className={styles.visuallyHidden}>Kun</span>
+          <span className={styles.visuallyHidden}>{unit.title} holat</span>
           <input
             type="range"
             min={0}
@@ -184,16 +184,22 @@ export function Playback({ scenario, baseline, compare, product, startDate, shoc
               setIndex(Number(e.target.value))
             }}
             onKeyDown={onKey}
-            aria-valuetext={`${formatDate(current)}, ${pos + 1}-kun / ${frames.length}`}
+            aria-valuetext={`${formatDate(current)}, ${pos + 1}-${unit.one} / ${frames.length}`}
           />
         </label>
         <output className={styles.frameLabel} aria-live="off">
           <strong>{formatDate(current)}</strong>
           <span>
-            {pos + 1}/{frames.length}-kun
+            {pos + 1}/{frames.length}-{unit.one}
           </span>
         </output>
-        <SegmentedControl label="Tezlik" options={SPEEDS} value={speed} onChange={setSpeed} size="sm" />
+        <SegmentedControl
+          label="Tezlik"
+          options={SPEED_IDS.map((id) => ({ id, label: `${id} ${unit.one}/s` }))}
+          value={speed}
+          onChange={setSpeed}
+          size="sm"
+        />
       </div>
 
       {activeShocks.length > 0 && (
@@ -207,7 +213,7 @@ export function Playback({ scenario, baseline, compare, product, startDate, shoc
 
       {diffTable && diffRow && (
         <p className={styles.diffLine}>
-          Shu kuni ssenariy − bazaviy (juftlangan replikatsiyalar):{' '}
+          {unit.on} ssenariy − bazaviy (juftlangan replikatsiyalar):{' '}
           <strong>{formatCell(numOf(diffTable, diffRow, 'diff_pct'), columnOf(diffTable, 'diff_pct'), 2)}</strong>
           {', replikatsiya oralig‘i '}
           {formatInterval(numOf(diffTable, diffRow, 'diff_pct_lo'), numOf(diffTable, diffRow, 'diff_pct_hi'), columnOf(diffTable, 'diff_pct'), 2)}

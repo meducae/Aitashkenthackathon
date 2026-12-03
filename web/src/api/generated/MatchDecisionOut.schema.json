@@ -1,0 +1,51 @@
+{
+ "properties": {
+  "decision": {
+   "enum": [
+    "approved",
+    "needs_review",
+    "rejected"
+   ],
+   "title": "Decision",
+   "type": "string"
+  },
+  "reason_uz": {
+   "title": "Reason Uz",
+   "type": "string"
+  },
+  "origin": {
+   "enum": [
+    "curated",
+    "analyst"
+   ],
+   "title": "Origin",
+   "type": "string"
+  },
+  "decided_by": {
+   "anyOf": [
+    {
+     "format": "uuid",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Decided By"
+  },
+  "at": {
+   "format": "date-time",
+   "title": "At",
+   "type": "string"
+  }
+ },
+ "required": [
+  "decision",
+  "reason_uz",
+  "origin",
+  "at"
+ ],
+ "title": "MatchDecisionOut",
+ "type": "object"
+}

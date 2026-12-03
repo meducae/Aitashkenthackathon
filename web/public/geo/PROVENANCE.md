@@ -1,4 +1,4 @@
-# Tashkent city district boundaries: provenance
+# Boundaries of Uzbekistan, its regions and districts: provenance
 
 ## `toshkent-tumanlari.osm.geojson`
 
@@ -75,7 +75,7 @@ heat view.
 |---|---|
 | Source | OpenStreetMap: the 14 `subarea` members of the country relation 196240 «Oʻzbekiston» (version 495, 2026-11-29T04:13:36Z). Qoraqalpog‘iston is tagged `admin_level=3`; the other 13 are `admin_level=4`. |
 | Retrieved | 2026-12-02T16:00:15Z, Nominatim lookup API (`/lookup?osm_ids=R…&format=geojson&polygon_geojson=1&extratags=1&namedetails=1`). Raw response: 1,024,055 bytes, sha256 `8827daf893f5d420ac06ea5ed8a3eb54d66e2a606e605056bc1e218ae6af864b`, 41,043 points. Not committed; this file is derived from it. |
-| Derivation | `web/scripts/geo/simplify_regions.py <raw> <keys> <out> 0.004 4`: topology-preserving Douglas–Peucker. Borders are split into arcs at junctions, and each shared arc is simplified once, so neighbours keep identical edges. Tolerance 0.004° (about 340 m east–west, 440 m north–south: under one pixel for the whole country on a 1440 px map). Coordinates rounded to 4 decimals. Deterministic: a rerun gives the same bytes. Properties: `soato`, `osm_id` only. |
+| Derivation | `web/scripts/geo/simplify_regions.py <raw> <keys> <out> 0.004 4`: topology-preserving Douglas–Peucker. Borders are split into arcs at junctions, and each shared arc is simplified once, so neighbours keep identical edges. Tolerance 0.004° (about 340 m east–west, 440 m north–south: under one pixel for the whole country on a 1440 px map). Coordinates rounded to 4 decimals. Deterministic: a rerun gives the same bytes. A ring that rounding would collapse gets its arcs at a finer tolerance on both sides of each shared edge, or the run stops (none needed one here). Tests: `web/scripts/geo/test_simplify_regions.py`. Properties: `soato`, `osm_id` only. |
 | sha256 | `4a9669bd914d84d135b25e271af9f4a571e1595f6cc92a631f97c5de34146697` |
 | Size | 65,026 bytes (19.4 kB gzip), 14 features (11 Polygon, 3 MultiPolygon), 21 rings, 3,564 points |
 | Licence | ODbL 1.0, as above: «© OpenStreetMap contributors» on every map view. The derived file stays under ODbL. |
@@ -118,6 +118,12 @@ heat view.
     most 312 m from the border (median 113 m), within the tolerance. The district map uses its own file.
 - **Tested:** `web/src/features/local/regions.test.ts` checks the file's sha256, that its 14 features are exactly the
   key table's codes and relations, and that each label point lies inside its own region.
+
+## The other 13 regions' districts: `tumanlar/`
+
+One file per region with the drawn districts of the 206 narx.stat.uz district codes (201 drawn; 5 district-level
+cities without an OSM boundary are listed, never drawn), simplified at 0.001° with crossing repair. Source, pairing
+evidence for every code, checks and sha256: `tumanlar/PROVENANCE.md`.
 
 ## Not yet present
 

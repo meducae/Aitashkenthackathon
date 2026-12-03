@@ -19,6 +19,8 @@ from xray.core.schemas import DATA_CLASS_LABELS_UZ, OBSERVED_FAMILY
 from xray.db.schema import ana
 from xray.db.schema.inv import case_events, evidence_items, notes
 from xray.modules.investigations import priority, service
+from xray.modules.investigations.evidence import DECLARED_CLASS_KINDS, DECLARED_CLASS_LABEL
+from xray.modules.sources import catalog
 
 DISCLAIMER = (
     "Statistik signal huquqiy xulosa emas. Hisobotdagi signallar va daraja tahlilchilar uchun yo‘naltiruvchi "
@@ -63,6 +65,7 @@ h3{font-size:15px;margin:18px 0 6px}table{border-collapse:collapse;width:100%;ma
 th,td{border:1px solid #d5dae3;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f2f4f8}
 .disclaimer{border:2px solid #b42318;background:#fef3f2;padding:10px 12px;margin:12px 0}
 .class{display:inline-block;border:1px solid #7a8394;border-radius:4px;padding:0 6px;font-size:12px;margin-right:4px}
+.declared{display:inline-block;border:1px dashed #9a6b00;border-radius:4px;padding:0 6px;font-size:12px;color:#7a5500}
 .muted{color:#5b6475}.mono{font-family:ui-monospace,monospace;font-size:12px;word-break:break-all}
 .superseded{color:#7a8394;text-decoration:line-through}
 """
@@ -84,6 +87,37 @@ def _table(headers: Iterable[str], rows: Iterable[Iterable[Any]]) -> str:
 
 def _class_badge(data_class: str) -> str:
     return f'<span class="class">{_e(DATA_CLASS_LABELS_UZ.get(data_class, data_class))} ({_e(data_class)})</span>'
+
+
+def _declared(kind: str) -> str:
+    """Review I1: an analyst-declared class is never shown as if computed."""
+    if kind not in DECLARED_CLASS_KINDS:
+        return ""
+    return f'<span class="declared">{_e(DECLARED_CLASS_LABEL)}</span>'
+
+
+SOURCE_OF_DATASET = {d.id: spec for spec in catalog.SOURCES for d in spec.datasets}
+UPLOADED_SOURCE = "Yuklangan CSV/XLSX fayl: manbani yuboruvchi e’lon qilgan (fayl va qatorlari yuqorida)."
+
+
+def _attribution(dataset_ids: Iterable[str | None]) -> str:
+    """Decision 54: one line per distinct source of the case's data, with the catalog's attribution line and link
+    (uzex.uz requires "Manba: www.uzex.uz" wherever its data is used). A dataset outside the catalog is an uploaded
+    file, whose source its sender declared."""
+    lines: dict[str, str] = {}
+    for dataset_id in sorted({d for d in dataset_ids if d}):
+        spec = SOURCE_OF_DATASET.get(dataset_id)
+        if spec is None:
+            lines.setdefault("upload", f"<li>{_e(UPLOADED_SOURCE)}</li>")
+            continue
+        label = spec.attribution or f"Manba: {spec.name}"
+        link = (
+            f' — <a href="{_e(spec.homepage_url)}">{_e(spec.homepage_url)}</a>'
+            if spec.homepage_url
+            else " — tashqi havola yo‘q"
+        )
+        lines.setdefault(spec.id, f"<li><b>{_e(label)}</b>{link}</li>")
+    return "<ul>" + "".join(lines.values()) + "</ul>" if lines else "<p class='muted'>—</p>"
 
 
 def _result_html(result: dict[str, Any]) -> tuple[str, list[str], list[str]]:
@@ -248,6 +282,10 @@ def render(
         .order_by(case_events.c.at, case_events.c.id)
     ).all()
     users = service._users(conn, [r.created_by for r in note_rows] + [r.actor_id for r in event_rows])
+    datasets: list[str | None] = [
+        detail.dataset_id,
+        *(s.dataset_id for s in signals),
+    ]  # attributed (decision 54)
 
     def who(user_id: UUID | None) -> str:
         u = users.get(user_id) if user_id else None
@@ -361,7 +399,8 @@ def render(
     for ev in evidence_rows:
         payload = ev.payload or {}
         out.append(
-            f"<h3>{_e(KIND_UZ.get(ev.kind, ev.kind))}: {_e(ev.title)} {_class_badge(ev.data_class)}</h3>"
+            f"<h3>{_e(KIND_UZ.get(ev.kind, ev.kind))}: {_e(ev.title)} {_class_badge(ev.data_class)}"
+            f"{_declared(ev.kind)}</h3>"
             f"<p class='muted'>snapshot {_e(ev.snapshot_id)}; qo‘shdi {_e(who(ev.created_by))}, {_e(ev.created_at)}; "
             f"sha256 <span class='mono'>{_e(ev.content_sha256)}</span></p>"
         )
@@ -372,18 +411,21 @@ def render(
                 f"<p class='muted'>Xizmat: {_e(payload.get('service'))}; parametrlar: <span class='mono'>{_e(payload.get('params'))}</span></p>"
             )
             body, srcs, limits = _result_html(payload["result"])
+            datasets.extend(ref.get("dataset_id") for ref in payload["result"].get("source_refs") or [])
             out.append(body)
             sources.extend(srcs)
             limitations.extend(limits)
         elif ev.kind == "observation_set":
             body, files = _observations_html(payload.get("observations") or [])
             dataset = payload.get("dataset") or {}
+            datasets.append(dataset.get("dataset_id"))
             out.append(
                 f"<p class='muted'>{_e(dataset.get('label'))} ({_e(dataset.get('dataset_id'))})</p>{body}"
             )
             sources.extend(f"{dataset.get('dataset_id')}: {f}" for f in files)
         elif ev.kind == "signal_snapshot" and isinstance(payload.get("signal"), dict):
             body, limits = _signal_html(payload["signal"], payload.get("run"))
+            datasets.append(payload["signal"].get("dataset_id"))
             out.append(body)
             limitations.extend(limits)
             if payload.get("observations"):
@@ -412,6 +454,7 @@ def render(
         )
 
     out.append("<h2>Manbalar</h2>")
+    out.append("<h3>Manbaga havola</h3>" + _attribution(datasets) + "<h3>Fayllar va hisoblar</h3>")
     out.append(
         "<ul>" + "".join(f"<li>{_e(s)}</li>" for s in dict.fromkeys(sources)) + "</ul>"
         if sources

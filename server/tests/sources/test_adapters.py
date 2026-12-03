@@ -14,6 +14,7 @@ from xray.core.errors import UnprocessableData
 from xray.modules.sources.adapters import public, uzex
 from xray.modules.sources.adapters.common import (
     UNKNOWN_UNIT,
+    entity_key,
     price_per_normalized_unit,
     product_for_name,
     product_key,
@@ -37,7 +38,21 @@ def test_uzex_monitoring_csv_has_four_daily_series() -> None:
     series = {(p.entity_id, p.price_type) for p in parsed.prices}
     assert len(series) == 4
     assert {p.price_type for p in parsed.prices} == {"range_min", "range_max"}
+    # the copy states the unit ('birlik') and the lot ('lot', 1): per-tonne prices
     assert {p.unit for p in parsed.prices} == {"t"} and {p.freq for p in parsed.prices} == {"day"}
+    # without the lot column the same rows stay lot prices under their own contracts: no lot is assumed
+    text = (FIXTURES / "uzex-synthetic-monitoring.csv").read_text(encoding="utf-8-sig")
+    no_lot = "\n".join(line.rsplit(",", 1)[0] for line in text.splitlines()).encode()
+    unlisted = uzex.parse_monitoring_csv(no_lot)
+    assert {p.unit for p in unlisted.prices} == {UNKNOWN_UNIT}
+    assert {p.price for p in unlisted.prices if p.key == ("900101", "2026-10-16", "range_min")} == {
+        Decimal("12126000.00")
+    }
+    # the listing's unit and lot, where it has the contract, apply to the copy as well
+    listed = {"900101": uzex.ContractInfo("900101", "", "тонна", "ro‘yxat", Decimal(1))}
+    with_listing = uzex.parse_monitoring_csv(no_lot, contracts=listed)
+    assert {p.unit for p in with_listing.prices if p.key[0] == "900101"} == {"t"}
+    assert {p.unit for p in with_listing.prices if p.key[0] == "900102"} == {UNKNOWN_UNIT}
     assert {p.product_id for p in parsed.prices} == {"sugar"}
     assert all(p.real_identity and not p.owner_verified for p in parsed.prices)
     assert len({p.key for p in parsed.prices}) == 58
@@ -180,6 +195,36 @@ def test_price_csv_v1_1_events_need_a_note_and_its_source() -> None:
 
 def test_split_seller_and_units() -> None:
     assert split_seller("Сахар ТС-2, ООО «ANGREN SHAKAR»")[1].endswith("ANGREN SHAKAR»")
+    # a legal form after the name (uzex.uz monitoring pages of 2026-12-03): the name before it, never the bare form
+    urea = 'Карбамид Б маркали (50кг ли копда, азот микдори 46,2% дан кам булмаган) , "Navoiyazot" AJ'
+    assert split_seller(urea) == (
+        "Карбамид Б маркали (50кг ли копда, азот микдори 46,2% дан кам булмаган)",
+        '"Navoiyazot" AJ',
+    )
+    assert split_seller("Пшеница 3-класс «DAFNA IFORI» МЧЖ") == ("Пшеница 3-класс", "«DAFNA IFORI» МЧЖ")
+    assert split_seller("Портландцемент белый марки ПЦБ I - 1500 JIZZAKH CEMENT PLANT MCHJ") == (
+        "Портландцемент белый марки ПЦБ I - 1500",
+        "JIZZAKH CEMENT PLANT MCHJ",
+    )
+    assert split_seller("N15% P15% K15% S6% Mg0.1% Indorama Kokand Fertilizers and Chemicals AJ")[1] == (
+        "Indorama Kokand Fertilizers and Chemicals AJ"
+    )
+    assert entity_key('"Navoiyazot" AJ') == entity_key('АО "Navoiyazot"') == "NAVOIYAZOT"
+    # grades stay in the specification; text after the form is not the seller
+    assert split_seller("Цемент M400 Kizilkum AJ") == ("Цемент M400", "Kizilkum AJ")
+    assert split_seller("Карбамид GOST 2081 Navoiyazot AJ") == ("Карбамид GOST 2081", "Navoiyazot AJ")
+    assert split_seller("Масло KOGON YOG-EKSTRAKSIYA AJ (тип сделки-Форвард)") == (
+        "Масло (тип сделки-Форвард)",
+        "KOGON YOG-EKSTRAKSIYA AJ",
+    )
+    assert split_seller("Лист марка стали СТ3ПС СП, ЧП Mehri Baraka Qurilish") == (
+        "Лист марка стали СТ3ПС СП",
+        "ЧП Mehri Baraka Qurilish",
+    )
+    # unknown rather than guessed: a Cyrillic name before the form, or nothing of the specification left
+    assert split_seller("Бетон (7,5) М 300 Мега Лидер МЧЖ") == ("Бетон (7,5) М 300 Мега Лидер", "")
+    assert split_seller("AVTOBENZIN AI-80 NEFTGAZ MCHJ") == ("AVTOBENZIN AI-80", "NEFTGAZ MCHJ")
+    assert split_seller("AVTOBENZIN NEFTGAZ MCHJ") == ("AVTOBENZIN NEFTGAZ", "")
     assert price_per_normalized_unit(Decimal("14900"), "kg") == (Decimal("14900000"), "t")
     assert price_per_normalized_unit(Decimal("9000"), "l") == (Decimal("9000"), "l")
 

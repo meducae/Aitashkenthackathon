@@ -474,6 +474,11 @@
     "data_origin": {
      "$ref": "#/$defs/Provenance"
     },
+    "demo": {
+     "default": false,
+     "title": "Demo",
+     "type": "boolean"
+    },
     "retrospective": {
      "title": "Retrospective",
      "type": "boolean"
@@ -548,6 +553,11 @@
      ],
      "title": "Mode",
      "type": "string"
+    },
+    "demo": {
+     "default": false,
+     "title": "Demo",
+     "type": "boolean"
     },
     "snapshot_id": {
      "title": "Snapshot Id",
@@ -897,6 +907,11 @@
     },
     "data_origin": {
      "$ref": "#/$defs/Provenance"
+    },
+    "demo": {
+     "default": false,
+     "title": "Demo",
+     "type": "boolean"
     },
     "data_quality_status": {
      "enum": [

@@ -4,7 +4,27 @@
  */
 import type { BadgeTone } from '../../design-system/components'
 import type { IconName } from '../../design-system/icons/registry'
-import type { ManualLineIn, ReceiptCheckIn, ReceiptLinkOut, SourceId } from './api'
+import { formatDecimalString } from '../../lib/format'
+import type { AnalyticResult, ManualLineIn, ReceiptCheckIn, ReceiptLinkOut, SourceId } from './api'
+
+/** An amount in so‘m as the server sent it (a decimal string), never through a float. */
+export function money(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return '—'
+  return `${formatDecimalString(String(value), 2)} so‘m`
+}
+
+export type ResultTableData = NonNullable<AnalyticResult['tables']>[number]
+type Row = unknown[]
+
+export function tableOf(result: AnalyticResult | undefined, name: string): ResultTableData | null {
+  return result?.tables?.find((t) => t.name === name) ?? null
+}
+
+/** The value of a named column in a row of `table`, or undefined when the column is absent. */
+export function cell(table: ResultTableData, row: Row, name: string): unknown {
+  const i = table.columns.findIndex((c) => c.name === name)
+  return i < 0 ? undefined : row[i]
+}
 
 export interface Look {
   label: string
@@ -31,6 +51,18 @@ export const STATE_LOOK: Record<string, Look> = {
 
 export function stateLook(state: string): Look {
   return STATE_LOOK[state] ?? { label: state, tone: 'neutral', icon: 'status' }
+}
+
+/** Display order of reliability states: eligible first, then pending, held and closed. */
+export const STATE_ORDER: readonly string[] = Object.keys(STATE_LOOK)
+
+export type StateRole = 'eligible' | 'caution' | 'critical' | 'muted'
+
+/** Chart role of a state; whether it enters analysis comes from the server's `eligible` column, not from here. */
+export function stateRole(state: string, eligible: boolean): StateRole {
+  if (state === 'rejected') return 'critical'
+  if (state === 'quarantined') return 'caution'
+  return eligible ? 'eligible' : 'muted'
 }
 
 export const SIGNAL_CLASS_LABEL: Record<string, string> = {

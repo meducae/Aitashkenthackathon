@@ -35,14 +35,17 @@ from xray.modules.surveillance.data import DatasetMeta, SeriesFilter
 from xray.modules.surveillance.detectors import (
     Benchmark,
     SignalDraft,
+    cap_tier,
     deviation_signals,
     episode_benchmarks,
+    guard_signals,
     insufficient_series_signals,
     missing_rate_signal,
     persistent_signals,
     premium_signals,
     price_type_label,
     rank_signals,
+    series_insufficiency,
     structural_signals,
     sudden_signals,
     supply_signals,
@@ -210,8 +213,11 @@ def analyse(
     swing_on: Callable[[date], bool] | None = None,
 ) -> SeriesResult:
     """Changes and episodes of a series; the 716 swing only where swing_on (from SwingScope) says it applies."""
-    changes = compute_changes(series.points, calendar, params.min_move_pct)
+    changes = compute_changes(
+        series.points, calendar, params.min_move_pct, rules.f("price_data_guard", "max_ratio")
+    )
     episodes = find_episodes(series.points, changes, calendar, params, as_of)
+    breaks = tuple(c.index for c in changes if c.kind == "scale_break")
     swings = []
     if swing_on is not None:
         swings = [
@@ -221,6 +227,7 @@ def analyse(
                 rates,
                 rules.i("sharp_price_swing", "window_days"),
                 rules.i("sharp_price_swing", "max_reference_lag_days"),
+                breaks,
             )
             if swing_on(sp.obs_date)
         ]
@@ -337,13 +344,21 @@ def series_signals(
 ) -> list[SignalDraft]:
     s = r.series
     benches = episode_benchmarks(s, r.episodes, benchmark)
-    return [
+    drafts = [
         *sudden_signals(s, r.changes, calendar, rules, benchmark),
         *persistent_signals(s, r.episodes, benches, calendar, rules, params.mode),
         *deviation_signals(s, r.episodes, benches, calendar, rules),
         *swing_signals(s, r.swings, calendar, rules, benchmark),
-        *structural_signals(s, calendar, rules, benchmark),
+        # price_data_guard: a change-point fit across a scale break would find the data issue, not a market change
+        *(
+            []
+            if any(c.kind == "scale_break" for c in r.changes)
+            else structural_signals(s, calendar, rules, benchmark)
+        ),
+        *guard_signals(s, r.changes, calendar, rules),
     ]
+    weak = series_insufficiency(s, calendar, rules)  # review B-1: such a series ranks its signals at most low
+    return drafts if weak is None else [cap_tier(d, weak) for d in drafts]
 
 
 @dataclass
@@ -385,7 +400,8 @@ def compute_dataset(
 ) -> Computation:
     """Episodes and every signal of a dataset (all price types), as a run or an upload verification stores them."""
     calendar = data.load_calendar(con, meta)
-    series = [s for s in data.load_series(con, meta, SeriesFilter()) if s.points]
+    loaded = data.load_series(con, meta, SeriesFilter())
+    series = [s for s in loaded if s.points]
     as_of = max((s.points[-1].obs_date for s in series), default=None)
     scope = swing_scope(con, meta)
     params = episode_params(rules)
@@ -394,6 +410,7 @@ def compute_dataset(
         calendar,
         rules.i("price_episode", "max_gap_trading_days"),
         rules.i("abnormal_market_deviation", "min_benchmark_series"),
+        rules.f("price_data_guard", "max_ratio"),
     )
     results: list[SeriesResult] = []
     drafts: list[SignalDraft] = []
@@ -406,6 +423,9 @@ def compute_dataset(
         if progress and n % 200 == 0:
             progress(f"{n}/{len(series)}")
     drafts.extend(insufficient_series_signals(series, calendar, rules, as_of))
+    for s in loaded:  # a series whose every day is a conflict has no points but still has its data issue
+        if not s.points and s.conflict_days:
+            drafts.extend(guard_signals(s, [], calendar, rules))
     rate_signal = missing_rate_signal(
         meta.dataset_id, meta.provenance.value, missing_rate, rates.empty, rules
     )
@@ -540,7 +560,13 @@ def _window_dates(
     return sorted(shown)
 
 
-KIND_FLAG = {"up": "increase", "down": "decrease", "unchanged": "unchanged", "below_min": "below_min_move"}
+KIND_FLAG = {
+    "up": "increase",
+    "down": "decrease",
+    "unchanged": "unchanged",
+    "below_min": "below_min_move",
+    "scale_break": "scale_break",  # a data issue: the cell shows no change (price_data_guard)
+}
 
 
 def series_cells(
@@ -556,11 +582,20 @@ def series_cells(
     sudden_pct = rules.f("sudden_price_increase", "min_change_pct")
     sudden_gap = rules.i("sudden_price_increase", "max_gap_trading_days")
     cells: list[MatrixCell] = []
+    conflicts = {day: ids for day, _, ids in r.series.conflict_days}
     for d in dates:
         found = by_date.get(d)
         if found is None:
             status: CellStatus = "non_trading" if calendar.is_trading(d) is False else "missing"
-            cells.append(MatrixCell(date=d, status=status))
+            conflict = conflicts.get(d)
+            cells.append(
+                MatrixCell(
+                    date=d,
+                    status=status,
+                    flags=["data_conflict"] if conflict else [],
+                    observation_ids=list(conflict or ()),
+                )
+            )
             continue
         i = found
         flags: list[str] = []
@@ -580,6 +615,7 @@ def series_cells(
                 flags.append("consecutive_increase")
         if (
             change is not None
+            and change.kind != "scale_break"
             and change.pct > 0
             and change.pct >= sudden_pct
             and change.missing_between <= sudden_gap
@@ -592,10 +628,9 @@ def series_cells(
                 date=d,
                 status="observed",
                 price=points[i].price,
-                change_pct=round(change.pct, 6)
-                if change
-                else None,  # 6 decimals: a 1-so‘m step stays non-zero
-                change_abs=change.abs_change if change else None,
+                # 6 decimals: a 1-so‘m step stays non-zero; a scale break is no price change (price_data_guard)
+                change_pct=round(change.pct, 6) if change and change.kind != "scale_break" else None,
+                change_abs=change.abs_change if change and change.kind != "scale_break" else None,
                 flags=flags,  # type: ignore[arg-type]
                 observation_ids=list(points[i].observation_ids),
             )
@@ -926,9 +961,25 @@ def datasets(con: Any) -> list[SurveillanceDataset]:
 # ------------------------------------------------------------------------------------------- enterprise series
 
 
-def enterprise_series(
+@dataclass
+class SeriesView:
+    """One seller's series computed as the matrix computes it (the same calendar, rules, peers and benchmark): the
+    shared base of GET /surveillance/uzex/enterprises/{id} and the episode context."""
+
+    meta: DatasetMeta
+    price_type: str
+    calendar: TradingCalendar
+    series: Series
+    result: SeriesResult
+    benchmark: Benchmark
+    drafts: list[SignalDraft]
+    episodes: list[Episode]  # in result.episodes order, with stored ids and signal_ids resolved
+    signals: list[SurveillanceSignal]  # with stored ids where the latest run holds them
+    points: list[MatrixCell]
+
+
+def series_view(
     con: Any,
-    snapshot_id: str,
     dataset_id: str,
     entity_id: str,
     product_key: str | None,
@@ -936,7 +987,9 @@ def enterprise_series(
     rules: RuleSet,
     rates: RateTable,
     resolve_ids: Callable[[list[str], list[str]], tuple[dict[str, str], dict[str, str]]] | None = None,
-) -> EnterpriseSeries:
+    series_key: str | None = None,
+) -> SeriesView:
+    """series_key narrows a seller with several series (regions, units) to one, as the matrix row names it."""
     meta = data.require_dataset(con, dataset_id)
     pt = _resolve_price_type(con, meta, price_type)
     if pt is None:
@@ -951,7 +1004,9 @@ def enterprise_series(
         )
         if s.points
     ]
-    own = [s for s in peers if s.key.entity_id == entity_id]
+    own = [
+        s for s in peers if s.key.entity_id == entity_id and (series_key is None or s.key.key == series_key)
+    ]
     if not own:
         raise UnprocessableData(
             "Bu korxona uchun tanlangan narx turi bo‘yicha qator topilmadi.", code="unknown_series"
@@ -985,6 +1040,7 @@ def enterprise_series(
         calendar,
         rules.i("price_episode", "max_gap_trading_days"),
         rules.i("abnormal_market_deviation", "min_benchmark_series"),
+        rules.f("price_data_guard", "max_ratio"),
     )
     drafts = rank_signals(series_signals(r, calendar, rules, params, benchmark))
     freshness = dataset_freshness(con, meta)
@@ -996,21 +1052,47 @@ def enterprise_series(
     )
     span_dates = _window_dates(calendar, [r], series.points[0].obs_date, as_of)
     signal_ids_of = episode_signal_ids(drafts, sig_ids)
-    return EnterpriseSeries(
-        context=data_context(meta, snapshot_id),
-        entity_id=entity_id,
-        entity_label=series.entity_label,
-        series_key=series.key.key,
-        owner_id=series.owner_id,
-        owner_verified=series.owner_verified,
-        product_key=series.key.product_key,
-        spec_label=series.spec_label,
+    return SeriesView(
+        meta=meta,
         price_type=pt,
-        price_unit_label=series.price_unit_label,
-        points=series_cells(r, calendar, span_dates, rules),
+        calendar=calendar,
+        series=series,
+        result=r,
+        benchmark=benchmark,
+        drafts=drafts,
         episodes=[
             e.model_copy(update={"id": ep_ids.get(e.episode_key, e.id), "signal_ids": signal_ids_of(e)})
             for e in episodes
         ],
         signals=[signal_model(d, sig_ids.get(d.signal_key)) for d in drafts],
+        points=series_cells(r, calendar, span_dates, rules),
+    )
+
+
+def enterprise_series(
+    con: Any,
+    snapshot_id: str,
+    dataset_id: str,
+    entity_id: str,
+    product_key: str | None,
+    price_type: str | None,
+    rules: RuleSet,
+    rates: RateTable,
+    resolve_ids: Callable[[list[str], list[str]], tuple[dict[str, str], dict[str, str]]] | None = None,
+) -> EnterpriseSeries:
+    v = series_view(con, dataset_id, entity_id, product_key, price_type, rules, rates, resolve_ids)
+    return EnterpriseSeries(
+        context=data_context(v.meta, snapshot_id),
+        entity_id=entity_id,
+        entity_label=v.series.entity_label,
+        series_key=v.series.key.key,
+        owner_id=v.series.owner_id,
+        owner_verified=v.series.owner_verified,
+        product_key=v.series.key.product_key,
+        spec_label=v.series.spec_label,
+        price_type=v.price_type,
+        price_unit_label=v.series.price_unit_label,
+        points=v.points,
+        episodes=v.episodes,
+        signals=v.signals,
     )

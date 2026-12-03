@@ -117,9 +117,8 @@ export function RequirementCard({
           {status.label}
         </Badge>
       </p>
-      {verbatim && <blockquote className={styles.quote}>{verbatim}</blockquote>}
-      <p className={styles.body}>{requirement.description_uz}</p>
-      {typeof p.wording_note === 'string' && <p className={styles.muted}>{p.wording_note}</p>}
+      {/* The criterion itself and its threshold stay in view; the Nizom's full wording and parameters open on request. */}
+      {verbatim ? <blockquote className={styles.quote}>{verbatim}</blockquote> : <p className={styles.body}>{requirement.description_uz}</p>}
       {typeof p.threshold_rate_id === 'string' && (
         <div className={styles.rate}>
           <p className={styles.eyebrow}>Chegara qiymati, {formatDate(date)} holatiga</p>
@@ -141,15 +140,21 @@ export function RequirementCard({
           )}
         </div>
       )}
-      {shown.length > 0 && (
-        <dl className={styles.facts}>
-          {shown.map(([k, v]) => (
-            <div key={k}>
-              <dt>{PARAM_LABELS[k] ?? k}</dt>
-              <dd>{k === 'threshold' && typeof p.threshold_rate_id === 'string' ? 'Markaziy bank asosiy stavkasi' : String(v)}</dd>
-            </div>
-          ))}
-        </dl>
+      {(verbatim || typeof p.wording_note === 'string' || shown.length > 0) && (
+        <Disclosure title="Nizom matni va parametrlar" headingLevel={4}>
+          {verbatim && <p className={styles.body}>{requirement.description_uz}</p>}
+          {typeof p.wording_note === 'string' && <p className={styles.muted}>{p.wording_note}</p>}
+          {shown.length > 0 && (
+            <dl className={styles.facts}>
+              {shown.map(([k, v]) => (
+                <div key={k}>
+                  <dt>{PARAM_LABELS[k] ?? k}</dt>
+                  <dd>{k === 'threshold' && typeof p.threshold_rate_id === 'string' ? 'Markaziy bank asosiy stavkasi' : String(v)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </Disclosure>
       )}
     </section>
   )

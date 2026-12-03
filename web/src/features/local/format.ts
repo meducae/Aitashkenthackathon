@@ -50,3 +50,12 @@ export function formatChange(value: string): string {
 export function changeSpoken(change: DisplayChange): string {
   return `${DIRECTION_WORD[change.direction]}, ${formatChange(change.value)} ${change.unit}`
 }
+
+/**
+ * A value from the link as shown back to the user: verbatim (React escapes it), cut at 40 characters, never inside one;
+ * control and direction-override characters become «�» so they cannot reorder or hide the text around them.
+ */
+export function linkText(value: string): string {
+  const chars = Array.from(value.replace(/[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, '\ufffd'))
+  return chars.length > 40 ? `${chars.slice(0, 40).join('')}…` : chars.join('')
+}

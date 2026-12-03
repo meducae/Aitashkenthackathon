@@ -187,6 +187,16 @@ export function eligibleDatasets(all: readonly SurveillanceDataset[], synthetic:
   return all.filter((d) => (synthetic ? d.data_class === 'synthetic_evaluation' : !NON_OBSERVED.has(d.data_class)))
 }
 
+/**
+ * The surveillance datasets a screen may use (README decision 53): the observed ones; without any, or on purpose
+ * with eval=1, the organizer's synthetic sample as labelled demo data. Never both.
+ */
+export function surveillancePool(all: readonly SurveillanceDataset[], synthetic: boolean): { pool: SurveillanceDataset[]; demo: boolean } {
+  const observed = eligibleDatasets(all, false)
+  const demo = synthetic || observed.length === 0
+  return { pool: demo ? eligibleDatasets(all, true) : observed, demo }
+}
+
 /** Search parameters of the enterprise series page for a matrix row. */
 export function seriesSearch(row: MatrixRow, dataset: string, synthetic: boolean, date: string | null): string {
   const p = new URLSearchParams({ dataset, product: row.product_key, price_type: row.price_type })

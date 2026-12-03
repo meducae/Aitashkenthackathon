@@ -222,3 +222,30 @@ export const TOOL_STATUS_LABELS: Record<ToolStatus, string> = {
 }
 
 export const MODE_LABELS: Record<Mode, string> = { standard: 'Standart', deep: 'Chuqur tahlil' }
+
+const BLOCK_NAMES: Record<BlockType, string> = {
+  summary: 'Xulosa',
+  narrative: 'Bayon',
+  key_metric: 'Ko‘rsatkich',
+  finding: 'Topilma',
+  chart: 'Grafik',
+  data_table: 'Jadval',
+  evidence: 'Dalillar',
+  methodology: 'Usul',
+  limitation: 'Cheklov',
+  economic_context: 'Iqtisodiy omillar',
+  alternative_explanation: 'Muqobil izoh',
+  follow_up: 'Keyingi savollar',
+}
+
+/** The block's own name where it has one (a metric's label, a finding's or chart's title). */
+export function blockName(block: Block): string {
+  const kind = block.type ? BLOCK_NAMES[block.type] : 'Blok'
+  if (block.type === 'key_metric') return `${kind}: ${block.label}`
+  if (block.type === 'finding' || block.type === 'data_table') return `${kind}: ${block.title}`
+  if (block.type === 'chart') return `${kind}: ${block.chart.title}`
+  return kind
+}
+
+/** One line (decision 56): what the server's number check establishes, and that it is not a verification. */
+export const NUMBER_CHECK_NOTE = 'Matndagi raqamlar keltirilgan natijalarda borligi tekshirilgan; bu tasdiq emas.'

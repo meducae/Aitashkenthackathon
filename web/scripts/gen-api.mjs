@@ -61,6 +61,7 @@ const names = [
   'ObservedExpected', 'CounterfactualSpec', 'CounterfactualComparison', 'HypothesisRunOut', 'HypothesisRunSummary', 'AnalystEvidenceOut',
   'HypothesisReport', 'HypothesisDefinitionOut', 'MarketEventSource', 'EvaluateRequest', 'RecalculateRequest', 'EvidenceRequestReview',
   'EvaluationReview', 'AnalystEvidenceCreate', 'AnalystEvidenceWithdraw', 'CounterfactualCompareRequest',
+  'IntlBenchmarkOut', 'ProductMatchOut', 'MatchDecisionOut', 'IntlBenchmarkRequest', 'MatchDecisionIn',
 ]
 let combined = header
 const seen = new Map() // declaration name -> normalised text (models shared across schemas must be identical)

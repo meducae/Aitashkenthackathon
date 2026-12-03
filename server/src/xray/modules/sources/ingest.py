@@ -85,6 +85,7 @@ class FileRow:
     status: str
     columns: list[str] | None
     row_count: int | None
+    received_by: UUID | None = None  # the uploader; None for fetched and registered files
 
     @classmethod
     def of(cls, row: Any) -> FileRow:
@@ -341,7 +342,12 @@ def contract_context(
             known = info.get(c.contract_id)
             # The register names the product grade only; a listing name (with the seller) is kept when there is one.
             name = known.name if known and row.file_kind == "deals_html" else c.name
-            info[c.contract_id] = uzex.ContractInfo(c.contract_id, name, c.unit_raw, f"{page}, {stamp}")
+            # Only the listing states the lot; a register row keeps the listing's lot while the unit is the same.
+            if row.file_kind == "deals_html":
+                lot = known.lot if known and known.unit_raw == c.unit_raw else None
+            else:
+                lot = uzex.parse_lot(c.lot)
+            info[c.contract_id] = uzex.ContractInfo(c.contract_id, name, c.unit_raw, f"{page}, {stamp}", lot)
     return info, parsed_pages
 
 

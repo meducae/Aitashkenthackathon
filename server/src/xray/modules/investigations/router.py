@@ -15,6 +15,7 @@ from xray.contracts.investigations import (
     CaseCreate,
     CaseDetail,
     CaseEventOut,
+    CaseOverview,
     CasePatch,
     CaseStatus,
     CaseSummary,
@@ -103,6 +104,19 @@ def post_case(
     return service.detail(conn, actor, case_id)
 
 
+# Declared before /cases/{case_id} so that "overview" is never read as a case id.
+@router.get(
+    "/cases/overview", response_model=CaseOverview, summary="Tekshiruvlar soni: sinf va holat bo‘yicha"
+)
+def get_cases_overview(
+    request: Request,
+    principal: Principal = Depends(require("cases.read")),
+    conn: Connection = DB,
+) -> CaseOverview:
+    """The command center's case counts (directive 08), over the cases the user may see."""
+    return service.overview(conn, _actor(principal, request))
+
+
 # Declared before /cases/{case_id} so that "assignable-users" is never read as a case id.
 @router.get(
     "/cases/assignable-users",
@@ -185,7 +199,9 @@ def post_note(
     case_id: str,
     body: NoteCreate,
     request: Request,
-    principal: Principal = Depends(require("cases.edit")),
+    principal: Principal = Depends(
+        require("cases.read")
+    ),  # the service checks edit, or decide for review_comment
     conn: Connection = DB,
 ) -> NoteOut:
     note_id = service.add_note(conn, _actor(principal, request), _id(case_id), body)

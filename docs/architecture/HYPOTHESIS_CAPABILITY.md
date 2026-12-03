@@ -43,12 +43,23 @@ margins, market shares, internal commercial records, store coordinates, an offic
 | Surveillance episodes | `ana.price_episodes` (`surveillance/engine.py`, R = 100 (P_end / P_before − 1)) | persistent price increase, unusual price decrease |
 | Screening signals | `ana.signals` from `screening/signals` (`group_sync`, `price_similarity`, `single_jump`; `concentration`, `dispersion_drop` and `auction_competition` are not price events) | repeated parallel movement (`group_sync`, `price_similarity`), sudden increase or unusual decrease (`single_jump` by direction) |
 | Analyst interval | `obs.price_observations` read directly (dataset × product_key × price_type × entity or market) | analyst-selected historical interval |
-| Simulation run | simulation run observations (session `simulation`), class `simulation_output` | simulated economic scenario (never mixed with observed events) |
+| Simulation run | not built: a simulated path is not stored as snapshot observations; refused with `event_origin_not_available` (422) | simulated economic scenario (never mixed with observed events) |
 
 The signal kind → event type mapping is registry data (`modules/hypotheses/registry/event_types.json`). `change_point`
 is a declared kind that no screen produces today. `dispersion_drop` is a convergence (variance) screen, not a
 divergence. `regional_price_divergence` and `wholesale_retail_divergence` have no source detector: only an analyst
-interval carries them. A signal whose kind has no price-event reading is refused as an event source.
+interval carries them. A signal whose kind has no price-event reading is refused as an event source
+(`signal_kind_not_an_event`).
+
+A signal or episode source is resolved from its owner's stored row (`modules/hypotheses/sources.py`, read only): the
+dataset, product, period, price type and subject enterprises (roles `subject`, `group`, `largest_seller`; control units
+are comparison, never the event's enterprises) come from the row, and the analyst may narrow them. An episode's
+baseline defaults to its `before_date`. The detection configuration (kind, direction, rule, threshold, the signal's
+snapshot) is stored with the event. A signal is readable through the case it is linked to or with `signals.read`,
+otherwise `signal_not_found` (existence is not disclosed); an episode needs `market.read`, the permission of its own
+endpoint. The event window and the baseline's lead before it are each at most 366 days (`invalid_event_window`):
+the bound keeps the rows read and the stored observation set proportionate, and a baseline further back is not a
+baseline of this event.
 
 Every event keeps its full source observation set (`obs.price_observations.observation_id`) and the dataset versions
 (snapshot id, file sha256s), so each point opens `/sources/lineage`. An event without traceable observations is
@@ -77,6 +88,20 @@ output; **needs data** = no source exists; the engine returns `INSUFFICIENT_DATA
 | H12 | Enterprise-specific cost or pricing policy change | needs data | CASE cost records (procurement invoices, inventory, logistics, operating costs) attached by an authorized analyst | comparison of documented cost change with the observed and unexplained movement (explanation residual) | no authorized enterprise record for the event's seller, product and period (always today): `INSUFFICIENT_DATA` with one evidence request per missing record type. Costs, margins and motivations are never filled in. |
 | H13 | Auction mechanism and demand pressure | observed when an open-window source carries start and executed prices; synthetic: REG | `obs.price_observations` `initial_offered` vs `executed` of the same seller, product and day; `auction_type`, `contract_type`, `quantity` (lots); UZEX-OW window only | `surveillance/detectors.py` `premium_signals`, premium distribution against the seller's own baseline, `stats/structural.py` | no paired `initial_offered` and `executed` prices for the event (today UZEX-OW has only min/max); fewer than 8 baseline auction days; bidders and losing bids are never inferred from completed deals (a limitation, not data). |
 | H14 | Data integrity or observation error | observed (all datasets) | `meta.quality_findings`, `obs.*` duplicates and conflicts, `obs.trading_calendar` gaps, `meta.source_files` sha256, RCPT corrections and refunds (where present), data class of every input | `sources/verify.py` (`reparse_observations`: re-parse the stored raw records and compare), surveillance missing-day rules, `stats/contamination.py` (`data_contamination`, registry), data-class guards | never for lack of data. A critical failure (unverifiable source row, conflicting values, unit mix, synthetic or simulated input in an observed event) makes the event ineligible as a high-priority coordination lead: H10 and H11 become `NOT_EVALUATED`, `gated_by: H14`. |
+
+## Evidence independence (review N8)
+
+A link is dependent (`independent: false`, with `dependent_via` and `shared_with`) when its evidence item and another
+link's item reach a common `DERIVED_FROM` ancestor: a model run, a driver series, a benchmark, a signal or a record.
+The event's own observation set is excluded as a common root. Every item is computed about the event, so counting it
+would make every pair dependent and the mark would carry no information.
+
+What that means for reading the matrix: two statistics computed only from the event series (for example two tests
+on the same seller series) show as independent links although they read the same prices. `independent: true` means
+"no shared derived input beyond the event's observations", not statistically independent evidence. Agreement between
+such statistics is weaker than agreement between methods that read different sources (a cost record, a driver series,
+another market). The graph keeps the `DERIVED_FROM` edge from each item to the observation set, so the shared root
+stays visible.
 
 ## Frequency alignment (H01, H02, every driver)
 
@@ -114,6 +139,11 @@ One deterministic behaviour: an event, its case and everything evaluated for it 
   and the label «Sintetik baholash».
 - Simulation output enters only as a counterfactual comparison (`simulation_output`), never as an observation of an
   observed event.
+- **Demo data (decision 53).** A dataset listed in the snapshot's `meta.dataset_demo` (contract 2.5.0; an older
+  snapshot has none) is labelled demo data. Its events carry `demo: true`, and so do their runs, evaluations and
+  matrix rows, so the workspace shows «Namuna ma’lumot» exactly there. The class stays `synthetic_evaluation`. A demo
+  event is accepted only on a case whose `demo` flag is set (seeded demo cases); on any other case it is refused with
+  `demo_event_on_real_case` (422). `demo` is a label of the dataset, not an input, and stays out of the event's hash.
 
 ## As-of rule (scenario 13)
 
@@ -151,6 +181,83 @@ record entered after it (a recalculation at the parent's as-of; such a record en
 `retrospective` with its reasons (directive 07: future observations only in a clearly labelled retrospective
 analysis). Each used file's sha256 and retrieval date are stored with the run. A run is never recomputed in place; a
 recalculation is a new run naming its parent. Equal inputs give equal `result_sha256` values.
+
+Runs of one event are serialised by a transaction lock on the event, so "latest run" is well defined. Only the
+latest run can be recalculated (`run_superseded_input`). A recalculated hypothesis keeps the registry version it was
+last evaluated with (inherited results included) unless the request names `registry: "current"`. That move is
+recorded as trigger `registry_update` and clears the "newer registry version" stale reason. The per-user limits (3
+queued or running jobs, 30 runs an hour) are counted under a per-user lock, so concurrent requests cannot pass
+together.
+
+## Observed and expected (workspace region 2)
+
+`GET /cases/{id}/market-events/{event_id}/observed-expected?run_id=` (`modules/hypotheses/observed.py`, read only)
+returns the series the event is about, as available by the run's as-of date (by the event's `available_from` before a
+run), from 12 periods before the baseline to the event's end. For one enterprise the points are its observations with
+their ids. For several it is the median per date, a computed point without an id, still traceable through the event's
+observation set. Markers: baseline, start, end and, with a run, as-of.
+
+The expected side comes only from the run's stored price explanation (H01, H02 and H05 share one model run). It
+gives the event-level `ExpectedMovement` (observed, expected and residual change, the 95 % prediction interval,
+residual z) and `expected_path`: the engine's own per-period path (`ExplanationOut.path`), converted to price as
+`base_price · exp(log)`. Its last point reproduces the event-level decomposition. The factor timeline holds the macro
+drivers the model read, filtered by the same as-of rule. Without an explanation, `expected` is empty and
+`expected_unavailable_reason_uz` says why; nothing is interpolated.
+
+## Counterfactual comparison (scenario 12)
+
+`POST /hypothesis-evaluations/{id}/counterfactual` (`modules/hypotheses/counterfactual.py`) issues a prefilled,
+editable `ScenarioSpecV1` for the hypothesis's mechanism (registry `counterfactual_mechanism`; a hypothesis without
+one gets `counterfactual_not_available`) and stores it with its sha256 in `hyp.counterfactual_specs`. Each prefilled
+value is listed in `assumptions` with its source:
+
+- day 0 is the event's baseline observation, and the shock covers the event window;
+- the shock value is the driver's observed change over the event, as the stored price explanation measured it
+  (`driver_event_change_pct`, for USD/UZS and the wholesale price), with the model evidence id. It is used only when
+  that evidence is linked and the value is inside the simulator's range. Otherwise, and for every other mechanism,
+  the value starts at 0, which means no shock, labelled an assumption for the analyst to state, with the reason;
+- `owners` is the number of sellers of the product and price type in the event window;
+- the parameter set is the simulation's active one, and there are 40 replicates, the fewest whose band is labelled
+  «95% oraliq».
+
+Runs go through `/simulation/*` (validate, run). `.../counterfactual/compare` takes run ids only and loads each run's
+stored spec and paths from the simulation service. It needs the simulation's read permission (`market.read`) as well
+as `cases.edit`. These are refused with `counterfactual_spec_mismatch`:
+
+- a run whose spec differs from every spec issued for this event other than in shock values and the name;
+- a run whose scenario carries extra evaluation mechanisms (`evaluation`). They change the population and the path,
+  but they are not part of the spec the run returns;
+- runs that differ in parameter set, engine version or seed;
+- a run without a path for the event's product.
+
+A product other than the event's is `unknown_product_key`. The comparison holds:
+
+- `base_date`, day 0 of every path: the event's baseline observation, which is also the issued `start_date`;
+- the observed path (`observed`): the cumulative % change from `base_date` over the event's own observation set,
+  median across sellers per date;
+- each run's daily path with its Monte Carlo band;
+- the fits (RMSE, end difference, timing of the half move), without day 0, which is 0 against 0 by construction;
+- the groups of mechanisms the observed path cannot tell apart, and whether identification is limited (such a group
+  exists, or the baseline alone reproduces the move). Runs are judged one by one, so two runs of one mechanism with
+  different shock values never stand in for each other. Runs of one mechanism are not a group.
+
+It is stored in `hyp.counterfactual_comparisons`, class `simulation_output`, never added to the observed data. A
+reproduced path shows that the mechanism is sufficient under the stated assumptions, never that it caused the move.
+
+## Demo cases (decision 53)
+
+`modules/hypotheses/demo.py` gives seeded demo cases events and runs. `seed_demo(engine, actor, case_ids)` handles one
+transaction per case on the current snapshot.
+
+- Events come from the case's linked signals (origin `signal`, at most 3), or else from one analyst interval over the
+  case's own dataset, product and period.
+- Each event is evaluated synchronously by the engine, not through the interactive per-user limits.
+- A case without the case `demo` flag is reported and left alone, as is a case that already has events. Every number
+  comes from the stored data and the engine.
+- The `demo` badge follows the dataset (`meta.dataset_demo`), as on every event.
+
+Until xray-surveillance's `inv.cases.demo` lands, no case is a demo case, so the seed does nothing (it fails closed).
+Wiring it into `xray judges reset` is the lead's.
 
 ## Scenarios (directive 07) and where they run
 

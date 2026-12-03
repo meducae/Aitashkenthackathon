@@ -30,6 +30,7 @@ from xray.contracts.dna import (
     DecisionRow,
     DocumentedEvent,
     FactorContext,
+    HistoryPeriod,
     ParallelMove,
     ParallelPeer,
     PriceDecision,
@@ -47,14 +48,20 @@ from xray.modules.screening.stats.obs_series import (
     POSTED_PRICE_TYPES,
     RANGE_BOUND_PRICE_TYPES,
     TRANSACTION_PRICE_TYPES,
+    AsOfCut,
     DatasetInfo,
     EntityInfo,
     Grid,
+    as_of_reasons,
+    cut_sql,
     entities,
     factor_scope,
     grid_for,
     has_evidence,
+    lag_known,
     period_of,
+    position_dates,
+    publication_lags,
     require_dataset,
 )
 
@@ -220,7 +227,7 @@ def _entity(known: dict[str, EntityInfo], entity_id: str, dataset_id: str) -> En
     return entity
 
 
-def _price_type(con: duckdb.DuckDBPyConnection, req: DecisionHistoryQuery) -> str | None:
+def _price_type(con: duckdb.DuckDBPyConnection, req: DecisionHistoryQuery, cut: AsOfCut | None) -> str | None:
     """The price type to read; None when the unit has no rows of this product and the product has several types (the
     history is empty whatever the type, so no choice is forced)."""
     product_types = [
@@ -244,21 +251,22 @@ def _price_type(con: duckdb.DuckDBPyConnection, req: DecisionHistoryQuery) -> st
                 extra={"known": ", ".join(product_types)},
             )
         return req.price_type
+    join, clause, cut_params = cut_sql(cut)  # the choice is made on the rows available by the cut
     own = [
         str(r[0])
         for r in con.execute(
-            "SELECT DISTINCT price_type FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?"
-            " AND entity_id = ? AND eligible ORDER BY 1",
-            [req.dataset_id, req.product_key, req.entity_id],
+            f"SELECT DISTINCT price_type FROM obs.price_observations{join} WHERE dataset_id = ? AND product_key = ?"
+            f" AND entity_id = ? AND eligible{clause} ORDER BY 1",
+            [req.dataset_id, req.product_key, req.entity_id, *cut_params],
         ).fetchall()
     ]
     if not own:
         eligible = [
             str(r[0])
             for r in con.execute(
-                "SELECT DISTINCT price_type FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?"
-                " AND eligible ORDER BY 1",
-                [req.dataset_id, req.product_key],
+                f"SELECT DISTINCT price_type FROM obs.price_observations{join} WHERE dataset_id = ? AND product_key = ?"
+                f" AND eligible{clause} ORDER BY 1",
+                [req.dataset_id, req.product_key, *cut_params],
             ).fetchall()
         ]
         return eligible[0] if len(eligible) == 1 else None
@@ -272,16 +280,19 @@ def _price_type(con: duckdb.DuckDBPyConnection, req: DecisionHistoryQuery) -> st
     return candidates[0]
 
 
-def _freq(con: duckdb.DuckDBPyConnection, req: DecisionHistoryQuery, price_type: str) -> str:
+def _freq(
+    con: duckdb.DuckDBPyConnection, req: DecisionHistoryQuery, price_type: str, cut: AsOfCut | None
+) -> str:
     """The source frequency: the entity's own rows first, else the product's; mixed resolves to the coarsest."""
+    join, cut_clause, cut_params = cut_sql(cut)
     for clause, params in (
         (" AND entity_id = ?", [req.entity_id]),
         ("", []),
     ):
         rows = con.execute(
-            "SELECT DISTINCT freq FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?"
-            f" AND price_type = ? AND eligible{clause}",
-            [req.dataset_id, req.product_key, price_type, *params],
+            f"SELECT DISTINCT freq FROM obs.price_observations{join} WHERE dataset_id = ? AND product_key = ?"
+            f" AND price_type = ? AND eligible{clause}{cut_clause}",
+            [req.dataset_id, req.product_key, price_type, *params, *cut_params],
         ).fetchall()
         freqs = [str(r[0]) for r in rows if str(r[0]) in FREQ_RANK]
         if freqs:
@@ -296,18 +307,20 @@ def _periods(
     where: str,
     params: list[object],
     with_events: bool,
+    cut: AsOfCut | None,
 ) -> tuple[dict[str, list[_Period]], int]:
     """Per entity, its periods on the grid (ascending), and the count of rows on non-trading days (left out)."""
     # Documented events (CSV v1.1 omil_* columns) from obs.observation_evidence, snapshot contract 2.4.0; USING keeps
     # the unqualified scope columns unambiguous.
     events = ", e.event_type, e.event_note, e.event_source" if with_events else ""
     join = " LEFT JOIN obs.observation_evidence e USING (dataset_id, observation_id)" if with_events else ""
+    cut_join, cut_clause, cut_params = cut_sql(cut)
     rows = con.execute(
         "SELECT entity_id, obs_date, observation_id, CAST(price AS VARCHAR), price_value, _file_id, _line,"
-        f" coalesce(CAST(promo AS VARCHAR), ''){events} FROM obs.price_observations{join} WHERE {where} AND eligible"
-        " AND price_value > 0"
+        f" coalesce(CAST(promo AS VARCHAR), ''){events} FROM obs.price_observations{join}{cut_join} WHERE {where}"
+        f" AND eligible AND price_value > 0{cut_clause}"
         " ORDER BY entity_id, obs_date, observation_id",
-        params,
+        [*params, *cut_params],
     ).fetchall()
     grouped: dict[str, dict[date, list[tuple[object, ...]]]] = defaultdict(lambda: defaultdict(list))
     for r in rows:
@@ -379,12 +392,15 @@ def _share(count: int, n: int) -> tuple[float | None, Uncertainty | None]:
     )
 
 
-def _factor_rows(con: duckdb.DuckDBPyConnection, info: DatasetInfo) -> list[tuple[object, ...]]:
+def _factor_rows(
+    con: duckdb.DuckDBPyConnection, info: DatasetInfo, cut: AsOfCut | None
+) -> list[tuple[object, ...]]:
     scope, params = factor_scope(info)
+    join, clause, cut_params = cut_sql(cut)  # the factor's own dataset decides its availability
     return con.execute(
-        "SELECT obs_date, value, unit, source_url, dataset_id, _file_id, _line FROM obs.factor_observations"
-        f" WHERE factor_id = ? AND {scope} ORDER BY obs_date, dataset_id",
-        [FACTOR, *params],
+        f"SELECT obs_date, value, unit, source_url, dataset_id, _file_id, _line FROM obs.factor_observations{join}"
+        f" WHERE factor_id = ? AND {scope}{clause} ORDER BY obs_date, dataset_id",
+        [FACTOR, *params, *cut_params],
     ).fetchall()
 
 
@@ -437,14 +453,15 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
     info = require_dataset(con, req.dataset_id)
     known = entities(con, req.dataset_id)
     entity = _entity(known, req.entity_id, req.dataset_id)
-    chosen = _price_type(con, req)
+    cut = AsOfCut.of(con, req.as_of)
+    chosen = _price_type(con, req, cut)
     origin, origin_label = _origin(con, info)
     context, built = _context(con, info, ctx.snapshot_id)
     if chosen is None:
-        return _no_rows(con, req, entity, context, origin, origin_label)
+        return _no_rows(con, req, entity, context, origin, origin_label, cut)
     price_type = chosen
     kind = _series_kind(price_type)
-    freq = _freq(con, req, price_type)
+    freq = _freq(con, req, price_type, cut)
     grid = grid_for(con, info, freq)
     with_events = has_evidence(con)
     f = FREQ_LABEL_UZ[freq]
@@ -463,14 +480,16 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
         "dataset_id = ? AND product_key = ? AND price_type = ? AND entity_id = ?",
         [req.dataset_id, req.product_key, price_type, req.entity_id],
         with_events,
+        cut,
     )
     periods = by_entity.get(req.entity_id, [])
     if not periods:
         limitations.insert(0, EMPTY_HISTORY_UZ)
+    unit_join, unit_clause, unit_params = cut_sql(cut)
     unit_row = con.execute(
-        "SELECT any_value(price_unit_label) FROM obs.price_observations WHERE dataset_id = ? AND product_key = ?"
-        " AND price_type = ?",
-        [req.dataset_id, req.product_key, price_type],
+        f"SELECT any_value(price_unit_label) FROM obs.price_observations{unit_join} WHERE dataset_id = ?"
+        f" AND product_key = ? AND price_type = ?{unit_clause}",
+        [req.dataset_id, req.product_key, price_type, *unit_params],
     ).fetchone()
     unit_label = str(unit_row[0]) if unit_row and unit_row[0] is not None else None
 
@@ -496,7 +515,7 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
             f"{len(changes)} ta o‘zgarish: odatiy siljish kamida {MIN_STEP_MOVES} ta o‘zgarishdan."
         )
 
-    factor = _factor_rows(con, info)
+    factor = _factor_rows(con, info, cut)
     if not factor:
         limitations.append(
             "USD/UZS kursi bu ma’lumot sinfi uchun snapshotda yo‘q: kurs konteksti ko‘rsatilmaydi."
@@ -570,7 +589,9 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
             "hali yo‘q (CSV v1.1, snapshot shartnomasi 2.4.0): faqat chegirma (promo) ustuni o‘qiladi."
         )
 
-    parallel = _parallel_moves(con, grid, freq, req, price_type, entity, known, decisions, change_at, periods)
+    parallel = _parallel_moves(
+        con, grid, freq, req, price_type, entity, known, decisions, change_at, periods, cut
+    )
     if parallel:
         limitations.append(
             "Parallel harakat — mutaxassis uchun tekshiriladigan savol: kelishuv yoki qoidabuzarlik xulosasi emas."
@@ -585,10 +606,27 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
 
     as_of = periods[-1].shown if periods else None
     stale, stale_reason = False, None
-    if as_of is not None and built is None:
+    reference = (
+        req.as_of or built
+    )  # staleness at the cutoff when one is asked, else at the snapshot's build date
+    if as_of is not None and reference is None:
         limitations.append(NOT_ASSESSED_UZ)
-    if as_of is not None and built is not None:
-        stale, stale_reason = staleness(as_of, built, freq)
+    if as_of is not None and reference is not None:
+        stale, stale_reason = staleness(as_of, reference, freq)
+    reasons: list[str] = []
+    if cut is not None:
+        limitations.append(
+            _cut_note(cut, lag_known(*publication_lags(con, cut, [req.dataset_id])[req.dataset_id]), freq)
+        )
+        used = [r for p in periods for r in p.rows] + [
+            r for m in parallel for peer in m.peers for r in peer.rows
+        ]
+        reasons = as_of_reasons(
+            con,
+            cut,
+            [req.dataset_id, *(str(f[4]) for f in factor)],
+            [r.file_id for r in used] + [str(f[5]) for f in factor],
+        )
     return DecisionHistoryOut(
         context=context,
         origin=origin,
@@ -626,7 +664,47 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
         parallel_moves=parallel,
         model_version=MODEL_VERSION,
         limitations=limitations,
+        periods=[
+            HistoryPeriod(
+                period=p.shown,
+                price=p.price,
+                observation_ids=[r.observation_id for r in p.rows],
+                missing_from=(
+                    position_dates(grid, [periods[i - 1].position + 1])[0]
+                    if i > 0 and p.position - periods[i - 1].position > 1
+                    else None
+                ),
+            )
+            for i, p in enumerate(periods)
+        ],
+        requested_as_of=req.as_of,
+        retrospective=bool(reasons),
+        retrospective_reasons_uz=reasons,
     )
+
+
+def _cut_note(cut: AsOfCut, known: bool, freq: str) -> str:
+    """The cutoff as the dataset's own availability decides it: its stated lag, else the end of each period."""
+    head = f"Holat {cut.as_of:%d.%m.%Y} sanasida maʼlum bo‘lgan kuzatuvlar bo‘yicha (xray.warehouse.asof)"
+    if known:
+        return f"{head}: to‘plamning e’lon qilingan nashr kechikishi bilan."
+    if freq == "day":
+        return (
+            f"{head}: nashr kechikishi ko‘rsatilmagan, kuzatuv ertasi kundan maʼlum hisoblanadi, shuning uchun shu "
+            "sananing o‘zi emas, oldingi kungacha bo‘lgan kuzatuvlar kiradi."
+        )
+    period = "haftasi" if freq == "week" else "oyi"
+    return (
+        f"{head}: nashr kechikishi ko‘rsatilmagan, kuzatuv o‘z {period} tugagach maʼlum hisoblanadi, shuning uchun "
+        "hali tugamagan davr kirmaydi."
+    )
+
+
+def _no_rows_cut_note(
+    con: duckdb.DuckDBPyConnection, req: DecisionHistoryQuery, cut: AsOfCut, freqs: list[str]
+) -> str:
+    freq = max(freqs, key=FREQ_RANK.__getitem__) if freqs else "day"
+    return _cut_note(cut, lag_known(*publication_lags(con, cut, [req.dataset_id])[req.dataset_id]), freq)
 
 
 def _owner(entity: EntityInfo, context: DataContext) -> str | None:
@@ -641,16 +719,20 @@ def _no_rows(
     context: DataContext,
     origin: DecisionOrigin,
     origin_label: str,
+    cut: AsOfCut | None,
 ) -> DecisionHistoryOut:
     """The unit has no rows of a product with several price types: an empty history, no series kind chosen."""
+    join, clause, cut_params = cut_sql(cut)
     freqs = [
         str(r[0])
         for r in con.execute(
-            "SELECT DISTINCT freq FROM obs.price_observations WHERE dataset_id = ? AND product_key = ? AND eligible",
-            [req.dataset_id, req.product_key],
+            f"SELECT DISTINCT freq FROM obs.price_observations{join} WHERE dataset_id = ? AND product_key = ?"
+            f" AND eligible{clause}",
+            [req.dataset_id, req.product_key, *cut_params],
         ).fetchall()
         if str(r[0]) in FREQ_RANK
     ]
+    reasons = as_of_reasons(con, cut, [req.dataset_id], []) if cut is not None else []
     return DecisionHistoryOut(
         context=context,
         origin=origin,
@@ -687,7 +769,13 @@ def _no_rows(
         events=[],
         parallel_moves=[],
         model_version=MODEL_VERSION,
-        limitations=[EMPTY_HISTORY_UZ],
+        limitations=[
+            EMPTY_HISTORY_UZ,
+            *([_no_rows_cut_note(con, req, cut, freqs)] if cut is not None else []),
+        ],
+        requested_as_of=req.as_of,
+        retrospective=bool(reasons),
+        retrospective_reasons_uz=reasons,
     )
 
 
@@ -714,6 +802,7 @@ def _parallel_moves(
     decisions: list[PriceDecision],
     change_at: dict[int, _Change],
     periods: list[_Period],
+    cut: AsOfCut | None,
 ) -> list[ParallelMove]:
     """Same-way moves by independent units beyond chance: each unit's chance of moving that way in a period is its own
     rate (1 − Π(1 − p) over its entities, conservative); a period is reported when P(at least the observed count) is
@@ -727,6 +816,7 @@ def _parallel_moves(
         "dataset_id = ? AND product_key = ? AND price_type = ? AND entity_id <> ?",
         [req.dataset_id, req.product_key, price_type, req.entity_id],
         False,
+        cut,
     )
     own_unit = entity.competitor_unit
     stats: dict[str, tuple[EntityInfo, set[int], dict[int, _Change], dict[int, _Period], float, float]] = {}

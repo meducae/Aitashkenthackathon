@@ -35,8 +35,15 @@ describe('SimulationPanel (recorded calibrated sugar-market run)', () => {
     const panel = await screen.findByRole('region', { name: 'Bozor simulyatsiyasi' })
     expect(within(panel).getByText(SIM_LABEL)).toBeTruthy()
 
-    const runsCall = calls.find((c) => c.url.pathname.endsWith('/simulation/runs'))!
+    // The runs are read after the active set (GET /simulation/parameters), pages of 20 until a pair on it appears.
+    const runsCall = await waitFor(() => {
+      const call = calls.find((c) => c.url.pathname.endsWith('/simulation/runs'))
+      if (!call) throw new Error('no runs request yet')
+      return call
+    })
     expect(runsCall.url.searchParams.get('calibrated')).toBe('true')
+    expect(runsCall.url.searchParams.get('evaluation')).toBe('false')
+    expect(runsCall.url.searchParams.get('limit')).toBe('20')
     expect(runsCall.url.searchParams.get('product_key')).toBe('shakar')
     expect(runsCall.url.searchParams.get('status')).toBe('succeeded')
 
@@ -79,24 +86,28 @@ describe('SimulationPanel (recorded calibrated sugar-market run)', () => {
     expect(within(panel).getByRole('link', { name: /Simulyatorda ochish/ }).getAttribute('href')).toBe(`/simulyator/${SCENARIO_RUN}`)
   })
 
-  it('explains how to make a calibrated run, without a single number, when none exists', async () => {
-    stubApi((call) =>
-      call.url.pathname.endsWith('/simulation/runs') ? { body: { items: [], total: 0, limit: 50, offset: 0 } } : recorded(call),
+  it('says there is no current calibrated run, with the reason and next step and no result number, when none exists', async () => {
+    const calls = stubApi((call) =>
+      call.url.pathname.endsWith('/simulation/runs') ? { body: { items: [], total: 0, limit: 20, offset: 0 } } : recorded(call),
     )
     renderPanel(true)
     const panel = await screen.findByRole('region', { name: 'Bozor simulyatsiyasi' })
-    expect(await within(panel).findByText('Kalibrlangan shakar bozori hisobi hali yo‘q')).toBeTruthy()
-    expect(within(panel).getByText(/simulation\.run ruxsati/)).toBeTruthy()
+    expect(await within(panel).findByText('Joriy kalibrlangan hisob yo‘q')).toBeTruthy()
+    expect(within(panel).getByText(new RegExp(`Faol to‘plam «${REC.parameters.name}» bilan yakunlangan juft hisob yo‘q`))).toBeTruthy()
+    expect(within(panel).getByText(/Keyingi qadam: faol to‘plam bilan bazaviy va ssenariy hisobini/)).toBeTruthy()
     expect(within(panel).getByRole('link', { name: 'Simulyatorni ochish' })).toBeTruthy()
-    expect(panel.textContent).not.toMatch(/[0-9]/)
+    expect(panel.textContent).not.toMatch(/%|so‘m/)
+    expect(calls.some((c) => /\/(results|consumer-impact|compare)$/.test(c.url.pathname))).toBe(false)
   })
 
-  it('does not call a run calibrated when no calibration produced its parameter set', async () => {
-    stubApi((call) =>
-      call.url.pathname.endsWith('/calibration/runs') ? { body: { items: [], total: 0, limit: 50, offset: 0 } } : recorded(call),
-    )
+  it('does not call a run current when the active set did not come from a calibration', async () => {
+    // The server's answer with no active set (modules/simulation/parameters_api.py current_parameters).
+    const defaults = { ...REC.parameters, id: null, status: 'defaults', calibration_run_id: null, name: 'Boshlang‘ich ro‘yxat', note_uz: 'Faol kalibrlangan to‘plam yo‘q: barcha qiymatlar ssenariy farazlari.' }
+    stubApi((call) => (call.url.pathname.endsWith('/simulation/parameters') ? { body: defaults } : recorded(call)))
     renderPanel()
-    expect(await screen.findByText('Kalibrlangan shakar bozori hisobi hali yo‘q')).toBeTruthy()
+    expect(await screen.findByText('Joriy kalibrlangan hisob yo‘q')).toBeTruthy()
+    expect(screen.getByText(/Faol kalibrlangan to‘plam yo‘q: barcha qiymatlar ssenariy farazlari\./)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Oxirgi hisob (joriy emas)' }).getAttribute('href')).toBe(`/simulyator/${SCENARIO_RUN}`)
     expect(screen.queryByRole('link', { name: 'Simulyatorni ochish' })).toBeNull()
   })
 
@@ -113,16 +124,16 @@ describe('SimulationPanel (recorded calibrated sugar-market run)', () => {
   it('reads further pages when detector-evaluation runs fill the first one', async () => {
     const evaluationRuns = REC.runs.items.filter(isEvaluationRun)
     expect(evaluationRuns.length).toBeGreaterThan(0)
-    const total = 200 + REC.runsCalibrated.items.length
+    const total = 20 + REC.runsCalibrated.items.length
     const calls = stubApi((call) => {
       if (!call.url.pathname.endsWith('/simulation/runs')) return recorded(call)
       const offset = Number(call.url.searchParams.get('offset') ?? 0)
-      return { body: { items: offset === 0 ? evaluationRuns : REC.runsCalibrated.items, total, limit: 200, offset } }
+      return { body: { items: offset === 0 ? evaluationRuns : REC.runsCalibrated.items, total, limit: 20, offset } }
     })
     renderPanel()
     expect(await screen.findByRole('link', { name: /Simulyatorda ochish/ })).toBeTruthy()
     const offsets = calls.filter((c) => c.url.pathname.endsWith('/simulation/runs')).map((c) => c.url.searchParams.get('offset'))
-    expect(offsets).toEqual(['0', '200'])
+    expect(offsets).toEqual(['0', '20'])
   })
 
   it('names an estimate the server rejected on validation (server change 7d3f99f: rejected, not stored)', async () => {

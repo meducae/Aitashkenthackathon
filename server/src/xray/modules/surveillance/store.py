@@ -12,16 +12,19 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Connection, Select, and_, func, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on
 
 from xray.contracts.surveillance import (
     Episode,
     EpisodeQuery,
+    SignalClassCounts,
     SignalQuery,
+    SurveillanceOverview,
     SurveillanceRunOut,
     SurveillanceSignal,
 )
 from xray.core.ids import uuid7
-from xray.core.schemas import Page
+from xray.core.schemas import DATA_CLASS_LABELS_UZ, Page, Provenance
 from xray.core.timeutil import utcnow
 from xray.db.schema import ana
 from xray.modules.surveillance.rules import METHOD_ID, RuleSet
@@ -432,3 +435,68 @@ def resolve_ids(
             ).all()
         }
     return eps, sigs
+
+
+TIERS = ("high", "medium", "low", "info")
+STATES = ("new", "reviewing", "escalated", "dismissed")
+
+
+def overview(conn: Connection, snapshot_id: str, datasets: Sequence[tuple[str, str]]) -> SurveillanceOverview:
+    """The command center's signal counts (GET /surveillance/overview): over the latest succeeded run of each daily
+    dataset of the snapshot (datasets: (dataset_id, data class) from the snapshot), by the class each signal carries.
+    A class is never summed with another; a class with daily data but no signals reports zeros."""
+    r = ana.screening_runs.c
+    latest = conn.execute(
+        select(r.dataset_id, r.id, r.finished_at)
+        .where(
+            r.method_id == METHOD_ID,
+            r.snapshot_id == snapshot_id,
+            r.status == "succeeded",
+            r.dataset_id.in_([d for d, _ in datasets]),
+        )
+        .order_by(r.dataset_id, r.finished_at.desc(), r.id.desc())
+        .ext(distinct_on(r.dataset_id))
+    ).all()  # the same choice as latest_run_id, for every dataset at once
+    ran = {row.dataset_id: row for row in latest}
+    s, st = ana.signals.c, ana.signal_states.c
+    counts: dict[tuple[str, str, str], int] = {}
+    if ran:
+        state = func.coalesce(st.status, "new")
+        for provenance, tier, status, n in conn.execute(
+            select(s.provenance, s.priority_tier, state, func.count())
+            .select_from(ana.signals.outerjoin(ana.signal_states, st.signal_key == s.signal_key))
+            .where(s.run_id.in_([row.id for row in latest]))
+            .group_by(s.provenance, s.priority_tier, state)
+        ):
+            counts[(provenance, tier, status)] = n
+    order = [p.value for p in Provenance]
+    by_class: dict[str, list[str]] = {}
+    for dataset_id, data_class in datasets:
+        by_class.setdefault(data_class, []).append(dataset_id)
+    for provenance, _, _ in counts:  # a signal's own class, even if no dataset of the snapshot names it
+        by_class.setdefault(provenance, [])
+    classes = []
+    for data_class in sorted(by_class, key=lambda c: order.index(c) if c in order else len(order)):
+        mine = {(t, st_): n for (p, t, st_), n in counts.items() if p == data_class}
+        finished = [ran[d].finished_at for d in by_class[data_class] if d in ran and ran[d].finished_at]
+        tiers = {t: sum(n for (tt, _), n in mine.items() if tt == t) for t in TIERS}
+        states = {x: sum(n for (_, ss), n in mine.items() if ss == x) for x in STATES}
+        classes.append(
+            SignalClassCounts(
+                data_class=Provenance(data_class),
+                data_class_label=DATA_CLASS_LABELS_UZ.get(data_class, data_class),
+                dataset_ids=sorted(by_class[data_class]),
+                computed_at=max(finished) if finished else None,
+                **tiers,
+                untriaged=states["new"],
+                reviewing=states["reviewing"],
+                escalated=states["escalated"],
+                dismissed=states["dismissed"],
+                total=sum(mine.values()),
+            )
+        )
+    return SurveillanceOverview(
+        snapshot_id=snapshot_id,
+        classes=classes,
+        datasets_without_run=sorted(d for d, _ in datasets if d not in ran),
+    )

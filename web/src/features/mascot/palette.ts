@@ -21,12 +21,12 @@ export type PaletteKey = keyof typeof TOKENS
 export type Palette = Record<PaletteKey, string>
 
 export const FALLBACK: Palette = {
-  graphite: '#122c4d',
+  graphite: '#0f1a2e',
   navy: '#1f4fd0',
-  trim: '#4b6586',
-  light: '#f6faff',
+  trim: '#5b6577',
+  light: '#f4f6f9',
   accent: '#4f6eb4',
-  warning: '#a9541f',
+  warning: '#9a5200',
   critical: '#c8102e',
 }
 

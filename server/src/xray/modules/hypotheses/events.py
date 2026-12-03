@@ -9,7 +9,7 @@ import json
 import re
 import statistics
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -38,6 +38,9 @@ from xray.modules.screening.stats.obs_series import (
 from xray.warehouse.asof import available_from
 
 MAX_ENTITY_LIST = 50
+# The event window and the baseline's lead before it, each at most a year (security review): bounds the rows read and
+# the stored observation set. A baseline further back is not a baseline of this event.
+MAX_EVENT_DAYS = 366
 MARKET_ID = re.compile(r"^(exchange:[a-z0-9_]+|district:[a-z_]+:[0-9]{7}|region:[a-z_]+:[0-9]{4})$")
 NOT_A_MARKET_UZ = (
     "Geografik bozor aniqlanmagan: tuman yoki viloyat bozor deb hisoblanmaydi (README qarori 22); hudud faqat "
@@ -147,6 +150,15 @@ def normalize(
     con = ctx.duck()
     if src.observation_start > src.observation_end:
         raise UnprocessableData("observation_start observation_end dan keyin.", code="invalid_event_window")
+    lead_from = src.baseline_start or src.observation_start
+    if (src.observation_end - src.observation_start).days > MAX_EVENT_DAYS or (
+        src.observation_start - lead_from
+    ).days > MAX_EVENT_DAYS:
+        raise UnprocessableData(
+            f"Hodisa oynasi va bazaviy sana undan oldin {MAX_EVENT_DAYS} kundan oshmasin: oraliqni toraytiring.",
+            code="invalid_event_window",
+            extra={"max_days": MAX_EVENT_DAYS},
+        )
     info = require_dataset(con, src.dataset_id)
     _mode_check(info.provenance, src.mode)
     price_type = _price_type(con, src)
@@ -158,7 +170,8 @@ def normalize(
             code="event_untraceable",
             extra={"entity_ids": unknown},
         )
-    entity_sql, params = "", [src.dataset_id, src.product_key, price_type, src.observation_end]
+    floor = lead_from - timedelta(days=MAX_EVENT_DAYS)
+    entity_sql, params = "", [src.dataset_id, src.product_key, price_type, floor, src.observation_end]
     if src.entity_ids:
         entity_sql = f" AND entity_id IN ({', '.join('?' for _ in src.entity_ids)})"
         params.extend(src.entity_ids)
@@ -166,7 +179,7 @@ def normalize(
         "SELECT observation_id, obs_date, entity_id, price, freq, market_type, unit, price_unit_label, currency,"
         " spec_label, product_id, data_class, _file_id, reliability_state, region_id, district"
         " FROM obs.price_observations WHERE dataset_id = ? AND product_key = ? AND price_type = ? AND eligible"
-        f" AND obs_date <= ?{entity_sql} ORDER BY obs_date, entity_id, observation_id",
+        f" AND obs_date >= ? AND obs_date <= ?{entity_sql} ORDER BY obs_date, entity_id, observation_id",
         params,
     ).fetchall()
     before = [r for r in rows if r[1] < src.observation_start]
@@ -352,10 +365,13 @@ def normalize(
 
 
 def event_canonical(event: MarketEvent) -> dict[str, Any]:
-    """The event content that enters result hashes: no ids, snapshot ids, people or timestamps."""
+    """The event content that enters result hashes: no event or case id, no snapshot the event was normalized on, no
+    people or timestamps. The source's own references (signal, episode, screening run and the snapshot it ran on)
+    identify the input and stay: the same finding from another screening run is another input."""
     body = event.model_dump(
-        mode="json", exclude={"event_id", "case_id", "snapshot_id", "created_by", "created_at", "note"}
-    )
+        mode="json",
+        exclude={"event_id", "case_id", "snapshot_id", "created_by", "created_at", "note", "demo"},
+    )  # demo is a label of the dataset (already named), not an input: hashes stay as before it existed
     for version in body["source_dataset_versions"]:
         version.pop("snapshot_id", None)
     return body

@@ -6,7 +6,7 @@ and reads return the latest profile per dataset × entity × product_key × pric
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -22,7 +22,14 @@ from xray.db.schema import ana
 from xray.modules.market_dna.estimate import MODEL_VERSION, Estimator, ProfileDraft
 from xray.modules.market_dna.labels import label_for
 from xray.modules.screening.stats.common import REGISTRY_SAMPLE, REGISTRY_SAMPLE_LABEL
-from xray.modules.screening.stats.obs_series import DatasetInfo, entities, require_dataset
+from xray.modules.screening.stats.obs_series import (
+    AsOfCut,
+    DatasetInfo,
+    entities,
+    publication_lags,
+    require_dataset,
+)
+from xray.warehouse.asof import available_from, period_end
 
 MAX_PROFILES = 2000
 # GET /market-dna/{entity_id} returns a plain list; above this it refuses and /profiles pages.
@@ -314,6 +321,74 @@ def list_profiles(
     return Page[DnaProfileOut](
         items=_with_parameters(conn, list(rows)), total=total, limit=limit, offset=offset
     )
+
+
+def set_known_from(window_end: date, freq: str, lags: dict[str, tuple[int | None, str | None]]) -> date:
+    """The first day every input of a stored set was known: for each input dataset (prices, factors, wholesale), the
+    window's last day plus that dataset's stated or observed lag, else the end of the window's period
+    (xray.warehouse.asof). The window's last day, not its period start, is where a stated lag counts from: rows inside
+    the last period carry later dates than its start."""
+    last_day = period_end(window_end, freq) - timedelta(days=1)
+    return max(available_from(last_day, "day", lag, kind).available_from for lag, kind in lags.values())
+
+
+def select_set(rows: list[Any], price_type: str | None, known: Callable[[Any], bool] | None) -> Any:
+    """The newest set (rows ordered newest first) among those known; the price type is decided on every stored set,
+    so a date never picks a type for a caller who named none."""
+    types = sorted({str(r.price_type) for r in rows})
+    if price_type is None and len(types) > 1:
+        raise UnprocessableData(
+            "Bir nechta narx turining parametrlari bor: price_type ni tanlang (turlar aralashtirilmaydi).",
+            code="price_type_required",
+            extra={"known": ", ".join(types)},
+        )
+    for row in rows:
+        if known is None or known(row):
+            return row
+    return None
+
+
+def parameter_set(
+    conn: Connection,
+    con: duckdb.DuckDBPyConnection | None,
+    *,
+    dataset_id: str,
+    entity_id: str,
+    product_key: str,
+    price_type: str | None,
+    as_of: date | None,
+) -> DnaProfileOut:
+    """Decision 42: the stored parameter set of one unit and product that explanation, simulation and the hypothesis
+    engine reuse by its id. The newest set wins; with `as_of` (which needs the snapshot `con`), only a set every input
+    of which was known by then qualifies (`set_known_from`), so no reader gets parameters estimated from rows it could
+    not have known. Each parameter keeps its state (observed, estimated, assumed for simulation, not identifiable)."""
+    conditions = [P.c.entity_id == entity_id, P.c.product_key == product_key, _dataset_is(dataset_id)]
+    if price_type:
+        conditions.append(P.c.price_type == price_type)
+    rows = list(
+        conn.execute(select(P).where(and_(*conditions)).order_by(P.c.created_at.desc(), P.c.id.desc())).all()
+    )
+    known: Callable[[Any], bool] | None = None
+    if as_of is not None and rows:
+        if con is None:
+            raise ValueError("as_of needs the snapshot connection")
+        cut = AsOfCut.of(con, as_of)
+        assert cut is not None  # as_of is set
+        inputs = sorted({str(d["dataset_id"]) for r in rows for d in r.input_datasets} | {dataset_id})
+        lags = publication_lags(con, cut, inputs)
+
+        def known(row: Any) -> bool:
+            used = {str(d["dataset_id"]) for d in row.input_datasets} | {dataset_id}
+            return set_known_from(row.window_end, row.observation_freq, {d: lags[d] for d in used}) <= as_of
+
+    found = select_set(rows, price_type, known)
+    if found is None:
+        when = f" {as_of:%d.%m.%Y} holatiga" if as_of else ""
+        raise NotFound(
+            f"Bu birlik va mahsulot uchun{when} saqlangan DNK parametrlari yo‘q (POST /market-dna/estimate).",
+            code="dna_parameters_not_found",
+        )
+    return _with_parameters(conn, [found])[0]
 
 
 def get_profile(conn: Connection, profile_id: UUID) -> DnaProfileOut:

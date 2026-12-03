@@ -300,6 +300,7 @@ export interface DataContext {
   coverage_end?: string | null;
   as_of?: string | null;
   notes?: string[];
+  demo?: boolean;
 }
 /**
  * Whether a calculation's prerequisites hold, and why not when they do not.
@@ -615,6 +616,8 @@ export interface MatrixCell {
     | "sudden_increase"
     | "sharp_price_swing"
     | "below_min_move"
+    | "scale_break"
+    | "data_conflict"
   )[];
   observation_ids?: string[];
 }
@@ -648,7 +651,9 @@ export interface LegendItem {
     | "episode"
     | "sudden_increase"
     | "sharp_price_swing"
-    | "below_min_move";
+    | "below_min_move"
+    | "scale_break"
+    | "data_conflict";
   tone: "neutral" | "flag";
   meaning_uz: string;
   condition: string;
@@ -735,6 +740,7 @@ export interface UploadVerification {
   rows_accepted: number;
   rejected: RejectedRow[];
   rejected_total: number;
+  conflicts_total?: number;
   series: number;
   episodes: Episode[];
   episodes_total: number;
@@ -1116,6 +1122,7 @@ export interface ExplanationOut {
   path?: ExplanationPathStep[];
   base_price?: number | null;
   unit_label?: string | null;
+  dna_parameter_set_id?: string | null;
 }
 export interface FactorOut {
   factor: string;
@@ -1287,6 +1294,7 @@ export interface ObservationDatasetOut {
   dataset_id: string;
   label: string;
   data_class: Provenance;
+  demo?: boolean;
   market_type: "exchange" | "wholesale" | "retail";
   entity_level: "seller" | "product";
   geography: ("national" | "region" | "city" | "district") | null;
@@ -1378,6 +1386,7 @@ export interface MarketEvent {
   source_observation_count: number;
   source_observation_set_sha256: string;
   data_origin: Provenance;
+  demo?: boolean;
   data_quality_status: "passed" | "passed_with_limitations" | "failed" | "not_checked";
   data_quality_notes: string[];
   observation_coverage: ObservationCoverage;
@@ -1486,6 +1495,7 @@ export interface HypothesisRunSummary {
   parent_run_id: string | null;
   trigger: "initial" | "recalculate" | "evidence_update" | "snapshot_update" | "registry_update";
   mode: "observed" | "synthetic_evaluation" | "simulation";
+  demo?: boolean;
   snapshot_id: string;
   as_of: string;
   retrospective: boolean;
@@ -1537,6 +1547,7 @@ export interface HypothesisMatrixRow {
   gated_by: string[];
   next_request_id: string | null;
   data_origin: Provenance;
+  demo?: boolean;
   retrospective: boolean;
 }
 export interface DataRequirementState {
@@ -1611,6 +1622,7 @@ export interface HypothesisEvaluation {
   source_observation_count: number;
   source_dataset_versions: DatasetVersion[];
   data_origin: Provenance;
+  demo?: boolean;
   mode: "observed" | "synthetic_evaluation" | "simulation";
   as_of: string;
   snapshot_id: string;
@@ -1912,6 +1924,7 @@ export interface ObservedExpected {
   event_markers: EventMarker[];
   expected: ExpectedMovement | null;
   expected_unavailable_reason_uz: string | null;
+  expected_path?: ExpectedPathPoint[];
   factor_timeline: FactorPoint[];
 }
 export interface SeriesPoint {
@@ -1925,8 +1938,7 @@ export interface EventMarker {
   label_uz: string;
 }
 /**
- * Event-level expected change from the base to the end date (the explanation run's model). A per-date
- * expected path is not published by the explanation engine yet; the workspace never draws one it was not given.
+ * Event-level expected change from the base to the end date (the explanation run's model).
  */
 export interface ExpectedMovement {
   base_date: string;
@@ -1937,6 +1949,20 @@ export interface ExpectedMovement {
   residual_change_pct: number;
   residual_z: number | null;
   model: ModelReference;
+}
+/**
+ * One grid period of the explanation run's own path (ExplanationOut.path), cumulative from the base period and
+ * converted to price with the run's base_price: price = base_price * exp(log). The last point reproduces the
+ * event-level decomposition. Only periods the engine published are returned; nothing is interpolated. A period
+ * whose expected values are null (no valid decomposition) is left out.
+ */
+export interface ExpectedPathPoint {
+  date: string;
+  observed: number | null;
+  expected: number;
+  expected_low: number;
+  expected_high: number;
+  n_obs: number;
 }
 export interface FactorPoint {
   date: string;
@@ -1987,6 +2013,8 @@ export interface CounterfactualComparison {
   comparison_id: string;
   evaluation_id: string;
   observed_event_id: string;
+  base_date: string;
+  observed: [unknown, unknown, ...unknown[]][];
   spec_ids: string[];
   paths: SimulatedPath[];
   fits: MechanismFit[];
@@ -2032,6 +2060,7 @@ export interface HypothesisRunOut {
   parent_run_id: string | null;
   trigger: "initial" | "recalculate" | "evidence_update" | "snapshot_update" | "registry_update";
   mode: "observed" | "synthetic_evaluation" | "simulation";
+  demo?: boolean;
   snapshot_id: string;
   as_of: string;
   retrospective: boolean;
@@ -2319,6 +2348,7 @@ export interface RecalculateRequest {
    */
   hypothesis_ids?: string[];
   snapshot?: "parent" | "current";
+  registry?: "parent" | "current";
   reason: string;
 }
 
@@ -2384,4 +2414,176 @@ export interface CounterfactualCompareRequest {
   run_ids: [string, ...string[]];
   product_key?: string | null;
   tolerance_pp?: number;
+}
+
+/**
+ * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+ *
+ * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+ * aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+ * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+ * as calibration targets or parameters, with lineage.
+ */
+export interface IntlBenchmarkOut {
+  kind?: "intl.benchmark";
+  product_id: string;
+  product_label: string;
+  snapshot_id?: string | null;
+  requested_period?: string | null;
+  comparisons: BenchmarkComparison[];
+  pending_review?: PendingMatch[];
+  sources?: IntlSourceInfo[];
+  method: MethodInfo;
+  limitations?: string[];
+  computed_at: string;
+}
+export interface BenchmarkComparison {
+  comparison_id: string;
+  data_class: Provenance;
+  demo: boolean;
+  country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+  country_label_uz: string;
+  period: string;
+  comparison_unit: "kg" | "l" | "pcs";
+  domestic: PriceSide;
+  foreign: PriceSide;
+  foreign_price_uzs?: string | null;
+  difference_uzs?: string | null;
+  difference_pct?: number | null;
+  price_level_ratio?: number | null;
+  eligible: boolean;
+  reasons?: string[];
+  steps: AdjustmentStep[];
+  limitations?: string[];
+  match?: MatchRef | null;
+  context_note_uz?: string;
+}
+/**
+ * One side of a comparison, as its source states it, and its price per comparison unit in its own currency.
+ */
+export interface PriceSide {
+  side: "domestic" | "foreign";
+  data_class: Provenance;
+  demo: boolean;
+  dataset_id: string;
+  dataset_label: string;
+  country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+  geography_id: string;
+  geography_label: string;
+  geography_level: "national" | "city" | "region";
+  item_label: string;
+  product_key?: string | null;
+  price_type: string;
+  market_type: "retail" | "wholesale";
+  period: string;
+  freq: "month";
+  published_price: string;
+  published_unit: string;
+  currency: string;
+  price_per_unit: string;
+  observations: number;
+  /**
+   * @maxItems 50
+   */
+  observation_ids?: string[];
+  source_url?: string | null;
+  source_file_id?: string | null;
+  source_line?: number | null;
+  vat_inclusion: "stated_included" | "stated_excluded" | "not_stated";
+}
+export interface AdjustmentStep {
+  order: number;
+  kind:
+    | "source_price"
+    | "unit_normalization"
+    | "currency_conversion"
+    | "vat"
+    | "comparison"
+    | "price_level"
+    | "geography"
+    | "logistics"
+    | "quality";
+  side: "domestic" | "foreign" | "both";
+  status: "applied" | "not_applied" | "caveat";
+  label_uz: string;
+  input_value?: string | null;
+  factor?: string | null;
+  output_value?: string | null;
+  unit?: string | null;
+  source?: string | null;
+  note_uz?: string | null;
+}
+export interface MatchRef {
+  match_id: string;
+  status: "approved" | "needs_review" | "rejected";
+  origin: "curated" | "analyst";
+  basis_uz: string;
+  spec_notes?: string[];
+  decided_at?: string | null;
+}
+/**
+ * A foreign item with verified data whose match to this product waits for review or was rejected.
+ */
+export interface PendingMatch {
+  match_id: string;
+  country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+  source_id: string;
+  foreign_item: string;
+  status: "approved" | "needs_review" | "rejected";
+  reason_uz: string;
+}
+export interface IntlSourceInfo {
+  dataset_id: string;
+  source_id: string;
+  label: string;
+  data_class: Provenance;
+  demo: boolean;
+  attribution_uz: string;
+  source_url?: string | null;
+  terms_url?: string | null;
+  licence?: string | null;
+}
+export interface ProductMatchOut {
+  match_id: string;
+  source_id: string;
+  country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+  foreign_item: string;
+  foreign_unit: string;
+  product_id: string;
+  domestic_dataset_id: string;
+  domestic_spec_label: string;
+  domestic_price_type: string;
+  comparison_unit: "kg" | "l" | "pcs";
+  basis_uz: string;
+  spec_notes: string[];
+  origin: "curated" | "analyst";
+  definition_sha256: string;
+  status: "approved" | "needs_review" | "rejected";
+  history: MatchDecisionOut[];
+  created_at: string;
+}
+export interface MatchDecisionOut {
+  decision: "approved" | "needs_review" | "rejected";
+  reason_uz: string;
+  origin: "curated" | "analyst";
+  decided_by?: string | null;
+  at: string;
+}
+
+
+export interface IntlBenchmarkRequest {
+  product_id: string;
+  period?: string | null;
+  /**
+   * @maxItems 4
+   */
+  country?: ("UZ" | "KZ" | "KG" | "RU" | "TJ")[];
+}
+
+/**
+ * An analyst's reason is shown with the match in every benchmark, so it is held to the same rule (422).
+ */
+export interface MatchDecisionIn {
+  decision: "approved" | "needs_review" | "rejected";
+  reason_uz: string;
 }

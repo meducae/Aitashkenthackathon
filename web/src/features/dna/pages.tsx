@@ -20,3 +20,22 @@ export function EntityRoute() {
     </LazyPage>
   )
 }
+
+const ExplanationRequestPage = lazy(() => import('./ExplanationRequestPage'))
+const ExplanationPage = lazy(() => import('./ExplanationPage'))
+
+export function ExplanationRequestRoute() {
+  return (
+    <LazyPage>
+      <ExplanationRequestPage />
+    </LazyPage>
+  )
+}
+
+export function ExplanationRoute() {
+  return (
+    <LazyPage>
+      <ExplanationPage />
+    </LazyPage>
+  )
+}
