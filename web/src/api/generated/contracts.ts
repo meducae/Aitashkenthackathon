@@ -2457,6 +2457,7 @@ export interface BenchmarkComparison {
   limitations?: string[];
   match?: MatchRef | null;
   context_note_uz?: string;
+  quality_flags?: QualityFlag[];
 }
 /**
  * One side of a comparison, as its source states it, and its price per comparison unit in its own currency.
@@ -2520,6 +2521,10 @@ export interface MatchRef {
   basis_uz: string;
   spec_notes?: string[];
   decided_at?: string | null;
+}
+export interface QualityFlag {
+  code: "extreme_deviation" | "stated_pack_unit";
+  message_uz: string;
 }
 /**
  * A foreign item with verified data whose match to this product waits for review or was rejected.

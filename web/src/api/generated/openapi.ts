@@ -3051,6 +3051,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/intl/benchmarks/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nisbiy xalqaro farq: har mahsulot uchun bitta qator (kuzatilgan va namuna alohida) */
+        get: operations["get_overview_api_v1_intl_benchmarks_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/intl/benchmarks/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nisbiy xalqaro farq oyma-oy: narx grafigi uchun qadamli qator */
+        get: operations["get_series_api_v1_intl_benchmarks_series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/highlights": {
         parameters: {
             query?: never;
@@ -3639,6 +3673,8 @@ export interface components {
              * @default Taqqoslash kontekst uchun, xulosa emas: farqni logistika, sifat, soliq, bozor tuzilmasi, davr va mavsum farqlari ham tushuntirishi mumkin. Xorijiy narxning pastligi ichki narx haqida hukm chiqarish uchun asos bo‘lmaydi.
              */
             context_note_uz: string;
+            /** Quality Flags */
+            quality_flags?: components["schemas"]["QualityFlag"][];
         };
         /**
          * BenchmarkDefinition
@@ -4814,6 +4850,51 @@ export interface components {
             /** Detectors */
             detectors?: string[];
             sweep?: components["schemas"]["SweepSpec"] | null;
+        };
+        /** DeviationRow */
+        DeviationRow: {
+            /** Product Id */
+            product_id: string;
+            /** Product Label */
+            product_label: string;
+            /**
+             * Comparison Unit
+             * @enum {string}
+             */
+            comparison_unit: "kg" | "l" | "pcs";
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /**
+             * Country
+             * @enum {string}
+             */
+            country: "KZ" | "KG" | "RU" | "TJ";
+            /** Geography Id */
+            geography_id: string;
+            /** Geography Label */
+            geography_label: string;
+            data_class: components["schemas"]["Provenance"];
+            /** Demo */
+            demo: boolean;
+            /** Domestic Price Uzs */
+            domestic_price_uzs: string;
+            /** Foreign Price Uzs */
+            foreign_price_uzs?: string | null;
+            /** Deviation Pct */
+            deviation_pct?: number | null;
+            /** Eligible */
+            eligible: boolean;
+            /** Reasons */
+            reasons?: string[];
+            /** Comparison Id */
+            comparison_id: string;
+            /** Dataset Ids */
+            dataset_ids: string[];
+            /** Quality Flags */
+            quality_flags?: components["schemas"]["QualityFlag"][];
         };
         /** DnaEstimateRequest */
         DnaEstimateRequest: {
@@ -6888,6 +6969,123 @@ export interface components {
              */
             computed_at: string;
         };
+        /**
+         * IntlOverviewOut
+         * @description Observed rows and demo rows are two groups: never ranked or coloured on one scale (decision 53, scope rule 5).
+         */
+        IntlOverviewOut: {
+            /**
+             * Kind
+             * @default intl.benchmark_overview
+             * @constant
+             */
+            kind: "intl.benchmark_overview";
+            /**
+             * Metric Id
+             * @default intl.benchmark_deviation
+             */
+            metric_id: string;
+            /**
+             * Definition Uz
+             * @default Nisbiy xalqaro farq: Toshkent shahridagi narx ÷ xorijiy shahardagi narx − 1, foizda. Xorijiy narx o‘sha oy rasmiy kurslarining o‘rtachasida so‘mga o‘tkaziladi; ikkala tomon bir oy, bir ma’lumot sinfi, chakana. Kontekst, xulosa emas.
+             */
+            definition_uz: string;
+            /**
+             * Unit
+             * @default %
+             * @constant
+             */
+            unit: "%";
+            /**
+             * Country
+             * @enum {string}
+             */
+            country: "KZ" | "KG" | "RU" | "TJ";
+            /** Country Label Uz */
+            country_label_uz: string;
+            /** Snapshot Id */
+            snapshot_id?: string | null;
+            /** Requested Period */
+            requested_period?: string | null;
+            /** Observed */
+            observed?: components["schemas"]["DeviationRow"][];
+            /** Demo */
+            demo?: components["schemas"]["DeviationRow"][];
+            /** Sources */
+            sources?: components["schemas"]["IntlSourceInfo"][];
+            method: components["schemas"]["MethodInfo"];
+            /** Limitations */
+            limitations?: string[];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+        };
+        /** IntlSeriesOut */
+        IntlSeriesOut: {
+            /**
+             * Kind
+             * @default intl.benchmark_series
+             * @constant
+             */
+            kind: "intl.benchmark_series";
+            /**
+             * Metric Id
+             * @default intl.benchmark_deviation
+             */
+            metric_id: string;
+            /**
+             * Definition Uz
+             * @default Nisbiy xalqaro farq: Toshkent shahridagi narx ÷ xorijiy shahardagi narx − 1, foizda. Xorijiy narx o‘sha oy rasmiy kurslarining o‘rtachasida so‘mga o‘tkaziladi; ikkala tomon bir oy, bir ma’lumot sinfi, chakana. Kontekst, xulosa emas.
+             */
+            definition_uz: string;
+            /** Product Id */
+            product_id: string;
+            /** Product Label */
+            product_label: string;
+            /**
+             * Country
+             * @enum {string}
+             */
+            country: "KZ" | "KG" | "RU" | "TJ";
+            /** Country Label Uz */
+            country_label_uz: string;
+            /** Geography Id */
+            geography_id?: string | null;
+            /** Geography Label */
+            geography_label?: string | null;
+            /** Comparison Unit */
+            comparison_unit?: ("kg" | "l" | "pcs") | null;
+            /** Currency */
+            currency: string;
+            data_class?: components["schemas"]["Provenance"] | null;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /**
+             * Freq
+             * @default month
+             * @constant
+             */
+            freq: "month";
+            /** Points */
+            points?: components["schemas"]["xray__contracts__intl__SeriesPoint"][];
+            /** Omitted */
+            omitted?: components["schemas"]["OmittedPeriod"][];
+            /** Sources */
+            sources?: components["schemas"]["IntlSourceInfo"][];
+            method: components["schemas"]["MethodInfo"];
+            /** Limitations */
+            limitations?: string[];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+        };
         /** IntlSourceInfo */
         IntlSourceInfo: {
             /** Dataset Id */
@@ -8302,7 +8500,7 @@ export interface components {
             freq: "day" | "week" | "month";
             data_class: components["schemas"]["Provenance"];
             /** Observed */
-            observed: components["schemas"]["SeriesPoint"][];
+            observed: components["schemas"]["xray__contracts__hypotheses__SeriesPoint"][];
             /** Event Markers */
             event_markers: components["schemas"]["EventMarker"][];
             expected: components["schemas"]["ExpectedMovement"] | null;
@@ -8312,6 +8510,16 @@ export interface components {
             expected_path?: components["schemas"]["ExpectedPathPoint"][];
             /** Factor Timeline */
             factor_timeline: components["schemas"]["FactorPoint"][];
+        };
+        /** OmittedPeriod */
+        OmittedPeriod: {
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Reason Uz */
+            reason_uz: string;
         };
         /**
          * OpenRef
@@ -9419,6 +9627,16 @@ export interface components {
             /** Freshness Date */
             freshness_date?: string | null;
         };
+        /** QualityFlag */
+        QualityFlag: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "extreme_deviation" | "stated_pack_unit";
+            /** Message Uz */
+            message_uz: string;
+        };
         /** QualityReport */
         QualityReport: {
             /**
@@ -10485,18 +10703,6 @@ export interface components {
             snapshot_id?: string | null;
             /** Screens */
             screens?: ("group_sync" | "repeated_parallel_movement" | "price_similarity" | "single_jump" | "dispersion_drop" | "concentration" | "auction_competition")[];
-        };
-        /** SeriesPoint */
-        SeriesPoint: {
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Value */
-            value: number;
-            /** Observation Id */
-            observation_id: string | null;
         };
         /**
          * SeriesRole
@@ -11587,6 +11793,45 @@ export interface components {
             calibration_window: components["schemas"]["WindowIn"];
             validation_window: components["schemas"]["WindowIn"];
         };
+        /** SeriesPoint */
+        xray__contracts__hypotheses__SeriesPoint: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Value */
+            value: number;
+            /** Observation Id */
+            observation_id: string | null;
+        };
+        /**
+         * SeriesPoint
+         * @description One recorded month with both sides and the month's rate. A step series: nothing between months is implied.
+         */
+        xray__contracts__intl__SeriesPoint: {
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Domestic Price Uzs */
+            domestic_price_uzs: string;
+            /** Foreign Price Local */
+            foreign_price_local: string;
+            /** Foreign Price Uzs */
+            foreign_price_uzs: string;
+            /** Deviation Pct */
+            deviation_pct: number;
+            /** Fx Uzs Per Unit */
+            fx_uzs_per_unit: string;
+            /** Fx Rates */
+            fx_rates?: number | null;
+            /** Comparison Id */
+            comparison_id: string;
+            /** Quality Flags */
+            quality_flags?: components["schemas"]["QualityFlag"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -11675,6 +11920,7 @@ export type DemandSpec = components['schemas']['DemandSpec'];
 export type DemoGeneratorOut = components['schemas']['DemoGeneratorOut'];
 export type DetectorEvaluationOut = components['schemas']['DetectorEvaluationOut'];
 export type DetectorEvaluationRequest = components['schemas']['DetectorEvaluationRequest'];
+export type DeviationRow = components['schemas']['DeviationRow'];
 export type DnaEstimateRequest = components['schemas']['DnaEstimateRequest'];
 export type DnaParameterOut = components['schemas']['DnaParameterOut'];
 export type DnaProfileOut = components['schemas']['DnaProfileOut'];
@@ -11753,6 +11999,8 @@ export type IngestionRunDetail = components['schemas']['IngestionRunDetail'];
 export type IngestionRunOut = components['schemas']['IngestionRunOut'];
 export type IntegritySignalOut = components['schemas']['IntegritySignalOut'];
 export type IntlBenchmarkOut = components['schemas']['IntlBenchmarkOut'];
+export type IntlOverviewOut = components['schemas']['IntlOverviewOut'];
+export type IntlSeriesOut = components['schemas']['IntlSeriesOut'];
 export type IntlSourceInfo = components['schemas']['IntlSourceInfo'];
 export type JobOut = components['schemas']['JobOut'];
 export type JobRef = components['schemas']['JobRef'];
@@ -11813,6 +12061,7 @@ export type ObservationPriceType = components['schemas']['ObservationPriceType']
 export type ObservationProductKey = components['schemas']['ObservationProductKey'];
 export type ObservationSource = components['schemas']['ObservationSource'];
 export type ObservedExpected = components['schemas']['ObservedExpected'];
+export type OmittedPeriod = components['schemas']['OmittedPeriod'];
 export type OpenRef = components['schemas']['OpenRef'];
 export type OwnershipRecord = components['schemas']['OwnershipRecord'];
 export type PageAdminUserOut = components['schemas']['Page_AdminUserOut_'];
@@ -11866,6 +12115,7 @@ export type PublicEvidenceRow = components['schemas']['PublicEvidenceRow'];
 export type PublicEvidenceSource = components['schemas']['PublicEvidenceSource'];
 export type PublicHighlight = components['schemas']['PublicHighlight'];
 export type PublicHighlights = components['schemas']['PublicHighlights'];
+export type QualityFlag = components['schemas']['QualityFlag'];
 export type QualityReport = components['schemas']['QualityReport'];
 export type QualityRuleOut = components['schemas']['QualityRuleOut'];
 export type QuarantineItemOut = components['schemas']['QuarantineItemOut'];
@@ -11913,7 +12163,6 @@ export type SchemaMappingOut = components['schemas']['SchemaMappingOut'];
 export type ScreeningRunOut = components['schemas']['ScreeningRunOut'];
 export type ScreeningRunRef = components['schemas']['ScreeningRunRef'];
 export type ScreeningRunRequest = components['schemas']['ScreeningRunRequest'];
-export type SeriesPoint = components['schemas']['SeriesPoint'];
 export type SeriesRole = components['schemas']['SeriesRole'];
 export type SeriesSpec = components['schemas']['SeriesSpec'];
 export type SessionCreate = components['schemas']['SessionCreate'];
@@ -11966,6 +12215,8 @@ export type ValidationReport = components['schemas']['ValidationReport'];
 export type ValueFormat = components['schemas']['ValueFormat'];
 export type WindowIn = components['schemas']['WindowIn'];
 export type WindowPair = components['schemas']['WindowPair'];
+export type XrayContractsHypothesesSeriesPoint = components['schemas']['xray__contracts__hypotheses__SeriesPoint'];
+export type XrayContractsIntlSeriesPoint = components['schemas']['xray__contracts__intl__SeriesPoint'];
 export type $defs = Record<string, never>;
 export interface operations {
     healthz_healthz_get: {
@@ -18105,6 +18356,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductMatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_overview_api_v1_intl_benchmarks_overview_get: {
+        parameters: {
+            query?: {
+                period?: string | null;
+                country?: "KZ" | "KG" | "RU" | "TJ";
+                geography_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntlOverviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_series_api_v1_intl_benchmarks_series_get: {
+        parameters: {
+            query: {
+                product_id: string;
+                country?: "KZ" | "KG" | "RU" | "TJ";
+                geography_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntlSeriesOut"];
                 };
             };
             /** @description Validation Error */

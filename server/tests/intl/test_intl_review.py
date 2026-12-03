@@ -193,3 +193,18 @@ def test_an_analysts_reason_is_held_to_the_verdict_rule(
         ).status_code
         == 404
     )
+
+
+def test_overview_and_series_routes(api: TestClient, users) -> None:  # type: ignore[no-untyped-def]
+    api.cookies.clear()
+    assert api.get(f"{API}/benchmarks/overview").status_code == 401
+    users.login(api, ["analyst"])
+    body = api.get(f"{API}/benchmarks/overview", params={"country": "KZ"}).json()
+    assert body["kind"] == "intl.benchmark_overview" and body["unit"] == "%"
+    assert [r["product_id"] for r in body["observed"]] == ["onions", "sugar"]
+    assert all(r["demo"] for r in body["demo"])
+    assert api.get(f"{API}/benchmarks/overview", params={"country": "UZ"}).status_code == 422
+    series = api.get(f"{API}/benchmarks/series", params={"product_id": "sugar", "country": "KZ"}).json()
+    assert [p["period"] for p in series["points"]] == ["2026-09-01", "2026-10-01"]
+    assert series["points"][-1]["deviation_pct"] == 33.88 and series["omitted"][0]["period"] == "2026-08-01"
+    assert api.get(f"{API}/benchmarks/series", params={"product_id": "nope"}).status_code == 404

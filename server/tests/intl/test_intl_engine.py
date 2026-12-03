@@ -233,3 +233,40 @@ def test_vat_note_names_a_missing_rate_as_a_reason() -> None:
     )
     note = step(c, "vat").note_uz or ""
     assert "oy kursi yo‘q" in note and "Sabab: ." not in note
+
+
+def test_quality_flags_for_extreme_deviation_and_pack_units() -> None:
+    far = engine.compute(inputs(domestic=side("domestic", published_price=Decimal("30000000"))))
+    assert [f.code for f in far.quality_flags] == ["extreme_deviation"]
+    eggs = engine.compute(
+        inputs(
+            foreign=side(
+                "foreign",
+                published_price=Decimal(700),
+                published_unit="десяток",
+                to_unit_factor=Decimal("0.1"),
+            ),
+            domestic=side(
+                "domestic",
+                published_price=Decimal(1500),
+                to_unit_factor=Decimal(1),
+                published_unit="so‘m/dona",
+            ),
+            comparison_unit="pcs",
+        )
+    )
+    assert [f.code for f in eggs.quality_flags] == ["stated_pack_unit"]
+    assert "десяток" in eggs.quality_flags[0].message_uz
+    assert engine.compute(inputs()).quality_flags == []
+    demo = engine.compute(
+        inputs(
+            domestic=side(
+                "domestic",
+                data_class=Provenance.synthetic_evaluation,
+                demo=True,
+                published_price=Decimal("30000000"),
+            ),
+            foreign=side("foreign", data_class=Provenance.synthetic_evaluation, demo=True),
+        )
+    )
+    assert demo.quality_flags == []

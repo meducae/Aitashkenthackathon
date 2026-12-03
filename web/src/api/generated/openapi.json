@@ -12615,6 +12615,200 @@
     }
    }
   },
+  "/api/v1/intl/benchmarks/overview": {
+   "get": {
+    "tags": [
+     "intl"
+    ],
+    "summary": "Nisbiy xalqaro farq: har mahsulot uchun bitta qator (kuzatilgan va namuna alohida)",
+    "operationId": "get_overview_api_v1_intl_benchmarks_overview_get",
+    "parameters": [
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Period"
+      }
+     },
+     {
+      "name": "country",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "KZ",
+        "KG",
+        "RU",
+        "TJ"
+       ],
+       "type": "string",
+       "default": "KZ",
+       "title": "Country"
+      }
+     },
+     {
+      "name": "geography_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Geography Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IntlOverviewOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/intl/benchmarks/series": {
+   "get": {
+    "tags": [
+     "intl"
+    ],
+    "summary": "Nisbiy xalqaro farq oyma-oy: narx grafigi uchun qadamli qator",
+    "operationId": "get_series_api_v1_intl_benchmarks_series_get",
+    "parameters": [
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64,
+       "title": "Product Id"
+      }
+     },
+     {
+      "name": "country",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "KZ",
+        "KG",
+        "RU",
+        "TJ"
+       ],
+       "type": "string",
+       "default": "KZ",
+       "title": "Country"
+      }
+     },
+     {
+      "name": "geography_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Geography Id"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IntlSeriesOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/public/highlights": {
    "get": {
     "tags": [
@@ -14490,6 +14684,13 @@
       "type": "string",
       "title": "Context Note Uz",
       "default": "Taqqoslash kontekst uchun, xulosa emas: farqni logistika, sifat, soliq, bozor tuzilmasi, davr va mavsum farqlari ham tushuntirishi mumkin. Xorijiy narxning pastligi ichki narx haqida hukm chiqarish uchun asos bo‘lmaydi."
+     },
+     "quality_flags": {
+      "items": {
+       "$ref": "#/components/schemas/QualityFlag"
+      },
+      "type": "array",
+      "title": "Quality Flags"
      }
     },
     "type": "object",
@@ -18095,6 +18296,129 @@
      "scenario_id"
     ],
     "title": "DetectorEvaluationRequest"
+   },
+   "DeviationRow": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "product_label": {
+      "type": "string",
+      "title": "Product Label"
+     },
+     "comparison_unit": {
+      "type": "string",
+      "enum": [
+       "kg",
+       "l",
+       "pcs"
+      ],
+      "title": "Comparison Unit"
+     },
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "country": {
+      "type": "string",
+      "enum": [
+       "KZ",
+       "KG",
+       "RU",
+       "TJ"
+      ],
+      "title": "Country"
+     },
+     "geography_id": {
+      "type": "string",
+      "title": "Geography Id"
+     },
+     "geography_label": {
+      "type": "string",
+      "title": "Geography Label"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo"
+     },
+     "domestic_price_uzs": {
+      "type": "string",
+      "title": "Domestic Price Uzs"
+     },
+     "foreign_price_uzs": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Foreign Price Uzs"
+     },
+     "deviation_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deviation Pct"
+     },
+     "eligible": {
+      "type": "boolean",
+      "title": "Eligible"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons"
+     },
+     "comparison_id": {
+      "type": "string",
+      "title": "Comparison Id"
+     },
+     "dataset_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Dataset Ids"
+     },
+     "quality_flags": {
+      "items": {
+       "$ref": "#/components/schemas/QualityFlag"
+      },
+      "type": "array",
+      "title": "Quality Flags"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "product_label",
+     "comparison_unit",
+     "period",
+     "country",
+     "geography_id",
+     "geography_label",
+     "data_class",
+     "demo",
+     "domestic_price_uzs",
+     "eligible",
+     "comparison_id",
+     "dataset_ids"
+    ],
+    "title": "DeviationRow"
    },
    "DnaEstimateRequest": {
     "properties": {
@@ -24339,6 +24663,266 @@
     ],
     "title": "IntlBenchmarkOut"
    },
+   "IntlOverviewOut": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "const": "intl.benchmark_overview",
+      "title": "Kind",
+      "default": "intl.benchmark_overview"
+     },
+     "metric_id": {
+      "type": "string",
+      "title": "Metric Id",
+      "default": "intl.benchmark_deviation"
+     },
+     "definition_uz": {
+      "type": "string",
+      "title": "Definition Uz",
+      "default": "Nisbiy xalqaro farq: Toshkent shahridagi narx ÷ xorijiy shahardagi narx − 1, foizda. Xorijiy narx o‘sha oy rasmiy kurslarining o‘rtachasida so‘mga o‘tkaziladi; ikkala tomon bir oy, bir ma’lumot sinfi, chakana. Kontekst, xulosa emas."
+     },
+     "unit": {
+      "type": "string",
+      "const": "%",
+      "title": "Unit",
+      "default": "%"
+     },
+     "country": {
+      "type": "string",
+      "enum": [
+       "KZ",
+       "KG",
+       "RU",
+       "TJ"
+      ],
+      "title": "Country"
+     },
+     "country_label_uz": {
+      "type": "string",
+      "title": "Country Label Uz"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "requested_period": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Requested Period"
+     },
+     "observed": {
+      "items": {
+       "$ref": "#/components/schemas/DeviationRow"
+      },
+      "type": "array",
+      "title": "Observed"
+     },
+     "demo": {
+      "items": {
+       "$ref": "#/components/schemas/DeviationRow"
+      },
+      "type": "array",
+      "title": "Demo"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/IntlSourceInfo"
+      },
+      "type": "array",
+      "title": "Sources"
+     },
+     "method": {
+      "$ref": "#/components/schemas/MethodInfo"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     },
+     "computed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Computed At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "country",
+     "country_label_uz",
+     "method",
+     "computed_at"
+    ],
+    "title": "IntlOverviewOut",
+    "description": "Observed rows and demo rows are two groups: never ranked or coloured on one scale (decision 53, scope rule 5)."
+   },
+   "IntlSeriesOut": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "const": "intl.benchmark_series",
+      "title": "Kind",
+      "default": "intl.benchmark_series"
+     },
+     "metric_id": {
+      "type": "string",
+      "title": "Metric Id",
+      "default": "intl.benchmark_deviation"
+     },
+     "definition_uz": {
+      "type": "string",
+      "title": "Definition Uz",
+      "default": "Nisbiy xalqaro farq: Toshkent shahridagi narx ÷ xorijiy shahardagi narx − 1, foizda. Xorijiy narx o‘sha oy rasmiy kurslarining o‘rtachasida so‘mga o‘tkaziladi; ikkala tomon bir oy, bir ma’lumot sinfi, chakana. Kontekst, xulosa emas."
+     },
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "product_label": {
+      "type": "string",
+      "title": "Product Label"
+     },
+     "country": {
+      "type": "string",
+      "enum": [
+       "KZ",
+       "KG",
+       "RU",
+       "TJ"
+      ],
+      "title": "Country"
+     },
+     "country_label_uz": {
+      "type": "string",
+      "title": "Country Label Uz"
+     },
+     "geography_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Geography Id"
+     },
+     "geography_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Geography Label"
+     },
+     "comparison_unit": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "kg",
+         "l",
+         "pcs"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comparison Unit"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "data_class": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Provenance"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
+     },
+     "freq": {
+      "type": "string",
+      "const": "month",
+      "title": "Freq",
+      "default": "month"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/xray__contracts__intl__SeriesPoint"
+      },
+      "type": "array",
+      "title": "Points"
+     },
+     "omitted": {
+      "items": {
+       "$ref": "#/components/schemas/OmittedPeriod"
+      },
+      "type": "array",
+      "title": "Omitted"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/IntlSourceInfo"
+      },
+      "type": "array",
+      "title": "Sources"
+     },
+     "method": {
+      "$ref": "#/components/schemas/MethodInfo"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     },
+     "computed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Computed At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "product_label",
+     "country",
+     "country_label_uz",
+     "currency",
+     "method",
+     "computed_at"
+    ],
+    "title": "IntlSeriesOut"
+   },
    "IntlSourceInfo": {
     "properties": {
      "dataset_id": {
@@ -28774,7 +29358,7 @@
      },
      "observed": {
       "items": {
-       "$ref": "#/components/schemas/SeriesPoint"
+       "$ref": "#/components/schemas/xray__contracts__hypotheses__SeriesPoint"
       },
       "type": "array",
       "title": "Observed"
@@ -28838,6 +29422,25 @@
      "factor_timeline"
     ],
     "title": "ObservedExpected"
+   },
+   "OmittedPeriod": {
+    "properties": {
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "reason_uz": {
+      "type": "string",
+      "title": "Reason Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "period",
+     "reason_uz"
+    ],
+    "title": "OmittedPeriod"
    },
    "OpenRef": {
     "properties": {
@@ -31787,6 +32390,28 @@
      "items"
     ],
     "title": "PublicHighlights"
+   },
+   "QualityFlag": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "enum": [
+       "extreme_deviation",
+       "stated_pack_unit"
+      ],
+      "title": "Code"
+     },
+     "message_uz": {
+      "type": "string",
+      "title": "Message Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "message_uz"
+    ],
+    "title": "QualityFlag"
    },
    "QualityReport": {
     "properties": {
@@ -34847,37 +35472,6 @@
     "additionalProperties": false,
     "type": "object",
     "title": "ScreeningRunRequest"
-   },
-   "SeriesPoint": {
-    "properties": {
-     "date": {
-      "type": "string",
-      "format": "date",
-      "title": "Date"
-     },
-     "value": {
-      "type": "number",
-      "title": "Value"
-     },
-     "observation_id": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Observation Id"
-     }
-    },
-    "type": "object",
-    "required": [
-     "date",
-     "value",
-     "observation_id"
-    ],
-    "title": "SeriesPoint"
    },
    "SeriesRole": {
     "type": "string",
@@ -38224,6 +38818,100 @@
      "validation_window"
     ],
     "title": "WindowPair"
+   },
+   "xray__contracts__hypotheses__SeriesPoint": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "value": {
+      "type": "number",
+      "title": "Value"
+     },
+     "observation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observation Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "value",
+     "observation_id"
+    ],
+    "title": "SeriesPoint"
+   },
+   "xray__contracts__intl__SeriesPoint": {
+    "properties": {
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "domestic_price_uzs": {
+      "type": "string",
+      "title": "Domestic Price Uzs"
+     },
+     "foreign_price_local": {
+      "type": "string",
+      "title": "Foreign Price Local"
+     },
+     "foreign_price_uzs": {
+      "type": "string",
+      "title": "Foreign Price Uzs"
+     },
+     "deviation_pct": {
+      "type": "number",
+      "title": "Deviation Pct"
+     },
+     "fx_uzs_per_unit": {
+      "type": "string",
+      "title": "Fx Uzs Per Unit"
+     },
+     "fx_rates": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fx Rates"
+     },
+     "comparison_id": {
+      "type": "string",
+      "title": "Comparison Id"
+     },
+     "quality_flags": {
+      "items": {
+       "$ref": "#/components/schemas/QualityFlag"
+      },
+      "type": "array",
+      "title": "Quality Flags"
+     }
+    },
+    "type": "object",
+    "required": [
+     "period",
+     "domestic_price_uzs",
+     "foreign_price_local",
+     "foreign_price_uzs",
+     "deviation_pct",
+     "fx_uzs_per_unit",
+     "comparison_id"
+    ],
+    "title": "SeriesPoint",
+    "description": "One recorded month with both sides and the month's rate. A step series: nothing between months is implied."
    }
   }
  }

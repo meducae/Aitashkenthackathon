@@ -25,11 +25,13 @@ from decimal import ROUND_HALF_EVEN, Decimal
 
 from xray.contracts.intl import (
     COUNTRY_LABELS_UZ,
+    EXTREME_DEVIATION_PCT,
     UNIT_LABELS_UZ,
     AdjustmentStep,
     BenchmarkComparison,
     MatchRef,
     PriceSide,
+    QualityFlag,
 )
 from xray.core.schemas import Provenance
 
@@ -169,6 +171,36 @@ def _price_side(s: SideInput, comparison_unit: str) -> PriceSide:
         source_line=s.source_line,
         vat_inclusion=s.vat_inclusion,  # type: ignore[arg-type]
     )
+
+
+def quality_flags(d: SideInput, f: SideInput, unit: str, pct: float | None) -> list[QualityFlag]:
+    """What the data-quality review should check before the figure is shown prominently (directive 11 §20). Demo
+    comparisons are generated, so nothing in them is sent for review."""
+    if d.demo:
+        return []
+    unit_uz = UNIT_LABELS_UZ[unit]
+    flags = []
+    if pct is not None and abs(pct) > EXTREME_DEVIATION_PCT:
+        flags.append(
+            QualityFlag(
+                code="extreme_deviation",
+                message_uz=(
+                    f"Farq {fmt(Decimal(str(pct)))}% (chegara ±{fmt(Decimal(str(EXTREME_DEVIATION_PCT)), 0)}%): "
+                    "birlik, qadoq, spetsifikatsiya va valyuta tekshiruviga yuborilsin."
+                ),
+            )
+        )
+    if f.to_unit_factor != 1:
+        flags.append(
+            QualityFlag(
+                code="stated_pack_unit",
+                message_uz=(
+                    f"Xorijiy narx «{f.published_unit}» uchun e’lon qilingan va 1 {unit_uz} ga "
+                    f"× {fmt(f.to_unit_factor, 4)} bilan keltirilgan: qadoq hajmini tekshiring."
+                ),
+            )
+        )
+    return flags
 
 
 def compute(inputs: ComparisonInputs) -> BenchmarkComparison:
@@ -385,6 +417,7 @@ def compute(inputs: ComparisonInputs) -> BenchmarkComparison:
         else "Moslashtirish asosida qayd etilgan farq yo‘q.",
     )
     return BenchmarkComparison(
+        quality_flags=quality_flags(d, f, unit, pct),
         comparison_id=comparison_id(inputs),
         data_class=d.data_class,
         demo=d.demo,
