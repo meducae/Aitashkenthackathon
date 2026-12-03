@@ -1,6 +1,6 @@
 """`xray verify <number_id>`: prove a number of the public landing from the stored raw files.
 
-    xray verify uzex.wq4w.sugar~1a2b3c4d     one number
+    xray verify uzex.wq4w.149875d374         one number (ids published before still resolve)
     xray verify --all                        every number the landing shows now
     xray verify cbu.base_rate --snapshot snp_…  against a given snapshot (default: the current one)
 

@@ -223,6 +223,9 @@ class DecisionHistoryQuery(StrictModel):
     entity_id: str
     product_key: str
     price_type: str | None = None  # required when the entity has more than one price type of the product
+    # Directive 07 scenario 13: read only the rows available by this date (xray.warehouse.asof: a stated lag, else the
+    # end of the observation's period; a daily row of unknown lag is known the next day). None: the whole snapshot.
+    as_of: date | None = None
 
 
 class DecisionRow(ApiModel):
@@ -333,3 +336,8 @@ class DecisionHistoryOut(ApiModel):
     parallel_moves: list[ParallelMove]
     model_version: str  # the Market DNA model the history is computed with
     limitations: list[str]
+    requested_as_of: date | None = None  # the request's cutoff; staleness is measured at it
+    # A cutoff whose availability rests on the period-end fallback or a lower-bound lag, or on a file received after
+    # it, is a retrospective reconstruction (directive 07), labelled with its reasons.
+    retrospective: bool = False
+    retrospective_reasons_uz: list[str] = Field(default_factory=list)

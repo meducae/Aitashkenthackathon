@@ -64,6 +64,9 @@ class DataContext(ApiModel):
     coverage_end: date | None = None
     as_of: datetime | None = None
     notes: list[str] = Field(default_factory=list)
+    # README decision 53: True when the dataset is a generated demo dataset (class synthetic_evaluation, listed in
+    # the snapshot's meta.dataset_demo); screens show the "Namuna ma'lumot" badge. Never true for observed data.
+    demo: bool = False
 
 
 class Page(ApiModel, Generic[T]):

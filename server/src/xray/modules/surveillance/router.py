@@ -13,14 +13,18 @@ from sqlalchemy import Connection, func, select
 
 from xray.contracts.analytics import StrictModel
 from xray.contracts.surveillance import (
+    CaseRef,
     EnterpriseSeries,
     Episode,
+    EpisodeContext,
+    EpisodeContextQuery,
     EpisodeQuery,
     MatrixRequest,
     MatrixResponse,
     MonitoringRule,
     SignalQuery,
     SurveillanceDataset,
+    SurveillanceOverview,
     SurveillanceRunOut,
     SurveillanceRunRequest,
     SurveillanceSignal,
@@ -34,8 +38,9 @@ from xray.db.schema.audit import events as audit_events
 from xray.modules.audit import service as audit
 from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
+from xray.modules.investigations import api as cases_api
 from xray.modules.regulatory.service import monitored_products
-from xray.modules.surveillance import data, export, runner, service, store, upload
+from xray.modules.surveillance import context, data, export, runner, service, store, template, upload
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import (
     RuleSet,
@@ -71,6 +76,26 @@ def get_datasets(
     ctx: AnalyticsContextImpl = Depends(analytics_context),
 ) -> list[SurveillanceDataset]:
     return service.datasets(ctx.duck())
+
+
+@router.get(
+    "/overview",
+    response_model=SurveillanceOverview,
+    summary="Signallar soni: ma’lumot sinfi bo‘yicha, daraja va holat kesimida",
+)
+def get_overview(
+    _: Principal = Depends(require("signals.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+    conn: Connection = DB,
+) -> SurveillanceOverview:
+    """The command center's counts (directive 08): the latest run of each daily dataset, one entry per data class."""
+    con = ctx.duck()
+    daily = [
+        (d, m.provenance.value)
+        for d in data.daily_datasets(con)
+        if (m := data.dataset_meta(con, d)) is not None
+    ]
+    return store.overview(conn, ctx.snapshot_id, daily)
 
 
 @router.get("/uzex/matrix", response_model=MatrixResponse, summary="Korxona × sana narx matritsasi")
@@ -155,6 +180,42 @@ def get_enterprise(
         rules,
         rates,
         resolve_ids=lambda eps, sigs: store.resolve_ids(conn, run_id, eps, sigs),
+    )
+
+
+@router.get(
+    "/episode-context",
+    response_model=EpisodeContext,
+    summary="Epizodning tekshiruv konteksti: korxona, mahsulot, sanalar, taqqoslash, kuzatuvlar, tekshiruv",
+)
+def get_episode_context(
+    q: Annotated[EpisodeContextQuery, Query()],
+    request: Request,
+    principal: Principal = Depends(require("signals.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+    conn: Connection = DB,
+) -> EpisodeContext:
+    rules, rates = _rules_and_rates(conn)
+    run_id = store.latest_run_id(conn, q.dataset_id, ctx.snapshot_id)
+    actor = cases_api.actor_for(principal, client_ip(request))
+
+    def find_case(signal_keys: list[str]) -> CaseRef | None:
+        """The open case holding one of these signals, only among the cases this user may see."""
+        found = cases_api.open_case_for_any(conn, actor, signal_keys)
+        return (
+            None
+            if found is None
+            else CaseRef(id=found.id, number=found.number, status=found.status, title=found.title)
+        )
+
+    return context.episode_context(
+        ctx.duck(),
+        ctx.snapshot_id,
+        q,
+        rules,
+        rates,
+        resolve_ids=lambda eps, sigs: store.resolve_ids(conn, run_id, eps, sigs),
+        find_case=find_case,
     )
 
 
@@ -299,6 +360,30 @@ def get_upload_sample(_: Principal = Depends(require("market.read"))) -> None:
     raise NotFound(
         "Namuna fayl berilmaydi: ma’lumot manbasidan ruxsat yo‘q. CSV v1 shablonidan foydalaning.",
         code="upload_sample_unavailable",
+    )
+
+
+@router.get(
+    "/upload-template.csv", summary="CSV v1 shabloni (bitta SINOV qatori bilan)", response_class=Response
+)
+def get_upload_template_csv(_: Principal = Depends(require("market.read"))) -> Response:
+    return Response(
+        content=template.template_csv(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{template.CSV_NAME}"'},
+    )
+
+
+@router.get(
+    "/upload-template.xlsx",
+    summary="CSV v1 shabloni Excel faylida (ustunlar qoidasi bilan)",
+    response_class=Response,
+)
+def get_upload_template_xlsx(_: Principal = Depends(require("market.read"))) -> Response:
+    return Response(
+        content=template.template_xlsx(),
+        media_type=XLSX,
+        headers={"Content-Disposition": f'attachment; filename="{template.XLSX_NAME}"'},
     )
 
 

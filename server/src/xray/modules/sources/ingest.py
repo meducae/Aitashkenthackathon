@@ -85,6 +85,7 @@ class FileRow:
     status: str
     columns: list[str] | None
     row_count: int | None
+    received_by: UUID | None = None  # the uploader; None for fetched and registered files
 
     @classmethod
     def of(cls, row: Any) -> FileRow:

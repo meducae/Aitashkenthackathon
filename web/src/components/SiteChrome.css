@@ -1,11 +1,9 @@
 /*
  * Public chrome (header, footer) and the light public theme in the UZEX-final language (design-system tokens).
  *
- * A page opts in with <main class="public-light">. On the home page the intro plays on its own dark stage
- * (index.css) and hands over to light through --reveal-light, which the intro timeline writes on <html> from the
- * moment the emblem rests until the end. --l is that progress: 0 on the dark stage, 1 on the light page. Outside the
- * intro the variable is unset, so --l is 1 and every page is plain light. Colours mix between the intro's dark theme
- * variables (--bg, --ink…) and the light tokens; no raw colour here.
+ * A page opts in with <main class="public-light">. --l mixes the intro's dark theme variables (--bg, --ink…) with the
+ * light tokens: the timeline writes --reveal-light while the intro runs, and no public-light page hosts the intro now
+ * (decision 50: it plays alone at `/`), so --l is 1 and these pages are plain light. No raw colour here.
  */
 html[data-intro] {
   --reveal-light: 0;
@@ -114,32 +112,4 @@ html:has(main.public-light) .site-footer a {
 .public-light a:not([class]) {
   color: var(--tz-color-primary);
   text-underline-offset: 3px;
-}
-
-.public-light .button {
-  border-radius: var(--tz-radius-button);
-  font: var(--tz-type-button);
-  height: 44px;
-}
-
-.public-light .button--primary {
-  background: color-mix(in srgb, var(--tz-color-primary) var(--pl-mix), var(--ink));
-  border-color: color-mix(in srgb, var(--tz-color-primary) var(--pl-mix), var(--ink));
-  color: color-mix(in srgb, var(--tz-color-on-primary) var(--pl-mix), var(--bg));
-}
-
-.public-light .button--primary:hover {
-  background: var(--tz-color-primary-hover);
-  border-color: var(--tz-color-primary-hover);
-}
-
-.public-light .button--ghost {
-  color: var(--pl-ink);
-  border-color: var(--pl-line-strong);
-  background: color-mix(in srgb, var(--tz-color-surface) var(--pl-mix), transparent);
-}
-
-.public-light .button--ghost:hover {
-  border-color: var(--pl-accent);
-  color: var(--pl-accent);
 }

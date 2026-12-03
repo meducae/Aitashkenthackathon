@@ -12,6 +12,7 @@ export * from './ComboBox';
 export * from './ConfirmDialog';
 export * from './CopyButton';
 export * from './DateField';
+export * from './DemoBadge';
 export * from './DescriptionList';
 export * from './Dialog';
 export * from './Disclosure';

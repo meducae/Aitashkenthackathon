@@ -2,23 +2,22 @@
  * "Bozor simulyatsiyasi" panel of the workspace home (/ish): the latest calibrated sugar-market run, producers and the
  * exchange → distribution → retail → consumers. Price paths (baseline against scenario), the chain at the last stored
  * week, consumer impact and the calibration targets with their observed sources. Everything is simulation_output and is
- * labelled so; the observed monitoring summary sits beside this panel and is never mixed into it. Without a calibrated
- * run the panel says how one is made; it never shows a placeholder number.
+ * labelled so; the observed monitoring summary sits beside this panel and is never mixed into it. The run shown is the
+ * current one by the command center's rule (useCurrentCalibratedRun): otherwise the panel says «Joriy kalibrlangan hisob
+ * yo‘q» with the reason and the next step, and never shows an older run's numbers or a placeholder number.
  */
 import { useMemo } from 'react'
 import { problemMessage } from '../../api/client'
-import { Disclosure, EmptyState, ErrorState, Link, Skeleton } from '../../design-system/components'
+import { Disclosure, ErrorState, Link, Skeleton } from '../../design-system/components'
 import { formatDate, formatNumber } from '../../lib/format'
-import { useCalibratedRuns, useCalibrationRun, useCalibrations, useCompare, useConsumerImpact, useRunResults, useScenario } from './api'
+import { useCalibrationRun, useCompare, useConsumerImpact, useCurrentCalibratedRun, useRunResults, useScenario } from './api'
 import { CalibrationEstimates, CalibrationTargetList } from './CalibrationPanel'
 import { ImpactFacts } from './ImpactPanel'
 import {
   calibrationEstimates,
-  calibrationOf,
   calibrationTargets,
   DASHBOARD_PRODUCT,
   factOf,
-  latestCalibratedRun,
   pairDescriptor,
   parameterLabel,
   periodsOf,
@@ -29,35 +28,21 @@ import {
 } from './model'
 import { SimChart, SimLabel } from './parts'
 import { PriceChain } from './Playback'
+import { NoCurrentRun } from './SimulationSummaryPanel'
 import styles from './Simulator.module.css'
 
 export function SimulationPanel({ canRun }: { canRun: boolean }) {
-  const runs = useCalibratedRuns(DASHBOARD_PRODUCT)
-  const calibrations = useCalibrations()
-  const error = runs.error ?? calibrations.error
-  const pair = useMemo(
-    () => (runs.data && calibrations.data ? latestCalibratedRun(runs.data.items, calibrations.data.items, DASHBOARD_PRODUCT) : null),
-    [runs.data, calibrations.data],
-  )
+  const { active, state, error, retry } = useCurrentCalibratedRun(DASHBOARD_PRODUCT)
 
   let body
   if (error) {
-    body = (
-      <ErrorState
-        description={problemMessage(error)}
-        onRetry={() => {
-          void runs.refetch()
-          void calibrations.refetch()
-        }}
-        headingLevel={3}
-      />
-    )
-  } else if (!runs.data || !calibrations.data) {
+    body = <ErrorState description={problemMessage(error)} onRetry={retry} headingLevel={3} />
+  } else if (!state || !active) {
     body = <Skeleton shape="block" height="24rem" />
-  } else if (!pair) {
-    body = <NoCalibratedRun canRun={canRun} />
+  } else if (state.kind !== 'current') {
+    body = <NoCurrentRun state={state} active={active} canRun={canRun} />
   } else {
-    body = <CalibratedRun pair={pair} calibrationFallback={calibrationOf(pair.scenario, calibrations.data.items)?.id ?? null} />
+    body = <CalibratedRun pair={state.pair} calibrationFallback={active.calibration_run_id ?? null} />
   }
 
   return (
@@ -70,28 +55,6 @@ export function SimulationPanel({ canRun }: { canRun: boolean }) {
       </header>
       {body}
     </section>
-  )
-}
-
-function NoCalibratedRun({ canRun }: { canRun: boolean }) {
-  return (
-    <EmptyState
-      icon="flask"
-      headingLevel={3}
-      title="Kalibrlangan shakar bozori hisobi hali yo‘q"
-      description={
-        <>
-          Hisob uch qadamda tuziladi, hammasini simulation.run ruxsati bor foydalanuvchi bajaradi:
-          <ol className={styles.steps}>
-            <li>Kalibrlash: kuzatilgan shakar narxi (SIAT) va uzex.uz birja oralig‘idan parametrlar baholanadi.</li>
-            <li>Ssenariy: ulgurji zarba hajmi kuzatilgan birja harakatidan olinadi.</li>
-            <li>Hisob: ssenariy va bazaviy yo‘l bir xil urug‘ va bir xil tasodifiy sonlar bilan hisoblanadi.</li>
-          </ol>
-          Administrator buyrug‘i: <code className={styles.mono}>python -m xray.modules.simulation.showcase --user &lt;login&gt;</code>
-        </>
-      }
-      action={canRun ? <Link href="/simulyator">Simulyatorni ochish</Link> : undefined}
-    />
   )
 }
 

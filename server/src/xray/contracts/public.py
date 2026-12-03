@@ -3,8 +3,6 @@
 Owner: session `landing` (module `public`). Endpoints (/api/v1), no authentication, rate-limited per client IP,
 computed over the current snapshot through the analytics services and cached per snapshot_id:
   GET /public/highlights          PublicHighlights
-  GET /public/registry-coverage   PublicRegistryCoverage   Registry B (Cabinet resolution 716, Annex 1)
-  GET /public/simulation-teaser   PublicSimulationTeaser, or 204 when no calibrated run exists
   GET /public/evidence/{number_id}        PublicEvidence: how one shown number was computed, from which rows
   GET /public/evidence/{number_id}/pack   the same as a zip (rows.csv, sources.csv, method.json)
 
@@ -60,34 +58,6 @@ class PublicHighlights(ApiModel):
     freshness_date: date | None = (
         None  # staleness is judged at this date: the snapshot's build date (Tashkent)
     )
-
-
-class PublicRegistryItem(ApiModel):
-    entry_id: str
-    position: int  # the item number in Annex 1
-    name_uz: str
-    # observed: an observed-class dataset in the current snapshot covers the entry
-    coverage: Literal["observed", "not_observed"]
-    datasets: list[str]  # labels of the covering observed datasets
-    latest_observation: date | None
-
-
-class PublicRegistryCoverage(ApiModel):
-    registry_id: str  # essential_goods
-    title_uz: str
-    legal_basis: str  # the resolution, its annex and the verified edition
-    source_url: str  # lex.uz
-    snapshot_id: str
-    items: list[PublicRegistryItem]
-
-
-class PublicSimulationTeaser(ApiModel):
-    data_class: Literal["simulation_output"]
-    label_uz: str  # "Simulyatsiya natijasi — kuzatuv emas"
-    run_id: str
-    scenario_label: str
-    calibration_targets: list[str]  # the observed targets the run was calibrated against, by name and period
-    result: AnalyticResult  # price paths as the table "series"; consumer impact as facts
 
 
 class PublicEvidenceSource(ApiModel):

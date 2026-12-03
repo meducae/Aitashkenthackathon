@@ -13,7 +13,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 
 from xray.core.objectstore import LocalObjectStore
 from xray.db.schema import ana
@@ -86,6 +86,7 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
     assert any(
         f["original_name"] == "uzex-synthetic-monitoring.csv" and f["status"] == "ingested" for f in files
     )
+    assert all(f["received_by"] is None for f in files if f["origin"] != "upload")  # nobody uploaded a seed
     fresh = client.get(f"{BASE}/freshness").json()
     assert {f["source_id"]: f["status"] for f in fresh}["price_observation_csv"] == "static"
     fiscal = sources["soliq_fiscal"]  # a documented prerequisite, not an integration
@@ -93,12 +94,46 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
     assert "01.F7" in fiscal["integration_note"] and fiscal["freshness"]["status"] == "never"
 
 
-def test_upload_permissions_and_guards(client: Any, users: Any, seeded: None, monkeypatch: Any) -> None:
-    users.login(client, ["analyst"])
+def test_upload_permissions_and_guards(
+    client: Any, users: Any, engine: Any, seeded: None, monkeypatch: Any
+) -> None:
+    analyst = users.login(client, ["analyst"])
     files = {"file": ("uzex-synthetic-monitoring.v1.csv", SYNTHETIC_V1, "text/csv")}
     # analysts upload their own CSV v1 observations (observations.submit): past the permission to the next check
     r = client.post(f"{BASE}/price_observation_csv/files", files=files)
     assert r.status_code == 422 and r.json()["code"] == "data_class_required"
+    # ... declaring only their own authorized observations or a synthetic test file: a public, aggregated or
+    # estimated class would put the file in the real-data family, which needs sources.manage (xray-review U1)
+    before = _objects()
+    for data_class in ("observed_public", "aggregated_observations", "estimated_parameters"):
+        r = client.post(f"{BASE}/price_observation_csv/files", files=files, data={"data_class": data_class})
+        assert r.status_code == 403, (data_class, r.text)
+        assert r.json()["code"] == "data_class_not_permitted"
+    assert _objects() == before  # refused before anything is stored
+    with engine.connect() as conn:
+        denied = conn.execute(
+            text(
+                "SELECT resource_id, details->>'reason' FROM audit.events "
+                "WHERE action = 'authz.denied' AND actor_username = :u"
+            ),
+            {"u": analyst["user"]["username"]},
+        ).all()
+    assert sorted(tuple(d) for d in denied) == [
+        ("price_observation_csv:aggregated_observations", "data_class_not_permitted"),
+        ("price_observation_csv:estimated_parameters", "data_class_not_permitted"),
+        ("price_observation_csv:observed_public", "data_class_not_permitted"),
+    ]
+    import xray.modules.sources.router as router_module
+
+    with monkeypatch.context() as m:  # the allowed classes pass to the next check; nothing is stored
+        m.setattr(
+            router_module, "get_settings", lambda: get_settings().model_copy(update={"max_upload_mb": 0})
+        )
+        for data_class in ("observed_authorized", "synthetic_evaluation"):
+            r = client.post(
+                f"{BASE}/price_observation_csv/files", files=files, data={"data_class": data_class}
+            )
+            assert r.status_code == 413 and r.json()["code"] == "upload_too_large", (data_class, r.text)
     # ... and nothing else (sources.manage)
     r = client.post(
         f"{BASE}/narxstat_weekly/files", files={"file": ("narxtahlil-2026-11-25.csv", b"x", "text/csv")}
@@ -119,8 +154,6 @@ def test_upload_permissions_and_guards(client: Any, users: Any, seeded: None, mo
     )
     assert r.status_code == 422 and r.json()["code"] == "format_mismatch"
     assert _objects() == before  # refused uploads are checked before anything is stored
-    import xray.modules.sources.router as router_module
-
     small = get_settings().model_copy(update={"max_upload_mb": 0})
     monkeypatch.setattr(router_module, "get_settings", lambda: small)
     r = client.post(
@@ -130,7 +163,7 @@ def test_upload_permissions_and_guards(client: Any, users: Any, seeded: None, mo
 
 
 def test_upload_ingest_duplicate_and_run_detail(client: Any, users: Any, engine: Any, seeded: None) -> None:
-    users.login(client, ["data_operator"])
+    operator = users.login(client, ["data_operator"])
     files = {"file": ("uzex-synthetic-monitoring.v1.csv", SYNTHETIC_V1, "text/csv")}
     first = client.post(
         f"{BASE}/price_observation_csv/files", files=files, data={"data_class": "observed_public"}
@@ -139,12 +172,19 @@ def test_upload_ingest_duplicate_and_run_detail(client: Any, users: Any, engine:
     body = first.json()
     assert body["duplicate"] is False and body["job"]["kind"] == "source.ingest_file"
     assert body["file"]["data_class"] == "observed_public" and body["file"]["status"] == "received"
+    assert body["file"]["received_by"] == operator["user"]["username"]
+    listed = client.get(f"{BASE}/price_observation_csv/files").json()
+    assert (
+        next(f for f in listed if f["id"] == body["file"]["id"])["received_by"]
+        == operator["user"]["username"]
+    )
     assert _drain(engine, ["source.ingest_file"]) == ["succeeded"]
     runs = client.get(f"{BASE}/runs", params={"source_id": "price_observation_csv"}).json()
     run = runs["items"][0]
     assert run["status"] == "succeeded" and run["stats"]["accepted"] == 58 and run["triggered_by"]
     detail = client.get(f"{BASE}/runs/{run['id']}").json()
     assert detail["files"][0]["status"] == "ingested" and detail["errors"] == []
+    assert detail["files"][0]["received_by"] == operator["user"]["username"]
     assert detail["mapping"]["expected_columns"][0] == "date"
 
     again = client.post(

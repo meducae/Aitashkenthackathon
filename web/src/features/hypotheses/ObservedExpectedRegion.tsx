@@ -7,7 +7,7 @@
 import { useMemo, useState } from 'react'
 import { Select } from '../../design-system/components'
 import { ObservedExpectedBlock, observedExpectedProps } from './blocks'
-import type { MarketEvent, ObservedExpected } from './contract.draft'
+import type { MarketEvent, ObservedExpected } from '../../api/generated/contracts'
 import { factorsOf } from './model'
 import { ObservationLineage } from './ObservationLineage'
 import { Region } from './parts'

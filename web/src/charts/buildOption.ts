@@ -8,6 +8,7 @@
  */
 import type { Annotation, ChartDescriptor, ResultColumn, SeriesSpec } from '../api/generated/contracts'
 import { formatDate, formatNumber } from '../lib/format'
+import { DATE_LABEL_HALF, labelSlotsFor, xAxisLabelDensity, type ChartSize } from './axisLabels'
 import type { ChartTheme } from './theme'
 
 export interface TableLike {
@@ -142,7 +143,7 @@ function axisName(col: ResultColumn, label?: string | null): string {
 }
 
 /** Build the ECharts option. `base` is the themed base option from theme.ts. */
-export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme: ChartTheme, base: object): object {
+export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme: ChartTheme, base: object, size?: ChartSize): object {
   const type = descriptor.chart_type
   const xCol = column(table, descriptor.x_axis.column)
   const xIdx = colIndex(table, descriptor.x_axis.column)
@@ -230,6 +231,7 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
 
   const visibleSeries = series.filter((s) => !(s as { silent?: boolean }).silent)
   const xType = isTime ? 'time' : descriptor.x_axis.scale === 'linear' ? 'value' : 'category'
+  const xDensity = xAxisLabelDensity(xType, table.rows.length, size?.labelSlots ?? labelSlotsFor(0))
   const barLike = type === 'bar' || type === 'histogram' || type === 'stacked_bar' || type === 'volume'
   const columnsByLabel = new Map<string, ResultColumn>()
   for (const spec of descriptor.series) columnsByLabel.set(spec.y_column, column(table, spec.y_column))
@@ -239,7 +241,8 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
     // With a legend on the first line, the plot starts lower so the y-axis name sits under the legend, not on it.
     grid: {
       left: 8,
-      right: yAxes.length > 1 ? 8 : 16,
+      // A time axis keeps half a date label of room on the right, so the last date is never clipped.
+      right: yAxes.length > 1 ? 8 : isTime ? DATE_LABEL_HALF : 16,
       top: visibleSeries.length > 1 ? 56 : 36,
       bottom: isTime && table.rows.length > 60 ? 56 : 24,
       containLabel: true,
@@ -261,10 +264,17 @@ export function buildOption(descriptor: ChartDescriptor, table: TableLike, theme
     xAxis: {
       id: `x:${descriptor.x_axis.column}`,
       type: xType,
-      name: descriptor.x_axis.label ?? undefined,
+      // Dates label themselves; a name at the end of a time axis would only be clipped on a narrow chart.
+      name: isTime ? undefined : (descriptor.x_axis.label ?? undefined),
       axisLine: { lineStyle: { color: theme.axis } },
       axisTick: { show: false },
-      axisLabel: { color: theme.textMuted, hideOverlap: true, formatter: isTime ? (v: number) => formatDate(new Date(v).toISOString().slice(0, 10)) : undefined },
+      // About one date per 88 px of chart width (axisLabels.ts): no overlapping dates on a phone or in an inspector.
+      ...xDensity,
+      axisLabel: {
+        ...xDensity.axisLabel,
+        color: theme.textMuted,
+        formatter: isTime ? (v: number) => formatDate(new Date(v).toISOString().slice(0, 10)) : undefined,
+      },
       splitLine: { show: false },
       // A boolean boundaryGap is valid on category axes only (ECharts warns otherwise); time and value axes get a small
       // percentage margin when they carry bars, so the first and last bars are not cut in half.

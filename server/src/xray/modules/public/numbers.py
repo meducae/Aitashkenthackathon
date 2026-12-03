@@ -5,11 +5,13 @@ observations used with their raw file and line, the formula and the method versi
 (service.highlights), the evidence (GET /public/evidence/{number_id}) and `xray verify` all start from here, so what is
 shown, what is documented and what is verified cannot drift apart.
 
-number_id is stable per definition, not per snapshot: `uzex.wq4w.<product_key>` keeps naming "the 4-week change of
-this product's weekly exchange quote" after every refresh; the evidence states the snapshot it was computed on.
+number_id is stable per definition, not per snapshot: `uzex.wq4w.<spec>` keeps naming "the 4-week change of this
+spec's weekly exchange quote" after every refresh; the evidence states the snapshot it was computed on. <spec> comes
+from the source's own text of the spec, never from a product key, which the normalisation may re-hash or merge (D1 did
+both). Ids published while they embedded the product key resolve through LEGACY_WEEKLY_IDS.
 
 Definitions (all over observed classes only):
-- uzex.wq4w.<product_key>  uzex.uz WeeklyQuotes, domestic segment, over the four open weekly publications W−3 … W
+- uzex.wq4w.<spec>  uzex.uz WeeklyQuotes, domestic segment, over the four open weekly publications W−3 … W
   (uzex.uz keeps the last 4 weeks open). W is the newest quote week of the dataset and the product must have a quote
   dated W. The start quote is the one in force in week W−3: the newest quote dated on or before that Monday, which is
   the quote the W−3 page lists (each page lists a product's latest quote with its own date, 0 to 3 weeks old).
@@ -21,8 +23,10 @@ Definitions (all over observed classes only):
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -46,6 +50,14 @@ BASE_RATE_ID = "cbu.base_rate"
 FX_ID = "cbu.usd_uzs"
 WEEKLY_PREFIX = "uzex.wq4w."
 NUMBER_ID = re.compile(r"^[a-z0-9][a-z0-9._~-]{0,95}$")
+# Ids shown before they stopped embedding the product key, with the source's spec text each one named. They resolve to
+# that spec's number today. The keys were re-hashed in D1 (snapshot snp_20261202T203829_f5ad28), which changed all four.
+LEGACY_WEEKLY_IDS = {
+    "uzex.wq4w.sugar~3d8a3875": "Shakar (TS-2 toifali)",
+    "uzex.wq4w.sugar~ee79ebe7": "Shakar (TS-2 toifali)",
+    "uzex.wq4w.flour~0e2dd409": "Bug‘doy uni to‘yintirilgan vitamin va mineral aralashmasi bilan boyitilgan 1 nav",
+    "uzex.wq4w.flour~15238d2e": "Bug‘doy uni 1 n\u0430v (Forvard)",  # the source writes "nav" with a Cyrillic а
+}
 MINUS = "−"
 NBSP = " "
 STALE_GRACE_DAYS = 7
@@ -90,6 +102,9 @@ class Number:
     product_id: str | None = None
     product_key: str | None = None
     label: str = ""  # the product or factor as published
+    aliases: tuple[str, ...] = ()  # ids of other spellings the normalisation merged into the series
+    spec: str = ""  # the spec identity the id comes from (spec_identity of the source text)
+    history: int = 0  # quotes of the series in the stored history up to as_of
 
     @property
     def signed(self) -> bool:
@@ -179,6 +194,18 @@ def cadence_of(source_id: str) -> str | None:
 
 
 # ------------------------------------------------------------------------------------------------- definitions
+def spec_identity(text: str) -> str:
+    """The source's spec text as it identifies the spec: NFC with every whitespace character removed, because
+    uzex.uz prints one spec with and without spaces ("Bug‘doy uni2 nav"). Nothing else is folded (case, apostrophes,
+    look-alike letters), so two specs the source keeps apart never share an identity."""
+    return "".join(unicodedata.normalize("NFC", text).split())
+
+
+def weekly_id(spec_text: str) -> str:
+    """uzex.wq4w.<first 10 hex of SHA-256 of the spec identity>: the same spec keeps its id across snapshots."""
+    return WEEKLY_PREFIX + hashlib.sha256(spec_identity(spec_text).encode()).hexdigest()[:10]
+
+
 def _dataset(con: duckdb.DuckDBPyConnection, dataset_id: str) -> tuple[str, Provenance] | None:
     row = con.execute(
         "SELECT source_id, provenance FROM meta.datasets WHERE dataset_id = ?", [dataset_id]
@@ -189,8 +216,10 @@ def _dataset(con: duckdb.DuckDBPyConnection, dataset_id: str) -> tuple[str, Prov
 
 
 def weekly_changes(con: duckdb.DuckDBPyConnection) -> list[Number]:
-    """uzex.wq4w.<product_key> for every domestic product with a quote in the latest week and one in force 4 weeks
-    earlier, ordered by product_key."""
+    """uzex.wq4w.<spec> for every domestic spec with a quote in the latest week and one in force 4 weeks earlier.
+    A series is the normalisation's product_key; its id comes from its spec text (the first in code-point order when
+    the normalisation merged several spellings, the others becoming aliases). Two series with one spec text would be
+    ambiguous and are left out."""
     meta = _dataset(con, WEEKLY_DATASET)
     if meta is None:
         return []
@@ -229,6 +258,9 @@ def weekly_changes(con: duckdb.DuckDBPyConnection) -> list[Number]:
         first = before[-1]
         context = [r for r in items if first[3] < r[3] < end_week]
         label = str(end[2])
+        ids = sorted({weekly_id(str(r[2])) for r in items})
+        identities = sorted({spec_identity(str(r[2])) for r in items})
+        primary = weekly_id(identities[0])
 
         def row(role: str, r: Any) -> Row:
             return Row(role, str(r[6]), r[3], str(r[2]), as_decimal(r[4]), str(r[5]), str(r[7]), int(r[8]))
@@ -247,7 +279,7 @@ def weekly_changes(con: duckdb.DuckDBPyConnection) -> list[Number]:
             )
         out.append(
             Number(
-                number_id=f"{WEEKLY_PREFIX}{key}",
+                number_id=primary,
                 kind="change",
                 title_uz=f"{label}: so‘nggi 4 haftalik birja kotirovkasi o‘zgarishi",
                 method_id="public.weekly_quote_change",
@@ -271,9 +303,19 @@ def weekly_changes(con: duckdb.DuckDBPyConnection) -> list[Number]:
                 product_id=str(end[1]) if end[1] else None,
                 product_key=str(key),
                 label=label,
+                aliases=tuple(i for i in ids if i != primary),
+                spec=identities[0],
+                history=len(items),
             )
         )
-    return out
+    seen: dict[str, int] = {}
+    for n in out:
+        for i in (n.number_id, *n.aliases):
+            seen[i] = seen.get(i, 0) + 1
+    clashing = {i for i, count in seen.items() if count > 1}
+    for i in sorted(clashing):
+        log.warning("public: two weekly series share the spec id %s; both left out", i)
+    return [n for n in out if not clashing & {n.number_id, *n.aliases}]
 
 
 def _factor_rows(con: duckdb.DuckDBPyConnection, dataset_id: str, factor_id: str) -> list[tuple[Any, ...]]:
@@ -405,5 +447,6 @@ def find(con: duckdb.DuckDBPyConnection, number_id: str) -> Number | None:
     if number_id == FX_ID:
         return fx_rate(con)
     if number_id.startswith(WEEKLY_PREFIX):
-        return next((n for n in weekly_changes(con) if n.number_id == number_id), None)
+        wanted = weekly_id(LEGACY_WEEKLY_IDS[number_id]) if number_id in LEGACY_WEEKLY_IDS else number_id
+        return next((n for n in weekly_changes(con) if wanted == n.number_id or wanted in n.aliases), None)
     return None

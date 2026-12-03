@@ -527,6 +527,11 @@
    "title": "Rejected Total",
    "type": "integer"
   },
+  "conflicts_total": {
+   "default": 0,
+   "title": "Conflicts Total",
+   "type": "integer"
+  },
   "series": {
    "title": "Series",
    "type": "integer"
