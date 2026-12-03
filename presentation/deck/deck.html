@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="utf-8" />
+    <title>Narxlar skriningi — AI-11</title>
+    <link rel="stylesheet" href="deck.css" />
+  </head>
+  <body>
+    <!-- 01 Opening (draft v0). No figures here; the thread and the claims arrive with the evidence files. -->
+    <section class="slide" data-ground="night" data-slide="01" data-notes="Ochilish.">
+      <img class="emblem" src="../../web/public/emblem/emblem-still-1024.webp" alt="" />
+      <p class="kicker">FairTech · AI Competition &amp; Consumer Protection Challenge 2026 · AI-11</p>
+      <h1 class="display opening-title">Narxlar<br />skriningi</h1>
+      <p class="lead muted opening-lead">Bozor kuzatuvlaridan tergov uchun dalillargacha: narx kelishuvini skrining qilish va raqobatni tahlil qilish platformasi</p>
+      <p class="meta credit">Davlat gerbi tasviri: Wikimedia Commons, jamoat mulki. Milliy kontekst sifatida; mahsulot davlat yoki UZEX xizmati emas.</p>
+    </section>
+    <style>
+      .emblem {
+        position: absolute;
+        right: -140px;
+        top: 50%;
+        width: 900px;
+        transform: translateY(-50%);
+        opacity: 0.9;
+      }
+      .opening-title {
+        margin-top: 220px;
+      }
+      .opening-lead {
+        margin-top: 48px;
+        max-width: 26ch;
+      }
+      .credit {
+        position: absolute;
+        left: var(--pad-x);
+        bottom: 48px;
+        font-size: 14px;
+        text-transform: none;
+        letter-spacing: 0.04em;
+      }
+    </style>
+    <script>
+      // ?present: one slide at a time, scaled to the window; arrows, space and PageUp/PageDown move.
+      if (new URLSearchParams(location.search).has('present')) {
+        document.body.classList.add('present')
+        const slides = [...document.querySelectorAll('.slide')]
+        let i = Math.max(0, Number(location.hash.slice(1)) - 1 || 0)
+        const fit = () => document.body.style.setProperty('--fit', Math.min(innerWidth / 1920, innerHeight / 1080))
+        const show = () => {
+          slides.forEach((s, n) => s.toggleAttribute('data-current', n === i))
+          history.replaceState(null, '', `#${i + 1}`)
+        }
+        addEventListener('resize', fit)
+        addEventListener('keydown', (e) => {
+          if (['ArrowRight', 'PageDown', ' '].includes(e.key)) i = Math.min(slides.length - 1, i + 1)
+          else if (['ArrowLeft', 'PageUp'].includes(e.key)) i = Math.max(0, i - 1)
+          else return
+          e.preventDefault()
+          show()
+        })
+        fit()
+        show()
+      }
+    </script>
+  </body>
+</html>
