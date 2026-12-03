@@ -12,7 +12,7 @@ export const MAX_BRANCHES = 8
 
 type Row = unknown[]
 
-export interface StateBar {
+interface StateBar {
   state: string
   label: string
   receipts: number

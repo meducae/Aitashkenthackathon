@@ -15,15 +15,15 @@ export type { AnalyticResult }
 export const RETAIL_DATASET = 'retail_authorized_export'
 export const DEMO_DATASET = 'demo_retail'
 export type RetailDataset = typeof RETAIL_DATASET | typeof DEMO_DATASET
-export type ResultKind = 'overview' | 'products' | 'history' | 'availability' | 'promotions' | 'identity' | 'substitutes'
+type ResultKind = 'overview' | 'products' | 'history' | 'availability' | 'promotions' | 'identity' | 'substitutes'
 
-export interface RowError {
+interface RowError {
   line: number
   code: string
   message_uz: string
 }
 
-export interface RetailRun {
+interface RetailRun {
   id: string
   source_id: string
   dataset_id: string
@@ -44,7 +44,7 @@ export interface RetailRun {
   created_at: string
 }
 
-export interface LinkDecision {
+interface LinkDecision {
   decision: 'confirm' | 'reject'
   reason: string
   decided_by: string
@@ -67,7 +67,7 @@ export interface IdentityLink {
   created_at: string
 }
 
-export interface SourceProduct {
+interface SourceProduct {
   id: string
   source_id: string
   retailer_id: string
@@ -94,13 +94,13 @@ export interface ReviewItem {
   why_uz: string
 }
 
-export interface ReviewQueue {
+interface ReviewQueue {
   items: ReviewItem[]
   total: number
   note_uz: string
 }
 
-export interface MethodPrecision {
+interface MethodPrecision {
   method: string
   reviewed: number
   confirmed: number
@@ -116,7 +116,7 @@ export interface Precision {
   note_uz: string
 }
 
-export interface ContractColumn {
+interface ContractColumn {
   name: string
   required: boolean
   type: string
@@ -124,14 +124,14 @@ export interface ContractColumn {
   values: string[]
 }
 
-export interface RetailContract {
+interface RetailContract {
   format_version: string
   encoding: string
   columns: ContractColumn[]
   rules_uz: string[]
 }
 
-export interface CatalogueProduct {
+interface CatalogueProduct {
   product_id: string
   uz: string
   ru: string
@@ -156,7 +156,7 @@ function retry(count: number, error: unknown): boolean {
   return !(error instanceof ApiProblem && error.status < 500) && count < 2
 }
 
-export const retailKeys = {
+const retailKeys = {
   all: ['retail'] as const,
   result: (kind: ResultKind, params: Record<string, string | undefined>) => ['retail', 'result', kind, params] as const,
   runs: ['retail', 'runs'] as const,
@@ -263,7 +263,7 @@ export function useManualLink() {
   })
 }
 
-export interface UploadIn {
+interface UploadIn {
   file: File
   retailerId: string
   runDate: string

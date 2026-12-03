@@ -16,7 +16,8 @@ Never in a model payload, whatever the request:
   MXIK code (a public classification, left out so that the payload scan's digit rule stays strict); the product is
   named by its registry good.
 
-`find_fiscal_identifiers` names what a scan of a provider payload must never find; the analyst's payload test uses it.
+`find_fiscal_identifiers` names what a scan of a provider payload must never find; the fiscal privacy tests use it.
+No analyst tool reads fiscal data in this version, so nothing outside this module calls `model_safe` yet.
 The engines and the /cheklar screen keep reading the full data under fiscal.read; this module governs only what
 leaves for the model provider.
 """

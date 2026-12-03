@@ -8,8 +8,9 @@ sets XRAY_JUDGE_SIGNIN=true (off by default). Every sign-in is audited and rate 
 A persona uses every feature of its role; it changes no shared state (judge_mode.py) and its uploads into the shared
 evidence stores are dry runs. Its own writes (cases, runs, analyst sessions) stay its own. `xray judges reset` revokes
 the personas' sessions, deletes their data through the owners' cleaners (CLEANERS, one entry per owner request, the
-same pattern as the market-watch providers), re-seeds the personas, and reports every row that still refers to a
-persona, so nothing is reported as deleted that was not. The audit log is permanent: reset never touches it.
+same pattern as the market-watch providers; none is registered yet, so reset deletes nothing beyond the sessions),
+re-seeds the personas, and reports every row that still refers to a persona, so nothing is reported as deleted that
+was not. The audit log is permanent: reset never touches it.
 """
 
 from __future__ import annotations
