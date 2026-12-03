@@ -1,15 +1,73 @@
+/*
+ * Two columns from 960 px: the emblem at rest on the intro's stage (decision 55) and the form on the canvas. Below,
+ * the emblem is a band above the form.
+ */
 .page {
   min-height: 100svh;
   display: grid;
-  place-items: center;
-  padding: var(--tz-space-6) var(--tz-gutter);
+  grid-template-rows: clamp(200px, 32svh, 320px) 1fr;
   background: var(--tz-color-canvas);
   color: var(--tz-color-ink);
   font: var(--tz-type-body);
 }
 
+@media (min-width: 960px) {
+  .page {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr) minmax(28rem, 40%);
+  }
+}
+
+.emblem {
+  position: relative;
+  display: grid;
+  min-height: 0;
+}
+
+.emblemStage {
+  grid-area: 1 / 1;
+  min-height: 100%;
+  /* In the band, the emblem sits above the credit line. */
+  --emblem-rest-y: calc(50% - var(--tz-space-5));
+  --emblem-rest-h: min(56%, 64cqw);
+}
+
+@media (min-width: 960px) {
+  .emblemStage {
+    --emblem-rest-y: 50%;
+    --emblem-rest-h: min(48%, 64cqw);
+  }
+}
+
+.credit {
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: 1;
+  margin: 0;
+  padding: var(--tz-space-3) var(--tz-gutter);
+  font: var(--tz-type-caption);
+  color: var(--tz-shell-text-2);
+}
+
+.credit a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
+.credit a:hover,
+.credit a:focus-visible {
+  color: var(--tz-shell-text);
+}
+
+.credit a:focus-visible {
+  outline: 2px solid var(--tz-shell-text);
+  outline-offset: 2px;
+}
+
 .card {
-  width: min(100%, 24rem);
+  place-self: center;
+  margin: var(--tz-space-6) var(--tz-gutter);
+  width: min(100% - 2 * var(--tz-gutter), 24rem);
   padding: var(--tz-space-8) var(--tz-space-6);
   background: var(--tz-color-surface);
   border: 1px solid var(--tz-color-border);

@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { ANCHORS, CLUSTER } from '../anchors'
-import { DURATION, sampleTimeline, type IntroFrame } from '../timeline'
+import { DURATION, sampleRest, sampleTimeline, type IntroFrame } from '../timeline'
 import { createComposite } from './composite'
+import { createRestLoop } from './restLoop'
 import { EMBLEM_ASPECT, EMBLEM_HEIGHT, createEmblem, emblemToObject } from './emblem'
 import { createGlyphAtlas } from './glyphs'
 import { drawHud, type ProjectedAnchor } from './hud'
@@ -30,6 +31,12 @@ export interface IntroEngine {
   seek(t: number): void
   /** Jump to the final state and complete. */
   finish(): void
+  /**
+   * The sign-in page's rest (decision 55): from the final frame, the light sweeps slowly across the relief (sampleRest),
+   * at most 30 frames a second, stopped while the tab is hidden or the host is off screen. Play, seek, finish, pause and
+   * dispose end it. The sequence on `/` never calls it.
+   */
+  rest(): void
   readonly time: number
   readonly playing: boolean
   stats(): { frames: number; meanFrameMs: number; p95FrameMs: number; pixelRatio: number; downgraded: boolean }
@@ -317,7 +324,10 @@ export async function createIntroEngine(opts: EngineOptions, signal?: AbortSigna
     }
 
     function render(t: number, finalOnly = false) {
-      const f = sampleTimeline(t)
+      return renderFrame(sampleTimeline(t), finalOnly)
+    }
+
+    function renderFrame(f: IntroFrame, finalOnly: boolean) {
       applyFrame(f)
       renderer.setRenderTarget(sceneTarget)
       renderer.clear()
@@ -390,6 +400,21 @@ export async function createIntroEngine(opts: EngineOptions, signal?: AbortSigna
       raf = requestAnimationFrame(tick)
     }
 
+    /* ---------------------------------------------------------------- rest (the sign-in page) */
+    /** Draws one rest frame; a failure ends the rest and reports, as a failed sequence frame does. */
+    function drawRest(s: number) {
+      try {
+        renderFrame(sampleRest(s), true)
+        return true
+      } catch (err) {
+        if (import.meta.env.DEV) console.warn('[intro] rest render failed:', err)
+        opts.onFailure?.('render-error')
+        return false
+      }
+    }
+    const restLoop = createRestLoop({ draw: drawRest, host })
+    cleanups.push(() => restLoop.dispose())
+
     function maybeDowngrade() {
       // Adaptive quality: if the first ~24 frames run slow, drop the render resolution once.
       if (downgraded || frameTimes.length !== 24) return
@@ -423,7 +448,8 @@ export async function createIntroEngine(opts: EngineOptions, signal?: AbortSigna
 
     const resizeObserver = new ResizeObserver(() => {
       measure()
-      if (!playing) safeRender(time, completed)
+      if (restLoop.active) restLoop.redraw()
+      else if (!playing) safeRender(time, completed)
     })
     resizeObserver.observe(host)
     resizeObserver.observe(container)
@@ -431,7 +457,8 @@ export async function createIntroEngine(opts: EngineOptions, signal?: AbortSigna
     compactQuery.addEventListener('change', onCompactChange)
     function onCompactChange() {
       measure()
-      if (!playing) safeRender(time, completed)
+      if (restLoop.active) restLoop.redraw()
+      else if (!playing) safeRender(time, completed)
     }
     cleanups.push(() => {
       resizeObserver.disconnect()
@@ -442,6 +469,7 @@ export async function createIntroEngine(opts: EngineOptions, signal?: AbortSigna
     onLost = (e: Event) => {
       e.preventDefault()
       playing = false
+      restLoop.stop()
       cancelAnimationFrame(raf)
       opts.onFailure?.('webgl-context-lost')
     }
@@ -456,6 +484,7 @@ export async function createIntroEngine(opts: EngineOptions, signal?: AbortSigna
     const engine: IntroEngine = {
       play(fromTime = 0) {
         if (disposed) return
+        restLoop.stop()
         cancelAnimationFrame(raf)
         completed = false
         time = fromTime
@@ -466,11 +495,13 @@ export async function createIntroEngine(opts: EngineOptions, signal?: AbortSigna
       },
       pause() {
         playing = false
+        restLoop.stop()
         cancelAnimationFrame(raf)
       },
       seek(t: number) {
         if (disposed) return
         playing = false
+        restLoop.stop()
         cancelAnimationFrame(raf)
         time = Math.min(Math.max(t, 0), DURATION)
         safeRender(time)
@@ -478,9 +509,16 @@ export async function createIntroEngine(opts: EngineOptions, signal?: AbortSigna
       finish() {
         if (disposed) return
         playing = false
+        restLoop.stop()
         cancelAnimationFrame(raf)
         time = DURATION
         if (safeRender(DURATION, true)) complete()
+      },
+      rest() {
+        if (disposed) return
+        playing = false
+        cancelAnimationFrame(raf)
+        restLoop.start() // the final frame at once; the sweep follows
       },
       get time() {
         return time
@@ -550,6 +588,7 @@ export async function createIntroEngine(opts: EngineOptions, signal?: AbortSigna
         if (disposed) return
         disposed = true
         playing = false
+        restLoop.stop()
         cancelAnimationFrame(raf)
         key.dispose()
         rim.dispose()

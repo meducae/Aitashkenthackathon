@@ -2,9 +2,12 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { problemMessage } from '../api/client'
 import { useAuth } from '../app/auth'
-import { PRODUCT_NAME } from '../content'
+import { footer, PRODUCT_NAME } from '../content'
 import { homeFor } from '../workspace/nav'
+import { EmblemRest } from './EmblemRest'
 import styles from './LoginPage.module.css'
+
+const EMBLEM_SOURCE = 'https://commons.wikimedia.org/wiki/File:Emblem_of_Uzbekistan.svg'
 
 function safeNext(raw: string | null): string | null {
   // Only same-origin paths: never redirect to another site after login.
@@ -55,6 +58,16 @@ export function LoginPage() {
 
   return (
     <div className={styles.page} data-density="compact">
+      {/* The intro's emblem at rest (decision 55): national context beside the form, never a state or UZEX mark. */}
+      <aside className={styles.emblem} aria-label="Davlat gerbi">
+        <EmblemRest className={styles.emblemStage} />
+        <p className={styles.credit}>
+          {footer.emblemCredit}{' '}
+          <a href={EMBLEM_SOURCE} rel="noreferrer" target="_blank">
+            Manba
+          </a>
+        </p>
+      </aside>
       <main className={styles.card} aria-labelledby="login-title">
         <p className={styles.product}>{PRODUCT_NAME}</p>
         <h1 id="login-title" className={styles.title}>
@@ -97,9 +110,7 @@ export function LoginPage() {
             {pending ? 'Tekshirilmoqda…' : 'Kirish'}
           </button>
         </form>
-        <p className={styles.note}>
-          Mustaqil tahliliy vosita. Davlat organlari tomonidan tasdiqlanmagan va ularning rasmiy xizmati emas.
-        </p>
+        <p className={styles.note}>{footer.disclaimer}</p>
       </main>
     </div>
   )

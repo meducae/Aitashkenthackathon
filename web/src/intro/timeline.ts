@@ -361,3 +361,30 @@ export function sampleTimeline(tIn: number, samplePanels: number = SAMPLE_PANELS
     done: t >= DURATION,
   }
 }
+
+/* ---------------------------------------------------------------- rest (the sign-in page, decision 55) */
+
+/** One slow pass of the light across the relief and back, in seconds. */
+export const REST_PERIOD = 16
+
+/** How far the pass carries the light from where the sequence leaves it. */
+export const REST_SWEEP = { keyAzimuthDeg: 56, envRotation: 0.5, keyIntensity: 0.25 } as const
+
+const REST_BASE = sampleTimeline(DURATION)
+
+/**
+ * The emblem at rest beside the sign-in form: the sequence's final frame with the key light, the studio reflections
+ * and a little of the key's strength swept slowly across the relief and back (an eased cosine, period REST_PERIOD).
+ * At s = 0 it is the final frame exactly, so the rest continues from the sequence without a jump; the pose, the size
+ * and every overlay stay as the sequence ends. `s` is seconds of rest shown, paused time excluded.
+ */
+export function sampleRest(s: number): IntroFrame {
+  const w = (1 - Math.cos((2 * Math.PI * s) / REST_PERIOD)) / 2
+  return {
+    ...REST_BASE,
+    reveal: { ...REST_BASE.reveal },
+    keyAzimuth: REST_BASE.keyAzimuth + REST_SWEEP.keyAzimuthDeg * DEG * w,
+    envRotation: REST_BASE.envRotation + REST_SWEEP.envRotation * w,
+    keyIntensity: REST_BASE.keyIntensity + REST_SWEEP.keyIntensity * w,
+  }
+}
