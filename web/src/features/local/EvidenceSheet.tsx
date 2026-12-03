@@ -17,7 +17,7 @@ import { isDataClass } from '../shared/dataClass'
 import { useLineages, type LineageOut } from '../shared/sourcesApi'
 import { decimalToNumber, decimalsEqual, subtractDecimal } from './decimal'
 import type { DistrictKey } from './districtIndex'
-import { DIRECTION_MARK, ROUNDING_RULE, changeSpoken, formatChange, exactText, formatDayMonthUz, formatDayUz, formatPrice } from './format'
+import { DIRECTION_MARK, ROUNDING_RULE, changeSpoken, formatChange, exactText, sourceText, formatDayMonthUz, formatDayUz, formatPrice } from './format'
 import { displayChange, displayValue, labelledIndices, publishedBasis, weeksBetween, type DisplayChange, type DistrictObservation } from './model'
 import styles from './Local.module.css'
 
@@ -120,14 +120,14 @@ function RowCheck({ current, previous, row, change }: RowCheckProps) {
         <>
           <Icon name="check-circle" size={16} /> Farq shu ikki manba satridan olingan: {current.line}-satr{' '}
           <span className={styles.mono}>{a![1]}</span> − {previous.line}-satr <span className={styles.mono}>{b![1]}</span> ={' '}
-          <span className={styles.mono}>{exactText(change.value)}</span> {change.unit}.
+          <span className={styles.mono}>{sourceText(change.value)}</span> {change.unit}.
         </>
       ) : (
         <>
           <Icon name="warning" size={16} /> Manba satrlari xizmat farqiga mos kelmadi: {current.line}-satrda{' '}
           <span className={styles.mono}>{a?.[1] ?? row.publishedValue + ' topilmadi'}</span>, {previous.line}-satrda{' '}
           <span className={styles.mono}>{b?.[1] ?? row.previousPublishedValue + ' topilmadi'}</span>; xizmat farqi{' '}
-          <span className={styles.mono}>{exactText(change.value)}</span> {change.unit}.
+          <span className={styles.mono}>{sourceText(change.value)}</span> {change.unit}.
         </>
       )}
     </p>

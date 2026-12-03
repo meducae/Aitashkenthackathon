@@ -155,7 +155,7 @@ function Map3DView({ dataset, productKey, onProduct, selected }: Map3DViewProps)
         {hover && hoveredKey ? (
           <div className={styles.tooltip} style={tooltipAt(hover)} aria-hidden="true">
             <strong>{hoveredKey.statName}</strong>
-            <span>{hovered ? hovered.valueText : 'ma’lumot yo‘q'}</span>
+            <span>{hovered ? hovered.valueText : 'kuzatuv yo‘q'}</span>
             {hovered?.changeText && hovered.sign !== 'none' ? (
               <span className={styles.change} data-direction={hovered.sign}>
                 {DIRECTION_MARK[hovered.sign]} {hovered.changeText}
@@ -180,10 +180,10 @@ function Map3DView({ dataset, productKey, onProduct, selected }: Map3DViewProps)
             <i className={styles.swatch} style={{ background: 'var(--tz-chart-flat)' }} /> o‘zgarmagan
           </span>
           <span className={styles.key}>
-            <i className={styles.swatch} style={{ background: 'var(--tz-color-surface)' }} /> ma’lumot yo‘q: balandliksiz
+            <i className={styles.swatch} style={{ background: 'var(--tz-color-surface)' }} /> kuzatuv yo‘q: balandliksiz
           </span>
         </div>
-        <p>Usul: manbaning o‘z hudud qatoridagi o‘zgarish (change_pct), oldingi kuzatilgan haftaga nisbatan; bu yerda hisoblanmaydi va to‘ldirilmaydi.</p>
+        <p>Usul: manbaning o‘z hudud qatoridagi o‘zgarish, % (oldingi kuzatilgan haftaga nisbatan); bu yerda hisoblanmaydi va to‘ldirilmaydi.</p>
         <p>
           Balandlik: |o‘zgarish| noldan chiziqli, eng baland ustun = {maxAbs > 0 ? formatPercent(maxAbs, 2, false) : '0%'}; manfiy balandlik yo‘q, yo‘nalishni rang
           ko‘rsatadi. Shkala faqat shu hafta bo‘yicha.
@@ -199,7 +199,7 @@ function Map3DView({ dataset, productKey, onProduct, selected }: Map3DViewProps)
           {UZBEKISTAN_REGIONS.map((key) => (
             <li key={key.soato}>
               <Link to={hududlarHref(productKey, key.soato)}>
-                {key.statName}: {regions.get(key.soato)?.spoken ?? 'ma’lumot yo‘q'}
+                {key.statName}: {regions.get(key.soato)?.spoken ?? 'kuzatuv yo‘q'}
               </Link>
             </li>
           ))}

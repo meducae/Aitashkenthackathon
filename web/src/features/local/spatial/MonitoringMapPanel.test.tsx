@@ -7,7 +7,7 @@ import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NARXSTAT, NARXSTAT_KEY, regionsResult } from '../fixtures.test-helpers'
 import { LazyMonitoringMap3D } from './LazyMonitoringMap3D'
-import { LazyMonitoringMapPanel } from './LazyMonitoringMapPanel'
+import MonitoringMapPanel from './MonitoringMapPanel'
 
 configure({ asyncUtilTimeout: 5000 })
 
@@ -21,7 +21,7 @@ function Probe() {
   return null
 }
 
-function mount(url: string, Panel: ComponentType = LazyMonitoringMapPanel) {
+function mount(url: string, Panel: ComponentType = MonitoringMapPanel) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string) => {

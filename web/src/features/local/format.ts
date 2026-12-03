@@ -42,8 +42,17 @@ export function formatPrice(value: string): string {
   return formatDecimalString(value, 0)
 }
 
-/** An exact decimal as the service gave it, every digit kept; only the minus sign is typographic. */
+/** An exact decimal with every digit kept, in Uzbek notation: "-83333.3333" → "−83 333,3333". */
 export function exactText(value: string): string {
+  const m = value.trim().match(/^-?\d+(?:\.(\d+))?$/)
+  return m ? formatDecimalString(value, m[1]?.length ?? 0) : value.replace(/^-/, '−')
+}
+
+/**
+ * An exact decimal in the notation of the source rows it is computed from, for an equation beside their verbatim text:
+ * every digit and the point kept; only the minus sign is typographic.
+ */
+export function sourceText(value: string): string {
   return value.replace(/^-/, '−')
 }
 

@@ -11,7 +11,6 @@ import { districtForRow, type DistrictKey } from './districtIndex'
 import { soatoByRegionId } from './regions'
 
 export const OBSERVATIONS_TABLE = 'observations'
-export const OBSERVATIONS_KIND = 'local_markets.district_observations'
 
 export interface DistrictObservation {
   marketId: string

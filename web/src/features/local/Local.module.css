@@ -97,7 +97,16 @@
   gap: var(--tz-space-2);
 }
 
-/* The national heat view (RegionMap): no frame of its own (the host's panel has one); height from the host. */
+/*
+ * The national heat view (RegionMap): no frame of its own (the host's panel has one); height from the host. Its host is
+ * a size container: the map's own width, not the viewport alone, decides where the ranked table goes, so a narrow host
+ * panel puts the table under the map instead of squeezing the map.
+ */
+.regionHost {
+  container-type: inline-size;
+  min-width: 0;
+}
+
 .regionMap {
   display: flex;
   flex-direction: column;
@@ -125,11 +134,14 @@
   }
 }
 
+/* The table beside the map: on a wide screen, and only when the map's own container has room for both (48rem). */
 @media (min-width: 1280px) {
-  .regionMap[data-layout='side'] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
-    align-items: start;
+  @container (min-width: 48rem) {
+    .regionMap[data-layout='side'] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+      align-items: start;
+    }
   }
 }
 

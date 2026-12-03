@@ -4,6 +4,11 @@ Deliverable of directive 06 (`docs/directives/06-narx-nazorati-visual-brief.md`)
 Owner: session atlas (`/hududlar`, `web/src/features/local`, `web/public/geo`). Frames 3–5 belong to other sessions
 and are described here only so the 90 seconds hold together.
 
+**Final round (2026-12-03):** the product is defined by `docs/PRODUCT.md`. /hududlar is a supporting screen on real
+narx.stat.uz data, and the demo follows the chain Observe → Explain → Investigate → Simulate → Evaluate. §2 (the
+90-second demo) and §10 (the 48-hour order) are kept as history. §13.5 lists what is built, and §14 what is left for
+the next stage.
+
 The persona is a «Raqobat qo‘mitasi tahlilchisi». It is a user, not branding: the interface carries no committee,
 state or UZEX identity, and the footer disclaimer stays.
 
@@ -42,6 +47,8 @@ without a code joins by its exact district name in the stat agency's spelling (�
 form, single spaces). A code that is not a Tashkent district never falls back to a name.
 
 ## 2. The 90-second demo (6 frames)
+
+History: the directive 06 demo. The final's demo follows the chain in `docs/PRODUCT.md`.
 
 Each frame lists the analyst's action, the value on screen with the API that serves it, why the frame exists, and how
 a judge verifies it. Values come from the current snapshot at demo time. The figures below are the ones the files
@@ -251,6 +258,8 @@ rendered. A rerun 30 s later had none. This looks like a short restart on the se
 
 ## 10. 48-hour order (riskiest dependency first)
 
+History: the order the work was done in.
+
 1. District geometry: done. OSM accepted; COD-AB and geoBoundaries rejected for misfit.
 2. Original source rows: the user's narx.stat.uz files (done by the user), ingested by session data as
    `narxstat_weekly` with line lineage. Pending merge.
@@ -434,20 +443,33 @@ geometry or scale.
 - /qayta-korish: hypweb's replay. Frame-driven, on the fixed domain.
 - Analyst's `regional_map` block.
 
-### 13.5 Built so far (directive 11 11.HEAT, 11.MAP, 11.SYNC)
+### 13.5 Built (directive 11 11.HEAT, 11.MAP, 11.SYNC), as of the final round
 
 - **Registry:** `spatial/layers/registry.ts` lists data's two region layers (`spatial/layers/data.ts`). Both read the republic level's own `/observations/regions` query, so they add no request:
-  - `data.price_level`, «Narx»: sequential;
-  - `data.price_change`, «O‘zgarish»: the service's `change_pct`, diverging, with zero as the middle class and a non-zero value never in it; never extruded.
-  - Regions without a value read «ma’lumot yo‘q». The scale covers the shown period, and the legend says so.
+  - `data.price_level`, «Narx»: sequential, on the neutral blue ramp (a higher price is never shown as bad, decision 65);
+  - `data.price_change`, «O‘zgarish»: the service's change in per cent, diverging (red for a fall, green for a rise: the user's 12:58 order), with zero as the middle class and a non-zero value never in it; never extruded.
+  - Regions without a value read «kuzatuv yo‘q», on every map. The scale covers the shown period, and the legend says so.
 - **`spatial/RegionLayerMap.tsx` (the republic map of /hududlar):**
   - the picker «Xarita ko‘rsatkichi» writes `layer` as a selection; the default layer is never written;
   - a region click writes `region`, and a region set by another view is highlighted;
+  - hover is shared in memory, never in the URL: the map writes `{ source: 'map', region }` and outlines what another view hovers;
   - a layer id the registry doesn't have is said, and the price is shown instead.
-- **`spatial/TerminalMapPanel.tsx`:** web's dock panel, a default export with no props, reading and writing the terminal state only. Without a product, or for a source or product the map's dataset doesn't have, it shows a labelled empty state, never another product's values.
-- **Still open:**
-  - the single 3D instance (§13.1, §13.2) and extrusions;
-  - the district-level layers;
-  - shared hover;
-  - the series-wide domain from data's series facts.
+- **`spatial/TerminalMapPanel.tsx`:** web's dock panel on /grafik and /issiqlik, a default export with no props, reading and writing the terminal state only. Without a product, or for a source or product the map's dataset doesn't have, it shows a labelled empty state, never another product's values.
+- **`spatial/Map3D.tsx` and `spatial/Map3DCanvas.tsx`: the 3D market map on /monitoring** (`spatial/LazyMonitoringMap3D.ts`):
+  - height is the |weekly change|, linear from zero, so the tallest column is the week's largest move (`spatial/regions3d.ts`); colour is the sign;
+  - one label per region; a label that would overlap a larger region's becomes a dot (`labelLayout.ts`);
+  - a tooltip, and a click that flies to the region and then opens /hududlar on it (`spatial/links.ts`);
+  - a product selector, the data-class badge, a legend, a camera reset and fullscreen;
+  - without WebGL, the 2D change map (`spatial/MonitoringMapPanel.tsx`) shows the same values.
+- **`RegionMap.tsx` layout:** the ranked table sits beside the map only on a wide screen and when the map's own container is at least 48 rem wide; otherwise it goes under the map. A narrow host panel on /monitoring once squeezed the map to 2 px.
 
+## 14. Next stage (not built)
+
+Recorded for the next stage. None of it is shown or claimed in the final:
+
+- /hududlar as the single full-viewport 3D instance with drill-down inside the map (§13.1, §13.2). For now the 3D map lives on /monitoring and /hududlar keeps the flat map.
+- District-level layers in the registry, and other owners' layers (intl's Tashkent benchmark, fiscal's receipts) once they serve region values.
+- A colour and height scale across the whole series (data's series facts), instead of the shown week only.
+- Map frames in the replay (11.REPLAY).
+- The mahalla level and store catchments. No data carries mahalla codes, and no store locations are verified (decision 52).
+- An offline local copy of the main observation (§9), and the Rive and SHARP evaluations (§8).
