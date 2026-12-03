@@ -62,6 +62,19 @@ Path sizes per event:
 | …db706d | 68 | 0.0723 (0.0702) | −0.030 | 0.019 | trend, usd_uzs | stable |
 | …9191c5 / …9d42c1 | 67 | 0.0730 (0.0709) | −0.030 | 0.021 | trend, usd_uzs | stable |
 
+**The engine's own verdict.** `GET /api/v1/price-explanations/{id}?eval=1` for all three models (pulled
+2026-12-03T09:22:19Z, raw `var/presentation/raw/price-explanations-live-tk2.json`) returns
+`attribution_defensible: false` with `decomposition_valid: true`, 17 factors, and the limitation "Qoldiq … kartel
+faoliyati yoki kelishuv isboti emas". So by §13's own test ("where a model has been defensibly fitted") these are **not**
+defensible fits, and the product says so: the factor attribution is withheld with its reason (the factor region on S2,
+the waterfall on S7: "Omillar bo‘yicha taqsimot ko‘rsatilmaydi"). That withholding is itself a proof element.
+
+**Lead's decision (2026-12-03, about 14:30).**
+- The observed-against-expected chart shows *how the product reasons*. It is never a finding.
+- The live withholding of the attribution («… drift modelidan … aniqroq emas») is the proof of honesty.
+- For the sugar case, check `attribution_defensible` once its runs exist. If true, it can be the example; if false,
+  this same framing applies.
+
 **How to say it.**
 - The skill is negative: out of sample, the expected path does no better than a naive no-change forecast on this
   sample.
@@ -213,6 +226,7 @@ Notes on the states:
 | We evaluate competing explanations, not just detect a rise | S2, S4, S5; the matrix in the raw JSON (run ids above) |
 | We say what evidence is needed next | S2 (H04's missing items), S6; `recommended-actions` in the raw JSON |
 | We show what the price would have done on the factors, with its uncertainty | S3; the model id and diagnostics above, including the negative skill |
+| We withhold an attribution our model cannot defend | `attribution_defensible: false` for all 3 TK-2026-0002 models; S2's factor region and S7's waterfall say why |
 | A residual is never presented as proof | `ObservedExpectedBlock.tsx:153`, `:157`; `status.ts:65`; `HypothesesPage.tsx:55` |
 | Every number traces to its source row | S3, then click a point: file, row and sha256 |
 | Synthetic data is never passed off as observed | the badges in S1–S7; `data_origin = synthetic_evaluation` for all 6 events |
