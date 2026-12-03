@@ -33,10 +33,11 @@ import {
   logToPct,
   missingEvidence,
   modelCheck,
+  runObserved,
+  runShown,
   VERDICT_LABEL,
   type ComparisonRow,
 } from './explanation'
-import { classAllowed } from './model'
 import styles from './DnaPage.module.css'
 
 const pct = (value: number | null | undefined, decimals = 1) => (value == null ? '—' : formatPercent(value, decimals))
@@ -286,7 +287,8 @@ export default function ExplanationPage() {
   const datasetsQ = useObservationDatasets() // the run's dataset, for the source its terms require (decision 54)
   const ex = runQ.data
   const back = `/narx-izohi${synthetic ? '?eval=1' : ''}`
-  const shown = ex !== undefined && classAllowed(ex.context.provenance, synthetic)
+  // The run's class is its output class: estimated_parameters for a run on observed prices.
+  const shown = ex !== undefined && runShown(ex.context.provenance, synthetic)
   const who = ex && shown ? (ex.entity_label ?? 'Bozor medianasi') : ''
 
   useEffect(() => {
@@ -338,7 +340,7 @@ export default function ExplanationPage() {
           <Notice tone="warning" title="Sintetik baholash maʼlumoti">
             Bu izoh faqat baholash rejimida ko‘rsatiladi. <Link href={`${run}?eval=1`}>Baholash rejimida ochish</Link>
           </Notice>
-        ) : OBSERVED_FAMILY.has(dataClass as never) ? (
+        ) : runObserved(dataClass) ? (
           <Notice tone="warning" title="Kuzatilgan maʼlumot">
             Baholash rejimida faqat sintetik namuna ko‘rsatiladi. <Link href={run}>Kuzatilgan narxlar bilan ochish</Link>
           </Notice>

@@ -197,11 +197,12 @@ export function lineage(observationId: string): LineageOut {
   } as LineageOut
 }
 
-/** A stored explanation run of Do‘kon 1's 1 April 2025 rise (contract shape; values are test values). */
+/** A stored explanation run of Do‘kon 1's 1 April 2025 rise (contract shape; values are test values). Its class is
+ * what the server stores for a run on observed prices (obs_series.output_class): estimated_parameters. */
 export function explanationRun(over: Partial<ExplanationOut> = {}): ExplanationOut {
   return {
     id: 'run-1',
-    context: { dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari', provenance: 'observed_authorized', as_of: '2025-06-24T10:00:00+05:00', demo: false },
+    context: { dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari', provenance: 'estimated_parameters', as_of: '2025-06-24T10:00:00+05:00', demo: false },
     product_key: 'sugar',
     entity_label: 'Do‘kon 1',
     event_start: '2025-04-01',

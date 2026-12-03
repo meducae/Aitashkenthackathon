@@ -292,6 +292,20 @@ describe('ExplanationPage', () => {
     expect(screen.getByRole('link', { name: 'Kuzatilgan narxlar bilan ochish' }).getAttribute('href')).toBe('/narx-izohi/run-1')
   })
 
+  it('shows a run on observed prices, which the server stores as estimated_parameters, under the estimate badge', async () => {
+    stubApi(api()) // the fixture's class is the server's: estimated_parameters
+    const first = renderAt('/narx-izohi/run-1')
+    expect(await screen.findByText('Kuzatilgan o‘zgarish')).toBeTruthy()
+    expect(screen.getAllByText('Baholangan').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Bu bo‘limda ko‘rsatilmaydi')).toBeNull()
+    first.unmount()
+    vi.unstubAllGlobals()
+    // A run that carries its observed input class shows the same way.
+    stubApi(api(explanationRun({ context: { dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari', provenance: 'observed_authorized', demo: false } })))
+    renderAt('/narx-izohi/run-1')
+    expect(await screen.findByText('Kuzatilgan o‘zgarish')).toBeTruthy()
+  })
+
   it('names the source its terms require on the run page (decision 54)', async () => {
     const uzex = [{ ...DATASETS[0], source_url: 'https://www.uzex.uz/Trade/OffersMonitoring' }, ...DATASETS.slice(1)]
     stubApi((call) => (call.url.pathname.endsWith('/observations/datasets') ? { body: uzex } : api()(call)))

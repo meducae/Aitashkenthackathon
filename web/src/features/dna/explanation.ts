@@ -109,6 +109,19 @@ export function explanationMode<T extends { data_class: string; demo?: boolean }
   return chooseMode(explanationDatasets(all, false), explanationDatasets(all, true), synthetic)
 }
 
+/** Whether every input of a stored run is observed-family. A run carries its output class (server
+ * obs_series.output_class): estimated_parameters only when every input is observed-family; an observed class itself
+ * on runs that carry their input class. */
+export function runObserved(provenance: string): boolean {
+  return provenance === 'estimated_parameters' || OBSERVED_FAMILY.has(provenance as never)
+}
+
+/** The run page's mode gate: a run on observed prices outside evaluation mode, a synthetic run only in it, simulation
+ * outputs never. */
+export function runShown(provenance: string, synthetic: boolean): boolean {
+  return synthetic ? provenance === 'synthetic_evaluation' : runObserved(provenance)
+}
+
 /** Log points as percent: 100·(e^x − 1). */
 export function logToPct(value: number | null | undefined): number | null {
   return value === null || value === undefined || !Number.isFinite(value) ? null : 100 * Math.expm1(value)
