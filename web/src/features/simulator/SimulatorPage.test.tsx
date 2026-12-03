@@ -456,7 +456,7 @@ describe('SimulatorPage (recorded calibrated run)', () => {
       tables: [
         {
           name: 'series',
-          title_uz: '',
+          title_uz: 'Shakar · Shakar: O‘rtacha bozor narxi',
           columns: [
             { name: 'period', type: 'date', role: 'dimension', label_uz: 'Davr', unit: null },
             { name: 'value', type: 'decimal', role: 'measure', label_uz: 'O‘rtacha bozor narxi', unit: 'so‘m/t' },
@@ -482,7 +482,8 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     })
     renderPage()
     fireEvent.click(await screen.findByRole('tab', { name: 'Kuzatilgan va hisoblangan' }))
-    const observed = await screen.findByRole('figure', { name: 'Kuzatilgan: sugar~62e875a1 · oylik o‘rtacha bozor narxi' })
+    // titled by the series' own Uzbek name from the server, never the raw product key
+    const observed = await screen.findByRole('figure', { name: 'Kuzatilgan: Shakar · Shakar: O‘rtacha bozor narxi · oylik' })
     expect(observed.textContent).toContain('Kuzatilgan narx: 2 · so‘m/t')
     const q = calls.find((c) => c.url.pathname.endsWith('/observations/series'))!.url.searchParams
     expect([q.get('dataset_id'), q.get('product_key'), q.get('price_type'), q.get('freq')]).toEqual(['siat_3780', 'sugar~62e875a1', 'average_market', 'month'])

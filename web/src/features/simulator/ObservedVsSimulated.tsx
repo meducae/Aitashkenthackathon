@@ -122,7 +122,7 @@ export function ObservedVsSimulated({
           <DataClassBadge value={observed.data.context?.provenance} size="sm" />
         </div>
         <PriceChart
-          title={`Kuzatilgan: ${source.product_key} · oylik o‘rtacha bozor narxi`}
+          title={`Kuzatilgan: ${series?.title_uz || source.product_key} · oylik`}
           series={[
             {
               id: "observed",
