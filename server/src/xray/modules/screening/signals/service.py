@@ -26,6 +26,7 @@ from xray.core.timeutil import utcnow
 from xray.modules.screening.signals.analyses import repeated_parallel_movements, residual_correlation
 from xray.modules.screening.signals.common import DatasetInfo, col, data_context, require_dataset, table
 from xray.modules.screening.signals.exchange_sync import (
+    EXPECTED_WINDOW_WEEKS,
     METHOD_ID,
     METHOD_VERSION,
     SyncEvent,
@@ -309,7 +310,11 @@ def _events_table(events: list[SyncEvent], labels: dict[str, str], ownership: Ow
         col("control_coverage", ColumnType.number, ColumnRole.measure, "Nazorat qamrovi", "ulush"),
         col("units_valid", ColumnType.integer, ColumnRole.measure, "Yaroqli juftli birliklar", "birlik"),
         col(
-            "units_expected", ColumnType.integer, ColumnRole.measure, "Kutilgan birliklar (8 hafta)", "birlik"
+            "units_expected",
+            ColumnType.integer,
+            ColumnRole.measure,
+            f"Kutilgan birliklar ({EXPECTED_WINDOW_WEEKS} hafta)",
+            "birlik",
         ),
         col("market_wide", ColumnType.boolean, ColumnRole.annotation, "Bozor bo‘ylab siljish"),
         col("control_moved", ColumnType.boolean, ColumnRole.annotation, "Nazorat ham siljigan"),
