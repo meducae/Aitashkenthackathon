@@ -67,6 +67,16 @@ function Replay({ request, keys }: { request: ReplayRequest; keys: ReplayKeys })
         </Notice>
       )
     }
+    // A series with no stored price observations (e.g. a chart's index or a source the replay does not hold): nothing
+    // to replay, which is not a failure to retry.
+    if (replayQ.error instanceof ApiProblem && replayQ.error.code === 'unknown_series') {
+      return (
+        <Notice tone="info" title="Bu qator uchun takrorlash yo‘q" action={<Link href="/tekshiruvlar">Tekshiruvlar</Link>}>
+          Takrorlash faqat saqlangan narx kuzatuvlari bo‘yicha ishlaydi: {problemMessage(replayQ.error)} Tekshiruv hodisasidagi
+          “Bozorni takrorlash” havolasi kuzatuvli qatorni ochadi.
+        </Notice>
+      )
+    }
     return (
       <Notice
         tone="critical"

@@ -161,6 +161,14 @@ describe('/qayta-korish', () => {
     expect(await screen.findByText('Bozorni takrorlash: xizmat hali ulanmagan')).toBeTruthy()
   })
 
+  it('says a series without stored observations has no replay, without an error or a retry', async () => {
+    stubReplay({ status: 422, body: { title: 'Unprocessable', status: 422, detail: 'Bu mahsulot va narx turi bo‘yicha kuzatuv topilmadi.', code: 'unknown_series' } })
+    renderAt(BASE)
+    expect(await screen.findByText('Bu qator uchun takrorlash yo‘q')).toBeTruthy()
+    expect(screen.queryByText('Takrorlash yuklanmadi')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Qayta urinish' })).toBeNull()
+  })
+
   it('names the permission when the replay is refused', async () => {
     stubReplay({ status: 403, body: { title: 'Forbidden', status: 403, detail: 'signals.read', code: 'forbidden' } })
     renderAt(BASE)
