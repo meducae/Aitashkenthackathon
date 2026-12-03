@@ -253,12 +253,21 @@ Not done:
     and keeps only the expected path and its interval (`modules/explanation/engine.py:945-947`).
   - On TK-2026-0002 the model's out-of-sample skill is −0.030: it does not beat the naive forecast. TK-2026-0001 has
     no decomposition at all. Show the observed-against-expected comparison only with that caveat.
-  - The `attribution_defensible` flag of these explanations on the live server was not read: the API answered 502 at
-    14:20 during the deploy.
-- **Known mislabel: the model's fit window.** The `fit_window.start` of the model reference is the event's baseline
-  start, not the training start (`modules/hypotheses/evaluators/explained.py:185`). So the workspace caption «moslash
-  11.09 – 11.09» is wrong. The model is estimated on 67 daily periods up to 11.09.2026 (found by xray-dna). The fix,
-  serving no start until the training start is stored, is a product change for after phase A unless the lead decides
-  otherwise. Do not quote the caption.
+  - Verified live at 14:22 (`GET /api/v1/price-explanations/{id}`, judge persona Tahlilchi):
+    - TK-2026-0002's explanations `01a23ad3-f919-73d0-ae16-5bc1322ef4a9` and `01a23ad3-f4e0-786e-9dfa-d9269ef2a123`
+      have `attribution_defensible: false`, with the limitation «Omillar modeli namunadan tashqari prognozda faqat
+      drift modelidan bir standart xatodan ortiq aniqroq emas …». Drivers in the model: trend and USD/UZS.
+    - TK-2026-0001's explanation `01a23ad3-eb83-7254-9e6a-d0ae64453a96` is not decomposed at all: «Narx o‘zgarishi
+      tarkibiy qismlarga ajratilmadi: hodisagacha 3 ta yaroqli o‘zgarish; model uchun kamida 24 ta kerak».
+    - Every explanation also carries «Qoldiq — mavjud ma’lumot izohlamagan qism. U kartel faoliyati yoki kelishuv
+      isboti emas …».
+  - TK-2026-0002's residuals are autocorrelated: Ljung–Box p = 0.019 for …db706d and 0.021 for the other two. One
+    more reason not to read the residual as a finding.
+- **The model's fit window: the start is not shown.** The `fit_window.start` of the model reference is the event's
+  baseline start, not the training start (`modules/hypotheses/evaluators/explained.py:185`, found by xray-dna). The
+  lead decided on no server change: hypweb's approved UI fix builds the caption from `fit_window.end` and the model's
+  `training_rows` instead («o‘qitish: bazaviy davr … gacha, 67 davr»). The training figures are 68 daily periods up to
+  24.09.2026 for …db706d and 67 up to 11.09.2026 for …9191c5 and …9d42c1 (`diagnostics.training_rows`). Do not quote
+  an older «moslash 11.09 – 11.09» caption.
 - **The current cases' runs are stale.** A newer snapshot was built after they were seeded, and the workspace says
   so. Screenshots should use the sugar case, whose runs will be on the current snapshot.
