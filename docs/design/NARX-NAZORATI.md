@@ -194,6 +194,13 @@ no pointer input in the keyboard checks. Screenshots are in `var/design/accept06
 | Offline | **pass (no external request)** | Twelve page loads requested nothing outside `localhost:5190`: page, boundary files, API and fonts are all local. The API calls were `auth/session`, `observations/datasets`, `geographic-markets/observations`, `observations/regions`, `observations/series` (SIAT), `sources/freshness` and `sources/lineage` ×2. A DevTools run with the network disabled was not repeated: the shared DevTools browser was in use by another session. |
 | Keyboard and reduced motion | **pass** | From `/hududlar`: 26 × Tab to «Toshkent shahri», then Enter; focus moved to the section «Toshkent shahri». Then 3 × Tab to the map label «Yashnobod: 12 917 so‘m/kg, pasayish, −83 so‘m/kg», then Enter, gave `district=1726290`, with focus kept on the label. Then 18 × Tab to «Manbadagi satr (o‘zgartirilmagan)», then Enter, opened the source row. Arrows: ← on the date strip moved one observed week (above). `k1-after-source.png` |
 
+Round 13 rerun (12:50), on `platform/v1` `fe72e22` with narx06's DemoPath and atlas merged, on the same stack: −83 with
+lines 4515/4522 and the «Farq shu ikki manba satridan olingan» line unchanged; the checked week is visible on the date
+strip; no request outside `localhost:5190`. «Keyingi tekshiruv» sits under the evidence and links to /korxonalar and
+/simulyator/bir-oylik. The «Birjada shakar» link is absent here, as designed: this stack holds no observed exchange
+dataset (uzex.uz is not fetched without network), and the link appears only when one lists the product. That case
+was not checked here (`r13.png`).
+
 Findings (none blocks a check):
 - With 9 weeks, the date strip overflowed at 1440 px. On load the checked week (the newest) was outside the visible
   track, so a pointer user did not see which week was shown. Fixed in `DateStrip.tsx` (`stripScroll.ts`): the track
