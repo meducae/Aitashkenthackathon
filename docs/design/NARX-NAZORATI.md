@@ -229,6 +229,26 @@ approval for the live demo: ingest each file with `xray sources ingest <file> --
 `xray snapshot build --wait`. The page itself behaves as designed without the data: it states what is missing and
 where it comes from.
 
+#### Rerun at 13:16–13:19 after the data step: **all checks pass on live**
+
+The supervisor reported the nine files ingested on the server and snapshot `snp_20261203T081427_e94ec9` built at about
+13:16. `/sources/freshness` then gave `narxstat_weekly` status `fresh`, coverage end 2026-11-23. Same browser and the
+same judge sign-in.
+
+| Check | Live result | Evidence |
+|---|---|---|
+| −83 recomputed from the source rows | **pass** | `?region=1726&district=1726290`: 12 917 so‘m/kg. «Aniq farq: −83.333333333334 so‘m/kg (manba qatorlaridan qayta hisoblangan)». Current row: `narxtahlil-2026-11-25.csv` line 4515, sha256 6da1e8441ca08dd5…. Previous row: `narxtahlil-2026-11-18.csv` line 4522, 943c22bc6791072d…. Both verbatim rows open (`narx_som` 12916.666666666666 and 13000), and the sheet reads «Farq shu ikki manba satridan olingan: 4515-satr 12916.666666666666 − 4522-satr 13000 = −83.333333333334 so‘m/kg». The same lines and hashes as on the session's own stack and in the files. `LY.png` |
+| Another district (Chilonzor) | **pass** | By keyboard, ← on the date strip and then Chilonzor gave `?region=1726&district=1726294&frame=2026-11-16`: 12 400 so‘m/kg, ▼ −200. Current row: `narxtahlil-2026-11-18.csv` line 4523, 943c22bc6791072d…. Previous row: `narxtahlil-2026-11-11.csv` line 4528, 6b814ec2fbefc63c…. Value, file, line and hash changed together. `LK-chilonzor.png` |
+| Mismatched periods shown openly | **pass** | «Davrlar mos emas: bu manba oylik (oxirgi oy okt 2026), tuman narxlari haftalik (tanlangan kuzatuv: 25-noyabr 2026)…». «Davr: manba sanasi 25.11.2026; tahlilda 23.11.2026 dan boshlanadigan hafta». |
+| Keyboard only, reduced motion | **pass** | `prefers-reduced-motion: reduce` true. From `/hududlar`: 28 × Tab to «Toshkent shahri», then Enter. Then 3 × Tab to «Yashnobod: 12 917 so‘m/kg, pasayish, −83 so‘m/kg», then Enter. Then 15 × Tab to the date strip, ←. Then 13 × Shift+Tab to Chilonzor, then Enter. Then 16 × Tab to «Manbadagi satr (o‘zgartirilmagan)», then Enter, which opened it. |
+| Widths 390 and 1440 | **pass** | No horizontal page overflow at either width (scrollWidth = innerWidth). The checked week «25-noyabr» is visible on the date strip at both. `live-390-data.png` |
+| Synthetic label (`?eval=1`) | **pass** | Rewritten to `origin=synthetic`. «Sintetik baholash rejimi» stands above the content, with the district evidence beside it, unmixed. `live-1440-eval2.png` |
+| No external request | **pass** | The Yashnobod and keyboard runs requested nothing outside the demo's own host. |
+
+Noted: one run at about 13:18:30 got a burst of 502s for API calls and the `choropleth` CSS chunk, while the notice still
+rendered. A rerun 30 s later had none. This looks like a short restart on the server, not a page fault. Frame 4
+(«Birjada shakar») stays hidden on live, as designed, because the live snapshot holds no uzex.uz data.
+
 ## 10. 48-hour order (riskiest dependency first)
 
 1. District geometry: done. OSM accepted; COD-AB and geoBoundaries rejected for misfit.
