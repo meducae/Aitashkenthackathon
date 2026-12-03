@@ -11,18 +11,24 @@ import statistics
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 from xray.contracts.hypotheses import (
     PRICE_CLASS_OF_TYPE,
     BaselinePeriod,
     DatasetVersion,
     DateRange,
+    EvaluationMode,
     EventOriginRef,
     EventSourceFile,
+    EventType,
     GeographicMarket,
     MarketEvent,
+    MarketType,
     ObservationCoverage,
+    ObservationFrequency,
+    OwnerVerification,
+    PriceClass,
     RegistryEntryRef,
 )
 from xray.core.errors import UnprocessableData
@@ -316,24 +322,24 @@ def normalize(
     event = MarketEvent(
         event_id=event_id,
         case_id=case_id,
-        event_type=src.event_type,  # type: ignore[arg-type]
+        event_type=cast(EventType, src.event_type),
         source=src.origin,
-        mode=src.mode,  # type: ignore[arg-type]
+        mode=cast(EvaluationMode, src.mode),
         product_id=product_id,
         product_key=src.product_key,
         product_label=label,
         product_specification=specification,
         regulatory_entries=entries,
-        market_type=market_type,  # type: ignore[arg-type]
+        market_type=cast(MarketType, market_type),
         price_type=price_type,
-        price_class=PRICE_CLASS_OF_TYPE.get(price_type, "aggregate"),  # type: ignore[arg-type]
+        price_class=cast(PriceClass, PRICE_CLASS_OF_TYPE.get(price_type, "aggregate")),
         currency=str(used[0][8]),
         unit=str(used[0][6]),
         price_unit_label=str(used[0][7]),
         enterprise_ids=entity_ids[:MAX_ENTITY_LIST],
         enterprise_labels=[labels.get(e, e) for e in entity_ids[:MAX_ENTITY_LIST]],
         independent_owner_ids=sorted({str(i.owner_id) for i in verified}),
-        owner_verification=verification,  # type: ignore[arg-type]
+        owner_verification=cast(OwnerVerification, verification),
         geographic_market=geography,
         observation_start=src.observation_start,
         observation_end=src.observation_end,
@@ -341,7 +347,7 @@ def normalize(
         baseline_period=BaselinePeriod(
             start=base_date, end=base_date, definition_uz="hodisa oynasidan oldingi oxirgi kuzatuv sanasi"
         ),
-        observation_frequency=freq,  # type: ignore[arg-type]
+        observation_frequency=cast(ObservationFrequency, freq),
         price_before=p_before,
         price_after=p_after,
         absolute_change=p_after - p_before,

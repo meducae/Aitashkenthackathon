@@ -7,7 +7,6 @@ its evidence stay as they were. Assessments are never changed by a review."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -89,15 +88,6 @@ _RECORDS = TypeAdapter(list[AnalystRecord])
 # ------------------------------------------------------------------------------------------------------ helpers
 
 
-def _uuid(value: str | UUID, what: str, code: str) -> UUID:
-    if isinstance(value, UUID):
-        return value
-    try:
-        return UUID(str(value))
-    except ValueError:
-        raise NotFound(f"{what} topilmadi.", code=code) from None
-
-
 def _day_end(day: date) -> datetime:
     """The first instant after `day` in Tashkent: what is known "by" a date."""
     return datetime.combine(day + timedelta(days=1), time.min, TASHKENT).astimezone(UTC)
@@ -108,14 +98,14 @@ def _page(items: list[Any], total: int, limit: int, offset: int) -> Page[Any]:
 
 
 def _event(conn: Connection, case_id: UUID, event_id: str | UUID) -> RowMapping:
-    row = store.event_row(conn, _uuid(event_id, "Voqea", "market_event_not_found"))
+    row = store.event_row(conn, sources.parse_id(event_id, "Voqea", "market_event_not_found"))
     if row is None or row["case_id"] != case_id:
         raise NotFound("Voqea topilmadi.", code="market_event_not_found")
     return row
 
 
 def _run(conn: Connection, case_id: UUID, run_id: str | UUID) -> RowMapping:
-    row = store.run_row(conn, _uuid(run_id, "Baholash", "hypothesis_run_not_found"))
+    row = store.run_row(conn, sources.parse_id(run_id, "Baholash", "hypothesis_run_not_found"))
     if row is None or row["case_id"] != case_id:
         raise NotFound("Baholash topilmadi.", code="hypothesis_run_not_found")
     return row
@@ -595,9 +585,10 @@ def run_evaluation(
         ownership_links=links,
     )
     try:
-        store_explanation: Callable[[Any], str | None] = lambda e: str(  # noqa: E731
-            explanation_service.store(conn, e, actor.user_id, job_id)
-        )
+
+        def store_explanation(e: Any) -> str | None:
+            return str(explanation_service.store(conn, e, actor.user_id, job_id))
+
         # run_key: the canonical identity of the run's inputs (the event content, observation set included);
         # never the run id, so equal inputs give equal model evidence keys and result hashes.
         ctx = context.build_context(
@@ -1271,7 +1262,7 @@ def _check_rows(ev: RowMapping, records: list[Any], known: set[str]) -> None:
 
 def _request(conn: Connection, case_id: UUID, request_id: str | UUID, *, lock: bool = False) -> RowMapping:
     R = hyp.evidence_requests
-    query = select(R).where(R.c.id == _uuid(request_id, "So‘rov", "evidence_request_not_found"))
+    query = select(R).where(R.c.id == sources.parse_id(request_id, "So‘rov", "evidence_request_not_found"))
     row = conn.execute(query.with_for_update() if lock else query).mappings().first()
     if row is None or row["case_id"] != case_id:
         raise NotFound("So‘rov topilmadi.", code="evidence_request_not_found")
@@ -1283,7 +1274,9 @@ def _active_record(
 ) -> RowMapping:
     A = hyp.analyst_records
     row = (
-        conn.execute(select(A).where(A.c.id == _uuid(record_id, "Yozuv", "analyst_record_not_found")))
+        conn.execute(
+            select(A).where(A.c.id == sources.parse_id(record_id, "Yozuv", "analyst_record_not_found"))
+        )
         .mappings()
         .first()
     )
@@ -1448,7 +1441,9 @@ def withdraw_record(
 ) -> AnalystEvidenceOut:
     A = hyp.analyst_records
     row = (
-        conn.execute(select(A).where(A.c.id == _uuid(record_id, "Yozuv", "analyst_record_not_found")))
+        conn.execute(
+            select(A).where(A.c.id == sources.parse_id(record_id, "Yozuv", "analyst_record_not_found"))
+        )
         .mappings()
         .first()
     )
@@ -1480,7 +1475,9 @@ def review_request(
     R = hyp.evidence_requests
     found = (
         conn.execute(
-            select(R.c.case_id).where(R.c.id == _uuid(request_id, "So‘rov", "evidence_request_not_found"))
+            select(R.c.case_id).where(
+                R.c.id == sources.parse_id(request_id, "So‘rov", "evidence_request_not_found")
+            )
         )
         .scalars()
         .first()

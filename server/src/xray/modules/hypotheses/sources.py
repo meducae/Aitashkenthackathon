@@ -57,9 +57,12 @@ def event_type_for(kind: str, direction: str | None) -> str:
     return str(entry["event_type"])
 
 
-def _uuid(value: str, what: str, code: str) -> UUID:
+def parse_id(value: str | UUID, what: str, code: str) -> UUID:
+    """An id from a request or a stored row, or 404 `code` («… topilmadi.»): the one parser of this module."""
+    if isinstance(value, UUID):
+        return value
     try:
-        return UUID(value)
+        return UUID(str(value))
     except ValueError:
         raise NotFound(f"{what} topilmadi.", code=code) from None
 
@@ -108,7 +111,7 @@ def from_signal(
     assert req.signal_id is not None  # the contract's validator
     S = ana.signals
     row = (
-        conn.execute(select(S).where(S.c.id == _uuid(req.signal_id, "Signal", "signal_not_found")))
+        conn.execute(select(S).where(S.c.id == parse_id(req.signal_id, "Signal", "signal_not_found")))
         .mappings()
         .first()
     )
@@ -172,7 +175,7 @@ def from_episode(conn: Connection, actor: Actor, req: MarketEventSource) -> Reso
         )
     P = ana.price_episodes
     row = (
-        conn.execute(select(P).where(P.c.id == _uuid(req.episode_id, "Epizod", "price_episode_not_found")))
+        conn.execute(select(P).where(P.c.id == parse_id(req.episode_id, "Epizod", "price_episode_not_found")))
         .mappings()
         .first()
     )
