@@ -13,6 +13,8 @@ import {
   logToPct,
   missingEvidence,
   modelCheck,
+  RECONCILE_TOL,
+  reconciliation,
   requestBody,
   sourceText,
 } from './explanation'
@@ -104,6 +106,22 @@ describe('run figures', () => {
     expect(keys.slice(0, 3)).toEqual(['freq', 'base_period', 'end_period'])
     expect(keys).not.toContain('oos_skill') // shown as the model check, not as a raw row
     expect(keys).not.toContain('residual_z') // not in this run
+  })
+
+  it('checks that the displayed contributions and residual reproduce the observed change', () => {
+    expect(reconciliation(explanationRun())?.ok).toBe(true) // the fixture adds up
+    // The stored sugar run 01a23b39 as displayed: trend, USD/UZS, seasonality; observed −9.420666 %, residual −5.768301 %.
+    const base = explanationRun().factors[0]
+    const factor = (f: string, v: number) => ({ ...base, factor: f, contribution_log: v })
+    const sugar = explanationRun({
+      observed_change_pct: -9.420666,
+      residual_change_pct: -5.768301,
+      factors: [factor('trend', -0.00157462), factor('usd_uzs', -0.00512106), factor('seasonality', -0.03283487)],
+    })
+    expect(Math.abs(reconciliation(sugar)!.diff)).toBeLessThanOrEqual(RECONCILE_TOL)
+    const broken = explanationRun({ ...sugar, factors: sugar.factors.slice(1) }) // one contribution missing
+    expect(reconciliation(broken)?.ok).toBe(false)
+    expect(reconciliation(explanationRun({ decomposition_valid: false }))).toBeNull()
   })
 
   it('states missing sources in Uzbek, also for runs stored with the old table names', () => {

@@ -32,6 +32,8 @@ import {
   logToPct,
   missingEvidence,
   modelCheck,
+  RECONCILE_TOL,
+  reconciliation,
   runObserved,
   runShown,
   VERDICT_LABEL,
@@ -252,6 +254,7 @@ function Comparison({ ex, rows }: { ex: ExplanationOut; rows: ComparisonRow[] })
 function ModelCheckSection({ ex }: { ex: ExplanationOut }) {
   const check = modelCheck(ex)
   const rows = diagnosticRows(ex)
+  const rec = reconciliation(ex)
   const compared = comparisonRows(ex)
   return (
     <Panel level="secondary" title="Model tekshiruvi" meta={ex.model_version}>
@@ -264,8 +267,17 @@ function ModelCheckSection({ ex }: { ex: ExplanationOut }) {
             : `Xronologik tekshiruv natijasi yo‘q${check.reason ? `: ${check.reason}` : '.'}`}
       </p>
       )}
-      {rows.length > 0 && (
+      {(rows.length > 0 || rec) && (
         <dl className={styles.facts}>
+          {rec && (
+            <div>
+              <dt>Yig‘indi tekshiruvi (log punkt)</dt>
+              <dd>
+                farq {formatNumber(Math.abs(rec.diff), 6)} · chegara {formatNumber(RECONCILE_TOL, 6)}
+                {rec.ok ? '' : ' · mos emas'}
+              </dd>
+            </div>
+          )}
           {rows.map((r) => (
             <div key={r.key}>
               <dt>{r.label}</dt>
@@ -363,6 +375,7 @@ export default function ExplanationPage() {
   const product = runDataset?.product_keys.find((p) => p.product_key === ex.product_key)?.label ?? ex.product_key
   const caseId = params.get('case')
   const main = ex.path.length > 0 || ex.decomposition_valid
+  const reconciled = reconciliation(ex)?.ok
   const hypotheses = caseId ? (
     <HypothesisEntry caseId={caseId} />
   ) : (
@@ -419,6 +432,10 @@ export default function ExplanationPage() {
                   {ex.attribution_defensible === false ? (
                     <Notice tone="info" title="Omillar bo‘yicha taqsimot ko‘rsatilmaydi">
                       {ex.attribution_note_uz}
+                    </Notice>
+                  ) : reconciled === false ? (
+                    <Notice tone="warning" title="Hissalar yig‘indisi mos kelmadi">
+                      Ko‘rsatilgan hissalar va qoldiq kuzatilgan o‘zgarishga teng emas: taqsimot ko‘rsatilmaydi.
                     </Notice>
                   ) : (
                     <FactorWaterfallBlock explanation={ex} />

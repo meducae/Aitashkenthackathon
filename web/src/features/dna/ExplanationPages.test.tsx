@@ -307,6 +307,20 @@ describe('ExplanationPage', () => {
     expect(await screen.findByText('Kuzatilgan o‘zgarish')).toBeTruthy()
   })
 
+  it('states the sum check, and withholds the waterfall when the contributions do not add up', async () => {
+    stubApi(api())
+    const first = renderAt('/narx-izohi/run-1')
+    expect(await screen.findByText('Yig‘indi tekshiruvi (log punkt)')).toBeTruthy()
+    expect(screen.queryByText('Hissalar yig‘indisi mos kelmadi')).toBeNull()
+    first.unmount()
+    vi.unstubAllGlobals()
+    const run = explanationRun()
+    stubApi(api(explanationRun({ factors: run.factors.filter((f) => f.factor !== 'usd_uzs') })))
+    renderAt('/narx-izohi/run-1')
+    expect(await screen.findByText('Hissalar yig‘indisi mos kelmadi')).toBeTruthy()
+    expect(screen.getByText(/mos emas/)).toBeTruthy()
+  })
+
   it('titles a run without a unit as the market series', async () => {
     stubApi(api(explanationRun({ entity_label: null })))
     renderAt('/narx-izohi/run-1')

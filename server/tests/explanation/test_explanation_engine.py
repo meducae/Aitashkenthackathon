@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 from datetime import date, timedelta
+from typing import Any
 
 import numpy as np
 import pytest
@@ -12,7 +13,16 @@ import pytest
 from xray.contracts.dna import ExplanationOut, ExplanationRequest, FactorOut
 from xray.core.errors import UnprocessableData
 from xray.core.schemas import Provenance
-from xray.modules.explanation.engine import MODEL_VERSION, evidence_state, explain, minor_contribution
+from xray.modules.explanation.engine import (
+    DECOMPOSITION_TOL,
+    MODEL_VERSION,
+    Explainer,
+    _Factor,
+    evidence_state,
+    explain,
+    minor_contribution,
+    reconcile,
+)
 from xray.modules.market_dna.testing import TRUTH as WORLD
 from xray.modules.market_dna.testing import UZEX
 from xray.warehouse.access import AnalyticsContextImpl
@@ -59,7 +69,7 @@ def assert_arithmetic(out: ExplanationOut) -> None:
     contributions = [f.contribution_log for f in out.factors if f.contribution_log is not None]
     assert sum(contributions) == pytest.approx(expected, abs=2e-6)
     assert expected + residual == pytest.approx(observed, abs=2e-6)
-    assert out.diagnostics["decomposition_check"] == pytest.approx(0.0, abs=1e-9)
+    assert abs(out.diagnostics["decomposition_check"]) <= DECOMPOSITION_TOL  # on the values as displayed
 
 
 def test_idiosyncratic_move_stays_in_the_residual(world: AnalyticsContextImpl) -> None:
@@ -244,6 +254,46 @@ def test_training_ends_before_the_event(world: AnalyticsContextImpl) -> None:
     assert out.diagnostics["base_period"] == (WORLD.idiosyncratic_week - timedelta(weeks=1)).isoformat()
     assert out.diagnostics["training_rows"] == 98  # weeks 1..99 minus the lag rows
     assert out.diagnostics["oos_skill"] > 0
+
+
+def test_displayed_contributions_and_residual_reconcile(world: AnalyticsContextImpl) -> None:
+    out = world_event(world, "R5", WORLD.idiosyncratic_week)
+    assert out.decomposition_valid
+    shown = [f.contribution_log for f in out.factors if f.contribution_log is not None]
+    observed = math.log1p(out.observed_change_pct / 100)
+    residual = math.log1p(out.residual_change_pct / 100)
+    assert abs(reconcile(observed, shown, residual)) <= DECOMPOSITION_TOL  # what the screen shows adds up
+    assert abs(out.diagnostics["decomposition_check"]) <= DECOMPOSITION_TOL
+    assert out.diagnostics["decomposition_tolerance"] == DECOMPOSITION_TOL
+
+
+def test_the_stored_sugar_run_passes_the_check() -> None:
+    # Run 01a23b39-e950-79b4-975f-a3c7b47b5e89 (SIAT 3780 sugar, 2026-07-01 – 2026-10-01) as stored and displayed:
+    # trend, USD/UZS and seasonality contributions, the observed and the residual change.
+    shown = [-0.00157462, -0.00512106, -0.03283487]
+    observed, residual = math.log1p(-9.420666 / 100), math.log1p(-5.768301 / 100)
+    assert abs(reconcile(observed, shown, residual)) <= DECOMPOSITION_TOL
+    assert abs(reconcile(observed, shown[1:], residual)) > DECOMPOSITION_TOL  # one contribution short does not
+
+
+def test_a_shown_contribution_outside_the_model_total_is_not_decomposed(
+    world: AnalyticsContextImpl, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = Explainer._internal_and_competition
+
+    def with_a_stray_contribution(self: Explainer, *args: Any, **kwargs: Any) -> None:
+        original(self, *args, **kwargs)
+        self.factors["supply_change"] = _Factor(
+            "supply_change", "competition", "consistent_with_available_data", 0.01, 0.001, {}
+        )
+
+    monkeypatch.setattr(Explainer, "_internal_and_competition", with_a_stray_contribution)
+    out = world_event(world, "R5", WORLD.idiosyncratic_week)
+    assert out.decomposition_valid is False
+    assert out.limitations[0].startswith(
+        "Narx o‘zgarishi tarkibiy qismlarga ajratilmadi: ko‘rsatilgan hissalar va qoldiq kuzatilgan o‘zgarishga teng emas"
+    )
+    assert abs(out.diagnostics["decomposition_check"]) > DECOMPOSITION_TOL
 
 
 def test_aggregate_series_is_never_an_enterprise(world: AnalyticsContextImpl) -> None:
