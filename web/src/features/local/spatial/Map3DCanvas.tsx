@@ -15,7 +15,7 @@ import { REGION_BOUNDARIES_SHA256, REGION_BOUNDARIES_URL, regionByRelation, UZBE
 import type { Region3D } from './regions3d'
 import styles from './Map3D.module.css'
 
-export const PITCH_3D = 45
+const PITCH_3D = 45
 const EXTRUSION = 'area-extrusion'
 
 export interface Map3DCanvasProps {

@@ -14,7 +14,7 @@ const MARKETS = '/api/v1/geographic-markets'
 /** The default product of the first frame («Shakar · …»): a registry-level product id. */
 export const DEFAULT_PRODUCT_ID = 'sugar'
 
-export const localKeys = {
+const localKeys = {
   datasets: ['local', 'datasets'] as const,
   productDatasets: (productId: string) => ['local', 'datasets', productId] as const,
   observations: (datasetId: string, productKey: string, regionId: string) => ['local', 'observations', datasetId, productKey, regionId] as const,
@@ -27,7 +27,7 @@ export const localKeys = {
  * (districts.ts) joins. No other dataset is read here: the older narxtahlil.uz extract (narxtahlil_districts) is
  * quarantined and its rows and lineage never reach this screen.
  */
-export const MAP_DATASET_ID = 'narxstat_weekly'
+const MAP_DATASET_ID = 'narxstat_weekly'
 
 /** The map's dataset when the current snapshot has it as an observed class; otherwise null. */
 export function mapDataset(all: readonly ObservationDatasetOut[] | undefined): ObservationDatasetOut | null {

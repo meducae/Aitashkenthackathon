@@ -19,7 +19,7 @@ export interface LabelBox extends Box {
 }
 
 /** Space kept between two full labels, in CSS pixels. */
-export const LABEL_GAP = 2
+const LABEL_GAP = 2
 
 function overlaps(a: Box, b: Box, gap: number): boolean {
   return a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap
