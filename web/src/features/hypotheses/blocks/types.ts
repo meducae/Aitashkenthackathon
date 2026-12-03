@@ -251,8 +251,8 @@ export interface ReplayFrameLike {
 /** What a chart states (directive 11 §20): its source, frequency, period and availability cut (the unit is the block's). */
 export interface ChartDisclosure {
   source: string
-  freq: 'day' | 'week' | 'month'
-  period: { start: string; end: string }
+  freq?: 'day' | 'week' | 'month' | null
+  period?: { start: string; end: string } | null
   /** The availability cut of everything shown (a replay frame, the run's as-of or the event's availability). */
   asOf?: string | null
 }

@@ -28,6 +28,13 @@ import type { AnalystEvidenceOut, CounterfactualComparison } from '../../api/gen
 import { Comparison } from './CounterfactualLab'
 import { ACTIONS, EVALUATION, explanation, GRAPH, MATRIX, oe, request, row, RUN } from './fixtures.test-helpers'
 
+const priceChart = vi.hoisted(() => ({ props: [] as Record<string, unknown>[] }))
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: (p: { title: string }) => {
+    priceChart.props.push(p)
+    return <div role="img" aria-label={p.title} />
+  },
+}))
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
@@ -171,6 +178,26 @@ describe('shared blocks on plain data', () => {
     expect(items[1].textContent).not.toContain('hisobdan chiqarilgan')
     fireEvent.click(within(items[0]).getByRole('button', { name: 'Manba qatori' }))
     expect(select).toHaveBeenCalledWith('o9')
+  })
+
+  it('draws observed and expected on PriceChart: band edges, the window as an episode, no marker stacked on its edges', () => {
+    priceChart.props.length = 0
+    const path = [
+      { date: '2026-11-03', observed: 104, expected: 104, expected_low: 104, expected_high: 104, n_obs: 1 },
+      { date: '2026-11-04', observed: 112, expected: 105, expected_low: 99, expected_high: 111, n_obs: 1 },
+    ]
+    render(<ObservedExpectedBlock {...observedExpectedProps({ ...oe(true), expected_path: path })} window={{ start: '2026-11-03', end: '2026-11-04' }} />)
+    const p = priceChart.props.at(-1) as { series: { id: string; role: string }[]; episodes: unknown[]; markers: unknown[]; decimals: number }
+    expect(p.series.map((s) => [s.id, s.role])).toEqual([
+      ['observed', 'primary'],
+      ['expected', 'expected'],
+      ['expected_low', 'expected'],
+      ['expected_high', 'expected'],
+    ])
+    expect(p.episodes).toEqual([{ id: 'window', from: '2026-11-03', to: '2026-11-04', label: 'Hodisa oynasi' }])
+    // The event's start marker sits on the window's first day: the shading marks it, no label is stacked there.
+    expect(p.markers).toEqual([])
+    expect(p.decimals).toBe(2)
   })
 
   it('names the model once and states the residual in one line, never as a probability', () => {

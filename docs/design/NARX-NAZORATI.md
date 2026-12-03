@@ -176,6 +176,37 @@ the boundaries and the stored observations all come from the local server.
 | Offline | Disable the network after the first load: the main observation opens from the local server with no external request (DevTools network log). |
 | Keyboard and reduced motion | Reach Yashnobod and its source line with Tab, arrows and Enter only, with the OS reduced-motion setting on. |
 
+### 9.1 Result: session accept06, 2026-12-03 12:15–12:30
+
+The stack was the session's own: database `xray_accept06`, built with `xray migrate`, `xray sources seed`, `xray sources
+ingest` of the nine `narxtahlil-2026-*.csv` downloads (`--source narxstat_weekly`), `xray regulatory load` and `xray
+snapshot build --wait` (snapshot `snp_20261203T071712_dfc679`: `narxstat_weekly` 62,094 rows, `siat_3780` 5,481). The
+code was `platform/v1` at `3518f43`, with API port 8770 and web port 5190. The browser was headless Chrome 1440×1000
+driven by Playwright, with `reducedMotion: 'reduce'` (`matchMedia('(prefers-reduced-motion: reduce)')` was true) and
+no pointer input in the keyboard checks. Screenshots are in `var/design/accept06/` (not in git).
+
+| Check | Result | Evidence |
+|---|---|---|
+| −83 recomputed from the source rows | **pass** | `?region=1726&district=1726290`: 12 917 so‘m/kg, «▼ −83 so‘m», «Aniq farq: −83.333333333334 so‘m/kg (manba qatorlaridan qayta hisoblangan); butun so‘mgacha yaxlitlangan, yarmi juft songa». The sheet shows both files (`narxtahlil-2026-11-25.csv` line 4515, sha256 6da1e8441ca08dd5…; `narxtahlil-2026-11-18.csv` line 4522, 943c22bc6791072d…). Both «Manbadagi satr (o‘zgartirilmagan)» blocks open to the verbatim fields (`narx_som` 12916.666666666666 and 13000), and the sheet states «Farq shu ikki manba satridan olingan: 4515-satr 12916.666666666666 − 4522-satr 13000 = −83.333333333334 so‘m/kg». The lines and hashes match `sed -n 4515p` / `sed -n 4522p` and `shasum -a 256` on the files. `y1.png`, `y2.png` |
+| Another district updates value and source | **pass** | Keyboard path: from Yashnobod (25 Nov), ← on the date strip gave `frame=2026-11-16`; Shift+Tab to Chilonzor, then Enter, gave `?region=1726&district=1726294&frame=2026-11-16`. The sheet then read 12 400 so‘m/kg, ▼ −200 against 11 Nov, `narxtahlil-2026-11-18.csv` line 4523, sha256 943c22bc6791072d…. Value, file, line and hash changed together. Chilonzor on 25 Nov reads 12 400 at line 4516 of the 25 Nov file, and its raw row matches `sed -n 4516p`. `k2-chilonzor18.png`, `c1.png` |
+| Mismatched periods shown openly | **pass** | SIAT panel: «Davrlar mos emas: bu manba oylik (oxirgi oy okt 2026), tuman narxlari haftalik (tanlangan kuzatuv: 25-noyabr 2026). Ular bitta songa birlashtirilmaydi va bir-biridan hisoblanmaydi.» The sheet's «Davr» reads «manba sanasi 25.11.2026; tahlilda 23.11.2026 dan boshlanadigan hafta». `y1.png` |
+| Synthetic label on every view | **pass** | `?eval=1` is rewritten to `origin=synthetic`. «Diqqat: Sintetik baholash rejimi» with «Sintetik do‘konlar va ularning narxlari bu sahifada yo‘q…» stands above the product picker in five states: data (district), republic, empty (unknown product: «So‘ralgan mahsulot topilmadi»), error (observations answered 500: alert «Tuman kuzatuvlari yuklanmadi», «Qayta urinish») and loading (observations held). District data stays `aggregated_observations`. `ev-*.png` |
+| Offline | **pass (no external request)** | Twelve page loads requested nothing outside `localhost:5190`: page, boundary files, API and fonts are all local. The API calls were `auth/session`, `observations/datasets`, `geographic-markets/observations`, `observations/regions`, `observations/series` (SIAT), `sources/freshness` and `sources/lineage` ×2. A DevTools run with the network disabled was not repeated: the shared DevTools browser was in use by another session. |
+| Keyboard and reduced motion | **pass** | From `/hududlar`: 26 × Tab to «Toshkent shahri», then Enter; focus moved to the section «Toshkent shahri». Then 3 × Tab to the map label «Yashnobod: 12 917 so‘m/kg, pasayish, −83 so‘m/kg», then Enter, gave `district=1726290`, with focus kept on the label. Then 18 × Tab to «Manbadagi satr (o‘zgartirilmagan)», then Enter, opened the source row. Arrows: ← on the date strip moved one observed week (above). `k1-after-source.png` |
+
+Round 13 rerun (12:50), on `platform/v1` `fe72e22` with narx06's DemoPath and atlas merged, on the same stack: −83 with
+lines 4515/4522 and the «Farq shu ikki manba satridan olingan» line unchanged; the checked week is visible on the date
+strip; no request outside `localhost:5190`. «Keyingi tekshiruv» sits under the evidence and links to /korxonalar and
+/simulyator/bir-oylik. The «Birjada shakar» link is absent here, as designed: this stack holds no observed exchange
+dataset (uzex.uz is not fetched without network), and the link appears only when one lists the product. That case
+was not checked here (`r13.png`).
+
+Findings (none blocks a check):
+- With 9 weeks, the date strip overflowed at 1440 px. On load the checked week (the newest) was outside the visible
+  track, so a pointer user did not see which week was shown. Fixed in `DateStrip.tsx` (`stripScroll.ts`): the track
+  alone scrolls the checked week into view, instantly, never the page. Re-checked in the browser: scrollLeft 341, with
+  «25-noyabr» at the track's right edge. Tested in `DateStrip.test.tsx`.
+
 ## 10. 48-hour order (riskiest dependency first)
 
 1. District geometry: done. OSM accepted; COD-AB and geoBoundaries rejected for misfit.
@@ -194,7 +225,7 @@ the boundaries and the stored observations all come from the local server.
 
 | File | Role |
 |---|---|
-| `routes.tsx`, `pages.tsx` | Route `/hududlar`, lazily loaded. `ready` stays false until the browser checks of §9 pass on the merged stack. |
+| `routes.tsx`, `pages.tsx` | Route `/hududlar`, lazily loaded. `ready` is true since the §9 browser checks passed (§9.1, 2026-12-03), so the production nav lists it. |
 | `LocalMarketsPage.tsx` | Composition (§3, §12): the level from the link (`resolveLevel`), breadcrumbs (O‘zbekiston › region › district), product picker, headline with the as-of day, then `RepublicLevel` or `RegionLevel`. |
 | `RepublicLevel.tsx` | The 14 regions' own rows of one week on `RegionMap` with the table beside it; every region opens its districts. A week the link names without region rows: the newest, said so. A product published by district only (422 `unknown_series`): the map is a region chooser. |
 | `RegionLevel.tsx` | One region: its districts' map, the date strip, the evidence sheet, the dated table with the region's own row as the benchmark, the line naming the undrawn cities, SIAT on Toshkent shahri only, limitations. |
@@ -360,3 +391,21 @@ geometry or scale.
 - /issiqlik: landing's regional tab.
 - /qayta-korish: hypweb's replay. Frame-driven, on the fixed domain.
 - Analyst's `regional_map` block.
+
+### 13.5 Built so far (directive 11 11.HEAT, 11.MAP, 11.SYNC)
+
+- **Registry:** `spatial/layers/registry.ts` lists data's two region layers (`spatial/layers/data.ts`). Both read the republic level's own `/observations/regions` query, so they add no request:
+  - `data.price_level`, «Narx»: sequential;
+  - `data.price_change`, «O‘zgarish»: the service's `change_pct`, diverging, with zero as the middle class and a non-zero value never in it; never extruded.
+  - Regions without a value read «ma’lumot yo‘q». The scale covers the shown period, and the legend says so.
+- **`spatial/RegionLayerMap.tsx` (the republic map of /hududlar):**
+  - the picker «Xarita ko‘rsatkichi» writes `layer` as a selection; the default layer is never written;
+  - a region click writes `region`, and a region set by another view is highlighted;
+  - a layer id the registry doesn't have is said, and the price is shown instead.
+- **`spatial/TerminalMapPanel.tsx`:** web's dock panel, a default export with no props, reading and writing the terminal state only. Without a product, or for a source or product the map's dataset doesn't have, it shows a labelled empty state, never another product's values.
+- **Still open:**
+  - the single 3D instance (§13.1, §13.2) and extrusions;
+  - the district-level layers;
+  - shared hover;
+  - the series-wide domain from data's series facts.
+

@@ -328,7 +328,7 @@
   padding: 0;
   list-style: none;
   color: var(--tz-color-ink-2);
-  font-size: var(--tz-text-sm);
+  font-size: var(--tz-text-xs);
 }
 
 .metricNotes li {
@@ -340,6 +340,15 @@
 .metricNotes li > svg {
   flex: none;
   color: var(--tz-color-warning);
+}
+
+/* Two lines each beside the number; the whole note is in the tooltip and in the evidence panel's result card. */
+.metricNotes li > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 
 .findingHead {
@@ -527,14 +536,17 @@
 }
 
 /* the question beside its controls; the box grows with the text (field-sizing) up to a cap */
+/* The question takes the whole row and the controls sit under it: beside the rail and the evidence panel the canvas
+   column is narrow, and the controls beside the box left it a few words wide. */
 .composerRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--tz-space-2);
 }
 
 .composerRow textarea {
+  /* field-sizing sizes the width to the text too: the box keeps the row's width and only grows in height */
+  width: 100%;
   min-height: 2.5rem;
   max-height: 9rem;
   field-sizing: content;
@@ -549,11 +561,6 @@
   gap: var(--tz-space-2);
 }
 
-@media (max-width: 760px) {
-  .composerRow {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 .scope {
   display: flex;
@@ -647,4 +654,15 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--tz-space-2);
+}
+
+/* Mezon in the header (AnalystMascot): decorative, so one-column screens keep the row for the question. */
+.headerMascot {
+  display: inline-flex;
+}
+
+@media (max-width: 760px) {
+  .headerMascot {
+    display: none;
+  }
 }

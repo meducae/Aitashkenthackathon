@@ -7,13 +7,13 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import Connection, func, select
 
 from xray.core.db import DB, get_engine
-from xray.core.errors import NotFound, Unauthorized
+from xray.core.errors import NotFound, Unauthorized, UnprocessableData
 from xray.core.logging import user_id_var
 from xray.core.schemas import Page
 from xray.db.schema import audit as audit_schema
 from xray.db.schema import iam
 from xray.modules.audit import service as audit
-from xray.modules.iam import service
+from xray.modules.iam import judges, service
 from xray.modules.iam.deps import client_ip, current_principal, require
 from xray.modules.iam.permissions import PERMISSIONS, ROLES
 from xray.modules.iam.schemas import (
@@ -23,6 +23,8 @@ from xray.modules.iam.schemas import (
     AdminUserPatch,
     AuditEventOut,
     AuditVerifyOut,
+    JudgePersonaOut,
+    JudgeSignInIn,
     LoginIn,
     PasswordChangeIn,
     PermissionOut,
@@ -46,6 +48,7 @@ def _user_out(p: Principal) -> UserOut:
         roles=list(p.roles),
         permissions=sorted(p.permissions),
         must_change_password=p.must_change_password,
+        judge=p.judge,
     )
 
 
@@ -65,7 +68,11 @@ def login(body: LoginIn, request: Request, response: Response) -> SessionInfo:
     if outcome.error is not None:
         raise outcome.error
     assert outcome.session is not None
-    new = outcome.session
+    return _start_session(response, outcome.session)
+
+
+def _start_session(response: Response, new: service.NewSession) -> SessionInfo:
+    settings = get_settings()
     response.set_cookie(
         settings.cookie_name,
         new.token,
@@ -76,6 +83,58 @@ def login(body: LoginIn, request: Request, response: Response) -> SessionInfo:
         path="/",
     )
     return SessionInfo(user=_user_out(new.principal), csrf_token=new.csrf_token, expires_at=new.expires_at)
+
+
+def _judges_enabled() -> None:
+    """Decision 51: the judge sign-in exists only where the deployment turns it on; elsewhere it is not there."""
+    if not get_settings().judge_signin:
+        raise NotFound()
+
+
+@router.get(
+    "/auth/judges",
+    response_model=list[JudgePersonaOut],
+    summary="Hakam hisoblari (faqat yoqilgan joylashuvda)",
+    responses={404: {"description": "XRAY_JUDGE_SIGNIN is off (the default)."}},
+)
+def list_judges() -> list[JudgePersonaOut]:
+    _judges_enabled()
+    return [
+        JudgePersonaOut(
+            role=p.role,
+            role_name=ROLES[p.role].name,
+            username=p.username,
+            display_name=p.display_name,
+            description=p.description,
+            note_uz=judges.FICTIONAL_NOTE,
+        )
+        for p in judges.PERSONAS
+    ]
+
+
+@router.post(
+    "/auth/judge-sign-in",
+    response_model=SessionInfo,
+    summary="Hakam sifatida bir bosishda kirish (parolsiz, audit va cheklov bilan)",
+    responses={404: {"description": "XRAY_JUDGE_SIGNIN is off (the default)."}},
+)
+def judge_sign_in(body: JudgeSignInIn, request: Request, response: Response) -> SessionInfo:
+    _judges_enabled()
+    if body.role not in judges.BY_ROLE:
+        raise UnprocessableData("Bunday rol uchun hakam hisobi yo‘q.", code="unknown_persona")
+    # Own transaction, as the password login: a refusal and its audit row commit even though the response is an error.
+    with get_engine().begin() as conn:
+        outcome = judges.sign_in(
+            conn,
+            get_settings(),
+            role=body.role,
+            ip=client_ip(request),
+            user_agent=request.headers.get("user-agent"),
+        )
+    if outcome.error is not None:
+        raise outcome.error
+    assert outcome.session is not None
+    return _start_session(response, outcome.session)
 
 
 @router.post("/auth/logout", status_code=204)

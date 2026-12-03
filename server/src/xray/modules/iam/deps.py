@@ -1,10 +1,12 @@
 """FastAPI dependencies for authentication, CSRF and permissions. Permission checks happen on the server for every
-route; hiding navigation in the web client is only a convenience."""
+route; hiding navigation in the web client is only a convenience. A judge persona's unsafe request that needs a
+shared-state permission is refused with `judge_mode` (decision 51, judge_mode.py) and audited like any denial."""
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import replace
 
 from fastapi import Depends, Request
 from sqlalchemy import Connection
@@ -13,6 +15,7 @@ from xray.core.db import DB, get_engine
 from xray.core.errors import Forbidden
 from xray.core.logging import log_event, user_id_var
 from xray.modules.audit import service as audit
+from xray.modules.iam.judge_mode import JudgeModeRefused
 from xray.modules.iam.service import Principal, csrf_valid, known_permission, resolve_session
 from xray.settings import get_settings
 
@@ -74,6 +77,8 @@ def _record_denial(
 def current_principal(request: Request, conn: Connection = DB) -> Principal:
     settings = get_settings()
     principal = resolve_session(conn, settings, request.cookies.get(settings.cookie_name))
+    if principal.judge:
+        principal = replace(principal, writing=request.method in UNSAFE_METHODS)
     user_id_var.set(str(principal.user_id))
     if request.method in UNSAFE_METHODS and not csrf_valid(principal, request.headers.get("x-csrf-token")):
         log_event(log, logging.WARNING, "csrf.rejected", path=request.url.path)
@@ -87,7 +92,12 @@ def require(permission: str) -> Callable[..., Principal]:
         raise RuntimeError(f"unknown permission {permission!r}")
 
     def dependency(request: Request, principal: Principal = Depends(current_principal)) -> Principal:
-        if not principal.can(permission):
+        try:
+            allowed = principal.can(permission)
+        except JudgeModeRefused:
+            _record_denial(principal, request, "judge_mode", permission)
+            raise
+        if not allowed:
             _record_denial(principal, request, "missing_permission", permission)
             raise Forbidden(
                 "Bu amal uchun ruxsatingiz yo‘q.", code="permission_denied", extra={"permission": permission}
@@ -106,7 +116,19 @@ def require_any(*permissions: str) -> Callable[..., Principal]:
             raise RuntimeError(f"unknown permission {permission!r}")
 
     def dependency(request: Request, principal: Principal = Depends(current_principal)) -> Principal:
-        if not any(principal.can(p) for p in permissions):
+        refused: JudgeModeRefused | None = None
+        allowed = False
+        for p in permissions:  # an allowed alternative wins over a judge-mode refusal of another
+            try:
+                if principal.can(p):
+                    allowed = True
+                    break
+            except JudgeModeRefused as exc:
+                refused = exc
+        if not allowed and refused is not None:
+            _record_denial(principal, request, "judge_mode", "|".join(permissions))
+            raise refused
+        if not allowed:
             _record_denial(principal, request, "missing_permission", "|".join(permissions))
             raise Forbidden("Bu amal uchun ruxsatingiz yo‘q.", code="permission_denied")
         return principal

@@ -15,10 +15,12 @@ from uuid import UUID
 
 from sqlalchemy import Connection, insert, select
 
-from xray.contracts.retail import RETAIL_DATASET, RETAIL_SOURCE
+from xray.contracts.retail import RETAIL_DATASET, RETAIL_SOURCE, RetailRunOut, RowErrorOut
 from xray.core.errors import Conflict, NotFound, UnprocessableData
 from xray.core.ids import uuid7
+from xray.core.timeutil import utcnow
 from xray.db.schema import retail as t
+from xray.modules.iam.judge_mode import DRY_RUN_NOTE
 from xray.modules.retail import exports, gtin, identity, packs
 from xray.modules.retail.identity import ProductFacts
 from xray.modules.retail.snapshot import facts_from_row
@@ -55,20 +57,11 @@ def _previous_fingerprint(conn: Connection, source_id: str, retailer_id: str) ->
     ).scalar_one_or_none()
 
 
-def ingest(
-    conn: Connection,
-    *,
-    data: bytes,
-    file_name: str,
-    retailer_id: str,
-    run_date: date,
-    listing_complete: bool,
-    expected_items: int | None,
-    submitted_by: str | None,
-    source_id: str = RETAIL_SOURCE,
-    dataset_id: str = RETAIL_DATASET,
-    origin: str = "upload",
-) -> UUID:
+def _evaluate(
+    conn: Connection, *, data: bytes, retailer_id: str, listing_complete: bool, source_id: str
+) -> tuple[dict[str, Any], exports.Parsed]:
+    """The run's outcome for a file, before anything is stored: the duplicate check, validation by line, status and the
+    layout fingerprint against the retailer's previous run."""
     sha = hashlib.sha256(data).hexdigest()
     stored = conn.execute(
         select(t.runs.c.id).where(
@@ -87,15 +80,59 @@ def ingest(
         errors.insert(0, {"line": 1, "code": "columns_ignored",
                           "message_uz": f"{len(parsed.ignored_columns)} ta ustun shartnomadan tashqari: saqlanmadi"})  # fmt: skip
     status = "failed" if parsed.fatal else "complete" if parsed.rejected == 0 else "partial"
+    values = {
+        "file_sha256": sha, "status": status, "listing_complete": listing_complete and status == "complete",
+        "collected_items": 0 if parsed.fatal else len(parsed.rows), "rejected_rows": parsed.rejected,
+        "schema_fingerprint": fingerprint,
+        "schema_changed": previous is not None and fingerprint is not None and previous != fingerprint,
+        "failure_reason": parsed.fatal, "errors": errors,
+    }  # fmt: skip
+    return values, parsed
+
+
+def dry_run(
+    conn: Connection,
+    *,
+    data: bytes,
+    file_name: str,
+    retailer_id: str,
+    run_date: date,
+    listing_complete: bool,
+    expected_items: int | None,
+    submitted_by: str | None,
+) -> RetailRunOut:
+    """A judge persona's upload (decision 51): the full validation result of `ingest`, and nothing is stored."""
+    values, _ = _evaluate(conn, data=data, retailer_id=retailer_id, listing_complete=listing_complete,
+                          source_id=RETAIL_SOURCE)  # fmt: skip
+    values.pop("schema_fingerprint")
+    return RetailRunOut(
+        id="sinov", source_id=RETAIL_SOURCE, dataset_id=RETAIL_DATASET, retailer_id=retailer_id, origin="upload",
+        file_name=file_name, run_date=run_date, expected_items=expected_items, submitted_by=submitted_by,
+        created_at=utcnow(), dry_run=True, note_uz=DRY_RUN_NOTE,
+        **{**values, "errors": [RowErrorOut(**e) for e in values["errors"]]},
+    )  # fmt: skip
+
+
+def ingest(
+    conn: Connection,
+    *,
+    data: bytes,
+    file_name: str,
+    retailer_id: str,
+    run_date: date,
+    listing_complete: bool,
+    expected_items: int | None,
+    submitted_by: str | None,
+    source_id: str = RETAIL_SOURCE,
+    dataset_id: str = RETAIL_DATASET,
+    origin: str = "upload",
+) -> UUID:
+    values, parsed = _evaluate(conn, data=data, retailer_id=retailer_id, listing_complete=listing_complete,
+                               source_id=source_id)  # fmt: skip
     run_id = uuid7()
     conn.execute(insert(t.runs).values(
         id=run_id, source_id=source_id, dataset_id=dataset_id, retailer_id=retailer_id, origin=origin,
-        file_name=file_name, file_sha256=sha, run_date=run_date, status=status,
-        listing_complete=listing_complete and status == "complete", expected_items=expected_items,
-        collected_items=0 if parsed.fatal else len(parsed.rows), rejected_rows=parsed.rejected,
-        schema_fingerprint=fingerprint,
-        schema_changed=previous is not None and fingerprint is not None and previous != fingerprint,
-        failure_reason=parsed.fatal, errors=errors, submitted_by=submitted_by,
+        file_name=file_name, run_date=run_date, expected_items=expected_items, submitted_by=submitted_by, **values,
     ))  # fmt: skip
     if parsed.fatal:
         return run_id

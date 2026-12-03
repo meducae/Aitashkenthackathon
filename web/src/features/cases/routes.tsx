@@ -5,7 +5,7 @@
 import type { RouteObject } from 'react-router'
 import { CaseRoute, CasesRoute } from './pages'
 
-export const ready = false
+export const ready = true
 
 export const casesRoutes: RouteObject[] = [
   { path: 'tekshiruvlar', element: <CasesRoute /> },

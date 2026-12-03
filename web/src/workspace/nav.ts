@@ -27,6 +27,7 @@ export const NAV: NavGroup[] = [
       { to: '/monitoring', label: 'Monitoring markazi', icon: 'gauge', permission: 'market.read' },
       { to: '/uzex', label: 'UZEX kuzatuvi', icon: 'trade', permission: 'market.read' },
       { to: '/tovarlar', label: 'Muhim tovarlar', icon: 'box2', permission: 'market.read' },
+      { to: '/grafik', label: 'Narx terminali', icon: 'chart', permission: 'market.read' },
     ],
   },
   {

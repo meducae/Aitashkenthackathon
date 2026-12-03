@@ -16,6 +16,7 @@
 }
 
 .track {
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: var(--tz-space-4);

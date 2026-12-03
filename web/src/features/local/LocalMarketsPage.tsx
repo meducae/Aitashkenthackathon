@@ -19,6 +19,7 @@ import { placeLines, resolveLevel } from './levels'
 import { latestDay } from './model'
 import { RegionLevel } from './RegionLevel'
 import { RepublicLevel } from './RepublicLevel'
+import { DEFAULT_LAYER, layerById } from './spatial/layers/registry'
 import styles from './Local.module.css'
 
 /** What a data origin other than observed means here: this page shows observed prices only and never mixes them. */
@@ -59,6 +60,8 @@ export default function LocalMarketsPage() {
 
   const view = useMemo(() => resolveLevel({ region: state.region, district: state.district }), [state.region, state.district])
   const lines = useMemo(() => placeLines(view), [view])
+  // The district map shows the price only (the registry's layers are region layers): a `layer` it cannot show is said.
+  const districtLayer = state.layer && state.layer !== DEFAULT_LAYER.id ? (layerById(state.layer)?.title ?? linkText(state.layer)) : null
   // Opening a region, a breadcrumb or Back removes the control that was used: focus then moves to the level shown, so
   // keyboard and screen reader users stay where they were instead of at the top of the document.
   const levelKey = view.region?.soato ?? ''
@@ -203,7 +206,7 @@ export default function LocalMarketsPage() {
         region={region}
         district={view.district}
         requestedPeriod={state.frame}
-        placeLines={lines}
+        placeLines={districtLayer ? [...lines, `«${districtLayer}» ko‘rsatkichi tumanlar xaritasida yo‘q: narx ko‘rsatilmoqda.`] : lines}
         head={head}
         // A district is a selection (a history entry); a week on the date strip is scrubbing (it replaces the entry).
         onSelectDistrict={(soato) => update({ district: soato })}

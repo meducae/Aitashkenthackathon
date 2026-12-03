@@ -67,6 +67,31 @@ export interface ChoroplethOptions {
   onHoverArea?: (relation: number | null, point: { x: number; y: number } | null) => void
 }
 
+export type FillScale = 'sequential' | 'diverging'
+
+/**
+ * The fill of an area by its `level` class: the sequential ramp (levels), or the diverging one (negative, the middle
+ * class for zero, positive). Unobserved areas keep the paper (and the hatch).
+ */
+function fillColor(el: HTMLElement, scale: FillScale): unknown {
+  const paper = token(el, '--tz-color-canvas', '#f4f6f9')
+  const middle = Math.floor(LEVEL_CLASSES / 2)
+  const mid = token(el, '--tz-chart-div-mid', '#f6faff')
+  const levels =
+    scale === 'diverging'
+      ? [...steps(token(el, '--tz-chart-div-neg', '#d55e00'), mid, middle + 1), ...steps(mid, token(el, '--tz-chart-div-pos', '#0b4ea2'), middle + 1).slice(1)]
+      : steps(token(el, '--tz-chart-seq-low', '#ebeff7'), token(el, '--tz-chart-seq-high', '#002c7d'), LEVEL_CLASSES)
+  const match: unknown[] = ['match', ['coalesce', ['feature-state', 'level'], middle]]
+  levels.forEach((c, i) => match.push(i, c))
+  match.push(levels[middle])
+  return ['case', state('observed'), match, paper]
+}
+
+/** Switches the fill between the sequential and the diverging ramp (a map layer's scale). */
+export function setFillScale(map: MapLibreMap, el: HTMLElement, scale: FillScale): void {
+  map.setPaintProperty(FILL, 'fill-color', fillColor(el, scale) as never)
+}
+
 /**
  * Builds the map in `el` over `data`. Throws when WebGL cannot start; the caller turns that into its failure state.
  * Feature ids are the OSM relation ids (`promoteId: 'osm_id'`).
@@ -75,17 +100,12 @@ export function createChoropleth(el: HTMLElement, data: Boundaries, options: Cho
   const paper = token(el, '--tz-color-canvas', '#f4f6f9')
   const border = token(el, '--tz-color-border-strong', '#c9ced6')
   const ink = token(el, '--tz-color-ink', '#101828')
-  const levels = steps(token(el, '--tz-chart-seq-low', '#ebeff7'), token(el, '--tz-chart-seq-high', '#002c7d'), LEVEL_CLASSES)
-  const middle = Math.floor(LEVEL_CLASSES / 2)
-  const match: unknown[] = ['match', ['coalesce', ['feature-state', 'level'], middle]]
-  levels.forEach((c, i) => match.push(i, c))
-  match.push(levels[middle])
   const style: StyleSpecification = {
     version: 8,
     sources: { [AREA_SOURCE]: { type: 'geojson', data: data as never, promoteId: 'osm_id', attribution: '' } },
     layers: [
       { id: 'paper', type: 'background', paint: { 'background-color': paper } },
-      { id: FILL, type: 'fill', source: AREA_SOURCE, paint: { 'fill-color': ['case', state('observed'), match, paper] as never } },
+      { id: FILL, type: 'fill', source: AREA_SOURCE, paint: { 'fill-color': fillColor(el, 'sequential') as never } },
       { id: LINE, type: 'line', source: AREA_SOURCE, paint: { 'line-color': border, 'line-width': ['case', ['any', state('hover'), state('focus')], 2.5, 1] as never } },
       {
         id: 'area-selected-casing',

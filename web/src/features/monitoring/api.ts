@@ -3,22 +3,32 @@
  * open cases. Every figure is a service's; these hooks only fetch.
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { getJson, rawFetch } from '../../api/client'
+import { ApiProblem, getJson, rawFetch } from '../../api/client'
 import type { AnalyticResult, FactorSeriesRequest, ObservationDatasetOut } from '../../api/generated/contracts'
 import type { DataFreshnessOut } from '../../api/generated/openapi'
 import { OPEN_CASE_STATUSES } from '../uzex/api'
 
+/** The service's answers for a snapshot that holds no observed series of the factor (e.g. an empty database). */
+const NO_FACTOR_DATA = new Set(['no_observed_factor_source', 'unknown_factor'])
+
+/** A factor series, or null when the current snapshot has no observed data for it: the panel shows its labelled
+ * empty state instead of an error, and the request is not retried. */
 export function useFactor(request: FactorSeriesRequest) {
   return useQuery({
     queryKey: ['observations', 'factors', request] as const,
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal }): Promise<AnalyticResult | null> => {
       const qs = new URLSearchParams(
         Object.entries(request)
           .filter(([, v]) => v !== null && v !== undefined)
           .map(([k, v]) => [k, String(v)]),
       )
-      const response = await rawFetch(`/api/v1/observations/factors?${qs}`, { signal })
-      return (await response.json()) as AnalyticResult
+      try {
+        const response = await rawFetch(`/api/v1/observations/factors?${qs}`, { signal })
+        return (await response.json()) as AnalyticResult
+      } catch (error) {
+        if (error instanceof ApiProblem && NO_FACTOR_DATA.has(error.code)) return null
+        throw error
+      }
     },
     staleTime: 10 * 60_000,
   })

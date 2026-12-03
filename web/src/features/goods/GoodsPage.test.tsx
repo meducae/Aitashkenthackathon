@@ -126,6 +126,8 @@ describe('GoodsPage', () => {
     expect(screen.getByRole('heading', { name: DOCUMENTS[0].title })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Hujjat matni \(lex\.uz\)/ }).getAttribute('href')).toBe('https://lex.uz/uz/docs/3409608')
     expect(plain(screen.getByText(/pozitsiya ·/).textContent)).toBe('3 / 3 pozitsiya · kuzatuv bilan qamrab olingan: 1 · tahrir 28.12.2024')
+    // Decision 54: uzex.uz data on the page carries the site's link.
+    expect(screen.getByRole('link', { name: 'www.uzex.uz' }).getAttribute('href')).toBe('https://www.uzex.uz')
   })
 
   it('shows the 30-day requirement with the base rate in force on the read date', async () => {
@@ -166,6 +168,7 @@ describe('GoodsPage', () => {
     expect(screen.getAllByText('Sintetik baholash — tashkilotchi namunasi').length).toBeGreaterThan(0)
     expect(within(table).getByText('Tashkilotchi namunasi')).toBeTruthy()
     expect(within(table).queryByText('uzex.uz shakar')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'www.uzex.uz' })).toBeNull() // the sample is not uzex.uz's data
   })
 
   it('shows an empty state before the registries are stored and the problem when they fail', async () => {

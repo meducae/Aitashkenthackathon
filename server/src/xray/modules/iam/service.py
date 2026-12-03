@@ -5,7 +5,10 @@ token (returned once at login and on /auth/session, stored hashed) that every un
 X-CSRF-Token header. Sessions expire absolutely (session_ttl_hours) and on inactivity (session_idle_minutes).
 
 Login: constant-time verification (a dummy hash for unknown users), per-account lockout after repeated failures and a
-per-IP failure budget; every attempt is recorded and audited."""
+per-IP failure budget; every attempt is recorded and audited.
+
+Judge personas (decision 51, judges.py) have no password: they sign in only through the judge sign-in, and their
+principals refuse shared-state writes (judge_mode.py)."""
 
 from __future__ import annotations
 
@@ -14,6 +17,7 @@ import hmac
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Connection, delete, func, insert, select, update
@@ -23,6 +27,7 @@ from xray.core.ids import uuid7
 from xray.core.timeutil import utcnow
 from xray.db.schema import iam
 from xray.modules.audit import service as audit
+from xray.modules.iam.judge_mode import JUDGE_PREFIX, READ_ONLY_FOR_JUDGES, JudgeModeRefused, is_judge
 from xray.modules.iam.passwords import (
     WeakPassword,
     check_policy,
@@ -51,9 +56,19 @@ class Principal:
     session_id: str
     csrf_token: str
     must_change_password: bool
+    judge: bool = False  # a decision-51 persona
+    writing: bool = False  # set per request for a judge: the request's method is unsafe
+
+    def holds(self, permission: str) -> bool:
+        """The role grants it (no judge-mode rule): for modules that turn a judge's write into a dry run."""
+        return permission in self.permissions
 
     def can(self, permission: str) -> bool:
-        return permission in self.permissions
+        if permission not in self.permissions:
+            return False
+        if self.judge and self.writing and permission in READ_ONLY_FOR_JUDGES:
+            raise JudgeModeRefused(permission)
+        return True
 
 
 @dataclass(frozen=True)
@@ -111,6 +126,11 @@ def create_user(
     must_change_password: bool = True,
 ) -> UUID:
     username = username.strip().lower()
+    if is_judge(username):
+        raise UnprocessableData(
+            f"“{JUDGE_PREFIX}” bilan boshlanadigan nomlar hakam hisoblari uchun band.",
+            code="username_reserved",
+        )
     unknown = [r for r in roles if r not in ROLES]
     if unknown:
         raise UnprocessableData(f"Noma’lum rol: {', '.join(unknown)}", code="unknown_role")
@@ -200,6 +220,8 @@ def reset_password(conn: Connection, *, user_id: UUID, new_password: str, actor:
     row = conn.execute(select(iam.users.c.username).where(iam.users.c.id == user_id)).first()
     if row is None:
         raise NotFound("Foydalanuvchi topilmadi.")
+    if is_judge(row.username):
+        raise Conflict("Hakam hisobining paroli yo‘q va unga parol berilmaydi.", code="persona_no_password")
     try:
         check_policy(new_password, row.username)
     except WeakPassword as exc:
@@ -228,6 +250,8 @@ def reset_password(conn: Connection, *, user_id: UUID, new_password: str, actor:
 
 
 def change_own_password(conn: Connection, *, principal: Principal, current: str, new: str) -> None:
+    if principal.judge:
+        raise JudgeModeRefused()
     row = conn.execute(select(iam.users.c.password_hash).where(iam.users.c.id == principal.user_id)).first()
     if row is None or not verify_password(row.password_hash, current):
         raise UnprocessableData("Joriy parol noto‘g‘ri.", code="wrong_password")
@@ -321,6 +345,8 @@ def login(
 
     if user is None:
         return fail("unknown_user")
+    if is_judge(username):  # no password exists; the lockout counter of a persona is never touched
+        return fail("judge_password_login")
     if not user["is_active"]:
         return fail("inactive")
     if user["locked_until"] is not None and user["locked_until"] > now:
@@ -346,7 +372,16 @@ def login(
         .values(failed_login_count=0, locked_until=None, last_login_at=now)
     )
     conn.execute(insert(iam.login_attempts).values(username=username, ip=ip, success=True))
+    new = open_session(conn, settings, user, ip=ip, user_agent=user_agent)
+    audit.record(conn, action="auth.login", actor_id=str(user["id"]), actor_username=username, ip=ip)
+    return LoginOutcome(session=new)
 
+
+def open_session(
+    conn: Connection, settings: Settings, user: Any, *, ip: str | None, user_agent: str | None
+) -> NewSession:
+    """A new server-side session for `user` (a users row): the cookie token is returned once, its hash is stored."""
+    now = utcnow()
     token = secrets.token_urlsafe(32)
     csrf = secrets.token_urlsafe(32)
     expires = now + timedelta(hours=settings.session_ttl_hours)
@@ -371,11 +406,9 @@ def login(
         session_id=session_id,
         csrf_token=csrf,
         must_change_password=user["must_change_password"],
+        judge=is_judge(user["username"]),
     )
-    audit.record(conn, action="auth.login", actor_id=str(user["id"]), actor_username=username, ip=ip)
-    return LoginOutcome(
-        session=NewSession(token=token, csrf_token=csrf, expires_at=expires, principal=principal)
-    )
+    return NewSession(token=token, csrf_token=csrf, expires_at=expires, principal=principal)
 
 
 def resolve_session(conn: Connection, settings: Settings, token: str | None) -> Principal:
@@ -418,6 +451,7 @@ def resolve_session(conn: Connection, settings: Settings, token: str | None) -> 
         session_id=session_id,
         csrf_token=row["csrf_token"],
         must_change_password=row["must_change_password"],
+        judge=is_judge(row["username"]),
     )
 
 

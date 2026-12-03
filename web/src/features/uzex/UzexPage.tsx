@@ -310,6 +310,11 @@ export default function UzexPage() {
           label="Matritsa sahifalari"
         />
         <MatrixLegend legend={data.legend} rules={data.rules} limitations={data.limitations} />
+        {dataset?.source_url && (
+          <p className={styles.footnote}>
+            <SourceLink url={dataset.source_url} />
+          </p>
+        )}
         <p className={styles.footnote}>
           r = 100 × (P<sub>t</sub> / P<sub>t−1</sub> − 1) ketma-ket kuzatilgan savdo kunlari orasida; epizod R = 100 × (P
           <sub>oxirgi</sub> / P<sub>oldingi</sub> − 1), kunlik foizlar yig‘indisi emas. Kuzatuvsiz savdo kuni o‘zgarmagan narx

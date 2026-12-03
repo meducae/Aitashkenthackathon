@@ -26,10 +26,10 @@ from xray.contracts.retail import (
     SourceProductOut,
 )
 from xray.core.db import DB
-from xray.core.errors import ApiError
+from xray.core.errors import ApiError, Forbidden
 from xray.core.schemas import Page
 from xray.modules.audit import service as audit
-from xray.modules.iam.deps import client_ip, require, require_any
+from xray.modules.iam.deps import client_ip, current_principal, record_denial, require
 from xray.modules.iam.service import Principal
 from xray.modules.retail import analytics, exports, service, store
 from xray.modules.sources.products import PRODUCTS
@@ -64,6 +64,17 @@ def get_contract(_: Principal = Depends(require("market.read"))) -> RetailContra
     return exports.contract()
 
 
+def _uploader(request: Request, principal: Principal = Depends(current_principal)) -> Principal:
+    """observations.submit or sources.manage. A judge persona holding either uploads as a dry run (decision 51), so
+    the shared-state rule of sources.manage does not refuse it: nothing is stored."""
+    if principal.holds("observations.submit") or principal.holds("sources.manage"):
+        return principal
+    record_denial(actor_id=str(principal.user_id), actor_username=principal.username, resource_type="route",
+                  resource_id=f"{request.method} {request.url.path}",
+                  permission="observations.submit|sources.manage", ip=client_ip(request))  # fmt: skip
+    raise Forbidden("Bu amal uchun ruxsatingiz yo‘q.", code="permission_denied")
+
+
 @router.post(
     "/uploads", response_model=RetailRunOut, status_code=201, summary="Ruxsatli chakana eksportni yuklash"
 )
@@ -74,7 +85,7 @@ def post_upload(
     run_date: Annotated[date, Form()],
     listing_complete: Annotated[bool, Form()] = False,
     expected_items: Annotated[int | None, Form(ge=0, le=1_000_000)] = None,
-    principal: Principal = Depends(require_any("observations.submit", "sources.manage")),
+    principal: Principal = Depends(_uploader),
     conn: Connection = DB,
 ) -> RetailRunOut:
     settings = get_settings()
@@ -87,6 +98,14 @@ def post_upload(
     if len(data) > cap:
         raise too_large
     name = _safe_name(file.filename)
+    if principal.judge:  # decision 51: a judge's upload is validated in full and nothing is stored
+        dry = store.dry_run(conn, data=data, file_name=name, retailer_id=retailer_id, run_date=run_date,
+                            listing_complete=listing_complete, expected_items=expected_items,
+                            submitted_by=principal.username)  # fmt: skip
+        _audit(conn, request, principal, "retail.upload_dry_run", "retail_run", "sinov",
+               {"name": name, "sha256": dry.file_sha256, "retailer_id": retailer_id, "status": dry.status,
+                "accepted": dry.collected_items, "rejected": dry.rejected_rows})  # fmt: skip
+        return dry
     run_id = store.ingest(conn, data=data, file_name=name, retailer_id=retailer_id, run_date=run_date,
                           listing_complete=listing_complete, expected_items=expected_items,
                           submitted_by=principal.username)  # fmt: skip
