@@ -1,0 +1,133 @@
+/* The dashboard's 3D map of Uzbekistan. */
+.panel {
+  display: grid;
+  gap: var(--tz-space-2);
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--tz-space-2) var(--tz-space-3, 0.75rem);
+}
+
+.meta {
+  color: var(--tz-text-secondary);
+  font-size: var(--tz-text-sm);
+}
+
+.frame {
+  position: relative;
+  height: clamp(22rem, 62vh, 42rem);
+  border-radius: var(--tz-radius-widget);
+  overflow: hidden;
+  background: var(--tz-color-canvas);
+}
+
+.frame:fullscreen {
+  height: 100vh;
+  border-radius: 0;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.controls {
+  position: absolute;
+  top: var(--tz-space-2);
+  left: var(--tz-space-2);
+  z-index: 2;
+  display: flex;
+  gap: var(--tz-space-1);
+}
+
+.label {
+  pointer-events: none;
+  display: grid;
+  justify-items: center;
+  padding: 2px 6px;
+  border-radius: var(--tz-radius-xs);
+  background: color-mix(in srgb, var(--tz-color-surface) 86%, transparent);
+  color: var(--tz-text-primary);
+  font-size: var(--tz-text-xs);
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--tz-text-primary) 22%, transparent);
+}
+
+.label strong {
+  font-weight: var(--tz-weight-semibold, 600);
+}
+
+.change[data-direction='up'] {
+  color: var(--tz-color-up-text);
+}
+
+.change[data-direction='down'] {
+  color: var(--tz-color-down-text);
+}
+
+.missing {
+  color: var(--tz-text-secondary);
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  display: grid;
+  gap: 2px;
+  max-width: 16rem;
+  padding: var(--tz-space-2);
+  border-radius: var(--tz-radius-sm);
+  background: var(--tz-color-surface);
+  color: var(--tz-text-primary);
+  font-size: var(--tz-text-sm);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--tz-text-primary) 18%, transparent);
+}
+
+.legend {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  color: var(--tz-text-secondary);
+  font-size: var(--tz-text-sm);
+}
+
+.legend p {
+  margin: 0;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-1) var(--tz-space-3, 0.75rem);
+  color: var(--tz-text-primary);
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1px solid var(--tz-color-border-strong);
+  border-radius: 2px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

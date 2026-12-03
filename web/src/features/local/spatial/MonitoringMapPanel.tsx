@@ -14,15 +14,8 @@ import { DEFAULT_PRODUCT_ID, mapDataset, regionPriceType, useAllDatasets, usePro
 import { RegionMap, type RegionValue } from '../RegionMap'
 import { PRICE_CHANGE_LAYER } from './layers/data'
 import type { LayerQuery } from './layers/types'
+import { hududlarHref } from './links'
 import localStyles from '../Local.module.css'
-
-/** /hududlar with the change layer, on the product and (when given) a region. */
-export function hududlarHref(productKey: string, region: string | null): string {
-  const query = new URLSearchParams({ product_key: productKey })
-  if (region) query.set('region', region)
-  query.set('layer', PRICE_CHANGE_LAYER.id)
-  return `/hududlar?${query.toString()}`
-}
 
 export default function MonitoringMapPanel() {
   const [state] = useTerminalState()
