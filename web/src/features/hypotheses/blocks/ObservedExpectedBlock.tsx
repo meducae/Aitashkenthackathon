@@ -71,11 +71,16 @@ export function ObservedExpectedBlock(props: ObservedExpectedBlockProps) {
   }, [observed, expectedPath])
   const priceMarkers = useMemo<PriceMarker[]>(
     () => [
-      ...markers.map((m, i) => ({ id: `event:${i}`, time: m.date, kind: 'event' as const, label: m.label })),
+      // The shaded window already marks its first and last day: a marker there only stacks labels on its edges.
+      ...markers
+        .filter((m) => !window || (m.date !== window.start && m.date !== window.end))
+        .map((m, i) => ({ id: `event:${i}`, time: m.date, kind: 'event' as const, label: m.label })),
       ...(props.qualityMarkers ?? []).map((m) => ({ id: `dq:${m.observation_id}`, time: m.date, kind: 'data_quality' as const, label: m.label_uz })),
     ],
-    [markers, props.qualityMarkers],
+    [markers, props.qualityMarkers, window],
   )
+  // Prices in the thousands read without decimals; percentages and small prices keep two.
+  const decimals = observed.every((p) => p.value === null || Math.abs(p.value) >= 1000) ? 0 : 2
   return (
     <div className={styles.block}>
       {props.title && <BlockHeading level={props.headingLevel}>{props.title}</BlockHeading>}
@@ -104,7 +109,7 @@ export function ObservedExpectedBlock(props: ObservedExpectedBlockProps) {
           onMarkerSelect={(m) => {
             if (onSelectPoint && m.id.startsWith('dq:')) onSelectPoint(m.id.slice(3))
           }}
-          decimals={2}
+          decimals={decimals}
           height={props.height ?? 320}
         />
       ) : (
