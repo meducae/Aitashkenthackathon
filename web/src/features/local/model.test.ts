@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { decimalSign, decimalsEqual, isDecimal, normalizeDecimal, numberToDecimal, subtractDecimal } from './decimal'
 import { observationsResult, SOURCE_ROWS } from './fixtures.test-helpers'
-import { DIRECTION_MARK, ROUNDING_RULE, changeSpoken, exactText, formatChange, formatDayMonthUz, formatDayUz, formatPrice, linkText } from './format'
+import { DIRECTION_MARK, ROUNDING_RULE, changeSpoken, exactText, formatChange, formatDayMonthUz, formatDayUz, formatPrice, formatWeekUz, linkText } from './format'
 import {
   LEVEL_CLASSES,
+  benchmarkOf,
   displayChange,
   displayValue,
   levelClasses,
@@ -17,7 +18,11 @@ import {
   weeksBetween,
   type DistrictObservation,
   labelledIndices,
+  latestDay,
+  parseRegionRows,
+  type RegionObservation,
 } from './model'
+import type { AnalyticResult } from '../../api/generated/contracts'
 
 describe('decimal', () => {
   it('subtracts the published texts exactly', () => {
@@ -105,9 +110,11 @@ describe('district observations', () => {
     expect(changeSpoken(change)).toBe('pasayish, −83 so‘m/kg')
   })
 
-  it('falls back to the snapshot change and never computes one itself', () => {
+  it('never puts the snapshot change beside a published value, and never computes a change itself', () => {
     const noPublished: DistrictObservation = { ...yashnobod, publishedChange: null }
-    expect(displayChange(noPublished)).toMatchObject({ value: '-83333.3333', unit: 'so‘m/t', basis: 'snapshot' })
+    // On the published basis a row without the published change shows none (not −83333.3333 so‘m/t beside so‘m/kg).
+    expect(displayChange(noPublished)).toBeNull()
+    expect(displayChange(noPublished, false)).toMatchObject({ value: '-83333.3333', unit: 'so‘m/t', basis: 'snapshot' })
     expect(displayChange({ ...yashnobod, publishedChange: null, change: null })).toBeNull()
     // A published text without its unit label is never paired with the snapshot unit.
     expect(displayValue({ ...yashnobod, publishedUnit: null })).toEqual({ value: '12916666.6667', unit: 'so‘m/t', published: false })
@@ -134,22 +141,34 @@ describe('district observations', () => {
   })
 
   it('joins by SOATO code, and by the stat agency’s exact name when the snapshot has no code yet', () => {
-    expect([...observationsAt(rows, '2026-11-23').keys()].sort()).toEqual(['1726273', '1726290', '1726294'])
+    expect([...observationsAt(rows, '2026-11-23', '1726').keys()].sort()).toEqual(['1726273', '1726290', '1726294'])
     const named = parseObservations(observationsResult({ withoutSoato: true }))
-    expect([...observationsAt(named, '2026-11-23').keys()].sort()).toEqual(['1726273', '1726290', '1726294'])
-    expect(unmatchedRows(named)).toEqual([])
+    expect([...observationsAt(named, '2026-11-23', '1726').keys()].sort()).toEqual(['1726273', '1726290', '1726294'])
+    expect(unmatchedRows(named, '1726')).toEqual([])
+    // The same names mean nothing in another region.
+    expect(observationsAt(named, '2026-11-23', '1703').size).toBe(0)
   })
 
-  it('never maps a non-Tashkent code by its name', () => {
-    const outside = { ...yashnobod, soato: '1703202' }
-    expect(observationsAt([outside], '2026-11-23').size).toBe(0)
-    expect(unmatchedRows([outside])).toHaveLength(1)
+  it('maps a row only into the region its code belongs to, never by its name elsewhere', () => {
+    const andijon = { ...yashnobod, soato: '1703202' }
+    expect(observationsAt([andijon], '2026-11-23', '1726').size).toBe(0)
+    expect(unmatchedRows([andijon], '1726')).toHaveLength(1)
+    expect([...observationsAt([andijon], '2026-11-23', '1703').keys()]).toEqual(['1703202'])
+    expect(unmatchedRows([andijon], '1703')).toEqual([])
   })
 
   it('lists observed periods and one district’s series in order', () => {
     expect(periodsOf(rows)).toEqual(['2026-11-09', '2026-11-16', '2026-11-23'])
-    expect(seriesOf(rows, '1726290').map((r) => r.publishedValue)).toEqual(['13000', '13000', '12916.666666666666'])
-    expect(seriesOf(rows, null)).toEqual([])
+    expect(seriesOf(rows, '1726290', '1726').map((r) => r.publishedValue)).toEqual(['13000', '13000', '12916.666666666666'])
+    expect(seriesOf(rows, '1726290', '1703')).toEqual([])
+    expect(seriesOf(rows, null, '1726')).toEqual([])
+  })
+
+  it('names the newest period by its source day when its rows agree on one, and never by its first day', () => {
+    expect(latestDay(rows.map((r) => ({ period: r.period, day: r.sourceDate })))).toBe('2026-11-25')
+    expect(latestDay([{ period: '2026-11-23', day: '2026-11-25' }, { period: '2026-11-23', day: '2026-11-26' }])).toBeNull()
+    expect(latestDay([{ period: '2026-11-23', day: null }])).toBeNull()
+    expect(latestDay([])).toBeNull()
   })
 
   it('classes price levels between the observed minimum and maximum', () => {
@@ -184,3 +203,81 @@ describe('labelledIndices', () => {
   })
 })
 
+/** A regions endpoint answer: the stat agency's region rows of one week, as session data's service builds it. */
+function regionsResult(rows: unknown[][], extra: { name: string; unit?: string | null }[] = []): AnalyticResult {
+  const columns = [
+    { name: 'region_id', type: 'string', role: 'identifier', label_uz: 'Hudud kodi' },
+    { name: 'region', type: 'string', role: 'dimension', label_uz: 'Hudud' },
+    { name: 'value', type: 'decimal', role: 'measure', label_uz: 'O‘rtacha narx', unit: 'so‘m/t', currency: 'UZS' },
+    { name: 'previous_value', type: 'decimal', role: 'measure', label_uz: 'Oldingi davr', unit: 'so‘m/t' },
+    { name: 'change', type: 'decimal', role: 'measure', label_uz: 'O‘zgarish', unit: 'so‘m/t' },
+    { name: 'change_pct', type: 'decimal', role: 'measure', label_uz: 'O‘zgarish, %', unit: '%' },
+    { name: 'observations', type: 'integer', role: 'measure', label_uz: 'Kuzatuvlar' },
+    { name: 'entities', type: 'integer', role: 'measure', label_uz: 'Subyektlar' },
+    ...extra.map((c) => ({ name: c.name, type: 'string', role: 'annotation', label_uz: c.name, unit: c.unit ?? null })),
+  ]
+  return {
+    kind: 'observations.regions',
+    params: { period: '2026-11-23', previous_period: '2026-11-16', level: 'region' },
+    tables: [{ name: 'regions', title_uz: 'Shakar', columns, rows, row_count: rows.length }],
+  } as unknown as AnalyticResult
+}
+
+describe('region rows', () => {
+  // Toshkent shahri's sugar row of 25.11 (narxtahlil-2026-11-25.csv, line 4505) and of 18.11, in the snapshot unit.
+  const TASHKENT = ['toshkent_shahri', 'Toshkent shahri', '12419264.0693', '12335930.7359', '83333.3334', '0.68', 1, 1]
+  const PUBLISHED = [
+    { name: 'published_value' },
+    { name: 'published_unit' },
+    { name: 'source_day' },
+    { name: 'previous_source_day' },
+    { name: 'published_change', unit: 'so‘m/kg' },
+  ]
+
+  it('reads the snapshot value per region code, leaves out a region without a value and counts unknown region ids', () => {
+    const parsed = parseRegionRows(
+      regionsResult([TASHKENT, ['andijon', 'Andijon', null, null, null, null, 0, 0], ['atlantis', 'Atlantis', '1', null, null, null, 1, 1]]),
+    )
+    expect(parsed.period).toBe('2026-11-23')
+    expect(parsed.previousPeriod).toBe('2026-11-16')
+    expect(parsed.unknownRegions).toBe(1)
+    expect(parsed.rows).toHaveLength(1)
+    expect(parsed.rows[0]).toMatchObject({ soato: '1726', regionId: 'toshkent_shahri', value: '12419264.0693', unit: 'so‘m/t', changePct: 0.68, publishedValue: null, sourceDay: null })
+    expect(displayValue(parsed.rows[0], publishedBasis(parsed.rows))).toEqual({ value: '12419264.0693', unit: 'so‘m/t', published: false })
+  })
+
+  it('takes the published text, unit and day by name when the service gives them', () => {
+    const [row] = parseRegionRows(
+      regionsResult([[...TASHKENT, '12419.264069264069', 'so‘m/kg', '2026-11-25', '2026-11-18', '83.333333333332']], PUBLISHED),
+    ).rows
+    expect(row).toMatchObject({ publishedValue: '12419.264069264069', publishedUnit: 'so‘m/kg', sourceDay: '2026-11-25', previousSourceDay: '2026-11-18' })
+    expect(displayValue(row, publishedBasis([row]))).toEqual({ value: '12419.264069264069', unit: 'so‘m/kg', published: true })
+    expect(displayChange(row, true)).toMatchObject({ value: '83.333333333332', unit: 'so‘m/kg', basis: 'published', direction: 'up' })
+  })
+
+  it('is the districts’ benchmark only on their basis', () => {
+    const snapshotOnly = parseRegionRows(regionsResult([TASHKENT])).rows[0]
+    const withText: RegionObservation = parseRegionRows(
+      regionsResult([[...TASHKENT, '12419.264069264069', 'so‘m/kg', '2026-11-25', '2026-11-18', '83.333333333332']], PUBLISHED),
+    ).rows[0]
+    const week = parseObservations(observationsResult()).filter((r) => r.period === '2026-11-23')
+    // Districts in their published so‘m/kg: a region row in so‘m/t is not put beside them.
+    expect(benchmarkOf(snapshotOnly, week, true)).toBeNull()
+    expect(benchmarkOf(withText, week, true)?.value).toEqual({ value: '12419.264069264069', unit: 'so‘m/kg', published: true })
+    // Districts in the snapshot unit: the region row's snapshot value, never its text.
+    expect(benchmarkOf(withText, week, false)?.value).toEqual({ value: '12419264.0693', unit: 'so‘m/t', published: false })
+    expect(benchmarkOf({ ...snapshotOnly, unit: 'so‘m/l' }, week, false)).toBeNull()
+    expect(benchmarkOf({ ...withText, publishedUnit: 'so‘m/10 dona' }, week, true)).toBeNull()
+    expect(benchmarkOf(undefined, week, true)).toBeNull()
+    expect(benchmarkOf(withText, [], true)).toBeNull()
+  })
+})
+
+describe('week names', () => {
+  it('names a week by its seven days, across a month and a year end', () => {
+    expect(formatWeekUz('2026-11-23')).toBe('23–29-noyabr 2026 haftasi')
+    expect(formatWeekUz('2026-11-30')).toBe('30-noyabr – 6-dekabr 2026 haftasi')
+    expect(formatWeekUz('2025-12-29')).toBe('29-dekabr 2025 – 4-yanvar 2026 haftasi')
+    expect(formatWeekUz(null)).toBe('–')
+  })
+})

@@ -1,6 +1,7 @@
 /**
- * Tashkent city districts: SOATO code → OpenStreetMap relation. Observations join the map by SOATO code; names are
- * labels only (the sources spell them differently: «Sirg‘ali tumani» in narx.stat.uz, «Sergeli tumani» in OSM).
+ * Tashkent city districts: SOATO code → OpenStreetMap relation, with their own boundary file. Observations join the map
+ * by SOATO code through the national index (`districtIndex.ts`, whose Tashkent rows equal these); names are labels only
+ * (the sources spell them differently: «Sirg‘ali tumani» in narx.stat.uz, «Sergeli tumani» in OSM).
  *
  * - `soato` and `statName`: the narx.stat.uz files' `saoto` and `hudud` columns (daraja = tuman, viloyat = Toshkent
  *   shahri), first seen in `narxtahlil-2026-11-25.csv` (sha256 6da1e8441ca08dd54f17ed24cf755c02c8b3a2231aa8b01e141ee4cfd70372d1)
@@ -9,10 +10,7 @@
  * - `osmRelation`, `osmVersion`, `osmName`: the relation in `public/geo/toshkent-tumanlari.osm.geojson` (see
  *   `public/geo/PROVENANCE.md`). OSM carries no `ref:soato` tag on these relations.
  * - `legacyNames`: the bare names of the older narxtahlil.uz extract (`data/reference/tuman-kuzatuv.csv`, quarantined),
- *   which has no codes.
- *
- * A row without a code (narx.stat.uz rows until the snapshot carries `soato`, contract 2.4.0) joins by name: the stat
- * agency's own spelling, the bare label or a legacy name, exactly, after one apostrophe form and single spaces.
+ *   which has no codes. Kept as provenance; no screen reads that extract, so no row joins by them.
  */
 export interface DistrictKey {
   soato: string
@@ -46,30 +44,7 @@ export const TASHKENT_DISTRICTS: readonly DistrictKey[] = [
   { soato: '1726294', label: 'Chilonzor', statName: 'Chilonzor tumani', statLine: 135, osmRelation: 2441810, osmVersion: 88, osmName: 'Chilonzor Tumani', legacyNames: ['Chilonzor'] },
 ]
 
-const BY_SOATO = new Map(TASHKENT_DISTRICTS.map((d) => [d.soato, d]))
-const BY_RELATION = new Map(TASHKENT_DISTRICTS.map((d) => [d.osmRelation, d]))
 /** One apostrophe form (‘ ’ ' ʻ ʼ ` → ‘) and single spaces; nothing else is changed. */
 export function normalizeName(name: string): string {
   return name.replace(/[‘’'ʻʼ`]/g, '‘').replace(/\s+/g, ' ').trim()
-}
-
-const BY_NAME = new Map(
-  TASHKENT_DISTRICTS.flatMap((d) => [d.statName, d.label, ...d.legacyNames].map((n) => [normalizeName(n), d] as const)),
-)
-
-export function districtBySoato(soato: string | null | undefined): DistrictKey | null {
-  return (soato && BY_SOATO.get(soato)) || null
-}
-
-export function districtByRelation(relation: number): DistrictKey | null {
-  return BY_RELATION.get(relation) ?? null
-}
-
-/**
- * The district of an observation row: by its SOATO code when it has one (a code that is not a Tashkent district gives
- * null, never a name match); otherwise by its exact name (see above).
- */
-export function districtForRow(row: { soato: string | null; district: string }): DistrictKey | null {
-  if (row.soato) return districtBySoato(row.soato)
-  return BY_NAME.get(normalizeName(row.district)) ?? null
 }
