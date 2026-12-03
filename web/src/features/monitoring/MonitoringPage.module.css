@@ -152,15 +152,6 @@
   font-weight: var(--tz-weight-regular);
 }
 
-/* The global `code` rule belongs to the intro's dark theme; workspace codes are light chips. */
-.page code {
-  padding: 1px 4px;
-  border-radius: var(--tz-radius-xs);
-  background: var(--tz-color-surface-sunken);
-  color: var(--tz-color-ink-2);
-  font: var(--tz-weight-regular) var(--tz-text-xs) / 1.4 var(--tz-font-mono);
-}
-
 /* A headline figure with its as-of date under it (Jami R). */
 .figureStack {
   display: inline-flex;
