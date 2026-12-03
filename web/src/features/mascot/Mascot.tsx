@@ -41,7 +41,8 @@ type Renderer = 'static' | 'webgl' | 'lost'
 export function Mascot({ state, size = 'md', label }: { state: MascotState; size?: MascotSize; label?: string }) {
   const reducedMotion = useReducedMotionPreference()
   const wide = useWide()
-  const allow3d = size !== 'sm' && wide && !reducedMotion
+  // Every size runs in 3D on a wide screen; phones and reduced motion keep the static picture.
+  const allow3d = wide && !reducedMotion
   const [webgl, setWebgl] = useState(false)
   const [failed, setFailed] = useState(false)
   const [renderer, setRenderer] = useState<Renderer>('static')

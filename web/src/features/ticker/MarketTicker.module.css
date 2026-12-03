@@ -162,12 +162,21 @@ button.body:focus-visible {
   color: var(--tz-color-ink-3);
 }
 
+/* A comparable change is a pill: soft green up, soft red down, neutral flat; the arrow and sign say it in words. */
+.change[data-direction] {
+  padding: 0 var(--tz-space-1);
+  border-radius: var(--tz-radius-sm);
+  background: var(--tz-color-canvas);
+}
+
 .change[data-direction='up'] {
   color: var(--tz-color-up-text);
+  background: var(--tz-color-up-soft);
 }
 
 .change[data-direction='down'] {
   color: var(--tz-color-down-text);
+  background: var(--tz-color-down-soft);
 }
 
 .interval {
@@ -227,4 +236,23 @@ button.body:focus-visible {
   padding: var(--tz-space-1) var(--tz-space-2);
   font: var(--tz-type-caption);
   color: var(--tz-color-ink-2);
+}
+
+/* The sparkline takes the direction of the latest comparable change. */
+.spark[data-direction='up'] .line {
+  stroke: var(--tz-color-up);
+}
+
+.spark[data-direction='down'] .line {
+  stroke: var(--tz-color-down);
+}
+
+.spark[data-direction='up'] .band {
+  fill: var(--tz-color-up-soft);
+  stroke: var(--tz-color-up);
+}
+
+.spark[data-direction='down'] .band {
+  fill: var(--tz-color-down-soft);
+  stroke: var(--tz-color-down);
 }
