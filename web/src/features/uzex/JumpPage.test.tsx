@@ -116,6 +116,11 @@ describe('JumpPage', () => {
     expect(evidence).toMatch(/^\/uzex\/E1\?/)
     expect(evidence).toContain('episode=E1%3A2024-01-03')
     expect(evidence.endsWith('#dalil')).toBe(true)
+    // GAPS 04.5: the episode's price explanation, prefilled on dna's request page
+    const explain = new URL(within(e1).getByRole('link', { name: 'Narx izohi' }).getAttribute('href')!, 'http://x')
+    expect(explain.pathname).toBe('/narx-izohi')
+    expect(explain.searchParams.get('entity')).toBe('E1')
+    expect(explain.searchParams.get('start')).toBe('2024-01-03')
     expect(within(e1).getByRole('img').getAttribute('aria-label')).toContain('2 ta ketma-ket')
     // A seller without a rise on those days says so; nothing ties it to the other seller's episode.
     expect(within(e2).getByText('Tanlangan kunlarda o‘sish epizodi yo‘q.')).toBeTruthy()

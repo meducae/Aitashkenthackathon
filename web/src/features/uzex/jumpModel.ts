@@ -60,6 +60,27 @@ export function jumpHref(episode: Pick<Episode, 'dataset_id' | 'product_key' | '
   return `/uzex/davr?${p.toString()}`
 }
 
+/** GAPS 04.5: the price explanation (/narx-izohi, dna's request page) prefilled for an episode or a signal: dataset,
+ * product, the enterprise, the price type and the event window; a synthetic item keeps the synthetic mode (eval=1).
+ * The explanation describes the price; it is never a finding about the enterprise. */
+export function explanationHref(target: {
+  dataset_id: string
+  product_key: string
+  entity_id?: string | null
+  price_type?: string | null
+  start_date: string
+  end_date: string
+  data_class: string
+}): string {
+  const p = new URLSearchParams({ dataset: target.dataset_id, product: target.product_key })
+  if (target.entity_id) p.set('entity', target.entity_id)
+  if (target.price_type) p.set('price_type', target.price_type)
+  p.set('start', target.start_date)
+  p.set('end', target.end_date)
+  if (target.data_class === 'synthetic_evaluation') p.set('eval', '1')
+  return `/narx-izohi?${p.toString()}`
+}
+
 /** One price scale for every panel, so the sellers compare on the same axis (observed prices only, 2 % margin). */
 export function sharedPriceRange(rows: readonly Pick<MatrixRow, 'cells'>[]): { min: number; max: number } | null {
   const prices = rows.flatMap((r) => r.cells.filter((c) => c.status === 'observed' && c.price != null).map((c) => Number(c.price)))
