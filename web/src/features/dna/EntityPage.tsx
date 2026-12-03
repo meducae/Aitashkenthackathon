@@ -692,8 +692,9 @@ export default function EntityPage() {
           title="Bu do‘kon uchun kuzatuv yuklanmagan"
           description="Do‘kon narx tarixi faqat uning o‘z e’lon qilingan narxlaridan tuziladi."
           action={
-            // Retail prices are uploaded on the retail page (session fiscal), others on the sources page.
-            <Link href={ds?.market_type === 'retail' ? '/chakana?yuklash=1' : '/manbalar'}>Narx kuzatuvlarini yuklash</Link>
+            // The sources page lists every source, its freshness and its loads. No screen in the final stores a store's
+            // own prices into its history, so the action promises no upload.
+            <Link href="/manbalar">Ma’lumot va metodologiya</Link>
           }
         />
       ) : (

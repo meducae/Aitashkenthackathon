@@ -277,8 +277,9 @@ describe('EntityPage', () => {
     renderAt('/korxonalar/E5?dataset=retail_shelf&product=sugar')
     expect(await screen.findByRole('heading', { name: 'Bu do‘kon uchun kuzatuv yuklanmagan' })).toBeTruthy()
     expect(screen.queryByText(/Narx qarorlari \(/)).toBeNull()
-    // Directive 06 frame 5: the upload action for a retail store (the retail page's upload panel).
-    expect(screen.getByRole('link', { name: 'Narx kuzatuvlarini yuklash' }).getAttribute('href')).toBe('/chakana?yuklash=1')
+    // The sources page for every market type; the hidden retail page is never linked (PRODUCT.md, final round).
+    expect(screen.getByRole('link', { name: 'Ma’lumot va metodologiya' }).getAttribute('href')).toBe('/manbalar')
+    expect(screen.queryByRole('link', { name: /yuklash/i })).toBeNull()
   })
 
   it('opens the stores of one district from the district evidence flow (directive 06 frame 5)', async () => {
