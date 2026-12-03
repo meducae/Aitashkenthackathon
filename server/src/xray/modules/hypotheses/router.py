@@ -3,6 +3,7 @@ investigations.api inside the service; the route permission is the first gate.""
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -124,10 +125,13 @@ def get_observed_expected(
     event_id: str,
     request: Request,
     run_id: OptionalId = None,
+    frame: date | None = Query(None, description="Replay frame: recorded observations dated on or before it"),
     principal: Principal = Depends(require("cases.read")),
     conn: Connection = DB,
 ) -> ObservedExpected:
-    return observed.observed_expected(conn, _actor(principal, request), _case(case_id), event_id, run_id)
+    return observed.observed_expected(
+        conn, _actor(principal, request), _case(case_id), event_id, run_id, frame
+    )
 
 
 @router.post(

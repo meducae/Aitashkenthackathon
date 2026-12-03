@@ -33,7 +33,7 @@ from xray.core.errors import Conflict, NotFound, TooManyRequests, UnprocessableD
 from xray.db.schema import ana, hyp, iam, inv, ops
 from xray.modules.hypotheses import demo, events, observed, service, sources
 from xray.modules.hypotheses.events import ResolvedSource
-from xray.modules.hypotheses.observed import NO_FACTORS_UZ
+from xray.modules.hypotheses.observed import NO_FACTORS_UZ, NOT_EVALUATED_AT_FRAME_UZ
 from xray.modules.hypotheses.service import JOB_KIND, MAX_ACTIVE_JOBS
 from xray.modules.hypotheses.testing import EVENTS, build_hypothesis_world
 from xray.modules.iam.permissions import permissions_for
@@ -1020,6 +1020,239 @@ def test_observed_expected_shows_the_series_and_the_runs_explanation(
         params={"run_id": run["run_id"]},
     )
     assert foreign.status_code == 404 and foreign.json()["code"] == "hypothesis_run_not_found"
+
+
+SPIKE_ID = "q_spike_s5"
+
+
+@pytest.fixture(scope="module")
+def quality_snapshot(engine: Any, tmp_path_factory: pytest.TempPathFactory, hyp_snapshot: str) -> str:
+    """Section 20 world: the scenario plus a x10 duplicate of S5's first event observation, quarantined by a rule
+    with the reviewer's keep_quarantined decision, and S5's baseline observation accepted with limitations."""
+    path: Path = tmp_path_factory.mktemp("hyp_quality") / "world.duckdb"
+    build_hypothesis_world(path)
+    con = duckdb.connect(str(path))
+    try:
+        where = "dataset_id = 'hyp_world' AND product_key = ? AND price_type = ? AND entity_id = ? AND obs_date = ?"
+        key = [SPEC.product_key, SPEC.price_type, SPEC.entity_ids[0]]
+        con.execute(
+            "INSERT INTO obs.price_observations SELECT * REPLACE (? AS observation_id, price * 10 AS price,"
+            " price_value * 10 AS price_value, 'quarantined' AS reliability_state, false AS eligible)"
+            f" FROM obs.price_observations WHERE {where}",
+            [SPIKE_ID, *key, SPEC.start],
+        )
+        con.execute(
+            f"UPDATE obs.price_observations SET reliability_state = 'accepted_with_limitations' WHERE {where}",
+            [*key, SPEC.start - timedelta(days=7)],
+        )
+        con.execute(
+            "INSERT INTO meta.quality_rules VALUES ('Q01_price_outlier', 'hyp_world', 'Narx chegaradan tashqarida',"
+            " 'B', 'high', true, 1, NULL)"
+        )
+        con.execute(
+            "INSERT INTO meta.quality_findings VALUES ('Q01_price_outlier', 'hyp_world', ?, 'narx 10x',"
+            " 'keep_quarantined', TIMESTAMPTZ '2026-12-03 08:00:00+05', 'quarantined')",
+            [SPIKE_ID],
+        )
+        states = con.execute(
+            "SELECT reliability_state, count(*) FROM obs.price_observations WHERE reliability_state <> 'accepted'"
+            " GROUP BY 1 ORDER BY 1"
+        ).fetchall()
+        assert states == [("accepted_with_limitations", 1), ("quarantined", 1)]
+    finally:
+        con.close()
+    with engine.begin() as conn:
+        conn.execute(
+            insert(ana.snapshots).values(
+                id="snp_hypotheses_quality",
+                status="ready",
+                code_version="test",
+                inputs={"fixture": "hypotheses-quality"},
+                path=str(path),
+                is_current=False,
+            )
+        )
+    return "snp_hypotheses_quality"
+
+
+def test_observed_expected_keeps_quarantined_spikes_out_and_draws_chart_primitives_within_a_frame(
+    client: Any, users: Any, engine: Any, hyp_snapshot: str, quality_snapshot: str
+) -> None:
+    """Section 20: a quarantined x10 spike never enters the event or its series. It is an excluded marker with its
+    rule and the reviewer's decision, placed by date and never drawn as a price. A limited observation stays in
+    the series, is disclosed on the event and marked. Regions, residuals and the disclosure fields are shaped for
+    PriceChart, and a replay frame shows the observations recorded by its date."""
+    users.login(client, ["analyst"])
+    clean = _event(client, _case(client))
+    _make_current(engine, quality_snapshot)
+    try:
+        case_id = _case(client)
+        event = _event(client, case_id)
+        moved = ("price_before", "price_after", "percentage_change", "source_observation_count")
+        assert {k: event[k] for k in moved} == {k: clean[k] for k in moved}
+        assert SPIKE_ID not in event["source_observation_ids"]
+        assert event["data_quality_status"] == "passed_with_limitations"
+        assert event["data_quality_notes"][0] == "1 ta kuzatuv holati «accepted» emas."
+
+        url = f"{BASE}/cases/{case_id}/market-events/{event['event_id']}/observed-expected"
+        unevaluated = client.get(url).json()
+        assert unevaluated["run_id"] is None and unevaluated["quality_markers_total"] == 2
+        assert [r["kind"] for r in unevaluated["regions"]] == ["baseline", "event"]
+        assert all(r["evidence_ids"] == [] for r in unevaluated["regions"])
+
+        run = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H01", "H14"]).json()
+        shown = client.get(url).json()
+        assert shown["run_id"] == run["run_id"] and shown["as_of"] == run["as_of"] and shown["frame"] is None
+        assert shown["dataset_id"] == "hyp_world" and shown["period"] == {
+            "start": (SPEC.start - timedelta(days=7) - timedelta(weeks=12)).isoformat(),
+            "end": event["observation_end"],
+        }
+        values = [p["value"] for p in shown["observed"]]
+        assert SPIKE_ID not in {p["observation_id"] for p in shown["observed"]}
+        assert max(values) < 2 * min(values)  # the x10 artefact is not a point
+
+        markers = {m["observation_id"]: m for m in shown["quality_markers"]}
+        assert shown["quality_markers_total"] == len(markers) == 2
+        spike = markers.pop(SPIKE_ID)
+        assert spike["date"] == SPEC.start.isoformat() and spike["entity_id"] == SPEC.entity_ids[0]
+        assert spike["excluded"] and spike["reliability_state"] == "quarantined"
+        assert spike["findings"] == [
+            {
+                "rule_id": "Q01_price_outlier",
+                "title_uz": "Narx chegaradan tashqarida",
+                "classification": "B",
+                "decision": "keep_quarantined",
+                "resulting_state": "quarantined",
+            }
+        ]
+        assert spike["label_uz"] == "Karantinda: Narx chegaradan tashqarida"
+        assert not {"price", "value"} & set(spike)  # placed by date only
+        (limited,) = markers.values()
+        assert limited["date"] == (SPEC.start - timedelta(days=7)).isoformat()
+        assert not limited["excluded"] and limited["reliability_state"] == "accepted_with_limitations"
+        assert limited["findings"] == [] and limited["label_uz"] == "Cheklov bilan qabul qilingan"
+        assert limited["observation_id"] in {p["observation_id"] for p in shown["observed"]}
+
+        regions = shown["regions"]
+        assert [r["kind"] for r in regions[:2]] == ["baseline", "event"]
+        assert all(r["kind"] == "evidence" for r in regions[2:])
+        on_event = regions[1]
+        assert (on_event["start"], on_event["end"]) == (event["observation_start"], event["observation_end"])
+        assert on_event["source"]["origin"] == "analyst_interval" and regions[0]["source"] is None
+        assert {"H01", "H14"} <= set(on_event["used_by"])
+        graph = client.get(f"{BASE}/cases/{case_id}/evidence-graph", params={"run_id": run["run_id"]}).json()
+        dated = {
+            e["evidence_id"]
+            for e in graph["evidence"]
+            if e["observation_period"] and e["kind"] != "source_observations"
+        }
+        assert dated and dated == {i for r in regions for i in r["evidence_ids"]}
+
+        path = {p["date"]: p for p in shown["expected_path"]}
+        residuals = shown["residual_path"]
+        assert residuals and [r["date"] for r in residuals] == [d for d, p in path.items() if p["observed"]]
+        for r in residuals:
+            p = path[r["date"]]
+            assert r["residual_pct"] == pytest.approx(100 * (p["observed"] / p["expected"] - 1))
+            assert r["band_low_pct"] == pytest.approx(100 * (p["expected_low"] / p["expected"] - 1))
+            assert r["band_low_pct"] <= 0 <= r["band_high_pct"]
+
+        early = date.fromisoformat(run["as_of"]) - timedelta(days=1)
+        refused = client.get(url, params={"run_id": run["run_id"], "frame": early.isoformat()})
+        assert refused.status_code == 422 and refused.json()["code"] == "invalid_frame"
+        assert refused.json()["run_as_of"] == run["as_of"]
+        assert date.fromisoformat(run["as_of"]) > SPEC.start  # the event's week was available only after it
+        framed = client.get(
+            url, params={"frame": SPEC.start.isoformat()}
+        ).json()  # a recorded observation date
+        assert framed["run_id"] is None and framed["frame"] == SPEC.start.isoformat()
+        assert framed["expected"] is None
+        assert framed["expected_unavailable_reason_uz"] == NOT_EVALUATED_AT_FRAME_UZ
+        assert framed["residual_path"] == [] and all(r["evidence_ids"] == [] for r in framed["regions"])
+        assert framed["observed"][-1]["date"] == SPEC.start.isoformat()  # the frame shows its own observation
+        assert framed["observed"] == [p for p in shown["observed"] if p["date"] <= SPEC.start.isoformat()]
+        assert framed["quality_markers_total"] == 2  # the spike is dated at the frame
+        before = client.get(url, params={"frame": (SPEC.start - timedelta(days=8)).isoformat()}).json()
+        assert before["quality_markers_total"] == 0  # both marked observations are dated later
+        at_run = client.get(url, params={"frame": run["as_of"]}).json()
+        assert at_run["run_id"] == run["run_id"] and at_run["quality_markers_total"] == 2
+    finally:
+        _make_current(engine, hyp_snapshot)
+
+
+def test_a_run_records_the_dna_parameter_set_known_by_the_event_start_by_id(
+    client: Any, users: Any, engine: Any, hyp_snapshot: str
+) -> None:
+    """Decision 42: a run records each listed enterprise's stored DNA parameter set known by the event start, by id
+    (none: unavailable, with DNA's reason). The newest known set wins; a set estimated from rows after the event start
+    is not used; a run keeps the id it saw when newer sets appear. The set's window is a chart region."""
+    users.login(client, ["analyst", "data_operator"])  # cases and evaluation; DNA estimation is screening.run
+    case_id = _case(client)
+    event = _event(client, case_id)
+    entity = SPEC.entity_ids[0]
+    key = f"dna:{entity}"
+
+    def recorded(run_id: str) -> dict[str, Any]:
+        graph = client.get(f"{BASE}/cases/{case_id}/evidence-graph", params={"run_id": run_id}).json()
+        (item,) = [e for e in graph["evidence"] if e["shared_key"] == key]
+        return dict(item)
+
+    def estimated(window_end: date) -> str:
+        resp = client.post(
+            f"{BASE}/market-dna/estimate",
+            json={
+                "dataset_id": "hyp_world",
+                "entity_id": [entity],
+                "product_key": [SPEC.product_key],
+                "window_end": window_end.isoformat(),
+            },
+        )
+        assert resp.status_code == 202, resp.text
+        row = jobs.claim(engine, [resp.json()["kind"]])
+        assert row is not None and jobs.run_one(engine, row) == "succeeded"
+        page = client.get(
+            f"{BASE}/market-dna/profiles",
+            params={
+                "dataset_id": "hyp_world",
+                "entity_id": entity,
+                "product_key": SPEC.product_key,
+                "price_type": SPEC.price_type,
+            },
+        ).json()
+        return str(page["items"][0]["id"])  # the newest
+
+    first = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H14"]).json()
+    absent = recorded(first["run_id"])
+    assert absent["kind"] == "analytic_result" and absent["values"]["parameter_set_id"] is None
+    assert absent["open_ref"]["kind"] == "none" and absent["observation_period"] is None
+    assert "DNK" in absent["limitations_uz"][0] and absent["used_by"] == []  # DNA's own 404 detail
+
+    before_event = SPEC.start - timedelta(days=14)
+    p1 = estimated(before_event)
+    second = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H14"]).json()
+    found = recorded(second["run_id"])
+    assert found["values"]["parameter_set_id"] == p1 and found["open_ref"] == {
+        "kind": "dna_profile",
+        "id": p1,
+        "dataset_id": None,
+        "observation_ids": [],
+    }
+    assert found["values"]["known_by"] == SPEC.start.isoformat()
+    assert date.fromisoformat(found["observation_period"]["end"]) <= before_event
+
+    p2 = estimated(before_event)  # a newer set, known by the event start
+    p3 = estimated(SPEC.end)  # the newest, but estimated from rows the event start had not seen
+    third = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H14"]).json()
+    assert len({p1, p2, p3}) == 3 and recorded(third["run_id"])["values"]["parameter_set_id"] == p2
+    assert recorded(second["run_id"])["values"]["parameter_set_id"] == p1  # the run keeps the set it saw
+
+    url = f"{BASE}/cases/{case_id}/market-events/{event['event_id']}/observed-expected"
+    regions = client.get(url, params={"run_id": second["run_id"]}).json()["regions"]
+    (region,) = [r for r in regions if found["evidence_id"] in r["evidence_ids"]]
+    assert region["kind"] == "evidence" and (region["start"], region["end"]) == (
+        found["observation_period"]["start"],
+        found["observation_period"]["end"],
+    )
 
 
 # ------------------------------------------------------------------------------------------------ demo data

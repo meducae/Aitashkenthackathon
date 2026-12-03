@@ -1,5 +1,71 @@
 {
  "$defs": {
+  "ChartRegion": {
+   "description": "A dated window drawn behind the price (PriceChart's region primitive). baseline and event are the event's own\nwindows. Evidence measured over the baseline is listed on the baseline region. Evidence measured over the event\nwindow, or from the baseline to the event's end, is listed on the event region. Evidence over any other period\ngets a region of its own, one per period and data class. The event's own observation set is never a region:\nthe observed series shows it.",
+   "properties": {
+    "start": {
+     "format": "date",
+     "title": "Start",
+     "type": "string"
+    },
+    "end": {
+     "format": "date",
+     "title": "End",
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "baseline",
+      "event",
+      "evidence"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "evidence_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Evidence Ids",
+     "type": "array"
+    },
+    "used_by": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Used By",
+     "type": "array"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/EventOriginRef"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    }
+   },
+   "required": [
+    "start",
+    "end",
+    "kind",
+    "label_uz",
+    "data_class"
+   ],
+   "title": "ChartRegion",
+   "type": "object"
+  },
   "DateRange": {
    "properties": {
     "start": {
@@ -49,6 +115,121 @@
     "label_uz"
    ],
    "title": "EventMarker",
+   "type": "object"
+  },
+  "EventOriginRef": {
+   "properties": {
+    "origin": {
+     "enum": [
+      "signal",
+      "surveillance_episode",
+      "analyst_interval",
+      "simulation_run"
+     ],
+     "title": "Origin",
+     "type": "string"
+    },
+    "engine": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Engine"
+    },
+    "signal_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Signal Id"
+    },
+    "signal_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Signal Key"
+    },
+    "episode_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Episode Id"
+    },
+    "episode_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Episode Key"
+    },
+    "screening_run_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Screening Run Id"
+    },
+    "simulation_run_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Simulation Run Id"
+    },
+    "rule_version": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Rule Version"
+    }
+   },
+   "required": [
+    "origin"
+   ],
+   "title": "EventOriginRef",
    "type": "object"
   },
   "ExpectedMovement": {
@@ -296,6 +477,138 @@
    "title": "Provenance",
    "type": "string"
   },
+  "QualityFindingRef": {
+   "properties": {
+    "rule_id": {
+     "title": "Rule Id",
+     "type": "string"
+    },
+    "title_uz": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Title Uz"
+    },
+    "classification": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Classification"
+    },
+    "decision": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Decision"
+    },
+    "resulting_state": {
+     "title": "Resulting State",
+     "type": "string"
+    }
+   },
+   "required": [
+    "rule_id",
+    "title_uz",
+    "classification",
+    "decision",
+    "resulting_state"
+   ],
+   "title": "QualityFindingRef",
+   "type": "object"
+  },
+  "QualityMarker": {
+   "description": "An observation in the shown window that data quality excluded, limited or reviewed (PriceChart's\ndata-quality marker). It is placed by date only: an excluded price may be an artefact, so it is never drawn as a\nprice. States and decisions are the snapshot's, so the reviewer's decisions are those built into it.",
+   "properties": {
+    "date": {
+     "format": "date",
+     "title": "Date",
+     "type": "string"
+    },
+    "observation_id": {
+     "title": "Observation Id",
+     "type": "string"
+    },
+    "entity_id": {
+     "title": "Entity Id",
+     "type": "string"
+    },
+    "reliability_state": {
+     "title": "Reliability State",
+     "type": "string"
+    },
+    "excluded": {
+     "title": "Excluded",
+     "type": "boolean"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "findings": {
+     "items": {
+      "$ref": "#/$defs/QualityFindingRef"
+     },
+     "title": "Findings",
+     "type": "array"
+    }
+   },
+   "required": [
+    "date",
+    "observation_id",
+    "entity_id",
+    "reliability_state",
+    "excluded",
+    "label_uz",
+    "findings"
+   ],
+   "title": "QualityMarker",
+   "type": "object"
+  },
+  "ResidualPoint": {
+   "description": "Observed against expected on one published period of the expected path, in percent of the expected price:\nresidual_pct = 100 * (observed / expected - 1). The band is the path's 95 % band in the same terms, so a point\ninside it moved as the drivers predict. A period without an observation is left out: a gap, never filled. Draw it\nas a baseline series around 0.",
+   "properties": {
+    "date": {
+     "format": "date",
+     "title": "Date",
+     "type": "string"
+    },
+    "residual_pct": {
+     "title": "Residual Pct",
+     "type": "number"
+    },
+    "band_low_pct": {
+     "title": "Band Low Pct",
+     "type": "number"
+    },
+    "band_high_pct": {
+     "title": "Band High Pct",
+     "type": "number"
+    }
+   },
+   "required": [
+    "date",
+    "residual_pct",
+    "band_low_pct",
+    "band_high_pct"
+   ],
+   "title": "ResidualPoint",
+   "type": "object"
+  },
   "SeriesPoint": {
    "properties": {
     "date": {
@@ -394,6 +707,7 @@
    "type": "object"
   }
  },
+ "description": "Dates: an observation's `date` (observed, quality_markers) is its stored obs_date, which the warehouse contract\nmakes the period's first day (week: its first day, an ISO Monday in our weekly data; month: the 1st; day: the\nday). expected_path and residual_path dates are the explanation grid's period starts (ISO Monday weeks, 1st of the\nmonth, the day), so they line up with observations dated at period starts. event_markers and regions are calendar\ndates, inclusive, as the event defines them (a weekly window Monday to Sunday holds the observation dated that\nMonday). A replay frame cuts at observation dates, so a frame on a recorded date shows that observation.",
  "properties": {
   "case_id": {
    "title": "Case Id",
@@ -482,6 +796,81 @@
    },
    "title": "Factor Timeline",
    "type": "array"
+  },
+  "dataset_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Dataset Id"
+  },
+  "period": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/DateRange"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "as_of": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "As Of"
+  },
+  "frame": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Frame"
+  },
+  "residual_path": {
+   "items": {
+    "$ref": "#/$defs/ResidualPoint"
+   },
+   "title": "Residual Path",
+   "type": "array"
+  },
+  "regions": {
+   "items": {
+    "$ref": "#/$defs/ChartRegion"
+   },
+   "title": "Regions",
+   "type": "array"
+  },
+  "quality_markers": {
+   "items": {
+    "$ref": "#/$defs/QualityMarker"
+   },
+   "title": "Quality Markers",
+   "type": "array"
+  },
+  "quality_markers_total": {
+   "default": 0,
+   "title": "Quality Markers Total",
+   "type": "integer"
   }
  },
  "required": [
