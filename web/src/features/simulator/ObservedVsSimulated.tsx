@@ -155,6 +155,7 @@ export function ObservedVsSimulated({
           </div>
           <PriceChart
             title={`Simulyatsiya: ${name} · bazaviy va ssenariy (o‘rtacha, ssenariy oralig‘i 2,5–97,5%)`}
+            pointNoun="davr (simulyatsiya)"
             series={simulated}
             unit={unit}
             disclosure={{

@@ -16,8 +16,18 @@ vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
 vi.mock('../../charts/PriceChart', () => ({
-  PriceChart: ({ title, series, unit }: { title: string; series: { id: string; label: string; points: unknown[] }[]; unit: string | null }) => (
-    <figure aria-label={title}>
+  PriceChart: ({
+    title,
+    series,
+    unit,
+    pointNoun = 'kuzatuv',
+  }: {
+    title: string
+    series: { id: string; label: string; points: unknown[] }[]
+    unit: string | null
+    pointNoun?: string
+  }) => (
+    <figure aria-label={title} data-point-noun={pointNoun}>
       {series.map((s) => (
         <span key={s.id}>{`${s.label}: ${s.points.length} · ${unit ?? ''}`}</span>
       ))}
@@ -442,6 +452,8 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     expect(within(panel).getByText(/Kalibrlash manbalari joriy snapshotda o‘zgarmagan/)).toBeTruthy()
     expect(within(panel).getByText('Kuzatilgan narx qatori yo‘q')).toBeTruthy()
     const sim = await within(panel).findByRole('figure', { name: 'Simulyatsiya: shakar · bazaviy va ssenariy (o‘rtacha, ssenariy oralig‘i 2,5–97,5%)' })
+    // Its summary counts simulated periods, never «kuzatuv».
+    expect(sim.getAttribute('data-point-noun')).toBe('davr (simulyatsiya)')
     expect(sim.textContent).toContain(`Ssenariy: ${weeks.length}`)
     expect(sim.textContent).toContain('Bazaviy:')
     expect(sim.textContent).toContain('Oraliq 2,5%:')
@@ -484,6 +496,7 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Kuzatilgan va hisoblangan' }))
     // titled by the series' own Uzbek name from the server, never the raw product key
     const observed = await screen.findByRole('figure', { name: 'Kuzatilgan: Shakar · Shakar: O‘rtacha bozor narxi · oylik' })
+    expect(observed.getAttribute('data-point-noun')).toBe('kuzatuv')
     expect(observed.textContent).toContain('Kuzatilgan narx: 2 · so‘m/t')
     const q = calls.find((c) => c.url.pathname.endsWith('/observations/series'))!.url.searchParams
     expect([q.get('dataset_id'), q.get('product_key'), q.get('price_type'), q.get('freq')]).toEqual(['siat_3780', 'sugar~62e875a1', 'average_market', 'month'])
