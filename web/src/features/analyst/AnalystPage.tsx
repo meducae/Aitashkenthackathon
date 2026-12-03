@@ -37,8 +37,8 @@ import {
   useObservationDatasets,
   useSession,
   useSessions,
-  useSuggestions,
   useStoredResults,
+  useSuggestions,
 } from './api'
 import { BlockActionsProvider } from './blocks'
 import { Canvas } from './Canvas'
@@ -344,7 +344,6 @@ export default function AnalystPage() {
     return [...persisted, streamed]
   }, [exchanges, live])
   const shown = items.find((item) => item.key === current.turn) ?? items[items.length - 1] ?? null
-
   // Mezon's «Dalil tayyor» needs the answer's cited results loaded with rows (the inspector reads the same queries)
   const citedIds = useMemo(() => turnResultIds(shown?.blocks ?? []), [shown?.blocks])
   const evidence = evidenceState(useStoredResults(citedIds))
@@ -355,6 +354,7 @@ export default function AnalystPage() {
     panel?.scrollIntoView?.({ block: 'start', behavior: still ? 'auto' : 'smooth' })
     panel?.focus({ preventScroll: true })
   }, [pickBlock])
+
   const ask = useCallback(
     async (question: string, selection?: ChartSelection) => {
       const trimmed = question.trim()
@@ -453,7 +453,9 @@ export default function AnalystPage() {
           {railOpen ? <SessionList activeId={sessionId} /> : null}
         </div>
 
-        <main className={styles.workspace} aria-label="Tahlil maydoni">
+        {/* a named region inside the shell's one <main> (WorkspaceLayout): a nested <main> is invalid and the
+            accessibility tree drops it, so the page had no main landmark at all */}
+        <section className={styles.workspace} aria-label="Tahlil maydoni">
           {session.isError ? <ErrorState title="Sessiya ochilmadi" description={problemMessage(session.error)} onRetry={() => void session.refetch()} /> : null}
           {sessionId && session.isLoading ? <Skeleton lines={6} /> : null}
           <TurnNav items={items} current={shown?.key ?? ''} onPick={pickTurn} />
@@ -526,7 +528,7 @@ export default function AnalystPage() {
             </div>
             {mode === 'deep' ? <p className={styles.muted}>Muqobil izohlar va sezgirlik ham tekshiriladi; ko‘proq vaqt oladi.</p> : null}
           </form>
-        </main>
+        </section>
 
         <Inspector blocks={shown?.blocks ?? []} selected={current.block} runId={shown?.runId ?? null} onClear={() => pickBlock(null)} />
       </div>

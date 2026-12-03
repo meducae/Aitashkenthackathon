@@ -208,6 +208,8 @@ describe('AnalystPage', () => {
     const user = userEvent.setup()
     renderPage()
     expect(await screen.findByRole('navigation', { name: 'Tahlil sessiyalari' })).toBeTruthy() // open on the start screen
+    expect(screen.getByRole('region', { name: 'Tahlil maydoni' })).toBeTruthy() // never a second <main> in the shell's
+    expect(document.querySelectorAll('main')).toHaveLength(0) // the page renders none; the shell renders the one
 
     expect(await screen.findByText('Shakar narxi qanday o‘zgardi?')).toBeTruthy()
     expect(screen.getByText(/Hozircha mumkin emas: Soliq fiskal cheklari/)).toBeTruthy()
@@ -338,8 +340,6 @@ describe('AnalystPage', () => {
     expect(screen.getByRole('button', { name: 'Yuborish' }).hasAttribute('disabled')).toBe(true)
     for (const button of screen.getAllByRole('button', { name: 'Shu savolni berish' })) expect(button.hasAttribute('disabled')).toBe(true)
   })
-})
-
 
   it('shows one clear state to a role without the analyst permission, with no composer or retry', async () => {
     stubApi({ forbidden: true })
@@ -351,6 +351,8 @@ describe('AnalystPage', () => {
     expect(screen.queryByText('Yangi tahlil')).toBeNull()
     expect(screen.queryByText('Bozor bo‘yicha savol bering')).toBeNull()
   })
+})
+
 describe('block registry', () => {
   it('shows a key metric’s quality notes beside it and marks demo results with the badge (§20, decision 53)', async () => {
     stubApi()
@@ -462,6 +464,10 @@ describe('research canvas', () => {
 
     await user.click(within(inspector).getByRole('button', { name: 'Butun javob' }))
     expect(within(inspector).queryByText('Ko‘rsatkich: Oxirgi haftadagi kotirovka')).toBeNull()
+
+    // Mezon: the cited results have loaded with rows, so «Dalilni ochish» is offered and moves focus to the evidence
+    await user.click(await screen.findByRole('button', { name: /Dalilni ochish/ }))
+    expect(document.activeElement).toBe(inspector)
   })
 
   it('lays out a saved answer once, after its dominant panel’s kind is known', async () => {
@@ -480,10 +486,6 @@ describe('research canvas', () => {
     expect(container.querySelector('[aria-busy="true"]')).toBeNull()
   })
 
-
-    // Mezon: the cited results have loaded with rows, so «Dalilni ochish» is offered and moves focus to the evidence
-    await user.click(await screen.findByRole('button', { name: /Dalilni ochish/ }))
-    expect(document.activeElement).toBe(inspector)
   it('moves between the session’s questions and collapses the session rail', async () => {
     stubApi({ turns: [...PERSISTED('Birinchi savol', 1), ...PERSISTED('Ikkinchi savol', 2)] })
     const user = userEvent.setup()

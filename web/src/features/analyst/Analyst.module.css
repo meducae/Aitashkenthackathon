@@ -546,18 +546,15 @@
 
 /* ---------------------------------------------------------------- composer */
 
-/* the command bar, docked under the canvas */
+/* the command bar under the canvas, in the flow: a bar stuck to the viewport covered the block scrolled under it (the
+   «Dalillar» heading at 1920×1080, accept06), and «Keyingi savollar» keeps follow-ups one click away */
 .composer {
   display: grid;
   gap: var(--tz-space-2);
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
   padding: var(--tz-space-2) var(--tz-space-3);
   background: var(--tz-color-surface);
   border: var(--tz-border-width) solid var(--tz-color-border);
   border-radius: var(--tz-radius-composer);
-  box-shadow: var(--tz-shadow-raised);
 }
 
 /* the question beside its controls; the box grows with the text (field-sizing) up to a cap */
