@@ -96,8 +96,9 @@ def _invariants(out: MarketWatchOut) -> None:
                     assert c.from_period is not None and c.from_period < c.to_period == row.latest.period
                     assert c.from_value is not None and c.to_value is not None and c.entities >= 1
                     assert c.abs_change == c.to_value - c.from_value
+                    assert c.missing_periods is not None and c.missing_periods >= 0
                 else:
-                    assert c.reason and c.pct_change is None
+                    assert c.reason and c.pct_change is None and c.missing_periods is None
             periods = [p.period for p in row.sparkline]
             assert periods == sorted(periods) and periods[-1] == row.latest.period  # recorded periods only
             assert row.coverage.periods_with_data == len(periods) <= row.coverage.periods_in_window

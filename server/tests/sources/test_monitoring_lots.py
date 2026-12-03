@@ -13,6 +13,7 @@ The page rows below are copied from the pages stored by the 2026-12-03 collectio
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -153,9 +154,10 @@ def test_the_cited_series_no_longer_merge_contracts() -> None:
         con.close()
 
 
-def test_stated_lots_join_contracts_and_same_day_differences_are_conflicts() -> None:
+def test_stated_lots_join_contracts_and_each_contract_of_one_seller_is_its_own_series() -> None:
     # The listing states "100" килограмм for 3 118 contracts; with that lot the two kg contracts are per-t prices
-    # beside 57080, and a day with two different prices of one seller and key is conflicting_price, not an average.
+    # beside 57080. One seller's contracts under one specification each keep their own per-t series (never one day's
+    # average of two contracts); only one contract with two prices on one day would be conflicting_price.
     contracts = {
         **AS_COLLECTED,
         "409213": ContractInfo("409213", UREA, "килограмм", LISTING, Decimal(100)),
@@ -165,14 +167,37 @@ def test_stated_lots_join_contracts_and_same_day_differences_are_conflicts() -> 
     try:
         rows = _series(con, "2026-11-27", "urea")
         assert [(r[0], r[2], r[3], r[4], r[5]) for r in rows] == [
-            ("409213", "t", Decimal("4500090.0000"), False, "quarantined"),
-            ("57080", "t", Decimal("4500000.0000"), False, "quarantined"),
+            ("409213", "t", Decimal("4500090.0000"), True, "accepted"),
+            ("57080", "t", Decimal("4500000.0000"), True, "accepted"),
         ]
-        assert rows[0][1] == rows[1][1]  # one key
+        assert rows[0][1] != rows[1][1]  # one series per contract
         assert _series(con, "2026-11-18", "urea") == [
             ("409213", rows[0][1], "t", Decimal("4500090.0000"), True, "accepted")
         ]
-        assert stats["conflicting_price"] == 12  # 11-27, 11-30 and 12-02, min and max, two contracts each
+        # 97172 (also stated per 100 kg) is the seller's third per-t contract under the same specification
+        assert (stats["conflicting_price"], stats["per_contract_series"]) == (0, 3)
+        suffixes = {
+            r[0].rsplit(" · ", 1)[-1]
+            for r in con.execute(
+                "SELECT label_uz FROM norm.product_keys WHERE product_id = 'urea' AND label_uz LIKE '%shartnoma%'"
+            ).fetchall()
+        }
+        assert suffixes == {"shartnoma 409213", "shartnoma 57080", "shartnoma 97172"}
+        labels = dict(
+            con.execute(
+                "SELECT product_key, label_uz FROM norm.product_keys WHERE product_key IN (?, ?)",
+                [rows[0][1], rows[1][1]],
+            ).fetchall()
+        )
+        assert labels[rows[0][1]].endswith("shartnoma 409213") and labels[rows[1][1]].endswith(
+            "shartnoma 57080"
+        )
+        notes = json.loads(
+            con.execute(
+                "SELECT comparability_notes FROM norm.product_keys WHERE product_key = ?", [rows[0][1]]
+            ).fetchone()[0]  # type: ignore[index]
+        )
+        assert any(n.startswith(observed.PER_CONTRACT_NOTE) for n in notes)
         assert observed.mixed_contract_jumps(con) == []  # 4 500 090 against 4 500 099: the same level
     finally:
         con.close()
@@ -180,12 +205,14 @@ def test_stated_lots_join_contracts_and_same_day_differences_are_conflicts() -> 
 
 def test_the_check_finds_contracts_of_different_lots_in_one_series() -> None:
     # A wrong stated lot (1 kg where the page prices 100 kg) puts 409213 at 450 009 000 per t beside 57080 at
-    # 4 500 099: the conflict on 11-27 is held back, and the check names the ×100 step from 11-18 to 11-26.
+    # 4 500 099: the two contracts are separate series, and the check across the seller's per-t series names the
+    # ×100 steps between them, from 11-18 to 11-26 first.
     contracts = {**AS_COLLECTED, "409213": ContractInfo("409213", UREA, "килограмм", LISTING, Decimal(1))}
     con, _ = _snapshot(contracts)
     try:
         jumps = observed.mixed_contract_jumps(con)
-        assert {(j[2], j[3], j[4], j[5], j[6]) for j in jumps} == {
+        assert jumps and {frozenset((j[5], j[6])) for j in jumps} == {frozenset(("409213", "57080"))}
+        assert {(j[2], j[3], j[4], j[5], j[6]) for j in jumps} >= {
             ("range_min", date(2026, 11, 18), date(2026, 11, 26), "409213", "57080"),
             ("range_max", date(2026, 11, 18), date(2026, 11, 26), "409213", "57080"),
         }

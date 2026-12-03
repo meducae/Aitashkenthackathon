@@ -109,7 +109,16 @@ class Provider:
 
 
 # One entry per owner request (decision 66); the owner writes `entry` in its own module.
-PROVIDERS: tuple[Provider, ...] = ()
+PROVIDERS: tuple[Provider, ...] = (
+    # counts, not verdicts: ongoing episodes and open signals of the latest run (surveillance, 2026-12-03)
+    Provider(
+        "surveillance.counts",
+        "surveillance",
+        "xray.modules.surveillance.market:market_watch_counts",
+        ("episodes", "signals"),
+    ),
+    Provider("intl.benchmark", "intl", "xray.modules.intl.providers:market_watch", ("benchmark",)),
+)
 
 
 # --------------------------------------------------------------------------------------------------- helpers
@@ -350,7 +359,24 @@ def _change(
     )
 
 
-def _changes(s: _Series, periods: list[date], calendar: bool, bound: str) -> list[MarketWatchChange]:
+def _changes(
+    s: _Series,
+    periods: list[date],
+    calendar: bool,
+    bound: str,
+    expected: Callable[[date, date], int] | None = None,
+) -> list[MarketWatchChange]:
+    """expected(a, b): the periods of the row's frequency from a to b inclusive (trading days on a calendar)."""
+    out = _changes_core(s, periods, calendar, bound)
+    if expected is not None:
+        for c in out:
+            if c.comparable and c.from_period is not None:
+                recorded = sum(1 for p in periods if c.from_period < p < c.to_period)
+                c.missing_periods = max(expected(c.from_period, c.to_period) - 2 - recorded, 0)
+    return out
+
+
+def _changes_core(s: _Series, periods: list[date], calendar: bool, bound: str) -> list[MarketWatchChange]:
     basis: Basis = (
         "week"
         if s.freq == "week"
@@ -503,7 +529,13 @@ def _row(
             ref=_ref(ids),
             observation_ids=ids[:MAX_OBSERVATION_IDS],
         ),  # fmt: skip
-        changes=_changes(s, periods, bool(calendar_id), req.range_bound),
+        changes=_changes(
+            s,
+            periods,
+            bool(calendar_id),
+            req.range_bound,
+            lambda a, b: _window_periods(con, s, calendar_id, a, b),
+        ),
         sparkline=points,
         dispersion=dispersion,
         coverage=MarketWatchCoverage(

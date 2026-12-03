@@ -180,6 +180,9 @@ def upload_dataset_id(file_sha256: str) -> str:
     return f"csv_{file_sha256[:8]}"
 
 
+PER_CONTRACT_NOTE = "Alohida shartnoma qatori: shartnoma"
+
+
 def record_product_key(dataset_id: str, record: PriceRecord) -> str:
     """The product key the build gives a parsed price record (obs.price_observations, norm.product_keys). Public so
     that a check outside the build (surveillance verify-upload) derives the same key from the same parsed record."""
@@ -196,9 +199,12 @@ def write_prices(
     write_ref: bool,
     flag_conflicts: bool = False,
 ) -> dict[str, int]:
-    """flag_conflicts: one entity, product key, day and price type with two different prices (two contracts of one
-    seller under one key) is the CSV rule's conflicting_price: those rows are quarantined and not eligible, never
-    averaged."""
+    """flag_conflicts (uzex.uz monitoring, where an observation id starts with its contract):
+    - a seller with two or more contracts under one product key gets one series per contract (its own key, still per
+      stated unit, with a note): two contracts' prices are never merged or averaged into one day's value (lead,
+      directive 11 scope: Navoiyazot);
+    - one contract, day and price type with two different prices is the CSV rule's conflicting_price: those rows are
+      quarantined and not eligible, never averaged."""
     labels = {p.id: (p.uz, p.ru) for p in catalog.PRODUCTS}
     entities: dict[str, PriceRecord] = {}
     obs_rows: list[list[Any]] = []
@@ -206,6 +212,12 @@ def write_prices(
     ref_rows: list[list[Any]] = []
     keys: dict[str, dict[str, Any]] = {}
     evidence: list[list[Any]] = []
+    contracts: dict[tuple[str, str], set[str]] = {}
+    if flag_conflicts:
+        for record, _ in records:
+            if record.key and record.product_id is not None:
+                base = record_product_key(dataset.dataset_id, record)
+                contracts.setdefault((record.entity_id, base), set()).add(str(record.key[0]))
     for record, file_id in records:
         if write_ref:
             ref_series.setdefault(record.series_id, record)
@@ -223,6 +235,17 @@ def write_prices(
         if record.product_id is None or record.price <= 0:
             continue  # unmapped or non-positive values stay in ref.* as published, never in obs.*
         key = record_product_key(dataset.dataset_id, record)
+        contract = str(record.key[0]) if flag_conflicts and record.key else None
+        if contract and len(contracts.get((record.entity_id, key), ())) > 1:
+            assert record.product_id is not None
+            key = product_key(
+                record.product_id,
+                f"{_family_spec(dataset.dataset_id, record)} contract {contract}",
+                record.unit,
+                record.segment or "",
+            )
+        else:
+            contract = None
         info = keys.setdefault(
             key,
             {
@@ -231,6 +254,7 @@ def write_prices(
                 "spellings": set(),
                 "entities": set(),
                 "dates": [],
+                "contract": contract,
             },
         )
         info["spellings"].add(record.product_name)
@@ -263,11 +287,12 @@ def write_prices(
         )  # fmt: skip
     conflicting = 0
     if flag_conflicts:
+        # entity, key, day, price type and contract (the first part of the observation id)
         prices: dict[tuple[Any, ...], set[Decimal]] = {}
         for row in obs_rows:
-            prices.setdefault((row[7], row[11], row[4], row[19]), set()).add(row[20])
+            prices.setdefault((row[7], row[11], row[4], row[19], row[3].split(":")[0]), set()).add(row[20])
         for row in obs_rows:
-            if len(prices[(row[7], row[11], row[4], row[19])]) > 1:
+            if len(prices[(row[7], row[11], row[4], row[19], row[3].split(":")[0])]) > 1:
                 row[28], row[29] = "quarantined", False
                 conflicting += 1
     if obs_rows:
@@ -275,6 +300,7 @@ def write_prices(
         insert_rows(con, "obs.price_observations", obs_rows)
     evidence.sort(key=lambda row: row[1])
     insert_rows(con, "obs.observation_evidence", evidence)
+    per_contract = 0
     for key, info in sorted(keys.items()):
         r = info["record"]
         uz, ru = labels[info["product_id"]]
@@ -289,10 +315,18 @@ def write_prices(
             notes.append(r.notes["price_basis"])
         if "unit_source" in r.notes:
             notes.append(f"Birlik manbasi: {r.notes['unit_source']}.")
+        if info["contract"]:
+            notes.append(
+                f"{PER_CONTRACT_NOTE} {info['contract']}: sotuvchining shu spetsifikatsiyada bir nechta shartnomasi "
+                f"bor; har bir shartnoma o‘z qatorida ({unit_label(r.unit)}), narxlari qo‘shilmaydi."
+            )
+            per_contract += 1
         con.execute(
             "INSERT OR IGNORE INTO norm.product_keys VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                key, dataset.dataset_id, info["product_id"], shown.text or uz, f"{ru} · {r.spec_label}",
+                key, dataset.dataset_id, info["product_id"],
+                f"{shown.text or uz} · shartnoma {info['contract']}" if info["contract"] else shown.text or uz,
+                f"{ru} · {r.spec_label}",
                 json.dumps({"spec": r.spec_label, "spec_key": r.spec_key, "source_label": shown.source_text,
                             "label_basis": shown.basis}, ensure_ascii=False), r.unit,
                 unit_label(r.unit), r.segment or "", "", json.dumps(sorted(info["spellings"]), ensure_ascii=False),
@@ -329,15 +363,17 @@ def write_prices(
     }  # fmt: skip
     if flag_conflicts:
         out["conflicting_price"] = conflicting
+        out["per_contract_series"] = per_contract
     return out
 
 
 def mixed_contract_jumps(
     con: duckdb.DuckDBPyConnection, dataset_id: str = "uzex_monitoring", ratio: float = 10.0
 ) -> list[tuple[Any, ...]]:
-    """Consecutive eligible observations of one series (entity, product key, price type) that come from two different
-    contracts and differ by `ratio` times or more: the signature of contracts with different units or lots merged into
-    one series. The contract is the first part of a monitoring observation id (contract:day:price type)."""
+    """Consecutive eligible observations of one seller, product, stated unit and price type (across its contracts'
+    series) that come from two different contracts and differ by `ratio` times or more: the signature of a contract
+    whose stated unit or lot is wrong. Lot prices (unit not stated) are left out, since different lots differ by design.
+    The contract is the first part of a monitoring observation id (contract:day:price type)."""
     return con.execute(
         """
         WITH s AS (
@@ -346,8 +382,8 @@ def mixed_contract_jumps(
                    lag(price_value) OVER w AS prev_p, lag(split_part(observation_id, ':', 1)) OVER w AS prev_c,
                    lag(obs_date) OVER w AS prev_d
             FROM obs.price_observations
-            WHERE dataset_id = ? AND eligible AND price_value > 0
-            WINDOW w AS (PARTITION BY entity_id, product_key, price_type ORDER BY obs_date, observation_id)
+            WHERE dataset_id = ? AND eligible AND price_value > 0 AND unit <> 'unknown'
+            WINDOW w AS (PARTITION BY entity_id, product_id, unit, price_type ORDER BY obs_date, observation_id)
         )
         SELECT entity_id, product_key, price_type, prev_d, obs_date, prev_c, contract_id, prev_p, p
         FROM s
