@@ -44,6 +44,23 @@ from xray.modules.surveillance.engine import RateTable
 METHOD_ID = "uzex_daily_surveillance"  # ana.screening_runs.method_id of surveillance runs
 
 EPISODE_MODES = ("strict", "non_decreasing", "flat_interrupted")
+# The modes as the /uzex filter names them (web/src/features/uzex/filters.ts EPISODE_MODES), for generated text.
+MODE_LABEL_UZ: dict[str, str] = {
+    "strict": "qat’iy",
+    "non_decreasing": "kamaymaydigan",
+    "flat_interrupted": "tekis uzilishli",
+}
+
+
+def uz_decimal(value: float, decimals: int = 2, *, signed: bool = False) -> str:
+    """A number in generated Uzbek text as every screen prints it: a decimal comma and a true minus (4,15; −0,57),
+    with «+» when signed and positive. Percent signs follow without a space («4,15%»), as on the screens."""
+    text = f"{abs(value):.{decimals}f}".replace(".", ",")
+    if value < 0 and text.strip("0,"):
+        return f"−{text}"
+    return f"+{text}" if signed and value > 0 and text.strip("0,") else text
+
+
 LEGAL_BASIS_716 = "716-son qaror bilan tasdiqlangan Nizomning 3-bandi"
 APPLICATION_716_UZ = (
     "Qonun hujjati tovar narxi haqida gapiradi va sotuvchi bo‘yicha bo‘linmani belgilamaydi. Mezonni har bir "
@@ -435,13 +452,13 @@ def legend(
         (
             "episode_start",
             "O‘sish epizodi boshlandi",
-            f"oxirgi o‘smagan kundan keyingi birinchi o‘sish; rejim {mode} ({ep})",
+            f"oxirgi o‘smagan kundan keyingi birinchi o‘sish; rejim {MODE_LABEL_UZ[mode]} ({ep})",
             None,
         ),
         (
             "episode",
             "O‘sish epizodi ichida",
-            f"epizod boshidan oxirgi o‘sishgacha; rejim {mode}, eng ko‘p {rules.i('price_episode', 'max_gap_trading_days')} "
+            f"epizod boshidan oxirgi o‘sishgacha; rejim {MODE_LABEL_UZ[mode]}, eng ko‘p {rules.i('price_episode', 'max_gap_trading_days')} "
             f"kuzatilmagan savdo kuni ({ep})",
             None,
         ),
@@ -450,7 +467,7 @@ def legend(
             "Ketma-ket o‘sishlar",
             f"epizoddagi o‘sishlar soni ≥ {rules.i('persistent_price_increase', 'min_increases')} va epizod o‘sishi "
             f"R ≥ {rules.f('persistent_price_increase', 'min_cumulative_pct'):g} % — doimiy o‘sish signali sharti "
-            f"({rules.tag('persistent_price_increase')}, rejim {mode}); kichikroq epizodlar qizil emas",
+            f"({rules.tag('persistent_price_increase')}, rejim {MODE_LABEL_UZ[mode]}); kichikroq epizodlar qizil emas",
             None,
         ),
         (

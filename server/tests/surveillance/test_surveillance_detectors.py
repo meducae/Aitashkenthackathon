@@ -15,13 +15,22 @@ from xray.modules.surveillance.detectors import (
     supply_signals,
 )
 from xray.modules.surveillance.engine import DayPoint, Series, SeriesKey, TradingCalendar
-from xray.modules.surveillance.rules import default_rules
+from xray.modules.surveillance.rules import default_rules, uz_decimal
 
 D0 = date(2025, 1, 1)
 
 
 def day(n: int) -> date:
     return D0 + timedelta(days=n - 1)
+
+
+def test_generated_numbers_use_a_decimal_comma_and_a_true_minus() -> None:
+    """Signal titles print numbers as every screen does: 4,15 not 4.15; −0,57 not -0.57; no «−0,00»."""
+    assert uz_decimal(4.154) == "4,15"
+    assert uz_decimal(-0.574) == "−0,57"
+    assert uz_decimal(0.57, signed=True) == "+0,57"
+    assert uz_decimal(-0.001) == "0,00" and uz_decimal(0.001, signed=True) == "0,00"
+    assert uz_decimal(25.6249, 1) == "25,6"
 
 
 def test_supply_reduction_one_signal_per_run() -> None:
@@ -39,6 +48,7 @@ def test_supply_reduction_one_signal_per_run() -> None:
     assert s.observed["evaluated_on"] == day(56).isoformat()
     assert (s.observed["prior_offered"], s.observed["recent_offered"]) == (2800.0, 1400.0)
     assert s.entity_label == "S-aaaaaa" and s.priority_tier == "medium" and s.direction == "down"
+    assert s.title.startswith("Taklif hajmi qisqardi −50,0% — ")  # Uzbek number style, as on the screens
     assert s.evidence_ids[0] == "s1" and len(s.evidence_ids) == 56
 
 
@@ -75,6 +85,7 @@ def test_unusual_auction_premium() -> None:
     assert len(out) == 1
     s = out[0]
     assert s.entity_id == "E9" and s.observed["max_premium_pct"] == pytest.approx(20.0)
+    assert s.title.startswith("G‘ayrioddiy auksion ustamasi 20,0% — ")
     assert s.baseline["product_median_premium_pct"] == pytest.approx(1.0)
     assert s.baseline["product_robust_scale_pp"] == 0.5  # MAD = 0: the floor applies
     assert s.evidence_ids == ["start-x", "final-x"] and s.priority_tier == "low"
