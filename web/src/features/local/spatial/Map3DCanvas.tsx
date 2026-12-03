@@ -38,7 +38,7 @@ function labelElement(name: string, region: Region3D | undefined): HTMLElement {
   if (!region) {
     const missing = document.createElement('span')
     missing.className = styles.missing
-    missing.textContent = 'ma’lumot yo‘q'
+    missing.textContent = 'kuzatuv yo‘q'
     el.append(missing)
     return el
   }

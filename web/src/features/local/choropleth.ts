@@ -44,7 +44,7 @@ export async function loadBoundaries(url: string, sha256: string): Promise<{ dat
   return { data: JSON.parse(new TextDecoder().decode(bytes)) as Boundaries, verified }
 }
 
-/** An 8 × 8 diagonal hatch in the strong border colour: «ma’lumot yo‘q», quiet. */
+/** An 8 × 8 diagonal hatch in the strong border colour: «kuzatuv yo‘q», quiet. */
 function hatch(color: string): { width: number; height: number; data: Uint8Array } {
   const size = 8
   const data = new Uint8Array(size * size * 4)

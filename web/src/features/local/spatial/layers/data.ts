@@ -95,7 +95,7 @@ export const PRICE_LEVEL_LAYER: MapLayerDefinition = {
   resolution: ['region'],
   scale: 'sequential',
   extrusion: null,
-  missing: { fill: 'none', label: 'ma’lumot yo‘q' },
+  missing: { fill: 'none', label: 'kuzatuv yo‘q' },
   useValues: usePriceLevel,
 }
 
@@ -108,7 +108,7 @@ export const PRICE_CHANGE_LAYER: MapLayerDefinition = {
   resolution: ['region'],
   scale: 'diverging',
   extrusion: null,
-  missing: { fill: 'none', label: 'ma’lumot yo‘q' },
+  missing: { fill: 'none', label: 'kuzatuv yo‘q' },
   useValues: usePriceChange,
 }
 
