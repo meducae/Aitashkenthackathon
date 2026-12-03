@@ -43,9 +43,9 @@ import {
   DASHBOARD_PRODUCT,
   factOf,
   isDone,
-  isEvaluationRun,
   pairRuns,
   parameterSetOf,
+  pickPair,
   progressOf,
   runProducts,
   runRegions,
@@ -191,15 +191,6 @@ function Header() {
       }
     />
   )
-}
-
-/** The pair named in the URL (scenario or baseline id), else the newest finished run of the analyst, else the newest. */
-function pickPair(pairs: RunPair[], runId: string | undefined): RunPair | null {
-  if (runId) {
-    const hit = pairs.find((p) => p.scenario.id === runId || p.baseline?.id === runId)
-    if (hit) return hit
-  }
-  return pairs.find((p) => isDone(p) && !isEvaluationRun(p.scenario)) ?? pairs[0] ?? null
 }
 
 function copyOf(s: Scenario) {

@@ -72,10 +72,11 @@ async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): P
 const isActive = (r: { status: string }) => r.status === 'queued' || r.status === 'running'
 
 /** Runs, newest first (the server's largest page). Polls while a run is queued or running. */
-export function useRuns(limit = 200) {
+export function useRuns(limit = 200, enabled = true) {
   return useQuery({
     queryKey: simKeys.runs,
     queryFn: () => getSignal<Page<RunList>>(`${SIM}/runs`, { limit }),
+    enabled,
     refetchInterval: (query) => (query.state.data?.items.some(isActive) ? 1500 : false),
     staleTime: 10_000,
   })
@@ -191,8 +192,9 @@ export function useScenarios(limit = 200) {
   })
 }
 
-export function useParameters() {
+export function useParameters(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: simKeys.parameters,
     queryFn: () => getSignal<ParameterSet>(`${SIM}/parameters`, undefined),
     staleTime: 60_000,
