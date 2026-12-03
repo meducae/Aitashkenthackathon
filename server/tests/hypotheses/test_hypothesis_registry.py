@@ -42,6 +42,31 @@ def test_changed_definition_changes_its_hash(tmp_path: Path) -> None:
     assert load_from(tmp_path).active("H12").content_sha256 != before
 
 
+def superseding(directory: Path, hypothesis_id: str, version: str) -> dict[str, typing.Any]:
+    """Copy the definitions into `directory` and add `version` of `hypothesis_id` as a copy of its active entry,
+    the published entries left byte-identical. Returns the published active entry."""
+    for path in DEFINITIONS_DIR.glob("H*.json"):
+        shutil.copy(path, directory / path.name)
+    raw = json.loads((directory / f"{hypothesis_id}.json").read_text(encoding="utf-8"))
+    current = load_registry().active(hypothesis_id).version
+    base = next(v for v in raw["versions"] if v["version"] == current)
+    raw["versions"].insert(0, {**base, "version": version})
+    (directory / f"{hypothesis_id}.json").write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+    return dict(base)
+
+
+def test_a_newer_version_supersedes_the_published_one_with_its_hash_unchanged(tmp_path: Path) -> None:
+    """Final round: retiring by supersession keeps the published hash (the stored identity and old runs'
+    definition_sha256); exactly one version stays active."""
+    published = load_registry().active("H14")
+    superseding(tmp_path, "H14", "9.0.0")
+    registry = load_from(tmp_path)
+    assert registry.active("H14").version == "9.0.0"
+    retired = registry.version("H14", published.version)
+    assert retired.status == "retired" and retired.content_sha256 == published.content_sha256
+    assert [v.status for v in registry.get("H14").versions].count("active") == 1
+
+
 def test_unknown_reference_is_refused(tmp_path: Path) -> None:
     for path in DEFINITIONS_DIR.glob("H*.json"):
         shutil.copy(path, tmp_path / path.name)
