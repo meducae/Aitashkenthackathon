@@ -4,26 +4,16 @@
  * warning when a limit stopped the run or the answer carries a material limitation, error when the run failed or the
  * analyst is not configured. The 3D engine loads in Mezon's lazy chunk (docs/design/MASCOT.md).
  */
-import { useSyncExternalStore } from 'react'
 import { Mascot } from '../mascot'
+import styles from './Analyst.module.css'
 import { type AnalystMascotInput, analystMascotState } from './mascotState'
 
-// Under 640 px Mezon is the static picture at any size (MASCOT.md), so phones get the small one.
-const WIDE = '(min-width: 640px)'
-const media = () => (typeof window.matchMedia === 'function' ? window.matchMedia(WIDE) : null)
-
-function useWide(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const m = media()
-      m?.addEventListener('change', onChange)
-      return () => m?.removeEventListener('change', onChange)
-    },
-    () => media()?.matches ?? false,
-    () => false,
-  )
-}
-
+/** Small, so the header keeps the height of its text, and hidden on one-column screens, where it would take a row
+ * above the question (docs/design/MASCOT.md: decorative, never beside charts). */
 export function AnalystMascot(props: AnalystMascotInput) {
-  return <Mascot state={analystMascotState(props)} size={useWide() ? 'md' : 'sm'} />
+  return (
+    <span className={styles.headerMascot}>
+      <Mascot state={analystMascotState(props)} size="sm" />
+    </span>
+  )
 }

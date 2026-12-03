@@ -6,7 +6,7 @@
  * shown.
  */
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import type { SessionState, TurnOut } from '../../api/generated/contracts'
@@ -260,6 +260,22 @@ function Suggestions({ onAsk, disabled }: { onAsk: (question: string) => void; d
 
 // ------------------------------------------------------------------------------------------------ page
 
+// The layout's one-column breakpoint (Analyst.module.css).
+const NARROW = '(max-width: 760px)'
+const narrowQuery = () => (typeof window.matchMedia === 'function' ? window.matchMedia(NARROW) : null)
+
+function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const m = narrowQuery()
+      m?.addEventListener('change', onChange)
+      return () => m?.removeEventListener('change', onChange)
+    },
+    () => narrowQuery()?.matches ?? false,
+    () => false,
+  )
+}
+
 export default function AnalystPage() {
   const { sessionId } = useParams()
   const navigate = useNavigate()
@@ -275,9 +291,10 @@ export default function AnalystPage() {
   const [text, setText] = useState('')
   const [mode, setMode] = useState<Mode>('standard')
   // The session rail is open on the empty start screen and folded while a question is on the canvas, so the canvas
-  // gets the width; the user's own toggle wins either way.
+  // gets the width; on one-column screens it starts folded so the question comes first. The user's toggle wins.
   const [railChoice, setRailChoice] = useState<boolean | null>(null)
-  const railOpen = railChoice ?? !sessionId
+  const narrow = useNarrow()
+  const railOpen = railChoice ?? (!sessionId && !narrow)
   // The question on the canvas (null: the latest) and the block in the inspector (null: the whole answer). Both belong
   // to one session, so switching sessions resets them.
   const [view, setView] = useState<{ session: string | undefined; turn: string | null; block: number | null }>({
