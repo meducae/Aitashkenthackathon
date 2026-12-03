@@ -31,11 +31,16 @@ import {
 import type { Scenario, ScenarioSpecIn, ShockSpec, ShockTarget, ValidationReport } from './types'
 import styles from './Simulator.module.css'
 
+/** Where the editor stands with the server: checking or starting a request, rejected, or ready to run. */
+export type EditorPhase = 'editing' | 'checking' | 'invalid' | 'ready' | 'starting'
+
 export interface ScenarioEditorProps {
   initial: ScenarioSpecIn
   onStarted: (scenarioRunId: string) => void
   /** the current draft after every change, for a host that keeps it when the editor closes */
   onDraft?: (spec: ScenarioSpecIn) => void
+  /** the phase whenever it changes (the simulation guide follows it) */
+  onPhase?: (phase: EditorPhase) => void
 }
 
 const TARGETS = Object.keys(TARGET_LABEL_UZ) as ShockTarget[]
@@ -51,7 +56,7 @@ function toCalendar(value: string) {
 
 const num = (v: number, fallback: number) => (Number.isFinite(v) ? v : fallback)
 
-export function ScenarioEditor({ initial, onStarted, onDraft }: ScenarioEditorProps) {
+export function ScenarioEditor({ initial, onStarted, onDraft, onPhase }: ScenarioEditorProps) {
   const [spec, setSpec] = useState<ScenarioSpecIn>(initial)
   useEffect(() => {
     onDraft?.(spec)
@@ -61,6 +66,20 @@ export function ScenarioEditor({ initial, onStarted, onDraft }: ScenarioEditorPr
   const [queued, setQueued] = useState(false)
   const create = useCreateScenario()
   const start = useStartRun()
+  const phase: EditorPhase = create.isPending
+    ? 'checking'
+    : start.isPending
+      ? 'starting'
+      : saved?.validation
+        ? saved.validation.valid
+          ? 'ready'
+          : 'invalid'
+        : 'editing'
+  useEffect(() => {
+    onPhase?.(phase)
+    // Closed or replaced, the editor leaves nothing to check or warn about.
+    return () => onPhase?.('editing')
+  }, [phase, onPhase])
 
   const update = (change: Partial<ScenarioSpecIn>) => {
     setSpec((s) => ({ ...s, ...change }))

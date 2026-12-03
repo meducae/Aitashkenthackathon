@@ -41,7 +41,8 @@ import { agentShocks, prefillFromSearch, type AgentPrefill } from './priceScenar
 import { ResponseCharts } from './ResponseCharts'
 import { RunList } from './RunList'
 import { PRICE_SCENARIO_READY } from './routes'
-import { ScenarioEditor } from './ScenarioEditor'
+import { ScenarioEditor, type EditorPhase } from './ScenarioEditor'
+import { GuideMascot, SimulationGuide } from './SimulationGuide'
 import { SensitivityPanel } from './SensitivityPanel'
 import type { Freq, RunList as Run, Scenario, ScenarioSpecIn } from './types'
 import styles from './Simulator.module.css'
@@ -68,6 +69,7 @@ export default function SimulatorPage() {
     if (prefillKey !== null) setEditorOpen(true)
   }
   // A draft survives closing the drawer until its run starts: the editor reports it, the page keeps it on close.
+  const [editorPhase, setEditorPhase] = useState<EditorPhase>('editing')
   const latestDraft = useRef<{ key: string; spec: ScenarioSpecIn } | null>(null)
   const [drafts, setDrafts] = useState<Record<string, ScenarioSpecIn>>({})
   const openEditor = (open: boolean) => {
@@ -84,6 +86,7 @@ export default function SimulatorPage() {
       onDraft={(spec) => {
         latestDraft.current = { key, spec }
       }}
+      onPhase={setEditorPhase}
       onStarted={(id) => {
         latestDraft.current = null
         setDrafts((d) => {
@@ -169,6 +172,7 @@ export default function SimulatorPage() {
             canRun={canRun}
             calibrationList={calibrationList}
             parameters={parameters.data}
+            mezon={!editorOpen}
           />
         ) : (
           <div className={styles.main}>
@@ -184,24 +188,28 @@ export default function SimulatorPage() {
 
       {canRun && (
         <Drawer title="Ssenariy muharriri" isOpen={editorOpen} onOpenChange={openEditor} size="lg" icon={<Icon name="flask" />}>
-          {editorOpen &&
-            (prefill && prefillKey ? (
-              <div className={styles.stack}>
-                <Notice tone="info" live="off" title="Bir oylik ssenariydan: taxminiy moslik">
-                  USD importga, mahalliy xarajat ulgurji narx va tashishga berildi; natija formuladan farq qiladi.
-                </Notice>
-                {editor(`prefill:${prefillKey}`, prefilledSpec(prefill))}
-              </div>
-            ) : scenario ? (
-              editor(scenario.id, copyOf(scenario))
-            ) : !selected || scenarios.isSuccess ? (
-              // No run yet, or the run's scenario is not in the list: a blank scenario.
-              editor('new', blankSpec())
-            ) : scenarios.isError ? (
-              <ErrorState description={problemMessage(scenarios.error)} onRetry={() => void scenarios.refetch()} headingLevel={3} />
-            ) : (
-              <Skeleton shape="block" height="12rem" />
-            ))}
+          {editorOpen && (
+            <div className={styles.stack}>
+              <SimulationGuide phase={editorPhase} />
+              {prefill && prefillKey ? (
+                <>
+                  <Notice tone="info" live="off" title="Bir oylik ssenariydan: taxminiy moslik">
+                    USD importga, mahalliy xarajat ulgurji narx va tashishga berildi; natija formuladan farq qiladi.
+                  </Notice>
+                  {editor(`prefill:${prefillKey}`, prefilledSpec(prefill))}
+                </>
+              ) : scenario ? (
+                editor(scenario.id, copyOf(scenario))
+              ) : !selected || scenarios.isSuccess ? (
+                // No run yet, or the run's scenario is not in the list: a blank scenario.
+                editor('new', blankSpec())
+              ) : scenarios.isError ? (
+                <ErrorState description={problemMessage(scenarios.error)} onRetry={() => void scenarios.refetch()} headingLevel={3} />
+              ) : (
+                <Skeleton shape="block" height="12rem" />
+              )}
+            </div>
+          )}
         </Drawer>
       )}
     </div>
@@ -266,9 +274,11 @@ interface RunViewProps {
   canRun: boolean
   calibrationList: NonNullable<ReturnType<typeof useCalibrations>['data']>['items']
   parameters: ReturnType<typeof useParameters>['data']
+  /** Mezon guides one place at a time: the editor drawer's hint while it is open, else a run's wait. */
+  mezon: boolean
 }
 
-function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationList, parameters }: RunViewProps) {
+function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationList, parameters, mezon }: RunViewProps) {
   const run = listed.scenario
   // The matched baseline may be older than the listed page (detector evaluations add many runs): read it by id.
   const missingBaseline = listed.baseline === null && run.paired_run_id ? run.paired_run_id : null
@@ -318,7 +328,7 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
       <RunMeta pair={pair} scenario={scenario} calibrated={calibration !== null} />
 
       {!done ? (
-        <RunPending pair={pair} baseline={baseline} />
+        <RunPending pair={pair} baseline={baseline} mezon={mezon} />
       ) : (
         <>
           {baselineId ? (
@@ -489,7 +499,7 @@ function baselineLabel(pair: RunPair): string {
   return b.status === 'succeeded' ? 'Juftlangan (bir xil tasodifiy sonlar)' : `Juftlangan · ${RUN_STATUS_UZ[b.status].toLowerCase()}`
 }
 
-function RunPending({ pair, baseline }: { pair: RunPair; baseline: BaselineState }) {
+function RunPending({ pair, baseline, mezon }: { pair: RunPair; baseline: BaselineState; mezon: boolean }) {
   const run = pair.scenario
   if (run.status === 'failed' || run.status === 'cancelled') {
     return (
@@ -503,13 +513,17 @@ function RunPending({ pair, baseline }: { pair: RunPair; baseline: BaselineState
   // The scenario computes, or it is done and its baseline still computes: report the one still running.
   const scenarioDone = run.status === 'succeeded'
   const fraction = progressOf(scenarioDone && pair.baseline ? pair.baseline : run)
+  // Mezon presents while the run's results arrive (the simulation guide); never beside the charts that follow.
   return (
-    <div className={styles.pending} role="status" aria-live="polite">
-      <p>
-        {scenarioDone ? 'Ssenariy tayyor; bazaviy hisob hisoblanmoqda.' : 'Hisoblanmoqda: ssenariy va bazaviy hisob bir xil tasodifiy sonlar bilan.'}
-        {fraction !== null && ` ${formatNumber(fraction * 100, 0)}%`}
-      </p>
-      <progress max={1} value={fraction ?? undefined} className={styles.progress} aria-label="Hisob jarayoni" />
+    <div className={`${styles.pending} ${styles.guide}`} role="status" aria-live="polite">
+      {mezon && <GuideMascot state="presenting" />}
+      <div className={styles.guideText}>
+        <p>
+          {scenarioDone ? 'Ssenariy tayyor; bazaviy hisob hisoblanmoqda.' : 'Hisoblanmoqda: ssenariy va bazaviy hisob bir xil tasodifiy sonlar bilan.'}
+          {fraction !== null && ` ${formatNumber(fraction * 100, 0)}%`}
+        </p>
+        <progress max={1} value={fraction ?? undefined} className={styles.progress} aria-label="Hisob jarayoni" />
+      </div>
     </div>
   )
 }
