@@ -251,8 +251,8 @@ export function seriesSource(dataClass: string, demo: boolean, datasetLabel: str
 
 /** Past this many decisions the unit's chart marks only the largest moves: a label on every decision of a long history
  * is unreadable. The decision bars and the table keep all of them. */
-export const CHART_MARKER_LIMIT = 40
-export const CHART_MARKER_LARGEST = 12
+const CHART_MARKER_LIMIT = 40
+const CHART_MARKER_LARGEST = 12
 
 /** The decisions the unit's chart marks, in date order: all of them up to the limit, otherwise the largest moves. */
 export function chartDecisions<T extends { obs_date: string; change_pct: number }>(decisions: readonly T[]): T[] {

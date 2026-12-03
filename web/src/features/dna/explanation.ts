@@ -29,7 +29,7 @@ export const DRIVER_OPTIONS: readonly { id: Driver; label: string }[] = [
 /** The server's default (contracts/dna.py DEFAULT_DRIVERS). */
 export const DEFAULT_DRIVERS: readonly Driver[] = ['usd_uzs', 'wholesale_price', 'seasonality', 'common_market_shock']
 
-export const FACTOR_CLASS_LABEL: Record<string, string> = {
+const FACTOR_CLASS_LABEL: Record<string, string> = {
   external: 'Tashqi omil',
   internal: 'Ichki omil',
   competition: 'Raqobat omili',
