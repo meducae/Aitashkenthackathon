@@ -40,7 +40,7 @@ log = logging.getLogger("xray.iam.judges")
 # A marker, not a hash: argon2 rejects it as an invalid hash, so no password can ever match.
 UNUSABLE_HASH = "!hakam:parolsiz"
 SIGNIN_WINDOW = timedelta(minutes=15)
-SIGNIN_LIMIT = 20  # judge sign-ins per IP in the window
+SIGNIN_LIMIT = 60  # judge sign-ins per IP in the window (judges in one venue may share a NAT address)
 FICTIONAL_NOTE = "To‘qima shaxs: hakamlar uchun namoyish hisobi, haqiqiy xodim emas."
 
 
