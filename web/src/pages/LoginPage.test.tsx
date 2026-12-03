@@ -165,12 +165,12 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('heading', { name: 'Hakamlar uchun' })).toBeNull()
   })
 
-  it('offers each fictional judge persona as one button and enters the workspace like a sign-in (decisions 51, 60)', async () => {
+  it('offers the judge personas first, one button per role, and enters the workspace like a sign-in (decisions 51, 60)', async () => {
     const persona = (role: string, role_name: string): JudgePersona => ({
       role,
       role_name,
       username: `hakam_${role}`,
-      display_name: `Hakam (${role_name})`,
+      display_name: `${role_name} (hakam, to‘qima shaxs)`,
       description: `${role_name} rolining barcha imkoniyatlari`,
       fictional: true,
       note_uz: 'To‘qima shaxs: hakamlar uchun namoyish hisobi, haqiqiy xodim emas.',
@@ -181,14 +181,35 @@ describe('LoginPage', () => {
     document.documentElement.dataset.reducedMotion = 'true'
     const router = open()
     const panel = (await screen.findByRole('heading', { name: 'Hakamlar uchun' })).closest('section') as HTMLElement
-    expect(panel.textContent).toContain('To‘qima shaxs: hakamlar uchun namoyish hisobi, haqiqiy xodim emas.')
     const buttons = within(panel).getAllByRole('button')
-    expect(buttons.map((b) => b.textContent)).toEqual(['TahlilchiTo‘qimaHakam (Tahlilchi)', 'AdministratorTo‘qimaHakam (Administrator)'])
-    expect(panel.textContent).not.toMatch(/parol/i) // no password, ever
+    // The role and what it can do; no "fictional" wording on the page (the user's order) and no password field.
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      'TahlilchiTahlilchi rolining barcha imkoniyatlari',
+      'AdministratorAdministrator rolining barcha imkoniyatlari',
+    ])
+    expect(screen.getByRole('main').textContent).not.toMatch(/to‘qima/i)
+    expect(within(panel).queryByLabelText('Parol')).toBeNull()
+    // The buttons come first; the password form follows under its own heading.
+    const form = screen.getByRole('form', { name: 'Login va parol bilan kirish' })
+    expect(panel.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(within(panel).getByRole('button', { name: /^Tahlilchi/ }))
     await waitFor(() => expect(router.state.location.pathname).not.toBe('/kirish'))
     expect(signInAsJudge).toHaveBeenCalledWith('analyst')
     expect(router.state.location.state).toEqual(FROM_SIGN_IN)
+  })
+
+  it('states a failed judge sign-in beside the judge buttons', async () => {
+    judgesApi.getJson.mockResolvedValue([
+      { role: 'analyst', role_name: 'Tahlilchi', username: 'h', display_name: 'h', description: 'd', fictional: true, note_uz: '' },
+    ])
+    auth.signInAsJudge = async () => {
+      throw new Error('Juda ko‘p urinish')
+    }
+    const router = open()
+    const panel = (await screen.findByRole('heading', { name: 'Hakamlar uchun' })).closest('section') as HTMLElement
+    fireEvent.click(within(panel).getByRole('button', { name: /^Tahlilchi/ }))
+    expect((await within(panel).findByRole('alert')).textContent).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/kirish')
   })
 
   it('sends a failed sign-in nowhere and starts no exit', async () => {

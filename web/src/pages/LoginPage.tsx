@@ -63,6 +63,8 @@ export function LoginPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // Where the error is stated: beside the form, or beside the judge buttons that caused it.
+  const [errorAt, setErrorAt] = useState<'form' | 'judges'>('form')
   const [pending, setPending] = useState(false)
   // Signed in and on the way to the workspace: where to, and whether the rail there is folded.
   const [leaving, setLeaving] = useState<{ to: string; folded: boolean } | null>(null)
@@ -119,13 +121,14 @@ export function LoginPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    await enterWith(() => signIn(username.trim(), password))
+    await enterWith(() => signIn(username.trim(), password), 'form')
   }
 
   // A sign-in, by password or as a judge persona, then the same entry into the workspace (decision 60).
-  async function enterWith(signInNow: () => Promise<{ permissions: string[] }>) {
+  async function enterWith(signInNow: () => Promise<{ permissions: string[] }>, from: 'form' | 'judges') {
     setPending(true)
     setError(null)
+    setErrorAt(from)
     void preloadWorkspace() // alongside the sign-in, so the workspace is ready when the exit ends
     try {
       const signedIn = await signInNow()
@@ -150,6 +153,7 @@ export function LoginPage() {
     <div
       className={styles.page}
       data-density="compact"
+      data-judges={judges.length > 0 ? true : undefined}
       data-leaving={leaving ? true : undefined}
       data-rail={leaving?.folded ? 'folded' : undefined}
     >
@@ -169,7 +173,45 @@ export function LoginPage() {
           Ish maydoniga kirish
         </h1>
         <p className={styles.lede}>Faqat vakolatli tahlilchi va xodimlar uchun. Har bir kirish audit jurnaliga yoziladi.</p>
-        <form onSubmit={submit} className={styles.form} noValidate>
+        {judges.length > 0 && (
+          <section className={styles.judges} aria-labelledby="judges-title">
+            <h2 id="judges-title" className={styles.judgesTitle}>
+              Hakamlar uchun
+            </h2>
+            <p className={styles.judgesNote}>Rolni tanlang: bir bosishda kirasiz, login va parol kerak emas.</p>
+            {error && errorAt === 'judges' && (
+              <p className={styles.error} role="alert">
+                {error}
+              </p>
+            )}
+            <ul className={styles.judgeList}>
+              {judges.map((j) => (
+                <li key={j.role}>
+                  <button
+                    type="button"
+                    className={styles.judge}
+                    disabled={pending || !!leaving}
+                    onClick={() => void enterWith(() => signInAsJudge(j.role), 'judges')}
+                  >
+                    <span className={styles.judgeRole}>{j.role_name}</span>
+                    <span className={styles.judgeName}>{j.description}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {judges.length > 0 && (
+          <h2 id="password-title" className={styles.formTitle}>
+            Login va parol bilan kirish
+          </h2>
+        )}
+        <form
+          onSubmit={submit}
+          className={styles.form}
+          noValidate
+          aria-labelledby={judges.length > 0 ? 'password-title' : undefined}
+        >
           <label className={styles.field}>
             <span>Foydalanuvchi nomi</span>
             <input
@@ -196,7 +238,7 @@ export function LoginPage() {
               aria-describedby={error ? errorId : undefined}
             />
           </label>
-          {error && (
+          {error && errorAt === 'form' && (
             <p id={errorId} className={styles.error} role="alert">
               {error}
             </p>
@@ -205,31 +247,6 @@ export function LoginPage() {
             {pending ? 'Tekshirilmoqda…' : 'Kirish'}
           </button>
         </form>
-        {judges.length > 0 && (
-          <section className={styles.judges} aria-labelledby="judges-title">
-            <h2 id="judges-title" className={styles.judgesTitle}>
-              Hakamlar uchun
-            </h2>
-            <p className={styles.judgesNote}>{judges[0].note_uz}</p>
-            <ul className={styles.judgeList}>
-              {judges.map((j) => (
-                <li key={j.role}>
-                  <button
-                    type="button"
-                    className={styles.judge}
-                    disabled={pending || !!leaving}
-                    title={j.description}
-                    onClick={() => void enterWith(() => signInAsJudge(j.role))}
-                  >
-                    <span className={styles.judgeRole}>{j.role_name}</span>
-                    <span className={styles.fictional}>To‘qima</span>
-                    <span className={styles.judgeName}>{j.display_name}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
         <p className={styles.note}>{footer.disclaimer}</p>
       </main>
     </div>
