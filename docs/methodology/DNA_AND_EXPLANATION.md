@@ -73,6 +73,7 @@ except `rejected` ones.
 | `market_benchmarks` | `reference_benchmark` | Exchange medians vs class-compatible external series mapped by `ref.series.product_hint`; levels only with compatible units (t ↔ kg), changes always; context, never a control group. |
 | `economic_context` | `economic_context_drivers` | USD/UZS distributed lags (§1.3), month-dummy F-test (≥ 2 full years), shock breadth, reference correlations (Fisher z). Association, not causation. |
 | `analysis_limitations` | `analysis_limitations` | Prerequisites per topic (general, fiscal receipts, retail prices, ownership, regional retail, forecast, concentration), each met / partial / missing with counted evidence and the missing source. |
+| `rolling_indicators` | `rolling_indicators` | For the chart (`/grafik`): moving average, rolling median and rolling volatility (sample standard deviation of the window's log changes, % per period) of one observed series (dataset, product key, price type; one unit or the market series) over a window of grid periods (`window` 2–52, default 4); a window holding an unobserved period gives no value, nothing is filled; the frequency is never finer than the source. |
 | `detection_methods` | — | The method registry (this file's methods), stats and signals, as a plain list of `MethodOut` (id, version, owner, name, description, thresholds, prerequisites, references). Metadata, not data: no `DataContext`, no data class, no snapshot read; unknown `method_id` → 422 `unknown_method`. |
 
 ## 3. Market DNA (`modules/market_dna`, model `market_dna/1.1.0`)
