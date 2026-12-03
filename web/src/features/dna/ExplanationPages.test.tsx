@@ -306,6 +306,13 @@ describe('ExplanationPage', () => {
     expect(await screen.findByText('Kuzatilgan o‘zgarish')).toBeTruthy()
   })
 
+  it('names the product by its dataset label in the eyebrow, not by its key', async () => {
+    stubApi(api())
+    renderAt('/narx-izohi/run-1')
+    expect(await screen.findByText(/^Shakar · /)).toBeTruthy()
+    expect(screen.queryByText(/^sugar · /)).toBeNull()
+  })
+
   it('names the source its terms require on the run page (decision 54)', async () => {
     const uzex = [{ ...DATASETS[0], source_url: 'https://www.uzex.uz/Trade/OffersMonitoring' }, ...DATASETS.slice(1)]
     stubApi((call) => (call.url.pathname.endsWith('/observations/datasets') ? { body: uzex } : api()(call)))

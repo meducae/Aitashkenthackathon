@@ -6,6 +6,7 @@
  */
 import { parseDate } from '@internationalized/date'
 import type { components } from '../../api/generated/openapi'
+import { formatDate } from '../../lib/format'
 import { OBSERVED_FAMILY } from '../shared/dataClass'
 import { chooseMode } from './model'
 
@@ -205,14 +206,32 @@ const DIAGNOSTIC_LABELS: readonly [key: string, label: string][] = [
   ['residual_z', 'Qoldiq / prognoz SD'],
 ]
 
+const FREQ_LABEL: Record<string, string> = { day: 'kunlik', week: 'haftalik', month: 'oylik' }
+const STABILITY_LABEL: Record<string, string> = { stable: 'barqaror', unstable: 'beqaror', not_evaluated: 'baholanmadi' }
+const MODEL_TERM_LABEL: Record<string, string> = {
+  trend: 'trend (drift)',
+  ...Object.fromEntries(DRIVER_OPTIONS.map((d) => [d.id, d.label])),
+}
+
+/** How a diagnostic reads: frequency and stability in Uzbek, periods as dates, model terms by their labels, and a
+ * p-value under 0.0001 as a bound (four decimals would read as zero). Unknown values stay as the server sent them. */
+function diagnosticValue(key: string, value: string | number): string | number {
+  if (typeof value === 'number') return (key === 'ljung_box_p' || key === 'adf_p') && value < 1e-4 ? '< 0,0001' : value
+  if (key === 'freq') return FREQ_LABEL[value] ?? value
+  if (key === 'stability') return STABILITY_LABEL[value] ?? value
+  if (key === 'base_period' || key === 'end_period') return formatDate(value) || value
+  if (key === 'drivers_in_model') return value.split(',').map((t) => MODEL_TERM_LABEL[t.trim()] ?? t.trim()).join(', ')
+  return value
+}
+
 /** The run's diagnostics with labels, in a fixed order; keys the run does not carry are left out. */
 export function diagnosticRows(ex: ExplanationOut): { key: string; label: string; value: string | number }[] {
   const d = (ex.diagnostics ?? {}) as Record<string, unknown>
   const rows: { key: string; label: string; value: string | number }[] = []
   for (const [key, label] of DIAGNOSTIC_LABELS) {
     const value = d[key]
-    if (typeof value === 'string' && value) rows.push({ key, label, value })
-    else if (typeof value === 'number' && Number.isFinite(value)) rows.push({ key, label, value })
+    if (typeof value === 'string' && value) rows.push({ key, label, value: diagnosticValue(key, value) })
+    else if (typeof value === 'number' && Number.isFinite(value)) rows.push({ key, label, value: diagnosticValue(key, value) })
   }
   return rows
 }

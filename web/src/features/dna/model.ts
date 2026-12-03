@@ -243,3 +243,11 @@ export function inDistrict(units: readonly TableRecord[], district: string | nul
   const want = district.trim().toLowerCase()
   return units.filter((u) => String(u.district ?? '').trim().toLowerCase() === want)
 }
+
+/** The source a unit's series names in its chart footer: the organizer's sample by name, generated demo data
+ * (decision 53) and observed datasets by their own label. The dataset is always known here, so the footer never reads
+ * "source not shown". */
+export function seriesSource(dataClass: string, demo: boolean, datasetLabel: string): string {
+  if (dataClass !== 'synthetic_evaluation') return datasetLabel
+  return demo ? `${datasetLabel} (sintetik)` : 'tashkilotchi namunasi (sintetik)'
+}

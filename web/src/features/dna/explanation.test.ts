@@ -105,6 +105,36 @@ describe('run figures', () => {
     expect(keys).not.toContain('residual_z') // not in this run
   })
 
+  it('reads the diagnostics in Uzbek: frequency, dates, stability, model terms, a tiny p-value as a bound', () => {
+    const run = explanationRun({
+      diagnostics: {
+        freq: 'month',
+        base_period: '2026-06-01',
+        end_period: '2026-10-01',
+        stability: 'stable',
+        drivers_in_model: 'trend, usd_uzs',
+        ljung_box_p: 2.166e-5,
+        training_rows: 30,
+        transformation: 'Δlog',
+      },
+    })
+    const value = Object.fromEntries(diagnosticRows(run).map((r) => [r.key, r.value]))
+    expect(value).toMatchObject({
+      freq: 'oylik',
+      base_period: '01.06.2026',
+      end_period: '01.10.2026',
+      stability: 'barqaror',
+      drivers_in_model: 'trend (drift), USD/UZS rasmiy kursi',
+      ljung_box_p: '< 0,0001',
+      training_rows: 30,
+      transformation: 'Δlog',
+    })
+    expect(diagnosticRows(explanationRun({ diagnostics: { stability: 'new_state', ljung_box_p: 0.02 } })).map((r) => r.value)).toEqual([
+      0.02,
+      'new_state',
+    ])
+  })
+
   it('reads the model comparison relative to the driver model, with a one-SE verdict', () => {
     const rows = comparisonRows(explanationRun())
     expect(rows.map((r) => [r.model, r.verdict])).toEqual([

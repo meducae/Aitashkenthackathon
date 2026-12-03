@@ -53,6 +53,7 @@ import {
   resolveMode,
   scopeHref,
   seriesPoints,
+  seriesSource,
   tableRecords,
 } from './model'
 import { DecisionBars } from './DecisionBars'
@@ -136,6 +137,11 @@ function SeriesChart({ h, at, onSelect }: { h: DecisionHistoryOut; at: string | 
       unit={h.unit_label ?? 'narx'}
       observed={observed}
       markers={markers}
+      disclosure={{
+        source: seriesSource(h.context.provenance, h.context.demo, h.context.dataset_label),
+        freq: h.freq,
+        period: h.first_date && h.last_date ? { start: h.first_date, end: h.last_date } : null,
+      }}
       selectedRef={selectedRef}
       onSelectPoint={(ref) => {
         const period = periods.find((p) => p.observation_ids.includes(ref))

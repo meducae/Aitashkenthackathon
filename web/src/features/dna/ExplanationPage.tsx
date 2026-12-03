@@ -215,7 +215,7 @@ function Comparison({ ex, rows }: { ex: ExplanationOut; rows: ComparisonRow[] })
           : 'Bir xil xronologik tekshiruv nuqtalarida omillar modeli oddiy modellar bilan solishtirildi.'}
       </p>
       <div className={styles.tableScroll}>
-        <table className={styles.table}>
+        <table className={`${styles.table} ${styles.compare}`}>
           <caption className={styles.srOnly}>Modellar taqqoslovi</caption>
           <thead>
             <tr>
@@ -353,6 +353,9 @@ export default function ExplanationPage() {
     )
   }
 
+  const runDataset = datasetsQ.data?.find((d) => d.dataset_id === ex.context.dataset_id)
+  // The product as the dataset names it; the key only until the datasets arrive (or for a product they no longer list).
+  const product = runDataset?.product_keys.find((p) => p.product_key === ex.product_key)?.label ?? ex.product_key
   const caseId = params.get('case')
   const main = ex.path.length > 0 || ex.decomposition_valid
   const hypotheses = caseId ? (
@@ -360,7 +363,7 @@ export default function ExplanationPage() {
   ) : (
     <HypothesisEntry
       scope={{
-        title: `${who} · ${ex.product_key}: narx izohi`,
+        title: `${who} · ${product}: narx izohi`,
         summary: `${who} narxining ${formatDate(ex.event_start)} – ${formatDate(ex.event_end)} o‘zgarishi bo‘yicha raqobatlashuvchi izohlarni tekshirish.`,
         dataset_id: ex.context.dataset_id,
         product_key: ex.product_key,
@@ -376,7 +379,7 @@ export default function ExplanationPage() {
       {crumbs}
       <PageHeader
         title={`${who}: narx izohi`}
-        eyebrow={`${ex.product_key} · ${formatDate(ex.event_start)} – ${formatDate(ex.event_end)}`}
+        eyebrow={`${product} · ${formatDate(ex.event_start)} – ${formatDate(ex.event_end)}`}
         actions={hypotheses}
       />
       <p className={styles.meta}>
@@ -385,7 +388,7 @@ export default function ExplanationPage() {
         <span>{ex.context.dataset_label}</span>
         {ex.unit_label && <span>narx birligi: {ex.unit_label}</span>}
         {/* The source's link only for its own observations: the organizer's synthetic sample is not uzex.uz data. */}
-        <SourceLink url={runObserved(dataClass) ? datasetsQ.data?.find((d) => d.dataset_id === ex.context.dataset_id)?.source_url : null} />
+        <SourceLink url={runObserved(dataClass) ? runDataset?.source_url : null} />
       </p>
       <NonObservedNotice value={dataClass} datasetLabel={ex.context.dataset_label} />
       <KeyFigures ex={ex} />

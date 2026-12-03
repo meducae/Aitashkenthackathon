@@ -10,6 +10,7 @@ import {
   chooseMode,
   parameterIntervals,
   profileFor,
+  seriesSource,
   tableRecords,
 } from './model'
 
@@ -122,5 +123,11 @@ describe('chooseMode', () => {
     expect(chooseMode([], [d('organizer')], false).datasets.map((x) => x.id)).toEqual(['organizer']) // no demo set
     expect(chooseMode([d('real')], sample, true).datasets.map((x) => x.id)).toEqual(['organizer', 'demo_retail'])
     expect(chooseMode([d('real')], sample, false)).toEqual({ datasets: [d('real')], synthetic: false, demo: false })
+  })
+
+  it('names the source of a unit’s series: the organizer sample by name, demo data and observed datasets by label', () => {
+    expect(seriesSource('synthetic_evaluation', false, 'Tashkilotchi namunasi')).toBe('tashkilotchi namunasi (sintetik)')
+    expect(seriesSource('synthetic_evaluation', true, 'Namuna chakana')).toBe('Namuna chakana (sintetik)')
+    expect(seriesSource('observed_public', false, 'uzex.uz narx darajalari')).toBe('uzex.uz narx darajalari')
   })
 })
