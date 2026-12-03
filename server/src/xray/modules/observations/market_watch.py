@@ -77,7 +77,6 @@ INTERVALS: dict[str, tuple[MarketWatchInterval, ...]] = {
     "week": ("previous", "1M"),
     "month": ("previous",),
 }
-EVENT_KEYS_MAX = 10
 GROUP_LABELS: dict[str, str] = {
     "observed": "Kuzatilgan narxlar",
     "synthetic": "Sintetik baholash — tashkilotchi namunasi (bozor narxi emas)",
