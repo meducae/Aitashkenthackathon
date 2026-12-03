@@ -183,7 +183,11 @@ price decisions on the current snapshot. Nothing is stored, so the history alway
   reason in Uzbek. Without either date a limitation says staleness was not assessed.
 * **Series** (`periods`): every observed period of the unit once, ascending, with the price the decisions compare
   (the median of its rows) and the rows' observation ids; `gap_before` marks a period whose previous grid period was
-  not observed, so a chart breaks its line there and never interpolates. Each decision sits on one of these periods.
+  not observed (`missing_from`: that period's own date, a trading day, a week's Monday or a month's first day), so a
+  chart breaks its line there and never interpolates. Each decision sits on one of these periods.
+* **Screens** show one class family at a time: observed data outside evaluation mode, the synthetic sample in it (or as
+  the decision-53 demo when the snapshot has no observed seller data); estimates and simulation outputs never. The
+  class is checked before any request (a dataset the list does not name is never fetched) and again on the answer.
 * **Cutoff** (`as_of`, directive 07 scenario 13): only rows available by that date are read, for the unit, its peers
   (parallel moves) and the USD/UZS context alike, and the price type and frequency are chosen on them. Availability
   is `xray.warehouse.asof`, the one definition every reader uses: obs_date + the stated or observed lag of

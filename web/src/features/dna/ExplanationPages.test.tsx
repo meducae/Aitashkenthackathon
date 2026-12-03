@@ -225,6 +225,7 @@ describe('ExplanationPage', () => {
     expect(screen.queryByText('Kuzatilgan o‘zgarish')).toBeNull()
     expect(screen.queryByText(/Do‘kon 1/)).toBeNull() // nothing of a withheld run is named, not even in the breadcrumb
     expect(document.title).toBe('Narx izohi')
+    expect(screen.getByRole('link', { name: 'Baholash rejimida ochish' }).getAttribute('href')).toBe('/narx-izohi/run-1?eval=1')
     first.unmount()
     const second = renderAt('/narx-izohi/run-1?eval=1')
     expect(await screen.findByText('Kuzatilgan o‘zgarish')).toBeTruthy()
@@ -234,6 +235,14 @@ describe('ExplanationPage', () => {
     renderAt('/narx-izohi/run-1?eval=1')
     expect(await screen.findByText('Bu bo‘limda ko‘rsatilmaydi')).toBeTruthy()
     expect(screen.queryByText('Kuzatilgan o‘zgarish')).toBeNull()
+  })
+
+  it('keeps an observed run out of evaluation mode, with a link back', async () => {
+    stubApi(api())
+    renderAt('/narx-izohi/run-1?eval=1')
+    expect(await screen.findByText('Kuzatilgan maʼlumot')).toBeTruthy()
+    expect(screen.queryByText('Kuzatilgan o‘zgarish')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Kuzatilgan narxlar bilan ochish' }).getAttribute('href')).toBe('/narx-izohi/run-1')
   })
 
   it('says when the run does not exist', async () => {

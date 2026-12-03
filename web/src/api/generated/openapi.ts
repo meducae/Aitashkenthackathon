@@ -4725,8 +4725,8 @@ export interface components {
             price: number;
             /** Observation Ids */
             observation_ids: string[];
-            /** Gap Before */
-            gap_before: boolean;
+            /** Missing From */
+            missing_from: string | null;
         };
         /** ImportOut */
         ImportOut: {

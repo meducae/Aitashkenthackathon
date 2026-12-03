@@ -24,6 +24,7 @@ import { HypothesisEntry } from '../hypotheses/entry'
 import { ObservedExpectedBlock } from '../hypotheses/blocks'
 import { AsOf } from '../shared/AsOf'
 import { DataClassBadge, NonObservedNotice } from '../shared/DataClassBadge'
+import { OBSERVED_FAMILY } from '../shared/dataClass'
 import { EvidencePanel } from '../shared/EvidencePanel'
 import { useLineages } from '../shared/sourcesApi'
 import {
@@ -215,13 +216,16 @@ function Decisions({
                   </td>
                   <td>
                     <span className={styles.actions}>
-                      {isSelected ? (
-                        <span className={styles.muted}>Tanlangan</span>
-                      ) : (
-                        <Button size="sm" variant="tertiary" aria-label={`Dalil: ${formatDate(d.obs_date)}`} onPress={() => onSelect(d.obs_date)}>
-                          Dalil
-                        </Button>
-                      )}
+                      {/* Stays mounted when chosen, so keyboard focus is kept; aria-pressed says it is open. */}
+                      <Button
+                        size="sm"
+                        variant="tertiary"
+                        aria-label={`Dalil: ${formatDate(d.obs_date)}`}
+                        aria-pressed={isSelected}
+                        onPress={() => onSelect(d.obs_date)}
+                      >
+                        Dalil
+                      </Button>
                       {/* The decision's own period as the event: the base is the previous observed period. */}
                       <Link
                         href={explainHref({
@@ -389,10 +393,11 @@ export default function EntityPage() {
   const datasetsQ = useObservationDatasets()
   const mode = resolveMode(datasetsQ.data ?? [], params.get('eval') === '1')
   const ds = datasetsQ.data?.find((d) => d.dataset_id === datasetId)
-  // The dataset's class is checked against the mode before any request; an unknown dataset is left to the server's
-  // 422, and the class of every answer is checked again below.
+  // The dataset's class is checked against the mode before any request, and a dataset the list does not name is never
+  // fetched; the class of every answer is checked again below.
   const blockedClass = ds && !classAllowed(ds.data_class, mode.synthetic) ? ds.data_class : null
-  const allowed = !datasetsQ.isPending && blockedClass === null
+  const listed = datasetsQ.isSuccess && ds !== undefined
+  const allowed = listed && blockedClass === null
   const query: HistoryQuery | null =
     entityId && datasetId && productKey && allowed
       ? { dataset_id: datasetId, entity_id: entityId, product_key: productKey, price_type: priceType }
@@ -404,7 +409,8 @@ export default function EntityPage() {
   const railDataset = mode.datasets.find((d) => d.dataset_id === datasetId) ?? mode.datasets[0]
   const railProduct =
     railDataset?.product_keys.find((k) => k.product_key === productKey) ?? railDataset?.product_keys[0]
-  const unitsQ = useUnits(allowed ? (railDataset?.dataset_id ?? null) : null, railProduct?.product_key ?? null)
+  // The rail lists the mode's own datasets only, so it is shown (and fetched) whatever the link names.
+  const unitsQ = useUnits(railDataset?.dataset_id ?? null, railProduct?.product_key ?? null)
 
   useEffect(() => {
     document.title = h ? `${h.entity_label} · Market DNA` : 'Market DNA'
@@ -417,7 +423,7 @@ export default function EntityPage() {
   }
 
   const rail =
-    railDataset && railProduct && allowed ? (
+    railDataset && railProduct ? (
       <UnitRail
         mode={mode}
         dataset={railDataset}
@@ -443,26 +449,68 @@ export default function EntityPage() {
       <EmptyState headingLevel={1} icon="layer" title="Narx qatori tanlanmagan" description="Birlikni chapdagi ro‘yxatdan tanlang." />,
     )
   }
+  const heading = <PageHeader title={entityId} />
+  if (datasetsQ.isError) {
+    return frame(
+      <>
+        {heading}
+        <ErrorState
+          title="Maʼlumotlar to‘plamlari yuklanmadi"
+          description={problemMessage(datasetsQ.error)}
+          onRetry={() => datasetsQ.refetch()}
+          isRetrying={datasetsQ.isFetching}
+        />
+      </>,
+    )
+  }
+  if (datasetsQ.isSuccess && !ds) {
+    return frame(
+      <>
+        {heading}
+        <Notice tone="warning" title="Maʼlumotlar to‘plami topilmadi">
+          «{datasetId}» joriy snapshotda yo‘q. <Link href={scopeHref({ dataset: null, product: null, eval: mode.synthetic })}>Birliklar ro‘yxati</Link>
+        </Notice>
+      </>,
+    )
+  }
   const refused = blockedClass ?? (h && !classAllowed(h.context.provenance, mode.synthetic) ? h.context.provenance : null)
   if (refused) {
+    // A way into the mode that shows this class, never a mixed screen: the sample in evaluation mode, observed rows
+    // outside it; simulation outputs and estimates have their own areas.
+    const reopen = (synthetic: boolean) => {
+      const next = new URLSearchParams(params)
+      if (synthetic) next.set('eval', '1')
+      else next.delete('eval')
+      return `${location.pathname}?${next.toString()}`
+    }
     return frame(
-      refused === 'synthetic_evaluation' ? (
-        <Notice tone="warning" title="Sintetik baholash maʼlumoti">
-          Bu qator faqat sintetik baholash rejimida ko‘rsatiladi.
-        </Notice>
-      ) : (
-        <Notice tone="warning" title="Bu bo‘limda ko‘rsatilmaydi">
-          Simulyatsiya natijalari va baholangan parametrlar o‘z bo‘limlarida.
-        </Notice>
-      ),
+      <>
+        {heading}
+        {refused === 'synthetic_evaluation' ? (
+          <Notice tone="warning" title="Sintetik baholash maʼlumoti">
+            Bu qator faqat sintetik baholash rejimida ko‘rsatiladi. <Link href={reopen(true)}>Baholash rejimida ochish</Link>
+          </Notice>
+        ) : OBSERVED_FAMILY.has(refused as never) && !mode.demo ? (
+          <Notice tone="warning" title="Kuzatilgan maʼlumot">
+            Baholash rejimida faqat sintetik namuna ko‘rsatiladi. <Link href={reopen(false)}>Kuzatilgan narxlar bilan ochish</Link>
+          </Notice>
+        ) : (
+          <Notice tone="warning" title="Bu bo‘limda ko‘rsatilmaydi">
+            Simulyatsiya natijalari va baholangan parametrlar o‘z bo‘limlarida.
+          </Notice>
+        )}
+      </>,
     )
   }
   if (datasetsQ.isPending || historyQ.isPending) {
     return frame(
-      <div role="status" aria-label="Narx qarorlari tarixi yuklanmoqda" className={styles.detail}>
-        <Skeleton shape="block" height="4rem" />
-        <Skeleton shape="block" height="16rem" />
-      </div>,
+      <>
+        {heading}
+        <div role="status" aria-label="Narx qarorlari tarixi yuklanmoqda" className={styles.detail}>
+          <Skeleton shape="block" height="4rem" />
+          <Skeleton shape="block" height="16rem" />
+        </div>
+      </>,
     )
   }
   const offered = offeredPriceTypes(historyQ.error)
@@ -484,12 +532,15 @@ export default function EntityPage() {
   }
   if (historyQ.isError || !h) {
     return frame(
-      <ErrorState
-        title="Narx qarorlari tarixi yuklanmadi"
-        description={problemMessage(historyQ.error)}
-        onRetry={() => historyQ.refetch()}
-        isRetrying={historyQ.isFetching}
-      />,
+      <>
+        {heading}
+        <ErrorState
+          title="Narx qarorlari tarixi yuklanmadi"
+          description={problemMessage(historyQ.error)}
+          onRetry={() => historyQ.refetch()}
+          isRetrying={historyQ.isFetching}
+        />
+      </>,
     )
   }
 
@@ -514,11 +565,13 @@ export default function EntityPage() {
       }}
     />
   ) : undefined
+  // A date that is both a decision and a period opens the decision: its evidence holds that period's rows and the
+  // previous period's, with the change formula.
   const decision = h.decisions.find((d) => d.obs_date === at)
   const period = decision ? undefined : (h.periods ?? []).find((p) => p.period === at)
   const inspector =
     decision || period ? (
-      <Inspector title="Manba dalili" subject={formatDate(at)}>
+      <Inspector title={`${formatDate(at)} · ${decision ? 'narx qarori' : 'kuzatuv'}`}>
         {decision ? (
           <DecisionLineage decision={decision} datasetId={h.context.dataset_id} modelVersion={h.model_version} />
         ) : (

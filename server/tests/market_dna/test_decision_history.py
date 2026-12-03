@@ -51,7 +51,7 @@ def test_posted_decisions_keep_the_parity_movements(history_ctx: AnalyticsContex
     # The series behind the decisions: every observed period once, ascending, each decision on one of them.
     assert [p.period for p in h.periods] == sorted({p.period for p in h.periods})
     assert len(h.periods) == h.valid_intervals + 1 and h.periods[-1].period == h.last_date
-    assert sum(p.gap_before for p in h.periods) == len(h.periods) - 1 - h.valid_intervals
+    assert sum(p.missing_from is not None for p in h.periods) == len(h.periods) - 1 - h.valid_intervals
     by_date = {p.period: p for p in h.periods}
     for d in h.decisions:
         assert by_date[d.obs_date].observation_ids == [
@@ -380,10 +380,15 @@ def test_an_unobserved_period_breaks_the_series(
 ) -> None:
     full, gap = _daily(history_ctx, "E1"), _daily(history_gap, "E1")
     after = next(p for p in gap.periods if p.period == date(2025, 3, 13))
-    assert after.gap_before and not any(p.gap_before for p in full.periods)
+    assert after.missing_from == date(2025, 3, 12)  # the unobserved trading day itself, not a guess
+    assert not any(p.missing_from for p in full.periods)
     assert date(2025, 3, 12) not in [p.period for p in gap.periods]  # never filled
     assert gap.valid_intervals == full.valid_intervals - 2  # the two intervals touching the missing day
-    assert sum(p.gap_before for p in gap.periods) == len(gap.periods) - 1 - gap.valid_intervals == 1
+    assert (
+        sum(p.missing_from is not None for p in gap.periods)
+        == len(gap.periods) - 1 - gap.valid_intervals
+        == 1
+    )
 
 
 def test_rows_after_the_cutoff_change_nothing(

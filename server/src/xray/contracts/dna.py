@@ -291,7 +291,9 @@ class HistoryPeriod(ApiModel):
     period: date  # the period's latest observation date, as the decisions show it
     price: float
     observation_ids: list[str]
-    gap_before: bool  # the previous grid period was not observed: a chart breaks the line, never interpolates
+    # The first unobserved grid period before this one (a trading day, a week's Monday, a month's first day), or None
+    # when the previous grid period was observed: a chart breaks its line there and never interpolates.
+    missing_from: date | None
 
 
 class ParallelMove(ApiModel):

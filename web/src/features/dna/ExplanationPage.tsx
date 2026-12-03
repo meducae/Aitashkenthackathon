@@ -8,12 +8,13 @@
 import { useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { ApiProblem, problemMessage } from '../../api/client'
-import { Breadcrumbs, ErrorState, NotFoundState, Notice, PageHeader, Skeleton } from '../../design-system/components'
+import { Breadcrumbs, ErrorState, Link, NotFoundState, Notice, PageHeader, Skeleton } from '../../design-system/components'
 import { Kpi, KpiStrip, PageGrid, Panel, Region } from '../../design-system/layout'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { FactorWaterfallBlock } from '../hypotheses/blocks'
 import { HypothesisEntry } from '../hypotheses/entry'
 import { DataClassBadge, NonObservedNotice } from '../shared/DataClassBadge'
+import { OBSERVED_FAMILY } from '../shared/dataClass'
 import { isForbidden, useExplanation, type ExplanationOut } from './api'
 import {
   benchmarkView,
@@ -267,12 +268,19 @@ export default function ExplanationPage() {
   if (!ex) return null
   const dataClass = ex.context.provenance
   if (!shown) {
+    // A way into the mode that shows this class, never a mixed screen; a withheld run names nothing of itself.
+    const run = `/narx-izohi/${encodeURIComponent(ex.id)}`
     return (
       <div className={styles.page}>
         {crumbs}
+        <PageHeader title="Narx izohi" />
         {dataClass === 'synthetic_evaluation' ? (
           <Notice tone="warning" title="Sintetik baholash maʼlumoti">
-            Bu izoh sintetik baholash to‘plamida hisoblangan va faqat baholash rejimida ko‘rsatiladi.
+            Bu izoh faqat baholash rejimida ko‘rsatiladi. <Link href={`${run}?eval=1`}>Baholash rejimida ochish</Link>
+          </Notice>
+        ) : OBSERVED_FAMILY.has(dataClass as never) ? (
+          <Notice tone="warning" title="Kuzatilgan maʼlumot">
+            Baholash rejimida faqat sintetik namuna ko‘rsatiladi. <Link href={run}>Kuzatilgan narxlar bilan ochish</Link>
           </Notice>
         ) : (
           <Notice tone="warning" title="Bu bo‘limda ko‘rsatilmaydi">

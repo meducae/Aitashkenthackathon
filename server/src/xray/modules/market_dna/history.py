@@ -60,6 +60,7 @@ from xray.modules.screening.stats.obs_series import (
     has_evidence,
     lag_known,
     period_of,
+    position_dates,
     publication_lags,
     require_dataset,
 )
@@ -668,7 +669,11 @@ def decision_history(ctx: AnalyticsContext, req: DecisionHistoryQuery) -> Decisi
                 period=p.shown,
                 price=p.price,
                 observation_ids=[r.observation_id for r in p.rows],
-                gap_before=i > 0 and p.position - periods[i - 1].position > 1,
+                missing_from=(
+                    position_dates(grid, [periods[i - 1].position + 1])[0]
+                    if i > 0 and p.position - periods[i - 1].position > 1
+                    else None
+                ),
             )
             for i, p in enumerate(periods)
         ],

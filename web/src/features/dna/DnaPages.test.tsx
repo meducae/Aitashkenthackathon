@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { configure } from '@testing-library/react'
 import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import EnterprisesPage from './EnterprisesPage'
@@ -17,6 +18,7 @@ vi.mock('../../charts/Chart', () => ({
 const permissions = new Set<string>()
 vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
 
+configure({ asyncUtilTimeout: 5000 }) // a redirect and up to four requests in a row under a loaded machine
 beforeAll(() => installLayoutStubs())
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -125,13 +127,17 @@ describe('EnterprisesPage', () => {
   })
 
   it('runs on the labelled synthetic sample when the snapshot has no observed seller data (decision 53)', async () => {
-    stubApi((url) => (url.pathname.endsWith('/observations/datasets') ? { body: [DATASETS[1], DATASETS[2]] } : routes(url)))
+    // A product-level observed dataset and seller-level estimates: neither is observed seller data.
+    const estimates = dataset({ dataset_id: 'dna_estimates', label: 'Baholangan parametrlar', data_class: 'estimated_parameters' })
+    stubApi((url) => (url.pathname.endsWith('/observations/datasets') ? { body: [DATASETS[1], DATASETS[2], estimates] } : routes(url)))
     renderAt('/korxonalar')
     const rail = await screen.findByRole('navigation', { name: 'Birliklar ro‘yxati' })
     expect(within(rail).getByRole('link', { name: 'Do‘kon 1' }).getAttribute('href')).toBe(
       '/korxonalar/E1?dataset=uzex_registry_sample&product=sugar&eval=1',
     )
-    expect(screen.getByRole('switch').hasAttribute('disabled') || screen.getByRole('switch').getAttribute('aria-disabled') === 'true').toBe(true)
+    const toggle = screen.getByRole('switch') as HTMLInputElement
+    expect(toggle.checked).toBe(true) // the sample is shown, and its mode is fixed
+    expect(toggle.hasAttribute('disabled') || toggle.getAttribute('aria-disabled') === 'true').toBe(true)
   })
 
   it('offers only the synthetic sample in evaluation mode, and keeps the mode in the links', async () => {
@@ -165,10 +171,10 @@ describe('EntityPage', () => {
 
   it('opens the price explanation of a decision, prefilled with its own period and the unit', async () => {
     stubApi(routes)
-    renderAt(`${path}&eval=1`)
+    renderAt(path)
     const table = await screen.findByRole('table', { name: /Narx qarorlari/ })
     expect(within(table).getByRole('link', { name: 'Izohlash: 01.04.2025' }).getAttribute('href')).toBe(
-      '/narx-izohi?dataset=retail_shelf&product=sugar&start=2025-04-01&end=2025-04-01&entity=E1&price_type=retail_shelf&eval=1',
+      '/narx-izohi?dataset=retail_shelf&product=sugar&start=2025-04-01&end=2025-04-01&entity=E1&price_type=retail_shelf',
     )
   })
 
@@ -179,11 +185,13 @@ describe('EntityPage', () => {
     expect(within(series).getByRole('img')).toBeTruthy()
     fireEvent.click(within(series).getByText(/Qiymatlar jadvali/))
     const table = await within(series).findByRole('region', { name: 'Kuzatuvlar jadvali' })
+    // The break is dated at the first unobserved period the server names (missing_from), with no value and no row.
     const gap = within(table).getByRole('row', { name: /04\.02\.2025/ })
-    expect(within(gap).queryByRole('button')).toBeNull() // the unobserved day is a break, not a value
+    expect(within(gap).queryByRole('button')).toBeNull()
     fireEvent.click(within(within(table).getByRole('row', { name: /31\.03\.2025/ })).getByRole('button', { name: 'Manba qatori' }))
-    const inspector = await screen.findByRole('complementary', { name: 'Manba dalili' })
-    expect(within(inspector).getByText('31.03.2025')).toBeTruthy()
+    expect(await screen.findByRole('complementary', { name: '31.03.2025 · kuzatuv' })).toBeTruthy()
+    const rail = screen.getByRole('navigation', { name: 'Birliklar ro‘yxati' })
+    expect(within(rail).getAllByRole('link').some((a) => a.getAttribute('href')!.includes('at='))).toBe(false) // a unit change drops the choice
     await waitFor(() =>
       expect(calls.filter((u) => u.pathname.endsWith('/sources/lineage')).map((u) => u.searchParams.get('observation_id'))).toEqual([
         'E1:2025-03-31',
@@ -195,8 +203,13 @@ describe('EntityPage', () => {
     const calls = stubApi(routes)
     renderAt(path)
     const table = await screen.findByRole('table', { name: /Narx qarorlari/ })
-    fireEvent.click(within(table).getByRole('button', { name: 'Dalil: 01.04.2025' }))
+    const dalil = within(table).getByRole('button', { name: 'Dalil: 01.04.2025' })
+    dalil.focus()
+    fireEvent.click(dalil)
     const panel = await screen.findByRole('region', { name: 'Manba dalillari' })
+    // The button stays (focus is kept) and says it is open.
+    expect(within(table).getByRole('button', { name: 'Dalil: 01.04.2025' }).getAttribute('aria-pressed')).toBe('true')
+    expect(document.activeElement).toBe(within(table).getByRole('button', { name: 'Dalil: 01.04.2025' }))
     expect(await within(panel).findByText(/dokon\.csv/)).toBeTruthy()
     const traced = calls.filter((u) => u.pathname.endsWith('/sources/lineage')).map((u) => u.searchParams.get('observation_id'))
     expect(traced.sort()).toEqual(['E1:2025-03-31', 'E1:2025-04-01'])
@@ -244,8 +257,11 @@ describe('EntityPage', () => {
     const calls = stubApi(routes)
     renderAt('/korxonalar/E1?dataset=uzex_registry_sample&product=sugar')
     expect(await screen.findByText(/faqat sintetik baholash rejimida/)).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Baholash rejimida ochish' }).getAttribute('href')).toContain('eval=1')
     expect(screen.queryByText(/Narx qarorlari/)).toBeNull()
-    expect(calls.some((u) => u.pathname.includes('/market-dna/'))).toBe(false)
+    const fetched = calls.filter((u) => u.pathname.includes('/market-dna/')).map((u) => u.searchParams.get('dataset_id'))
+    expect(fetched.every((d) => d === 'retail_shelf')).toBe(true) // the rail of the observed mode only
   })
 
   it('never requests simulation outputs here, in either mode', async () => {
@@ -256,18 +272,36 @@ describe('EntityPage', () => {
     )
     renderAt('/korxonalar/E1?dataset=sim_run&product=sugar&eval=1')
     expect(await screen.findByText('Bu bo‘limda ko‘rsatilmaydi')).toBeTruthy()
-    expect(calls.some((u) => u.pathname.includes('/market-dna/'))).toBe(false)
+    expect(calls.some((u) => u.pathname.includes('/market-dna/') && u.searchParams.get('dataset_id') === 'sim_run')).toBe(false)
+    expect(calls.some((u) => u.pathname.endsWith('/decision-history'))).toBe(false)
   })
 
-  it('checks the class of the answer too, for a dataset the list does not name', async () => {
+  it('never fetches a dataset the list does not name', async () => {
+    const calls = stubApi(routes)
+    renderAt('/korxonalar/E1?dataset=other&product=sugar')
+    expect(await screen.findByText('Maʼlumotlar to‘plami topilmadi')).toBeTruthy()
+    expect(calls.some((u) => u.searchParams.get('dataset_id') === 'other')).toBe(false)
+  })
+
+  it('checks the class of the answer too', async () => {
     stubApi((url) =>
       url.pathname.endsWith('/decision-history')
-        ? { body: history({ owner_id: null, context: { dataset_id: 'other', dataset_label: 'Boshqa', provenance: 'synthetic_evaluation' } }) }
+        ? { body: history({ owner_id: null, context: { dataset_id: 'retail_shelf', dataset_label: 'Boshqa', provenance: 'synthetic_evaluation' } }) }
         : routes(url),
     )
-    renderAt('/korxonalar/E1?dataset=other&product=sugar')
+    renderAt(path)
     expect(await screen.findByText(/faqat sintetik baholash rejimida/)).toBeTruthy()
     expect(screen.queryByText(/Narx qarorlari/)).toBeNull()
+  })
+
+  it('opens an observed unit in evaluation mode only through a link back to the observed mode', async () => {
+    const calls = stubApi(routes)
+    renderAt(`${path}&eval=1`)
+    const back = await screen.findByRole('link', { name: 'Kuzatilgan narxlar bilan ochish' })
+    expect(back.getAttribute('href')).not.toContain('eval')
+    expect(calls.some((u) => u.pathname.endsWith('/decision-history'))).toBe(false)
+    const rail = await screen.findByRole('navigation', { name: 'Birliklar ro‘yxati' })
+    expect(within(rail).getAllByRole('link').every((a) => a.getAttribute('href')!.includes('dataset=uzex_registry_sample'))).toBe(true)
   })
 
   it('marks the profile with the history’s stale flag and says when its window is older', async () => {

@@ -3,7 +3,7 @@
  * 422 offers, labels, and the evidence of one price decision (its rows traced through GET /sources/lineage).
  */
 import { ApiProblem } from '../../api/client'
-import { NON_OBSERVED, OBSERVED_FAMILY } from '../shared/dataClass'
+import { OBSERVED_FAMILY } from '../shared/dataClass'
 import type { Evidence } from '../shared/evidence'
 import { evidenceRow, evidenceSources } from '../shared/evidence'
 import type { LineageOut } from '../shared/sourcesApi'
@@ -16,13 +16,10 @@ import type {
   PriceDecision,
 } from './api'
 
-/** Datasets with seller-level rows, in the current mode: synthetic evaluation only in its explicit mode (eval=1). */
+/** Datasets with seller-level rows, in the current mode: the synthetic sample in evaluation mode (eval=1), the
+ * observed family otherwise. Estimated parameters and simulation outputs are never a mode's data. */
 export function datasetsForMode(all: readonly ObservationDatasetOut[], synthetic: boolean): ObservationDatasetOut[] {
-  return all.filter(
-    (d) =>
-      d.entity_level === 'seller' &&
-      (synthetic ? d.data_class === 'synthetic_evaluation' : !NON_OBSERVED.has(d.data_class)),
-  )
+  return all.filter((d) => d.entity_level === 'seller' && classAllowed(d.data_class, synthetic))
 }
 
 export interface Mode {
@@ -44,12 +41,13 @@ export function resolveMode(all: readonly ObservationDatasetOut[], synthetic: bo
 }
 
 /**
- * Whether a unit's page may load data of this class in the current mode: observed sources always, the organizer's
- * synthetic sample only in synthetic evaluation mode (eval=1), simulation outputs and estimates never (they have their
- * own areas). Checked before any request, so a direct link cannot fetch what the mode does not show.
+ * Whether a page may load data of this class in the current mode, strictly: the organizer's synthetic sample in
+ * synthetic evaluation mode (eval=1, or the decision-53 demo), the observed family outside it, simulation outputs and
+ * estimates never (they have their own areas). The two never share a screen. Checked before any request, so a direct
+ * link cannot fetch what the mode does not show, and again on the answer.
  */
 export function classAllowed(dataClass: string, synthetic: boolean): boolean {
-  return OBSERVED_FAMILY.has(dataClass as never) || (synthetic && dataClass === 'synthetic_evaluation')
+  return synthetic ? dataClass === 'synthetic_evaluation' : OBSERVED_FAMILY.has(dataClass as never)
 }
 
 export type TableRecord = Record<string, string | number | boolean | null>
@@ -151,16 +149,14 @@ export function periodEvidence(
   }
 }
 
-const nextDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
-
 /** The unit's series as chart points: each observed period with its first row as the ref, and a null point (a break
- * in the line, never interpolated) after a period whose next grid period was not observed. */
+ * in the line, never interpolated) dated at the first unobserved grid period the server names (`missing_from`). */
 export function seriesPoints(periods: readonly HistoryPeriod[]): { date: string; value: number | null; ref: string | null }[] {
   const out: { date: string; value: number | null; ref: string | null }[] = []
-  periods.forEach((p, i) => {
-    if (p.gap_before && i > 0) out.push({ date: nextDay(periods[i - 1].period), value: null, ref: null })
+  for (const p of periods) {
+    if (p.missing_from) out.push({ date: p.missing_from, value: null, ref: null })
     out.push({ date: p.period, value: p.price, ref: p.observation_ids[0] ?? null })
-  })
+  }
   return out
 }
 

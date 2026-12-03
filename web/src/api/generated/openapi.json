@@ -17245,9 +17245,17 @@
       "type": "array",
       "title": "Observation Ids"
      },
-     "gap_before": {
-      "type": "boolean",
-      "title": "Gap Before"
+     "missing_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Missing From"
      }
     },
     "type": "object",
@@ -17255,7 +17263,7 @@
      "period",
      "price",
      "observation_ids",
-     "gap_before"
+     "missing_from"
     ],
     "title": "HistoryPeriod",
     "description": "One observed period of the unit's series on the decision grid: the price the decisions compare (the median of\nits rows) and the rows' observation ids (GET /sources/lineage opens them). Unobserved periods are absent."
