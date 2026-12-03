@@ -21,7 +21,7 @@ export interface ObservedPoint {
 }
 
 /** One step of an expected path from a model run, in the observed series' unit; nulls are not drawn. */
-export interface ExpectedStep {
+interface ExpectedStep {
   date: string
   value: number | null
   low: number | null
@@ -34,13 +34,13 @@ export interface EventMarker {
   label: string
 }
 
-export interface FactorLine {
+interface FactorLine {
   label: string
   unit: string
   points: readonly { date: string; value: number }[]
 }
 
-export interface ObservedSeriesInput {
+interface ObservedSeriesInput {
   observed: readonly ObservedPoint[]
   markers: readonly EventMarker[]
   /** The event's observation window, shaded. */
@@ -304,7 +304,7 @@ export function buildMovementComparison(m: MovementComparison, theme: ChartTheme
   }
 }
 
-export interface FactorContribution {
+interface FactorContribution {
   factor: string
   label: string
   /** Additive contribution in log points (100 × Δlog). */
@@ -323,7 +323,7 @@ export interface Decomposition {
   unexplained_pct: number | null
 }
 
-export type WaterfallKind = 'factor' | 'unexplained' | 'total'
+type WaterfallKind = 'factor' | 'unexplained' | 'total'
 
 /**
  * Waterfall bars: each factor floats from the running total, then the unexplained remainder, then the total from zero.
@@ -417,7 +417,7 @@ export interface SimPath {
   high?: readonly (number | null)[] | null
 }
 
-export interface SimAxis {
+interface SimAxis {
   /** 'day': days from the scenario's day 0; 'date': calendar periods. */
   x: 'day' | 'date'
   /** The value axis name, with its unit. */

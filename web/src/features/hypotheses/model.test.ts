@@ -3,7 +3,7 @@ import { CASE, explanation, MATRIX, oe, ROWS, row } from './fixtures.test-helper
 import { isMarketId } from './marketId'
 import { matrixRows } from './blocks/adapters'
 import { ApiProblem } from '../../api/client'
-import { assessmentCounts, decompositionOf, eventMarkers, eventSourceOf, filterRows, movementOf, priceTypeChoices, scopeEventOf, stateTally, supportedTogether } from './model'
+import { assessmentCounts, decompositionOf, EVENT_TYPE_UZ, eventMarkers, eventSourceOf, filterRows, methodLabel, methodologyVersion, modelLabel, movementOf, priceTypeChoices, scopeEventOf, stateTally, supportedTogether } from './model'
 import { assessmentOf, EVALUATION_STATUS } from './status'
 
 describe('observed against expected', () => {
@@ -133,5 +133,28 @@ describe('price type choice for an interval event', () => {
     expect(priceTypeChoices(problem({ price_types: ['executed'] }))).toEqual([])
     expect(priceTypeChoices(new Error('price_type_required'))).toEqual([])
     expect(priceTypeChoices(null)).toEqual([])
+  })
+})
+
+describe('event type names', () => {
+  it('names a persistent rise as surveillance’s signals and screens do («Barqaror narx o‘sishi»)', () => {
+    expect(EVENT_TYPE_UZ.persistent_price_increase).toBe('Barqaror narx o‘sishi')
+    expect(Object.values(EVENT_TYPE_UZ).filter((label) => label.startsWith('Davomli'))).toEqual([])
+  })
+})
+
+describe('method and model names', () => {
+  it('names the engine’s method_ids in Uzbek (xray-hypotheses’ names), and an unknown one plainly, never by its id', () => {
+    expect(methodLabel('integrity.lineage_checks@1.0.0')).toBe('Ma’lumot yaxlitligi va kelib chiqishi tekshiruvi')
+    expect(methodLabel('explanation.explain@price_explanation/1.1.0')).toBe('Narx izohi modeli')
+    expect(methodLabel('supply.co_movement')).toBe('Taklif hajmi va narxning birgalikdagi harakati')
+    expect(methodLabel('analyst.record@1')).toBe('Tahlilchi yozuvi')
+    expect(methodLabel('future.method@2.0.0')).toBe('Tahliliy usul')
+  })
+
+  it('names a model and a methodology by their version number only', () => {
+    expect(modelLabel('price_explanation/1.1.0')).toBe('Narx izohi modeli 1.1.0')
+    expect(modelLabel('other_model')).toBe('Model')
+    expect(methodologyVersion('hypotheses/1.0.0')).toBe('1.0.0')
   })
 })

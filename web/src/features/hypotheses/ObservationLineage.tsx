@@ -16,7 +16,7 @@ import styles from './ObservationLineage.module.css'
 const PAGE = 20
 const URL_KEYS = new Set(['manba', 'source_url', 'url'])
 
-export interface ObservationLineageProps {
+interface ObservationLineageProps {
   datasetId: string
   observationIds: readonly string[]
   /** The observation selected elsewhere (a chart point): highlighted. */

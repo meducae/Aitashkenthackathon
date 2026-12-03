@@ -385,10 +385,12 @@ describe('MarketReplayBlock driven by the terminal state', () => {
   })
 })
 
-describe('the Replay mode in production', () => {
-  it('is offered by the terminal outside development, since the area is ready', () => {
+describe('the Replay mode in the final round', () => {
+  it('is hidden in production and listed in development only (docs/PRODUCT.md: review found defects on the live demo)', () => {
     const replay = TERMINAL_MODES.find((m) => m.id === 'replay')
     expect(replay?.path).toBe('/qayta-korish')
-    expect(isModeAvailable(replay!, AREA_READY, false)).toBe(true)
+    expect(AREA_READY['/qayta-korish']).toBe(false)
+    expect(isModeAvailable(replay!, AREA_READY, false)).toBe(false)
+    expect(isModeAvailable(replay!, AREA_READY, true)).toBe(true)
   })
 })

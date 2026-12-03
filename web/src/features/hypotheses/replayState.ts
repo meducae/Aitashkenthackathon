@@ -61,8 +61,6 @@ export function parseIsoDate(value: string | null): string | null {
 const ID = /^[\w.:~-]{1,128}$/
 const EVENT = /^(episode|signal|event):[\w.:~-]{1,128}$/
 const id = (value: string | null) => (value !== null && ID.test(value) ? value : null)
-/** Whether a value can travel as a terminal id (a link with one that cannot would open on missing keys). */
-export const isTerminalId = (value: string) => ID.test(value)
 const ORIGINS: ReadonlySet<string> = new Set<Origin>(['observed', 'synthetic', 'simulated'])
 
 export function readReplayKeys(params: URLSearchParams): ReplayKeys {

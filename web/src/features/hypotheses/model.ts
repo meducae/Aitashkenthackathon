@@ -27,7 +27,7 @@ export const CLOSED_STATUSES: ReadonlySet<CaseRef['status']> = new Set(['closed_
 
 export const EVENT_TYPE_UZ: Record<MarketEvent['event_type'], string> = {
   sudden_price_increase: 'Keskin narx o‘sishi',
-  persistent_price_increase: 'Davomli narx o‘sishi',
+  persistent_price_increase: 'Barqaror narx o‘sishi',
   structural_change_point: 'Tuzilmaviy o‘zgarish nuqtasi',
   repeated_parallel_movement: 'Takroriy parallel harakat',
   sharp_price_swing: 'Keskin narx tebranishi',
@@ -41,6 +41,49 @@ export const EVENT_TYPE_UZ: Record<MarketEvent['event_type'], string> = {
   analyst_interval: 'Tahlilchi tanlagan oraliq',
   simulated_scenario: 'Simulyatsiya stsenariysi',
 }
+
+/**
+ * Uzbek names of the 19 method_ids the hypotheses engine emits (names from xray-hypotheses, the engine's owner), by
+ * method_id without its version. The id and version stay available as a tooltip; the page never shows them as text.
+ */
+const METHOD_UZ: Record<string, string> = {
+  'explanation.wholesale_pass_through': 'Ulgurji narx uzatilishi (narx izohi modeli)',
+  'explanation.exchange_rate_pass_through': 'Valyuta kursi uzatilishi (narx izohi modeli)',
+  'explanation.inflation': 'Inflyatsiya omili (narx izohi modeli)',
+  'explanation.seasonal_profile': 'Mavsumiylik profili (narx izohi modeli)',
+  'supply.co_movement': 'Taklif hajmi va narxning birgalikdagi harakati',
+  'promotion.regular_price_return': 'Aksiyadan keyin odatiy narxga qaytish',
+  'comparability.product_identity': 'Mahsulot taqqoslanuvchanligi tekshiruvi',
+  'ownership.within_between': 'Bir egalik ichida va egaliklar o‘rtasida taqqoslash',
+  'geography.distance_competitors': 'Raqobatchilargacha masofa',
+  'strategic.leader_follower': 'Narx yetakchisi va ergashuvchilar tahlili',
+  'screening.residual_synchronization': 'Qoldiqlar sinxronligi',
+  'enterprise.documented_cost': 'Hujjatlashtirilgan korxona xarajati',
+  'auction.premium_baseline': 'Auksion ustamasi va bazaviy taqsimot',
+  'integrity.lineage_checks': 'Ma’lumot yaxlitligi va kelib chiqishi tekshiruvi',
+  // On evidence items, not registry hypotheses.
+  'explanation.explain': 'Narx izohi modeli',
+  'explanation.driver_series': 'Omil qatori',
+  'market_dna.parameter_set': 'Bozor DNKsi parametrlari',
+  'events.normalize': 'Hodisani normallashtirish',
+  'analyst.record': 'Tahlilchi yozuvi',
+}
+
+/** A method's Uzbek name from its id ("name@version" or "name"); an id outside the list reads as a plain method, never raw. */
+export function methodLabel(method: string): string {
+  return METHOD_UZ[method.split('@')[0]] ?? 'Tahliliy usul'
+}
+
+const MODEL_UZ: Record<string, string> = { price_explanation: 'Narx izohi modeli' }
+
+/** A model version's Uzbek name with its version number ("price_explanation/1.1.0" → "Narx izohi modeli 1.1.0"). */
+export function modelLabel(model: string): string {
+  const [name, version] = model.split('/')
+  return `${MODEL_UZ[name] ?? 'Model'}${version ? ` ${version}` : ''}`
+}
+
+/** A methodology version's number only ("hypotheses/1.0.0" → "1.0.0"). */
+export const methodologyVersion = (methodology: string) => methodology.split('/').pop() ?? methodology
 
 export const PRICE_CLASS_UZ: Record<MarketEvent['price_class'], string> = {
   transaction: 'bitim narxi',

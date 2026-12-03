@@ -327,11 +327,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Method ids break only where the markup allows (after a dot), never inside a word. */
-.methodId {
-  overflow-wrap: normal;
-}
-
 .list {
   display: grid;
   gap: var(--tz-space-1);
