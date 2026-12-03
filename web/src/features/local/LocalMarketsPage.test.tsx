@@ -417,6 +417,19 @@ describe('LocalMarketsPage: the demo path (frames 4–6)', () => {
     expect(within(next).getByRole('link', { name: /Bir oylik narx ssenariysi/ }).getAttribute('href')).toBe('/simulyator/bir-oylik')
   })
 
+  it('without district rows in the snapshot: says so, links to the sources, and keeps the next steps one action away', async () => {
+    const calls = stubApi(api({ datasets: [SIAT] }))
+    renderAt('/hududlar')
+    expect(await screen.findByText('Tuman darajasidagi kuzatuv yo‘q')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /^Manbalar/ }).getAttribute('href')).toBe('/manbalar')
+    const next = screen.getByRole('navigation', { name: 'Keyingi tekshiruv' })
+    expect(within(next).getByRole('link', { name: /Do‘kon DNKsi/ }).getAttribute('href')).toBe('/korxonalar')
+    expect(within(next).getByRole('link', { name: /Bir oylik narx ssenariysi/ })).toBeTruthy()
+    // No product is known, so no exchange episode is asked for or offered.
+    expect(within(next).queryByRole('link', { name: /Birja/ })).toBeNull()
+    expect(calls.some((u) => u.pathname.endsWith('/surveillance/price-episodes'))).toBe(false)
+  })
+
   it('says the open window has no episode, and claims nothing when the episodes are refused', async () => {
     stubApi(withExchange([]))
     const first = renderAt('/hududlar?tuman=1726290')
