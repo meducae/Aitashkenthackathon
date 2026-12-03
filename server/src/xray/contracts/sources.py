@@ -119,6 +119,9 @@ class DatasetFreshnessOut(ApiModel):
     source_id: str
     label: str
     data_class: Provenance
+    # README decision 53: a generated demo dataset (core.schemas.is_demo_dataset), so a screen can leave it out or
+    # badge it without naming dataset ids. Never true for observed data or the organizer's sample.
+    demo: bool = False
     rows: int
     freq: Literal["day", "week", "month", "quarter"] | None  # of the newest observation
     newest_obs_date: date | None  # the period start of the newest observation
