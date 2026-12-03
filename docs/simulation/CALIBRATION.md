@@ -255,6 +255,23 @@ snapshot, since both are immutable.
 
 ## Findings on real data
 
-Pending: re-measured on the current snapshot after the decision-13 rebuild. The 2024 uzex.uz rows are quarantined (README decision 13). The exchange numbers measured
-on them earlier are withdrawn, and `exchange_daily_moves` waits for the open-window archive to accumulate the 30
-moves it needs.
+Measured on snapshot `snp_20261203T082107_8e42ed` by calibration run `01a23b03-4f20-7f1e-bdec-c2b32282c67d` (method
+`direct_moments+district_level+cv_check.v2`, verdict `admissible`): calibration window 2013-01-01..2021-04-01,
+validation window 2021-04-02..2026-10-01, read from `GET /api/v1/calibration/runs/{id}` on the demo server. The
+showcase run built on it and every source are in
+[`docs/presentation/evidence/twin.md`](../presentation/evidence/twin.md) (§14).
+
+| Target | Calibration | Validation | Parameter |
+|---|---|---|---|
+| Price level (`siat_3780`, sugar) | 12 211 000 so‘m/t (Oct 2026), n 58 | n/a | `price_level:shakar` = 12 211 so‘m/kg |
+| Monthly price growth (`siat_3780`) | 0.01204 (se 0.00347, n 99) | 0.00156 (n 65), consistent | `inflation_annual_pct` = 15.54, low power |
+| Seasonal amplitude (`siat_3780`) | 0.0543 (n 35) | 0.0472 (n 39), consistent | `seasonal_amplitude_pct` = 10.33, peak day 63, low power |
+| USD/UZS path (`cbu_rates`) | n 436 | n 291 | drift −1.257 %/yr, daily volatility 0.241 % |
+| District cost level (`narxstat_weekly`, Tashkent city) | 0.0339 log sd (interval 0.0200–0.0648; 11 districts) | 0.0311 | `location_dispersion_sd` = 0.0339 |
+| District dispersion (check, `narxstat_weekly`) | observed CV 0.0825 ± 0.0059 (n 180) | 0.0664 (n 144) | not a parameter: the model's CV is 0.025–0.043 over 8 seeds, so the observed value is "above" |
+| Exchange daily moves | insufficient: «Birjaning kunlik narx oralig‘i (uzex.uz) oynada yo‘q» | insufficient | none: the showcase's exchange stress is a labelled assumption |
+
+The parameter set built from it has 7 parameters estimated from data and 23 stated scenario assumptions.
+
+The 2024 uzex.uz rows are quarantined (README decision 13). The exchange numbers measured on them earlier are
+withdrawn, and `exchange_daily_moves` waits for the open-window archive to accumulate the 30 moves it needs.
