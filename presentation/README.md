@@ -7,18 +7,15 @@ the lead's scope is `var/directives/12-lead-scope.md`.
 
 ## Formats
 
+The user's order (3 Dec 2026, relayed by the supervisor): the deck is in Uzbek (Latin script), and **the PDF is the
+deliverable; no PPTX**.
+
 | Deliverable | How it is made |
 |---|---|
 | Editable source | `deck/deck.html` + `deck/deck.css`: one `<section class="slide">` per slide at 1920 × 1080, plain HTML and CSS |
-| PDF | `tools/render.mjs`, Chrome through Playwright: vector text, fonts embedded, one 1920 × 1080 page per slide |
-| PNG | The same script: every slide at 2× (3840 × 2160) for review and for the PPTX |
-| PPTX | `tools/pptx.mjs`: each slide is its 2× render, full bleed, plus speaker notes and alt text |
-| Web | `deck/deck.html` opened full screen: arrow keys move between slides; motion is restrained and every slide is complete without it |
-
-The PPTX embeds renders, not live text. This is deliberate:
-- The deck's type, Onest and JetBrains Mono, is not installed on a presentation PC, and PowerPoint would substitute it.
-- Pixel-exact slides keep every number, unit and Uzbek character exactly as verified.
-- The HTML is the editable source, and the PDF is the reliable fallback.
+| PDF (the deliverable) | `tools/render.mjs`, Chrome through Playwright: vector text, fonts embedded, one 1920 × 1080 page per slide |
+| PNG | The same script: every slide at 2× (3840 × 2160), for review |
+| Web (optional) | `deck/deck.html?present` opened full screen: arrow keys move between slides; every slide is complete without motion |
 
 ## Art direction
 
@@ -102,14 +99,18 @@ node presentation/tools/render.mjs [deck|plates]   # → exports/<name>/png/slid
 ```
 
 - `render.mjs` and `mezon.mjs` use the Playwright already installed in `web/node_modules`.
-- The PPTX and the QR code use two tools the lead approved on 3 Dec 2026, installed in `presentation/tools` only and
-  never in `web/` or `server/`. They are pinned exactly in `tools/package.json` and its lockfile, both releases more
-  than two weeks old, and the transitive versions were resolved with `npm install --before=2026-11-19`:
+- The QR code uses one tool the lead approved on 3 Dec 2026, installed in `presentation/tools` only and never in
+  `web/` or `server/`. It is pinned exactly in `tools/package.json` and its lockfile, the release is more than two
+  weeks old, and the transitive versions were resolved with `npm install --before=2026-11-19`. (`pptxgenjs` was
+  approved too and then dropped when the user ruled out the PPTX.)
 
 | Package | Version | Licence | Use |
 |---|---|---|---|
-| `pptxgenjs` | 4.0.1 (26 Jun 2025) | MIT | `tools/pptx.mjs`: the PPTX from the 2× renders plus speaker notes |
-| `qrcode` | 1.5.4 (5 Aug 2024) | MIT | the QR code, only from the URL the supervisor confirms |
+| `qrcode` | 1.5.4 (5 Aug 2024) | MIT | `tools/qr.mjs`: the QR code, only from the URL the supervisor verified |
+
+`tools/qr.mjs` then decodes its own PNG with Apple's Vision framework (`tools/qr-scan.swift`, an independent decoder)
+and fails unless exactly one code reads exactly the URL. `swift presentation/tools/qr-scan.swift <slide.png>` checks a
+rendered slide the same way.
 
 ```sh
 cd presentation/tools && npm ci --ignore-scripts
@@ -120,4 +121,5 @@ cd presentation/tools && npm ci --ignore-scripts
 | File | What | How it was made |
 |---|---|---|
 | `assets/mezon/mezon-{idle,presenting,thinking}.png` | The product's Mezon, 2160 px, transparent | `tools/mezon.mjs` against a temporary dev server: the mascot lab's 3D rig with a 1440 px box at pixel ratio 1.5 |
+| `assets/qr/demo-qr.{svg,png}` | The demo QR code for `https://xray.86-106-181-114.sslip.io` (verified live by the supervisor, 3 Dec 2026): night modules on white, error correction Q, four-module quiet zone | `node presentation/tools/qr.mjs <url>`; decoded back to the exact URL |
 | `assets/emblem/emblem-relief-2048.webp` | The intro's final emblem relief, 2048 px, transparent | The intro's own `window.__intro.captureStill(2048)` at `/?intro=debug&t=4.4` (the method in `web/scripts/build-emblem-still.mjs`), converted to WebP. The geometry is the Commons SVG, unmodified (`web/assets-src/emblem/SOURCE.md`) |
