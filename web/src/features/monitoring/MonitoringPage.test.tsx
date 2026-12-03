@@ -382,6 +382,17 @@ describe('MonitoringPage', () => {
     expect(screen.getByRole('link', { name: 'CSV faylni tekshirish' }).getAttribute('href')).toBe('/uzex?tab=csv')
   })
 
+  it('shows the labelled empty state when the snapshot has no exchange rate data (an empty database)', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/observations/factors')
+        ? { status: 422, body: { title: 'Ma’lumot', status: 422, detail: 'Bu omil uchun kuzatilgan rasmiy manba yo‘q: usd_uzs', code: 'no_observed_factor_source' } }
+        : routes(url),
+    )
+    renderAt('/monitoring')
+    expect(await screen.findByText(/kunda kurs kuzatuvi yo‘q\./)).toBeTruthy()
+    expect(screen.queryByText('Kurs yuklanmadi')).toBeNull()
+  })
+
   it('shows a panel error without breaking the rest of the page', async () => {
     stubApi((url) =>
       url.pathname.endsWith('/price-episodes')

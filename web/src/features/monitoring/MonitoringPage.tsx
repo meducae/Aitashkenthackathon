@@ -430,7 +430,7 @@ function EconomyPanel() {
   const today = todayIso()
   const usdQ = useFactor({ factor_id: 'usd_uzs', date_from: daysBefore(today, FACTOR_DAYS), freq: 'day' })
   const ratesQ = useReferenceRates(CBU_BASE_RATE)
-  const usd = usdQ.data
+  const usd = usdQ.data ?? undefined // null: the snapshot has no observed rate (labelled empty state)
   const chart = usd ? seriesChart(usd, 'usd_uzs', 'Kurs') : null
   const last = lastObservation(usd)
   const rate = ratesQ.data ? rateOn(ratesQ.data, today) : undefined
