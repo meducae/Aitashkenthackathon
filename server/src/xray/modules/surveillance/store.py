@@ -315,11 +315,16 @@ def _page(conn: Connection, stmt: Select[Any], limit: int, offset: int) -> tuple
     return list(rows), int(total)
 
 
-def episodes_page(conn: Connection, run_id: UUID | None, q: EpisodeQuery) -> Page[Episode]:
+def episodes_page(
+    conn: Connection, run_id: UUID | None, q: EpisodeQuery, allowed: Sequence[str] | None = None
+) -> Page[Episode]:
+    """allowed: the product keys of the query's scope (scope.py); None keeps every product."""
     if run_id is None:
         return Page[Episode](items=[], total=0, limit=q.limit, offset=q.offset)
     e = ana.price_episodes.c
     cond = [e.run_id == run_id]
+    if allowed is not None:
+        cond.append(e.product_key.in_(allowed))
     if q.product_key:
         cond.append(e.product_key.in_(q.product_key))
     if q.entity_id:
@@ -370,11 +375,16 @@ def _signal(row: Any) -> SurveillanceSignal:
     )
 
 
-def signals_page(conn: Connection, run_id: UUID | None, q: SignalQuery) -> Page[SurveillanceSignal]:
+def signals_page(
+    conn: Connection, run_id: UUID | None, q: SignalQuery, allowed: Sequence[str] | None = None
+) -> Page[SurveillanceSignal]:
+    """allowed: the product keys of the query's scope (scope.py); None keeps every product."""
     if run_id is None:
         return Page[SurveillanceSignal](items=[], total=0, limit=q.limit, offset=q.offset)
     s = ana.signals.c
     cond = [s.run_id == run_id]
+    if allowed is not None:
+        cond.append(s.product_key.in_(allowed))
     if q.kind:
         cond.append(s.kind.in_(q.kind))
     if q.product_key:

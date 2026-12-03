@@ -47,6 +47,15 @@
    "default": null,
    "title": "Tier"
   },
+  "scope": {
+   "default": "all",
+   "enum": [
+    "all",
+    "social_basket"
+   ],
+   "title": "Scope",
+   "type": "string"
+  },
   "date_from": {
    "anyOf": [
     {
