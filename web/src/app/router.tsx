@@ -17,6 +17,7 @@ import { localRoutes } from '../features/local/routes'
 import { monitoringRoutes } from '../features/monitoring/routes'
 import { simulatorRoutes } from '../features/simulator/routes'
 import { sourcesRoutes } from '../features/sources/routes'
+import { heatmapRoutes } from '../features/heatmap/routes'
 import { terminalRoutes } from '../features/terminal/routes'
 import { uzexRoutes } from '../features/uzex/routes'
 import { DesignPageLazy } from '../pages/DesignPageLazy'
@@ -43,6 +44,7 @@ export const routes: RouteObject[] = [
       { path: '/ish', element: <WorkspaceHomeLazy /> },
       ...monitoringRoutes,
       ...terminalRoutes,
+      ...heatmapRoutes,
       ...uzexRoutes,
       ...goodsRoutes,
       ...enterprisesRoutes,
