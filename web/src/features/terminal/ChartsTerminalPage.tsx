@@ -5,7 +5,7 @@
  * all. Every selection is a history entry, so Back and Forward restore it. One data origin per analysis: observed
  * datasets by default, the organizer's synthetic sample only under origin=synthetic, simulations never.
  */
-import { useEffect, useEffectEvent } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent } from 'react'
 import { problemMessage } from '../../api/client'
 import { PriceChart } from '../../charts/PriceChart'
 import { Disclosure, EmptyState, ErrorState, Select, Skeleton } from '../../design-system/components'
@@ -19,6 +19,10 @@ import { ResultLimitations } from '../shared/ResultLimitations'
 import { priceRange, priceSeries } from '../shared/seriesChart'
 import styles from './ChartsTerminal.module.css'
 import { datasetsForOrigin, resolveSelection } from './model'
+
+// Panels of other areas, each in its own chunk, reading and writing the same terminal state.
+const TerminalMarketWatch = lazy(() => import('../intl/TerminalMarketWatch'))
+const TerminalMapPanel = lazy(() => import('../local/spatial/TerminalMapPanel'))
 
 export default function ChartsTerminalPage() {
   const [state, update] = useTerminalState()
@@ -148,45 +152,60 @@ export default function ChartsTerminalPage() {
           frame={state.frame}
           height={360}
         />
+        <div className={styles.dock}>
+          <ResultLimitations result={result} />
+          <Disclosure title="Usul" headingLevel={3}>
+            <p className={styles.muted}>{result.method.description_uz}</p>
+          </Disclosure>
+          <p className={styles.muted}>
+            <SourceLink url={dataset.source_url} />
+          </p>
+        </div>
       </div>
     )
   }
 
-  const watch = dataset
-    ? {
-        title: 'Tovarlar',
-        subject: `${dataset.product_keys.length} ta · ${MARKET_TYPE[dataset.market_type]}`,
-        content: (
-          <ul className={styles.watch} aria-label="To‘plamdagi tovarlar">
-            {[...dataset.product_keys]
-              .sort((a, b) => a.label.localeCompare(b.label, 'uz'))
-              .map((k) => {
-                const current = k.product_key === key?.product_key
-                return (
-                  <li key={k.product_key}>
-                    <button
-                      type="button"
-                      className={styles.watchRow}
-                      aria-current={current || undefined}
-                      data-current={current || undefined}
-                      onClick={() => !current && update({ product_key: k.product_key })}
-                    >
-                      <span className={styles.watchName} title={k.label}>
-                        {k.label}
-                      </span>
-                      {k.spec_label && (
-                        <span className={styles.watchSpec} title={k.spec_label}>
-                          {k.spec_label}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                )
-              })}
-          </ul>
-        ),
-      }
-    : undefined
+  const watch = {
+    title: 'Bozor kuzatuvi',
+    content: (
+      <div className={styles.dock}>
+        <Suspense fallback={<Skeleton shape="block" height="16rem" />}>
+          <TerminalMarketWatch />
+        </Suspense>
+        {dataset && (
+          <Disclosure title={`To‘plamdagi tovarlar (${dataset.product_keys.length})`} headingLevel={3}>
+              <ul className={styles.watch} aria-label="To‘plamdagi tovarlar">
+                {[...dataset.product_keys]
+                  .sort((a, b) => a.label.localeCompare(b.label, 'uz'))
+                  .map((k) => {
+                    const current = k.product_key === key?.product_key
+                    return (
+                      <li key={k.product_key}>
+                        <button
+                          type="button"
+                          className={styles.watchRow}
+                          aria-current={current || undefined}
+                          data-current={current || undefined}
+                          onClick={() => !current && update({ product_key: k.product_key })}
+                        >
+                          <span className={styles.watchName} title={k.label}>
+                            {k.label}
+                          </span>
+                          {k.spec_label && (
+                            <span className={styles.watchSpec} title={k.spec_label}>
+                              {k.spec_label}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    )
+                  })}
+              </ul>
+          </Disclosure>
+        )}
+      </div>
+    ),
+  }
 
   return (
     <TerminalLayout
@@ -198,25 +217,14 @@ export default function ChartsTerminalPage() {
         subject: key && dataset ? <span title={`${key.label} · ${dataset.label}`}>{`${key.label} · ${dataset.label}`}</span> : undefined,
         content: canvas,
       }}
-      dock={
-        result && dataset
-          ? {
-              title: 'Usul va cheklovlar',
-              subject: FREQ[dataset.freq],
-              content: (
-                <div className={styles.dock}>
-                  <ResultLimitations result={result} />
-                  <Disclosure title="Usul" headingLevel={3} defaultExpanded>
-                    <p className={styles.muted}>{result.method.description_uz}</p>
-                  </Disclosure>
-                  <p className={styles.muted}>
-                    <SourceLink url={dataset.source_url} />
-                  </p>
-                </div>
-              ),
-            }
-          : undefined
-      }
+      dock={{
+        title: 'Hududlar xaritasi',
+        content: (
+          <Suspense fallback={<Skeleton shape="block" height="14rem" />}>
+            <TerminalMapPanel />
+          </Suspense>
+        ),
+      }}
       inspector={{ title: 'Bozor DNKsi', content: <MarketDnaPanel /> }}
     />
   )
