@@ -41,6 +41,7 @@ from typing import Any
 
 import duckdb
 
+from xray.core.schemas import is_demo_dataset
 from xray.core.timeutil import TASHKENT
 from xray.modules.sources import catalog as source_catalog
 from xray.modules.sources.catalog import DEMO_CLASS, DEMO_LABEL, DEMO_PREFIX, Dataset, DemoGenerator
@@ -120,7 +121,7 @@ def validate(generators: Sequence[DemoGenerator]) -> None:
         if not g.datasets:
             problems.append(f"{g.id}: declares no dataset")
         for d in g.datasets:
-            if not d.demo or not (d.id.startswith(DEMO_PREFIX) or d.id.endswith("_demo")):
+            if not d.demo or not is_demo_dataset(d.id, DEMO_CLASS):
                 problems.append(
                     f"{g.id}: dataset {d.id} must have demo=True and an id starting with {DEMO_PREFIX!r} "
                     "(or ending in '_demo')"

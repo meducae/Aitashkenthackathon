@@ -114,6 +114,20 @@ def test_every_listed_combination_serves_a_series(client: Any, users: Any, snaps
                 assert body["tables"][0]["name"] == "series"
 
 
+def test_demo_datasets_are_flagged(client: Any, users: Any, snapshot: str) -> None:
+    """Decision 53: the builder's demo datasets are listed with demo=true; observed datasets and the organizer's sample
+    are not."""
+    users.login(client, ["analyst"])
+    listed = {d["dataset_id"]: d for d in client.get(f"{BASE}/datasets").json()}
+    assert (
+        listed["demo_retail"]["demo"] is True
+        and listed["demo_retail"]["data_class"] == "synthetic_evaluation"
+    )
+    assert not any(d["demo"] for k, d in listed.items() if k != "demo_retail")
+    series = client.get(f"{BASE}/datasets", params={"data_class": "synthetic_evaluation"}).json()
+    assert {d["dataset_id"] for d in series if d["demo"]} == {"demo_retail"}
+
+
 def test_labels_are_latin_with_the_source_text_beside_them(client: Any, users: Any, snapshot: str) -> None:
     users.login(client, ["analyst"])
     ds = _sugar(client)

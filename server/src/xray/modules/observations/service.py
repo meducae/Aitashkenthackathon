@@ -44,7 +44,7 @@ from xray.contracts.results import (
     SourceRef,
 )
 from xray.core.errors import NotFound, UnprocessableData
-from xray.core.schemas import DataContext, Eligibility, Provenance
+from xray.core.schemas import DataContext, Eligibility, Provenance, is_demo_dataset
 from xray.core.timeutil import utcnow
 from xray.modules.sources import catalog, products
 from xray.modules.sources import regions as region_ref
@@ -248,6 +248,7 @@ def datasets(
                 dataset_id=dataset_id,
                 label=meta[2],
                 data_class=Provenance(meta[3]),
+                demo=is_demo_dataset(dataset_id, meta[3]),
                 market_type=market,
                 entity_level="product" if all(r[7] for r in items) else "seller",
                 geography=geography,

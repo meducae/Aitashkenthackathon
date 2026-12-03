@@ -9,7 +9,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, model_validator
 
 T = TypeVar("T")
 
@@ -55,6 +55,14 @@ DATA_CLASS_LABELS_UZ: dict[str, str] = {
 OBSERVED_FAMILY = frozenset({"observed_public", "observed_authorized", "aggregated_observations"})
 
 
+def is_demo_dataset(dataset_id: str, provenance: str) -> bool:
+    """README decision 53: a generated demo dataset. Its id starts with demo_ or ends with _demo (the snapshot builder's
+    demo stage refuses any other id: warehouse/build/demo.py validate), and it is never observed data."""
+    return str(provenance) not in OBSERVED_FAMILY and (
+        dataset_id.startswith("demo_") or dataset_id.endswith("_demo")
+    )
+
+
 class DataContext(ApiModel):
     dataset_id: str
     dataset_label: str
@@ -67,6 +75,13 @@ class DataContext(ApiModel):
     # README decision 53: True when the dataset is a generated demo dataset (class synthetic_evaluation, listed in
     # the snapshot's meta.dataset_demo); screens show the "Namuna ma'lumot" badge. Never true for observed data.
     demo: bool = False
+
+    @model_validator(mode="after")
+    def _demo_from_dataset(self) -> DataContext:
+        # Set here from the dataset, so no module's context can leave a demo dataset unbadged.
+        if not self.demo and is_demo_dataset(self.dataset_id, self.provenance):
+            self.demo = True
+        return self
 
 
 class Page(ApiModel, Generic[T]):
