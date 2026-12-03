@@ -1,19 +1,15 @@
 /**
- * The next steps of the 90-second demo from a district observation (NARX-NAZORATI.md §2, frames 4–6), one action each:
- * the exchange episode of the same product («Birjada shakar · …», /uzex/davr), the store decision histories (/korxonalar)
- * and the one-month price scenario (/simulyator/bir-oylik, development only until verified; the verified simulator
- * otherwise). These are links only: nothing from the other screens is drawn here, no supply flow or cause is implied
- * between the exchange and district retail, and no store policy is built from district averages.
+ * The next steps from a district observation into the analyst's chain (docs/PRODUCT.md), one action each: the exchange
+ * episode of the same product («Birjada shakar · …», /uzex/davr), the enterprises' pricing behaviour («Korxonalar va
+ * Market DNA», /korxonalar) and the market simulator (/simulyator). These are links only: nothing from the other screens
+ * is drawn here, no supply flow or cause is implied between the exchange and district retail, and no enterprise's
+ * behaviour is built from district averages.
  */
 import { Link } from '../../design-system/components'
 import { OBSERVED_FAMILY, isDataClass } from '../shared/dataClass'
-import { PRICE_SCENARIO_READY } from '../simulator/routes'
 import { useDatasets, useEpisodes } from '../uzex/api'
 import { jumpHref, jumpTitle } from '../uzex/jumpModel'
 import styles from './Local.module.css'
-
-/** The one-month scenario is routed only in development builds until it is verified (simulator/routes.tsx). */
-const SCENARIO_HREF = PRICE_SCENARIO_READY || import.meta.env.DEV ? '/simulyator/bir-oylik' : '/simulyator'
 
 /** A product key's product id: observation keys are `<product id>~<spec hash>`, exchange keys may be the id alone. */
 function productIdOf(key: string): string {
@@ -106,13 +102,13 @@ export function DemoPath({ productKey, productLabel }: { productKey: string | nu
         <ExchangeJump productKey={productKey} productLabel={productLabel} />
         <li>
           <Link href="/korxonalar" variant="standalone">
-            Do‘kon DNKsi: narx qarorlari tarixi
+            Korxonalar va Market DNA
           </Link>
-          <span className={styles.caption}> Do‘kon siyosati faqat do‘konning o‘z kuzatuvlaridan; tuman o‘rtachasidan yasalmaydi.</span>
+          <span className={styles.caption}> Korxonaning narx xulq-atvori faqat o‘z kuzatuvlaridan; tuman o‘rtachasidan yasalmaydi.</span>
         </li>
         <li>
-          <Link href={SCENARIO_HREF} variant="standalone">
-            Bir oylik narx ssenariysi
+          <Link href="/simulyator" variant="standalone">
+            Bozor simulyatori
           </Link>
           <span className={styles.caption}> Simulyatsiya: kuzatuv bilan aralashtirilmaydi.</span>
         </li>
