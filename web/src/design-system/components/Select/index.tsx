@@ -49,7 +49,10 @@ export function Select({ label, options, description, errorMessage, placeholder,
       <FieldDescription>{description}</FieldDescription>
       <FieldErrorMessage>{errorMessage}</FieldErrorMessage>
       <AriaButton className={cx(fieldStyles.input, listStyles.trigger)}>
-        <SelectValue className={listStyles.value} />
+        {/* The trigger names the choice only; an option's description belongs in the list, not after the label. */}
+        <SelectValue className={listStyles.value}>
+          {({ isPlaceholder, selectedText, defaultChildren }) => (isPlaceholder ? defaultChildren : selectedText)}
+        </SelectValue>
         <Icon name="chevron-down" size={16} className={listStyles.caret} />
       </AriaButton>
       <Popover className={listStyles.popover}>
