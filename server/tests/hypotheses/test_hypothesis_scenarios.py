@@ -19,6 +19,7 @@ from hypothesis_world import EVENTS, EventSpec, location_rows
 from xray.contracts.hypotheses import LocationRecord
 from xray.core.errors import ApiError
 from xray.core.schemas import Provenance
+from xray.modules.explanation import engine as explanation_engine
 from xray.modules.hypotheses import canonical
 from xray.modules.hypotheses.evaluators.base import RecordIn
 
@@ -255,6 +256,34 @@ def test_texts_an_analyst_reads_name_no_internal_reference(world: Path, evaluate
         shown += [[e.status_reason_uz, e.limitations_uz] for e in run.result.evaluations]
         found = INTERNAL_REFERENCE.search(json.dumps(shown, ensure_ascii=False))
         assert found is None, (name, found.group(0) if found else None)
+
+
+def test_a_factor_reading_needs_a_defensible_attribution(
+    world: Path, evaluate: Evaluate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Directive 14, sections 12 and 13: when the price explanation withholds attribution (its drivers do not beat
+    drift out of sample), H01-H03 and H05 are evaluated but inconclusive, with that reason; a defensible model's
+    reading stands."""
+    assert evaluate(world, EVENTS["common_shock"]).get("H01").evidence_assessment == "SUPPORTING_EVIDENCE"
+    monkeypatch.setattr(
+        explanation_engine,
+        "attribution_rule",
+        lambda scores, has_drivers: (False, explanation_engine.NOT_DEFENSIBLE_UZ),
+    )
+    h01 = evaluate(world, EVENTS["common_shock"], run_id="run-withheld").get("H01")
+    assert h01.evaluation_status == "EVALUATED" and h01.evidence_assessment == "INCONCLUSIVE"
+    assert "drift modelidan aniqroq emas" in h01.status_reason_uz and not h01.supporting_evidence
+
+
+def test_an_interval_spanning_zero_reads_as_inconclusive_not_as_missing_data(
+    world: Path, evaluate: Evaluate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Directive 14, section 13: an evaluated factor whose interval spans zero is INCONCLUSIVE, and its reason says
+    so; it never reads like missing data («Dalil yetarli emas»)."""
+    monkeypatch.setattr(explanation_engine, "evidence_state", lambda *args, **kwargs: "insufficient_evidence")
+    h01 = evaluate(world, EVENTS["common_shock"], run_id="run-spans-zero").get("H01")
+    assert h01.evaluation_status == "EVALUATED" and h01.evidence_assessment == "INCONCLUSIVE"
+    assert "nolni qamraydi" in h01.status_reason_uz and "Dalil yetarli emas" not in h01.status_reason_uz
 
 
 def test_a_not_applicable_reason_names_labels_not_codes(world: Path, evaluate: Evaluate) -> None:
