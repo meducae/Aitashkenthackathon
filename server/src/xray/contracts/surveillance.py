@@ -41,6 +41,8 @@ from xray.core.schemas import ApiModel, DataContext, DecimalStr, Provenance
 
 EpisodeMode = Literal["strict", "non_decreasing", "flat_interrupted"]
 CellStatus = Literal["observed", "missing", "non_trading"]
+# all: every daily series of the dataset; social_basket: registry B, VMQ-716 annex 1 (surveillance/scope.py)
+SurveillanceScope = Literal["all", "social_basket"]
 # Cell flags; each has a documented condition in MatrixResponse.legend. Red is used only for flagged conditions.
 CellFlag = Literal[
     "increase",
@@ -169,6 +171,7 @@ class EpisodeQuery(StrictModel):
     entity_id: list[str] = Field(default_factory=list, max_length=200)
     status: Literal["ongoing", "closed"] | None = None
     min_cumulative_pct: float | None = None
+    scope: SurveillanceScope = "all"
     date_from: date | None = None
     date_to: date | None = None
     limit: int = Field(default=50, ge=1, le=500)
@@ -181,10 +184,20 @@ class SignalQuery(StrictModel):
     product_key: list[str] = Field(default_factory=list, max_length=20)
     entity_id: list[str] = Field(default_factory=list, max_length=200)
     tier: Literal["high", "medium", "low", "info"] | None = None
+    scope: SurveillanceScope = "all"
     date_from: date | None = None
     date_to: date | None = None
     limit: int = Field(default=50, ge=1, le=500)
     offset: int = Field(default=0, ge=0)
+
+
+class SourcePage(ApiModel):
+    """The source's own page for one contract over given days (uzex.uz /home/monitoring?contractid=…&start=…&end=…,
+    end exclusive), from the observation's stored page URL (surveillance/sources.py). Absent where no page URL with a
+    contract id is stored."""
+
+    contract_id: str
+    url: str
 
 
 class Episode(ApiModel):
@@ -217,6 +230,8 @@ class Episode(ApiModel):
     # persistent increase is the episode itself; a sudden increase is one of its steps). Empty when the episode was
     # not stored (an uploaded file) or was stored before this field existed.
     signal_ids: list[str] = Field(default_factory=list)
+    # The source pages of the episode's own rows, from before_date to end_date (directive 12 §3).
+    source_pages: list[SourcePage] = Field(default_factory=list)
 
 
 class SurveillanceSignal(ApiModel):
@@ -507,3 +522,143 @@ class ReplayOut(ApiModel):
     series_total: int  # series with an observation in the window, before the cap
     frames: list[ReplayFrame]
     limitations: list[str]
+
+
+class SummaryQuery(StrictModel):
+    dataset_id: str
+    scope: SurveillanceScope = "all"
+    product_id: str | None = Field(
+        default=None, min_length=1, max_length=200
+    )  # a family: the key or «<id>~…»
+    product_key: list[str] = Field(default_factory=list, max_length=20)
+
+
+class SummaryCount(ApiModel):
+    key: Literal["events_open", "signals_open", "events_ongoing", "episodes_ongoing", "data_limits"]
+    label: str
+    unit: Literal["event", "row"]  # event: events.build(); row: a stored signal or episode
+    value: int
+
+
+class SurveillanceSummary(ApiModel):
+    """GET /surveillance/summary: the counts of one dataset's latest run in one scope, each with its unit."""
+
+    dataset_id: str
+    data_class: str
+    snapshot_id: str
+    run_id: str | None  # None: no succeeded run on this snapshot; every count is 0
+    as_of: date | None  # the latest observed day in scope
+    scope: SurveillanceScope
+    scope_label: str
+    scope_basis: str
+    product_id: str | None = None
+    product_key: list[str] = Field(default_factory=list)
+    products: int  # products in scope that have daily series
+    series: int  # daily series in scope (one per seller, product, price type, unit, market, contract type, region)
+    counts: list[SummaryCount]
+
+
+class EventQuery(SummaryQuery):
+    status: Literal["open", "ongoing"] | None = None  # open: an open rule signal; ongoing: an ongoing member
+    limit: int = Field(default=50, ge=1, le=200)
+    offset: int = Field(default=0, ge=0)
+
+
+class EventMember(ApiModel):
+    episode_id: str
+    episode_key: str
+    series_key: str
+    price_type: str
+    price_type_label: str
+    before_date: date
+    start_date: date
+    end_date: date
+    before_price: DecimalStr
+    end_price: DecimalStr
+    cumulative_pct: float
+    increases: int
+    status: Literal["ongoing", "closed"]
+
+
+class EventSignal(ApiModel):
+    signal_id: str
+    signal_key: str
+    kind: str
+    kind_label: str
+    rule_id: str
+    rule_version: str
+    price_type: str | None
+    title: str
+    priority_tier: str
+    state: str  # new | reviewing | escalated | dismissed
+    start_date: date
+    end_date: date
+
+
+class SurveillanceEvent(ApiModel):
+    """One contract's move over one window: its min and max episodes and every signal on them (events.py)."""
+
+    event_key: str
+    dataset_id: str
+    data_class: str
+    entity_id: str
+    entity_label: str
+    product_key: str
+    product_label: str
+    unit_label: str | None
+    contract_ids: list[str]
+    start_date: date
+    end_date: date
+    status: Literal["ongoing", "closed"]
+    open: bool  # at least one open rule signal
+    priority_tier: Literal["high", "medium", "low", "info", "none"]
+    members: list[EventMember]
+    signals: list[EventSignal]
+    source_pages: list[SourcePage]
+
+
+class MoversQuery(StrictModel):
+    dataset_id: str
+    scope: SurveillanceScope = "all"
+    product_id: str | None = Field(default=None, min_length=1, max_length=200)
+    limit: int = Field(default=5, ge=1, le=20)
+
+
+class MoversWindow(ApiModel):
+    from_date: date | None
+    to_date: date | None
+    basis: str
+
+
+class MoverRow(ApiModel):
+    series_key: str
+    entity_id: str
+    entity_label: str
+    product_key: str
+    product_label: str
+    price_type: str
+    price_type_label: str
+    unit_label: str
+    contract_ids: list[str]
+    from_date: date
+    to_date: date
+    from_price: DecimalStr
+    to_price: DecimalStr
+    pct: float
+
+
+class SurveillanceMovers(ApiModel):
+    """GET /surveillance/movers: rises and falls on one comparable window (movers.py)."""
+
+    dataset_id: str
+    data_class: str
+    as_of: date | None
+    scope: SurveillanceScope
+    scope_label: str
+    scope_basis: str
+    window: MoversWindow
+    ranked: int  # series observed on both days and compared
+    left_out: int  # series observed on only one of the two days
+    guarded: int  # changes the price data guard marks as a scale break
+    rises: list[MoverRow]
+    falls: list[MoverRow]

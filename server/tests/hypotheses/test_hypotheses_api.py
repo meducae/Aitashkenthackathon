@@ -19,6 +19,7 @@ import pytest
 from hypothesis_world import EVENTS, build_hypothesis_world
 from sqlalchemy import insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from test_hypothesis_registry import superseding
 
 import xray.modules.hypotheses.jobs  # noqa: F401  (registers the job handler)
 from xray.contracts.hypotheses import (
@@ -35,6 +36,7 @@ from xray.db.schema import ana, hyp, iam, inv, ops
 from xray.modules.hypotheses import demo, events, observed, service, sources
 from xray.modules.hypotheses.events import ResolvedSource
 from xray.modules.hypotheses.observed import NO_FACTORS_UZ, NOT_EVALUATED_AT_FRAME_UZ
+from xray.modules.hypotheses.registry import load_from
 from xray.modules.hypotheses.service import JOB_KIND, MAX_ACTIVE_JOBS
 from xray.modules.iam.permissions import permissions_for
 from xray.modules.investigations import api as inv_api
@@ -1178,6 +1180,38 @@ def test_observed_expected_keeps_quarantined_spikes_out_and_draws_chart_primitiv
         assert at_run["run_id"] == run["run_id"] and at_run["quality_markers_total"] == 2
     finally:
         _make_current(engine, hyp_snapshot)
+
+
+def test_a_superseding_registry_version_seeds_in_the_live_flow_and_old_runs_keep_theirs(
+    client: Any, users: Any, engine: Any, hyp_snapshot: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Final round, the live upgrade end to end: after the files supersede H14, the next evaluation seeds and runs
+    the new version; the earlier run keeps its version and result hash and says that a newer version exists."""
+    users.login(client, ["analyst"])
+    case_id = _case(client)
+    event = _event(client, case_id)
+    E = hyp.hypothesis_evaluations
+
+    def h14(run_id: str) -> Any:
+        with engine.connect() as conn:
+            return conn.execute(
+                select(E.c.hypothesis_version, E.c.result_sha256).where(
+                    E.c.run_id == UUID(run_id), E.c.hypothesis_id == "H14"
+                )
+            ).one()
+
+    first = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H14"]).json()
+    before = h14(first["run_id"])
+    superseding(tmp_path, "H14", "9.0.0")
+    monkeypatch.setattr(service, "load_registry", lambda: load_from(tmp_path))
+    second = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H14"]).json()
+    assert h14(second["run_id"]).hypothesis_version == "9.0.0"
+    assert h14(first["run_id"]) == before
+    runs = client.get(
+        f"{BASE}/cases/{case_id}/hypothesis-runs", params={"event_id": event["event_id"]}
+    ).json()
+    old = next(r for r in runs["items"] if r["run_id"] == first["run_id"])
+    assert any("H14 9.0.0" in reason for reason in old["stale_reasons_uz"]), old["stale_reasons_uz"]
 
 
 def test_a_run_records_the_dna_parameter_set_known_by_the_event_start_by_id(

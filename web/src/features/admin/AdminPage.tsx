@@ -26,6 +26,8 @@ export default function AdminPage() {
   if (tabs.length === 0) {
     return (
       <div className={styles.page}>
+        {/* The page keeps its heading for a user without the permission (directive 14 §8 audit, D2). */}
+        <PageHeader eyebrow="Tizim" title="Boshqaruv" />
         <PermissionDenied
           title="Boshqaruv: ruxsat yo‘q"
           description="Bu sahifa uchun admin.users, admin.audit yoki admin.system huquqlaridan biri kerak."

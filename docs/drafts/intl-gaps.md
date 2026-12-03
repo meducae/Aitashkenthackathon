@@ -5,10 +5,14 @@ Session xray-intl. The supervisor merges every session's drafts in one go; nothi
 ## For docs/directives/GAPS.md: next stage
 
 - **International price benchmark** (directive 09 §6.7, decision 52): built and tested, hidden in the final (decision 72). It is listed as open in the F2 report.
-  - **The real Kazakhstan comparison** needs three steps on the server:
-    1. ingest the three committed stat.gov.kz files, `data/reference/intl/kz-stat-t15-03-m-2026-{08,09,10}.xlsx`, with `xray sources ingest <file> --source kz_stat_retail`;
-    2. load the CBU KZT rates for those months;
-    3. rebuild the snapshot.
+  - **The real Kazakhstan comparison** needs one code change and then three steps on the server:
+    1. register the source:
+       - `catalog.SOURCES` (data's `server/src/xray/modules/sources/catalog.py`) must list `SOURCE_SPECS` from `server/src/xray/modules/intl/sources.py`;
+       - nothing does today, although the comment at line 112 there says it does;
+       - until then, ingestion stops with «Manba topilmadi»;
+    2. ingest the three committed stat.gov.kz files, `data/reference/intl/kz-stat-t15-03-m-2026-{08,09,10}.xlsx`, with `xray sources ingest <file> --source kz_stat_retail`;
+    3. load the CBU KZT rates for those months;
+    4. rebuild the snapshot.
 
     The matches, VAT rates and PPP factors are already seeded (`xray intl seed`).
   - **Kyrgyzstan, Russia and Tajikistan:** no real source yet. Kyrgyzstan's data is licensed CC BY-NC-SA (non-commercial) and waits on the user's decision.
