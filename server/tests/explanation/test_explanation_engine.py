@@ -3,6 +3,7 @@ missing internal data and honest refusals."""
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from datetime import date, timedelta
 from typing import Any
@@ -25,6 +26,7 @@ from xray.modules.explanation.engine import (
 )
 from xray.modules.market_dna.testing import TRUTH as WORLD
 from xray.modules.market_dna.testing import UZEX
+from xray.modules.screening.stats.obs_series import ObsSeries, period_of
 from xray.warehouse.access import AnalyticsContextImpl
 from xray.warehouse.testing import TRUTH as FX
 
@@ -294,6 +296,34 @@ def test_a_shown_contribution_outside_the_model_total_is_not_decomposed(
         "Narx o‘zgarishi tarkibiy qismlarga ajratilmadi: ko‘rsatilgan hissalar va qoldiq kuzatilgan o‘zgarishga teng emas"
     )
     assert abs(out.diagnostics["decomposition_check"]) > DECOMPOSITION_TOL
+
+
+def test_prices_in_the_event_window_do_not_change_the_model(
+    world: AnalyticsContextImpl, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No temporal leakage (directive 14 §12): the model, the expected change, its band and every contribution come
+    only from data before the event; prices inside the window move only the observed change and the residual."""
+    plain = world_event(world, "R5", WORLD.idiosyncratic_week)
+    original = Explainer._series
+    loaded: list[ObsSeries] = []
+
+    def scaled(self: Explainer, *args: Any, **kwargs: Any) -> ObsSeries:
+        series = original(self, *args, **kwargs)
+        loaded.append(series)
+        first = period_of(self.req.event_start, series.freq)
+        factor = np.array([1.5 if p >= first else 1.0 for p in series.periods])
+        return dataclasses.replace(series, price=series.price * factor)
+
+    monkeypatch.setattr(Explainer, "_series", scaled)
+    moved = world_event(world, "R5", WORLD.idiosyncratic_week)
+    assert max(loaded[0].periods) <= WORLD.idiosyncratic_week + timedelta(days=6)  # nothing after the event loads
+    assert moved.observed_change_pct > plain.observed_change_pct + 40  # the window's prices did change
+    assert moved.expected_change_pct == pytest.approx(plain.expected_change_pct, abs=1e-9)
+    assert moved.prediction_interval == plain.prediction_interval
+    assert [f.contribution_log for f in moved.factors] == [f.contribution_log for f in plain.factors]
+    for key in ("training_rows", "oos_rmse", "null_oos_rmse", "lags", "base_period"):
+        assert moved.diagnostics[key] == plain.diagnostics[key], key
+    assert moved.attribution_defensible == plain.attribution_defensible
 
 
 def test_aggregate_series_is_never_an_enterprise(world: AnalyticsContextImpl) -> None:
