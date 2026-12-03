@@ -106,4 +106,17 @@ detection accuracy.
 
 ## Measured results
 
-Pending: a development-split evaluation on the current engine, recorded with its evaluation id, run count and seeds.
+One test-split evaluation is stored on the deployed server: job `01a23b3c-49b9-7d7b-8041-6a44010817c7`, run on
+2026-12-03 on `sim-engine.3`.
+- Scenario: evaluation scenario `01a23b3c-49ac-7bb7-8a3c-f1ff8d6426ab`, derived from the calibrated sugar showcase.
+- Design: one hidden 4-owner episode at +8 % on days 100–113; a common +10 % wholesale shock from day 30;
+  independent 8 % jumps at 2 per store and year; 2 % missing observations.
+- Sample: 5 matched pairs × 3 observation replicates, seeds `split_seed(20261202, "test", 0..4)`.
+- Results: its four evaluation ids, the pairs and the metrics, with how to read them, are in
+  [`docs/presentation/evidence/twin.md`](../presentation/evidence/twin.md) §15. They are synthetic, as above.
+
+Not yet run on the server:
+- a development-split evaluation;
+- a robustness sweep;
+- the harder mechanisms (promotions, price leadership, product mismatch, missing blocks, partial disclosure,
+  contamination).
