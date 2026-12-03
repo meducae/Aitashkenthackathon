@@ -86,32 +86,22 @@ function RunItem({
   return (
     <div className={styles.runItem} data-selected={selected || undefined}>
       <button type="button" className={styles.runButton} onClick={onSelect} aria-current={selected ? 'true' : undefined}>
-        <span className={styles.runName}>{name}</span>
+        <span className={styles.runName} title={name}>
+          {name}
+        </span>
         <span className={styles.runMeta}>
           <RunStatusBadge status={run.status} />
-          {calibrated ? (
-            <Badge tone="neutral" icon="graph" size="sm">
-              Kalibrlangan to‘plam
-            </Badge>
-          ) : (
-            <Badge tone="neutral" icon="question" size="sm">
-              Boshlang‘ich farazlar
-            </Badge>
-          )}
           {isEvaluationRun(run) && (
             <Badge tone="neutral" icon="target" size="sm">
               Baholash
             </Badge>
           )}
+          <span className={styles.runTime}>{formatDateTime(run.created_at)}</span>
         </span>
         <span className={styles.runFacts}>
-          <span>urug‘ {run.seed}</span>
-          <span>{formatNumber(run.horizon_days)} kun</span>
-          <span>{formatNumber(run.n_agents)} agent</span>
-          <span>{formatNumber(run.replicates)} replikatsiya</span>
-          {pair.baseline === null && <span>bazaviysiz</span>}
+          {formatNumber(run.horizon_days)} kun · {formatNumber(run.replicates)} replikatsiya · {calibrated ? 'kalibrlangan' : 'farazlar'}
+          {pair.baseline === null && ' · bazaviysiz'}
         </span>
-        <span className={styles.runTime}>{formatDateTime(run.created_at)}</span>
       </button>
       {active && (
         <div className={styles.runProgress}>

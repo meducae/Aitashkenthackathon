@@ -5,7 +5,7 @@
  * baseline (same seed, common random numbers).
  */
 import { parseDate } from '@internationalized/date'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { problemMessage } from '../../api/client'
 import {
   Badge,
@@ -34,6 +34,8 @@ import styles from './Simulator.module.css'
 export interface ScenarioEditorProps {
   initial: ScenarioSpecIn
   onStarted: (scenarioRunId: string) => void
+  /** the current draft after every change, for a host that keeps it when the editor closes */
+  onDraft?: (spec: ScenarioSpecIn) => void
 }
 
 const TARGETS = Object.keys(TARGET_LABEL_UZ) as ShockTarget[]
@@ -49,8 +51,11 @@ function toCalendar(value: string) {
 
 const num = (v: number, fallback: number) => (Number.isFinite(v) ? v : fallback)
 
-export function ScenarioEditor({ initial, onStarted }: ScenarioEditorProps) {
+export function ScenarioEditor({ initial, onStarted, onDraft }: ScenarioEditorProps) {
   const [spec, setSpec] = useState<ScenarioSpecIn>(initial)
+  useEffect(() => {
+    onDraft?.(spec)
+  }, [spec, onDraft])
   const [newTarget, setNewTarget] = useState<ShockTarget>('usd_uzs')
   const [saved, setSaved] = useState<Scenario | null>(null)
   const [queued, setQueued] = useState(false)
