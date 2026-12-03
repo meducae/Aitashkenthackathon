@@ -184,9 +184,9 @@ function modelName(kind: string, version: string | null | undefined): string {
 /** The additive observed-expected fields of xray-hypotheses 882d87f (directive 11); absent on older servers. */
 export interface ObservedExpectedChartFields {
   expected_path?: readonly ExpectedPathPointLike[]
-  dataset_id?: string
-  period?: { start: string; end: string }
-  as_of?: string
+  dataset_id?: string | null
+  period?: { start: string; end: string } | null
+  as_of?: string | null
   quality_markers?: readonly QualityMarkerLike[]
   quality_markers_total?: number
 }
