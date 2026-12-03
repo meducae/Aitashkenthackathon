@@ -163,9 +163,16 @@ def test_lineage_points_to_stored_files(built: Any) -> None:
     orphans = _q(
         built.path,
         "SELECT count(*) FROM obs.price_observations o LEFT JOIN meta.source_files f ON f.file_id = o._file_id "
-        "WHERE f.file_id IS NULL",
+        "WHERE f.file_id IS NULL AND o.dataset_id NOT IN (SELECT dataset_id FROM meta.dataset_demo)",
     )[0][0]
     assert orphans == 0
+    # generated demo rows (decision 53) have no file: their lineage is the generator in meta.dataset_demo
+    unlisted = _q(
+        built.path,
+        "SELECT count(*) FROM obs.price_observations WHERE _file_id IS NULL "
+        "AND dataset_id NOT IN (SELECT dataset_id FROM meta.dataset_demo)",
+    )[0][0]
+    assert unlisted == 0
 
 
 def test_same_inputs_same_tables(engine: Any, built: Any, settings: Any) -> None:

@@ -12,8 +12,10 @@ from typing import Any
 import pytest
 from sqlalchemy import select, update
 
+from xray.contracts.retail import DATASETS as RETAIL_DATASETS
 from xray.core.objectstore import LocalObjectStore
 from xray.db.schema import ana
+from xray.modules.fiscal.mxik import DATASET_BY_SOURCE as FISCAL_DATASETS
 from xray.modules.observations import service as observations
 from xray.modules.regulatory import service as regulatory
 from xray.modules.regulatory.cli import reference_dir
@@ -25,6 +27,8 @@ from xray.warehouse.access import context_for, invalidate_cache
 from xray.warehouse.build import build_snapshot
 from xray.warehouse.contract import CONTRACT_VERSION
 
+# Datasets other modules' snapshot hooks register (warehouse/build/snapshot.py HOOKS)
+HOOK_DATASETS = (*RETAIL_DATASETS, *FISCAL_DATASETS.values())
 BASE = "/api/v1/observations"
 
 
@@ -265,9 +269,12 @@ def test_contract_2_4_tables_in_a_built_snapshot(snapshot: str) -> None:
         assert publication["narxstat_weekly"] == (2, "lower_bound")
         assert publication["siat_3780"] == (46, "observed")
         assert publication["uzex_monitoring"] == (0, "lower_bound")
+        # the sources' files; other modules' hook datasets (retail exports, fiscal receipts) keep their own records
         no_receipt = con.execute(
             "SELECT f.name FROM meta.source_files f ANTI JOIN meta.source_file_receipts r USING (file_id) "
             "WHERE f.dataset_id <> 'cbu_base_rate'"  # the base rate comes from reg.reference_rates, not a file row
+            " AND f.dataset_id NOT IN (SELECT unnest(?))",
+            [list(HOOK_DATASETS)],
         ).fetchall()
         assert no_receipt == []
         stated = con.execute(

@@ -30,6 +30,70 @@ class Dataset:
     observation_kind: str
     freq: str  # day | week | month
     notes: tuple[str, ...] = ()
+    demo: bool = False  # generated demo data (decision 53): DemoGenerator datasets only, never a source's
+
+
+# Demo data (decision 53): where real data is missing, a feature may run on labelled synthetic data. Every demo
+# dataset is its own `demo_*` dataset of class synthetic_evaluation, built by a registered generator and marked in
+# the snapshot's meta.dataset_demo; it is never presented as real and never mixed with observed data.
+DEMO_LABEL = "Namuna ma’lumot"
+DEMO_CLASS = "synthetic_evaluation"
+DEMO_PREFIX = "demo_"
+
+
+@dataclass(frozen=True)
+class DemoGenerator:
+    """A deterministic demo-data generator owned by a module. The builder imports `entry` ("module:function") lazily
+    after every real stage and calls it as `generate(con, ctx) -> list[DemoOut]` (xray.warehouse.build.demo).
+    `seed` is fixed here, not per snapshot; bump `version` whenever the output changes."""
+
+    id: str  # "<owner area>.<name>", e.g. "fiscal.retail_demo"
+    version: str
+    seed: str
+    entry: str
+    owner: str  # the session that owns the generator's module
+    description: str  # Uzbek: what it generates and why real data is missing there
+    datasets: tuple[Dataset, ...]  # demo=True, ids start with DEMO_PREFIX
+
+
+# One entry per owner request (the owner writes the generator in its own module).
+DEMO_GENERATORS: tuple[DemoGenerator, ...] = (
+    DemoGenerator(
+        id="fiscal.retail_demo",
+        version="1",
+        seed="retail-demo-1",
+        entry="xray.modules.retail.demo:generate",
+        owner="xray-fiscal",
+        description="Sintetik chakana tarmoqlari, filiallar va javon narxlari: hech bir chakana manba yig‘ishga ruxsat "
+        "bermagan, ruxsatli eksport hali yuklanmagan.",
+        datasets=(
+            Dataset(
+                "demo_retail",
+                "Namuna ma’lumot: sintetik chakana tarmoqlar (haqiqiy emas)",  # retail.snapshot.LABELS
+                "retail_observations",
+                "day",
+                demo=True,
+            ),
+        ),
+    ),
+    DemoGenerator(
+        id="intl.benchmark_demo",
+        version="1",
+        seed="intl-demo-2026-12",
+        entry="xray.warehouse.build.demo:intl_generate",
+        owner="intl",
+        description="Xalqaro taqqoslash namunasi: tasdiqlangan xorijiy narxlar hali yo‘q.",
+        datasets=(
+            Dataset(
+                "intl_demo",
+                "Xalqaro taqqoslash: namuna ma’lumot (generatsiya qilingan, haqiqiy narx emas)",
+                "intl_price_observations",
+                "month",
+                demo=True,
+            ),
+        ),
+    ),
+)
 
 
 @dataclass(frozen=True)
