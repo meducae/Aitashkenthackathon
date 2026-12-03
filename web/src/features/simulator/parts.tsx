@@ -92,7 +92,7 @@ export function Figure({ source, name, signed = false }: { source: FigureSource;
       <dd>
         {f ? (
           <>
-            <strong className={styles.num}>
+            <strong className={styles.num} data-direction={signed && value ? (value > 0 ? 'up' : 'down') : undefined}>
               {signed && value !== null && value > 0 ? '+' : ''}
               {formatCell(value, { unit: f.unit ?? null } as never, f.unit === '%' ? 2 : 0)}
             </strong>
