@@ -16,6 +16,7 @@ import {
   OWNER_VERIFICATION_UZ,
   PRICE_CLASS_UZ,
   QUALITY_UZ,
+  methodologyVersion,
   shortId,
 } from './model'
 import styles from './HypothesesPage.module.css'
@@ -133,7 +134,7 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
             ))}
             <span className={styles.muted}>
               {ORIGIN_UZ[event.source.origin]}
-              {event.detector_version ? ` · ${event.detector_version}` : ''} · snapshot {shortId(event.snapshot_id)}
+              {event.detector_version ? ` · detektor ${methodologyVersion(event.detector_version)}` : ''} · snapshot {shortId(event.snapshot_id)}
             </span>
           </dd>
         </div>
@@ -164,7 +165,7 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
             {run ? (
               <>
                 {formatDate(run.created_at)} · {run.retrospective ? 'retrospektiv holat sanasi (real vaqt emas)' : 'holat sanasi'} {formatDate(run.as_of)}
-                <span className={styles.muted}> · metodika {run.methodology_version}</span>
+                <span className={styles.muted}> · metodika {methodologyVersion(run.methodology_version)}</span>
               </>
             ) : (
               'Hali baholanmagan'

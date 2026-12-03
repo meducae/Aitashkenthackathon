@@ -68,6 +68,24 @@ describe('shared blocks on plain data', () => {
     expect(screen.getByRole('heading', { level: 2 })).toBeTruthy()
   })
 
+  it('names methods and models in Uzbek, with raw ids only as tooltips (review: no method ids on /gipotezalar)', () => {
+    const ev = {
+      ...EVALUATION,
+      method_id: 'integrity.lineage_checks',
+      method_version: '1.0.0',
+      methodology_version: 'hypotheses/1.0.0',
+      tests: EVALUATION.tests.map((t) => ({ ...t, method_id: 'explanation.explain', method_version: 'price_explanation/1.1.0' })),
+    }
+    const graph = { ...GRAPH, evidence: GRAPH.evidence.map((e) => ({ ...e, method_id: 'explanation.driver_series', method_version: 'price_explanation/1.1.0', model_version: 'price_explanation/1.1.0' })) }
+    const { container } = render(<EvidenceInspectorBlock evaluation={inspectorProps(ev, graph)} />)
+    expect(screen.getByText('Ma’lumot yaxlitligi va kelib chiqishi tekshiruvi').getAttribute('title')).toBe('integrity.lineage_checks@1.0.0')
+    expect(screen.getByText(/metodika 1\.0\.0/)).toBeTruthy()
+    expect(screen.getByText('Usul: Narx izohi modeli').getAttribute('title')).toBe('explanation.explain@price_explanation/1.1.0')
+    expect(screen.getByText(/usul: Omil qatori/)).toBeTruthy()
+    expect(screen.getByText(/Narx izohi modeli 1\.1\.0/)).toBeTruthy()
+    expect(container.textContent).not.toMatch(/lineage_checks|price_explanation|driver_series|explanation\.explain|hypotheses\//)
+  })
+
   it('says when an evidence item is not in the run’s graph instead of inventing it', () => {
     render(<EvidenceInspectorBlock evaluation={inspectorProps(EVALUATION, null)} />)
     expect(screen.getByText(/bu ishga tushirishning dalil grafigida topilmadi/)).toBeTruthy()
@@ -85,11 +103,11 @@ describe('shared blocks on plain data', () => {
     expect(review).toHaveBeenCalledWith('a', 'requested')
   })
 
-  it('lets a method id break only after its dots, keeping its text whole', () => {
+  it('names a hypothesis’s method in Uzbek, with the method id only as a tooltip', () => {
     render(<HypothesisMatrixBlock {...matrixProps({ ...MATRIX, rows: [row({ hypothesis_id: 'H01', method_id: 'explanation.exchange_rate_pass_through', method_version: '1.0.0' })] })} filters={false} />)
     const table = screen.getByRole('region', { name: 'Gipotezalar jadvali' })
-    const code = within(table).getByText((_, el) => el?.tagName === 'CODE' && el.textContent === 'explanation.exchange_rate_pass_through@1.0.0')
-    expect(code.querySelectorAll('wbr')).toHaveLength(1)
+    expect(within(table).getByText('Valyuta kursi uzatilishi (narx izohi modeli)').getAttribute('title')).toBe('explanation.exchange_rate_pass_through@1.0.0')
+    expect(table.textContent).not.toMatch(/exchange_rate_pass_through/)
   })
 
   it('shows no contribution at all when the attribution is not defensible, and says why in the waterfall’s place', () => {
@@ -105,6 +123,12 @@ describe('shared blocks on plain data', () => {
     // A run stored before the comparison has no flag: its valid decomposition is drawn as before.
     rerender(<FactorWaterfallBlock explanation={explanation(true)} />)
     expect(screen.getByRole('img', { name: /omillarga ajratilishi/ })).toBeTruthy()
+  })
+
+  it('names the explanation model in Uzbek with its version, the id only as a tooltip', () => {
+    render(<FactorWaterfallBlock explanation={{ ...explanation(true), model_version: 'price_explanation/1.1.0' }} />)
+    expect(screen.getByText('Narx izohi modeli 1.1.0').getAttribute('title')).toBe('price_explanation/1.1.0')
+    expect(screen.queryByText(/price_explanation/)).toBeNull()
   })
 
   it('keeps the factor table to assessed factors and names each unevaluated one once', () => {

@@ -11,6 +11,7 @@ import { DataClassBadge } from '../../shared/DataClassBadge'
 import styles from '../HypothesesPage.module.css'
 import { ObservationLineage } from '../ObservationLineage'
 import { RetrospectiveLabel, StatusBadge } from '../parts'
+import { methodLabel, methodologyVersion, modelLabel } from '../model'
 import { assessmentOf, EVALUATION_STATUS } from '../status'
 import { BlockHeading } from './BlockHeading'
 import type { EvidenceView, HeadingLevel, InspectorView, Relationship, Scalar } from './types'
@@ -146,7 +147,11 @@ export function EvidenceInspectorBlock({ evaluation: ev, onSelectHypothesis, onO
                   {t.label} <span className={styles.muted}>· {OUTCOME_UZ[t.outcome] ?? t.outcome}</span>
                 </p>
                 <p className={styles.text}>{t.reason}</p>
-                {t.method && <code className={styles.code}>{t.method}</code>}
+                {t.method && (
+                  <p className={styles.note} title={t.method}>
+                    Usul: {methodLabel(t.method)}
+                  </p>
+                )}
                 {t.statistics && Object.keys(t.statistics).length > 0 && (
                   <p className={styles.note}>
                     {Object.entries(t.statistics)
@@ -205,10 +210,10 @@ export function EvidenceInspectorBlock({ evaluation: ev, onSelectHypothesis, onO
           {ev.applicability ? `Qo‘llanilishi: ${ev.applicability}. ` : ''}
           {p?.method ? (
             <>
-              Usul <code className={styles.code}>{p.method}</code>
+              Usul: <span title={p.method}>{methodLabel(p.method)}</span>
             </>
           ) : null}
-          {p?.methodology ? ` · metodika ${p.methodology}` : ''}
+          {p?.methodology ? ` · metodika ${methodologyVersion(p.methodology)}` : ''}
           {p?.asOf ? ` · holat sanasi ${formatDate(p.asOf)}` : ''}
           {p?.observations != null ? ` · ${formatNumber(p.observations)} ta manba kuzatuvi` : ''}
           {p?.sha256 ? (
@@ -297,8 +302,8 @@ function EvidenceCard({
           </>
         ) : null}
         {e.period ? `${formatDate(e.period.start)} – ${formatDate(e.period.end)} · ` : ''}
-        {e.method ? `usul ${e.method} · ` : ''}
-        {e.model ? `model ${e.model} · ` : ''}
+        {e.method ? <span title={e.method}>usul: {methodLabel(e.method)} · </span> : ''}
+        {e.model ? <span title={e.model}>{modelLabel(e.model)} · </span> : ''}
         {e.sha256 ? (
           <>
             sha256 <code className={styles.code}>{e.sha256.slice(0, 12)}</code>

@@ -7,7 +7,7 @@ import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import type { ReplayLike } from './blocks'
 import { EventSummary } from './EventSummary'
-import { CASE, EVENT } from './fixtures.test-helpers'
+import { CASE, EVENT, RUN } from './fixtures.test-helpers'
 import ReplayPage from './ReplayPage'
 import { originMatches, parseIsoDate, readReplayKeys, replayHref } from './replayState'
 
@@ -185,5 +185,16 @@ describe('the event strip while the replay is hidden', () => {
     )
     expect(screen.queryByRole('link', { name: 'Bozorni takrorlash' })).toBeNull()
     expect(container.querySelector('a[href*="qayta-korish"]')).toBeNull()
+  })
+
+  it('gives the detector and the methodology by version number, not by their ids', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <EventSummary event={{ ...EVENT, detector_version: 'uzex_daily_surveillance/1' }} caseRef={CASE} run={{ ...RUN, methodology_version: 'hypotheses/1.0.0' }} />
+      </MemoryRouter>,
+    )
+    expect(container.textContent).toMatch(/detektor 1 · snapshot/)
+    expect(container.textContent).toMatch(/metodika 1\.0\.0/)
+    expect(container.textContent).not.toMatch(/uzex_daily_surveillance|hypotheses\//)
   })
 })
