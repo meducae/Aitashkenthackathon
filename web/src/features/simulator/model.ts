@@ -68,13 +68,6 @@ export function rowsFor(table: ResultTable, product: string | null): unknown[][]
   return table.rows.filter((r) => r[i] === product)
 }
 
-export function productsOf(table: ResultTable | undefined): string[] {
-  if (!table) return []
-  const i = colIdx(table, 'product_key')
-  if (i < 0) return []
-  return [...new Set(table.rows.map((r) => String(r[i])))]
-}
-
 /** Sorted distinct values of the period column: the stored computed states, nothing in between. */
 export function periodsOf(table: ResultTable | undefined, product: string | null = null): string[] {
   if (!table) return []
