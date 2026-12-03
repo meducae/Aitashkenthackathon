@@ -6,7 +6,7 @@
 import type { RouteObject } from 'react-router'
 import { JumpRoute, SeriesRoute, UzexRoute } from './pages'
 
-export const ready = false
+export const ready = true
 
 export const uzexRoutes: RouteObject[] = [
   { path: 'uzex', element: <UzexRoute /> },

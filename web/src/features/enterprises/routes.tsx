@@ -5,7 +5,7 @@
 import type { RouteObject } from 'react-router'
 import { EnterprisesRoute, EntityRoute } from '../dna/pages'
 
-export const ready = false
+export const ready = true
 
 export const enterprisesRoutes: RouteObject[] = [
   { path: 'korxonalar', element: <EnterprisesRoute /> },
