@@ -24,8 +24,14 @@ from xray.modules.intl.quality import QUALITY_RULES, RULE_BY_CODE
 from xray.modules.observations.market_watch import ProviderResult
 
 
+def _has_real_prices(con: duckdb.DuckDBPyConnection) -> bool:
+    """Whether the layer holds any verified foreign price: without one, every comparison is a demo one and the
+    market-watch cells (non-demo comparisons only) are empty, so nothing needs computing."""
+    return con.execute("SELECT 1 FROM intl.price_observations WHERE NOT demo LIMIT 1").fetchone() is not None
+
+
 def _matched_products(con: duckdb.DuckDBPyConnection, product_ids: set[str]) -> list[str]:
-    if not product_ids or not service.has_layer(con):
+    if not product_ids or not service.has_layer(con) or not _has_real_prices(con):
         return []
     rows = con.execute(
         f"SELECT DISTINCT product_id FROM intl.product_matches WHERE status = 'approved' "

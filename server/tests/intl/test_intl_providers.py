@@ -72,6 +72,21 @@ def test_without_the_layer_the_provider_is_empty(
     assert providers.quality_findings(no_intl_layer.duck(), "kz_stat_retail_monthly") == []
 
 
+def test_without_a_verified_foreign_price_the_provider_computes_nothing(
+    demo_only: AnalyticsContextImpl, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The demo layer alone gives no cell (cells take non-demo comparisons only), so no benchmark is computed."""
+
+    def fail(*_: object, **__: object) -> None:
+        raise AssertionError("a benchmark was computed without a verified foreign price")
+
+    monkeypatch.setattr(service, "benchmarks", fail)
+    out = watch(demo_only, monkeypatch)
+    assert [p.status for p in out.providers] == ["ok"]
+    assert any(r.group == "observed" for g in out.groups for r in g.rows)  # the matched products are on screen
+    assert all(r.benchmark is None for g in out.groups for r in g.rows)
+
+
 def test_quality_feed(far_sugar: AnalyticsContextImpl, intl_world: AnalyticsContextImpl) -> None:
     found = providers.quality_findings(far_sugar.duck(), "kz_stat_retail_monthly")
     assert [rule for rule, _, _ in found] == ["intl.extreme_deviation"]

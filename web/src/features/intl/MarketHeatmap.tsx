@@ -3,23 +3,44 @@
  * (GET /observations/market-watch, the watch panel's cache). Tiles are never sized by a weight: none is defensible.
  * Colour: the direction of the server's first comparable change, green for a rise and red for a fall, its depth relative
  * to the largest change on screen; neutral when no change is comparable. The sign is printed, never colour alone.
- * Groups stay apart (observed, synthetic, demo) with their data-class labels. A tile opens /grafik with its product.
+ * Groups stay apart with their data-class labels; the synthetic demo group is never shown (model.shownGroups). A tile
+ * opens /grafik with its product. The framed default is the /monitoring panel; `MarketHeatmapBody` is the unframed
+ * body for a host's own slot, with the request and an optional note (TerminalMarketHeatmap, the /issiqlik canvas).
  */
 import { Link } from 'react-router'
 import { problemMessage } from '../../api/client'
-import { DemoBadge, EmptyState, ErrorState, Skeleton } from '../../design-system/components'
+import { EmptyState, ErrorState, Skeleton } from '../../design-system/components'
 import { Panel } from '../../design-system/layout'
 import { formatDate } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
-import type { MarketWatchRow } from '../ticker/types'
+import type { MarketWatchQuery, MarketWatchRow } from '../ticker/types'
 import { useWatch } from './api'
-import { DEFAULT_FILTERS, direction, firstChange, formatChange, heatStep, oneRowPerProduct, tileHref, watchQuery } from './model'
+import {
+  DEFAULT_FILTERS,
+  direction,
+  firstChange,
+  formatChange,
+  heatStep,
+  oneRowPerProduct,
+  shownGroups,
+  tileHref,
+  watchQuery,
+} from './model'
 import styles from './MarketHeatmap.module.css'
 
-export default function MarketHeatmap() {
-  const query = useWatch(watchQuery(DEFAULT_FILTERS))
+export interface MarketHeatmapProps {
+  /** The read-model request; by default the watch panel's default filters (essential goods, national, observed). */
+  query?: MarketWatchQuery
+  /** One line above the tiles, e.g. why the map stays on observed prices. */
+  note?: string
+}
+
+/** The tiles without a frame, for a host's own slot. */
+export function MarketHeatmapBody({ query: request, note }: MarketHeatmapProps) {
+  const query = useWatch(request ?? watchQuery(DEFAULT_FILTERS))
   return (
-    <Panel title="Bozor issiqlik xaritasi" meta="Har bir tovar bitta teng katak: rang oxirgi o‘zgarish yo‘nalishi va kuchi">
+    <div>
+      {note && <p className={styles.note}>{note}</p>}
       {query.isPending ? (
         <Skeleton shape="block" height="10rem" />
       ) : query.isError ? (
@@ -29,10 +50,10 @@ export default function MarketHeatmap() {
           onRetry={() => void query.refetch()}
           isRetrying={query.isFetching}
         />
-      ) : query.data.groups.every((g) => g.rows.length === 0) ? (
+      ) : shownGroups(query.data.groups).every((g) => g.rows.length === 0) ? (
         <EmptyState icon="grid" title="Tovar qatori yo‘q" description="Joriy snapshotda muhim tovarlar bo‘yicha qator yo‘q." />
       ) : (
-        query.data.groups
+        shownGroups(query.data.groups)
           .filter((g) => g.rows.length > 0)
           .map((group) => {
             const tiles = oneRowPerProduct(group.rows)
@@ -45,7 +66,6 @@ export default function MarketHeatmap() {
                   {group.data_classes.map((c) => (
                     <DataClassBadge key={c} value={c} size="sm" />
                   ))}
-                  {group.demo && <DemoBadge />}
                 </div>
                 <ul className={styles.grid}>
                   {tiles.map((row) => (
@@ -56,6 +76,15 @@ export default function MarketHeatmap() {
             )
           })
       )}
+    </div>
+  )
+}
+
+/** The framed panel of the /monitoring grid. */
+export default function MarketHeatmap(props: MarketHeatmapProps) {
+  return (
+    <Panel title="Bozor issiqlik xaritasi" meta="Har bir tovar bitta teng katak: rang oxirgi o‘zgarish yo‘nalishi va kuchi">
+      <MarketHeatmapBody {...props} />
     </Panel>
   )
 }

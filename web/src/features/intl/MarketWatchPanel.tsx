@@ -1,13 +1,13 @@
 /**
  * Bozor kuzatuvi (directive 11 §8, row 11.WATCH): data's market read model (GET /observations/market-watch) with
  * its providers' cells, among them intl's benchmark deviation. Filters: search (local), registry, market and region
- * (sent to the server). Groups stay apart (observed, synthetic, demo), each with its data-class label; demo rows carry
- * the DemoBadge (decision 53). Every figure is the server's; the panel only filters and formats.
+ * (sent to the server). Groups stay apart, each with its data-class label: observed prices, and the organizer sample
+ * under the terminal's synthetic origin. The synthetic demo group is never shown (model.shownGroups). Every figure is
+ * the server's; the panel only filters and formats.
  */
 import { useDeferredValue, useState } from 'react'
 import {
   Button,
-  DemoBadge,
   EmptyState,
   ErrorState,
   Select,
@@ -19,9 +19,8 @@ import { formatDate, formatDecimalString, formatPercent } from '../../lib/format
 import { UZBEKISTAN_REGIONS, regionBySoato } from '../local/regions'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { problemMessage } from '../../api/client'
-import type { MarketWatchQuery } from '../ticker/types'
+import type { MarketWatchGroup, MarketWatchQuery, MarketWatchRow } from '../ticker/types'
 import { useWatch } from './api'
-import type { MarketWatchGroup, MarketWatchRow } from '../ticker/types'
 import {
   DEFAULT_FILTERS,
   MARKET_OPTIONS,
@@ -35,6 +34,7 @@ import {
   formatChange,
   hasBenchmark,
   matchesSearch,
+  shownGroups,
   watchQuery,
 } from './model'
 import styles from './MarketWatchPanel.module.css'
@@ -44,11 +44,6 @@ const REGION_OPTIONS = [
   { id: NATIONAL, label: 'Respublika' },
   ...UZBEKISTAN_REGIONS.map((r) => ({ id: r.soato, label: r.label })),
 ]
-
-export interface MarketWatchViewProps {
-  /** Called with a row's registry product id when its product is chosen (the terminal's product_id key). */
-  onSelectProduct?: (productId: string) => void
-}
 
 /** What the body needs from its host: the filters, the selection and what a row does. */
 export interface MarketWatchBodyProps {
@@ -124,31 +119,16 @@ export function MarketWatchBody({ filters, onFilters, extraQuery, ...rowProps }:
   )
 }
 
-/** The body with its own filters (a page outside the terminal): a row's product goes to `onSelectProduct`. */
-export function MarketWatchView({ onSelectProduct }: MarketWatchViewProps) {
+/** The body with its own filters (a page outside the terminal). */
+function MarketWatchView() {
   const [filters, setFilters] = useState<WatchFilters>(DEFAULT_FILTERS)
-  const [selected, setSelected] = useState<string | null>(null)
-  return (
-    <MarketWatchBody
-      filters={filters}
-      onFilters={(patch) => setFilters((f) => ({ ...f, ...patch }))}
-      selectedKey={selected}
-      onSelectRow={
-        onSelectProduct
-          ? (row) => {
-              setSelected(row.product_key)
-              onSelectProduct(row.product_id)
-            }
-          : undefined
-      }
-    />
-  )
+  return <MarketWatchBody filters={filters} onFilters={(patch) => setFilters((f) => ({ ...f, ...patch }))} />
 }
 
 type RowProps = Pick<MarketWatchBodyProps, 'selectedKey' | 'hoveredKey' | 'onSelectRow' | 'onHoverRow'>
 
 function Groups({ groups, search, ...rowProps }: { groups: MarketWatchGroup[]; search: string } & RowProps) {
-  const shown = groups
+  const shown = shownGroups(groups)
     .map((group) => ({ group, rows: group.rows.filter((r) => matchesSearch(r, search)) }))
     .filter((g) => g.rows.length > 0)
   if (shown.length === 0) {
@@ -169,7 +149,6 @@ function Groups({ groups, search, ...rowProps }: { groups: MarketWatchGroup[]; s
             {group.data_classes.map((c) => (
               <DataClassBadge key={c} value={c} size="sm" />
             ))}
-            {group.demo && <DemoBadge />}
           </div>
           <RowsTable rows={rows} {...rowProps} />
         </section>
@@ -283,14 +262,14 @@ function Row({
   )
 }
 
-/** The framed panel, for a page grid (the monitoring page until the terminal route is mounted). */
-export default function MarketWatchPanel(props: MarketWatchViewProps) {
+/** The framed panel of the /monitoring grid. */
+export default function MarketWatchPanel() {
   return (
     <Panel
       title="Bozor kuzatuvi"
       meta="Muhim tovarlar narxi, o‘zgarishi va xalqaro farq: guruhlar alohida, har biri o‘z ma’lumot sinfi bilan"
     >
-      <MarketWatchView {...props} />
+      <MarketWatchView />
     </Panel>
   )
 }

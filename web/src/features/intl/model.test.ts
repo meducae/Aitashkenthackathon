@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { MarketWatchRow } from '../ticker/types'
-import { DEFAULT_FILTERS, direction, firstChange, formatChange, hasBenchmark, heatStep, matchesSearch, watchQuery } from './model'
+import {
+  DEFAULT_FILTERS,
+  direction,
+  firstChange,
+  formatChange,
+  hasBenchmark,
+  heatStep,
+  matchesSearch,
+  shownGroups,
+  terminalHeatmapQuery,
+  watchQuery,
+} from './model'
+import type { MarketWatchGroup } from '../ticker/types'
 
 const row = (over: Partial<MarketWatchRow> = {}) =>
   ({
@@ -19,6 +31,25 @@ describe('market-watch panel model', () => {
     expect(watchQuery({ search: 'shakar', registry: 'all', market: 'retail', region: '1726' })).toEqual({
       market: 'retail',
       region: '1726',
+    })
+  })
+
+  it('never shows the synthetic demo group, and keeps the observed and organizer-sample groups', () => {
+    const group = (name: string, demo: boolean) => ({ group: name, demo, rows: [] }) as unknown as MarketWatchGroup
+    const groups = [group('observed', false), group('synthetic', false), group('demo', true)]
+    expect(shownGroups(groups).map((g) => g.group)).toEqual(['observed', 'synthetic'])
+  })
+
+  it('asks for observed prices on the terminal heatmap, with the terminal market and region', () => {
+    const watch = watchQuery({ ...DEFAULT_FILTERS, market: 'retail', region: '1726' })
+    expect(terminalHeatmapQuery({ market: 'retail', region: '1726', origin: null })).toEqual(watch)
+    expect(terminalHeatmapQuery({ market: 'retail', region: '1726', origin: 'observed' })).toEqual({
+      ...watch,
+      origin: 'observed',
+    })
+    expect(terminalHeatmapQuery({ market: null, region: null, origin: 'synthetic' })).toEqual({
+      registry: 'essential_goods',
+      origin: 'observed',
     })
   })
 
