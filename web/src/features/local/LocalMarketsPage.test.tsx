@@ -9,7 +9,6 @@ import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import { districtsOf } from './districtIndex'
 import { ANDIJON_ROWS, JIZZAX_ROWS, NARXSTAT, NARXTAHLIL, SIAT, SIAT_SERIES, lineageOf, observationsResult, regionsResult } from './fixtures.test-helpers'
 import LocalMarketsPage from './LocalMarketsPage'
-import { useLocalSelection } from './selection'
 
 // These pages chain several mocked requests (dataset, observations, lineage, source rows); on a loaded machine the
 // default 1 s wait has run out before the last one rendered. A ceiling, not a delay: fast renders pass at once.
@@ -217,7 +216,7 @@ describe('LocalMarketsPage', () => {
     renderAt('/hududlar?tuman=1726290')
     await screen.findByText(/Farq shu ikki manba satridan olingan/)
     fireEvent.click(within(await districtTable()).getByRole('button', { name: 'Chilonzor' }))
-    expect(where().get('tuman')).toBe('1726294')
+    expect(where().get('district')).toBe('1726294')
     const sheet = await screen.findByRole('article', { name: 'Shakar, Chilonzor' })
     expect(plain(within(sheet).getByText(/oldingi kuzatuv/).closest('p')!.textContent)).toContain('= 0 so‘m')
     expect(await within(sheet).findByText('4516')).toBeTruthy()
@@ -234,11 +233,11 @@ describe('LocalMarketsPage', () => {
     expect(stops[2].tabIndex).toBe(0)
     expect(stops[0].tabIndex).toBe(-1)
     fireEvent.keyDown(stops[2], { key: 'ArrowLeft' })
-    expect(where().get('davr')).toBe('2026-11-16')
+    expect(where().get('frame')).toBe('2026-11-16')
     await waitFor(() => expect(plain(screen.getByText(/oldingi kuzatuv 11-noyabr 2026/).closest('p')!.textContent)).toContain('= 0 so‘m'))
     expect(document.activeElement).toBe(within(strip).getAllByRole('radio')[1])
     fireEvent.keyDown(within(strip).getAllByRole('radio')[1], { key: 'Home' })
-    expect(where().get('davr')).toBe('2026-11-09')
+    expect(where().get('frame')).toBe('2026-11-09')
     expect(await screen.findByText('Bu tumanning birinchi kuzatilgan davri: oldingi qiymat yo‘q.')).toBeTruthy()
   })
 
@@ -281,11 +280,11 @@ describe('LocalMarketsPage', () => {
     expect(screen.getByText('Sintetik baholash rejimi')).toBeTruthy()
     expect(screen.queryByRole('table', { name: /tumanlari ·/ })).toBeNull()
     expect(calls.some((u) => u.pathname.endsWith('/geographic-markets/observations'))).toBe(false)
-    expect(where().get('mahsulot')).toBe('sugar~00000000')
+    // The link's legacy keys are read as the terminal state's and rewritten (decision 62).
+    expect(Object.fromEntries(where())).toEqual({ product_key: 'sugar~00000000', region: '1726', origin: 'synthetic' })
     fireEvent.click(screen.getByRole('button', { name: 'Asosiy mahsulotni ko‘rsatish' }))
     expect(await districtTable()).toBeTruthy()
-    expect(where().get('mahsulot')).toBeNull()
-    expect(where().get('eval')).toBe('1')
+    expect(Object.fromEntries(where())).toEqual({ region: '1726', origin: 'synthetic' })
   })
 
   it('says which week it shows when the link names a week without observations, and when it names an unknown district', async () => {
@@ -298,52 +297,16 @@ describe('LocalMarketsPage', () => {
     expect(plain(notice.textContent)).toContain('«1726999» kodi Toshkent shahri tumanlari ro‘yxatida yo‘q: hech qaysi tuman tanlanmagan.')
   })
 
-  it('treats a malformed product key in the link like an unknown one: said so, nothing requested, nothing swapped', async () => {
-    const calls = stubApi(api())
-    renderAt('/hududlar?viloyat=1726&mahsulot=a%20b')
-    expect(await screen.findByText('So‘ralgan mahsulot topilmadi')).toBeTruthy()
-    expect(screen.getByText('Havoladagi «a b» mahsulot kaliti emas. Uning o‘rniga boshqa mahsulot ko‘rsatilmadi: ro‘yxatdan mahsulot tanlang.')).toBeTruthy()
-    expect(calls.some((u) => u.pathname.endsWith('/geographic-markets/observations') || u.pathname.endsWith('/observations/regions'))).toBe(false)
-    expect(screen.queryByRole('table', { name: /tumanlari ·/ })).toBeNull()
-    expect(where().get('mahsulot')).toBe('a b')
-    fireEvent.click(screen.getByRole('button', { name: 'Asosiy mahsulotni ko‘rsatish' }))
-    expect(await districtTable()).toBeTruthy()
-    expect(where().get('mahsulot')).toBeNull()
-  })
-
-  it('keeps a rejected week and district in the link behind a missing product, and says so once a product is shown', async () => {
+  it('drops link values that do not parse, as the terminal state does, and shows what the rest of the link asks for', async () => {
     stubApi(api())
-    renderAt('/hududlar?mahsulot=nope&davr=2026-13-45&viloyat=1726&tuman=abc')
-    expect(await screen.findByText('So‘ralgan mahsulot topilmadi')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Asosiy mahsulotni ko‘rsatish' }))
+    renderAt('/hududlar?mahsulot=a%20b&davr=2026-13-45&viloyat=1726&tuman=17262%3Cb%3E')
     const table = await districtTable()
-    expect(where().get('mahsulot')).toBeNull()
-    expect(where().get('davr')).toBe('2026-13-45')
-    expect(where().get('tuman')).toBe('abc')
-    const notice = () => plain(screen.getByText('Havoladagi tanlov topilmadi').closest('[data-tone]')!.textContent)
-    expect(notice()).toContain('Havoladagi «2026-13-45» sana emas: 25-noyabr 2026 kuzatuvi ko‘rsatilmoqda.')
-    expect(notice()).toContain('Havoladagi «abc» tuman kodi emas: hech qaysi tuman tanlanmagan.')
-    // Picking a district replaces only the rejected district; the rejected week and its line stay.
-    fireEvent.click(within(table).getByRole('button', { name: 'Chilonzor' }))
-    expect(where().get('tuman')).toBe('1726294')
-    expect(where().get('davr')).toBe('2026-13-45')
-    await waitFor(() => expect(notice()).not.toContain('«abc»'))
-    expect(notice()).toContain('Havoladagi «2026-13-45» sana emas')
-    // Picking a week replaces the rejected week: nothing rejected is left, and neither is the notice.
-    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Kuzatuv sanasi' })).getAllByRole('radio')[1])
-    expect(where().get('davr')).toBe('2026-11-16')
-    await waitFor(() => expect(screen.queryByText('Havoladagi tanlov topilmadi')).toBeNull())
-  })
-
-  it('says a link date that is no calendar day is not a date, verbatim, and shows the latest week', async () => {
-    stubApi(api())
-    renderAt('/hududlar?davr=2026-13-45&viloyat=1726&tuman=17262%3Cb%3E')
-    await districtTable()
-    const notice = screen.getByText('Havoladagi tanlov topilmadi').closest('[data-tone]')!
-    expect(plain(notice.textContent)).toContain('Havoladagi «2026-13-45» sana emas: 25-noyabr 2026 kuzatuvi ko‘rsatilmoqda.')
-    expect(plain(notice.textContent)).toContain('Havoladagi «17262<b>» tuman kodi emas')
-    expect(notice.textContent).not.toContain('undefined')
-    expect(notice.querySelector('b')).toBeNull()
+    expect(within(table).getAllByRole('row')).toHaveLength(1 + 12)
+    // The default product on its newest week: nothing swapped in for a value, and nothing to say about one.
+    expect(plain(within(screen.getByRole('radiogroup', { name: 'Kuzatuv sanasi' })).getByRole('radio', { checked: true }).textContent)).toMatch(/^25-noyabr/)
+    expect(screen.queryByText('So‘ralgan mahsulot topilmadi')).toBeNull()
+    expect(screen.queryByText('Havoladagi tanlov topilmadi')).toBeNull()
+    expect(Object.fromEntries(where())).toEqual({ region: '1726' })
   })
 
   it('shows no such notice for a link whose week and district exist', async () => {
@@ -367,64 +330,6 @@ describe('LocalMarketsPage', () => {
     expect(screen.getByText(/ikki birlik/)).toBeTruthy()
   })
 
-  it('keeps a rejected link value through unrelated updates, verbatim, until that value itself changes', () => {
-    function Updates() {
-      const [, update, rejected] = useLocalSelection()
-      return (
-        <>
-          <p data-testid="rejected">{JSON.stringify(rejected)}</p>
-          <button type="button" onClick={() => update({ soato: '1726294' })}>
-            tuman
-          </button>
-          <button type="button" onClick={() => update({ productKey: null })}>
-            mahsulot
-          </button>
-        </>
-      )
-    }
-    render(
-      <MemoryRouter initialEntries={['/hududlar?mahsulot=a%20b&davr=2026-13-45&tuman=abc&eval=1']}>
-        <Routes>
-          <Route path="/hududlar" element={<Updates />} />
-        </Routes>
-        <Where />
-      </MemoryRouter>,
-    )
-    expect(JSON.parse(screen.getByTestId('rejected').textContent!)).toEqual({ productKey: 'a b', period: '2026-13-45', region: null, soato: 'abc' })
-    fireEvent.click(screen.getByRole('button', { name: 'tuman' }))
-    expect(Object.fromEntries(where())).toEqual({ mahsulot: 'a b', davr: '2026-13-45', tuman: '1726294', eval: '1' })
-    fireEvent.click(screen.getByRole('button', { name: 'mahsulot' }))
-    expect(Object.fromEntries(where())).toEqual({ davr: '2026-13-45', tuman: '1726294', eval: '1' })
-    expect(JSON.parse(screen.getByTestId('rejected').textContent!)).toEqual({ productKey: null, period: '2026-13-45', region: null, soato: null })
-  })
-
-  it('keeps both of two quick selection updates (date, then district)', () => {
-    function TwoUpdates() {
-      const [, update] = useLocalSelection()
-      return (
-        <button
-          type="button"
-          onClick={() => {
-            update({ period: '2026-11-23' })
-            update({ soato: '1726294' })
-          }}
-        >
-          ikki
-        </button>
-      )
-    }
-    render(
-      <MemoryRouter initialEntries={['/hududlar?davr=2026-11-16&tuman=1726290']}>
-        <Routes>
-          <Route path="/hududlar" element={<TwoUpdates />} />
-        </Routes>
-        <Where />
-      </MemoryRouter>,
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'ikki' }))
-    expect(where().get('davr')).toBe('2026-11-23')
-    expect(where().get('tuman')).toBe('1726294')
-  })
   it('offers no case entry without cases.create', async () => {
     stubApi(api())
     renderAt('/hududlar?tuman=1726290')
@@ -505,7 +410,7 @@ describe('LocalMarketsPage: republic, region, district (directive 09 §11)', () 
     renderAt('/hududlar?davr=2026-11-16')
     const republic = await republicTable('16–22-noyabr 2026 haftasi')
     fireEvent.click(within(republic).getByRole('button', { name: 'Andijon' }))
-    expect(Object.fromEntries(where())).toEqual({ davr: '2026-11-16', viloyat: '1703' })
+    expect(Object.fromEntries(where())).toEqual({ region: '1703', frame: '2026-11-16' })
     const table = await districtTable('Andijon viloyati')
     // The region button is gone with the republic: focus is on the level shown, not lost to the document.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Andijon viloyati' })))
@@ -515,34 +420,38 @@ describe('LocalMarketsPage: republic, region, district (directive 09 §11)', () 
     expect(request.searchParams.get('region_id')).toBe('andijon')
     // SIAT's monthly city context belongs to Toshkent shahri only.
     expect(screen.queryByRole('region', { name: /Shahar miqyosi: SIAT/ })).toBeNull()
-    expect(screen.getByRole('link', { name: 'O‘zbekiston' }).getAttribute('href')).toBe('/hududlar?davr=2026-11-16')
+    expect(screen.getByRole('link', { name: 'O‘zbekiston' }).getAttribute('href')).toBe('/hududlar?frame=2026-11-16')
     fireEvent.click(screen.getByRole('button', { name: 'Brauzerda orqaga' }))
-    expect(Object.fromEntries(where())).toEqual({ davr: '2026-11-16' })
+    expect(Object.fromEntries(where())).toEqual({ frame: '2026-11-16' })
     expect(await republicTable('16–22-noyabr 2026 haftasi')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'O‘zbekiston' })))
   })
 
-  it('replaces the history entry for a district or a week inside a region', async () => {
+  it('adds a history entry for a district (a selection) and replaces it for a week (scrubbing), as decision 62 says', async () => {
     stubApi(api())
     renderAt('/hududlar?viloyat=1703')
     const table = await districtTable('Andijon viloyati')
     fireEvent.click(within(table).getByRole('button', { name: 'Oltinko‘l' }))
-    expect(Object.fromEntries(where())).toEqual({ viloyat: '1703', tuman: '1703202' })
+    expect(Object.fromEntries(where())).toEqual({ region: '1703', district: '1703202' })
     expect(await screen.findByRole('article', { name: 'Shakar, Oltinko‘l' })).toBeTruthy()
-    // Back leaves /hududlar altogether: the district choice did not add an entry.
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Kuzatuv sanasi' })).getAllByRole('radio')[0])
+    expect(where().get('frame')).toMatch(/^2026-11-\d\d$/)
+    // Back skips the week (it replaced the entry) and returns to the region without a district.
     fireEvent.click(screen.getByRole('button', { name: 'Brauzerda orqaga' }))
-    expect(Object.fromEntries(where())).toEqual({ viloyat: '1703', tuman: '1703202' })
+    expect(Object.fromEntries(where())).toEqual({ region: '1703' })
+    expect(await districtTable('Andijon viloyati')).toBeTruthy()
+    expect(screen.queryByRole('article', { name: /Oltinko‘l/ })).toBeNull()
   })
 
   it('shows where a district sits, with links up that keep the product and the week', async () => {
     stubApi(api())
     renderAt('/hududlar?davr=2026-11-16&viloyat=1726&tuman=1726290')
     await districtTable()
-    expect(screen.getByRole('link', { name: 'O‘zbekiston' }).getAttribute('href')).toBe('/hududlar?davr=2026-11-16')
-    expect(screen.getByRole('link', { name: 'Toshkent shahri' }).getAttribute('href')).toBe('/hududlar?davr=2026-11-16&viloyat=1726')
+    expect(screen.getByRole('link', { name: 'O‘zbekiston' }).getAttribute('href')).toBe('/hududlar?frame=2026-11-16')
+    expect(screen.getByRole('link', { name: 'Toshkent shahri' }).getAttribute('href')).toBe('/hududlar?region=1726&frame=2026-11-16')
     expect(screen.getByText('Yashnobod tumani', { selector: '[aria-current="page"]' })).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Toshkent shahri' }))
-    expect(Object.fromEntries(where())).toEqual({ davr: '2026-11-16', viloyat: '1726' })
+    expect(Object.fromEntries(where())).toEqual({ region: '1726', frame: '2026-11-16' })
     expect(await screen.findByText('Toshkent shahri', { selector: '[aria-current="page"]' })).toBeTruthy()
   })
 
@@ -551,7 +460,7 @@ describe('LocalMarketsPage: republic, region, district (directive 09 §11)', () 
     stubApi(api())
     renderAt('/hududlar?tuman=1703206')
     const sheet = await screen.findByRole('article', { name: 'Shakar, Baliqchi' })
-    expect(screen.getByRole('link', { name: 'Andijon viloyati' }).getAttribute('href')).toBe('/hududlar?viloyat=1703')
+    expect(screen.getByRole('link', { name: 'Andijon viloyati' }).getAttribute('href')).toBe('/hududlar?region=1703')
     // Both source rows of the change, from the stored files (25.11 line 4386, 18.11 line 4393).
     expect(await within(sheet).findByText('4386')).toBeTruthy()
     expect(await within(sheet).findByText('4393')).toBeTruthy()
@@ -642,21 +551,18 @@ describe('LocalMarketsPage: republic, region, district (directive 09 §11)', () 
     const republic = await republicTable('23–29-noyabr 2026 haftasi')
     fireEvent.click(within(republic).getByRole('button', { name: 'Jizzax' }))
     const table = await districtTable('Jizzax viloyati')
-    expect(Object.fromEntries(where())).toEqual({ viloyat: '1708' })
+    expect(Object.fromEntries(where())).toEqual({ region: '1708' })
     expect(within(table).queryByRole('button', { name: 'Baliqchi' })).toBeNull()
     expect(screen.queryByRole('article', { name: /Baliqchi/ })).toBeNull()
     const asked = calls.filter((u) => u.pathname.endsWith('/geographic-markets/observations')).map((u) => u.searchParams.get('region_id'))
     expect(new Set(asked)).toEqual(new Set(['andijon', 'jizzax']))
   })
 
-  it('asks for the shown region only: never for a district’s region the link does not show, nor for an unknown one', async () => {
+  it('asks for the shown region only: never for a district outside it (the terminal state drops it), nor for an unknown one', async () => {
     const calls = stubApi(api())
-    renderAt('/hududlar?davr=2026-13-45&viloyat=1706&tuman=1703202')
-    // Buxoro has no sugar rows in these fixtures: its empty state still says what the link asked for.
+    renderAt('/hududlar?viloyat=1706&tuman=1703202')
+    // Buxoro has no sugar rows in these fixtures.
     expect(await screen.findByText('Bu mahsulot Buxoro viloyati tumanlarida kuzatilmagan')).toBeTruthy()
-    const notice = plain(screen.getByText('Havoladagi tanlov topilmadi').closest('[data-tone]')!.textContent)
-    expect(notice).toContain('Havoladagi «2026-13-45» sana emas.')
-    expect(notice).toContain('«1703202» kodi Buxoro viloyati tumanlari ro‘yxatida yo‘q: hech qaysi tuman tanlanmagan.')
     const asked = calls.filter((u) => u.pathname.endsWith('/geographic-markets/observations')).map((u) => u.searchParams.get('region_id'))
     expect(new Set(asked)).toEqual(new Set(['buxoro']))
     expect(screen.queryByRole('article')).toBeNull()
@@ -672,13 +578,11 @@ describe('LocalMarketsPage: republic, region, district (directive 09 §11)', () 
     expect(calls.some((u) => u.pathname.endsWith('/geographic-markets/observations'))).toBe(false)
   })
 
-  it('reads only a 7-digit code as a district: a region code in `tuman` opens nothing', async () => {
+  it('drops a district value that is not seven digits, as the terminal state does: the republic, no request, no notice', async () => {
     const calls = stubApi(api())
     renderAt('/hududlar?tuman=1703')
     await republicTable('23–29-noyabr 2026 haftasi')
-    expect(plain(screen.getByText('Havoladagi tanlov topilmadi').closest('[data-tone]')!.textContent)).toContain(
-      'Havoladagi «1703» tuman kodi emas: hech qaysi tuman tanlanmagan.',
-    )
+    expect(screen.queryByText('Havoladagi tanlov topilmadi')).toBeNull()
     expect(calls.some((u) => u.pathname.endsWith('/geographic-markets/observations'))).toBe(false)
   })
 
@@ -688,26 +592,52 @@ describe('LocalMarketsPage: republic, region, district (directive 09 §11)', () 
         observations: () => ({ status: 500, body: { title: 'Internal Server Error', status: 500, detail: 'Xato.', code: 'internal_error' } }),
       }),
     )
-    renderAt('/hududlar?davr=2026-13-45&viloyat=1726&tuman=1726999')
+    renderAt('/hududlar?viloyat=1726&tuman=1726999')
     expect(await screen.findByText('Tuman kuzatuvlari yuklanmadi')).toBeTruthy()
     const notice = plain(screen.getByText('Havoladagi tanlov topilmadi').closest('[data-tone]')!.textContent)
-    expect(notice).toContain('Havoladagi «2026-13-45» sana emas.')
     expect(notice).toContain('«1726999» kodi Toshkent shahri tumanlari ro‘yxatida yo‘q: hech qaysi tuman tanlanmagan.')
   })
 
-  it('says a rejected week on the chooser of a product published by district only', async () => {
+  it('says what the link asked for on the chooser of a product published by district only', async () => {
     stubApi(api({ regions: () => unknownSeries }))
-    renderAt('/hududlar?davr=2026-13-45')
+    renderAt('/hududlar?region=1799')
     expect(await screen.findByText(/faqat tumanlar bo‘yicha e’lon qiladi/)).toBeTruthy()
-    expect(plain(screen.getByText('Havoladagi tanlov topilmadi').closest('[data-tone]')!.textContent)).toContain('Havoladagi «2026-13-45» sana emas.')
+    expect(plain(screen.getByText('Havoladagi tanlov topilmadi').closest('[data-tone]')!.textContent)).toContain(
+      '«1799» kodi hududlar ro‘yxatida yo‘q: respublika ko‘rsatilmoqda.',
+    )
   })
 
-  it('shows the republic for a region code that is not one, and says so', async () => {
+  it('drops a region value that is not a code; a district then opens in its own region', async () => {
     stubApi(api())
     renderAt('/hududlar?viloyat=andijon&tuman=1703202')
+    expect(await screen.findByRole('article', { name: 'Shakar, Oltinko‘l' })).toBeTruthy()
+    expect(screen.queryByText('Havoladagi tanlov topilmadi')).toBeNull()
+  })
+
+  it('reads the terminal keys themselves: product, district and frame from another view', async () => {
+    const calls = stubApi(api())
+    renderAt('/hududlar?product_key=sugar~0c1d2e3f&district=1703206&frame=2026-11-16')
+    const sheet = await screen.findByRole('article', { name: 'Shakar, Baliqchi' })
+    expect(sheet).toBeTruthy()
+    expect(plain(within(screen.getByRole('radiogroup', { name: 'Kuzatuv sanasi' })).getByRole('radio', { checked: true }).textContent)).toMatch(/^18-noyabr/)
+    expect(calls.filter((u) => u.pathname.endsWith('/geographic-markets/observations')).at(-1)!.searchParams.get('region_id')).toBe('andijon')
+  })
+
+  it('says so when the terminal state names another data source, and never shows one in its place', async () => {
+    const calls = stubApi(api())
+    renderAt('/hududlar?dataset_id=uzex_monitoring&region=1703')
+    expect(await screen.findByText('Tanlangan manbada tuman narxlari yo‘q')).toBeTruthy()
+    expect(screen.getByText(/Havoladagi «uzex_monitoring» manbasi bu sahifada ko‘rsatilmaydi/)).toBeTruthy()
+    expect(calls.some((u) => u.pathname.endsWith('/geographic-markets/observations') || u.pathname.endsWith('/observations/regions'))).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Tuman narxlarini ko‘rsatish' }))
+    expect(await districtTable('Andijon viloyati')).toBeTruthy()
+    expect(Object.fromEntries(where())).toEqual({ region: '1703' })
+  })
+
+  it('says that simulated output is not shown here, above the observed prices', async () => {
+    stubApi(api())
+    renderAt('/hududlar?origin=simulated')
     await republicTable('23–29-noyabr 2026 haftasi')
-    const notice = plain(screen.getByText('Havoladagi tanlov topilmadi').closest('[data-tone]')!.textContent)
-    expect(notice).toContain('Havoladagi «andijon» hudud kodi emas: respublika ko‘rsatilmoqda.')
-    expect(notice).toContain('«1703202» tumani ko‘rsatilmadi: havoladagi hudud topilmadi.')
+    expect(screen.getByText('Simulyatsiya rejimi')).toBeTruthy()
   })
 })

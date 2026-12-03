@@ -110,12 +110,27 @@ figures are tabular.
 
 ## 5. One selection
 
-`web/src/features/local/selection.ts` holds the selection: product key (`mahsulot`), period (`davr`), region by its
-4-digit SOATO code (`viloyat`) and district by its SOATO code (`tuman`), plus the synthetic mode flag (`eval`). The
-level shown follows from it (§12). It lives in the URL, so the map, the date strip, the
-chart, the table and the evidence sheet read the same value, and a copied link reproduces the observation. Other
-screens use `localHref()` to link to an observation and `useLocalSelection()` to read it. The date strip moves only between observed periods. A missing week stays
-a visible gap and is never interpolated.
+The selection is the workspace's terminal state: directive 11, decision 62, `useTerminalState` in
+`web/src/workspace/terminal`. Its keys:
+- `product_key`;
+- `frame`: an observed period's first day;
+- `region`: a 4-digit SOATO code;
+- `district`: a 7-digit SOATO code; it sets its region;
+- `origin`;
+- `dataset_id`.
+
+The level shown follows from it (§12). The state lives in the URL, so the map, the date strip, the chart, the table and
+the evidence sheet read the same value, and a copied link reproduces the observation.
+
+Other views link with `useTerminalHref()`. Older links (`mahsulot`, `davr`, `viloyat`, `tuman`, `eval=1`) are read as
+these keys and rewritten once.
+
+History:
+- A selection (a product, a region or a district) adds a history entry.
+- A week on the date strip is scrubbing, so it replaces the entry.
+
+The date strip moves only between observed periods. A missing week stays a visible gap and is never interpolated
+(`selection.ts`).
 
 ## 6. Assets
 
@@ -186,7 +201,7 @@ the boundaries and the stored observations all come from the local server.
 | `levels.ts` | The level a link shows (§12) and what it cannot show: a malformed or unknown region (the republic instead), a district that is malformed, outside the region shown or behind a region that cannot be shown (none selected). One notice line each. |
 | `api.ts` | `narxstat_weekly` only (`MAP_DATASET_ID`); `GET /geographic-markets/observations` with the shown region's `region_id`; `GET /observations/regions` for the stat agency's own region rows (republic map, region benchmark) with the dataset's region price type (`regionPriceType`: geography `region`); datasets and series. Lineage goes through the shared `features/shared/sourcesApi.ts`. |
 | `model.ts` | Rows of the observations table by column name; the shown value (published text and unit label) and change on the same basis (`published_change` beside a published value, none without it; `change` beside a snapshot value; never one beside the other); level classes. One basis per compared set: a period (map, legend, table) or a series (sheet, chart) is shown in its published unit only when every row has one and it is the same, otherwise all in the snapshot unit. Joins only within the region shown. Region rows by column name (`parseRegionRows`; the published text, unit and days when the service gives them); `benchmarkOf` shows the region's row only on its districts' basis; `latestDay` for the header's day: the source's own day of the newest period, none when it is not known (a period's first day is never shown as an observation day). No client-computed figure. |
-| `selection.ts` | The one selection (§5). A product named in the link that is malformed or that the dataset does not have gets «So‘ralgan mahsulot topilmadi» (no other product shown in its place, one button to the default); a week without observations, a `davr` that is no calendar day (2026-13-45, 2026-02-30) and a malformed or unknown district code each get a notice line saying what is shown instead. Rejected link values are shown back verbatim (cut at 40 characters, never inside one; control and direction characters shown as «�»; escaped by React) and never sent to a service. A rejected value stays in the link until that value itself is changed, as a valid but absent one does, so an unrelated click never erases it or its notice. Never a silent swap. `viloyat` (a 4-digit region code) sits beside `tuman` (a 7-digit district code, as all 206 are); opening a region pushes a history entry, a change within a level replaces it. |
+| `selection.ts`, `levels.ts` | The period rules and the level (§5, §12). The terminal state drops a value that does not parse: a product key, a date that is no calendar day (2026-13-45), a region that is not 4 digits, a district that is not 7, or a district outside the `region` given. Nothing is said about a dropped value (decision 62). A value that parses but cannot be shown is said, and never swapped for another:<ul><li>a product the dataset doesn't have gets «So‘ralgan mahsulot topilmadi», with one button to the default;</li><li>an unobserved week, an unknown region code and an unknown district code each get one notice line saying what is shown instead;</li><li>a `dataset_id` naming another source gets «Tanlangan manbada tuman narxlari yo‘q», with one button;</li><li>a synthetic or simulated `origin` gets a notice that only observed prices are shown here.</li></ul>Link values are shown back verbatim: cut at 40 characters, never inside a character; control and direction characters shown as «�»; escaped by React. They are never sent to a service. |
 | `districts.ts` | Toshkent shahri's original key table (the provenance of its own file) and `normalizeName` (§1). |
 | `nationalDistricts.ts`, `districtIndex.ts` | The generated national key table (206 codes, 201 relations, each region's file and sha256) and its index: a district by code or relation, a region's districts and file, a row's district within one region (by code; by exact name only without one). |
 | `MapArea.tsx`, `DistrictMap.tsx`, `geometry.ts`, `colors.ts` | WebGL check and lazy map; the shown region's local GeoJSON (`file`: url and sha256) checked before drawing; feature-state fills; HTML label buttons placed inside each district; attribution. |
@@ -206,15 +221,16 @@ snapshot `snp_20261202T211902_36c47d`).
 
 ## 12. Republic, region, district (directive 09 §11)
 
-One page, one selection (§5), three levels. The link decides the level: neither `viloyat` nor `tuman` → the republic;
-`viloyat=1703` → that region; `tuman=1703202` → that district inside its region (the code's first four digits, unless
-`viloyat` names the region).
+One page, one selection (§5), three levels. The terminal state decides the level:
+- neither `region` nor `district`: the republic;
+- `region=1703`: that region;
+- `district=1703202`: that district inside its region, which is the code's first four digits.
 
 | Level | Map | Values (API) | Beside the map |
 |---|---|---|---|
 | Republic, `/hududlar` | The 14 regions (`RegionMap`, `uzbekiston-viloyatlari.osm.geojson`) | The stat agency's own region rows (`average_market`): `GET /observations/regions?dataset_id=narxstat_weekly&product_key=…&price_type=average_market[&period=…]` | The ranked regions; choosing one opens it |
-| Region, `?viloyat=1703` | Its districts (`tumanlar/1703.osm.geojson` through `DISTRICT_FILES`; Toshkent shahri keeps its own file) | `GET /geographic-markets/observations?…&region_id=andijon` | The dated table of all its districts, with the region's own row first as the benchmark |
-| District, `?viloyat=1703&tuman=1703202` | The same, the district selected | The same | The evidence sheet (§2, frame 2), case scope `district:<region id>:<SOATO>` |
+| Region, `?region=1703` | Its districts (`tumanlar/1703.osm.geojson` through `DISTRICT_FILES`; Toshkent shahri keeps its own file) | `GET /geographic-markets/observations?…&region_id=andijon` | The dated table of all its districts, with the region's own row first as the benchmark |
+| District, `?region=1703&district=1703202` | The same, the district selected | The same | The evidence sheet (§2, frame 2), case scope `district:<region id>:<SOATO>` |
 
 - Every value is the source's own row for its unit. A region's number is the stat agency's region row, never computed
   from its districts.
@@ -224,20 +240,21 @@ One page, one selection (§5), three levels. The link decides the level: neither
   and the benchmark take them by the same rule once served.
 - Weeks. The region and district levels name a week by the source's published day (§1). The republic level names the
   week it shows as a week («23–29-noyabr 2026 haftasi») while the service gives only its first day, and has no date
-  strip until the service lists the periods. The week chosen anywhere stays in `davr`, and every level shows it.
+  strip until the service lists the periods. The week chosen anywhere stays in `frame`, and every level shows it.
 - narx.stat.uz publishes seven fuels (AI-91, AI-92, AI-95, AI-98, AI-100, metan, propan) by district only (`unknown_series` from the
   regions endpoint). The republic map then stays a region chooser with every region selectable and one line saying so.
 - The five district-level cities without an OSM boundary (Jizzax, Termiz, Shirin, Urganch, Xiva shahri;
   `tumanlar/PROVENANCE.md`) are table rows with their values, never drawn; one line under the map names them.
-- Breadcrumbs «O‘zbekiston › Andijon › Asaka» are links that keep the product, the week and `eval`. Choosing a
-  region on the republic map adds a history entry, so Back goes up a level; every other choice replaces the entry
-  (§5). A level change that removes the focused control (a region, a breadcrumb, Back) moves focus to the level shown,
-  a section named after it.
+- Breadcrumbs «O‘zbekiston › Andijon › Asaka» are links that keep the rest of the terminal state (`terminalHref`).
+- History: choosing a region or a district adds a history entry, so Back goes back one choice; a week replaces the
+  entry (§5).
+- A level change that removes the focused control (a region, a breadcrumb, Back) moves focus to the level shown, a
+  section named after it.
 - What the link asked for that cannot be shown is said in every state that shows something: the data, the empty
   state, the error and the region chooser (without a week there, the line names only the value).
 - The republic's change is the service's `change_pct` with its own arrow; the arrow never comes from another field.
-- A `viloyat` that is not a region code, or a code no region has, gets a notice line and the republic is shown; a
-  `tuman` outside the shown region gets the district notice (§11, `selection.ts`) and no district is selected.
+- A `region` code no region has gets a notice line and the republic is shown. A district code that the shown region
+  doesn't have gets the district notice (§11, `levels.ts`), and no district is selected.
 - SIAT 3780 (Tashkent city months) shows on Toshkent shahri only.
 - Mahalla level: points only, labelled demo data in its own panel (decision 53), after session data's demo interface.
 
