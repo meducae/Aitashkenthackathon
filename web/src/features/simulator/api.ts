@@ -293,15 +293,6 @@ export function useAgents(runId: string | null) {
   })
 }
 
-export function useCards(runId: string | null) {
-  return useQuery({
-    queryKey: simKeys.cards(runId ?? ''),
-    queryFn: () => getSignal<AnalyticResult>(`${SIM}/runs/${runId}/cards`, undefined),
-    enabled: runId !== null,
-    staleTime: Infinity,
-  })
-}
-
 /** POST /simulation/scenarios: stores the spec with the server's validation report (units, channels, ranges). */
 export function useCreateScenario() {
   const client = useQueryClient()

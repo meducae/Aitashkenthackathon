@@ -5,6 +5,9 @@ file gives the screen states to capture and the numbers the deployed lab shows, 
 
 ## How this was read
 
+Final round (PRODUCT.md, 2026-12-03 22:35): the states below are as on `final/simweb`. Where a state changes only once
+round F1 is deployed, it says so; re-check it on the live demo after that deploy.
+
 - Deployed product: https://xray.86-106-181-114.sslip.io, read on 2026-12-03 between 14:05 and 14:15 (Tashkent).
 - Sign-in: the judge one-tap personas only (`POST /api/v1/auth/judge-sign-in`, roles `analyst` and `data_operator`).
   Both personas hold `simulation.run`, so both see the scenario editor (the rerun path).
@@ -39,7 +42,7 @@ replicates.
 | Figure (as labelled) | Value | Range | Source |
 |---|---|---|---|
 | Oxirgi davrdagi narx farqi | +5,37 % | 4,941 … 5,696 | `POST /api/v1/simulation/compare` (weekly), fact `final_period_diff_pct` |
-| Bir birlikka o‘rtacha farq | 542 so‘m/birlik | 497,67 … 598,15 | `GET /api/v1/simulation/runs/{scenario}/consumer-impact?group_by=total` |
+| Bir birlikka o‘rtacha farq | 542 so‘m/kg (read as «so‘m/birlik» before round F1; xray-simulation's b6178e9 labels units from the run, numbers unchanged) | 497,67 … 598,15 | `GET /api/v1/simulation/runs/{scenario}/consumer-impact?group_by=total` |
 | Qat’iy savat farqi (jami) | 1 769 065 901 so‘m | 1 646 499 515 … 1 928 058 850 | same |
 | Simulyatsiya xarajati o‘zgarishi | 1 228 355 408 so‘m | 1 143 546 159 … 1 338 262 095 | same |
 | Miqdor o‘zgarishi | −1,18 % | | same |
@@ -60,7 +63,8 @@ Common start: open the URL, tap «Tahlilchi (hakam)» on the sign-in page, then 
    shows each stage's values for the selected week. Keep the «Simulyatsiya» badges and the
    «Simulyatsiya natijasi — kuzatuv emas» notice in the crop.
 2. **Observed against simulated, with the verdict.** Scroll to «Tahlil»; the tab «Kuzatilgan va hisoblangan» is
-   selected by default. It shows the verdict line, the observed SIAT chart (so‘m/t, «Agregat kuzatuv» badge) and, on
+   selected by default. It shows the verdict line, the observed SIAT chart («Kuzatilgan: <the series' Uzbek title> ·
+   oylik», so‘m/t, «Agregat kuzatuv» badge) and, on
    its own chart, the scenario and baseline averages with the scenario's 2,5 % and 97,5 % bounds (so‘m/kg,
    «Simulyatsiya» badge). Capture both charts together; do not crop out either unit or badge.
 3. **Consumer impact.** Tab «Iste’molchiga ta’sir»: the figures in the table above and the monthly fixed-basket chart.
@@ -74,8 +78,10 @@ Common start: open the URL, tap «Tahlilchi (hakam)» on the sign-in page, then 
    the results arrive (xray-simulation measured about 14 s for a judge rerun through the worker). The new run is the
    judge's own: its numbers differ from the showcase and must not be quoted as the showcase's.
 
-7. **Detector evaluation (directive screenshot 9), evaluation B.** Read live at 14:45. Open
-   `/simulyator?run=01a23b3d-5096-71bb-b16b-17ec402574db` (a run of the evaluation scenario
+7. **Detector evaluation (directive screenshot 9), evaluation B.** Read live at 14:45. From the showcase, «Tahlil» →
+   «Detektor baholash» shows «Bu ssenariy uchun detektor baholashi hali yo‘q» and, after round F1, the link «Oxirgi
+   saqlangan detektor baholashini ochish (sintetik, …)», which opens the newest stored evaluation on this tab. Before
+   F1, open `/simulyator?run=01a23b3d-5096-71bb-b16b-17ec402574db` directly (a run of the evaluation scenario
    «Detektor baholash: shakar — sintetik kelishuv va umumiy zarba (yashirin haqiqat)»), then «Tahlil» → «Detektor
    baholash». It is the test split: 5 pairs × 3 observation replicates = 15 samples, with seeds
    `split_seed(20261202, "test", 0..4)`. The ids and methodology are in `twin.md` §15. The table as deployed:
@@ -91,20 +97,15 @@ Common start: open the URL, tap «Tahlilchi (hakam)» on the sign-in page, then 
    scenario with hidden ground truth, not cartel detection accuracy on the real market. 20 % is the Aniqlik@5
    ceiling here (one hidden episode per sample, one-to-one matching, five slots), not a weak score. Daily
    surveillance's 0/15 is structural: its single-series cards cannot reach the owner match the scorer requires
-   (`twin.md` §15 has the sentences to reuse). When 5a59b98 (approved, next web round) is deployed, the table adds
-   «Yashirin maqsadlar» (15 for each detector), «Ssenariyda soxta kartalar» and «Umumiy zarba paytida soxta». On a
-   scenario without hidden coordination it shows «o‘lchanmaydi» instead of a 0 % precision.
-8. **One-month price scenario.** `/simulyator/bir-oylik`, live since round 1 (226d5c4); the rail shows «Bir oylik
-   narx ssenariysi» under «Simulyatsiya — kuzatuv emas». It opens on uzex.uz price levels («Kuzatilgan · ochiq
-   manba»), the first product in the open window (ammonium nitrate, a contract), «Minimal narx», and the first seller
-   in its list, shown here as «Sotuvchi A». Capture or present this page with the seller's name blurred (in the
-   selector, the chart title, the sellers' table and the assumptions), as the screening slide masks it as
-   «Sotuvchi A»: the deck names no real enterprise. The chart shows the observed prices up to the base day 02.12.2026 as a solid line and the
-   one-month conditional result as a dashed line (`POST /api/v1/simulation/price-scenario`, 200). To show an effect,
-   set «USD/UZS o‘zgarishi» to 10 and «Mahalliy xarajat o‘zgarishi» to 5: the page recomputes, and the sellers'
-   table shows the new value and the difference. The page says «Prognoz emas; kuzatuvlar o‘zgarmaydi», and
-   «Farazlar va ularning manbasi» lists every input with its source. Sugar has no trades in the open uzex.uz window,
-   so this frame cannot use the sugar example.
+   (`twin.md` §15 has the sentences to reuse). Since 5a59b98 the table also shows «Yashirin maqsadlar» (15 for each
+   detector), «Ssenariyda soxta kartalar» and «Umumiy zarba paytida soxta», and on a scenario without hidden
+   coordination «o‘lchanmaydi» instead of a 0 % precision. After round F1 a line above the table states the ceiling,
+   computed from the evaluation: «Aniqlik@5: har namunada 1 maqsad: eng ko‘pi 20%.», and the run's header carries
+   «Sintetik» (the run list: «Sintetik baholash»).
+8. **One-month price scenario: not in the final.** PRODUCT.md keeps it development-only (`PRICE_SCENARIO_READY =
+   false` on `final/simweb`); after round F1 its path opens the lab without a run, and no core screen links to it. The
+   page works (read live in round 1 on uzex.uz price levels) and is recorded as a next stage; do not capture it for
+   the deck.
 
 Not capturable as results today:
 
@@ -120,8 +121,8 @@ Done and deployed:
   opening by default.
 - The selected run held in the terminal state (`?run=`).
 
-Deployed with round 1 (226d5c4): the one-month page in production, and the run's live context in the workspace rail
-(id, status, period, calibration and scenario, or the one-month page's title).
+Deployed with round 1 (226d5c4): the run's live context in the workspace rail (id, status, period, calibration and
+scenario). The one-month page it also put in production goes back to development-only in round F1 (PRODUCT.md).
 
 Not done:
 - A shared time axis between the observed and simulated charts: they are two separate charts.
@@ -142,14 +143,13 @@ Not done:
   data for sugar in the open uzex.uz window.
 - **"Are V-1…V-11 real districts?"** No. They are virtual, sized from Tashkent city's calibration sample, and never
   named or mapped as real districts.
-- **"Where are the detector metrics?"** None have been computed on the deployed server (see above). Directive 12 §15
-  allows only computed metrics, and `twin.md` gives the methodology and any metrics computed elsewhere with their
-  scope.
+- **"Where are the detector metrics?"** Evaluation B on the server (state 7): 4 detectors on the synthetic test split,
+  15 samples. Directive 12 §15 allows only computed metrics; `twin.md` §15 gives the methodology and the scope. They
+  measure the detectors on synthetic data with hidden ground truth, never cartel detection on the real market.
 - **The consumer-impact totals are large numbers.** They depend on the model's demand assumptions (agent counts and
   demand shares are scenario assumptions, as the inspector says). They are simulated differences, not national
   consumer losses or cartel damages.
-- **The one-month page shows the unit as «unknown»** («Narx, unknown», «378 182,00 unknown»): the uzex.uz lot prices
-  carry no unit, and the server sends the word `unknown`. Fixed in c4c0827, approved for the next web round: the page then says «birlik
-  ko‘rsatilmagan». Until it is deployed, crop the axis label.
-- **PriceChart's screen-reader summary** says «N ta kuzatuv» for simulated points too (web's component,
-  `web/src/charts/price/PriceChartView.tsx:451`). It is not visible on the slide, but worth a wording fix.
+- **The one-month page's unit** read «unknown» for uzex.uz lot prices; c4c0827 prints «birlik ko‘rsatilmagan». The page
+  is development-only in the final.
+- **PriceChart's screen-reader summary** counted simulated points as «kuzatuv»; after round F1 the simulated chart says
+  «davr (simulyatsiya)» (its `pointNoun`).
