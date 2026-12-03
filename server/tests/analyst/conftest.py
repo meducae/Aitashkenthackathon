@@ -6,11 +6,18 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
+import duckdb
 import pytest
 from analyst_helpers import FIXTURES, SNAPSHOT_ID, analyst_config
 from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
+
+from xray.contracts.tools import ToolContext
+from xray.modules.analyst.tools import ToolEnv
+from xray.modules.market_dna.testing import build_dna_world, build_reference_snapshot
+from xray.warehouse.testing import build_fixture_snapshot
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -122,3 +129,49 @@ def scripted(app, no_provider_network) -> Iterator[Any]:  # type: ignore[no-unty
     app.dependency_overrides.pop(analyst_router.analyst_config, None)
     if guard is not None:
         app.dependency_overrides[analyst_router.llm_client_factory] = guard
+
+
+# ------------------------------------------------------------------- tool snapshots (tools_read and the regression suite)
+
+REFERENCE_DIR = Path(__file__).resolve().parents[3] / "data" / "reference"
+
+
+@pytest.fixture(scope="module")
+def snapshots(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    base = tmp_path_factory.mktemp("analyst_local_markets")
+    paths = {
+        "world": base / "world.duckdb",
+        "reference": base / "reference.duckdb",
+        "plain": base / "plain.duckdb",
+        "no_base": base / "no_base.duckdb",
+    }
+    build_dna_world(paths["world"])
+    build_reference_snapshot(paths["reference"], REFERENCE_DIR)
+    build_fixture_snapshot(paths["plain"])  # no district observations; per-seller exchange bounds
+    build_fixture_snapshot(paths["no_base"])
+    con = duckdb.connect(str(paths["no_base"]))
+    con.execute(
+        "DELETE FROM obs.price_observations WHERE price_type IN ('range_min', 'range_max', 'retail_shelf')"
+    )
+    con.close()
+    return paths
+
+
+@pytest.fixture()
+def tool_context(engine, snapshots: dict[str, Path]) -> Iterator[Any]:  # type: ignore[no-untyped-def]
+    envs: list[ToolEnv] = []
+
+    def make(name: str, permissions: tuple[str, ...] = ("market.read",)) -> ToolContext:
+        env = ToolEnv(f"snp_analyst_lm_{name}", str(snapshots[name]), engine)
+        envs.append(env)
+        return ToolContext(
+            user_id=str(uuid4()),
+            permissions=frozenset(permissions),
+            snapshot_id=env.snapshot_id,
+            session_state={},
+            extras={"env": env},
+        )
+
+    yield make
+    for env in envs:
+        env.close()
