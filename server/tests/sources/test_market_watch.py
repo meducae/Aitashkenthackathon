@@ -4,6 +4,7 @@ files, the synthetic uzex.uz monitoring fixture, the synthetic weekly quotes pag
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterator
 from decimal import Decimal
 from pathlib import Path
@@ -29,7 +30,7 @@ from xray.modules.regulatory.reference import read_reference
 from xray.modules.sources import ingest
 from xray.settings import get_settings
 from xray.warehouse.access import context_for, invalidate_cache
-from xray.warehouse.build import build_snapshot
+from xray.warehouse.build import build_snapshot, observed
 
 BASE = "/api/v1/observations"
 PRICE_CSV = (get_settings().reference_dir / "examples" / "price-observations-v1.csv").read_bytes()
@@ -182,11 +183,8 @@ def test_scope_and_gaps(client: Any, users: Any, snapshot: str) -> None:
     assert any("yuklangan fayl" in n for n in everything["notes"])
     retail = client.get(f"{BASE}/market-watch", params={"market": "retail"}).json()
     assert retail["default_dataset_id"] == "narxstat_weekly"
-    upload = next(
-        d["dataset_id"]
-        for d in client.get("/api/v1/sources/datasets").json()
-        if d["source_id"] == "price_observation_csv"
-    )
+    # this module's own upload (other modules' uploads may share the database and are not in this snapshot)
+    upload = observed.upload_dataset_id(hashlib.sha256(PRICE_CSV).hexdigest())
     chosen = client.get(f"{BASE}/market-watch", params={"dataset_id": upload}).json()
     assert _rows(chosen) and {r["dataset_id"] for r in _rows(chosen)} == {upload}
     assert chosen["default_dataset_id"] == upload and not any(r["primary"] for r in _rows(chosen))

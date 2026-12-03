@@ -40,12 +40,15 @@ import {
   parseGoodsParams,
   todayIso,
   toGoodsParams,
+  showsUzex,
+  UZEX_URL,
   visibleCoverage,
   visibleEntries,
   type EntryOut,
   type GoodsParams,
   type RegistryOut,
 } from './model'
+import { SourceLink } from '../shared/DataClassBadge'
 import styles from './GoodsPage.module.css'
 
 function toCalendar(value: string | null) {
@@ -296,6 +299,11 @@ function RegistryPanel({
               </span>
             }
           />
+          {rows.some((e) => showsUzex(visibleCoverage(e, filters.synthetic))) && (
+            <p className={styles.muted}>
+              <SourceLink url={UZEX_URL} />
+            </p>
+          )}
         </>
       )}
     </div>
