@@ -162,6 +162,8 @@ class _Series:
     values: dict[str, dict[date, Any]] = field(default_factory=lambda: defaultdict(dict))
     ids: dict[tuple[str, date], list[str]] = field(default_factory=lambda: defaultdict(list))
     last_day: date | None = None
+    # observation ids with an open (undecided) scale-step finding in the review queue (decision 69)
+    suspect: frozenset[str] = frozenset()
 
 
 def _trunc(day: date, freq: str) -> date:
@@ -317,7 +319,37 @@ def _load(
         notes.append(
             f"{len(unplaced)} ta qatorning manbasi hududni ko‘rsatmaydi: tanlangan hudud uchun ular ko‘rsatilmadi."
         )
+    suspect = _open_scale_steps(con, wanted)
+    for s in series.values():
+        s.suspect = frozenset(suspect.get(s.dataset_id, ()))
     return {k: v for k, v in series.items() if any(v.values.values())}
+
+
+# Findings of a 10/100/1000-fold step between consecutive observations (audit20 at build, the surveillance guard):
+# until a reviewer decides the record (decision 69), a change that large through it is not compared or ranked.
+SCALE_STEP_RULES = ("audit20.power_of_ten", "price_data_guard.scale_break")
+SCALE_STEP_MIN_RATIO = Decimal(5)
+SCALE_STEP_REASON = (
+    "Manba qiymatida 10–1000 barobar sakrash (birlik yoki kasr xatosi ehtimoli): sifat navbatida ko‘rib "
+    "chiqilmaguncha solishtirilmaydi."
+)
+
+
+def _open_scale_steps(con: duckdb.DuckDBPyConnection, datasets: list[str]) -> dict[str, set[str]]:
+    has = con.execute(
+        "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'meta' AND table_name = 'quality_findings'"
+    ).fetchone()
+    if not (has and has[0]) or not datasets:
+        return {}
+    out: dict[str, set[str]] = defaultdict(set)
+    for dataset_id, record_id in con.execute(
+        f"SELECT dataset_id, record_id FROM meta.quality_findings WHERE decision IS NULL "
+        f"AND rule_id IN ({', '.join('?' * len(SCALE_STEP_RULES))}) "
+        f"AND dataset_id IN ({', '.join('?' * len(datasets))})",
+        [*SCALE_STEP_RULES, *datasets],
+    ).fetchall():
+        out[dataset_id].add(record_id)
+    return out
 
 
 # --------------------------------------------------------------------------------------------------- one row
@@ -356,6 +388,14 @@ def _change(
     if a == 0:
         return MarketWatchChange(interval=interval, basis=basis, to_period=to_p, from_period=from_p,
                                  comparable=False, entities=len(panel), reason="Boshlang‘ich qiymat nol.")  # fmt: skip
+    if (
+        s.suspect
+        and (b == 0 or max(b / a, a / b) >= SCALE_STEP_MIN_RATIO)
+        and any(i in s.suspect for e in panel for p in (from_p, to_p) for i in s.ids[(e, p)])
+    ):
+        return MarketWatchChange(interval=interval, basis=basis, to_period=to_p, from_period=from_p,
+                                 comparable=False, from_value=a, to_value=b, entities=len(panel),
+                                 reason=SCALE_STEP_REASON)  # fmt: skip
     return MarketWatchChange(
         interval=interval,
         basis=basis,
