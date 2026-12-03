@@ -24,6 +24,11 @@ Drivers come from a compatible class only (`obs_series.factor_scope`, `price_sco
 observed-family factor; a synthetic dataset uses only its own rates and prices (same `dataset_id` and class). Groups,
 controls and benchmarks are single-class and single price type.
 
+Screens read a result by its class. A price explanation on observed prices carries `estimated_parameters` and is shown
+with observed data; a run on the organizer's sample only in evaluation mode. Generated demo datasets (contract 2.5.0
+`demo`) are not used on the Explain screens (`/korxonalar`, `/narx-izohi`, the `/grafik` DNA panel): synthetic demo data
+serves simulation and evaluation only (`docs/PRODUCT.md`).
+
 ### 1.2 Series on the observation layer (`stats/obs_series.py`)
 
 * A series is one `dataset_id × product_key × price_type` (× entity). Price types are never mixed: `range_min` and
@@ -148,6 +153,9 @@ independently estimated model (none for the market median or a unit without a se
 
 `GET /market-dna/decision-history?dataset_id&entity_id&product_key&price_type` (market.read) computes one unit's
 price decisions on the current snapshot. Nothing is stored, so the history always matches the snapshot it cites.
+`/korxonalar` asks for a type the unit has, from the units list: the dataset's primary type when the unit has it, else
+the first of the dataset's own types that it has (on uzex.uz the primary is the min/max pair, so the lower bound opens).
+The screen names the type and switches between the unit's types; it never mixes them.
 
 * **Series**: one dataset × entity × product × price type at the source frequency on the dataset's grid (the entity's
   own rows decide the frequency; mixed resolves to the coarsest). Several rows in a period → the period median, with
