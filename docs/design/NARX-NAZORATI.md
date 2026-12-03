@@ -194,10 +194,11 @@ no pointer input in the keyboard checks. Screenshots are in `var/design/accept06
 | Offline | **pass (no external request)** | Twelve page loads requested nothing outside `localhost:5190`: page, boundary files, API and fonts are all local. The API calls were `auth/session`, `observations/datasets`, `geographic-markets/observations`, `observations/regions`, `observations/series` (SIAT), `sources/freshness` and `sources/lineage` ×2. A DevTools run with the network disabled was not repeated: the shared DevTools browser was in use by another session. |
 | Keyboard and reduced motion | **pass** | From `/hududlar`: 26 × Tab to «Toshkent shahri», then Enter; focus moved to the section «Toshkent shahri». Then 3 × Tab to the map label «Yashnobod: 12 917 so‘m/kg, pasayish, −83 so‘m/kg», then Enter, gave `district=1726290`, with focus kept on the label. Then 18 × Tab to «Manbadagi satr (o‘zgartirilmagan)», then Enter, opened the source row. Arrows: ← on the date strip moved one observed week (above). `k1-after-source.png` |
 
-Findings sent to the owners (none blocks a check):
-- With 9 weeks, the date strip overflows at 1440 px. On load the checked week (the newest) is outside the visible
-  track, so a pointer user does not see which week is shown (`DateStrip.tsx`: nothing scrolls the checked stop into
-  view). Keyboard focus scrolls it into view.
+Findings (none blocks a check):
+- With 9 weeks, the date strip overflowed at 1440 px. On load the checked week (the newest) was outside the visible
+  track, so a pointer user did not see which week was shown. Fixed in `DateStrip.tsx` (`stripScroll.ts`): the track
+  alone scrolls the checked week into view, instantly, never the page. Re-checked in the browser: scrollLeft 341, with
+  «25-noyabr» at the track's right edge. Tested in `DateStrip.test.tsx`.
 
 ## 10. 48-hour order (riskiest dependency first)
 
