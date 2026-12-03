@@ -208,8 +208,8 @@ export function explanationRun(over: Partial<ExplanationOut> = {}): ExplanationO
     event_start: '2025-04-01',
     event_end: '2025-04-01',
     observed_change_pct: 8,
-    expected_change_pct: 1.2,
-    residual_change_pct: 6.7,
+    expected_change_pct: 1.186989,
+    residual_change_pct: 6.733089,
     prediction_interval: { se: 0.01, ci_low: -0.8, ci_high: 3.2, level: 0.95, method: 'k·σ² + parametrlar' },
     decomposition_valid: true,
     factors: [

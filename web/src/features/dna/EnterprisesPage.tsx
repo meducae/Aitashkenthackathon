@@ -6,10 +6,10 @@
 import { useEffect } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
-import { EmptyState, ErrorState, PageHeader, Skeleton } from '../../design-system/components'
+import { EmptyState, ErrorState, Link, PageHeader, Skeleton } from '../../design-system/components'
 import { PageGrid, Region } from '../../design-system/layout'
 import { isNoSnapshot, useObservationDatasets, useUnits } from './api'
-import { inDistrict, resolveMode, scopeHref, tableRecords, unitHref } from './model'
+import { inDistrict, noProfileReason, resolveMode, scopeHref, tableRecords, unitHref } from './model'
 import { UnitRail } from './UnitRail'
 import styles from './DnaPage.module.css'
 
@@ -18,8 +18,15 @@ export default function EnterprisesPage() {
   const navigate = useNavigate()
   const datasetsQ = useObservationDatasets()
   const mode = resolveMode(datasetsQ.data ?? [], params.get('eval') === '1')
-  const dataset = mode.datasets.find((d) => d.dataset_id === params.get('dataset')) ?? mode.datasets[0]
-  const product = dataset?.product_keys.find((k) => k.product_key === params.get('product')) ?? dataset?.product_keys[0]
+  // A link that names a dataset or a product is honoured: never a silent switch to another (directive 14 §9).
+  const asked = params.get('dataset')
+  const askedProduct = params.get('product')
+  const dataset = asked ? mode.datasets.find((d) => d.dataset_id === asked) : mode.datasets[0]
+  const product = dataset
+    ? askedProduct
+      ? dataset.product_keys.find((k) => k.product_key === askedProduct)
+      : dataset.product_keys[0]
+    : undefined
   const unitsQ = useUnits(dataset?.dataset_id ?? null, product?.product_key ?? null)
   const district = params.get('district')
   const first = inDistrict(tableRecords(unitsQ.data, 'units'), district)[0]
@@ -51,6 +58,39 @@ export default function EnterprisesPage() {
             isRetrying={datasetsQ.isFetching}
           />
         )}
+      </div>
+    )
+  }
+  const sellers = <Link href={scopeHref({ dataset: null, product: null, eval: mode.synthetic })}>Sotuvchi narxlari bo‘yicha birliklar</Link>
+  if (asked && !dataset) {
+    const named = (datasetsQ.data ?? []).find((d) => d.dataset_id === asked)
+    const productLabel = named?.product_keys.find((k) => k.product_key === askedProduct)?.label ?? null
+    return (
+      <div className={styles.page}>
+        {header}
+        <EmptyState
+          icon="layer"
+          title={named ? 'Bu tovar uchun Market DNA profili yo‘q' : 'Maʼlumotlar to‘plami topilmadi'}
+          description={noProfileReason(named, asked, productLabel)}
+          action={sellers}
+        />
+      </div>
+    )
+  }
+  if (dataset && askedProduct && !product) {
+    return (
+      <div className={styles.page}>
+        {header}
+        <EmptyState
+          icon="layer"
+          title="Bu tovar uchun Market DNA profili yo‘q"
+          description={`«${dataset.label}» to‘plamida bu tovarning narx qatori yo‘q.`}
+          action={
+            <Link href={scopeHref({ dataset: dataset.dataset_id, product: null, eval: mode.synthetic })}>
+              Shu to‘plamdagi tovarlar
+            </Link>
+          }
+        />
       </div>
     )
   }

@@ -58,6 +58,43 @@ MIN_COMMON = 8
 MIN_OVERLAP = 20
 MIN_SEGMENT = 8
 MIN_CHANGES = 5  # shares and durations built from changes need at least this many
+
+# Directive 14 §11: each parameter's required sample, as the gates below apply it: the minimum and what it counts. The
+# API states it with every parameter (service._parameter), stored profiles included. Counts and coverage describe
+# what was observed and need no minimum (NO_MINIMUM).
+_INTERVALS = "yaroqli ketma-ket interval"
+_CHANGES = "narx o‘zgarishi"
+_ROWS = "model qatori (yaroqli o‘zgarish)"
+MIN_SAMPLE: dict[str, tuple[int, str]] = {
+    "price_change_frequency": (MIN_INTERVALS, _INTERVALS),
+    "bound_change_frequency": (MIN_INTERVALS, _INTERVALS),
+    "median_positive_change": (MIN_INTERVALS, _INTERVALS),
+    "median_negative_change": (MIN_INTERVALS, _INTERVALS),
+    "volatility": (MIN_INTERVALS, _INTERVALS),
+    "upward_episodes": (MIN_INTERVALS, _INTERVALS),
+    "structural_change_frequency": (2 * MIN_SEGMENT, "davr"),
+    "price_level_dispersion": (MIN_INTERVALS, "davr"),
+    "level_vs_benchmark": (MIN_COMMON, "kamida 2 mustaqil birlik bilan umumiy davr"),
+    "implied_price_duration": (MIN_INTERVALS, _INTERVALS),
+    "small_change_share": (MIN_CHANGES, _CHANGES),
+    "round_price_share": (MIN_INTERVALS, _INTERVALS),
+    "median_unchanged_duration": (MIN_CHANGES, _CHANGES),
+    "fx_long_run": (dl.MIN_ROWS, _ROWS),
+    "fx_response_lag": (dl.MIN_ROWS, _ROWS),
+    "fx_asymmetry": (dl.MIN_ROWS, _ROWS),
+    "wholesale_long_run": (dl.MIN_ROWS, _ROWS),
+    "wholesale_response_lag": (dl.MIN_ROWS, _ROWS),
+    "wholesale_asymmetry": (dl.MIN_ROWS, _ROWS),
+    "residual_similarity": (MIN_OVERLAP, "har bir raqobatchi bilan umumiy interval (kamida 2 raqobatchi)"),
+    "lead_lag": (MIN_OVERLAP, "benchmark bilan umumiy interval"),
+    "dispersion_change": (2 * MIN_COMMON, "kamida 3 birlik kuzatilgan davr"),
+    "branch_deviation": (MIN_COMMON, "egasining boshqa birliklari bilan umumiy davr"),
+    "centralized_change_share": (MIN_CHANGES, _CHANGES),
+    "local_relative_position": (MIN_COMMON, "hududdagi kamida 2 mustaqil birlik bilan umumiy davr"),
+}
+NO_MINIMUM = frozenset(
+    {"observation_coverage", "independent_competitors", "same_owner_entities", "local_competitors_observed"}
+)
 BOOTSTRAP_DRAWS = 499
 WHOLESALE_PRIORITY = (
     "executed",

@@ -150,6 +150,25 @@ describe('EnterprisesPage', () => {
     expect(toggle.hasAttribute('disabled') || toggle.getAttribute('aria-disabled') === 'true').toBe(true)
   })
 
+  it('says a product-level dataset gives no Market DNA profile, and switches to nothing else', async () => {
+    const calls = stubApi(routes)
+    renderAt('/korxonalar?dataset=siat_retail&product=sugar')
+    expect(await screen.findByText('Bu tovar uchun Market DNA profili yo‘q')).toBeTruthy()
+    expect(screen.getByText(/«SIAT chakana narxlari» mahsulot darajasida/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Sotuvchi narxlari bo‘yicha birliklar' }).getAttribute('href')).toBe('/korxonalar')
+    expect(calls.some((u) => u.pathname.includes('/market-dna/'))).toBe(false) // no other dataset's units, no redirect
+  })
+
+  it('says a product the dataset does not list has no profile, and an unknown dataset is not found', async () => {
+    stubApi(routes)
+    const first = renderAt('/korxonalar?dataset=retail_shelf&product=nope')
+    expect(await screen.findByText('Bu tovar uchun Market DNA profili yo‘q')).toBeTruthy()
+    expect(screen.getByText('«Do‘kon javon narxlari» to‘plamida bu tovarning narx qatori yo‘q.')).toBeTruthy()
+    first.unmount()
+    renderAt('/korxonalar?dataset=nope')
+    expect(await screen.findByText('Maʼlumotlar to‘plami topilmadi')).toBeTruthy()
+  })
+
   it('offers only the synthetic sample in evaluation mode, and keeps the mode in the links', async () => {
     const calls = stubApi(routes)
     renderAt('/korxonalar?eval=1')
@@ -178,6 +197,45 @@ describe('EntityPage', () => {
     renderAt('/korxonalar/E1?dataset=demo_retail&product=sugar&eval=1')
     expect(await screen.findByText('Sintetik demo maʼlumotlar faqat simulyatsiya va baholashda ishlatiladi.')).toBeTruthy()
     expect(calls.some((u) => u.pathname.includes('/market-dna/') && u.searchParams.get('dataset_id') === 'demo_retail')).toBe(false)
+  })
+
+  it('says the enterprise is not found for a link without its dataset and product, with the way back', async () => {
+    stubApi(routes)
+    renderAt('/korxonalar/does-not-exist')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Korxona topilmadi' })).toBeTruthy()
+    expect(screen.queryByText('Narx qatori tanlanmagan')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Birliklar ro‘yxati' }).getAttribute('href')).toBe('/korxonalar')
+  })
+
+  it('says the enterprise is not found when the dataset does not have it, not a load error', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/decision-history')
+        ? { status: 422, body: { title: 'x', status: 422, detail: '«E9» birligi «retail_shelf» to‘plamida yo‘q.', code: 'unknown_entity' } }
+        : routes(url),
+    )
+    renderAt('/korxonalar/E9?dataset=retail_shelf&product=sugar')
+    expect(await screen.findByText('Korxona topilmadi')).toBeTruthy()
+    expect(screen.queryByText('Narx qarorlari tarixi yuklanmadi')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Birliklar ro‘yxati' }).getAttribute('href')).toBe('/korxonalar?dataset=retail_shelf&product=sugar')
+  })
+
+  it('names the profile’s model, with the raw id only as its tooltip', async () => {
+    const profile = {
+      entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
+      window_start: '2025-01-02', window_end: '2025-06-24',
+      parameters: [
+        {
+          parameter_id: 'volatility', component: 'price_behavior', label_uz: 'O‘zgaruvchanlik', value: 1, unit: '%',
+          method: 'm', source_dataset: 'retail_shelf', period_start: '2025-01-02', period_end: '2025-06-24', n_obs: 100,
+          coverage: 1, uncertainty: null, validation: {}, model_version: 'market_dna/1.1.0', status: 'observed', note_uz: null,
+        },
+      ],
+    }
+    stubApi((url) => (url.pathname.endsWith('/market-dna/E1') ? { body: [profile] } : routes(url)))
+    renderAt(path)
+    const region = await screen.findByRole('region', { name: 'DNK profili' })
+    expect((await within(region).findByText('Bozor DNKsi modeli 1.1.0')).getAttribute('title')).toBe('market_dna/1.1.0')
+    expect(within(region).queryByText(/market_dna\/1\.1\.0/)).toBeNull()
   })
 
   it('names the unit as the list does, with the dataset’s class, before its history loads', async () => {
@@ -445,6 +503,70 @@ describe('EntityPage', () => {
     expect(await screen.findByRole('img', { name: /Ta’sirchanlik \(elastiklik\): 1 ta parametr/ })).toBeTruthy()
     expect(screen.getByRole('img', { name: /Narx xulqi \(%\): 1 ta parametr/ })).toBeTruthy()
     expect(screen.getByText(/USD\/UZS: uzoq muddatli ta’sir \(Σβ\): baholanmadi \(kurs o‘zgarmagan\)/)).toBeTruthy()
+  })
+
+  it('states each parameter’s required sample under its observation count', async () => {
+    const profile = {
+      entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
+      window_start: '2025-01-02', window_end: '2025-06-24',
+      parameters: [
+        {
+          parameter_id: 'price_change_frequency', component: 'price_behavior', label_uz: 'Narx o‘zgarishi chastotasi',
+          value: 0.4, unit: 'ulush', method: 'o‘zgargan / yaroqli intervallar', source_dataset: 'retail_shelf',
+          period_start: '2025-01-02', period_end: '2025-06-24', n_obs: 120, coverage: 1,
+          uncertainty: { ci_low: 0.3, ci_high: 0.5 }, validation: {}, model_version: 'market_dna/1.1.0',
+          status: 'observed', note_uz: null, min_n: 10, min_n_basis: 'yaroqli ketma-ket interval',
+        },
+      ],
+    }
+    stubApi((url) => (url.pathname.endsWith('/market-dna/E1') ? { body: [profile] } : routes(url)))
+    renderAt(path)
+    expect(await screen.findByText('kamida 10 ta yaroqli ketma-ket interval')).toBeTruthy()
+  })
+
+  it('keeps descriptive statistics apart from estimates and from what could not be identified', async () => {
+    const parameter = (id: string, label: string, status: string) => ({
+      parameter_id: id, component: 'price_behavior', label_uz: label, value: status === 'not_identifiable' ? null : 1,
+      unit: '%', method: 'm', source_dataset: 'retail_shelf', period_start: '2025-01-02', period_end: '2025-06-24',
+      n_obs: 100, coverage: 1, uncertainty: null, validation: {}, model_version: 'market_dna/1.1.0', status, note_uz: null,
+    })
+    const profile = {
+      entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
+      window_start: '2025-01-02', window_end: '2025-06-24',
+      parameters: [
+        parameter('fx_long_run', 'Kurs ta’siri', 'not_identifiable'),
+        parameter('wholesale_long_run', 'Ulgurji ta’sir', 'estimated'),
+        parameter('volatility', 'O‘zgaruvchanlik', 'observed'),
+      ],
+    }
+    stubApi((url) => (url.pathname.endsWith('/market-dna/E1') ? { body: [profile] } : routes(url)))
+    renderAt(path)
+    const text = (await screen.findByRole('table', { name: 'DNK parametrlari' })).textContent ?? ''
+    const at = ['Tavsifiy statistika (kuzatilgan)', 'O‘zgaruvchanlik', 'Ekonometrik baholar', 'Ulgurji ta’sir', 'Aniqlab bo‘lmaydi', 'Kurs ta’siri'].map((t) => text.indexOf(t))
+    expect(at.every((i) => i >= 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at) // each group's header before its own rows, in the groups' order
+  })
+
+  it('shows each parameter’s calculation, a different source by its label, and the coverage', async () => {
+    const parameter = (id: string, method: string, source: string) => ({
+      parameter_id: id, component: 'price_behavior', label_uz: id, value: 1, unit: '%', method, source_dataset: source,
+      period_start: '2025-01-02', period_end: '2025-06-24', n_obs: 100, coverage: 0.626, uncertainty: null,
+      validation: {}, model_version: 'market_dna/1.1.0', status: 'observed', note_uz: null,
+    })
+    const profile = {
+      entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
+      window_start: '2025-01-02', window_end: '2025-06-24',
+      parameters: [
+        parameter('volatility', 'Δlog standart og‘ishi', 'retail_shelf'),
+        parameter('level_vs_benchmark', 'mediana bilan log farq', 'siat_retail'),
+      ],
+    }
+    stubApi((url) => (url.pathname.endsWith('/market-dna/E1') ? { body: [profile] } : routes(url)))
+    renderAt(path)
+    expect(await screen.findByText('Δlog standart og‘ishi')).toBeTruthy() // its own dataset: no source line
+    expect(screen.getByText('mediana bilan log farq · manba: SIAT chakana narxlari')).toBeTruthy()
+    expect(screen.getByText('Qamrov: 62,6%')).toBeTruthy()
+    expect(screen.queryByText(/siat_retail/)).toBeNull() // never the raw id
   })
 
   it('marks the profile with the history’s stale flag and says when its window is older', async () => {

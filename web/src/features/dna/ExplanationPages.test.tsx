@@ -133,6 +133,13 @@ describe('ExplanationRequestPage', () => {
     ])
   })
 
+  it('says an event key it cannot open, and puts no other event in its place', async () => {
+    stubApi(api())
+    renderAt('/narx-izohi?event=episode:zzz')
+    expect(await screen.findByText('Hodisa havolasi ochilmadi')).toBeTruthy()
+    expect(screen.getByText(/«episode:zzz» bu sahifada ochilmaydi/)).toBeTruthy()
+  })
+
   it('offers the sample registry only in evaluation mode', async () => {
     const calls = stubApi(api())
     const first = renderAt('/narx-izohi')
@@ -305,6 +312,39 @@ describe('ExplanationPage', () => {
     stubApi(api(explanationRun({ context: { dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari', provenance: 'observed_authorized', demo: false } })))
     renderAt('/narx-izohi/run-1')
     expect(await screen.findByText('Kuzatilgan o‘zgarish')).toBeTruthy()
+  })
+
+  it('states the sum check, and withholds the waterfall when the contributions do not add up', async () => {
+    stubApi(api())
+    const first = renderAt('/narx-izohi/run-1')
+    expect(await screen.findByText('Yig‘indi tekshiruvi (log punkt)')).toBeTruthy()
+    expect(screen.queryByText('Hissalar yig‘indisi mos kelmadi')).toBeNull()
+    first.unmount()
+    vi.unstubAllGlobals()
+    const run = explanationRun()
+    stubApi(api(explanationRun({ factors: run.factors.filter((f) => f.factor !== 'usd_uzs') })))
+    renderAt('/narx-izohi/run-1')
+    expect(await screen.findByText('Hissalar yig‘indisi mos kelmadi')).toBeTruthy()
+    expect(screen.getByText(/mos emas/)).toBeTruthy()
+  })
+
+  it('names the model in the model check, with the raw id only as its tooltip', async () => {
+    stubApi(api(explanationRun({ model_version: 'price_explanation/1.1.0' })))
+    renderAt('/narx-izohi/run-1')
+    const check = await screen.findByRole('region', { name: 'Model tekshiruvi' })
+    expect(within(check).getByText('Narx izohi modeli 1.1.0').getAttribute('title')).toBe('price_explanation/1.1.0')
+    expect(within(check).queryByText('price_explanation/1.1.0')).toBeNull()
+  })
+
+  it('reads in order on a narrow screen: path, contributions, factors, model check, missing evidence', async () => {
+    stubApi(api())
+    renderAt('/narx-izohi/run-1')
+    await screen.findByText('Kuzatilgan o‘zgarish')
+    const order = ['Kuzatilgan va kutilgan yo‘l', 'Omillar hissasi', 'Omillar va dalil holati', 'Model tekshiruvi', 'Qo‘shimcha dalil kerak']
+    const texts = screen.getAllByRole('heading').map((h) => h.textContent?.trim() ?? '')
+    const at = order.map((title) => texts.findIndex((t) => t.startsWith(title)))
+    expect(at.every((i) => i >= 0)).toBe(true) // every panel is there
+    expect([...at].sort((a, b) => a - b)).toEqual(at) // in this document order, which is the stacking order
   })
 
   it('titles a run without a unit as the market series', async () => {

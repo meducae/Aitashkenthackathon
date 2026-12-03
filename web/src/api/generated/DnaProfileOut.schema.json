@@ -236,6 +236,30 @@
      ],
      "default": null,
      "title": "Note Uz"
+    },
+    "min_n": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Min N"
+    },
+    "min_n_basis": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Min N Basis"
     }
    },
    "required": [

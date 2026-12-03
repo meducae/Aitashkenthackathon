@@ -76,6 +76,10 @@ class DnaParameterOut(ApiModel):
     model_version: str
     status: ParameterStatus
     note_uz: str | None = None
+    # Directive 14 §11: the method's required sample for this parameter and what it counts (null: counts and coverage,
+    # which need none). Stated with every parameter, whether or not it was identifiable.
+    min_n: int | None = None
+    min_n_basis: str | None = None
 
 
 class DnaProfileOut(ApiModel):

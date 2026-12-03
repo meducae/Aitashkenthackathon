@@ -20865,6 +20865,28 @@
        }
       ],
       "title": "Note Uz"
+     },
+     "min_n": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min N"
+     },
+     "min_n_basis": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min N Basis"
      }
     },
     "type": "object",

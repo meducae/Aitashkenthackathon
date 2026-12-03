@@ -171,6 +171,18 @@ export interface MissingEvidence {
 
 /** What would be needed to tell the explanations apart: the variables without a source, then the requested factors
  * the run could not evaluate, each with the server's own reason. */
+/** Directive 14 §12: the displayed log contributions plus the residual reproduce the observed change within this
+ * tolerance (log points; the server's DECOMPOSITION_TOL). Checked on the run as displayed, stored runs included. */
+export const RECONCILE_TOL = 1e-6
+
+/** observed − (Σ displayed contribution_log + residual), in log points; null when the run shows no decomposition. */
+export function reconciliation(ex: ExplanationOut): { diff: number; ok: boolean } | null {
+  if (!ex.decomposition_valid || ex.residual_change_pct == null || ex.observed_change_pct == null) return null
+  const shown = ex.factors.reduce((sum, f) => sum + (f.contribution_log ?? 0), 0)
+  const diff = Math.log1p(ex.observed_change_pct / 100) - (shown + Math.log1p(ex.residual_change_pct / 100))
+  return { diff, ok: Math.abs(diff) <= RECONCILE_TOL }
+}
+
 /** Runs stored before the final round name two sources as warehouse tables; they read as new runs do. */
 const STORED_SOURCE_TEXT: readonly [old: string, plain: string][] = [
   ['obs.price_observations.promo: hodisa davrida aksiya belgisi kuzatilmagan (manba bermaydi)', 'Narx kuzatuvlaridagi aksiya belgisi: hodisa davrida kuzatilmagan (manba bermaydi)'],

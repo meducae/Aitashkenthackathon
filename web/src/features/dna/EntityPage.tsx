@@ -4,9 +4,10 @@
  * period or decision (GET /sources/lineage), documented events, parallel moves as checkable questions, and the stored
  * DNA profile. The data class is checked before any request and again on the answer.
  */
+import { modelLabel } from '../hypotheses/model'
 import { type ReactNode, useEffect, useMemo } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { problemMessage } from '../../api/client'
+import { ApiProblem, problemMessage } from '../../api/client'
 import {
   Badge,
   Button,
@@ -47,6 +48,7 @@ import {
   EVENT_KIND_LABEL,
   PARAMETER_STATUS_LABEL,
   decisionEvidence,
+  groupParameters,
   offeredPriceTypes,
   periodEvidence,
   profileFor,
@@ -358,7 +360,15 @@ function ParallelMoves({ h }: { h: DecisionHistoryOut }) {
 }
 
 /** The stored profile; its as-of carries the history's stale flag, and an older window is said, never hidden. */
-function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: DecisionHistoryOut }) {
+function Profile({
+  profile,
+  h,
+  labelOf,
+}: {
+  profile: DnaProfileOut | undefined
+  h: DecisionHistoryOut
+  labelOf: (datasetId: string) => string | undefined // a source's own label; ids are never shown
+}) {
   if (!profile) return <p className={styles.muted}>Bu qator uchun DNK profili hali hisoblanmagan.</p>
   return (
     <>
@@ -366,8 +376,14 @@ function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: Decisi
         <span>
           Oyna: {formatDate(profile.window_start)} – {formatDate(profile.window_end)}
         </span>
+        {profile.parameters[0]?.coverage != null && (
+          // One series behind every parameter: its coverage is theirs.
+          <span>Qamrov: {formatPercent(profile.parameters[0].coverage * 100, 1, false)}</span>
+        )}
         <AsOf date={profile.window_end} stale={h.stale} />
-        <span>Model: {profile.parameters[0]?.model_version ?? '—'}</span>
+        <span title={profile.parameters[0]?.model_version ?? undefined}>
+          {profile.parameters[0]?.model_version ? modelLabel(profile.parameters[0].model_version) : 'Model: —'}
+        </span>
         {h.as_of && profile.window_end < h.as_of && (
           <span className={styles.muted}>qarorlar tarixi {formatDate(h.as_of)} gacha</span>
         )}
@@ -393,11 +409,25 @@ function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: Decisi
               <th scope="col">Izoh</th>
             </tr>
           </thead>
-          <tbody>
-            {profile.parameters.map((p) => (
+          {groupParameters(profile.parameters).map((g) => (
+            <tbody key={g.status}>
+              <tr>
+                <th scope="colgroup" colSpan={6} className={styles.group}>
+                  {g.title}
+                </th>
+              </tr>
+              {g.rows.map((p) => (
               <tr key={p.parameter_id}>
                 <th scope="row">
                   {p.label_uz} <span className={styles.muted}>· {COMPONENT_LABEL[p.component]}</span>
+                  {p.method && p.method !== '—' && (
+                    <div className={styles.muted}>
+                      {p.method}
+                      {p.source_dataset !== h.context.dataset_id && labelOf(p.source_dataset)
+                        ? ` · manba: ${labelOf(p.source_dataset)}`
+                        : ''}
+                    </div>
+                  )}
                 </th>
                 <td className={styles.num}>
                   {p.value == null ? '—' : `${formatNumber(p.value, 3)}${p.unit ? ` ${p.unit}` : ''}`}
@@ -408,11 +438,19 @@ function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: Decisi
                     : '—'}
                 </td>
                 <td>{PARAMETER_STATUS_LABEL[p.status]}</td>
-                <td className={styles.num}>{formatNumber(p.n_obs)}</td>
+                <td className={styles.num}>
+                  {formatNumber(p.n_obs)}
+                  {p.min_n != null && (
+                    <div className={styles.muted}>
+                      kamida {formatNumber(p.min_n)} ta {p.min_n_basis ?? ''}
+                    </div>
+                  )}
+                </td>
                 <td className={styles.wrap}>{p.note_uz ?? ''}</td>
               </tr>
-            ))}
-          </tbody>
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
     </>
@@ -508,7 +546,13 @@ export default function EntityPage() {
 
   if (!entityId || !datasetId || !productKey) {
     return frame(
-      <EmptyState headingLevel={1} icon="layer" title="Narx qatori tanlanmagan" description="Birlikni chapdagi ro‘yxatdan tanlang." />,
+      <EmptyState
+        headingLevel={1}
+        icon="layer"
+        title="Korxona topilmadi"
+        description="Havolada maʼlumotlar to‘plami yoki tovar ko‘rsatilmagan: korxonani ro‘yxatdan tanlang."
+        action={<Link href="/korxonalar">Birliklar ro‘yxati</Link>}
+      />,
     )
   }
   const heading = (
@@ -598,6 +642,21 @@ export default function EntityPage() {
       </>,
     )
   }
+  if (historyQ.error instanceof ApiProblem && historyQ.error.code === 'unknown_entity') {
+    return frame(
+      <>
+        {heading}
+        <EmptyState
+          icon="layer"
+          title="Korxona topilmadi"
+          description={problemMessage(historyQ.error)}
+          action={
+            <Link href={scopeHref({ dataset: datasetId, product: productKey, eval: mode.synthetic })}>Birliklar ro‘yxati</Link>
+          }
+        />
+      </>,
+    )
+  }
   if (historyQ.isError || !h) {
     return frame(
       <>
@@ -665,10 +724,10 @@ export default function EntityPage() {
           <span className={styles.meta}>
             <DataClassBadge value={h.context.provenance} />
             {h.context.demo && <DemoBadge />}
-            <Badge size="sm" tone="neutral">
+            <Badge size="sm" tone="neutral" className={styles.wrapBadge}>
               {h.origin_label_uz}
             </Badge>
-            <Badge size="sm" tone={posted ? 'neutral' : 'warning'}>
+            <Badge size="sm" tone={posted ? 'neutral' : 'warning'} className={styles.wrapBadge}>
               {h.series_kind_label_uz}
             </Badge>
             {h.owner_id && <Badge size="sm">Egasi: {h.owner_id} · tasdiqlangan</Badge>}
@@ -742,7 +801,11 @@ export default function EntityPage() {
         ) : profilesQ.isError ? (
           <p className={styles.muted}>Profil yuklanmadi: {problemMessage(profilesQ.error)}</p>
         ) : (
-          <Profile profile={profileFor(profilesQ.data, h.product_key, h.price_type)} h={h} />
+          <Profile
+            profile={profileFor(profilesQ.data, h.product_key, h.price_type)}
+            h={h}
+            labelOf={(id) => datasetsQ.data?.find((d) => d.dataset_id === id)?.label}
+          />
         )}
       </Panel>
       {h.limitations.length > 0 && (

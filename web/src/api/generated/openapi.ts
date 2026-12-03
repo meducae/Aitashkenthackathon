@@ -5510,6 +5510,10 @@ export interface components {
             status: "observed" | "estimated" | "assumed_for_simulation" | "not_identifiable";
             /** Note Uz */
             note_uz?: string | null;
+            /** Min N */
+            min_n?: number | null;
+            /** Min N Basis */
+            min_n_basis?: string | null;
         };
         /** DnaProfileOut */
         DnaProfileOut: {

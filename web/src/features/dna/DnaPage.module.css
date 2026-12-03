@@ -14,6 +14,13 @@
   font-size: var(--tz-text-sm);
 }
 
+/* A long label in the header's badge row wraps on narrow screens instead of widening the page (review R4: 390 px).
+   Two classes, so it outranks the badge's own nowrap whatever order the stylesheets load in. */
+.meta .wrapBadge {
+  white-space: normal;
+  max-width: 100%;
+}
+
 .muted {
   color: var(--tz-color-ink-3);
   font-size: var(--tz-text-sm);
@@ -121,6 +128,13 @@
 
 .table .num {
   text-align: right;
+}
+
+/* A group of rows of one kind (directive 14 §11: descriptive statistics apart from estimates). */
+.table .group {
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-3);
+  font-weight: var(--tz-weight-semibold);
 }
 
 .table .wrap {
