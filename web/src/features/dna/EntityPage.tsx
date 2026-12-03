@@ -359,7 +359,15 @@ function ParallelMoves({ h }: { h: DecisionHistoryOut }) {
 }
 
 /** The stored profile; its as-of carries the history's stale flag, and an older window is said, never hidden. */
-function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: DecisionHistoryOut }) {
+function Profile({
+  profile,
+  h,
+  labelOf,
+}: {
+  profile: DnaProfileOut | undefined
+  h: DecisionHistoryOut
+  labelOf: (datasetId: string) => string | undefined // a source's own label; ids are never shown
+}) {
   if (!profile) return <p className={styles.muted}>Bu qator uchun DNK profili hali hisoblanmagan.</p>
   return (
     <>
@@ -367,6 +375,10 @@ function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: Decisi
         <span>
           Oyna: {formatDate(profile.window_start)} – {formatDate(profile.window_end)}
         </span>
+        {profile.parameters[0]?.coverage != null && (
+          // One series behind every parameter: its coverage is theirs.
+          <span>Qamrov: {formatPercent(profile.parameters[0].coverage * 100, 1, false)}</span>
+        )}
         <AsOf date={profile.window_end} stale={h.stale} />
         <span>Model: {profile.parameters[0]?.model_version ?? '—'}</span>
         {h.as_of && profile.window_end < h.as_of && (
@@ -405,6 +417,14 @@ function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: Decisi
               <tr key={p.parameter_id}>
                 <th scope="row">
                   {p.label_uz} <span className={styles.muted}>· {COMPONENT_LABEL[p.component]}</span>
+                  {p.method && p.method !== '—' && (
+                    <div className={styles.muted}>
+                      {p.method}
+                      {p.source_dataset !== h.context.dataset_id && labelOf(p.source_dataset)
+                        ? ` · manba: ${labelOf(p.source_dataset)}`
+                        : ''}
+                    </div>
+                  )}
                 </th>
                 <td className={styles.num}>
                   {p.value == null ? '—' : `${formatNumber(p.value, 3)}${p.unit ? ` ${p.unit}` : ''}`}
@@ -778,7 +798,11 @@ export default function EntityPage() {
         ) : profilesQ.isError ? (
           <p className={styles.muted}>Profil yuklanmadi: {problemMessage(profilesQ.error)}</p>
         ) : (
-          <Profile profile={profileFor(profilesQ.data, h.product_key, h.price_type)} h={h} />
+          <Profile
+            profile={profileFor(profilesQ.data, h.product_key, h.price_type)}
+            h={h}
+            labelOf={(id) => datasetsQ.data?.find((d) => d.dataset_id === id)?.label}
+          />
         )}
       </Panel>
       {h.limitations.length > 0 && (

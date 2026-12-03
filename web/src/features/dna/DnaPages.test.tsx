@@ -528,6 +528,28 @@ describe('EntityPage', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at) // each group's header before its own rows, in the groups' order
   })
 
+  it('shows each parameter’s calculation, a different source by its label, and the coverage', async () => {
+    const parameter = (id: string, method: string, source: string) => ({
+      parameter_id: id, component: 'price_behavior', label_uz: id, value: 1, unit: '%', method, source_dataset: source,
+      period_start: '2025-01-02', period_end: '2025-06-24', n_obs: 100, coverage: 0.6255, uncertainty: null,
+      validation: {}, model_version: 'market_dna/1.1.0', status: 'observed', note_uz: null,
+    })
+    const profile = {
+      entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
+      window_start: '2025-01-02', window_end: '2025-06-24',
+      parameters: [
+        parameter('volatility', 'Δlog standart og‘ishi', 'retail_shelf'),
+        parameter('level_vs_benchmark', 'mediana bilan log farq', 'siat_retail'),
+      ],
+    }
+    stubApi((url) => (url.pathname.endsWith('/market-dna/E1') ? { body: [profile] } : routes(url)))
+    renderAt(path)
+    expect(await screen.findByText('Δlog standart og‘ishi')).toBeTruthy() // its own dataset: no source line
+    expect(screen.getByText('mediana bilan log farq · manba: SIAT chakana narxlari')).toBeTruthy()
+    expect(screen.getByText('Qamrov: 62,6%')).toBeTruthy()
+    expect(screen.queryByText(/siat_retail/)).toBeNull() // never the raw id
+  })
+
   it('marks the profile with the history’s stale flag and says when its window is older', async () => {
     const profile = {
       entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
