@@ -107,7 +107,9 @@ the module docstring of `contracts/hypotheses.py`; module `server/src/xray/modul
   366 days. The full source observation set is stored (`hyp.market_event_observations`) with its sha256; responses
   list at most 500 ids plus the count. An event without source observations is refused. `demo` (additive, decision
   53) marks an event on a demo dataset (`meta.dataset_demo`); its runs, evaluations and matrix rows carry it, and it
-  is accepted only on a demo case (422 `demo_event_on_real_case`).
+  is accepted only on a demo case (422 `demo_event_on_real_case`). When the series has several price types and the
+  request names none, or names one the series lacks, the answer is 422 `price_type_required` with `price_types`: the
+  eligible types, sorted and joined by ", " (the explanation service's form). The workspace offers them as choices.
 - **Registry**: `HypothesisDefinitionOut` / `HypothesisVersionOut` are data
   (`modules/hypotheses/registry/definitions/*.json`, seeded with `content_sha256`; versions are insert-only, a changed
   definition needs a new version, a retirement is a recorded event). Each version names `method_id`, `method_version`

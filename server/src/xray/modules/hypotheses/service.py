@@ -847,16 +847,21 @@ def _rows(
     definitions = store.stored_definitions(
         conn, ((e.hypothesis_id, e.hypothesis_version) for e in evaluations)
     )
-    ranks = _request_ranks(conn, run["id"])
+    ranks: dict[
+        str, dict[str, int]
+    ] = {}  # per run: ranks are ordinals within the run that derived the requests
     rows = []
     for e in evaluations:
+        if e.run_id not in ranks:
+            ranks[e.run_id] = _request_ranks(conn, UUID(e.run_id))
+        order = ranks[e.run_id]
         links = [
             *e.supporting_evidence,
             *e.contradicting_evidence,
             *e.consistent_evidence,
             *e.unresolved_evidence,
         ]
-        requests = sorted(e.recommended_evidence_requests, key=lambda r: (ranks.get(r, 10**6), r))
+        requests = [r for _, r in sorted((order.get(r, 10**6), r) for r in e.recommended_evidence_requests)]
         rows.append(
             HypothesisMatrixRow(
                 evaluation_id=e.evaluation_id,
@@ -946,10 +951,47 @@ def get_evaluation(conn: Connection, actor: Actor, evaluation_id: str) -> Hypoth
     return store.evaluation_out(row, store.reviews_for(conn, [row["id"]]))
 
 
+def _inherited_sources(conn: Connection, run: RowMapping) -> dict[str, RowMapping]:
+    """Hypothesis -> the run that evaluated it, for each hypothesis this run inherited (inherited_from names the
+    original evaluation, so one hop reaches the run that holds its evidence, relationships and requests)."""
+    inherited = dict(run["inherited_from"])
+    if not inherited:
+        return {}
+    E = hyp.hypothesis_evaluations
+    pairs = conn.execute(
+        select(E.c.hypothesis_id, E.c.run_id).where(E.c.id.in_(sorted(inherited.values())))
+    ).all()
+    runs: dict[UUID, RowMapping] = {}
+    out: dict[str, RowMapping] = {}
+    for hypothesis_id, run_id in pairs:
+        if run_id not in runs:
+            found = store.run_row(conn, run_id)
+            assert found is not None  # an evaluation's run is never deleted (RESTRICT)
+            runs[run_id] = found
+        out[str(hypothesis_id)] = runs[run_id]
+    return out
+
+
 def _graph(run: RowMapping, conn: Connection, hypothesis_id: str | None = None) -> EvidenceGraph:
     nodes, shared = store.graph_of(run)
     relationships = store.relationships_of(conn, run["id"])
     evidence = store.evidence_of(conn, run["id"])
+    # An inherited hypothesis keeps its slice of the graph from the run that evaluated it, so every evidence id a
+    # matrix row references resolves in this run's graph (its relationships keep that run's id).
+    for inherited, source in _inherited_sources(conn, run).items():
+        if hypothesis_id is not None and inherited != hypothesis_id:
+            continue
+        part = _graph(source, conn, inherited)
+        node_keys = {(n.ref.node_type, n.ref.node_id) for n in nodes}
+        nodes += [n for n in part.nodes if (n.ref.node_type, n.ref.node_id) not in node_keys]
+        relationship_ids = {r.relationship_id for r in relationships}
+        relationships += [r for r in part.relationships if r.relationship_id not in relationship_ids]
+        evidence_ids = {e.evidence_id for e in evidence}
+        evidence += [e for e in part.evidence if e.evidence_id not in evidence_ids]
+        shared_keys = {(x.evidence_id, tuple(x.hypothesis_ids)) for x in shared}
+        shared += [
+            x for x in part.shared_evidence if (x.evidence_id, tuple(x.hypothesis_ids)) not in shared_keys
+        ]
     if hypothesis_id is not None:
         relationships = [r for r in relationships if r.hypothesis_id == hypothesis_id]
         refs = {(n.node_type, n.node_id) for r in relationships for n in (r.source, r.target)}
@@ -984,7 +1026,24 @@ def evidence_graph(
 
 
 def _requests(conn: Connection, run: RowMapping) -> list[EvidenceRequest]:
-    """The run's own request snapshot (rank, reason, availability as derived then) with each request's current
+    """The run's request snapshot, then the requests an inherited hypothesis recommends, from the snapshot of the run
+    that evaluated it (that run's id, rank and availability; ranks are ordinals within their own run)."""
+    own = _request_snapshot(conn, run)
+    seen = {r.request_id for r in own}
+    by_source: dict[UUID, tuple[RowMapping, set[str]]] = {}
+    for inherited, source in _inherited_sources(conn, run).items():
+        by_source.setdefault(source["id"], (source, set()))[1].add(inherited)
+    out = list(own)
+    for source, hypotheses in by_source.values():
+        for request in _request_snapshot(conn, source):
+            if request.request_id not in seen and hypotheses.intersection(request.hypothesis_ids):
+                seen.add(request.request_id)
+                out.append(request)
+    return out
+
+
+def _request_snapshot(conn: Connection, run: RowMapping) -> list[EvidenceRequest]:
+    """One run's own request snapshot (rank, reason, availability as derived then) with each request's current
     review status and full history."""
     S = hyp.evidence_request_snapshots
     R = hyp.evidence_requests
@@ -1055,7 +1114,7 @@ def recommended_actions(
     api.require_case(conn, actor, case_id, "read")
     run = _target_run(conn, case_id, run_id, event_id)
     actions: dict[tuple[str, str], AnalyticalAction] = {}
-    for e in store.evaluations_of(conn, run["id"]):
+    for e in _matrix_evaluations(conn, run):  # inherited evaluations keep their actions
         for a in e.recommended_analytical_actions:
             key = (a.action_id, sha256_of(a.parameters))
             if key in actions:
@@ -1079,8 +1138,8 @@ def report(
     run = _target_run(conn, case_id, run_id, event_id)
     ev = _event(conn, case_id, run["event_id"])
     evaluations = _matrix_evaluations(conn, run)
-    evidence = store.evidence_of(conn, run["id"])
-    _, shared = store.graph_of(run)
+    graph = _graph(run, conn)  # inherited hypotheses included, as the matrix shows them
+    evidence, shared = graph.evidence, graph.shared_evidence
     event = store.event_out(ev)
     classes = sorted({event.data_origin, *(e.data_class for e in evidence)}, key=lambda p: p.value)
     limitations = sorted(

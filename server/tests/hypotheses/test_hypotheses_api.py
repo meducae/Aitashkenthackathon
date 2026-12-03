@@ -4,10 +4,11 @@ exactly as computed: a second run of the same inputs has the same result hashes.
 
 from __future__ import annotations
 
+import dataclasses
 import threading
 import time
 from collections.abc import Callable, Iterator
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -22,6 +23,7 @@ import xray.modules.hypotheses.jobs  # noqa: F401  (registers the job handler)
 from xray.contracts.hypotheses import (
     AnalystEvidenceCreate,
     EvaluateRequest,
+    EventOriginRef,
     EvidenceRequestReview,
     MarketEventSource,
     ModelReference,
@@ -29,7 +31,8 @@ from xray.contracts.hypotheses import (
 )
 from xray.core.errors import Conflict, NotFound, TooManyRequests, UnprocessableData
 from xray.db.schema import ana, hyp, iam, inv, ops
-from xray.modules.hypotheses import demo, observed, service, sources
+from xray.modules.hypotheses import demo, events, observed, service, sources
+from xray.modules.hypotheses.events import ResolvedSource
 from xray.modules.hypotheses.observed import NO_FACTORS_UZ
 from xray.modules.hypotheses.service import JOB_KIND, MAX_ACTIVE_JOBS
 from xray.modules.hypotheses.testing import EVENTS, build_hypothesis_world
@@ -352,6 +355,81 @@ def test_records_requests_recalculation_and_reviews(client: Any, users: Any, hyp
     assert twice.status_code == 409 and twice.json()["code"] == "record_withdrawn"
     listed = client.get(f"{BASE}/cases/{case_id}/hypothesis-records").json()
     assert listed["total"] == 1 and listed["items"][0]["withdrawn_reason"] == "Xato hujjat."
+
+
+def test_a_partial_recalculation_shows_what_it_inherited_in_every_view(
+    client: Any, users: Any, hyp_snapshot: str
+) -> None:
+    """Recalculating H14 alone inherits H01 and H12 unchanged. The new run's graph, report, missing evidence and
+    actions still hold their evidence, requests and actions, from the run that evaluated them, so every id the
+    matrix shows resolves."""
+    users.login(client, ["analyst"])
+    case_id = _case(client)
+    event = _event(client, case_id)
+    parent = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H01", "H12", "H14"]).json()
+    recalculated = client.post(
+        f"{BASE}/cases/{case_id}/hypotheses/recalculate",
+        json={"run_id": parent["run_id"], "hypothesis_ids": ["H14"], "reason": "qisman"},
+    )
+    assert recalculated.status_code == 201, recalculated.text
+    child = recalculated.json()
+    assert {"H01", "H12"} <= set(child["inherited_from"]) and "H14" not in child["inherited_from"]
+
+    def views(run_id: str) -> tuple[Any, ...]:
+        params = {"run_id": run_id}
+        return tuple(
+            client.get(f"{BASE}/cases/{case_id}/{path}", params=params).json()
+            for path in (
+                "hypotheses",
+                "evidence-graph",
+                "hypotheses/report",
+                "missing-evidence",
+                "recommended-actions",
+            )
+        )
+
+    matrix, graph, report, missing, actions = views(child["run_id"])
+    p_matrix, _, _, p_missing, p_actions = views(parent["run_id"])
+    rows = {r["hypothesis_id"]: r for r in matrix["rows"]}
+    assert {"H01", "H12", "H14"} <= set(rows) and rows["H01"]["evaluation_id"] == child["inherited_from"][
+        "H01"
+    ]
+
+    referenced = {
+        i
+        for r in matrix["rows"]
+        for i in (*r["supporting_evidence_ids"], *r["contradicting_evidence_ids"], *r["shared_evidence_ids"])
+    }
+    h01 = {*rows["H01"]["supporting_evidence_ids"], *rows["H01"]["contradicting_evidence_ids"]}
+    assert h01, "H01 explains the price with evidence of its own"
+    assert referenced <= {e["evidence_id"] for e in graph["evidence"]}
+    assert referenced <= {e["evidence_id"] for e in report["evidence"]}
+    assert {r["run_id"] for r in graph["relationships"] if r["hypothesis_id"] == "H01"} == {parent["run_id"]}
+    assert ("hypothesis", "H01") in {(n["ref"]["node_type"], n["ref"]["node_id"]) for n in graph["nodes"]}
+    assert len({e["evidence_id"] for e in graph["evidence"]}) == len(
+        graph["evidence"]
+    )  # merged without repeats
+
+    h12 = next(e for e in parent["evaluations"] if e["hypothesis_id"] == "H12")
+    request_id = h12["recommended_evidence_requests"][0]
+    then = next(r for r in p_missing if r["request_id"] == request_id)
+    now = next(r for r in missing if r["request_id"] == request_id)
+    assert now["run_id"] == parent["run_id"] and now["priority_rank"] == then["priority_rank"]
+    assert request_id in {r["request_id"] for r in actions["evidence_requests"]}
+    assert request_id in {r["request_id"] for r in report["evidence_requests"]}
+    p_rows = {r["hypothesis_id"]: r for r in p_matrix["rows"]}
+    assert (
+        rows["H12"]["next_request_id"] == p_rows["H12"]["next_request_id"] is not None
+    )  # ranked in its own run
+
+    inherited_actions = {
+        a["action_id"]
+        for e in parent["evaluations"]
+        if e["hypothesis_id"] in {"H01", "H12"}
+        for a in e["recommended_analytical_actions"]
+    }
+    assert inherited_actions and inherited_actions <= {a["action_id"] for a in actions["analytical_actions"]}
+    assert inherited_actions <= {a["action_id"] for a in p_actions["analytical_actions"]}
 
 
 def test_background_evaluation_runs_as_a_job_within_limits(
@@ -1107,3 +1185,37 @@ def test_the_demo_seed_fills_demo_cases_from_their_signals_and_nothing_else(
     matrix = client.get(f"{BASE}/cases/{case_id}/hypotheses").json()
     assert matrix["event"]["source"]["signal_id"] == str(signal) and len(matrix["rows"]) == 14
     assert matrix["run"]["run_id"] == seeded.runs[0]
+
+
+def test_price_type_required_names_the_series_types_in_one_stable_string() -> None:
+    """The 422 extra the workspace parses: `price_types` holds the series' eligible price types, sorted and joined by
+    ", ". This is the explanation service's form, and it is the same whether no type or an unknown type is named."""
+    con = duckdb.connect()
+    try:
+        con.execute("CREATE SCHEMA obs")
+        con.execute(
+            "CREATE TABLE obs.price_observations"
+            " (dataset_id VARCHAR, product_key VARCHAR, price_type VARCHAR, eligible BOOLEAN)"
+        )
+        con.execute(
+            "INSERT INTO obs.price_observations VALUES ('d', 'p', 'initial_offered', true),"
+            " ('d', 'p', 'executed', true), ('d', 'p', 'executed', true), ('d', 'p', 'cancelled', false)"
+        )
+        src = ResolvedSource(
+            origin=EventOriginRef(origin="analyst_interval"),
+            event_type="sudden",
+            dataset_id="d",
+            product_key="p",
+            price_type=None,
+            entity_ids=[],
+            observation_start=date(2025, 1, 1),
+            observation_end=date(2025, 1, 31),
+        )
+        for asked in (None, "spot"):
+            with pytest.raises(UnprocessableData) as refused:
+                events._price_type(con, dataclasses.replace(src, price_type=asked))
+            assert refused.value.code == "price_type_required"
+            assert refused.value.extra == {"price_types": "executed, initial_offered"}
+        assert events._price_type(con, dataclasses.replace(src, price_type="executed")) == "executed"
+    finally:
+        con.close()

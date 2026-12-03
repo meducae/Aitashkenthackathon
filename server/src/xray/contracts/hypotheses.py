@@ -57,7 +57,8 @@ record_withdrawn, invalid_request_transition (an evidence request review outside
 (origin simulation_run: not built), demo_event_on_real_case (an event on
 a demo dataset, decision 53, only on a demo case), mixed_data_class (an event, factor or record of another class family than the case: the
 investigations service's code), event_untraceable (no source observations), invalid_event_window, unknown_product_key,
-price_type_required, synthetic_requires_evaluation_mode, invalid_evidence_record (a record whose entity, product or
+price_type_required (extra price_types: the series' eligible types, sorted, joined by ", "),
+synthetic_requires_evaluation_mode, invalid_evidence_record (a record whose entity, product or
 period does not belong to the event, or whose attachment is not evidence of this case), invalid_as_of, run_not_ready,
 counterfactual_spec_mismatch, counterfactual_not_available (the hypothesis has no simulator mechanism); 429 evaluate_limit (at most 3 queued or running evaluation jobs and 30 runs per rolling
 hour per user); 503 snapshot_missing (the snapshot's file is gone).
