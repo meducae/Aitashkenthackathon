@@ -6,7 +6,9 @@
   in a read-only transaction, so it can store nothing;
 * the price explanation: the engine called directly (never service.create), so a question stores no explanation run;
   every number in its result is the engine's own;
-* a unit's price decision history (market_dna.history), every number the service's own.
+* a unit's price decision history (market_dna.history), every number the service's own;
+* a unit's stored Market DNA profiles (market_dna.service), one result per profile, saying when a profile was
+  estimated on another snapshot.
 Each tool returns the service's own result, so the analyst shows exactly what the service's screen shows."""
 
 from __future__ import annotations
@@ -26,17 +28,18 @@ from sqlalchemy import func, select
 from xray.contracts.dna import (
     DecisionHistoryQuery,
     DistrictObservationsQuery,
+    DnaEstimateRequest,
     ExplanationRequest,
     MarketsQuery,
 )
 from xray.contracts.results import AnalyticResult
 from xray.contracts.tools import ToolContext, ToolSpec
 from xray.core.errors import NotFound
-from xray.core.schemas import Provenance
+from xray.core.schemas import Page, Provenance
 from xray.modules.analyst.dna_result import KIND as HISTORY_KIND
-from xray.modules.analyst.dna_result import PARALLEL_NOTE_UZ
+from xray.modules.analyst.dna_result import PARALLEL_NOTE_UZ, PROFILE_KIND
 from xray.modules.analyst.explanation_result import KIND as EXPLANATION_KIND
-from xray.modules.analyst.tools import ToolEnv, all_tools, build_registry
+from xray.modules.analyst.tools import ToolEnv, ToolUnavailable, all_tools, build_registry
 from xray.modules.explanation.engine import explain, pct
 from xray.modules.explanation.local_markets import (
     KIND_COMPETITORS,
@@ -106,6 +109,12 @@ def spec(name: str) -> ToolSpec[Any]:
 def run(ctx: ToolContext, name: str, **args: Any) -> AnalyticResult:
     tool = spec(name)
     return tool.run(ctx, tool.input_model.model_validate(args))
+
+
+def run_all(ctx: ToolContext, name: str, **args: Any) -> list[AnalyticResult]:
+    """A tool that may return one result per data class or profile."""
+    out: Any = run(ctx, name, **args)
+    return out if isinstance(out, list) else [out]
 
 
 def rows(result: AnalyticResult, table: str) -> list[dict[str, Any]]:
@@ -362,3 +371,81 @@ def test_the_decision_history_input_is_strict_and_bounded() -> None:
     for bad in ({"entity_id": None}, {"window": 4}, {"product_key": "p" * 121}):
         with pytest.raises(ValidationError):
             model.model_validate({**base, **bad})
+
+
+# ------------------------------------------------------------------------------------------- stored DNA profiles
+
+ESTIMATED_ON = "snp_analyst_dna_estimated"  # not the run's snapshot: the result must say so
+# The DNA tables are append-only (a trigger refuses DELETE), so this module's profiles stay for the rest of the run;
+# a dataset id of its own keeps them out of every other test's listings.
+PROFILE_DATASET = "analyst_tools_dna_world"
+
+
+def test_the_profile_tool_is_offered_only_with_stored_profiles(
+    tool_context: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from xray.modules.market_dna import service
+
+    def page(total: int) -> Any:
+        return lambda conn, **kw: Page(items=[], total=total, limit=1, offset=0)
+
+    monkeypatch.setattr(service, "list_profiles", page(0))
+    assert "get_market_dna_profile" not in {s.name for s in build_registry(tool_context("world"))}
+    monkeypatch.setattr(service, "list_profiles", page(3))
+    assert "get_market_dna_profile" in {s.name for s in build_registry(tool_context("world"))}
+
+
+@pytest.fixture(scope="module")
+def stored_profiles(engine, snapshots: dict[str, Path]) -> Iterator[list[str]]:  # type: ignore[no-untyped-def]
+    """R1's profiles estimated on the DNA world and stored as a job would, under this module's own dataset id."""
+    import dataclasses
+
+    from xray.modules.market_dna import service
+    from xray.warehouse.access import AnalyticsContextImpl
+
+    env = ToolEnv("snp_analyst_lm_world", str(snapshots["world"]), engine)
+    ctx = AnalyticsContextImpl(
+        snapshot_id=env.snapshot_id,
+        path=str(snapshots["world"]),
+        user_id=str(uuid4()),
+        permissions=frozenset(),
+    )
+    ctx._cursor = env.duck()
+    drafts, _ = service.estimate_profiles(
+        ctx, DnaEstimateRequest(dataset_id=WORLD.dataset_id, entity_id=["R1"])
+    )
+    assert drafts
+    own = [
+        dataclasses.replace(d, dataset=dataclasses.replace(d.dataset, dataset_id=PROFILE_DATASET))
+        for d in drafts
+    ]
+    with engine.begin() as conn:
+        ids = service.store_profiles(conn, own, ESTIMATED_ON)
+    env.close()
+    yield [str(i) for i in ids]
+
+
+def test_the_profile_tool_returns_each_stored_profile(
+    tool_context: Any, engine, stored_profiles: list[str]
+) -> None:  # type: ignore[no-untyped-def]
+    from xray.modules.market_dna import service
+
+    ctx = tool_context("world")
+    results = run_all(ctx, "get_market_dna_profile", entity_id="R1", dataset_id=PROFILE_DATASET)
+    with engine.connect() as conn:
+        profiles = service.entity_profiles(conn, "R1", PROFILE_DATASET)
+    assert len(results) == len(profiles) >= 1
+    for result, profile in zip(results, profiles, strict=True):
+        assert result.kind == PROFILE_KIND and result.context == profile.context
+        table = rows(result, "parameters")
+        assert [(r["parameter_id"], r["value"], r["status"]) for r in table] == [
+            (p.parameter_id, p.value, p.status) for p in profile.parameters
+        ]
+        assert any(ESTIMATED_ON in text for text in result.quality.limitations)  # another snapshot, said so
+    one = profiles[0]
+    narrowed = run_all(
+        ctx, "get_market_dna_profile", entity_id="R1", dataset_id=PROFILE_DATASET, product_key=one.product_key
+    )
+    assert {r.params["product_key"] for r in narrowed} == {one.product_key}
+    with pytest.raises(ToolUnavailable, match="saqlangan DNA profili yo‘q"):
+        run_all(ctx, "get_market_dna_profile", entity_id="R-yoq")

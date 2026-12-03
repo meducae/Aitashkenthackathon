@@ -1,4 +1,5 @@
-"""A unit's price decision history (market_dna.history, directive 06 frame 4) as a citable analyst result.
+"""Market DNA as citable analyst results: a unit's price decision history (market_dna.history, directive 06 frame 4)
+and its stored profiles (market_dna.service).
 
 Every number is the service's own (DecisionHistoryOut); nothing is recomputed. Parallel moves stay what the service
 says they are: a checkable question for a specialist with its chance test, never a finding."""
@@ -7,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from xray.contracts.dna import DecisionHistoryOut
+from xray.contracts.dna import DecisionHistoryOut, DnaProfileOut
 from xray.contracts.results import (
     AnalyticResult,
     ColumnRole,
@@ -207,6 +208,113 @@ def decision_history_result(out: DecisionHistoryOut, params: dict[str, Any]) -> 
                 period_end=out.last_date,
                 filters={k: v for k, v in params.items() if v},
                 method_id=METHOD_ID,
+            )
+        ],
+        computed_at=utcnow(),
+    )
+
+
+PROFILE_KIND = "market_dna.profile"
+PROFILE_METHOD_ID = "market_dna.profile"
+
+
+def profile_result(profile: DnaProfileOut, run_snapshot_id: str | None) -> AnalyticResult:
+    """One stored DNA profile (one unit, product and price type) with its parameters as the estimator stored them."""
+    S, N, D, INT = ColumnType.string, ColumnType.number, ColumnType.date, ColumnType.integer
+    parameters = [
+        [
+            p.parameter_id,
+            p.component,
+            p.label_uz,
+            p.value,
+            p.unit,
+            p.status,
+            p.method,
+            p.n_obs,
+            p.coverage,
+            p.uncertainty.ci_low if p.uncertainty else None,
+            p.uncertainty.ci_high if p.uncertainty else None,
+            p.period_start,
+            p.period_end,
+            p.note_uz,
+        ]
+        for p in profile.parameters
+    ]
+    versions = sorted({p.model_version for p in profile.parameters})
+    limitations = []
+    estimated_on = profile.context.snapshot_id
+    if run_snapshot_id and estimated_on and estimated_on != run_snapshot_id:
+        limitations.append(
+            f"Profil boshqa snapshotda ({estimated_on}) baholangan; joriy ma’lumotdan farq qilishi mumkin."
+        )
+    if profile.missing_components:
+        limitations.append(
+            "Baholanmagan komponentlar: "
+            + ", ".join(profile.missing_components)
+            + " (sabablari parametrlarda)."
+        )
+    params = {
+        "entity_id": profile.entity_id,
+        "product_key": profile.product_key,
+        "price_type": profile.price_type,
+    }
+    return AnalyticResult(
+        kind=PROFILE_KIND,
+        title_uz=f"Market DNA profili: {profile.entity_label} · {profile.price_type}",
+        context=profile.context,
+        params=params,
+        eligibility=Eligibility(
+            eligible=bool(parameters), reasons=[] if parameters else ["Profilda parametr yo‘q."]
+        ),
+        tables=[
+            _table(
+                "parameters",
+                "DNA parametrlari",
+                [
+                    _column("parameter_id", S, "Parametr kodi", ColumnRole.identifier),
+                    _column("component", S, "Komponent", ColumnRole.dimension),
+                    _column("label", S, "Parametr", ColumnRole.dimension),
+                    _column("value", N, "Qiymat", ColumnRole.measure),
+                    _column("unit", S, "Birlik", ColumnRole.annotation),
+                    _column("status", S, "Holati", ColumnRole.dimension),
+                    _column("method", S, "Usul", ColumnRole.annotation),
+                    _column("observations", INT, "Kuzatuvlar", ColumnRole.measure),
+                    _column("coverage", N, "Qamrov", ColumnRole.measure),
+                    _column("ci_low", N, "95 % quyi chegara", ColumnRole.measure),
+                    _column("ci_high", N, "95 % yuqori chegara", ColumnRole.measure),
+                    _column("period_start", D, "Davr boshi", ColumnRole.dimension),
+                    _column("period_end", D, "Davr oxiri", ColumnRole.dimension),
+                    _column("note", S, "Izoh", ColumnRole.annotation),
+                ],
+                parameters,
+            )
+        ],
+        facts=[
+            Fact(name="entity_label", label_uz="Birlik", value=profile.entity_label),
+            Fact(name="profile_type", label_uz="Profil turi", value=profile.profile_type),
+            Fact(name="market_type", label_uz="Bozor turi", value=profile.market_type),
+            Fact(name="observation_freq", label_uz="Kuzatuv chastotasi", value=profile.observation_freq),
+            Fact(name="window_start", label_uz="Oyna boshi", value=profile.window_start.isoformat()),
+            Fact(name="window_end", label_uz="Oyna oxiri", value=profile.window_end.isoformat()),
+            Fact(name="parameters", label_uz="Parametrlar", value=len(parameters), unit="parametr"),
+            Fact(name="estimated_on_snapshot", label_uz="Baholangan snapshot", value=estimated_on),
+        ],
+        quality=QualityReport(limitations=limitations),
+        method=MethodInfo(
+            method_id=PROFILE_METHOD_ID,
+            version=", ".join(versions) or "",
+            description_uz="Saqlangan Market DNA profili: estimator baholagan parametrlar, holati va noaniqligi bilan.",
+        ),
+        source_refs=[
+            SourceRef(
+                dataset_id=profile.context.dataset_id,
+                provenance=profile.context.provenance,
+                table="ana.dna_profiles",
+                observation_count=max((p.n_obs for p in profile.parameters), default=0),
+                period_start=profile.window_start,
+                period_end=profile.window_end,
+                filters={"profile_id": profile.id},
+                method_id=PROFILE_METHOD_ID,
             )
         ],
         computed_at=utcnow(),

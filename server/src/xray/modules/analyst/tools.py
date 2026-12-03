@@ -258,6 +258,15 @@ class DecisionHistoryInput(StrictModel):
     price_type: str | None = Field(default=None, max_length=40)  # needed when the unit has several
 
 
+class DnaProfileInput(StrictModel):
+    entity_id: str = Field(max_length=120)
+    dataset_id: str | None = Field(default=None, max_length=80)
+    product_key: str | None = Field(default=None, max_length=120)
+
+
+MAX_PROFILE_RESULTS = 12
+
+
 class MarketsInput(StrictModel):
     dataset_id: str | None = Field(default=None, max_length=80)  # None: the only dataset with districts
     product_key: str | None = Field(default=None, max_length=120)
@@ -1009,6 +1018,45 @@ def _decision_history(ctx: ToolContext, req: DecisionHistoryInput) -> AnalyticRe
     return decision_history_result(out, req.model_dump(mode="json"))
 
 
+def _has_dna_profiles(ctx: ToolContext) -> bool:
+    from xray.modules.market_dna import service
+
+    try:
+        with env_of(ctx).pg() as conn:
+            page = service.list_profiles(
+                conn,
+                entity_id=None,
+                product_key=None,
+                dataset_id=None,
+                price_type=None,
+                latest=True,
+                limit=1,
+                offset=0,
+            )
+        return bool(page.total)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _dna_profiles(ctx: ToolContext, req: DnaProfileInput) -> list[AnalyticResult]:
+    """The unit's latest stored profiles, one result each (one price series and one data class per profile)."""
+    from xray.modules.analyst.dna_result import profile_result
+    from xray.modules.market_dna import service
+
+    env = env_of(ctx)
+    with env.pg() as conn:
+        profiles = service.entity_profiles(conn, req.entity_id, req.dataset_id)
+    if req.product_key:
+        profiles = [p for p in profiles if p.product_key == req.product_key]
+    if not profiles:
+        raise ToolUnavailable(f"«{req.entity_id}» uchun saqlangan DNA profili yo‘q.")
+    if len(profiles) > MAX_PROFILE_RESULTS:
+        raise ToolUnavailable(
+            f"«{req.entity_id}» uchun {len(profiles)} ta profil bor; product_key yoki dataset_id bilan toraytiring."
+        )
+    return [profile_result(p, env.snapshot_id) for p in profiles]
+
+
 def _local_markets_resolve() -> bool:
     return all(
         _module_function("explanation.local_markets", name) is not None
@@ -1450,6 +1498,20 @@ def all_tools() -> list[tuple[ToolSpec[Any], Callable[[], bool]]]:
             available=_has_observations,
             deep_stage="primary_calculation",
             resolves=lambda: _module_function("market_dna.history", "decision_history") is not None,
+        ),
+        _spec(
+            "get_market_dna_profile",
+            "A unit's latest stored Market DNA profiles (one per product and price type): estimated parameters of "
+            "price behaviour, sensitivity, pass-through, rigidity, competition, chain and local position, each with "
+            "its status (observed, estimated, assumed for simulation, not identifiable), uncertainty and coverage. "
+            "Profiles may come from an earlier snapshot; the result says so.",
+            "Market DNA profili olinmoqda",
+            DnaProfileInput,
+            _dna_profiles,
+            "market.read",
+            available=_has_dna_profiles,
+            deep_stage="alternatives_context",
+            resolves=lambda: _module_function("market_dna.service", "entity_profiles") is not None,
         ),
         _spec(
             "simulate_price_scenario",
