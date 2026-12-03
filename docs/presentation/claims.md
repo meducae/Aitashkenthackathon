@@ -1,0 +1,149 @@
+# Claim-to-evidence report (directive 12 §32)
+
+Owner: xray-review. Every number on a slide is checked against the deployed server, read through a judge persona
+(«Tahlilchi (hakam)», GET only), never a privileged session.
+
+**Pass 1: slides 1–7**
+- Deck: `presentation/deck/deck.html` at platform/v1 `6d62009`.
+- Server: https://xray.86-106-181-114.sslip.io, snapshot **`snp_20261203T092100_4b0329`**, read 2026-12-03 14:24–14:50.
+
+**Verdicts**
+
+| Mark | Meaning |
+|---|---|
+| ✅ live | re-read on the live server in this pass |
+| ✅ ev | from an evidence file; not re-read, because the call is a POST or a long computation |
+| ⚠ | true, but the wording should be qualified |
+| ❌ | wrong or unsupported; fix or remove |
+
+**Result of pass 1:** 0 ❌, 3 ⚠ (nits), every number accounted for.
+
+## Whole-deck checks
+
+| Check | Result |
+|---|---|
+| Overclaiming words («birinchi», «yagona», first, only, unique, isbot, kartel) | none found in slides 1–7 |
+| Detector metrics (precision@5, recall@20) | none shown ✅. `GET /detector-evaluations` is still 0; keep it that way unless an evaluation is stored |
+| Observed and synthetic never summed | ✅ slide 4 keeps 2 035 / 729 / 67 575 / 500 000 apart. The 2 529-day CBU base-rate step series is left out, as data.md advises |
+| Real seller name masked | ✅ «Sotuvchi A» on slide 5 |
+| Snapshot cited | ✅ slides 4 and 5 cite `4b0329`, the live snapshot. Slide 6 cites the calibration snapshot `8e42ed`, and the run is admissible on `4b0329` (see slide 6) |
+
+## Slide 1, title
+
+No numbers.
+- ✅ The emblem attribution is present: «Wikimedia Commons, jamoat mulki».
+- ✅ The disclaimer is present: «mahsulot davlat yoki UZEX xizmati emas».
+
+## Slide 2, the problem
+
+No numbers. The slide states that time, staff and loss figures are deliberately left out ✅.
+
+⚠ «Skrining algoritmini sinab ko‘radigan nazoratli muhit esa umuman yo‘q» is an absolute claim about the status quo.
+Its only source is the team's own workflow description. Suggest qualifying it: «… bizga ma’lum ish jarayonida yo‘q».
+
+## Slide 3, the approach
+
+No numbers. The menu names match `web/src/workspace/nav.ts` ✅.
+
+## Slide 4, the data
+
+| Claim on slide | Proof | Re-read | Verdict |
+|---|---|---|---|
+| 2 035 observed exchange prices = 1 804 monitoring + 231 weekly quotes, 05.10–02.12.2026 | `GET /sources/datasets` | uzex_monitoring 1 804 (05.11–02.12), uzex_weekly_quotes 231 (05.10–16.11) | ✅ live |
+| 729 daily USD/UZS rates, 29.12.2023–03.12.2026 | same | cbu_rates 729, 2023-12-29..2026-12-03 | ✅ live |
+| 67 575 aggregated prices: narx.stat.uz 14 regions, 206 districts, 9 weeks; SIAT Tashkent since 2013 | same | narxstat_weekly 62 094 + siat_3780 5 481 = 67 575 | ✅ live; regions, districts and weeks from data.md §3 ✅ ev |
+| 30 simulation parameters: 7 estimated, 23 assumptions; 3 calibrations succeeded | `GET /simulation/parameters` → counts; `GET /calibration/runs` | estimated_from_data 7, scenario_assumption 23; 3 runs, all `succeeded` | ✅ live |
+| 500 000 organizer deals, not real, not retail | `GET /sources/datasets` | uzex_registry_sample 500 000, synthetic_evaluation | ✅ live |
+| 21 quality findings; 6 rows quarantined (USD in a so‘m row); 1 325 empty SIAT cells not filled | `GET /sources/datasets/{id}/quality` | narxstat local_extreme 14 + weekly quotes stated_currency 6 + scale_break 1 = 21; weekly quotes `quarantined: 6`; SIAT `missing_published_values` 1 325 | ✅ live |
+
+⚠ The class label «Baholangan» sits on the 30-parameter figure, and 23 of those parameters are assumptions, not
+estimates. The line under the figure says so, so this is acceptable. A tighter label would be «Baholangan va
+faraz».
+
+## Slide 5, screening on real uzex.uz monitoring
+
+| Claim on slide | Proof | Re-read | Verdict |
+|---|---|---|---|
+| Sotuvchi A, ammonium nitrate «Б» in bags, upper bound: +4,15 %, 3 701 234 → 3 855 000 so‘m/t | `GET /surveillance/price-episodes?dataset_id=uzex_monitoring`, episode `3d3b6369…` | cumulative_pct 4.154452, before 3 701 234, end 3 855 000, unit t | ✅ live |
+| Ongoing episode 24.11–02.12.2026, 7 rises, price_episode v3 | same | start 2026-11-24, end 2026-12-02, ongoing, increases 7, rule_version 3 | ✅ live |
+| One-day jump +8,08 % (11.11.2026), sudden_price_increase v1 | `GET /surveillance/signals?dataset_id=uzex_monitoring` | change_pct 8.0789, 3 701 000 → 4 000 000, previous day 10.11 | ✅ live |
+| 0 comparable sellers | same signal, `baseline` | benchmark_series 0 | ✅ live |
+| 4 alternative explanations; ownership not verified | screening.md §4 | — | ✅ ev |
+| Test table: +8/0 → group-specific d = +8,0 pp; +8/+8 → common shock; +4/+2 → not distinct | `server/tests/screening/signals/test_signals_grouping.py` | — | ✅ ev |
+| Sample: LPG, week of 03.08.2026, group +6,07 %, control +7,41 % → common shock; labelled «Sintetik baholash» | `GET /analysis/synchronization?dataset_id=uzex_registry_sample` (a 20 s computation) | — | ✅ ev, labelled ✅ |
+
+## Slide 6, the market simulator
+
+| Claim on slide | Proof | Re-read | Verdict |
+|---|---|---|---|
+| +5,37 % final-period difference, range 4,94…5,70 % | `POST /simulation/compare` (twin.md) | — (POST, not run by review) | ✅ ev |
+| +541,77 so‘m/kg, range 497,67…598,15 | `GET /simulation/runs/01a23b03-556b…/consumer-impact?group_by=total` | interval 497.667…598.149 over 20 replicates | ✅ live (interval), point ✅ ev |
+| 1 kg a day buyer: +197 746 so‘m a year | same | `illustrative_units_per_day` 1.0 | ✅ ev |
+| 89 virtual agents, 11 virtual districts V-1…V-11; 365 days; seed 20261202; sim-engine.3; 20 paired replicates | `GET /simulation/runs/01a23b03-556b…` | n_agents 89, horizon 365, seed 20261202, engine sim-engine.3, replicates 20, role scenario, succeeded | ✅ live |
+| Shock +10 % from day 90, an assumption | scenario spec (twin.md) | — | ✅ ev, labelled as an assumption ✅ |
+| Calibration valid on the current snapshot | run `calibration_admissibility` | status `admissible`, «Kalibrlash manbalari joriy snapshotda o‘zgarmagan», on `4b0329` | ✅ live |
+
+⚠ «Kalibrlash SIAT oylik narxlari bo‘yicha» is incomplete. The calibration also uses the CBU USD/UZS path and narx.stat.uz's
+district cost level (twin.md §14). Suggest: «Kalibrlash: SIAT, MB kursi va narx.stat.uz».
+
+ℹ Unit: the API labels the per-unit effect «so‘m/birlik». The slide and twin.md say so‘m/kg, because the price level
+is set per kg. This is consistent; xray-simulation can confirm in one line.
+
+## Slide 7, the live demo and QR
+
+| Claim on slide | Proof | Re-read | Verdict |
+|---|---|---|---|
+| One tap as a judge, no login or password | `GET /auth/judges` | 200, 6 personas «… (hakam)» | ✅ live |
+| QR opens xray.86-106-181-114.sslip.io | `presentation/assets/qr/demo-qr.png`, decoded independently with Core Image CIDetector (the generator uses Vision) | exactly 1 code = `https://xray.86-106-181-114.sslip.io`; GET / 200, no redirect; Let's Encrypt certificate valid to 2027-03-03; `/auth/session` 204, so no session is embedded | ✅ live |
+| Readable URL under the code | slide text «xray.86-106-181-114.sslip.io» | — | ✅ |
+
+**Pending:** the scan from the exported PDF page (§29), at deck v1.
+
+## Pass 1b: deck b80c895, 13 slides
+
+xray-landing's local render, `exports/deck/deck.pdf` (14:47). Slide numbers follow this render. Live reads were taken
+at about 15:00 on snapshot `4b0329`.
+
+Status of pass 1's three nits: xray-landing accepted all three (slide 2 qualified; «Baholangan va faraz»; «Kalibrlash:
+SIAT, MB kursi va narx.stat.uz»).
+
+| Slide | Claim | Proof | Re-read | Verdict |
+|---|---|---|---|---|
+| 5 terminal | Sugar, narx.stat.uz weekly: 12 655 261 → 12 222 712 so‘m/t | `GET /observations/series?dataset_id=narxstat_weekly&product_key=sugar~25740219&price_type=average_market&freq=week` | 9 rows, first 2026-09-28 12 655 261.43, last 2026-11-23 12 222 711.84 | ✅ live |
+| 6 where | Toshkent shahri +0,68 % | `GET /observations/regions?dataset_id=narxstat_weekly&product_key=sugar~25740219&price_type=average_market` | 12 419,26 vs 12 335,93 so‘m/kg, +0.68 %, +83,33 so‘m | ✅ live |
+| 6 where | Yashnobod −83,33 so‘m/kg; lines 4515 and 4522 | `GET /geographic-markets/observations?…&region_id=toshkent_shahri&price_type=district_average` | 13 000 → 12 916,67 so‘m/kg, −83,333…, −0,64 %, source narx.stat.uz/data; lines from demo.md (`sed -n 4515p`) | ✅ live; lines ✅ ev |
+| 8 DNA | 554 profiles; 15 512 parameters: 1 392 observed, 44 estimated, 14 076 not identifiable | `GET /market-dna/profiles?dataset_id=uzex_monitoring&latest=true` | 554 profiles (total). The per-state counts come from dna.md's paged aggregation and add up: 1 392 + 44 + 14 076 = 15 512 | ✅ live (count), ✅ ev (states) |
+| 8 DNA | Up frequency 49,5 % (Wilson 44,7–54,4 %), 406 changes, on the sample, labelled «Sintetik baholash · tashkilotchi namunasi» | `GET /market-dna/decision-history` (dna.md §2) | — | ✅ ev, labelled ✅ |
+| 9 hypotheses | TK-2026-0003, sugar, English auction, 26.06.2026: 14 948 480 → 18 360 259 so‘m/t, +22,82 %; «Namuna ma’lumot», exchange deal price, not retail | `GET /cases/01a23b3c-031d-…/market-events` (investigator persona) | event `01a23b3c-1202…` sudden_price_increase, before 14 948 480, after 18 360 259 (ratio +22,82 %), baseline 25.06, as of 27.06; run on `4b0329` | ✅ live |
+| 9 hypotheses | The 14 rows: H14 and H13 supporting; H07 contradicting; H02 consistent; H04 and H05 inconclusive; H03 and H12 insufficient data; H10 and H11 not evaluated (H14 gate); H01, H06, H08 and H09 not applicable; 8 requests | `GET /cases/{id}/hypotheses?event_id=…&run_id=01a23b3c-1253…`, `/recommended-actions` | identical, row for row; evidence_requests 8 | ✅ live |
+| 9 hypotheses | H13 premium 17,67 % | evidence graph of the same run | — | ✅ ev |
+| 10 simulator | as slide 6 of pass 1 | — | — | ✅ (the calibration nit is accepted) |
+| 11 AI analyst | 11 895 000 → 11 920 000, about +0,2 %, 4 of 7 weeks, unit not stated; stored session 03.12.2026 13:52, said aloud | analyst.md §2 | — | ✅ ev |
+| 12 differentiation | C, NV and OV marks per capability; the allowed sentence («O‘qigan rasmiy materiallarimizda … tasvirlamaydi») | differentiation.md §2–3 | every cell matches the evidence matrix | ✅ ev |
+| 13 demo | QR on the exported PDF page | Core Image decode of page 13 | 1 code = the exact URL at 1440×810 (QR 314 px, 39 % of the page height) and at half size (157 px) | ✅ live |
+
+**⚠ Slide 9, important: H14 is shown as a real data problem.**
+- The slide headlines «MA’LUMOT MUAMMOSI BIRINCHI», and H14 reads «bir kunda 2 ta zid narx». The engine's own evidence
+  file (hypotheses.md §6–7) says this check is over-cautious on exchange deals: one seller's several deals on one day at
+  different prices are normal there. A fix (H14 1.1.0) is planned.
+- On TK-2026-0003, H14 is «supporting» on all 3 events, and that gate is why H10 and H11 are not evaluated.
+- A juror who asks «what data problem?» gets a known false alarm.
+- Suggest one caption line, e.g. «H14 1.0.0 ehtiyotkor: birjada bir kunda bir nechta bitim odatiy; tuzatish
+  rejalashtirilgan», or keep the gate message without calling it a data problem.
+- Q&A Q16 already carries this limitation.
+
+**⚠ Slide 9: the runs are retrospective.**
+- All three runs are marked retrospective (as of 27.06 and 02.06, created on 03.12).
+- The slide text has no «Retrospektiv»; the product page shows it. Keep the label in any screenshot, and never call it
+  a real-time detection.
+
+**⚠ Slide 12: the source line says «OECD DAF/COMP/WP3 (2022) tekshirilgan: 03.12.2026».**
+- The OECD notes were read only through search-engine extracts: one.oecd.org answered 403 (differentiation.md, mark [X]).
+- So «tekshirilgan» overstates it. Suggest «qidiruv ko‘chirmasi orqali o‘qilgan» or drop the OECD reference; epant.gr
+  was read directly [V].
+
+## Pending for pass 2 (deck v1, 17:00)
+
+- Every slide added after slide 7, against `claims_probe.py` (re-run at the time of the pass).
+- The QR scanned from the rendered PDF page.
+- The visual pass (§33) on the rendered pages.
