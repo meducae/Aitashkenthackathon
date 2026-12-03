@@ -238,6 +238,24 @@ def load_entities(con: Any, dataset_id: str) -> dict[str, tuple[str, str | None,
 AGGREGATED_KINDS = frozenset({"executed_transactions"})
 
 
+# decision 69: price_data_guard's findings go to data's record-decision queue under these rule ids (guard.py); a
+# scale break a reviewer accepts as a valid extreme counts as a price move from the next snapshot
+SCALE_BREAK_RULE = "price_data_guard.scale_break"
+DATA_CONFLICT_RULE = "price_data_guard.data_conflict"
+ACCEPTED_DECISIONS = ("accept", "accept_with_limitations")
+
+
+def reviewed_extremes(con: Any, dataset_id: str) -> frozenset[str]:
+    """Observation ids whose scale break a reviewer accepted (meta.quality_findings, written by data's build)."""
+    if not _has_column(con, "meta", "quality_findings", "decision"):
+        return frozenset()
+    rows = con.execute(
+        "SELECT record_id FROM meta.quality_findings WHERE dataset_id = ? AND rule_id = ? AND decision IN (?, ?)",
+        [dataset_id, SCALE_BREAK_RULE, *ACCEPTED_DECISIONS],
+    ).fetchall()
+    return frozenset(str(r[0]) for r in rows)
+
+
 def load_series(con: Any, meta: DatasetMeta, f: SeriesFilter) -> list[Series]:
     """Daily series (one value per observed day) of eligible rows with a positive price. Region and district are
     part of the key: rows of one seller in two regions are two series, never a median across regions. The region
@@ -272,6 +290,7 @@ def load_series(con: Any, meta: DatasetMeta, f: SeriesFilter) -> list[Series]:
     ).fetchall()
     excluded = {tuple(r[:8]): int(r[8]) for r in excluded_rows}
     entities = load_entities(con, meta.dataset_id)
+    accepted = reviewed_extremes(con, meta.dataset_id)
     out: list[Series] = []
     current: Series | None = None
     current_raw: tuple[Any, ...] | None = None
@@ -301,7 +320,10 @@ def load_series(con: Any, meta: DatasetMeta, f: SeriesFilter) -> list[Series]:
             prices = tuple(Decimal(x) for x in r[15])
             current.conflict_days = (*current.conflict_days, (r[8], prices, tuple(map(str, r[10]))))
             continue
-        current.points.append(DayPoint(r[8], Decimal(r[9]), tuple(map(str, r[10]))))
+        ids = tuple(map(str, r[10]))
+        current.points.append(
+            DayPoint(r[8], Decimal(r[9]), ids, reviewed_extreme=not accepted.isdisjoint(ids))
+        )
     return out
 
 

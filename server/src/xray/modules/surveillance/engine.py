@@ -77,6 +77,9 @@ class DayPoint:
     obs_date: date
     price: Decimal
     observation_ids: tuple[str, ...]
+    # decision 69: a reviewer accepted the scale break into this point as a valid extreme (data's record-decision
+    # queue, meta.quality_findings); the step then counts as a price move
+    reviewed_extreme: bool = False
 
 
 @dataclass
@@ -182,7 +185,11 @@ def compute_changes(
             pct, kind = 0.0, "unchanged"
         else:
             pct = pct_change(cur.price, prev.price)
-            if limit is not None and (cur.price >= prev.price * limit or cur.price * limit <= prev.price):
+            if (
+                limit is not None
+                and not cur.reviewed_extreme
+                and (cur.price >= prev.price * limit or cur.price * limit <= prev.price)
+            ):
                 kind = "scale_break"
             else:
                 kind = "below_min" if abs(pct) < min_move_pct else ("up" if pct > 0 else "down")
