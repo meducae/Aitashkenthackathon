@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react'
@@ -14,8 +15,12 @@ configure({ asyncUtilTimeout: 5000 })
 
 const seen: { search: string; hover: TerminalHover | null } = { search: '', hover: null }
 function Probe() {
-  seen.search = useLocation().search
-  seen.hover = useTerminalHover()
+  const search = useLocation().search
+  const hover = useTerminalHover()
+  useEffect(() => {
+    seen.search = search
+    seen.hover = hover
+  })
   return null
 }
 const where = () => new URLSearchParams(seen.search)
