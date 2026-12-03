@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import retailJson from '../sources/fixtures/market-watch.retail.json'
 import type { MarketWatchOut } from '../ticker/types'
 import MarketHeatmap from './MarketHeatmap'
-import { direction, firstChange, heatStep, oneRowPerProduct } from './model'
+import { OBSERVED_ONLY_NOTE, direction, firstChange, heatStep, oneRowPerProduct } from './model'
+import TerminalMarketHeatmap from './TerminalMarketHeatmap'
 
 const getJson = vi.hoisted(() => vi.fn())
 vi.mock('../../api/client', async (importOriginal) => ({
@@ -20,6 +21,18 @@ afterEach(() => {
   cleanup()
   getJson.mockReset()
 })
+
+const PATH = '/api/v1/observations/market-watch'
+
+function mountTerminal(url: string) {
+  getJson.mockResolvedValue(retail)
+  const router = createMemoryRouter([{ path: '/issiqlik', element: <TerminalMarketHeatmap /> }], { initialEntries: [url] })
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+}
 
 describe('MarketHeatmap', () => {
   it('one equal tile per product, coloured by its change, linking to /grafik with the product selected', async () => {
@@ -46,6 +59,27 @@ describe('MarketHeatmap', () => {
       expect(href.searchParams.get('dataset_id')).toBe(row.dataset_id)
     })
     expect(tiles.some((r) => firstChange(r) !== null)).toBe(true) // the fixture exercises the colours
+    expect(getJson).toHaveBeenCalledWith(PATH, { registry: 'essential_goods', include_demo: false })
+  })
+
+  it('in the terminal follows market and region, stays on observed prices, and says so under the sample origin', async () => {
+    mountTerminal('/issiqlik?market=retail&region=1726&origin=synthetic')
+    await screen.findAllByRole('link')
+    expect(getJson).toHaveBeenCalledWith(PATH, {
+      registry: 'essential_goods',
+      include_demo: false,
+      market: 'retail',
+      region: '1726',
+      origin: 'observed',
+    })
+    expect(screen.getByText(OBSERVED_ONLY_NOTE)).toBeTruthy()
+  })
+
+  it('in the terminal with no origin sends the same request as the watch panel and shows no note', async () => {
+    mountTerminal('/issiqlik')
+    await screen.findAllByRole('link')
+    expect(getJson).toHaveBeenCalledWith(PATH, { registry: 'essential_goods', include_demo: false })
+    expect(screen.queryByText(OBSERVED_ONLY_NOTE)).toBeNull()
   })
 
   it('scales colour steps to the largest change shown, with no change neutral', () => {

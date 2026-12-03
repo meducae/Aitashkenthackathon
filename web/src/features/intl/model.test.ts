@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { MarketWatchRow } from '../ticker/types'
-import { DEFAULT_FILTERS, direction, firstChange, formatChange, hasBenchmark, heatStep, matchesSearch, watchQuery } from './model'
+import {
+  DEFAULT_FILTERS,
+  direction,
+  firstChange,
+  formatChange,
+  hasBenchmark,
+  heatStep,
+  matchesSearch,
+  terminalHeatmapQuery,
+  watchQuery,
+} from './model'
 
 const row = (over: Partial<MarketWatchRow> = {}) =>
   ({
@@ -14,11 +24,26 @@ const row = (over: Partial<MarketWatchRow> = {}) =>
   }) as unknown as MarketWatchRow
 
 describe('market-watch panel model', () => {
-  it('sends registry, market and region to the server and keeps the search local', () => {
-    expect(watchQuery(DEFAULT_FILTERS)).toEqual({ registry: 'essential_goods' })
+  it('sends registry, market and region to the server, keeps the search local and never asks for demo rows', () => {
+    expect(watchQuery(DEFAULT_FILTERS)).toEqual({ registry: 'essential_goods', include_demo: false })
     expect(watchQuery({ search: 'shakar', registry: 'all', market: 'retail', region: '1726' })).toEqual({
       market: 'retail',
       region: '1726',
+      include_demo: false,
+    })
+  })
+
+  it('asks for observed prices on the terminal heatmap, with the terminal market and region', () => {
+    const watch = watchQuery({ ...DEFAULT_FILTERS, market: 'retail', region: '1726' })
+    expect(terminalHeatmapQuery({ market: 'retail', region: '1726', origin: null })).toEqual(watch)
+    expect(terminalHeatmapQuery({ market: 'retail', region: '1726', origin: 'observed' })).toEqual({
+      ...watch,
+      origin: 'observed',
+    })
+    expect(terminalHeatmapQuery({ market: null, region: null, origin: 'synthetic' })).toEqual({
+      registry: 'essential_goods',
+      include_demo: false,
+      origin: 'observed',
     })
   })
 

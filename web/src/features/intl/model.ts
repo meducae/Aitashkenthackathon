@@ -1,9 +1,9 @@
 /**
- * Display helpers of the market-watch panel (directive 11 §8, 11.WATCH). Every figure comes from data's read model
- * (GET /observations/market-watch) and the intl benchmark provider; these functions only filter and format.
+ * Display helpers of the market-watch panel and the heatmap (directive 11 §8, 11.WATCH). Every figure comes from data's
+ * read model (GET /observations/market-watch) and the intl benchmark provider; these functions only filter and format.
  */
 import { formatPercent } from '../../lib/format'
-import { EMPTY_TERMINAL_STATE, terminalHref } from '../../workspace/terminal'
+import { EMPTY_TERMINAL_STATE, terminalHref, type TerminalState } from '../../workspace/terminal'
 import type { MarketWatchQuery, MarketWatchRow } from '../ticker/types'
 
 export type RegistryChoice = 'all' | 'essential_goods' | 'exchange_listed'
@@ -39,14 +39,32 @@ export const MARKET_TYPE_LABEL: Record<MarketWatchRow['market_type'], string> = 
 
 const INTERVAL_LABEL: Record<string, string> = { previous: 'oldingi davrga', '1W': '1 haftada', '1M': '1 oyda' }
 
-/** The read-model request of the filters: the server filters registry, market and region; the search stays local. */
+/**
+ * The read-model request of the filters: the server filters registry, market and region; the search stays local.
+ * Synthetic demo rows (decision 53) are never requested: the watch and the heatmap show observed prices, and the
+ * organizer sample only under the terminal's synthetic origin (PRODUCT.md, data rule 3).
+ */
 export function watchQuery(f: WatchFilters): MarketWatchQuery {
-  const query: MarketWatchQuery = {}
+  const query: MarketWatchQuery = { include_demo: false }
   if (f.registry !== 'all') query.registry = f.registry
   if (f.market !== 'all') query.market = f.market
   if (f.region) query.region = f.region
   return query
 }
+
+/**
+ * The heatmap's request in a terminal slot: the terminal's market and region, like the watch beside it, and always
+ * observed prices (PRODUCT.md: the heatmap shows real observed changes). With no origin, or the observed one, it is
+ * the watch's own request, so both share one fetch.
+ */
+export function terminalHeatmapQuery(state: Pick<TerminalState, 'market' | 'region' | 'origin'>): MarketWatchQuery {
+  const query = watchQuery({ ...DEFAULT_FILTERS, market: state.market ?? 'all', region: state.region ?? '' })
+  return state.origin === 'observed' || state.origin === 'synthetic' ? { ...query, origin: 'observed' } : query
+}
+
+/** Shown on the terminal heatmap while the terminal's origin is the organizer sample, which the watch then shows. */
+export const OBSERVED_ONLY_NOTE =
+  'Issiqlik xaritasi faqat kuzatilgan narxlarni ko‘rsatadi: tashkilotchi namunasi (sintetik baholash) bu xaritada ko‘rsatilmaydi.'
 
 /** Rows whose product, specification or source text contains the search (case and apostrophe forms ignored). */
 export function matchesSearch(row: MarketWatchRow, search: string): boolean {
