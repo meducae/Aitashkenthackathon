@@ -122,7 +122,9 @@ def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine,
     # one unit per run: the showcase records so‘m/kg in its summary; an evaluation run records none and takes it from
     # the price level its parameter set gives sugar. Quantities follow (kg); the numbers are unchanged.
     def price_units(run_id: str) -> tuple[set[str], str]:
-        tables = {t["name"]: t for t in client.get(f"{API}/simulation/runs/{run_id}/results").json()["tables"]}
+        tables = {
+            t["name"]: t for t in client.get(f"{API}/simulation/runs/{run_id}/results").json()["tables"]
+        }
         units = {c["name"]: c.get("unit") for c in tables["price_paths"]["columns"]}
         return {units["price_wavg"], units["price_wavg_lo"], units["price_p90"]}, units["sales"]
 
@@ -136,7 +138,11 @@ def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine,
     assert impact["quality"]["coverage"]["intervals"]["per_unit_diff"]["unit"] == "so‘m/kg"
     differences = client.post(
         f"{API}/simulation/compare",
-        json={"baseline_run_id": first["runs"]["baseline"]["id"], "scenario_run_id": scenario_run, "freq": "week"},
+        json={
+            "baseline_run_id": first["runs"]["baseline"]["id"],
+            "scenario_run_id": scenario_run,
+            "freq": "week",
+        },
     ).json()
     units = {c["name"]: c.get("unit") for t in differences["tables"] for c in t["columns"]}
     assert units["price_baseline"] == units["diff"] == "so‘m/kg"
