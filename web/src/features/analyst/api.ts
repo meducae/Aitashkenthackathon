@@ -2,8 +2,9 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getJson, rawFetch } from '../../api/client'
 import type { SessionDetail, StoredResult } from '../../api/generated/contracts'
-import type { AnalystStatus, PageSessionSummary, RunOut, SessionOut, Suggestion } from '../../api/generated/openapi'
+import type { AnalystContext, AnalystStatus, PageSessionSummary, ResolvedContext, RunOut, SessionOut, Suggestion } from '../../api/generated/openapi'
 import { downloadFile } from '../shared/download'
+import { contextQuery } from './context'
 
 export const BASE = '/api/v1/analyst'
 
@@ -14,6 +15,7 @@ export const analystKeys = {
   result: (id: string) => ['analyst', 'result', id] as const,
   status: ['analyst', 'status'] as const,
   suggestions: ['analyst', 'suggestions'] as const,
+  context: (query: string) => ['analyst', 'context', query] as const,
 }
 
 export function useAnalystStatus() {
@@ -26,6 +28,18 @@ export function useSuggestions(enabled = true) {
     queryFn: () => getJson<Suggestion[]>(`${BASE}/suggestions`),
     staleTime: 5 * 60_000,
     enabled,
+  })
+}
+
+/** A view's selection as the server resolved it (directive 11 §17); refused selections come back as problems. */
+export function useResolvedContext(context: AnalystContext | null) {
+  const query = context ? contextQuery(context) : ''
+  return useQuery({
+    queryKey: analystKeys.context(query),
+    queryFn: () => getJson<ResolvedContext>(`${BASE}/context?${query}`),
+    enabled: context !== null,
+    staleTime: 60_000,
+    retry: false,
   })
 }
 

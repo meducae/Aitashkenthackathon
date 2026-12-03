@@ -47,6 +47,7 @@ from xray.core.schemas import OBSERVED_FAMILY
 from xray.core.timeutil import tashkent_today, utcnow
 from xray.db.schema import ai
 from xray.modules.analyst import prompt, results, store
+from xray.modules.analyst.cache import RESULTS
 from xray.modules.analyst.config import AnalystConfig, ModeLimits
 from xray.modules.analyst.provider import (
     LLMClient,
@@ -60,7 +61,7 @@ from xray.modules.analyst.provider import (
     stream_message,
 )
 from xray.modules.analyst.tool_schema import ToolDefinition, allocate_strict, define_tool
-from xray.modules.analyst.tools import ToolEnv, ToolUnavailable, build_registry
+from xray.modules.analyst.tools import SNAPSHOT_PURE_TOOLS, ToolEnv, ToolUnavailable, build_registry
 from xray.modules.analyst.validation import BlockRejected, BlockScope, validate_block
 
 log = logging.getLogger("xray.analyst.run")
@@ -141,6 +142,7 @@ class RunInput:
     snapshot_info: dict[str, Any]
     session_run_ids: list[str]
     request_id: str | None = None
+    selected_context: dict[str, Any] | None = None  # directive 11 §17, resolved (context.prompt_view)
     used_tokens_today: int = 0
 
 
@@ -176,6 +178,17 @@ class _Stages:
             self.state[key]["status"] = "not_addressed"
 
 
+@dataclass
+class _Outcome:
+    """One analytical call's answer to the model, and what it adds to the run when it succeeded."""
+
+    text: str
+    is_error: bool
+    spec: ToolSpec[Any] | None = None
+    args: dict[str, Any] = field(default_factory=dict)
+    stored: list[results.Stored] = field(default_factory=list)
+
+
 # ------------------------------------------------------------------------------------------- the run
 
 
@@ -204,6 +217,7 @@ class AnalystRun:
         self.tool_calls = 0  # analytical tool executions (emit_block not counted)
         self.tool_seq = 0
         self.block_seq = 0
+        self.evidence_shown = False  # the prompt's closing block was accepted
         self.rejections = 0
         self.started_mono = clock()
         self.first_output_mono: float | None = None
@@ -213,6 +227,7 @@ class AnalystRun:
         self.env = ToolEnv(inp.snapshot_id, inp.snapshot_path, engine)
         self.new_run_usage = True
         self.cancel_reason: str | None = None
+        self._watcher: asyncio.Task[None] | None = None
 
     # ----------------------------------------------------------------------------------------- public
 
@@ -266,10 +281,13 @@ class AnalystRun:
             mode=inp.mode,
             model=self.limits.model,
         )
+        current = asyncio.current_task()
+        self._watcher = asyncio.create_task(self._watch_cancel(current)) if current else None
         try:
             async with asyncio.timeout(self.limits.timeout_s):
                 await self._loop()
         except asyncio.CancelledError:
+            self.env.interrupt()  # stop the run's queries first; the closing writes do not wait for them
             active = _ACTIVE.get(inp.run_id)
             reason = (active.reason if active else None) or self.cancel_reason or "cancelled"
             await self._shielded(self._finish_cancelled(reason))
@@ -288,9 +306,30 @@ class AnalystRun:
         else:
             await self._shielded(self._finish_succeeded())
         finally:
+            self._stop_watch()
             self.env.interrupt()
             self.env.close()
             self.queue.put_nowait(None)
+
+    def _stop_watch(self) -> None:
+        """Before any closing write: a cancel that arrives while the run is being finished does not interrupt it."""
+        if self._watcher is not None:
+            self._watcher.cancel()
+
+    async def _watch_cancel(self, task: asyncio.Task[Any]) -> None:
+        """A cancel recorded by another process (POST /cancel served by another worker) reaches this run while a tool
+        or the model is busy, not only between rounds: the database status is read every cfg.cancel_poll_s."""
+        while not task.done():
+            await asyncio.sleep(self.cfg.cancel_poll_s)
+            try:
+                status = await self._db(store.run_status, self.inp.run_id)
+            except Exception:  # noqa: BLE001 - a failed poll is retried; the run is not failed by its watcher
+                log.warning("analyst cancel poll failed", exc_info=True)
+                continue
+            if status == "cancelled" and not task.done():
+                self.cancel_reason = self.cancel_reason or "user"
+                task.cancel()
+                return
 
     async def _shielded(self, coro: Any) -> None:
         task = asyncio.ensure_future(coro)
@@ -326,6 +365,7 @@ class AnalystRun:
                     inp.question,
                     state=inp.state,
                     selection=inp.selection,
+                    selected_context=inp.selected_context,
                     history_text=inp.history_text,
                     snapshot={**inp.snapshot_info, "tools": [s.name for s in specs]},
                 ),
@@ -349,8 +389,18 @@ class AnalystRun:
             messages.append({"role": "assistant", "content": turn.content})
             stop = turn.stop_reason
             if stop == "tool_use":
-                messages.append({"role": "user", "content": await self._run_tools(turn)})
-                continue
+                tool_results, closing = await self._run_tools(turn)
+                if not closing:
+                    messages.append({"role": "user", "content": tool_results})
+                    continue
+                # The closing blocks are shown and accepted: the answer is complete without another model call,
+                # which would only return end_turn. Deep mode asks once about open stages, with these results.
+                if self.stages.keys and self.stages.open() and not nudged:
+                    nudged = True
+                    nudge = {"type": "text", "text": self._nudge_text()}
+                    messages.append({"role": "user", "content": [*tool_results, nudge]})
+                    continue
+                return
             if stop == "pause_turn":
                 continue
             if stop == "refusal":
@@ -434,20 +484,68 @@ class AnalystRun:
 
     # ----------------------------------------------------------------------------------------- tools
 
-    async def _run_tools(self, turn: ModelTurn) -> list[dict[str, Any]]:
-        out: list[dict[str, Any]] = []
-        for use in turn.tool_uses:
-            if not use.complete or use.input is None:
-                out.append(_tool_result(use.id, prompt.error_text(use.error or "incomplete tool call"), True))
-                continue
-            if use.name == prompt.EMIT_BLOCK:
-                text, is_error = await self._emit_block(use.input)
-            else:
-                text, is_error = await self._call_tool(use.id, use.name, use.input)
-            out.append(_tool_result(use.id, text, is_error))
-        return out
+    async def _run_tools(self, turn: ModelTurn) -> tuple[list[dict[str, Any]], bool]:
+        """Run one turn's tool calls. Returns the tool results, in the model's order, and whether the turn closed the
+        answer: every call an accepted block, in a run that has shown its evidence block (the prompt's last block).
 
-    async def _call_tool(self, provider_id: str, name: str, raw: dict[str, Any]) -> tuple[str, bool]:
+        Analytical calls run concurrently, at most cfg.max_parallel_tools at a time, and their outcomes are applied
+        (stored results, parameters, stages) in the order the model made them, so a turn means the same whatever
+        finishes first. Blocks are validated after them, in order: a block cannot cite a result of its own turn,
+        which the model has not seen."""
+        uses = turn.tool_uses
+        calls = [
+            (i, use)
+            for i, use in enumerate(uses)
+            if use.complete and use.input is not None and use.name != prompt.EMIT_BLOCK
+        ]
+        outcomes = dict(
+            zip((i for i, _ in calls), await self._call_tools([use for _, use in calls]), strict=True)
+        )
+        out: list[dict[str, Any]] = []
+        closing = bool(uses)
+        for i, use in enumerate(uses):
+            if not use.complete or use.input is None:
+                closing = False
+                out.append(_tool_result(use.id, prompt.error_text(use.error or "incomplete tool call"), True))
+            elif use.name == prompt.EMIT_BLOCK:
+                text, is_error = await self._emit_block(use.input)
+                closing = closing and not is_error
+                out.append(_tool_result(use.id, text, is_error))
+            else:
+                closing = False
+                outcome = outcomes[i]
+                await self._apply(outcome)
+                out.append(_tool_result(use.id, outcome.text, outcome.is_error))
+        return out, closing and self.evidence_shown
+
+    async def _call_tools(self, uses: list[Any]) -> list[_Outcome]:
+        if not uses:
+            return []
+        gate = asyncio.Semaphore(max(1, self.cfg.max_parallel_tools))
+
+        async def one(use: Any) -> _Outcome:
+            async with gate:  # waiters are woken in order: sequence numbers follow the model's order
+                return await self._call_tool(use.id, use.name, use.input)
+
+        tasks = [asyncio.create_task(one(use)) for use in uses]
+        try:
+            return list(await asyncio.gather(*tasks))
+        except BaseException:
+            # a cancelled run or a failed call: no sibling keeps running (each records its own cancelled row)
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
+
+    async def _apply(self, outcome: _Outcome) -> None:
+        if outcome.is_error or outcome.spec is None:
+            return
+        self.stored.extend(outcome.stored)
+        self.tool_params.append((outcome.spec.name, outcome.args))
+        if self._mark_tool_stages(outcome.spec, outcome.args):
+            await self._db(store.set_stages, self.inp.run_id, json.loads(json.dumps(self.stages.state)))
+
+    async def _call_tool(self, provider_id: str, name: str, raw: dict[str, Any]) -> _Outcome:
         self.tool_seq += 1
         seq = self.tool_seq
         call_id = str(uuid7())
@@ -470,6 +568,7 @@ class AnalystRun:
         message: str | None = None
         reasons: list[str] = []
         stored: list[results.Stored] = []
+        cached = False
         try:
             if spec is None:
                 raise _Rejected(f"tool '{name}' is not available to this user in this snapshot")
@@ -487,15 +586,10 @@ class AnalystRun:
                 raise _Rejected("invalid tool input") from None
             args = model.model_dump(mode="json")
             self.tool_calls += 1
-            try:
-                output = await asyncio.wait_for(
-                    asyncio.to_thread(spec.run, self.ctx, model), timeout=spec.timeout_s
-                )
-            except TimeoutError:
-                self.env.interrupt()
+            outputs, cached = await self._outputs(spec, model, args)
+            if outputs is None:
                 status, message = "timeout", f"the service did not answer within {spec.timeout_s:.0f} s"
             else:
-                outputs = output if isinstance(output, list) else [output]
                 stored = await self._db(self._store_outputs, spec, call_id, outputs)
         except _Rejected as exc:
             status, message = "rejected", str(exc)
@@ -552,6 +646,7 @@ class AnalystRun:
             status=status,
             duration_ms=duration,
             results=len(stored),
+            cached=cached,
         )
         self._emit(
             ToolFinished(
@@ -568,12 +663,29 @@ class AnalystRun:
             )
         )
         if status != "succeeded":
-            return prompt.error_text(message or status, reasons), True
-        self.stored.extend(stored)
-        self.tool_params.append((name, args))
-        if spec is not None and self._mark_tool_stages(spec, args):
-            await self._db(store.set_stages, self.inp.run_id, json.loads(json.dumps(self.stages.state)))
-        return prompt.tool_result_text(stored), False
+            return _Outcome(prompt.error_text(message or status, reasons), True)
+        return _Outcome(prompt.tool_result_text(stored), False, spec, args, stored)
+
+    async def _outputs(
+        self, spec: ToolSpec[Any], model: BaseModel, args: dict[str, Any]
+    ) -> tuple[list[Any] | None, bool]:
+        """The tool's results (None when it timed out) and whether they came from the per-snapshot cache."""
+        version = self.env.version() if self.cfg.result_cache and spec.name in SNAPSHOT_PURE_TOOLS else None
+        key = RESULTS.key(spec.name, version, args) if version else None
+        if key is not None and (hit := RESULTS.get(key)) is not None:
+            return hit, True
+        with self.env.call_scope() as cursors:
+            try:
+                output = await asyncio.wait_for(
+                    asyncio.to_thread(spec.run, self.ctx, model), timeout=spec.timeout_s
+                )
+            except TimeoutError:
+                self.env.interrupt(cursors)  # this call's queries only; concurrent calls go on
+                return None, False
+        outputs = output if isinstance(output, list) else [output]
+        if key is not None:
+            RESULTS.put(key, outputs)
+        return outputs, False
 
     def _store_outputs(
         self, conn: Any, spec: ToolSpec[Any], call_id: str, outputs: list[Any]
@@ -642,6 +754,8 @@ class AnalystRun:
             self.first_output_mono = self.clock()
         await self._db(self._persist_block, block, payload, now, first)
         self._emit(BlockEvent(run_id=self.inp.run_id, seq=self.block_seq, block=block))
+        if block.type == "evidence":
+            self.evidence_shown = True
         if isinstance(block, LimitationBlock):
             self.stages.mark("limitations", f"block {self.block_seq}")
         if block.type in ("economic_context", "alternative_explanation"):
@@ -696,6 +810,7 @@ class AnalystRun:
         return json.loads(json.dumps(self.stages.state))
 
     async def _finish_succeeded(self) -> None:
+        self._stop_watch()
         stages = self._final_stages()
         await self._db(self._write_success, stages)
         now = utcnow()
@@ -732,6 +847,7 @@ class AnalystRun:
             store.update_session_state(conn, self.inp.owner_id, self.inp.session_id, state)
 
     async def _finish_failed(self, category: str, detail: str) -> None:
+        self._stop_watch()
         stored_category = error_category(category)
         stages = self._final_stages()
 
@@ -761,6 +877,7 @@ class AnalystRun:
         )
 
     async def _finish_cancelled(self, reason: str) -> None:
+        self._stop_watch()
         stages = self._final_stages()
 
         def write(conn: Any) -> None:
