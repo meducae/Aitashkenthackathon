@@ -34,7 +34,7 @@ from xray.db.schema import ai
 
 NUMERIC_TYPES = frozenset({"number", "integer", "decimal"})
 AGGREGATES = ("min", "max", "first", "last", "sum", "mean", "median")
-DEMO_LABEL_UZ = "Namuna maʼlumot"  # README decision 53; the web's DemoBadge says the same
+DEMO_LABEL_UZ = "Namuna ma’lumot"  # README decision 53; the web's DemoBadge says the same
 # Rows stored before migration 0005 kept kind, title, table, dataset label, class and eligibility in the `method`
 # JSONB under this key; they are read back from there. New rows use the columns and never write it.
 _META_KEY = "stored_meta"

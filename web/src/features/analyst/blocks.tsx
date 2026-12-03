@@ -19,7 +19,7 @@ import styles from './Analyst.module.css'
 
 // ------------------------------------------------------------------------------------------------ context
 
-export interface BlockActions {
+interface BlockActions {
   /** Ask a follow-up in the same session; `selection` names a chart point or range. */
   ask: (question: string, selection?: ChartSelection) => void
   /** False while a run streams or the analyst is not configured. */
@@ -30,7 +30,7 @@ const ActionsContext = createContext<BlockActions>({ ask: () => {}, canAsk: fals
 export const BlockActionsProvider = ActionsContext.Provider
 
 /** Set by the canvas for one block: whether the inspector shows it, and how to toggle that. */
-export interface BlockInspect {
+interface BlockInspect {
   selected: boolean
   toggle: () => void
 }
@@ -287,17 +287,28 @@ export function SourceList({ sources }: { sources: readonly SourceRef[] }) {
   )
 }
 
+/** A block's refs grouped by stored result, in first-cited order, with the paths each one cites. */
+function refPaths(refs: readonly { result_id: string; path?: string | null }[]): [string, string[]][] {
+  const out = new Map<string, string[]>()
+  for (const r of refs) {
+    const paths = out.get(r.result_id) ?? []
+    if (r.path && !paths.includes(r.path)) paths.push(r.path)
+    out.set(r.result_id, paths)
+  }
+  return [...out]
+}
+
 function EvidenceView({ block }: { block: BlockOf<'evidence'> }) {
   return (
     <BlockFrame block={block} label={block.title ?? 'Dalillar'}>
       <h4 className={styles.blockTitle}>{block.title ?? 'Dalillar'}</h4>
       <SourceList sources={block.sources ?? []} />
       <ul className={styles.resultIds} aria-label="Natija identifikatorlari">
-        {block.refs.map((r) => (
-          <li key={`${r.result_id}-${r.path ?? ''}`}>
-            <code>{r.result_id.slice(0, 8)}</code>
-            {r.path ? <span className={styles.muted}>{r.path}</span> : null}
-            <CopyButton value={r.result_id} label="Natija identifikatorini nusxalash" />
+        {refPaths(block.refs).map(([id, paths]) => (
+          <li key={id}>
+            {/* each stored result once; the fields it cites are technical paths, kept in the tooltip */}
+            <code title={paths.length ? paths.join(', ') : undefined}>{id.slice(0, 8)}</code>
+            <CopyButton value={id} label="Natija identifikatorini nusxalash" />
           </li>
         ))}
       </ul>

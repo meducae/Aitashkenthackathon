@@ -41,6 +41,7 @@ from xray.modules.analyst.dna_result import KIND as HISTORY_KIND
 from xray.modules.analyst.dna_result import PARALLEL_NOTE_UZ, PROFILE_KIND
 from xray.modules.analyst.explanation_result import KIND as EXPLANATION_KIND
 from xray.modules.analyst.tools import (
+    NOT_IN_FINAL,
     SNAPSHOT_PURE_TOOLS,
     ToolEnv,
     ToolUnavailable,
@@ -245,9 +246,14 @@ def test_inputs_are_strict_and_bounded(name: str, args: dict[str, Any]) -> None:
 # ------------------------------------------------------------------------------------------------ price scenario
 
 
-def test_the_scenario_is_offered_only_with_per_seller_prices(tool_context: Any) -> None:
-    assert "simulate_price_scenario" in {s.name for s in build_registry(tool_context("plain"))}
-    assert "simulate_price_scenario" not in {s.name for s in build_registry(tool_context("no_base"))}
+def test_the_scenario_is_not_offered_to_the_model_in_the_final(tool_context: Any) -> None:
+    # docs/PRODUCT.md: the one-month scenario is development-only, so the registry the runner hands the model (and
+    # the only tools it executes) leaves it out even with per-seller prices; its availability rule stays for later
+    plain = tool_context("plain")
+    assert "simulate_price_scenario" in NOT_IN_FINAL
+    assert "simulate_price_scenario" not in {s.name for s in build_registry(plain)}
+    assert spec("simulate_price_scenario").available(plain)
+    assert not spec("simulate_price_scenario").available(tool_context("no_base"))
     assert (
         spec("simulate_price_scenario").input_model is PriceScenarioRequest
     )  # the service's own strict contract

@@ -68,7 +68,6 @@ log = logging.getLogger("xray.analyst.run")
 
 MAX_BLOCKS = 40
 MAX_BLOCK_REJECTIONS = 8
-RUN_EVENTS = (RunStarted, ToolStarted, ToolFinished, BlockEvent, RunFinished, RunFailed, RunCancelled)
 RunEventModel = RunStarted | ToolStarted | ToolFinished | BlockEvent | RunFinished | RunFailed | RunCancelled
 
 MESSAGES_UZ = {

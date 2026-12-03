@@ -26,7 +26,7 @@ export interface Placed {
   block: Block
 }
 
-export interface CanvasLayout {
+interface CanvasLayout {
   intent: Intent
   regions: Record<Region, Placed[]>
   /** The result the dominant panel draws, whose kind decides the intent; null without a panel. */
@@ -110,7 +110,7 @@ export function panelResultId(block: Block): string | null {
   return null
 }
 
-export interface LayoutOptions {
+interface LayoutOptions {
   /** The run is still streaming: limitations keep their arrival order, so a shown block never shifts down. */
   streaming?: boolean
 }
@@ -227,7 +227,7 @@ export const COMPOSITION: Record<Intent, readonly Row[]> = {
   ],
 }
 
-export interface GridAreas {
+interface GridAreas {
   wide: string // grid-template-areas for two columns
   narrow: string // grid-template-areas for one column, in reading order
 }

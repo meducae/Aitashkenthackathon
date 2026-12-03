@@ -1300,8 +1300,9 @@ def _spec(
 
 
 SYNTHETIC_NOTE = (
-    "It reads the organizer's sample registry (data class synthetic_evaluation: every deal is invented). Its prices "
-    "are never market or retail prices; say so whenever you use it."
+    "It reads the organizer's sample registry: data class synthetic_evaluation, labelled «Sintetik baholash — "
+    "tashkilotchi namunasi» (the organizer's synthetic sample of exchange deals). Its prices are never market or "
+    "retail prices; say so whenever you use it."
 )
 
 
@@ -1617,11 +1618,17 @@ def all_tools() -> list[tuple[ToolSpec[Any], Callable[[], bool]]]:
     ]
 
 
+# Next stage, not offered in the final (docs/PRODUCT.md): the one-month price scenario is development-only there (the
+# web's PRICE_SCENARIO_READY=false, which the server cannot read). The tool stays registered and tested; release it
+# by removing its name here when the scenario ships.
+NOT_IN_FINAL = frozenset({"simulate_price_scenario"})
+
+
 def build_registry(ctx: ToolContext) -> list[ToolSpec[Any]]:
-    """The tools this user may call in this run: implemented, permitted and with data in the snapshot."""
+    """The tools this user may call in this run: implemented, permitted, released and with data in the snapshot."""
     out: list[ToolSpec[Any]] = []
     for spec, resolves in all_tools():
-        if spec.permission not in ctx.permissions:
+        if spec.name in NOT_IN_FINAL or spec.permission not in ctx.permissions:
             continue
         try:
             if not resolves() or not spec.available(ctx):

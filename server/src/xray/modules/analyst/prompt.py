@@ -13,12 +13,10 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-from pydantic import Field
-
 from xray.contracts.analyst import ChartSelection, SessionState
-from xray.contracts.blocks import Block, BlockEnvelope
+from xray.contracts.blocks import BlockEnvelope
 from xray.contracts.tools import DEEP_STAGES
-from xray.core.schemas import DATA_CLASS_LABELS_UZ, ApiModel
+from xray.core.schemas import DATA_CLASS_LABELS_UZ
 from xray.modules.analyst.results import AGGREGATES, NUMERIC_TYPES, Stored, aggregate
 from xray.modules.analyst.tool_schema import ToolDefinition, api_schema
 
@@ -52,11 +50,12 @@ never retail prices. A minimum and a maximum are separate series and are never a
 - Data classes: observed_public "Kuzatilgan · ochiq manba", observed_authorized "Kuzatilgan · ruxsatli", \
 aggregated_observations "Agregat kuzatuv", estimated_parameters "Baholangan", synthetic_evaluation "Sintetik \
 baholash", simulation_output "Simulyatsiya". Never mix classes in one block, comparison, control or baseline. \
-synthetic_evaluation is the organizer's sample registry: its prices are never market or retail prices and its \
-sellers are codes. In Uzbek call it "namuna ma’lumot" or "sintetik baholash ma’lumoti"; never describe it or its \
-deals as to‘qima, to‘qilgan, soxta or uydirma. simulation_output is a computed scenario, never an observed fact. A result with demo: true \
-is computed over a generated demo dataset ("Namuna maʼlumot"): say so where you use it, never present it as an \
-observation, and never cite it in one block with results that are not demo.
+synthetic_evaluation is the organizer's synthetic sample of exchange deals: its prices are never market or retail \
+prices and its sellers are codes. In Uzbek call it «Sintetik baholash — tashkilotchi namunasi» or "sintetik baholash \
+ma’lumoti", never "namuna ma’lumot" (that label belongs to demo: true results); never describe it or its deals as \
+to‘qima, to‘qilgan, soxta or uydirma. simulation_output is a computed scenario, never an observed fact. A result with \
+demo: true is computed over a generated demo dataset ("Namuna ma’lumot"): say so where you use it, never present it \
+as an observation, and never cite it in one block with results that are not demo.
 - Correlation, synchronized price changes, anomalies and monitoring signals are screening leads for an analyst, not \
 legal proof of collusion or of a violation. Scores and tiers are ranks, not probabilities. Never call a seller guilty.
 - Distinguish observed facts, calculated findings, plausible interpretations, unresolved hypotheses and missing \
@@ -131,10 +130,6 @@ _SERVER_FIELDS = {
     "KeyMetricBlock": ("value", "comparison_value"),
     "EvidenceBlock": ("sources",),
 }
-
-
-class EmitBlockInput(ApiModel):
-    block: Block = Field(description="One block of the answer (blocks.v1).")
 
 
 def emit_block_definition() -> ToolDefinition:

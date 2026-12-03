@@ -3,9 +3,9 @@
  * snapshot, real tools and validation) with the recorded provider, so the events are exactly what the server sends.
  */
 import { describe, expect, it } from 'vitest'
-import type { RunEvent } from '../../api/generated/contracts'
+import type { ObservationDatasetOut, RunEvent } from '../../api/generated/contracts'
 import recorded from './fixtures/real_stack.sse?raw'
-import { blockResultIds, connectionFailed, metricDirection, reduceRun, startRun, turnResultIds } from './model'
+import { blockResultIds, connectionFailed, metricDirection, reduceRun, scopeNames, startRun, turnResultIds } from './model'
 import { parseSse, toRunEvent } from './sse'
 
 async function* chunks(text: string, sizes: number[]): AsyncGenerator<string> {
@@ -128,5 +128,19 @@ describe('a key metric’s direction (market colours)', () => {
     expect(metricDirection(3, 3)).toBe('flat')
     expect(metricDirection(null, 3)).toBeNull()
     expect(metricDirection('n/a', 3)).toBeNull()
+  })
+})
+
+describe('scopeNames', () => {
+  it('names the scope’s dataset and products from the catalogue and keeps a key it does not know', () => {
+    const datasets = [
+      { dataset_id: 'uzex_weekly_quotes', label: 'uzex.uz haftalik kotirovkalari', product_keys: [{ product_key: 'sugar~ee79ebe7', label: 'Shakar (TS-2)' }] },
+    ] as unknown as ObservationDatasetOut[]
+    expect(scopeNames('uzex_weekly_quotes', ['sugar~ee79ebe7', 'flour~1'], datasets)).toEqual({
+      dataset: 'uzex.uz haftalik kotirovkalari',
+      products: ['Shakar (TS-2)', 'flour~1'],
+    })
+    expect(scopeNames(null, ['sugar~ee79ebe7'], datasets)).toEqual({ dataset: null, products: ['Shakar (TS-2)'] })
+    expect(scopeNames('uzex_weekly_quotes', [], undefined)).toEqual({ dataset: 'uzex_weekly_quotes', products: [] })
   })
 })

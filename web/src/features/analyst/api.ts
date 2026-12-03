@@ -1,7 +1,7 @@
 /** Queries and commands of /api/v1/analyst (contracts/analyst.py). Stored results are immutable: cached forever. */
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getJson, rawFetch } from '../../api/client'
-import type { SessionDetail, StoredResult } from '../../api/generated/contracts'
+import type { ObservationDatasetOut, SessionDetail, StoredResult } from '../../api/generated/contracts'
 import type { AnalystContext, AnalystStatus, PageSessionSummary, ResolvedContext, RunOut, SessionOut, Suggestion } from '../../api/generated/openapi'
 import { downloadFile } from '../shared/download'
 import { contextQuery } from './context'
@@ -16,6 +16,7 @@ export const analystKeys = {
   status: ['analyst', 'status'] as const,
   suggestions: ['analyst', 'suggestions'] as const,
   context: (query: string) => ['analyst', 'context', query] as const,
+  datasets: ['analyst', 'datasets'] as const,
 }
 
 export function useAnalystStatus() {
@@ -40,6 +41,16 @@ export function useResolvedContext(context: AnalystContext | null) {
     enabled: context !== null,
     staleTime: 60_000,
     retry: false,
+  })
+}
+
+/** The snapshot's observation datasets: the names of a session's scope (its dataset and products). */
+export function useObservationDatasets(enabled: boolean) {
+  return useQuery({
+    queryKey: analystKeys.datasets,
+    queryFn: () => getJson<ObservationDatasetOut[]>('/api/v1/observations/datasets'),
+    staleTime: 5 * 60_000,
+    enabled,
   })
 }
 

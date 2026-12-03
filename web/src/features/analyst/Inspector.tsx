@@ -10,7 +10,7 @@ import { EvidencePanel } from './EvidencePanel'
 import { type Block, NUMBER_CHECK_NOTE, blockName, blockResultIds, turnResultIds } from './model'
 import styles from './Analyst.module.css'
 
-export interface InspectorProps {
+interface InspectorProps {
   blocks: readonly Block[]
   selected: number | null
   runId: string | null

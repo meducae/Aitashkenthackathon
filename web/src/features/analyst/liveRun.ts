@@ -34,10 +34,6 @@ export function useLiveRun(sessionId: string | undefined): LiveRun | null {
   return entry && entry.sessionId === sessionId ? entry.run : null
 }
 
-export function anyRunActive(): boolean {
-  return current !== null && isActive(current.run)
-}
-
 /** Stream one question; resolves when the run ended (succeeded, failed or cancelled). */
 export async function runQuestion(
   sessionId: string,
