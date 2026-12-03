@@ -45,6 +45,7 @@ from xray.core.schemas import ApiModel, Provenance
 
 # ------------------------------------------------------------------------------------------------ vocabularies
 Country = Literal["UZ", "KZ", "KG", "RU", "TJ"]
+ForeignCountry = Literal["KZ", "KG", "RU", "TJ"]
 FOREIGN_COUNTRIES: tuple[str, ...] = ("KZ", "KG", "RU", "TJ")
 COUNTRY_LABELS_UZ: dict[str, str] = {
     "UZ": "O‘zbekiston",
@@ -190,6 +191,24 @@ class MatchRef(ApiModel):
         return self
 
 
+# ------------------------------------------------------------------------------------------------ quality (directive 11 §20)
+# A comparison whose deviation is this large, or whose foreign price is published per pack, goes to the data-quality
+# review (decision 69) before it is shown prominently. A flag is a request to check units, packs and specifications,
+# never a reading of the market.
+EXTREME_DEVIATION_PCT = 60.0
+QualityCode = Literal["extreme_deviation", "stated_pack_unit"]
+
+
+class QualityFlag(ApiModel):
+    code: QualityCode
+    message_uz: str
+
+    @model_validator(mode="after")
+    def _no_verdict(self) -> QualityFlag:
+        verdict_free(self.message_uz)
+        return self
+
+
 class BenchmarkComparison(ApiModel):
     comparison_id: str  # sha256 prefix of the inputs: equal inputs, equal id
     data_class: Provenance
@@ -212,6 +231,9 @@ class BenchmarkComparison(ApiModel):
     limitations: list[str] = Field(default_factory=list)
     match: MatchRef | None = None  # None for a demo comparison (generated per catalogue product)
     context_note_uz: str = CONTEXT_NOTE_UZ
+    quality_flags: list[QualityFlag] = Field(
+        default_factory=list
+    )  # observed comparisons only (directive 11 §20)
 
     @model_validator(mode="after")
     def _one_class_no_verdict(self) -> BenchmarkComparison:
@@ -281,6 +303,129 @@ class IntlBenchmarkOut(ApiModel):
     @model_validator(mode="after")
     def _no_verdict(self) -> IntlBenchmarkOut:
         for text in (*self.limitations, *(m.reason_uz for m in self.pending_review)):
+            verdict_free(text)
+        return self
+
+
+# ------------------------------------------------------------------------------------------------ deviation views
+# Directive 11 (§7, §10, §12): the relative benchmark deviation, defined once. The overview gives one row per product
+# for the market watch and the heatmap; the series gives the months of one product for the price chart's overlay.
+DEVIATION_METRIC_ID = "intl.benchmark_deviation"
+DEVIATION_DEFINITION_UZ = (
+    "Nisbiy xalqaro farq: Toshkent shahridagi narx ÷ xorijiy shahardagi narx − 1, foizda. Xorijiy narx o‘sha oy rasmiy "
+    "kurslarining o‘rtachasida so‘mga o‘tkaziladi; ikkala tomon bir oy, bir ma’lumot sinfi, chakana. Kontekst, xulosa emas."
+)
+
+
+class IntlOverviewRequest(StrictModel):
+    period: date | None = None  # any day of the month; None: each product's newest month with both sides
+    country: ForeignCountry = "KZ"  # one foreign country per view, so the rows share one scale
+    geography_id: str | None = Field(default=None, max_length=64)  # None: the country's capital
+
+
+class DeviationRow(ApiModel):
+    product_id: str
+    product_label: str
+    comparison_unit: ComparisonUnit
+    period: date
+    country: ForeignCountry
+    geography_id: str
+    geography_label: str
+    data_class: Provenance
+    demo: bool
+    domestic_price_uzs: Decimal  # so‘m per comparison unit
+    foreign_price_uzs: Decimal | None = None  # so‘m per comparison unit at the month's mean official rate
+    deviation_pct: float | None = None  # None when the month's rate is missing (eligible is false)
+    eligible: bool
+    reasons: list[str] = Field(default_factory=list)
+    comparison_id: str
+    dataset_ids: list[str]
+    quality_flags: list[QualityFlag] = Field(default_factory=list)
+
+
+class IntlOverviewOut(ApiModel):
+    """Observed rows and demo rows are two groups: never ranked or coloured on one scale (decision 53, scope rule 5)."""
+
+    kind: Literal["intl.benchmark_overview"] = "intl.benchmark_overview"
+    metric_id: str = DEVIATION_METRIC_ID
+    definition_uz: str = DEVIATION_DEFINITION_UZ
+    unit: Literal["%"] = "%"
+    country: ForeignCountry
+    country_label_uz: str
+    snapshot_id: str | None = None
+    requested_period: date | None = None
+    observed: list[DeviationRow] = Field(default_factory=list)
+    demo: list[DeviationRow] = Field(default_factory=list)
+    sources: list[IntlSourceInfo] = Field(default_factory=list)
+    method: MethodInfo
+    limitations: list[str] = Field(default_factory=list)
+    computed_at: datetime
+
+    @model_validator(mode="after")
+    def _groups(self) -> IntlOverviewOut:
+        if any(r.demo for r in self.observed) or not all(r.demo for r in self.demo):
+            raise ValueError("observed and demo rows are separate groups")
+        if any(r.country != self.country for r in (*self.observed, *self.demo)):
+            raise ValueError("an overview covers one foreign country")
+        for text in self.limitations:
+            verdict_free(text)
+        return self
+
+
+class IntlSeriesRequest(StrictModel):
+    product_id: str = Field(min_length=1, max_length=64)
+    country: ForeignCountry = "KZ"
+    geography_id: str | None = Field(default=None, max_length=64)  # None: the country's capital
+    date_from: date | None = None
+    date_to: date | None = None
+
+
+class SeriesPoint(ApiModel):
+    """One recorded month with both sides and the month's rate. A step series: nothing between months is implied."""
+
+    period: date
+    domestic_price_uzs: Decimal
+    foreign_price_local: Decimal  # own currency per comparison unit
+    foreign_price_uzs: Decimal
+    deviation_pct: float
+    fx_uzs_per_unit: Decimal
+    fx_rates: int | None = None  # how many daily rates the month's mean averages
+    comparison_id: str
+    quality_flags: list[QualityFlag] = Field(default_factory=list)
+
+
+class OmittedPeriod(ApiModel):
+    period: date
+    reason_uz: str
+
+
+class IntlSeriesOut(ApiModel):
+    kind: Literal["intl.benchmark_series"] = "intl.benchmark_series"
+    metric_id: str = DEVIATION_METRIC_ID
+    definition_uz: str = DEVIATION_DEFINITION_UZ
+    product_id: str
+    product_label: str
+    country: ForeignCountry
+    country_label_uz: str
+    geography_id: str | None = None
+    geography_label: str | None = None
+    comparison_unit: ComparisonUnit | None = None
+    currency: str
+    data_class: Provenance | None = None
+    demo: bool = False
+    freq: Literal["month"] = "month"
+    points: list[SeriesPoint] = Field(default_factory=list)
+    omitted: list[OmittedPeriod] = Field(
+        default_factory=list
+    )  # months of the source with no comparable figure
+    sources: list[IntlSourceInfo] = Field(default_factory=list)
+    method: MethodInfo
+    limitations: list[str] = Field(default_factory=list)
+    computed_at: datetime
+
+    @model_validator(mode="after")
+    def _no_verdict(self) -> IntlSeriesOut:
+        for text in (*self.limitations, *(o.reason_uz for o in self.omitted)):
             verdict_free(text)
         return self
 

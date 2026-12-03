@@ -137,7 +137,7 @@ class FakeDemoContext:
         return np.random.default_rng(int.from_bytes(digest[:8], "big"))
 
 
-def _base(con: duckdb.DuckDBPyConnection) -> None:
+def _base(con: duckdb.DuckDBPyConnection, domestic: dict[str, dict[date, Decimal]]) -> None:
     create_contract_tables(con)
     con.execute(
         "INSERT INTO meta.snapshot VALUES (?, ?, 'test', ?, ?, '{}')",
@@ -165,7 +165,7 @@ def _base(con: duckdb.DuckDBPyConnection) -> None:
         [ENTITY, TASHKENT],
     )
     line = 0
-    for pid, months in DOMESTIC.items():
+    for pid, months in domestic.items():
         key = product_key(pid)
         label = PRODUCTS[pid][0]
         con.execute(
@@ -209,10 +209,11 @@ def build_world(
     demo_data: bool = True,
     intl_layer: bool = True,
     match_overrides: dict[str, dict[str, Any]] | None = None,
+    domestic: dict[str, dict[date, Decimal]] | None = None,
 ) -> dict[str, Any]:
     con = duckdb.connect(str(path))
     try:
-        _base(con)
+        _base(con, {**DOMESTIC, **(domestic or {})})
         stats: dict[str, Any] = {}
         if intl_layer:
             files = (

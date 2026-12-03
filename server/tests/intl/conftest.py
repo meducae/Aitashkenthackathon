@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -52,4 +54,12 @@ def near_name(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsCon
     """The sugar match names an item one character away from the published one ("Сахар песок")."""
     path = tmp_path_factory.mktemp("intl_near_name") / "world.duckdb"
     build_world(path, match_overrides={"sugar": {"foreign_item": "Сахар песок"}})
+    yield from _open(path)
+
+
+@pytest.fixture(scope="session")
+def far_sugar(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    """October sugar in Tashkent at 30 000 so‘m/kg against Astana's 10 606.24: a deviation the review should see."""
+    path = tmp_path_factory.mktemp("intl_far_sugar") / "world.duckdb"
+    build_world(path, domestic={"sugar": {date(2026, 10, 1): Decimal("30000000")}})
     yield from _open(path)
