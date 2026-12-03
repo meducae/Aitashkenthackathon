@@ -60,7 +60,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: var(--tz-space-2);
   min-width: 11rem;
-  max-width: 20rem;
+  max-width: 24rem;
   overflow: hidden;
   padding: var(--tz-space-1) var(--tz-space-2);
   border: 1px solid transparent;
@@ -91,6 +91,13 @@ button.body:focus-visible {
   background: var(--tz-color-primary-soft);
 }
 
+/* The three lines stay in the first column whether or not the item has a sparkline. */
+.name,
+.figures,
+.meta {
+  grid-column: 1;
+}
+
 .name {
   display: flex;
   align-items: baseline;
@@ -115,6 +122,8 @@ button.body:focus-visible {
   display: flex;
   align-items: center;
   gap: var(--tz-space-2);
+  min-width: 0;
+  overflow: hidden; /* stays in its column: the sparkline has its own */
   white-space: nowrap;
 }
 

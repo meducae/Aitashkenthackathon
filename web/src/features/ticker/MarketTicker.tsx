@@ -3,7 +3,7 @@ import { problemMessage } from '../../api/client'
 import { Badge, Button, DemoBadge, IconButton, Skeleton, VisuallyHidden } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
 import { prefersReducedMotion } from '../../design-system/motion'
-import { useTerminalState, type TerminalState } from '../../workspace/terminal'
+import { useTerminalState } from '../../workspace/terminal'
 import {
   changeText,
   dateText,
@@ -18,32 +18,18 @@ import {
   sparkShapes,
   specOf,
   tickerGroups,
+  tickerQuery,
   unitText,
   useMarketWatch,
   type TickerGroup,
 } from './api'
 import styles from './MarketTicker.module.css'
-import type { MarketWatchOut, MarketWatchPoint, MarketWatchQuery, MarketWatchRow } from './types'
+import type { MarketWatchOut, MarketWatchPoint, MarketWatchRow } from './types'
 
 /** The terminal state's product selection (decision 62), as far as the ticker reads it. */
 export interface TickerSelection {
   product_id?: string | null
   product_key?: string | null
-}
-
-/** The registry the ticker follows: the essential goods (directive 11 §8), resolved by the read model. */
-export const TICKER_REGISTRY = 'essential_goods' as const
-
-/** The read-model request for the terminal state: its market, place, dataset and origin (decision 62). */
-export function tickerQuery(state: TerminalState): MarketWatchQuery {
-  const query: MarketWatchQuery = { registry: TICKER_REGISTRY }
-  if (state.market) query.market = state.market
-  if (state.region) query.region = state.region
-  if (state.district) query.district = state.district
-  if (state.dataset_id) query.dataset_id = state.dataset_id
-  // The read model knows observed and synthetic rows; a simulation's own prices are not market rows.
-  if (state.origin === 'observed' || state.origin === 'synthetic') query.origin = state.origin
-  return query
 }
 
 const LABEL = 'Bozor tikeri'
