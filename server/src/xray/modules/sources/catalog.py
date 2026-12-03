@@ -154,6 +154,7 @@ SOURCES: tuple[SourceSpec, ...] = (
                     "narx",
                     "manba",
                 ),
+                column_patterns=(r"^lot$",),  # optional: the contract's lot as the copy states it (2026-12-03)
                 name_pattern=r"^uzex-.*\.csv$",
                 notes="Monitoring sahifasining CSV nusxasi (yuklanadi); ochiq 28 kunlik oyna qoidasi qo‘llanadi.",
             ),
@@ -234,7 +235,7 @@ SOURCES: tuple[SourceSpec, ...] = (
         datasets=(),
         config={
             "page_length": 1000,
-            "max_pages": 30,
+            "listing_max_pages": 80,
             "max_register_pages": 15,
             "listing_every_days": 7,  # the daily collector's cadence for the ContractsSumNew listing
             "register_every_days": 3,  # and for the deal register (a window of about one week)
