@@ -1,0 +1,352 @@
+/* Positioned, so visually hidden text inside a scrolled table stays in it and never widens the page. */
+.wrapper {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.wrapper:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.wrapper[data-sticky-header] {
+  max-height: var(--tz-table-max-height, 70vh);
+  overflow: auto;
+}
+
+/* GoInvest tables: a 12 px frame with a hairline, a grey header row in 12/16 medium, rows split by the subtle divider,
+   numbers right-aligned, no caps. The header follows the density's control height and the rows its row height, so
+   the compact workspace gets denser tables. The caption sits above the frame. */
+.table {
+  width: 100%;
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--tz-radius-md);
+  background: var(--tz-color-surface);
+}
+
+.caption {
+  padding-block-end: var(--tz-space-2);
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-semibold);
+  text-align: start;
+}
+
+.th {
+  height: var(--tz-control-height);
+  padding: var(--tz-space-2) var(--tz-cell-pad-x);
+  border-block-end: var(--tz-border-width) solid var(--tz-color-border);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-table-head);
+  text-align: start;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* The header band follows the frame's corners (the frame's radius less its hairline). */
+.th:first-child {
+  border-start-start-radius: calc(var(--tz-radius-md) - var(--tz-border-width));
+}
+
+.th:last-child {
+  border-start-end-radius: calc(var(--tz-radius-md) - var(--tz-border-width));
+}
+
+.wrapper[data-sticky-header] .th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.cell {
+  height: var(--tz-row-height);
+  padding: var(--tz-cell-pad-y) var(--tz-cell-pad-x);
+  border-block-end: var(--tz-border-width) solid var(--tz-color-border-subtle);
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-md);
+  font-weight: var(--tz-weight-regular);
+  text-align: start;
+  vertical-align: middle;
+}
+
+th.cell {
+  font-weight: var(--tz-weight-medium);
+}
+
+.row:last-child .cell {
+  border-block-end: 0;
+}
+
+.th[data-align='end'],
+.cell[data-align='end'] {
+  text-align: end;
+}
+
+.th[data-align='center'],
+.cell[data-align='center'] {
+  text-align: center;
+}
+
+.cell[data-numeric] {
+  font-family: var(--tz-font-numeric);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: var(--tz-weight-medium);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.row:hover .cell {
+  background: var(--tz-color-row-hover);
+}
+
+.row[data-highlight] .cell {
+  background: var(--tz-color-primary-soft);
+}
+
+.row:last-child .cell:first-child {
+  border-end-start-radius: calc(var(--tz-radius-md) - var(--tz-border-width));
+}
+
+.row:last-child .cell:last-child {
+  border-end-end-radius: calc(var(--tz-radius-md) - var(--tz-border-width));
+}
+
+.wrapper[data-sticky-column] .th:first-child,
+.wrapper[data-sticky-column] .cell:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  border-inline-end: var(--tz-border-width) solid var(--tz-color-border);
+  background: var(--tz-color-surface);
+}
+
+.wrapper[data-sticky-column] .th:first-child {
+  z-index: 3;
+  background: var(--tz-color-surface-sunken);
+}
+
+/* Stacked rows have no columns to scroll past: the first cell is an ordinary line of the card. */
+.wrapper[data-layout='stacked'][data-sticky-column] .cell:first-child {
+  position: static;
+  border-inline-end: 0;
+  background: transparent;
+}
+
+@media (max-width: 767.98px) {
+  .wrapper[data-layout='auto'][data-sticky-column] .cell:first-child {
+    position: static;
+    border-inline-end: 0;
+    background: transparent;
+  }
+}
+
+/* The sticky cell stays opaque, in the row's own tint. */
+.wrapper[data-sticky-column] .row:hover .cell:first-child {
+  background: var(--tz-color-row-hover);
+}
+
+.wrapper[data-sticky-column] .row[data-highlight] .cell:first-child {
+  background: var(--tz-color-primary-soft);
+}
+
+.stackLabel {
+  display: none;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tz-radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.sortButton:hover {
+  color: var(--tz-color-ink);
+}
+
+.th[aria-sort='ascending'] .sortIcon,
+.th[aria-sort='descending'] .sortIcon {
+  color: var(--tz-color-primary);
+}
+
+.empty {
+  padding: var(--tz-space-8) var(--tz-space-4);
+  color: var(--tz-color-ink-3);
+  text-align: center;
+}
+
+/*
+ * Stacked rows: every cell becomes a "label: value" line. The header row stays in the accessibility tree
+ * (visually hidden), and the explicit roles keep the table semantics despite display: block.
+ */
+.wrapper[data-layout='stacked'] :is(.table, .caption, .head, .body, .row, .th, .cell) {
+  display: block;
+}
+
+.wrapper[data-layout='stacked'] .table {
+  border: 0;
+  background: transparent;
+}
+
+.wrapper[data-layout='stacked'] .head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wrapper[data-layout='stacked'] .row {
+  padding: var(--tz-space-3) var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-md);
+  background: var(--tz-color-surface);
+}
+
+.wrapper[data-layout='stacked'] .row + .row {
+  margin-block-start: var(--tz-space-2);
+}
+
+.wrapper[data-layout='stacked'] .cell {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--tz-space-1) var(--tz-space-4);
+  height: auto;
+  padding: var(--tz-space-1) 0;
+  border: 0;
+  border-radius: var(--tz-radius-none);
+  background: none;
+}
+
+.wrapper[data-layout='stacked'] .stackLabel {
+  display: block;
+  flex-shrink: 0;
+  max-width: 50%;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-md);
+  font-weight: var(--tz-weight-regular);
+  text-align: start;
+}
+
+/* A short value sits at the line's end; a long one drops under its label and reads from the start. */
+.wrapper[data-layout='stacked'] .value {
+  min-width: 0;
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.wrapper[data-layout='stacked'] .cell:not([data-align='end']) .value {
+  text-align: start;
+}
+
+.wrapper[data-layout='stacked'] th.cell {
+  padding-block-end: var(--tz-space-2);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.wrapper[data-layout='stacked'] th.cell .stackLabel {
+  display: none;
+}
+
+.wrapper[data-layout='stacked'] th.cell .value {
+  text-align: start;
+}
+
+.wrapper[data-layout='stacked'] .row[data-highlight] {
+  border-color: var(--tz-color-primary);
+  background: var(--tz-color-primary-soft);
+}
+
+@media (max-width: 767.98px) {
+  .wrapper[data-layout='auto'] :is(.table, .caption, .head, .body, .row, .th, .cell) {
+    display: block;
+  }
+
+  .wrapper[data-layout='auto'] .table {
+    border: 0;
+    background: transparent;
+  }
+
+  .wrapper[data-layout='auto'] .head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .wrapper[data-layout='auto'] .row {
+    padding: var(--tz-space-3) var(--tz-space-4);
+    border: var(--tz-border-width) solid var(--tz-color-border);
+    border-radius: var(--tz-radius-md);
+    background: var(--tz-color-surface);
+  }
+
+  .wrapper[data-layout='auto'] .row + .row {
+    margin-block-start: var(--tz-space-2);
+  }
+
+  .wrapper[data-layout='auto'] .cell {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--tz-space-1) var(--tz-space-4);
+    height: auto;
+    padding: var(--tz-space-1) 0;
+    border: 0;
+    border-radius: var(--tz-radius-none);
+    background: none;
+  }
+
+  .wrapper[data-layout='auto'] .stackLabel {
+    display: block;
+    flex-shrink: 0;
+    max-width: 50%;
+    color: var(--tz-color-ink-3);
+    font-size: var(--tz-text-md);
+    font-weight: var(--tz-weight-regular);
+    text-align: start;
+  }
+
+  .wrapper[data-layout='auto'] .value {
+    min-width: 0;
+    margin-inline-start: auto;
+    text-align: end;
+  }
+
+  .wrapper[data-layout='auto'] .cell:not([data-align='end']) .value {
+    text-align: start;
+  }
+
+  .wrapper[data-layout='auto'] th.cell {
+    padding-block-end: var(--tz-space-2);
+    font-weight: var(--tz-weight-semibold);
+  }
+
+  .wrapper[data-layout='auto'] th.cell .stackLabel {
+    display: none;
+  }
+
+  .wrapper[data-layout='auto'] th.cell .value {
+    text-align: start;
+  }
+
+  .wrapper[data-layout='auto'] .row[data-highlight] {
+    border-color: var(--tz-color-primary);
+    background: var(--tz-color-primary-soft);
+  }
+}

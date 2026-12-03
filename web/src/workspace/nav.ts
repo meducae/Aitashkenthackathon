@@ -1,0 +1,98 @@
+/**
+ * Workspace navigation (lead-owned), the information architecture of directive 04: WHAT happened (monitoring), WHY
+ * (Market DNA and explanation), WHERE (local markets), WHAT IF (simulation), plus investigations, the AI analyst and
+ * data. Each entry names the permission the server enforces for its data; hiding entries is only a convenience.
+ */
+import type { IconName } from '../design-system/icons/registry'
+import { AREA_READY } from '../features/registry'
+
+export interface NavItem {
+  to: string
+  label: string
+  icon: IconName
+  permission: string | readonly string[] // any of these grants the entry
+  /** Paths that also mark this entry as current. */
+  match?: string[]
+}
+
+export interface NavGroup {
+  label: string
+  items: NavItem[]
+}
+
+export const NAV: NavGroup[] = [
+  {
+    label: 'Monitoring',
+    items: [
+      { to: '/monitoring', label: 'Monitoring markazi', icon: 'gauge', permission: 'market.read' },
+      { to: '/uzex', label: 'UZEX kuzatuvi', icon: 'trade', permission: 'market.read' },
+      { to: '/tovarlar', label: 'Muhim tovarlar', icon: 'box2', permission: 'market.read' },
+    ],
+  },
+  {
+    label: 'Tahlil',
+    items: [
+      { to: '/korxonalar', label: 'Korxonalar va Market DNA', icon: 'building', permission: 'market.read' },
+      { to: '/narx-izohi', label: 'Narx izohi', icon: 'graph', permission: 'market.read' },
+      { to: '/hududlar', label: 'Mahalliy bozorlar', icon: 'map-pin', permission: 'market.read' },
+    ],
+  },
+  {
+    label: 'Laboratoriya',
+    items: [{ to: '/simulyator', label: 'Bozor simulyatori', icon: 'flask', permission: 'market.read' }],
+  },
+  {
+    label: 'Ish',
+    items: [
+      { to: '/tekshiruvlar', label: 'Tekshiruvlar', icon: 'courthouse', permission: 'cases.read' },
+      { to: '/ai-analyst', label: 'AI tahlilchi', icon: 'agent', permission: 'ai.use' },
+    ],
+  },
+  {
+    label: 'Ma’lumot',
+    items: [
+      { to: '/manbalar', label: 'Ma’lumot va metodologiya', icon: 'layer', permission: 'sources.read' },
+      { to: '/cheklar', label: 'Fiskal cheklar', icon: 'receipt', permission: 'fiscal.read' },
+      { to: '/chakana', label: 'Chakana narxlar', icon: 'store', permission: 'market.read' },
+    ],
+  },
+  {
+    label: 'Tizim',
+    items: [
+      {
+        to: '/boshqaruv',
+        label: 'Boshqaruv',
+        icon: 'settings',
+        permission: ['admin.users', 'admin.audit', 'admin.system'],
+      },
+    ],
+  },
+]
+
+/** Production lists only ready areas; development also lists the rest, marked as under construction. */
+/** Whether the user may see an entry: one permission, or any of several. */
+export function canSee(can: (permission: string) => boolean, item: NavItem): boolean {
+  return typeof item.permission === 'string' ? can(item.permission) : item.permission.some(can)
+}
+
+export function isListed(item: NavItem): boolean {
+  return AREA_READY[item.to] === true || import.meta.env.DEV
+}
+
+export function isReady(item: NavItem): boolean {
+  return AREA_READY[item.to] === true
+}
+
+export function isCurrent(item: NavItem, pathname: string): boolean {
+  if (pathname === item.to || pathname.startsWith(`${item.to}/`)) return true
+  return (item.match ?? []).some((p) => pathname === p || pathname.startsWith(`${p}/`))
+}
+
+/** First workspace area the user may open (after login or from /ish). */
+export function homeFor(can: (permission: string) => boolean): string {
+  for (const group of NAV) {
+    for (const item of group.items) if (canSee(can, item) && isReady(item)) return item.to
+  }
+  for (const group of NAV) for (const item of group.items) if (canSee(can, item) && isListed(item)) return item.to
+  return '/kirish'
+}

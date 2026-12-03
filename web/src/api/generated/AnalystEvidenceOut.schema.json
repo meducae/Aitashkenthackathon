@@ -1,0 +1,440 @@
+{
+ "$defs": {
+  "CostRecord": {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "cost",
+     "default": "cost",
+     "title": "Kind",
+     "type": "string"
+    },
+    "entity_id": {
+     "title": "Entity Id",
+     "type": "string"
+    },
+    "product_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Product Key"
+    },
+    "cost_item": {
+     "enum": [
+      "procurement",
+      "inventory",
+      "logistics",
+      "operating"
+     ],
+     "title": "Cost Item",
+     "type": "string"
+    },
+    "period_start": {
+     "format": "date",
+     "title": "Period Start",
+     "type": "string"
+    },
+    "period_end": {
+     "format": "date",
+     "title": "Period End",
+     "type": "string"
+    },
+    "change_pct": {
+     "title": "Change Pct",
+     "type": "number"
+    }
+   },
+   "required": [
+    "entity_id",
+    "cost_item",
+    "period_start",
+    "period_end",
+    "change_pct"
+   ],
+   "title": "CostRecord",
+   "type": "object"
+  },
+  "LocationRecord": {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "location",
+     "default": "location",
+     "title": "Kind",
+     "type": "string"
+    },
+    "entity_id": {
+     "title": "Entity Id",
+     "type": "string"
+    },
+    "latitude": {
+     "maximum": 90,
+     "minimum": -90,
+     "title": "Latitude",
+     "type": "number"
+    },
+    "longitude": {
+     "maximum": 180,
+     "minimum": -180,
+     "title": "Longitude",
+     "type": "number"
+    },
+    "district": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "District"
+    }
+   },
+   "required": [
+    "entity_id",
+    "latitude",
+    "longitude"
+   ],
+   "title": "LocationRecord",
+   "type": "object"
+  },
+  "OwnershipRecord": {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "ownership",
+     "default": "ownership",
+     "title": "Kind",
+     "type": "string"
+    },
+    "entity_id": {
+     "title": "Entity Id",
+     "type": "string"
+    },
+    "owner_id": {
+     "title": "Owner Id",
+     "type": "string"
+    },
+    "relation": {
+     "enum": [
+      "branch_of",
+      "parent_subsidiary",
+      "common_owner",
+      "same_beneficial_owner"
+     ],
+     "title": "Relation",
+     "type": "string"
+    }
+   },
+   "required": [
+    "entity_id",
+    "owner_id",
+    "relation"
+   ],
+   "title": "OwnershipRecord",
+   "type": "object"
+  },
+  "PromotionRecord": {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "const": "promotion",
+     "default": "promotion",
+     "title": "Kind",
+     "type": "string"
+    },
+    "entity_id": {
+     "title": "Entity Id",
+     "type": "string"
+    },
+    "product_key": {
+     "title": "Product Key",
+     "type": "string"
+    },
+    "regular_price": {
+     "exclusiveMinimum": 0,
+     "title": "Regular Price",
+     "type": "number"
+    },
+    "promotional_price": {
+     "exclusiveMinimum": 0,
+     "title": "Promotional Price",
+     "type": "number"
+    },
+    "promotion_start": {
+     "format": "date",
+     "title": "Promotion Start",
+     "type": "string"
+    },
+    "promotion_end": {
+     "format": "date",
+     "title": "Promotion End",
+     "type": "string"
+    }
+   },
+   "required": [
+    "entity_id",
+    "product_key",
+    "regular_price",
+    "promotional_price",
+    "promotion_start",
+    "promotion_end"
+   ],
+   "title": "PromotionRecord",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  },
+  "UserRef": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "username": {
+     "title": "Username",
+     "type": "string"
+    },
+    "display_name": {
+     "title": "Display Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "username",
+    "display_name"
+   ],
+   "title": "UserRef",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "record_id": {
+   "title": "Record Id",
+   "type": "string"
+  },
+  "case_id": {
+   "title": "Case Id",
+   "type": "string"
+  },
+  "event_id": {
+   "title": "Event Id",
+   "type": "string"
+  },
+  "title": {
+   "title": "Title",
+   "type": "string"
+  },
+  "data_class": {
+   "$ref": "#/$defs/Provenance"
+  },
+  "hypothesis_ids": {
+   "items": {
+    "pattern": "^H[0-9]{2}$",
+    "type": "string"
+   },
+   "title": "Hypothesis Ids",
+   "type": "array"
+  },
+  "request_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Request Id"
+  },
+  "attachment_evidence_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Attachment Evidence Id"
+  },
+  "document_sha256": {
+   "anyOf": [
+    {
+     "pattern": "^[0-9a-f]{64}$",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Document Sha256"
+  },
+  "records": {
+   "items": {
+    "discriminator": {
+     "mapping": {
+      "cost": "#/$defs/CostRecord",
+      "location": "#/$defs/LocationRecord",
+      "ownership": "#/$defs/OwnershipRecord",
+      "promotion": "#/$defs/PromotionRecord"
+     },
+     "propertyName": "kind"
+    },
+    "oneOf": [
+     {
+      "$ref": "#/$defs/PromotionRecord"
+     },
+     {
+      "$ref": "#/$defs/CostRecord"
+     },
+     {
+      "$ref": "#/$defs/OwnershipRecord"
+     },
+     {
+      "$ref": "#/$defs/LocationRecord"
+     }
+    ]
+   },
+   "title": "Records",
+   "type": "array"
+  },
+  "verified": {
+   "title": "Verified",
+   "type": "boolean"
+  },
+  "verified_by": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/UserRef"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "verified_at": {
+   "anyOf": [
+    {
+     "format": "date-time",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Verified At"
+  },
+  "status": {
+   "enum": [
+    "active",
+    "superseded",
+    "withdrawn"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "supersedes": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Supersedes"
+  },
+  "superseded_by": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Superseded By"
+  },
+  "withdrawn_reason": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Withdrawn Reason"
+  },
+  "content_sha256": {
+   "pattern": "^[0-9a-f]{64}$",
+   "title": "Content Sha256",
+   "type": "string"
+  },
+  "note": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Note"
+  },
+  "created_by": {
+   "$ref": "#/$defs/UserRef"
+  },
+  "created_at": {
+   "format": "date-time",
+   "title": "Created At",
+   "type": "string"
+  }
+ },
+ "required": [
+  "record_id",
+  "case_id",
+  "event_id",
+  "title",
+  "data_class",
+  "hypothesis_ids",
+  "request_id",
+  "attachment_evidence_id",
+  "document_sha256",
+  "records",
+  "verified",
+  "verified_by",
+  "verified_at",
+  "status",
+  "supersedes",
+  "superseded_by",
+  "withdrawn_reason",
+  "content_sha256",
+  "note",
+  "created_by",
+  "created_at"
+ ],
+ "title": "AnalystEvidenceOut",
+ "type": "object"
+}

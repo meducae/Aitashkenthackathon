@@ -1,0 +1,161 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-width: 0;
+}
+
+.meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-3);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.datasetSelect {
+  min-width: 16rem;
+}
+
+.productSelect {
+  min-width: 14rem;
+}
+
+/* The previous product stays while the next one loads, dimmed and marked busy. */
+.updatable[data-updating] {
+  opacity: 0.6;
+  transition: opacity var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.caseLink {
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+}
+
+.muted {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.leads {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 0 0 var(--tz-space-5);
+  font-variant-numeric: tabular-nums;
+}
+
+.leads li::marker {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+/* One lead: its title on at most two lines, then tier, dates and any open case on one line. */
+.lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+  padding: var(--tz-space-2) 0;
+}
+
+.lead + .lead {
+  border-top: var(--tz-border-width) solid var(--tz-color-border-subtle);
+}
+
+.leadMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-1) var(--tz-space-3);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+/* Source names run long (full product specs): one or two lines, the rest in the title attribute or the linked page. */
+.clamp,
+.mutedClamp,
+.clamp2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.clamp2 {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* A keyboard user reads the whole name on the focused link (the title attribute is mouse-only). */
+.clamp:focus-visible,
+.clamp2:focus-visible {
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+}
+
+.mutedClamp {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.factor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  min-width: 0;
+}
+
+.factor + .factor {
+  padding-top: var(--tz-space-4);
+  border-top: var(--tz-border-width) solid var(--tz-color-border-subtle);
+}
+
+.factorHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tz-space-2);
+}
+
+.subTitle {
+  margin: 0;
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-md);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.factorValue {
+  margin: 0;
+  color: var(--tz-color-ink);
+  font: var(--tz-type-stat);
+  font-variant-numeric: tabular-nums;
+}
+
+.factorValue .muted {
+  font: inherit;
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-regular);
+}
+
+/* A headline figure with its as-of date under it (Jami R). */
+.figureStack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}

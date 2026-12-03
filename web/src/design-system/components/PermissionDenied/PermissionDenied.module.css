@@ -1,0 +1,45 @@
+/* A number-free schematic of a record: bars where values would be, and the lock. */
+.schematic {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--tz-space-2);
+  width: 6rem;
+  height: 4.5rem;
+  padding: var(--tz-space-3);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-md);
+  background: var(--tz-color-surface-sunken);
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  height: 0.375rem;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-border);
+}
+
+.bar[data-width='short'] {
+  width: 45%;
+}
+
+.bar[data-width='mid'] {
+  width: 70%;
+}
+
+.lock {
+  position: absolute;
+  inset-block-end: calc(-1 * var(--tz-space-2));
+  inset-inline-end: calc(-1 * var(--tz-space-2));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: var(--tz-border-width) solid var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-round);
+  background: var(--tz-color-surface);
+  color: var(--tz-color-ink);
+}

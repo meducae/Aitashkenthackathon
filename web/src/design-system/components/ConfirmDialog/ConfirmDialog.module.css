@@ -1,0 +1,26 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+}
+
+/* Key terms keep reading left to right; only the sentence under the title is centred. */
+.content > :not(.consequence) {
+  text-align: start;
+}
+
+.consequence {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-md);
+  line-height: var(--tz-leading-relaxed);
+}
+
+.irreversible {
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.emblemGlyph {
+  display: grid;
+  place-items: center;
+}

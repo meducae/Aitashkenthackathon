@@ -1,0 +1,195 @@
+/*
+ * Soft rounded corners and a flat fill (GoInvest). Primary is the brand blue, the one main action of a view
+ * (docs/design/DESIGN_SYSTEM.md, section 8); secondary is a white button with a hairline, so it reads on the grey canvas
+ * and on white cards alike. Buy and sell are filled green and red, agent actions brand blue, each with a white label.
+ * Hover and pressed shades come from the tokens or are mixed toward the ink, never toward pure black.
+ */
+.button {
+  --button-bg: var(--tz-color-surface);
+  --button-fg: var(--tz-color-ink);
+  --button-border: var(--tz-color-border-strong);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tz-space-2);
+  min-height: var(--tz-control-height);
+  min-width: var(--tz-control-height);
+  padding: 0 var(--tz-space-5);
+  border: var(--tz-border-width) solid var(--button-border);
+  border-radius: var(--tz-radius-md);
+  background: var(--button-bg);
+  color: var(--button-fg);
+  font: var(--tz-type-button);
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--tz-motion-hover) var(--tz-ease-standard),
+    border-color var(--tz-motion-hover) var(--tz-ease-standard),
+    color var(--tz-motion-hover) var(--tz-ease-standard);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.button[data-size='sm'] {
+  min-height: 2rem;
+  min-width: 2rem;
+  padding: 0 var(--tz-space-3);
+  border-radius: var(--tz-radius-sm);
+  font-size: var(--tz-text-sm);
+  gap: var(--tz-space-1);
+}
+
+[data-density='terminal'] .button[data-size='sm'] {
+  min-height: 1.625rem;
+  min-width: 1.625rem;
+  padding: 0 var(--tz-space-2);
+  font-size: var(--tz-text-xs);
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.progress {
+  display: inline-flex;
+}
+
+.fullWidth {
+  width: 100%;
+}
+
+/* Secondary (default) */
+.button[data-hovered] {
+  --button-bg: var(--tz-color-surface-hover);
+  --button-border: var(--tz-color-border-strong);
+}
+
+.button[data-pressed] {
+  --button-bg: var(--tz-color-border);
+}
+
+/* Primary: the brand blue with a white label. The brand green is kept for buying (DESIGN_SYSTEM.md, section 2). */
+.button[data-variant='primary'] {
+  --button-bg: var(--tz-color-primary-fill);
+  --button-fg: var(--tz-color-on-primary);
+  --button-border: var(--tz-color-primary-fill);
+}
+
+.button[data-variant='primary'][data-hovered] {
+  --button-bg: var(--tz-color-primary-hover);
+  --button-border: var(--tz-color-primary-hover);
+}
+
+.button[data-variant='primary'][data-pressed] {
+  --button-bg: var(--tz-color-primary-pressed);
+  --button-border: var(--tz-color-primary-pressed);
+}
+
+/* Tertiary: a text action in the link blue; a soft wash answers the pointer. */
+.button[data-variant='tertiary'] {
+  --button-bg: transparent;
+  --button-fg: var(--tz-color-primary);
+  --button-border: transparent;
+
+  padding-inline: var(--tz-space-3);
+}
+
+.button[data-variant='tertiary'][data-hovered],
+.button[data-variant='tertiary'][data-pressed] {
+  --button-bg: var(--tz-color-primary-soft);
+  --button-fg: var(--tz-color-primary-hover);
+  --button-border: transparent;
+}
+
+/* Danger: irreversible effects (revoke, decline) */
+.button[data-variant='danger'] {
+  --button-bg: var(--tz-color-critical);
+  --button-fg: var(--tz-color-on-critical);
+  --button-border: var(--tz-color-critical);
+}
+
+.button[data-variant='danger'][data-hovered],
+.button[data-variant='danger'][data-pressed] {
+  --button-bg: color-mix(in srgb, var(--tz-color-critical) 86%, var(--tz-color-ink));
+  --button-border: color-mix(in srgb, var(--tz-color-critical) 86%, var(--tz-color-ink));
+}
+
+/* Trade and agent actions: filled, white label. */
+.button[data-variant='buy'] {
+  --button-bg: var(--tz-color-kerak-strong);
+  --button-fg: var(--tz-color-on-cta);
+  --button-border: var(--tz-color-kerak-strong);
+}
+
+.button[data-variant='sell'] {
+  --button-bg: var(--tz-color-bor-strong);
+  --button-fg: var(--tz-color-on-critical);
+  --button-border: var(--tz-color-bor-strong);
+}
+
+.button[data-variant='ai'] {
+  --button-bg: var(--tz-color-primary-fill);
+  --button-fg: var(--tz-color-on-primary);
+  --button-border: var(--tz-color-primary-fill);
+}
+
+.button[data-variant='buy'][data-hovered] {
+  --button-bg: var(--tz-color-cta-hover);
+  --button-border: var(--tz-color-cta-hover);
+}
+
+.button[data-variant='buy'][data-pressed] {
+  --button-bg: var(--tz-color-cta-pressed);
+  --button-border: var(--tz-color-cta-pressed);
+}
+
+.button[data-variant='sell'][data-hovered],
+.button[data-variant='sell'][data-pressed] {
+  --button-bg: color-mix(in srgb, var(--tz-color-bor-strong) 88%, var(--tz-color-ink));
+  --button-border: color-mix(in srgb, var(--tz-color-bor-strong) 88%, var(--tz-color-ink));
+}
+
+.button[data-variant='ai'][data-hovered] {
+  --button-bg: var(--tz-color-primary-hover);
+  --button-border: var(--tz-color-primary-hover);
+}
+
+.button[data-variant='ai'][data-pressed] {
+  --button-bg: var(--tz-color-primary-pressed);
+  --button-border: var(--tz-color-primary-pressed);
+}
+
+/* Disabled: a quiet grey body; never mistaken for a live secondary button. */
+.button[data-disabled],
+.button[data-disabled][data-hovered] {
+  --button-bg: var(--tz-color-surface-sunken);
+  --button-fg: var(--tz-color-ink-disabled);
+  --button-border: var(--tz-color-border);
+
+  cursor: not-allowed;
+}
+
+.button[data-variant='tertiary'][data-disabled] {
+  --button-bg: transparent;
+  --button-border: transparent;
+}
+
+.button[data-pending] {
+  cursor: progress;
+}
+
+@media (forced-colors: active) {
+  .button {
+    border-color: ButtonText;
+  }
+
+  .button[data-disabled] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

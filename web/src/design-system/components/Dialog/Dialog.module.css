@@ -1,0 +1,246 @@
+/*
+ * Dialogs follow the GoInvest pattern: a white sheet with large soft corners and no rules and no shadow, over a navy scrim.
+ * Confirmations carry a round emblem above a centred title and two equal buttons. Drawers float 8 px inside the
+ * window with the same corners; under 768 px they are bottom sheets.
+ */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--tz-z-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--tz-gutter);
+  background: var(--tz-color-scrim);
+}
+
+.overlay[data-entering] {
+  animation: tz-overlay-fade var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.overlay[data-exiting] {
+  animation: tz-overlay-fade var(--tz-motion-instant) var(--tz-ease-standard) reverse;
+}
+
+.modal {
+  display: flex;
+  width: 100%;
+  max-height: calc(100dvh - 2 * var(--tz-gutter));
+  border: 0;
+  border-radius: var(--tz-radius-dialog);
+  background: var(--tz-color-surface);
+  box-shadow: var(--tz-shadow-overlay);
+  outline: none;
+  overflow: hidden;
+}
+
+.modal[data-placement='center'] {
+  max-width: 34rem;
+}
+
+.modal[data-placement='center'][data-size='sm'] {
+  max-width: 26rem;
+}
+
+.modal[data-placement='center'][data-size='lg'] {
+  max-width: 48rem;
+}
+
+.modal[data-placement='center'][data-emblem] {
+  max-width: 27.5rem;
+}
+
+.modal[data-placement='center'][data-entering] {
+  animation: tz-dialog-in var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+/* Drawer: a bottom sheet under 768 px, a floating side sheet above. */
+.overlay[data-placement='side'] {
+  align-items: flex-end;
+  padding: 0;
+}
+
+.modal[data-placement='side'] {
+  max-height: 88dvh;
+  border-radius: var(--tz-radius-dialog) var(--tz-radius-dialog) 0 0;
+}
+
+.modal[data-placement='side'][data-entering] {
+  animation: tz-sheet-up var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.modal[data-placement='side'][data-exiting] {
+  animation: tz-sheet-up var(--tz-motion-instant) var(--tz-ease-standard) reverse;
+}
+
+@media (min-width: 768px) {
+  .overlay[data-placement='side'] {
+    align-items: stretch;
+    justify-content: flex-end;
+    padding: var(--tz-space-2);
+  }
+
+  .modal[data-placement='side'] {
+    width: min(30rem, 100vw);
+    max-height: none;
+    height: calc(100dvh - 2 * var(--tz-space-2));
+    border-radius: var(--tz-radius-dialog);
+  }
+
+  .modal[data-placement='side'][data-size='lg'] {
+    width: min(44rem, 100vw);
+  }
+
+  .modal[data-placement='side'][data-entering] {
+    animation-name: tz-sheet-in;
+  }
+
+  .modal[data-placement='side'][data-exiting] {
+    animation-name: tz-sheet-in;
+  }
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  outline: none;
+}
+
+.header {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--tz-space-3);
+  padding: var(--tz-space-6) var(--tz-space-6) var(--tz-space-3);
+}
+
+.title {
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-xl);
+  font-weight: var(--tz-weight-semibold);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  padding-block-start: var(--tz-space-1);
+}
+
+/* The emblem: a 64 px circle in the primary action's blue, or the soft red of a destructive decision. */
+.emblem {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--tz-radius-round);
+  background: var(--tz-color-primary-fill);
+  color: var(--tz-color-on-primary);
+}
+
+.emblem:has([data-tone='danger']) {
+  background: var(--tz-color-critical-soft);
+  color: var(--tz-color-critical);
+}
+
+.modal[data-emblem] .header {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tz-space-4);
+  padding-block-start: var(--tz-space-8);
+  text-align: center;
+}
+
+/* The close control is a quiet round button, as in the references. */
+.header > button:last-child {
+  flex-shrink: 0;
+  border-color: transparent;
+  border-radius: var(--tz-radius-round);
+  background: var(--tz-color-surface-sunken);
+}
+
+.modal[data-emblem] .header > button:last-child {
+  position: absolute;
+  inset-block-start: var(--tz-space-4);
+  inset-inline-end: var(--tz-space-4);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--tz-space-2) var(--tz-space-6) var(--tz-space-5);
+  color: var(--tz-color-ink-2);
+  overflow-y: auto;
+}
+
+.modal[data-emblem] .body {
+  text-align: center;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: var(--tz-space-3);
+  padding: var(--tz-space-4) var(--tz-space-6) var(--tz-space-6);
+}
+
+/* Two equal buttons side by side in a confirmation, as on GoInvest. A confirm label names its effect
+   ("Rollarni o‘zgartirish"), so labels wrap instead of clipping, and on a phone the buttons stack full width with the
+   confirmation on top (the order a wrapped footer already uses). */
+.modal[data-emblem] .footer {
+  flex-wrap: nowrap;
+}
+
+.modal[data-emblem] .footer > * {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: normal;
+}
+
+.modal[data-emblem] .footer > * > * {
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .modal[data-emblem] .footer {
+    flex-direction: column-reverse;
+  }
+
+  .modal[data-emblem] .footer > * {
+    flex: none;
+    width: 100%;
+  }
+}
+
+@keyframes tz-overlay-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes tz-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--tz-space-3)) scale(0.98);
+  }
+}
+
+@keyframes tz-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes tz-sheet-in {
+  from {
+    transform: translateX(calc(100% + var(--tz-space-4)));
+  }
+}
+
+@media (forced-colors: active) {
+  .modal {
+    border: 2px solid CanvasText;
+  }
+}

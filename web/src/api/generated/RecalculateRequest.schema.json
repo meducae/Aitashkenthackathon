@@ -1,0 +1,48 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "run_id": {
+   "title": "Run Id",
+   "type": "string"
+  },
+  "hypothesis_ids": {
+   "items": {
+    "pattern": "^H[0-9]{2}$",
+    "type": "string"
+   },
+   "maxItems": 14,
+   "title": "Hypothesis Ids",
+   "type": "array"
+  },
+  "snapshot": {
+   "default": "parent",
+   "enum": [
+    "parent",
+    "current"
+   ],
+   "title": "Snapshot",
+   "type": "string"
+  },
+  "registry": {
+   "default": "parent",
+   "enum": [
+    "parent",
+    "current"
+   ],
+   "title": "Registry",
+   "type": "string"
+  },
+  "reason": {
+   "maxLength": 20000,
+   "minLength": 1,
+   "title": "Reason",
+   "type": "string"
+  }
+ },
+ "required": [
+  "run_id",
+  "reason"
+ ],
+ "title": "RecalculateRequest",
+ "type": "object"
+}

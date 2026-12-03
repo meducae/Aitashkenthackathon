@@ -1,0 +1,22 @@
+{
+  "version": "1.0.0",
+  "note": "Signal kind (ana.signals.kind) -> MarketEvent type. A kind with null has no price-event reading: such a signal is refused as an event source (422 signal_kind_not_an_event) and an analyst interval is used instead. by_direction applies when the signal stores a direction.",
+  "kinds": {
+    "sudden_price_increase": {"event_type": "sudden_price_increase", "detector": "surveillance"},
+    "persistent_price_increase": {"event_type": "persistent_price_increase", "detector": "surveillance"},
+    "sharp_price_swing": {"event_type": "sharp_price_swing", "detector": "surveillance"},
+    "abnormal_market_deviation": {"event_type": "abnormal_benchmark_deviation", "detector": "surveillance"},
+    "repeated_parallel_movement": {"event_type": "repeated_parallel_movement", "detector": "surveillance"},
+    "offered_supply_reduction": {"event_type": "offered_supply_reduction", "detector": "surveillance"},
+    "unusual_auction_premium": {"event_type": "unusual_auction_premium", "detector": "surveillance"},
+    "structural_price_change": {"event_type": "structural_change_point", "detector": "surveillance"},
+    "insufficient_data": {"event_type": "data_integrity_anomaly", "detector": "surveillance"},
+    "group_sync": {"event_type": "repeated_parallel_movement", "detector": "screening"},
+    "price_similarity": {"event_type": "repeated_parallel_movement", "detector": "screening"},
+    "single_jump": {"by_direction": {"up": "sudden_price_increase", "down": "unusual_price_decrease"}, "detector": "screening"},
+    "change_point": {"event_type": "structural_change_point", "detector": "none: declared kind, no screen produces it today"},
+    "dispersion_drop": {"event_type": null, "detector": "screening", "reason_uz": "Narxlar tarqoqligining qisqarishi (yaqinlashuv) narx hodisasi emas: tahlilchi oralig‘i tanlanadi."},
+    "concentration": {"event_type": null, "detector": "screening", "reason_uz": "Konsentratsiya narx hodisasi emas."},
+    "auction_competition": {"event_type": null, "detector": "screening", "reason_uz": "Auksion raqobati zaifligi narx o‘sishi emas: tahlilchi oralig‘i tanlanadi."}
+  }
+}

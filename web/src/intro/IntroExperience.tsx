@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { SkipGlyph } from './SkipGlyph'
 import type { IntroEngine, Quality } from './engine/IntroEngine'
 import { decideIntro, isIntroConsumed, markIntroConsumed, readIntroEnvironment, type IntroDecision } from './introPolicy'
 import { DURATION, REVEAL_ITEMS, type IntroFrame } from './timeline'
@@ -197,7 +198,7 @@ export function IntroExperience({ host, slot }: Props) {
       skip()
     }
     // Scroll gestures skip too, except in the first moments: trackpad inertia from the previous page
-    // can still be arriving and would otherwise consume the intro for 24 h.
+    // can still be arriving and would otherwise skip the intro at once.
     const armedAt = performance.now() + SCROLL_GRACE_MS
     const onScrollIntent = () => {
       if (performance.now() >= armedAt) skip()
@@ -239,8 +240,9 @@ export function IntroExperience({ host, slot }: Props) {
           slot,
         )}
       {phase !== 'done' && decision.mode !== 'debug' && (
-        <button type="button" className="intro-skip" onClick={skip}>
-          O‘tkazib yuborish <span aria-hidden="true">Esc</span>
+        // Icon only, without a frame (decision 49); the name is the label, Esc and any interaction still skip.
+        <button type="button" className="intro-skip" onClick={skip} aria-label="O‘tkazib yuborish" title="O‘tkazib yuborish (Esc)">
+          <SkipGlyph />
         </button>
       )}
       {/* The live region exists before its text, so screen readers announce the change. */}

@@ -1,0 +1,531 @@
+/* Workspace shell (directive 08): a deep navy rail beside a light analytical canvas. Flat: no shadows; layers part by
+   colour and hairlines. Compact density. */
+.shell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 100svh;
+  background: var(--tz-color-canvas);
+  color: var(--tz-color-ink);
+  font: var(--tz-type-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.skip {
+  position: absolute;
+  left: var(--tz-space-4);
+  top: -100px;
+  z-index: 60;
+  padding: var(--tz-space-2) var(--tz-space-3);
+  background: var(--tz-color-surface-inverse);
+  color: var(--tz-color-on-inverse);
+  border-radius: var(--tz-radius-sm);
+}
+
+.skip:focus {
+  top: var(--tz-space-2);
+}
+
+/* The rail's geometry (decision 58): spines on one x, icons on another; the collapsed rail keeps both, so nothing
+   moves sideways when it folds. Shared by the drawer's copy of the navigation. */
+.rail,
+.drawer {
+  --rail-axis: 10px; /* the spines, ticks and the current marker */
+  --rail-icon: 18px; /* icons' leading edge */
+  --rail-item: var(--tz-control-height);
+}
+
+.rail {
+  position: sticky;
+  top: 0;
+  width: 15rem;
+  height: 100svh;
+  overflow: hidden auto;
+  background: var(--tz-shell-bg);
+  color: var(--tz-shell-text);
+  padding: var(--tz-space-4) var(--tz-space-2) var(--tz-space-3) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-5);
+  scrollbar-color: var(--tz-shell-hover) transparent;
+  scrollbar-width: thin;
+  transition: width var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+/* Folded to the icon axis: labels are clipped by the rail's edge as it narrows and fade; names move to tooltips. */
+.rail[data-collapsed] {
+  width: 3.5rem;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tz-space-2);
+  padding: var(--tz-space-1) var(--tz-space-2) var(--tz-space-1) var(--rail-icon);
+  text-decoration: none;
+  color: var(--tz-shell-text);
+  border-radius: var(--tz-radius-xs);
+  white-space: nowrap;
+  transition:
+    opacity var(--tz-motion-hover) var(--tz-ease-standard),
+    visibility 0s linear;
+}
+
+.rail[data-collapsed] .brand {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--tz-motion-instant) var(--tz-ease-standard),
+    visibility 0s linear var(--tz-motion-instant);
+}
+
+.brandName {
+  font: var(--tz-type-h3);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tz-tracking-tight);
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+}
+
+/* Group names set on the spine's x in mono capitals, the instrument's scale labels. */
+.navGroupLabel {
+  margin: 0 0 var(--tz-space-1);
+  padding-left: var(--rail-axis);
+  font: var(--tz-weight-medium) 0.6875rem / 1.4 var(--tz-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--tz-shell-text-2);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: opacity var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+/* The spine: from the first destination's tick to the last one's (and through the simulation context). */
+.navBody {
+  position: relative;
+}
+
+.navBody::before {
+  content: '';
+  position: absolute;
+  left: var(--rail-axis);
+  top: calc(var(--rail-item) / 2);
+  bottom: calc(var(--rail-item) / 2);
+  width: 1px;
+  background: var(--tz-shell-rule);
+}
+
+/* Simulated markets (decision 59): a dashed spine running down to the «Simulyatsiya — kuzatuv emas» line; shape and
+   text, never colour alone. */
+.navGroup[data-simulated] .navBody::before {
+  bottom: var(--tz-space-2);
+  background: none;
+  border-left: 1px dashed var(--tz-shell-accent);
+}
+
+.navBody ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.navItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-3);
+  min-height: var(--rail-item);
+  padding: 0 var(--tz-space-2) 0 var(--rail-icon);
+  border-radius: var(--tz-radius-xs);
+  color: var(--tz-shell-text-2);
+  text-decoration: none;
+  font: var(--tz-type-nav);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+/* Hover: the name brightens and the tick lengthens; nothing moves or grows. */
+.navItem:hover,
+.navItem[data-current] {
+  color: var(--tz-shell-text);
+}
+
+.navItem[data-current] {
+  font-weight: var(--tz-weight-semibold);
+}
+
+.navTick {
+  position: absolute;
+  left: var(--rail-axis);
+  top: 50%;
+  width: 4px;
+  height: 1px;
+  background: var(--tz-shell-rule);
+  transform-origin: left center;
+  transition:
+    transform var(--tz-motion-hover) var(--tz-ease-standard),
+    background-color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.navItem:hover .navTick {
+  transform: scaleX(1.5);
+  background: var(--tz-shell-text-2);
+}
+
+/* The current destination: one marker on the spine that travels between destinations (shared layout), with its tick
+   in the accent. */
+.navMarker {
+  position: absolute;
+  left: calc(var(--rail-axis) - 0.5px);
+  top: calc(50% - 8px);
+  width: 2px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--tz-shell-accent);
+}
+
+.navMarker::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 7.5px;
+  width: 5px;
+  height: 1px;
+  background: var(--tz-shell-accent);
+}
+
+/* A page inside the section (an episode, a run): a branch off the marker. */
+.navBranch {
+  position: absolute;
+  left: var(--rail-axis);
+  top: calc(50% + 8px);
+  width: 6px;
+  height: 6px;
+  border-left: 1px solid var(--tz-shell-accent);
+  border-bottom: 1px solid var(--tz-shell-accent);
+}
+
+.navLabel {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: opacity var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.rail[data-collapsed] .navLabel,
+.rail[data-collapsed] .navGroupLabel {
+  opacity: 0;
+}
+
+/* The simulation context under the group's destinations, aligned with their names. */
+.simContext {
+  margin: var(--tz-space-1) 0 0;
+  padding: 0 var(--tz-space-2) var(--tz-space-1) calc(var(--rail-icon) + 20px + var(--tz-space-3));
+  font: var(--tz-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tz-shell-text);
+  white-space: nowrap;
+}
+
+.simShort {
+  display: none;
+}
+
+.rail[data-collapsed] .simContext {
+  padding-left: var(--rail-icon);
+}
+
+.rail[data-collapsed] .simFull {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.rail[data-collapsed] .simShort {
+  display: inline;
+  font-family: var(--tz-font-mono);
+  letter-spacing: 0.06em;
+}
+
+/* Fold and unfold, at the rail's foot. */
+.railToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-3);
+  margin-top: auto;
+  min-height: var(--rail-item);
+  padding: 0 var(--tz-space-2) 0 calc(var(--rail-icon) + 2px);
+  border: 0;
+  border-radius: var(--tz-radius-xs);
+  background: transparent;
+  color: var(--tz-shell-text-2);
+  font: var(--tz-type-caption);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.railToggle:hover {
+  color: var(--tz-shell-text);
+}
+
+.page {
+  min-width: 0;
+}
+
+.navItem:focus-visible,
+.brand:focus-visible,
+.menuButton:focus-visible,
+.accountButton:focus-visible,
+.menuItem:focus-visible,
+.railToggle:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+/* On the navy rail and drawer the focus ring is the rail's accent (9.98:1 on the navy), drawn inside the item so the
+   rail's clipping edge never cuts it. */
+.rail .navItem:focus-visible,
+.rail .brand:focus-visible,
+.rail .railToggle:focus-visible,
+.drawer .navItem:focus-visible,
+.drawer .menuButton:focus-visible {
+  outline-color: var(--tz-shell-accent);
+  outline-offset: -2px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-3);
+  height: var(--tz-ws-topbar-height);
+  padding: 0 var(--tz-gutter);
+  background: var(--tz-color-surface);
+  border-bottom: 1px solid var(--tz-color-border);
+}
+
+.topbarBrand {
+  display: none;
+  font: var(--tz-type-h3);
+  font-variant-numeric: tabular-nums;
+}
+
+.topbarSpacer {
+  flex: 1;
+}
+
+.menuButton {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--tz-control-height);
+  height: var(--tz-control-height);
+  border: 1px solid var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-md);
+  background: var(--tz-color-surface);
+  color: var(--tz-color-ink);
+  cursor: pointer;
+}
+
+.account {
+  position: relative;
+}
+
+.accountButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  min-height: var(--tz-control-height);
+  padding: 0 var(--tz-space-3);
+  border: 1px solid var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-md);
+  background: var(--tz-color-surface);
+  color: var(--tz-color-ink);
+  font: var(--tz-type-button);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.accountName {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--tz-space-1));
+  min-width: 15rem;
+  padding: var(--tz-space-2);
+  background: var(--tz-color-surface);
+  border: 1px solid var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-popover);
+  z-index: 30;
+}
+
+.accountMeta {
+  margin: 0 0 var(--tz-space-2);
+  padding: var(--tz-space-1) var(--tz-space-2);
+  font: var(--tz-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tz-color-ink-3);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  width: 100%;
+  min-height: var(--tz-control-height);
+  padding: 0 var(--tz-space-2);
+  border: 0;
+  border-radius: var(--tz-radius-sm);
+  background: transparent;
+  color: var(--tz-color-ink);
+  font: var(--tz-type-nav);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  text-align: left;
+}
+
+.menuItem:hover {
+  background: var(--tz-color-surface-hover);
+}
+
+.main {
+  flex: 1;
+  padding: var(--tz-space-5) var(--tz-gutter) var(--tz-space-10);
+  min-width: 0;
+  outline: none;
+}
+
+/* A terminal page (directive 11) uses the whole area under the top bar. */
+.main:has([data-terminal]) {
+  padding: 0;
+}
+
+.footer {
+  padding: var(--tz-space-4) var(--tz-gutter);
+  border-top: 1px solid var(--tz-color-border);
+  font: var(--tz-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--tz-color-ink-3);
+}
+
+.drawerScrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--tz-color-scrim);
+}
+
+.drawerScrim[data-entering] {
+  animation: drawer-fade var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.drawerScrim[data-exiting] {
+  animation: drawer-fade var(--tz-motion-panel) var(--tz-ease-standard) reverse;
+}
+
+.drawer {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(20rem, 86vw);
+  overflow-y: auto;
+  background: var(--tz-shell-bg);
+  color: var(--tz-shell-text);
+}
+
+.drawer[data-entering] {
+  animation: drawer-in var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.drawer[data-exiting] {
+  animation: drawer-in var(--tz-motion-panel) var(--tz-ease-standard) reverse;
+}
+
+.drawerDialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-height: 100%;
+  padding: var(--tz-space-4) var(--tz-space-3);
+  outline: none;
+}
+
+@keyframes drawer-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+.drawerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--tz-space-2);
+}
+
+/* The drawer's close button sits on the navy: transparent with the rail's rule. */
+.drawer .menuButton {
+  display: inline-flex;
+  border-color: var(--tz-shell-rule);
+  background: transparent;
+  color: var(--tz-shell-text);
+}
+
+.drawer .menuButton:hover {
+  background: var(--tz-shell-hover);
+}
+
+@media (max-width: 1023px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rail {
+    display: none;
+  }
+
+  .menuButton {
+    display: inline-flex;
+  }
+
+  .topbarBrand {
+    display: block;
+  }
+}
+
+@media (max-width: 479px) {
+  .accountName {
+    display: none;
+  }
+}

@@ -1,0 +1,79 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "dataset_id": {
+   "title": "Dataset Id",
+   "type": "string"
+  },
+  "product_key": {
+   "title": "Product Key",
+   "type": "string"
+  },
+  "price_type": {
+   "title": "Price Type",
+   "type": "string"
+  },
+  "entity_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Entity Id"
+  },
+  "freq": {
+   "anyOf": [
+    {
+     "enum": [
+      "day",
+      "week",
+      "month"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Freq"
+  },
+  "date_from": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Date From"
+  },
+  "date_to": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Date To"
+  }
+ },
+ "required": [
+  "dataset_id",
+  "product_key",
+  "price_type"
+ ],
+ "title": "ObservationSeriesRequest",
+ "type": "object"
+}

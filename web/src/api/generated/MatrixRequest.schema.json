@@ -1,0 +1,132 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "dataset_id": {
+   "title": "Dataset Id",
+   "type": "string"
+  },
+  "registry_id": {
+   "anyOf": [
+    {
+     "enum": [
+      "exchange_listed",
+      "essential_goods"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Registry Id"
+  },
+  "product_key": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 20,
+   "title": "Product Key",
+   "type": "array"
+  },
+  "entity_id": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 200,
+   "title": "Entity Id",
+   "type": "array"
+  },
+  "price_type": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Price Type"
+  },
+  "date_from": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Date From"
+  },
+  "date_to": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Date To"
+  },
+  "mode": {
+   "default": "strict",
+   "enum": [
+    "strict",
+    "non_decreasing",
+    "flat_interrupted"
+   ],
+   "title": "Mode",
+   "type": "string"
+  },
+  "min_move_pct": {
+   "anyOf": [
+    {
+     "maximum": 50.0,
+     "minimum": 0.0,
+     "type": "number"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Min Move Pct"
+  },
+  "sort": {
+   "default": "consecutive_desc",
+   "enum": [
+    "cumulative_desc",
+    "consecutive_desc",
+    "last_change_desc",
+    "entity"
+   ],
+   "title": "Sort",
+   "type": "string"
+  },
+  "limit": {
+   "default": 50,
+   "maximum": 500,
+   "minimum": 1,
+   "title": "Limit",
+   "type": "integer"
+  },
+  "offset": {
+   "default": 0,
+   "minimum": 0,
+   "title": "Offset",
+   "type": "integer"
+  }
+ },
+ "required": [
+  "dataset_id"
+ ],
+ "title": "MatrixRequest",
+ "type": "object"
+}

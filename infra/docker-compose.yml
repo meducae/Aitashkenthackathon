@@ -1,0 +1,82 @@
+# Single-host deployment: PostgreSQL, a one-shot migration, the API, the worker and the web proxy.
+#   cp infra/prod.env.example infra/.env.prod   # fill in secrets; never commit it
+#   docker compose -f infra/docker-compose.yml --env-file infra/.env.prod up -d --build
+# See docs/operations/DEPLOYMENT.md for first-user creation, data loading, backups and recovery.
+name: xray
+x-app-env: &app-env
+  XRAY_ENV: prod
+  XRAY_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  XRAY_PSEUDONYM_KEY: ${XRAY_PSEUDONYM_KEY:?set XRAY_PSEUDONYM_KEY}
+  XRAY_COOKIE_SECURE: ${XRAY_COOKIE_SECURE:-true}
+  XRAY_ALLOWED_ORIGINS: '[]'
+  XRAY_REGISTRY_DIR: /data/registry
+  XRAY_ALLOW_NETWORK_SOURCES: ${XRAY_ALLOW_NETWORK_SOURCES:-false}
+  XRAY_LOG_FORMAT: json
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ANTHROPIC_STANDARD_MODEL: ${ANTHROPIC_STANDARD_MODEL:-claude-sonnet-5-5}
+  ANTHROPIC_DEEP_MODEL: ${ANTHROPIC_DEEP_MODEL:-claude-opus-5-5}
+  ANTHROPIC_FAST_MODEL: ${ANTHROPIC_FAST_MODEL:-claude-haiku-5-5}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-xray}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [internal]
+
+  migrate:
+    build: { context: .., dockerfile: server/Dockerfile }
+    environment: *app-env
+    command: ["xray", "migrate"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [internal]
+    restart: "no"
+
+  api:
+    build: { context: .., dockerfile: server/Dockerfile }
+    restart: unless-stopped
+    environment: *app-env
+    volumes:
+      - appvar:/app/var
+      - ${REGISTRY_HOST_DIR:-./empty-registry}:/data/registry:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [internal]
+
+  worker:
+    build: { context: .., dockerfile: server/Dockerfile }
+    restart: unless-stopped
+    environment: *app-env
+    command: ["xray", "worker"]
+    volumes:
+      - appvar:/app/var
+      - ${REGISTRY_HOST_DIR:-./empty-registry}:/data/registry:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [internal]
+
+  web:
+    build: { context: .., dockerfile: web/Dockerfile }
+    restart: unless-stopped
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+    depends_on: [api]
+    networks: [internal]
+
+volumes:
+  pgdata:
+  appvar:
+
+networks:
+  internal:

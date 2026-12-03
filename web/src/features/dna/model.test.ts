@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import { ApiProblem } from '../../api/client'
+import { DATASETS, decision, lineage, unitsResult } from './fixtures.test-helpers'
+import {
+  classAllowed,
+  datasetsForMode,
+  decisionEvidence,
+  factValue,
+  offeredPriceTypes,
+  chooseMode,
+  parameterIntervals,
+  profileFor,
+  tableRecords,
+} from './model'
+
+describe('datasetsForMode', () => {
+  it('lists seller-level observed datasets, and the synthetic sample only in evaluation mode', () => {
+    expect(datasetsForMode(DATASETS, false).map((d) => d.dataset_id)).toEqual(['retail_shelf'])
+    expect(datasetsForMode(DATASETS, true).map((d) => d.dataset_id)).toEqual(['uzex_registry_sample'])
+  })
+})
+
+describe('classAllowed', () => {
+  it('keeps each mode to its own class: observed outside evaluation, the sample in it, simulations and estimates never', () => {
+    expect(classAllowed('observed_authorized', false) && classAllowed('aggregated_observations', false)).toBe(true)
+    expect(classAllowed('observed_authorized', true)).toBe(false) // never beside the sample
+    expect(classAllowed('synthetic_evaluation', false)).toBe(false)
+    expect(classAllowed('synthetic_evaluation', true)).toBe(true)
+    for (const mode of [false, true]) {
+      expect(classAllowed('simulation_output', mode) || classAllowed('estimated_parameters', mode)).toBe(false)
+    }
+  })
+})
+
+describe('tableRecords and factValue', () => {
+  it('keys rows by column name and reads facts', () => {
+    const units = tableRecords(unitsResult(), 'units')
+    expect(units[0]).toMatchObject({ entity_id: 'E1', owner_id: 'OWN-A', posted: true, observations: 120 })
+    expect(units[1].district).toBeNull()
+    expect(tableRecords(unitsResult(), 'missing')).toEqual([])
+    expect(tableRecords(undefined, 'units')).toEqual([])
+    expect(factValue(unitsResult(), 'aggregates_left_out')).toBe(1)
+    expect(factValue(unitsResult(), 'nope')).toBeNull()
+  })
+})
+
+describe('offeredPriceTypes', () => {
+  it('reads the known types of a 422 price_type_required, and nothing else', () => {
+    const problem = (code: string, known?: string) =>
+      new ApiProblem({ type: 'about:blank', title: 'x', status: 422, code, detail: 'x', known } as never)
+    expect(offeredPriceTypes(problem('price_type_required', 'range_max, range_min'))).toEqual(['range_max', 'range_min'])
+    expect(offeredPriceTypes(problem('unknown_product_key', 'a, b'))).toEqual([])
+    expect(offeredPriceTypes(new Error('x'))).toEqual([])
+    // POST /price-explanations names them price_types (engine.py), the history and local markets known.
+    const explain = new ApiProblem({ type: 'about:blank', title: 'x', status: 422, code: 'price_type_required', detail: 'x', price_types: 'executed, initial_offered' } as never)
+    expect(offeredPriceTypes(explain)).toEqual(['executed', 'initial_offered'])
+  })
+})
+
+describe('profileFor', () => {
+  it('matches product and price type exactly', () => {
+    const profiles = [
+      { product_key: 'sugar', price_type: 'retail_avg' },
+      { product_key: 'sugar', price_type: 'retail_shelf' },
+    ] as never[]
+    expect(profileFor(profiles, 'sugar', 'retail_shelf')).toBe(profiles[1])
+    expect(profileFor(profiles, 'oil', 'retail_shelf')).toBeUndefined()
+    expect(profileFor(undefined, 'sugar', null)).toBeUndefined()
+  })
+})
+
+describe('decisionEvidence', () => {
+  const format = { price: (v: number) => String(v), percent: (v: number) => `${v}%` }
+
+  it('marks the previous period’s rows as before and the decision period’s as end, with the formula', () => {
+    const d = decision()
+    const ev = decisionEvidence(d, d.rows.map((r) => lineage(r.observation_id)), 'market_dna/1.1.0', format)
+    expect(ev.rows.map((r) => [r.date, r.role])).toEqual([
+      ['2025-03-31', 'before'],
+      ['2025-04-01', 'end'],
+    ])
+    expect(ev.formula).toBe('Δ = 100 × (10800 / 10000 − 1) = 8%')
+    expect(ev.method).toEqual({ id: 'market_dna.decision_history', version: 'market_dna/1.1.0' })
+    expect(ev.shown).toEqual({ value: 8, precision: 2, text: '8%' })
+    expect(ev.limitations).toEqual([])
+    expect(ev.sources).toHaveLength(1)
+  })
+
+  it('states that a period price is the median of several rows', () => {
+    const d = decision({ rows: [...decision().rows, { ...decision().rows[1], observation_id: 'E1:2025-04-01b' }] })
+    const ev = decisionEvidence(d, [], 'v', format)
+    expect(ev.limitations[0]).toMatch(/medianasi/)
+  })
+})
+
+describe('parameterIntervals', () => {
+  const param = (over: object) =>
+    ({ parameter_id: 'p', component: 'pass_through', label_uz: 'P', value: 0.5, unit: 'elastiklik', status: 'estimated', note_uz: null, uncertainty: { ci_low: 0.3, ci_high: 0.7 }, ...over }) as never
+  it('keeps one unit per chart, falls back to the estimate without an interval, and lists unidentified parameters as gaps', () => {
+    const { rows, gaps } = parameterIntervals(
+      [
+        param({ parameter_id: 'a' }),
+        param({ parameter_id: 'b', uncertainty: null, value: -0.2 }),
+        param({ parameter_id: 'c', value: null, status: 'not_identifiable', note_uz: 'omil o‘zgarmagan' }),
+        param({ parameter_id: 'd', unit: '%' }),
+      ],
+      'elastiklik',
+    )
+    expect(rows.map((r) => [r.id, r.low, r.value, r.high])).toEqual([
+      ['a', 0.3, 0.5, 0.7],
+      ['b', -0.2, -0.2, -0.2],
+    ])
+    expect(gaps).toEqual([{ id: 'c', label: 'P', note: 'omil o‘zgarmagan' }])
+  })
+})
+
+describe('chooseMode', () => {
+  const d = (id: string, demo = false) => ({ id, demo })
+  it('stands the generated demo datasets in when nothing is observed, and keeps evaluation for the organizer sample', () => {
+    const sample = [d('organizer'), d('demo_retail', true)]
+    expect(chooseMode([], sample, false)).toEqual({ datasets: [d('demo_retail', true)], synthetic: true, demo: true })
+    expect(chooseMode([], [d('organizer')], false).datasets.map((x) => x.id)).toEqual(['organizer']) // no demo set
+    expect(chooseMode([d('real')], sample, true).datasets.map((x) => x.id)).toEqual(['organizer'])
+    expect(chooseMode([d('real')], sample, false)).toEqual({ datasets: [d('real')], synthetic: false, demo: false })
+  })
+})

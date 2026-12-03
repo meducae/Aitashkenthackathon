@@ -1,0 +1,697 @@
+/* UZEX kuzatuvi and its series page: flat white panels on the canvas, hairlines, compact density, tabular figures. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-width: 0;
+}
+
+/* The global `code` rule belongs to the intro's dark theme; workspace codes are light chips (specific rules below
+   refine them). */
+.page code,
+.signal code {
+  padding: 1px 4px;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-weight-regular) var(--tz-text-xs) / 1.4 var(--tz-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.resultBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tz-space-2);
+  min-width: 0;
+}
+
+.resultBlock > * {
+  max-width: 100%;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  min-width: 0;
+  padding-top: var(--tz-space-3);
+}
+
+.headerMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-3);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.muted {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure {
+  font-family: var(--tz-font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+.sectionTitle {
+  color: var(--tz-color-ink);
+  font: var(--tz-weight-semibold) var(--tz-text-lg) / 1.3 var(--tz-font-sans);
+}
+
+/* Filters. */
+.filterPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  padding: var(--tz-space-3) var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+}
+
+.filtersInline {
+  display: none;
+}
+
+.filtersDrawer {
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .filtersInline {
+    display: block;
+  }
+
+  .filtersDrawer {
+    display: none;
+  }
+}
+
+.filterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--tz-space-3);
+  align-items: end;
+}
+
+.filterWide {
+  grid-column: span 2;
+}
+
+@media (max-width: 479px) {
+  .filterWide {
+    grid-column: auto;
+  }
+}
+
+.filterSwitch {
+  align-self: center;
+}
+
+.filterHint {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  margin-top: var(--tz-space-1);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  min-height: 1.75rem;
+  padding: 0 var(--tz-space-2);
+  border: var(--tz-border-width) solid transparent;
+  border-radius: var(--tz-radius-chip);
+  background: var(--tz-color-primary-soft);
+  color: var(--tz-color-primary);
+  font: var(--tz-weight-medium) var(--tz-text-sm) / 1.2 var(--tz-font-sans);
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--tz-color-primary);
+}
+
+.clearAll {
+  min-height: 1.75rem;
+  padding: 0 var(--tz-space-2);
+  border: 0;
+  background: none;
+  color: var(--tz-color-primary);
+  font: var(--tz-weight-semibold) var(--tz-text-sm) / 1.2 var(--tz-font-sans);
+  cursor: pointer;
+}
+
+.chip:focus-visible,
+.clearAll:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .chip,
+  .clearAll {
+    min-height: 2.75rem;
+  }
+}
+
+/* Matrix. */
+.matrixBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tz-space-2) var(--tz-space-4);
+}
+
+.summary {
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.matrixLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tz-space-3);
+  align-items: start;
+}
+
+/* The inspector sits beside the matrix only where that still leaves room for two weeks of dates. */
+@media (min-width: 1680px) {
+  .matrixLayout {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+}
+
+.footnote {
+  max-width: 64rem;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+  line-height: 1.5;
+}
+
+/* Inspector. */
+.inspectorBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  min-width: 0;
+}
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  padding: var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+  min-width: 0;
+}
+
+@media (min-width: 1680px) {
+  .inspector {
+    position: sticky;
+    top: var(--tz-space-4);
+    max-height: calc(100svh - 6rem);
+    overflow: auto;
+  }
+}
+
+.inspectorTitle {
+  color: var(--tz-color-ink);
+  font: var(--tz-weight-semibold) var(--tz-text-md) / 1.3 var(--tz-font-sans);
+  overflow-wrap: anywhere;
+}
+
+.inspectorSub {
+  margin-bottom: var(--tz-space-2);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-weight-semibold) var(--tz-text-sm) / 1.3 var(--tz-font-sans);
+}
+
+.inspectorMeta {
+  margin-top: var(--tz-space-2);
+}
+
+.inspectorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2);
+}
+
+.facts {
+  display: grid;
+  gap: var(--tz-space-1);
+  margin: 0;
+}
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--tz-space-3);
+  padding-block: 2px;
+  border-bottom: var(--tz-border-width) solid var(--tz-color-border-subtle);
+  font-size: var(--tz-text-sm);
+}
+
+.facts dt {
+  color: var(--tz-color-ink-3);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--tz-color-ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.flagList {
+  display: grid;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flagList li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--tz-space-2);
+  color: var(--tz-color-ink-3);
+}
+
+.flagList li[data-tone='critical'] {
+  color: var(--tz-color-critical);
+}
+
+.flagMeaning {
+  color: var(--tz-color-ink);
+  font: var(--tz-weight-semibold) var(--tz-text-sm) / 1.3 var(--tz-font-sans);
+}
+
+.flagList li[data-tone='critical'] .flagMeaning {
+  color: var(--tz-color-critical);
+}
+
+.flagCondition {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+  line-height: 1.4;
+}
+
+.idList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.idList code,
+.param code,
+.hash {
+  padding: 1px 4px;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-weight-regular) var(--tz-text-xs) / 1.4 var(--tz-font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* Legend. */
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  padding: var(--tz-space-3) var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+}
+
+.legendList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2) var(--tz-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+}
+
+.legendList li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+}
+
+.legendDetail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  overflow-x: auto;
+}
+
+.plainTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tz-text-sm);
+}
+
+.plainTable caption {
+  padding-bottom: var(--tz-space-2);
+  color: var(--tz-color-ink-2);
+  font-weight: var(--tz-weight-semibold);
+  text-align: left;
+}
+
+.plainTable th,
+.plainTable td {
+  padding: var(--tz-space-2) var(--tz-space-3);
+  border-bottom: var(--tz-border-width) solid var(--tz-color-border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.plainTable thead th {
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-table-head);
+}
+
+.plainTable tbody th {
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-medium);
+}
+
+.plainTable .num {
+  text-align: right;
+}
+
+.param {
+  display: inline-block;
+  margin-right: var(--tz-space-2);
+}
+
+.limitations {
+  margin: 0;
+  padding-left: var(--tz-space-5);
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+}
+
+.tableScroll {
+  /* Positioned, so visually hidden captions and headers stay inside the scroll area. */
+  position: relative;
+  overflow-x: auto;
+}
+
+/* Upload. */
+.uploadLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tz-space-4);
+  padding-top: var(--tz-space-3);
+}
+
+@media (min-width: 1024px) {
+  .uploadLayout {
+    grid-template-columns: 22rem minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.uploadForm,
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  padding: var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+  min-width: 0;
+}
+
+.uploadResult {
+  min-width: 0;
+}
+
+.fileField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+}
+
+.fileLabel {
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+}
+
+/* The native file input: focusable, visually hidden; .filePicker is its visible face (a label for it). */
+.fileInputHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.filePicker {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  min-height: var(--tz-control-height);
+  padding: var(--tz-space-1) var(--tz-space-3);
+  border: var(--tz-border-width) dashed var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-input);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  cursor: pointer;
+}
+
+.filePicker:hover {
+  border-color: var(--tz-color-primary);
+}
+
+.fileName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--tz-text-sm);
+}
+
+.filePickerAction {
+  flex: none;
+  color: var(--tz-color-primary);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+}
+
+.fileInputHidden:focus-visible + .filePicker {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tz-space-2);
+}
+
+.factsRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--tz-space-3);
+  margin: 0;
+}
+
+.factsRow dt {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+}
+
+.factsRow dd {
+  margin: 0;
+  color: var(--tz-color-ink);
+  font: var(--tz-weight-semibold) var(--tz-text-lg) / 1.3 var(--tz-font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+.factWide {
+  grid-column: 1 / -1;
+}
+
+.factWide dd {
+  font-size: var(--tz-text-sm);
+}
+
+/* Signals. */
+.signalList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+}
+
+.signal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  padding: var(--tz-space-3) var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-card);
+  background: var(--tz-color-surface);
+}
+
+.signalHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--tz-space-2);
+}
+
+.signalTitle {
+  color: var(--tz-color-ink);
+  font: var(--tz-weight-semibold) var(--tz-text-md) / 1.3 var(--tz-font-sans);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-1);
+}
+
+.kvGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--tz-space-3);
+}
+
+.kv dl {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.kv dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--tz-space-2);
+  border-bottom: var(--tz-border-width) solid var(--tz-color-border-subtle);
+  font-size: var(--tz-text-sm);
+}
+
+.kv dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.kv code {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-weight-regular) var(--tz-text-xs) / 1.6 var(--tz-font-mono);
+}
+
+.kvTitle {
+  margin-bottom: var(--tz-space-1);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-weight-semibold) var(--tz-text-xs) / 1.3 var(--tz-font-sans);
+}
+
+.method,
+.recommendation {
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+  line-height: 1.5;
+}
+
+.alternatives {
+  display: grid;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding-left: var(--tz-space-5);
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+}
+
+.alternatives li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.disclaimer {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+}
+
+/* Upload result: the class badge with "fayl e’lon qilgan sinf" (the uploader's declaration, not verified). */
+.declared {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2);
+}
+
+
+/* A signal's evidence ids: the count and first few, the rest on request. */
+.evidence {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tz-space-1);
+  min-width: 0;
+}
+
+/* A signal card's footer actions (opening an investigation). */
+.signalActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2);
+}

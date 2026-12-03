@@ -177,7 +177,11 @@ export const STAGES = [
   { code: '05', label: 'TEKSHIRUV NAVBATI', start: PHASE.resolve },
 ] as const
 
-/** Hero content reveal, staggered (seconds from intro start). */
+/**
+ * Hero content reveal, staggered (seconds from intro start). `light` is the hand-over from the dark stage to the
+ * light landing: it starts once the emblem rests in its final pose (travelEnd), so the page can crossfade the stage
+ * into the identical still of that pose while the hero turns light.
+ */
 export const REVEAL_ITEMS = [
   { key: 'nav', start: 6.0, length: 0.6 },
   { key: 'eyebrow', start: 6.05, length: 0.65 },
@@ -186,9 +190,26 @@ export const REVEAL_ITEMS = [
   { key: 'line3', start: 6.23, length: 0.7 },
   { key: 'lede', start: 6.37, length: 0.65 },
   { key: 'actions', start: 6.49, length: 0.65 },
+  { key: 'light', start: PHASE.travelEnd, length: DURATION - PHASE.travelEnd },
 ] as const
 
+/**
+ * Opacity of the corner brackets around the emblem in its final hero pose. 0: no frame around the emblem
+ * (directive 05: "logodagi frame kerak emas"); the stage corners (hudFrame) are already gone by then.
+ */
+export const FINAL_FRAME = 0
+
 export type RevealKey = (typeof REVEAL_ITEMS)[number]['key']
+
+/**
+ * Opacity of the intro's illustrative sample (NAMUNA): the product layer's panels (observation ledger,
+ * synchronised-change chart, review-queue card), the caption under the emblem's cluster and the sample sellers' names
+ * and figures on the flagged anchors. 0: hidden, by the user's answers of 2026-12-03 ("NAMUNA ni yashir", then option A:
+ * the caption and the seller figures go with the panels), so the intro shows no invented number; the emblem story plays
+ * centred, as it already does on screens too short for panels (computeLayout reads this too). 1 shows the sample again;
+ * its timing below is unchanged.
+ */
+export const SAMPLE_PANELS = 0
 
 /**
  * Glitch bursts: every change of representation, plus a burst confined to the flagged region
@@ -253,6 +274,12 @@ export interface IntroFrame {
   chartDraw: number
   /** Review-queue card. */
   card: number
+  /** The illustrative sample's visibility (SAMPLE_PANELS): the cluster caption and the sellers' names and figures. */
+  sample: number
+  /** The ASCII field's visibility behind the emblem (0 = none: the frame is exactly as without the field). */
+  field: number
+  /** The ASCII field's own clock in seconds (its motion slows and speeds with the phases, without jumps). */
+  fieldTime: number
   stage: number
   stageTyping: number
   reveal: Record<RevealKey, number>
@@ -262,7 +289,47 @@ export interface IntroFrame {
 /** Number of observation rows in the ledger (two days × five owners). */
 export const LEDGER_ROWS = 10
 
-export function sampleTimeline(tIn: number): IntroFrame {
+/*
+ * The ASCII field behind the emblem (directive 10 §02, decision 57). Four phases on the existing timeline, no time
+ * added: A a quiet field before the emblem digitises; B rising with the computational emblem; C calming as it turns
+ * physical; D dissolving as the emblem travels to its rest, gone before the hand-over.
+ */
+export const FIELD_LEVEL = { quiet: 0.12, computational: 0.45, physical: 0.15 } as const
+
+function fieldLevel(t: number) {
+  const P = PHASE
+  const a = FIELD_LEVEL.quiet * easeOutCubic(win(t, 0.15, 1.2))
+  const b = (FIELD_LEVEL.computational - FIELD_LEVEL.quiet) * easeInOutCubic(win(t, P.edge1, P.scanStart))
+  const c = (FIELD_LEVEL.computational - FIELD_LEVEL.physical) * easeInOutCubic(win(t, P.scanEnd, P.resolve))
+  const d = 1 - easeInOutCubic(win(t, P.travelStart, P.travelEnd))
+  return (a + b - c) * d
+}
+
+/** The field's pace while quiet (phase A, and the sign-in page's rest). */
+export const FIELD_FLOW_QUIET = 0.35
+
+/** How fast the field moves: slow while quiet, full while computational, slower again as the emblem turns physical. */
+export function fieldFlow(t: number) {
+  const P = PHASE
+  return FIELD_FLOW_QUIET + (1 - FIELD_FLOW_QUIET) * easeInOutCubic(win(t, P.edge1, P.scanStart)) - 0.75 * easeInOutCubic(win(t, P.scanEnd, P.resolve))
+}
+
+/** The field's own clock, the integral of fieldFlow, so a change of pace never jumps the pattern (1/240 s steps). */
+const FIELD_STEP = 1 / 240
+const FIELD_CLOCK = (() => {
+  const n = Math.ceil(DURATION / FIELD_STEP) + 1
+  const clock = new Float64Array(n)
+  for (let i = 1; i < n; i++) clock[i] = clock[i - 1] + 0.5 * (fieldFlow((i - 1) * FIELD_STEP) + fieldFlow(i * FIELD_STEP)) * FIELD_STEP
+  return clock
+})()
+
+function fieldClock(t: number) {
+  const x = t / FIELD_STEP
+  const i = Math.min(Math.floor(x), FIELD_CLOCK.length - 2)
+  return FIELD_CLOCK[i] + (FIELD_CLOCK[i + 1] - FIELD_CLOCK[i]) * (x - i)
+}
+
+export function sampleTimeline(tIn: number, samplePanels: number = SAMPLE_PANELS): IntroFrame {
   const t = Math.min(Math.max(tIn, 0), DURATION)
   const P = PHASE
 
@@ -320,17 +387,71 @@ export function sampleTimeline(tIn: number): IntroFrame {
     hudAnchors: 1 - easeInOutCubic(win(t, P.resolve + 0.05, P.resolve + 0.35)),
     hudNetwork: easeOutCubic(win(t, P.edge2 + 0.08, P.edge2 + 0.45)),
     hudCluster: easeOutCubic(win(t, P.detect - 0.06, P.detect + 0.34)),
-    hudFinal: easeOutCubic(win(t, P.travelEnd - 0.4, P.travelEnd + 0.3)),
-    ledger: easeOutCubic(win(t, P.edge1 + 0.05, P.edge1 + 0.3)) * (1 - easeInOutCubic(win(t, P.resolve, P.resolve + 0.35))),
+    hudFinal: FINAL_FRAME * easeOutCubic(win(t, P.travelEnd - 0.4, P.travelEnd + 0.3)),
+    ledger:
+      samplePanels *
+      easeOutCubic(win(t, P.edge1 + 0.05, P.edge1 + 0.3)) *
+      (1 - easeInOutCubic(win(t, P.resolve, P.resolve + 0.35))),
     ledgerRows: LEDGER_ROWS * win(t, P.ledgerStart, P.ledgerEnd),
     ledgerChecked: LEDGER_ROWS * win(t, P.scanStart + 0.05, P.scanEnd),
     ledgerFlag: easeOutCubic(win(t, P.detect, P.detect + 0.3)),
-    chart: chartIn * (1 - easeInOutCubic(win(t, P.resolve - 0.15, P.resolve + 0.08))),
+    chart: samplePanels * chartIn * (1 - easeInOutCubic(win(t, P.resolve - 0.15, P.resolve + 0.08))),
     chartDraw: easeInOutCubic(win(t, P.chartStart, P.chartEnd)),
-    card: easeOutCubic(win(t, P.cardStart, P.cardStart + 0.35)) * panelsOut,
+    card: samplePanels * easeOutCubic(win(t, P.cardStart, P.cardStart + 0.35)) * panelsOut,
+    sample: samplePanels,
+    field: fieldLevel(t),
+    fieldTime: fieldClock(t),
     stage,
     stageTyping,
     reveal,
     done: t >= DURATION,
+  }
+}
+
+/* ---------------------------------------------------------------- rest (the sign-in page, decision 55) */
+
+/** One slow pass of the light across the relief and back, in seconds. */
+export const REST_PERIOD = 16
+
+/** How far the pass carries the light from where the sequence leaves it. */
+export const REST_SWEEP = { keyAzimuthDeg: 56, envRotation: 0.5, keyIntensity: 0.25 } as const
+
+/**
+ * The ASCII field behind the resting emblem (the user's order of 07:15, decision 57): it fades in from nothing over
+ * `fadeIn` seconds to `level` and moves at the intro's quiet pace, so it reads as the same field the intro ends with.
+ */
+export const REST_FIELD = { level: 0.3, fadeIn: 2.4, pace: FIELD_FLOW_QUIET } as const
+
+/**
+ * The emblem's slow sway at rest: a few degrees of turn and tilt, eased in from stillness over `easeIn` seconds (half a
+ * period, so it never turns faster while starting than while swaying: about 2.4 degrees a second at most).
+ */
+export const REST_SWAY = { yawDeg: 6, pitchDeg: 1.5, easeIn: REST_PERIOD / 2 } as const
+
+const REST_BASE = sampleTimeline(DURATION)
+
+/**
+ * The emblem at rest beside the sign-in form: the sequence's final frame, then
+ * - the key light, the studio reflections and a little of the key's strength swept slowly across the relief and back
+ *   (an eased cosine, period REST_PERIOD);
+ * - the emblem swaying a few degrees in turn and tilt on the same period, eased in from stillness;
+ * - the ASCII field fading in behind it and moving at the intro's quiet pace.
+ * At s = 0 it is the final frame exactly, so the rest continues from the sequence without a jump; the size, the place
+ * and every overlay stay as the sequence ends. `s` is seconds of rest shown, paused time excluded.
+ */
+export function sampleRest(s: number): IntroFrame {
+  const phase = (2 * Math.PI * s) / REST_PERIOD
+  const w = (1 - Math.cos(phase)) / 2
+  const sway = easeInOutCubic(clamp01(s / REST_SWAY.easeIn))
+  return {
+    ...REST_BASE,
+    reveal: { ...REST_BASE.reveal },
+    yaw: REST_BASE.yaw + REST_SWAY.yawDeg * DEG * sway * Math.sin(phase),
+    pitch: REST_BASE.pitch + REST_SWAY.pitchDeg * DEG * sway * Math.sin(phase + Math.PI / 2),
+    keyAzimuth: REST_BASE.keyAzimuth + REST_SWEEP.keyAzimuthDeg * DEG * w,
+    envRotation: REST_BASE.envRotation + REST_SWEEP.envRotation * w,
+    keyIntensity: REST_BASE.keyIntensity + REST_SWEEP.keyIntensity * w,
+    field: REST_FIELD.level * easeOutCubic(clamp01(s / REST_FIELD.fadeIn)),
+    fieldTime: REST_BASE.fieldTime + REST_FIELD.pace * Math.max(0, s),
   }
 }

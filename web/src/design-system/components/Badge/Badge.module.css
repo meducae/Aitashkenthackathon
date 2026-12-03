@@ -1,0 +1,76 @@
+/* Status tags: soft pills (E-Birja's tinted badges). A tinted wash, a strong label, a glyph and a word, so hue is
+   never alone. */
+.badge {
+  --badge-bg: var(--tz-color-surface-sunken);
+  --badge-fg: var(--tz-color-ink-2);
+  --badge-border: transparent;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  max-width: 100%;
+  min-height: 1.5rem;
+  padding: 0 var(--tz-space-2);
+  border: var(--tz-border-width) solid var(--badge-border);
+  border-radius: var(--tz-radius-pill);
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  font-size: var(--tz-text-xs);
+  font-weight: var(--tz-weight-semibold);
+  line-height: 1.2;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.badge[data-size='sm'] {
+  min-height: 1.25rem;
+  padding: 0 0.375rem;
+  font-size: var(--tz-text-xs);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.productGlyph {
+  width: 1em;
+  height: 1em;
+}
+
+.badge[data-tone='primary'],
+.badge[data-tone='info'] {
+  --badge-bg: var(--tz-color-info-soft);
+  --badge-fg: var(--tz-color-info);
+}
+
+.badge[data-tone='kerak'] {
+  --badge-bg: var(--tz-color-kerak-soft);
+  --badge-fg: var(--tz-color-kerak);
+}
+
+.badge[data-tone='bor'] {
+  --badge-bg: var(--tz-color-bor-soft);
+  --badge-fg: var(--tz-color-bor);
+}
+
+.badge[data-tone='success'] {
+  --badge-bg: var(--tz-color-success-soft);
+  --badge-fg: var(--tz-color-success);
+}
+
+.badge[data-tone='warning'] {
+  --badge-bg: var(--tz-color-warning-soft);
+  --badge-fg: var(--tz-color-warning);
+}
+
+.badge[data-tone='critical'] {
+  --badge-bg: var(--tz-color-critical-soft);
+  --badge-fg: var(--tz-color-critical);
+}
+
+@media (forced-colors: active) {
+  .badge {
+    border-color: CanvasText;
+  }
+}

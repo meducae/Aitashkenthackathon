@@ -1,0 +1,101 @@
+/* Popover list shared by Select and ComboBox. */
+
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tz-space-2);
+  padding: 0 var(--tz-space-3);
+  text-align: start;
+  cursor: pointer;
+}
+
+.value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value[data-placeholder] {
+  color: var(--tz-color-ink-3);
+}
+
+.caret {
+  color: var(--tz-color-ink-2);
+}
+
+.popover {
+  min-width: var(--trigger-width);
+  max-width: calc(100vw - 2 * var(--tz-gutter));
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-lg);
+  background: var(--tz-color-surface);
+  box-shadow: var(--tz-shadow-overlay);
+  overflow: auto;
+  transition: opacity var(--tz-motion-instant) var(--tz-ease-standard);
+}
+
+.popover[data-entering],
+.popover[data-exiting] {
+  opacity: 0;
+}
+
+.listbox {
+  padding: var(--tz-space-1);
+  outline: none;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--tz-control-height);
+  justify-content: center;
+  padding: var(--tz-space-2) var(--tz-space-3);
+  border-radius: var(--tz-radius-sm);
+  color: var(--tz-color-ink);
+  cursor: pointer;
+  outline: none;
+}
+
+.option[data-focused] {
+  background: var(--tz-color-surface-sunken);
+}
+
+.option[data-focus-visible] {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: -2px;
+}
+
+/* The chosen option is the system's selected state: brand blue with a white label. */
+.option[data-selected] {
+  background: var(--tz-color-primary-fill);
+  color: var(--tz-color-on-primary);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.option[data-selected] .optionDescription {
+  color: inherit;
+}
+
+.option[data-selected][data-focus-visible] {
+  outline-color: var(--tz-color-on-primary);
+}
+
+.option[data-disabled] {
+  color: var(--tz-color-ink-disabled);
+  cursor: not-allowed;
+}
+
+.optionDescription {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-regular);
+}
+
+.empty {
+  padding: var(--tz-space-3);
+  color: var(--tz-color-ink-3);
+}

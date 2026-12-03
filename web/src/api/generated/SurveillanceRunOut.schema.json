@@ -1,0 +1,75 @@
+{
+ "properties": {
+  "id": {
+   "title": "Id",
+   "type": "string"
+  },
+  "dataset_id": {
+   "title": "Dataset Id",
+   "type": "string"
+  },
+  "status": {
+   "enum": [
+    "queued",
+    "running",
+    "succeeded",
+    "failed",
+    "cancelled"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "snapshot_id": {
+   "title": "Snapshot Id",
+   "type": "string"
+  },
+  "rule_versions": {
+   "additionalProperties": {
+    "type": "string"
+   },
+   "title": "Rule Versions",
+   "type": "object"
+  },
+  "counts": {
+   "additionalProperties": {
+    "type": "integer"
+   },
+   "title": "Counts",
+   "type": "object"
+  },
+  "started_at": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Started At"
+  },
+  "finished_at": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Finished At"
+  }
+ },
+ "required": [
+  "id",
+  "dataset_id",
+  "status",
+  "snapshot_id",
+  "rule_versions",
+  "counts",
+  "started_at",
+  "finished_at"
+ ],
+ "title": "SurveillanceRunOut",
+ "type": "object"
+}

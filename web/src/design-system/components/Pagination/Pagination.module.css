@@ -1,0 +1,14 @@
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tz-space-3);
+  padding-block: var(--tz-space-3);
+}
+
+.summary {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-md);
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: center;
+}

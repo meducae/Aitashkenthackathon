@@ -1,0 +1,132 @@
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.25rem 1fr;
+  gap: var(--tz-space-3);
+  padding-block-end: var(--tz-space-5);
+}
+
+/* The spine: a hairline joining markers; solid where passed, dotted ahead. */
+.item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  inset-block: 1.25rem 0;
+  inset-inline-start: calc(0.625rem - var(--tz-border-width) / 2);
+  width: var(--tz-border-width);
+  background: var(--tz-color-border-strong);
+}
+
+.item[data-status='done']:not(:last-child)::before {
+  background: var(--tz-color-primary);
+}
+
+.item[data-status='pending']:not(:last-child)::before,
+.item[data-status='skipped']:not(:last-child)::before {
+  background: repeating-linear-gradient(to bottom, var(--tz-color-border-strong) 0 3px, transparent 3px 6px);
+}
+
+.marker {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-block-start: 0.125rem;
+  border: 2px solid var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-round);
+  background: var(--tz-color-surface);
+  color: var(--tz-color-on-primary);
+}
+
+/* Done: a filled brand-blue disc with a tick. */
+.item[data-status='done'] .marker {
+  border-color: var(--tz-color-primary-fill);
+  background: var(--tz-color-primary-fill);
+}
+
+/* Current: a ring with a dot. */
+.item[data-status='current'] .marker {
+  border-color: var(--tz-color-primary);
+}
+
+.item[data-status='current'] .marker::after {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--tz-radius-round);
+  background: var(--tz-color-primary);
+}
+
+/* Blocked: a filled red disc with a cross, so the state never rests on colour alone. */
+.item[data-status='blocked'] .marker {
+  border-color: var(--tz-color-critical);
+  background: var(--tz-color-critical);
+  color: var(--tz-color-on-critical);
+}
+
+.item[data-status='skipped'] .marker {
+  border-style: dashed;
+  background: var(--tz-color-surface-sunken);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-medium);
+}
+
+.item[data-status='pending'] .title,
+.item[data-status='skipped'] .title {
+  color: var(--tz-color-ink-3);
+  font-weight: var(--tz-weight-regular);
+}
+
+.item[data-status='current'] .title {
+  font-weight: var(--tz-weight-semibold);
+}
+
+.statusText {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.item[data-status='blocked'] .statusText {
+  color: var(--tz-color-critical);
+  font-weight: var(--tz-weight-medium);
+}
+
+.time {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.description {
+  margin-block-start: var(--tz-space-1);
+  color: var(--tz-color-ink-2);
+}
+
+.meta {
+  margin-block-start: var(--tz-space-1);
+  font-size: var(--tz-text-sm);
+}
+
+@media (forced-colors: active) {
+  .item[data-status='done'] .marker,
+  .item[data-status='blocked'] .marker {
+    background: CanvasText;
+    color: Canvas;
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "hypothesis_id": "H04",
+  "family": "supply",
+  "versions": [
+    {
+      "version": "1.0.0",
+      "methodology_version": "hypotheses/1.0.0",
+      "status": "active",
+      "title_uz": "Taklifning qisqarishi yoki uzilishi",
+      "title_en": "Supply reduction or supply disruption",
+      "mechanism_uz": "Mavjud taklifning qisqarishi kuzatilgan narx o‘sishi bilan bog‘liq.",
+      "applicable_event_types": ["sudden_price_increase", "persistent_price_increase", "structural_change_point", "offered_supply_reduction", "unusual_auction_premium", "analyst_interval"],
+      "applicable_market_types": ["exchange", "wholesale"],
+      "required_observations": [
+        {"requirement_id": "H04.R1", "kind": "observation", "label_uz": "Taklif yoki sotuv miqdorlari", "rule_uz": "Hodisa to‘plami, mahsuloti va sotuvchisi bo‘yicha obs.supply_observations qatorlari.", "parameters": {}},
+        {"requirement_id": "H04.R2", "kind": "observation", "label_uz": "Taklif qilingan miqdor", "rule_uz": "offered_qty (taklif). Faqat sotilgan miqdor bo‘lsa, taklif, bajarilgan savdo va qondirilmagan talab ajralmaydi: ko‘pi bilan INCONCLUSIVE.", "parameters": {}}
+      ],
+      "minimum_data_requirements": [
+        {"requirement_id": "H04.R3", "kind": "history", "label_uz": "Hodisagacha miqdor tarixi", "rule_uz": "Hodisagacha kamida 8 davr miqdor bilan; UZEX ochiq oynasida oynadan uzoqroq baza talab qilinsa, oyna sanalari bilan INSUFFICIENT_DATA (README qarori 18).", "parameters": {"min_periods": 8, "drop_quantile": 0.1}},
+        {"requirement_id": "H04.R4", "kind": "document", "label_uz": "Korxona zaxirasi va taklif rejasi", "rule_uz": "Zaxira va taklif hajmi haqidagi korxona ma’lumoti (ruxsat bilan).", "parameters": {}}
+      ],
+      "time_granularity": ["day", "week"],
+      "expected_implications_uz": ["Hodisa oynasida taklif qilingan miqdor o‘z tarixiy taqsimotining pastki qismiga tushgan va narx o‘sgan."],
+      "method_id": "supply.co_movement",
+      "method_version": "1.0.0",
+      "testing_methodology_uz": "Hodisa oynasidagi taklif miqdorining medianasi hodisagacha davrlarning taqsimoti bilan taqqoslanadi (10-persentil); miqdor va narx o‘zgarishlari birga harakati; sotilgan miqdorning o‘zi tanlangan qisqarish isboti emas.",
+      "supporting_conditions_uz": ["Taklif qilingan miqdor hodisa oynasida tarixiy 10-persentildan past va narx o‘sgan."],
+      "contradicting_conditions_uz": ["Taklif qilingan miqdor o‘zgarmagan yoki o‘sgan, narx esa o‘sgan."],
+      "known_confounders_uz": ["Talab o‘sishi ham sotuvni kamaytirmasdan narxni oshiradi.", "Bajarilgan savdo taklif emas."],
+      "alternative_hypothesis_ids": ["H13", "H05", "H12"],
+      "falsification_conditions_uz": ["Taklif barqaror yoki o‘sgan."],
+      "applicability_restrictions_uz": ["Faqat sotuv hajmining kamayishidan qasddan cheklash xulosa qilinmaydi."],
+      "evidence_request_templates": [
+        {"template_id": "H04.offered_supply", "requirement_id": "H04.R2", "requested_evidence_uz": "Mahsulot va davr bo‘yicha taklif qilingan (savdoga chiqarilgan) hajmlar: birja lotlari yoki korxona hisobi.", "reason_uz": "Sotilgan miqdor taklifni ham, talabni ham aks ettiradi; taklifni alohida ko‘rmasdan qisqarish baholanmaydi.", "expected_value_uz": "Taklif qisqarishi (H04) va auksion talab bosimini (H13) ajratadi.", "distinguishes": ["H04", "H13"], "default_availability": "public_source_not_ingested", "operational_relevance": 3, "practical_availability": 2},
+        {"template_id": "H04.inventory", "requirement_id": "H04.R4", "requested_evidence_uz": "Korxona ombor qoldiqlari va taklif rejasi (davr bo‘yicha).", "reason_uz": "Taklif kamayishi sababini (zaxira, ishlab chiqarish) faqat korxona ma’lumoti ko‘rsatadi.", "expected_value_uz": "Taklif uzilishi va korxonaga xos qarorni (H12) ajratadi.", "distinguishes": ["H04", "H12"], "default_availability": "requires_authorization", "operational_relevance": 2, "practical_availability": 1}
+      ],
+      "counterfactual_mechanism": "offered_supply",
+      "gates": []
+    }
+  ]
+}

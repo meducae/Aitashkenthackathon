@@ -1,0 +1,27 @@
+/* The intro site keeps its own dark theme (index.css). Workspace routes set html[data-surface='workspace'], which
+   switches the page canvas to the light design-system surfaces without touching the intro's styles. */
+html[data-surface='workspace'],
+html[data-surface='workspace'] body {
+  color-scheme: light;
+  background: var(--tz-color-canvas);
+  color: var(--tz-color-ink);
+  font-family: var(--tz-font-sans);
+  /* Every quantity in tabular figures, portalled dialogs, menus and toasts included (directive 08). */
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inline codes (ids, rule keys, permissions) as light chips on the workspace tokens. :where() keeps a bare `code`
+   specificity, so a screen's own code style refines this one. */
+:where(html[data-surface='workspace']) code {
+  padding: 1px 4px;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font-family: var(--tz-font-mono);
+  font-size: 0.92em;
+}
+
+.ws-boot {
+  min-height: 100svh;
+  background: var(--tz-color-canvas);
+}

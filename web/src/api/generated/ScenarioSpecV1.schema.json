@@ -1,0 +1,426 @@
+{
+ "$defs": {
+  "CoordinationTest": {
+   "additionalProperties": false,
+   "description": "Synthetic coordinated pricing for detector validation only (recorded in the hidden truth table).",
+   "properties": {
+    "owners": {
+     "maximum": 20,
+     "minimum": 2,
+     "title": "Owners",
+     "type": "integer"
+    },
+    "product_key": {
+     "title": "Product Key",
+     "type": "string"
+    },
+    "start_day": {
+     "minimum": 0,
+     "title": "Start Day",
+     "type": "integer"
+    },
+    "duration_days": {
+     "maximum": 365,
+     "minimum": 1,
+     "title": "Duration Days",
+     "type": "integer"
+    },
+    "move_pct": {
+     "maximum": 50.0,
+     "minimum": 0.1,
+     "title": "Move Pct",
+     "type": "number"
+    },
+    "repeat_every_days": {
+     "anyOf": [
+      {
+       "minimum": 2,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repeat Every Days"
+    }
+   },
+   "required": [
+    "owners",
+    "product_key",
+    "start_day",
+    "duration_days",
+    "move_pct"
+   ],
+   "title": "CoordinationTest",
+   "type": "object"
+  },
+  "DemandSpec": {
+   "additionalProperties": false,
+   "properties": {
+    "model": {
+     "default": "constant_elasticity",
+     "enum": [
+      "constant_elasticity",
+      "logit"
+     ],
+     "title": "Model",
+     "type": "string"
+    },
+    "elasticity": {
+     "default": -0.3,
+     "maximum": 0.0,
+     "minimum": -5.0,
+     "title": "Elasticity",
+     "type": "number"
+    },
+    "elasticity_ref": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Elasticity Ref"
+    }
+   },
+   "title": "DemandSpec",
+   "type": "object"
+  },
+  "PopulationSpec": {
+   "additionalProperties": false,
+   "properties": {
+    "owners": {
+     "maximum": 2000,
+     "minimum": 1,
+     "title": "Owners",
+     "type": "integer"
+    },
+    "branches_per_owner": {
+     "items": {
+      "type": "integer"
+     },
+     "maxItems": 20,
+     "minItems": 1,
+     "title": "Branches Per Owner",
+     "type": "array"
+    },
+    "regions": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 14,
+     "title": "Regions",
+     "type": "array"
+    },
+    "strategy_mix": {
+     "additionalProperties": {
+      "type": "number"
+     },
+     "title": "Strategy Mix",
+     "type": "object"
+    }
+   },
+   "required": [
+    "owners"
+   ],
+   "title": "PopulationSpec",
+   "type": "object"
+  },
+  "PricingSpec": {
+   "additionalProperties": false,
+   "properties": {
+    "rule": {
+     "const": "partial_adjustment",
+     "default": "partial_adjustment",
+     "title": "Rule",
+     "type": "string"
+    },
+    "adjustment_speed": {
+     "default": 0.3,
+     "exclusiveMinimum": 0.0,
+     "maximum": 1.0,
+     "title": "Adjustment Speed",
+     "type": "number"
+    },
+    "menu_cost_threshold_pct": {
+     "default": 1.0,
+     "maximum": 20.0,
+     "minimum": 0.0,
+     "title": "Menu Cost Threshold Pct",
+     "type": "number"
+    },
+    "asymmetry": {
+     "default": 1.0,
+     "maximum": 5.0,
+     "minimum": 0.2,
+     "title": "Asymmetry",
+     "type": "number"
+    },
+    "markup": {
+     "default": 0.12,
+     "maximum": 2.0,
+     "minimum": 0.0,
+     "title": "Markup",
+     "type": "number"
+    }
+   },
+   "title": "PricingSpec",
+   "type": "object"
+  },
+  "ShockSpec": {
+   "additionalProperties": false,
+   "properties": {
+    "target": {
+     "enum": [
+      "usd_uzs",
+      "inflation",
+      "wholesale_price",
+      "offered_supply",
+      "import_cost",
+      "fuel_transport",
+      "tax_tariff",
+      "seasonal_demand",
+      "local_demand",
+      "competitor_entry",
+      "competitor_exit",
+      "pricing_behavior"
+     ],
+     "title": "Target",
+     "type": "string"
+    },
+    "unit": {
+     "enum": [
+      "percent_change",
+      "percentage_points",
+      "absolute",
+      "count",
+      "trajectory"
+     ],
+     "title": "Unit",
+     "type": "string"
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Value"
+    },
+    "trajectory": {
+     "items": {
+      "$ref": "#/$defs/TrajectoryPoint"
+     },
+     "maxItems": 1000,
+     "title": "Trajectory",
+     "type": "array"
+    },
+    "start_day": {
+     "minimum": 0,
+     "title": "Start Day",
+     "type": "integer"
+    },
+    "end_day": {
+     "anyOf": [
+      {
+       "minimum": 0,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "End Day"
+    },
+    "product_keys": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 30,
+     "title": "Product Keys",
+     "type": "array"
+    },
+    "regions": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 14,
+     "title": "Regions",
+     "type": "array"
+    },
+    "channel": {
+     "anyOf": [
+      {
+       "enum": [
+        "costs",
+        "demand",
+        "wholesale",
+        "fx_pass_through",
+        "supply",
+        "structure",
+        "behavior"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Channel"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "maxLength": 400,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    }
+   },
+   "required": [
+    "target",
+    "unit",
+    "start_day"
+   ],
+   "title": "ShockSpec",
+   "type": "object"
+  },
+  "TrajectoryPoint": {
+   "additionalProperties": false,
+   "properties": {
+    "day": {
+     "minimum": 0,
+     "title": "Day",
+     "type": "integer"
+    },
+    "value": {
+     "title": "Value",
+     "type": "number"
+    }
+   },
+   "required": [
+    "day",
+    "value"
+   ],
+   "title": "TrajectoryPoint",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "spec_version": {
+   "const": "scenario.v1",
+   "default": "scenario.v1",
+   "title": "Spec Version",
+   "type": "string"
+  },
+  "name": {
+   "maxLength": 160,
+   "minLength": 3,
+   "title": "Name",
+   "type": "string"
+  },
+  "products": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 30,
+   "minItems": 1,
+   "title": "Products",
+   "type": "array"
+  },
+  "regions": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 14,
+   "title": "Regions",
+   "type": "array"
+  },
+  "start_date": {
+   "format": "date",
+   "title": "Start Date",
+   "type": "string"
+  },
+  "horizon_days": {
+   "maximum": 1095,
+   "minimum": 7,
+   "title": "Horizon Days",
+   "type": "integer"
+  },
+  "parameter_set_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Parameter Set Id"
+  },
+  "population": {
+   "$ref": "#/$defs/PopulationSpec"
+  },
+  "demand": {
+   "$ref": "#/$defs/DemandSpec"
+  },
+  "pricing": {
+   "$ref": "#/$defs/PricingSpec"
+  },
+  "shocks": {
+   "items": {
+    "$ref": "#/$defs/ShockSpec"
+   },
+   "maxItems": 50,
+   "title": "Shocks",
+   "type": "array"
+  },
+  "coordination_tests": {
+   "items": {
+    "$ref": "#/$defs/CoordinationTest"
+   },
+   "maxItems": 10,
+   "title": "Coordination Tests",
+   "type": "array"
+  },
+  "seed": {
+   "default": 20261202,
+   "minimum": 0,
+   "title": "Seed",
+   "type": "integer"
+  },
+  "replicates": {
+   "default": 20,
+   "maximum": 500,
+   "minimum": 1,
+   "title": "Replicates",
+   "type": "integer"
+  }
+ },
+ "required": [
+  "name",
+  "products",
+  "start_date",
+  "horizon_days",
+  "population"
+ ],
+ "title": "ScenarioSpecV1",
+ "type": "object"
+}

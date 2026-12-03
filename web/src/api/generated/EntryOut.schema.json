@@ -1,0 +1,293 @@
+{
+ "$defs": {
+  "EntryCoverage": {
+   "properties": {
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "period_start": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period Start"
+    },
+    "period_end": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period End"
+    }
+   },
+   "required": [
+    "dataset_id",
+    "data_class",
+    "label"
+   ],
+   "title": "EntryCoverage",
+   "type": "object"
+  },
+  "ExchangeCheck": {
+   "description": "What the public exchange shows for an exchange_listed entry, from obs.exchange_coverage of the current snapshot\n(contract 2.4.0): observed (exchange prices stored), listed_no_prices (active contracts on the newest complete\nuzex.uz listing, no price stored) or no_public_exchange_data (none on that listing under our name rules, no price).",
+   "properties": {
+    "status": {
+     "enum": [
+      "observed",
+      "listed_no_prices",
+      "no_public_exchange_data"
+     ],
+     "title": "Status",
+     "type": "string"
+    },
+    "checked_on": {
+     "format": "date",
+     "title": "Checked On",
+     "type": "string"
+    },
+    "contracts_listed": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Contracts Listed"
+    },
+    "note_uz": {
+     "title": "Note Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "status",
+    "checked_on",
+    "contracts_listed",
+    "note_uz"
+   ],
+   "title": "ExchangeCheck",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  }
+ },
+ "properties": {
+  "id": {
+   "title": "Id",
+   "type": "string"
+  },
+  "registry_id": {
+   "enum": [
+    "exchange_listed",
+    "essential_goods"
+   ],
+   "title": "Registry Id",
+   "type": "string"
+  },
+  "position": {
+   "title": "Position",
+   "type": "string"
+  },
+  "official_name": {
+   "title": "Official Name",
+   "type": "string"
+  },
+  "name_uz": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Name Uz"
+  },
+  "name_uzc": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Name Uzc"
+  },
+  "name_ru": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Name Ru"
+  },
+  "classification_code": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Classification Code"
+  },
+  "applicability": {
+   "enum": [
+    "wholesale",
+    "retail",
+    "both"
+   ],
+   "title": "Applicability",
+   "type": "string"
+  },
+  "units": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Units",
+   "type": "array"
+  },
+  "footnotes": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Footnotes",
+   "type": "array"
+  },
+  "status": {
+   "enum": [
+    "verified_from_source",
+    "team_list_unverified",
+    "expired",
+    "superseded"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "effective_from": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Effective From"
+  },
+  "effective_to": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Effective To"
+  },
+  "document_slug": {
+   "title": "Document Slug",
+   "type": "string"
+  },
+  "edition_date": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Edition Date"
+  },
+  "product_ids": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Product Ids",
+   "type": "array"
+  },
+  "coverage": {
+   "items": {
+    "$ref": "#/$defs/EntryCoverage"
+   },
+   "title": "Coverage",
+   "type": "array"
+  },
+  "exchange_check": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/ExchangeCheck"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  }
+ },
+ "required": [
+  "id",
+  "registry_id",
+  "position",
+  "official_name",
+  "name_uz",
+  "name_uzc",
+  "name_ru",
+  "classification_code",
+  "applicability",
+  "units",
+  "footnotes",
+  "status",
+  "effective_from",
+  "effective_to",
+  "document_slug",
+  "edition_date",
+  "product_ids",
+  "coverage"
+ ],
+ "title": "EntryOut",
+ "type": "object"
+}

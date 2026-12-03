@@ -1,0 +1,1399 @@
+{
+ "$defs": {
+  "AnalyticalAction": {
+   "properties": {
+    "action_id": {
+     "title": "Action Id",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "reason_uz": {
+     "title": "Reason Uz",
+     "type": "string"
+    },
+    "hypothesis_ids": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Hypothesis Ids",
+     "type": "array"
+    },
+    "parameters": {
+     "additionalProperties": true,
+     "title": "Parameters",
+     "type": "object"
+    }
+   },
+   "required": [
+    "action_id",
+    "label_uz",
+    "reason_uz",
+    "hypothesis_ids"
+   ],
+   "title": "AnalyticalAction",
+   "type": "object"
+  },
+  "AnalyticalTestResult": {
+   "properties": {
+    "test_id": {
+     "title": "Test Id",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "method_id": {
+     "title": "Method Id",
+     "type": "string"
+    },
+    "method_version": {
+     "title": "Method Version",
+     "type": "string"
+    },
+    "outcome": {
+     "enum": [
+      "supports",
+      "consistent",
+      "contradicts",
+      "inconclusive",
+      "not_run"
+     ],
+     "title": "Outcome",
+     "type": "string"
+    },
+    "statistics": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Statistics",
+     "type": "object"
+    },
+    "reason_uz": {
+     "title": "Reason Uz",
+     "type": "string"
+    },
+    "evidence_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Evidence Ids",
+     "type": "array"
+    }
+   },
+   "required": [
+    "test_id",
+    "label_uz",
+    "method_id",
+    "method_version",
+    "outcome",
+    "statistics",
+    "reason_uz",
+    "evidence_ids"
+   ],
+   "title": "AnalyticalTestResult",
+   "type": "object"
+  },
+  "BenchmarkDefinition": {
+   "description": "The comparison set behind a benchmark test (H01 common shock, H08, H09, H11).",
+   "properties": {
+    "rule_uz": {
+     "title": "Rule Uz",
+     "type": "string"
+    },
+    "members": {
+     "items": {
+      "$ref": "#/$defs/BenchmarkMember"
+     },
+     "title": "Members",
+     "type": "array"
+    },
+    "excluded": {
+     "items": {
+      "$ref": "#/$defs/BenchmarkExclusion"
+     },
+     "title": "Excluded",
+     "type": "array"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "price_type": {
+     "title": "Price Type",
+     "type": "string"
+    },
+    "freq": {
+     "enum": [
+      "day",
+      "week",
+      "month"
+     ],
+     "title": "Freq",
+     "type": "string"
+    },
+    "comparability_note_uz": {
+     "title": "Comparability Note Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "rule_uz",
+    "members",
+    "excluded",
+    "data_class",
+    "price_type",
+    "freq",
+    "comparability_note_uz"
+   ],
+   "title": "BenchmarkDefinition",
+   "type": "object"
+  },
+  "BenchmarkExclusion": {
+   "properties": {
+    "unit_id": {
+     "title": "Unit Id",
+     "type": "string"
+    },
+    "reason_uz": {
+     "title": "Reason Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "unit_id",
+    "reason_uz"
+   ],
+   "title": "BenchmarkExclusion",
+   "type": "object"
+  },
+  "BenchmarkMember": {
+   "properties": {
+    "unit_id": {
+     "title": "Unit Id",
+     "type": "string"
+    },
+    "entity_ids": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Entity Ids",
+     "type": "array"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    }
+   },
+   "required": [
+    "unit_id",
+    "entity_ids",
+    "label"
+   ],
+   "title": "BenchmarkMember",
+   "type": "object"
+  },
+  "ComputedMetric": {
+   "properties": {
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "integer"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Value"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    },
+    "interval": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Uncertainty"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "evidence_id": {
+     "title": "Evidence Id",
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "label_uz",
+    "value",
+    "evidence_id"
+   ],
+   "title": "ComputedMetric",
+   "type": "object"
+  },
+  "DataRequirementState": {
+   "properties": {
+    "requirement_id": {
+     "title": "Requirement Id",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "met": {
+     "title": "Met",
+     "type": "boolean"
+    },
+    "detail_uz": {
+     "title": "Detail Uz",
+     "type": "string"
+    },
+    "availability": {
+     "enum": [
+      "available_in_snapshot",
+      "public_source_not_ingested",
+      "requires_authorization",
+      "analyst_can_provide",
+      "not_in_platform"
+     ],
+     "title": "Availability",
+     "type": "string"
+    }
+   },
+   "required": [
+    "requirement_id",
+    "label_uz",
+    "met",
+    "detail_uz",
+    "availability"
+   ],
+   "title": "DataRequirementState",
+   "type": "object"
+  },
+  "DatasetVersion": {
+   "properties": {
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "snapshot_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Snapshot Id"
+    },
+    "source_files": {
+     "items": {
+      "$ref": "#/$defs/EventSourceFile"
+     },
+     "title": "Source Files",
+     "type": "array"
+    },
+    "publication_lag_days": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Publication Lag Days"
+    },
+    "publication_basis": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Publication Basis"
+    }
+   },
+   "required": [
+    "dataset_id",
+    "data_class",
+    "snapshot_id"
+   ],
+   "title": "DatasetVersion",
+   "type": "object"
+  },
+  "DateRange": {
+   "properties": {
+    "start": {
+     "format": "date",
+     "title": "Start",
+     "type": "string"
+    },
+    "end": {
+     "format": "date",
+     "title": "End",
+     "type": "string"
+    }
+   },
+   "required": [
+    "start",
+    "end"
+   ],
+   "title": "DateRange",
+   "type": "object"
+  },
+  "EvaluationReviewOut": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "kind": {
+     "title": "Kind",
+     "type": "string"
+    },
+    "note": {
+     "title": "Note",
+     "type": "string"
+    },
+    "created_by": {
+     "$ref": "#/$defs/UserRef"
+    },
+    "created_at": {
+     "format": "date-time",
+     "title": "Created At",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "kind",
+    "note",
+    "created_by",
+    "created_at"
+   ],
+   "title": "EvaluationReviewOut",
+   "type": "object"
+  },
+  "EventSourceFile": {
+   "properties": {
+    "file_id": {
+     "title": "File Id",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Sha256",
+     "type": "string"
+    },
+    "retrieved_at": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Retrieved At"
+    }
+   },
+   "required": [
+    "file_id",
+    "name",
+    "sha256"
+   ],
+   "title": "EventSourceFile",
+   "type": "object"
+  },
+  "EvidenceLink": {
+   "properties": {
+    "evidence_id": {
+     "title": "Evidence Id",
+     "type": "string"
+    },
+    "relationship": {
+     "enum": [
+      "SUPPORTS",
+      "CONTRADICTS",
+      "CONSISTENT_WITH",
+      "REQUIRES",
+      "DEPENDS_ON",
+      "ALTERNATIVE_TO",
+      "DERIVED_FROM",
+      "UNRESOLVED"
+     ],
+     "title": "Relationship",
+     "type": "string"
+    },
+    "shared_with": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Shared With",
+     "type": "array"
+    },
+    "dependent_via": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Dependent Via",
+     "type": "array"
+    },
+    "independent": {
+     "title": "Independent",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "evidence_id",
+    "relationship",
+    "independent"
+   ],
+   "title": "EvidenceLink",
+   "type": "object"
+  },
+  "HypothesisEvaluation": {
+   "properties": {
+    "evaluation_id": {
+     "title": "Evaluation Id",
+     "type": "string"
+    },
+    "run_id": {
+     "title": "Run Id",
+     "type": "string"
+    },
+    "investigation_id": {
+     "title": "Investigation Id",
+     "type": "string"
+    },
+    "event_id": {
+     "title": "Event Id",
+     "type": "string"
+    },
+    "hypothesis_id": {
+     "pattern": "^H[0-9]{2}$",
+     "title": "Hypothesis Id",
+     "type": "string"
+    },
+    "hypothesis_version": {
+     "title": "Hypothesis Version",
+     "type": "string"
+    },
+    "methodology_version": {
+     "title": "Methodology Version",
+     "type": "string"
+    },
+    "contract_version": {
+     "default": "hypotheses.v1",
+     "title": "Contract Version",
+     "type": "string"
+    },
+    "title_uz": {
+     "title": "Title Uz",
+     "type": "string"
+    },
+    "mechanism_uz": {
+     "title": "Mechanism Uz",
+     "type": "string"
+    },
+    "evaluation_status": {
+     "enum": [
+      "NOT_APPLICABLE",
+      "NOT_EVALUATED",
+      "INSUFFICIENT_DATA",
+      "EVALUATED",
+      "FAILED"
+     ],
+     "title": "Evaluation Status",
+     "type": "string"
+    },
+    "evidence_assessment": {
+     "anyOf": [
+      {
+       "enum": [
+        "SUPPORTING_EVIDENCE",
+        "CONSISTENT_WITH_AVAILABLE_DATA",
+        "MIXED_EVIDENCE",
+        "CONTRADICTING_EVIDENCE",
+        "INCONCLUSIVE"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Evidence Assessment"
+    },
+    "status_reason_uz": {
+     "title": "Status Reason Uz",
+     "type": "string"
+    },
+    "method_id": {
+     "title": "Method Id",
+     "type": "string"
+    },
+    "method_version": {
+     "title": "Method Version",
+     "type": "string"
+    },
+    "applicability_reason_uz": {
+     "title": "Applicability Reason Uz",
+     "type": "string"
+    },
+    "gated_by": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Gated By",
+     "type": "array"
+    },
+    "required_data": {
+     "items": {
+      "$ref": "#/$defs/DataRequirementState"
+     },
+     "title": "Required Data",
+     "type": "array"
+    },
+    "available_data": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Available Data",
+     "type": "array"
+    },
+    "missing_data": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Missing Data",
+     "type": "array"
+    },
+    "supporting_evidence": {
+     "items": {
+      "$ref": "#/$defs/EvidenceLink"
+     },
+     "title": "Supporting Evidence",
+     "type": "array"
+    },
+    "contradicting_evidence": {
+     "items": {
+      "$ref": "#/$defs/EvidenceLink"
+     },
+     "title": "Contradicting Evidence",
+     "type": "array"
+    },
+    "consistent_evidence": {
+     "items": {
+      "$ref": "#/$defs/EvidenceLink"
+     },
+     "title": "Consistent Evidence",
+     "type": "array"
+    },
+    "unresolved_evidence": {
+     "items": {
+      "$ref": "#/$defs/EvidenceLink"
+     },
+     "title": "Unresolved Evidence",
+     "type": "array"
+    },
+    "tests": {
+     "items": {
+      "$ref": "#/$defs/AnalyticalTestResult"
+     },
+     "title": "Tests",
+     "type": "array"
+    },
+    "computed_metrics": {
+     "items": {
+      "$ref": "#/$defs/ComputedMetric"
+     },
+     "title": "Computed Metrics",
+     "type": "array"
+    },
+    "benchmark_reference": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/BenchmarkDefinition"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "model_reference": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ModelReference"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "uncertainty": {
+     "items": {
+      "$ref": "#/$defs/UncertaintyItem"
+     },
+     "title": "Uncertainty",
+     "type": "array"
+    },
+    "observation_coverage": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ObservationCoverage"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "confounding_factors_uz": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Confounding Factors Uz",
+     "type": "array"
+    },
+    "competing_hypothesis_ids": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Competing Hypothesis Ids",
+     "type": "array"
+    },
+    "limitations_uz": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Limitations Uz",
+     "type": "array"
+    },
+    "recommended_evidence_requests": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Recommended Evidence Requests",
+     "type": "array"
+    },
+    "recommended_analytical_actions": {
+     "items": {
+      "$ref": "#/$defs/AnalyticalAction"
+     },
+     "title": "Recommended Analytical Actions",
+     "type": "array"
+    },
+    "source_observation_ids": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 500,
+     "title": "Source Observation Ids",
+     "type": "array"
+    },
+    "source_observation_count": {
+     "title": "Source Observation Count",
+     "type": "integer"
+    },
+    "source_dataset_versions": {
+     "items": {
+      "$ref": "#/$defs/DatasetVersion"
+     },
+     "title": "Source Dataset Versions",
+     "type": "array"
+    },
+    "data_origin": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "demo": {
+     "default": false,
+     "title": "Demo",
+     "type": "boolean"
+    },
+    "mode": {
+     "enum": [
+      "observed",
+      "synthetic_evaluation",
+      "simulation"
+     ],
+     "title": "Mode",
+     "type": "string"
+    },
+    "as_of": {
+     "format": "date",
+     "title": "As Of",
+     "type": "string"
+    },
+    "snapshot_id": {
+     "title": "Snapshot Id",
+     "type": "string"
+    },
+    "retrospective": {
+     "title": "Retrospective",
+     "type": "boolean"
+    },
+    "retrospective_reasons_uz": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Retrospective Reasons Uz",
+     "type": "array"
+    },
+    "execution_timestamp": {
+     "format": "date-time",
+     "title": "Execution Timestamp",
+     "type": "string"
+    },
+    "result_sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Result Sha256",
+     "type": "string"
+    },
+    "reviews": {
+     "items": {
+      "$ref": "#/$defs/EvaluationReviewOut"
+     },
+     "title": "Reviews",
+     "type": "array"
+    }
+   },
+   "required": [
+    "evaluation_id",
+    "run_id",
+    "investigation_id",
+    "event_id",
+    "hypothesis_id",
+    "hypothesis_version",
+    "methodology_version",
+    "title_uz",
+    "mechanism_uz",
+    "evaluation_status",
+    "evidence_assessment",
+    "status_reason_uz",
+    "method_id",
+    "method_version",
+    "applicability_reason_uz",
+    "required_data",
+    "available_data",
+    "missing_data",
+    "supporting_evidence",
+    "contradicting_evidence",
+    "consistent_evidence",
+    "unresolved_evidence",
+    "tests",
+    "computed_metrics",
+    "benchmark_reference",
+    "model_reference",
+    "uncertainty",
+    "observation_coverage",
+    "confounding_factors_uz",
+    "competing_hypothesis_ids",
+    "limitations_uz",
+    "recommended_evidence_requests",
+    "recommended_analytical_actions",
+    "source_observation_count",
+    "source_dataset_versions",
+    "data_origin",
+    "mode",
+    "as_of",
+    "snapshot_id",
+    "retrospective",
+    "execution_timestamp",
+    "result_sha256"
+   ],
+   "title": "HypothesisEvaluation",
+   "type": "object"
+  },
+  "ModelReference": {
+   "properties": {
+    "kind": {
+     "enum": [
+      "price_explanation",
+      "lag_model",
+      "seasonal_profile",
+      "residual_correlation",
+      "rule",
+      "none"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Id"
+    },
+    "model_version": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Model Version"
+    },
+    "fit_window": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/DateRange"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "diagnostics": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Diagnostics",
+     "type": "object"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "model_version"
+   ],
+   "title": "ModelReference",
+   "type": "object"
+  },
+  "ObservationCoverage": {
+   "properties": {
+    "observed": {
+     "title": "Observed",
+     "type": "integer"
+    },
+    "expected": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Expected"
+    },
+    "missing": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Missing"
+    },
+    "calendar_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Calendar Id"
+    },
+    "calendar_basis": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Calendar Basis"
+    },
+    "gaps": {
+     "items": {
+      "$ref": "#/$defs/DateRange"
+     },
+     "title": "Gaps",
+     "type": "array"
+    }
+   },
+   "required": [
+    "observed",
+    "expected",
+    "missing",
+    "calendar_id",
+    "calendar_basis"
+   ],
+   "title": "ObservationCoverage",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  },
+  "Uncertainty": {
+   "properties": {
+    "se": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Se"
+    },
+    "ci_low": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Ci Low"
+    },
+    "ci_high": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Ci High"
+    },
+    "level": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Level"
+    },
+    "method": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Method"
+    }
+   },
+   "title": "Uncertainty",
+   "type": "object"
+  },
+  "UncertaintyItem": {
+   "properties": {
+    "kind": {
+     "enum": [
+      "prediction_interval",
+      "parameter_interval",
+      "sensitivity_range",
+      "model_disagreement",
+      "data_coverage",
+      "unidentified_factor",
+      "simulation_range"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "low": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Low"
+    },
+    "high": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "High"
+    },
+    "level": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Level"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    },
+    "note_uz": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note Uz"
+    },
+    "evidence_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Evidence Id"
+    }
+   },
+   "required": [
+    "kind",
+    "label_uz"
+   ],
+   "title": "UncertaintyItem",
+   "type": "object"
+  },
+  "UserRef": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "username": {
+     "title": "Username",
+     "type": "string"
+    },
+    "display_name": {
+     "title": "Display Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "username",
+    "display_name"
+   ],
+   "title": "UserRef",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "run_id": {
+   "title": "Run Id",
+   "type": "string"
+  },
+  "case_id": {
+   "title": "Case Id",
+   "type": "string"
+  },
+  "event_id": {
+   "title": "Event Id",
+   "type": "string"
+  },
+  "parent_run_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Parent Run Id"
+  },
+  "trigger": {
+   "enum": [
+    "initial",
+    "recalculate",
+    "evidence_update",
+    "snapshot_update",
+    "registry_update"
+   ],
+   "title": "Trigger",
+   "type": "string"
+  },
+  "mode": {
+   "enum": [
+    "observed",
+    "synthetic_evaluation",
+    "simulation"
+   ],
+   "title": "Mode",
+   "type": "string"
+  },
+  "demo": {
+   "default": false,
+   "title": "Demo",
+   "type": "boolean"
+  },
+  "snapshot_id": {
+   "title": "Snapshot Id",
+   "type": "string"
+  },
+  "as_of": {
+   "format": "date",
+   "title": "As Of",
+   "type": "string"
+  },
+  "retrospective": {
+   "title": "Retrospective",
+   "type": "boolean"
+  },
+  "retrospective_reasons_uz": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Retrospective Reasons Uz",
+   "type": "array"
+  },
+  "source_dataset_versions": {
+   "items": {
+    "$ref": "#/$defs/DatasetVersion"
+   },
+   "title": "Source Dataset Versions",
+   "type": "array"
+  },
+  "registry_versions": {
+   "additionalProperties": {
+    "type": "string"
+   },
+   "title": "Registry Versions",
+   "type": "object"
+  },
+  "methodology_version": {
+   "title": "Methodology Version",
+   "type": "string"
+  },
+  "code_version": {
+   "title": "Code Version",
+   "type": "string"
+  },
+  "method_versions": {
+   "additionalProperties": {
+    "type": "string"
+   },
+   "title": "Method Versions",
+   "type": "object"
+  },
+  "analyst_evidence_ids": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Analyst Evidence Ids",
+   "type": "array"
+  },
+  "inherited_from": {
+   "additionalProperties": {
+    "type": "string"
+   },
+   "title": "Inherited From",
+   "type": "object"
+  },
+  "status": {
+   "enum": [
+    "succeeded",
+    "partial"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "stale": {
+   "title": "Stale",
+   "type": "boolean"
+  },
+  "stale_reasons_uz": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Stale Reasons Uz",
+   "type": "array"
+  },
+  "created_by": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/UserRef"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "created_at": {
+   "format": "date-time",
+   "title": "Created At",
+   "type": "string"
+  },
+  "evaluations": {
+   "items": {
+    "$ref": "#/$defs/HypothesisEvaluation"
+   },
+   "title": "Evaluations",
+   "type": "array"
+  }
+ },
+ "required": [
+  "run_id",
+  "case_id",
+  "event_id",
+  "parent_run_id",
+  "trigger",
+  "mode",
+  "snapshot_id",
+  "as_of",
+  "retrospective",
+  "source_dataset_versions",
+  "registry_versions",
+  "methodology_version",
+  "code_version",
+  "method_versions",
+  "analyst_evidence_ids",
+  "status",
+  "stale",
+  "stale_reasons_uz",
+  "created_by",
+  "created_at",
+  "evaluations"
+ ],
+ "title": "HypothesisRunOut",
+ "type": "object"
+}

@@ -1,0 +1,95 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "dataset_id": {
+   "title": "Dataset Id",
+   "type": "string"
+  },
+  "kind": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 20,
+   "title": "Kind",
+   "type": "array"
+  },
+  "product_key": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 20,
+   "title": "Product Key",
+   "type": "array"
+  },
+  "entity_id": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 200,
+   "title": "Entity Id",
+   "type": "array"
+  },
+  "tier": {
+   "anyOf": [
+    {
+     "enum": [
+      "high",
+      "medium",
+      "low",
+      "info"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Tier"
+  },
+  "date_from": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Date From"
+  },
+  "date_to": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Date To"
+  },
+  "limit": {
+   "default": 50,
+   "maximum": 500,
+   "minimum": 1,
+   "title": "Limit",
+   "type": "integer"
+  },
+  "offset": {
+   "default": 0,
+   "minimum": 0,
+   "title": "Offset",
+   "type": "integer"
+  }
+ },
+ "required": [
+  "dataset_id"
+ ],
+ "title": "SignalQuery",
+ "type": "object"
+}

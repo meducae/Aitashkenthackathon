@@ -1,0 +1,72 @@
+/* A page section is a GoInvest panel: white, a hairline in the border token, 24 px corners, no shadow. A level-3
+   section inside a panel is a plain titled block; level 4 is a quiet sub-group. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  min-width: 0;
+  padding: var(--tz-space-5);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+}
+
+@media (min-width: 768px) {
+  .section {
+    padding: var(--tz-space-6);
+  }
+}
+
+.section .section,
+.section[data-level='3'],
+.section[data-level='4'] {
+  padding: 0;
+  border: 0;
+  border-radius: var(--tz-radius-none);
+  background: transparent;
+}
+
+.section[data-level='3'] {
+  padding-block-start: var(--tz-space-4);
+  border-block-start: var(--tz-border-width) solid var(--tz-color-border);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tz-space-3);
+}
+
+.title {
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-base);
+  font-weight: var(--tz-weight-bold);
+  letter-spacing: -0.01em;
+}
+
+.section[data-level='3'] .title {
+  font-size: var(--tz-text-base);
+}
+
+.section[data-level='4'] .title {
+  font-size: var(--tz-text-md);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2);
+}
+
+.description {
+  margin-block-start: calc(-1 * var(--tz-space-2));
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-md);
+}
+
+.body {
+  min-width: 0;
+  padding-block-start: var(--tz-space-1);
+}

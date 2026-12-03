@@ -1,0 +1,25 @@
+.spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  animation: tz-spin calc(var(--tz-motion-control) * 5) linear infinite;
+}
+
+.track {
+  opacity: 0.2;
+}
+
+.standalone {
+  display: inline-flex;
+  align-items: center;
+  color: var(--tz-color-primary);
+}
+
+@keyframes tz-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* One turn takes 0.9 s, written as five --tz-motion-control steps: reduced motion sets every motion token to 0, so the
+   turn stops and the ring rests visibly. */

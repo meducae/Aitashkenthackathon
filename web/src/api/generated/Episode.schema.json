@@ -1,0 +1,163 @@
+{
+ "properties": {
+  "id": {
+   "title": "Id",
+   "type": "string"
+  },
+  "episode_key": {
+   "title": "Episode Key",
+   "type": "string"
+  },
+  "dataset_id": {
+   "title": "Dataset Id",
+   "type": "string"
+  },
+  "data_class": {
+   "title": "Data Class",
+   "type": "string"
+  },
+  "series_key": {
+   "title": "Series Key",
+   "type": "string"
+  },
+  "entity_id": {
+   "title": "Entity Id",
+   "type": "string"
+  },
+  "entity_label": {
+   "title": "Entity Label",
+   "type": "string"
+  },
+  "product_key": {
+   "title": "Product Key",
+   "type": "string"
+  },
+  "price_type": {
+   "title": "Price Type",
+   "type": "string"
+  },
+  "mode": {
+   "enum": [
+    "strict",
+    "non_decreasing",
+    "flat_interrupted"
+   ],
+   "title": "Mode",
+   "type": "string"
+  },
+  "before_date": {
+   "format": "date",
+   "title": "Before Date",
+   "type": "string"
+  },
+  "start_date": {
+   "format": "date",
+   "title": "Start Date",
+   "type": "string"
+  },
+  "end_date": {
+   "format": "date",
+   "title": "End Date",
+   "type": "string"
+  },
+  "before_price": {
+   "title": "Before Price",
+   "type": "string"
+  },
+  "end_price": {
+   "title": "End Price",
+   "type": "string"
+  },
+  "cumulative_pct": {
+   "title": "Cumulative Pct",
+   "type": "number"
+  },
+  "increases": {
+   "title": "Increases",
+   "type": "integer"
+  },
+  "observed_days": {
+   "title": "Observed Days",
+   "type": "integer"
+  },
+  "calendar_days": {
+   "title": "Calendar Days",
+   "type": "integer"
+  },
+  "missing_trading_days": {
+   "title": "Missing Trading Days",
+   "type": "integer"
+  },
+  "status": {
+   "enum": [
+    "ongoing",
+    "closed"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "rule_version": {
+   "title": "Rule Version",
+   "type": "string"
+  },
+  "observation_ids": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Observation Ids",
+   "type": "array"
+  },
+  "last_observation_date": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Last Observation Date"
+  },
+  "stale": {
+   "default": false,
+   "title": "Stale",
+   "type": "boolean"
+  },
+  "signal_ids": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Signal Ids",
+   "type": "array"
+  }
+ },
+ "required": [
+  "id",
+  "episode_key",
+  "dataset_id",
+  "data_class",
+  "series_key",
+  "entity_id",
+  "entity_label",
+  "product_key",
+  "price_type",
+  "mode",
+  "before_date",
+  "start_date",
+  "end_date",
+  "before_price",
+  "end_price",
+  "cumulative_pct",
+  "increases",
+  "observed_days",
+  "calendar_days",
+  "missing_trading_days",
+  "status",
+  "rule_version",
+  "observation_ids"
+ ],
+ "title": "Episode",
+ "type": "object"
+}

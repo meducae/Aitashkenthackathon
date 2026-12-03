@@ -1,0 +1,56 @@
+id: 1
+event: run.started
+data: {"type":"run.started","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","turn_id":"01a236c7-b9a8-777c-a010-8dea8e298bf7","mode":"standard","model":"claude-sonnet-5-5","started_at":"2026-12-02T12:43:08.589902Z"}
+
+id: 2
+event: tool.started
+data: {"type":"tool.started","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","call_id":"01a236c7-bbfe-7c75-b96d-cdc21d4ef550","seq":1,"tool":"list_available_datasets","label_uz":"Mavjud ma’lumot to‘plamlari aniqlanmoqda","started_at":"2026-12-02T12:43:09.182659Z"}
+
+id: 3
+event: tool.finished
+data: {"type":"tool.finished","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","call_id":"01a236c7-bbfe-7c75-b96d-cdc21d4ef550","seq":1,"tool":"list_available_datasets","status":"succeeded","finished_at":"2026-12-02T12:43:09.240878Z","duration_ms":58,"result_ids":["01a236c7-bc20-722c-8f03-01c7d7efc751","01a236c7-bc28-7877-bcb6-940db65295c9","01a236c7-bc2b-7131-b3e8-b90586eeff3f","01a236c7-bc2c-7a96-bb74-e2a02a06d7e7","01a236c7-bc2d-726a-b168-32f47ad79ff3","01a236c7-bc2e-7358-9306-d40434f34bd8"],"row_count":11,"message_uz":null}
+
+id: 4
+event: tool.started
+data: {"type":"tool.started","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","call_id":"01a236c7-bd49-7afa-9f87-7718b53812b4","seq":2,"tool":"get_observed_price_series","label_uz":"Tarixiy kuzatuvlar olinmoqda","started_at":"2026-12-02T12:43:09.513229Z"}
+
+id: 5
+event: tool.finished
+data: {"type":"tool.finished","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","call_id":"01a236c7-bd49-7afa-9f87-7718b53812b4","seq":2,"tool":"get_observed_price_series","status":"succeeded","finished_at":"2026-12-02T12:43:09.530339Z","duration_ms":17,"result_ids":["01a236c7-bd53-7245-8310-5ac218a6b8d7"],"row_count":5,"message_uz":null}
+
+id: 6
+event: block
+data: {"type":"block","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","seq":1,"block":{"type":"summary","text":"uzex.uz haftalik birja kotirovkalarida shakar (TS-2) narxi ko‘rsatildi. Bu birja kotirovkasi, chakana narx emas.","refs":[{"result_id":"01a236c7-bd53-7245-8310-5ac218a6b8d7","path":null}]}}
+
+id: 7
+event: block
+data: {"type":"block","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","seq":2,"block":{"type":"key_metric","label":"Oxirgi haftadagi kotirovka","ref":{"result_id":"01a236c7-bd53-7245-8310-5ac218a6b8d7","path":"column.value.last"},"format":"money","unit":null,"comparison":{"result_id":"01a236c7-bd53-7245-8310-5ac218a6b8d7","path":"column.value.first"},"comparison_label":"Birinchi hafta","value":"11920000","comparison_value":"11895000"}}
+
+id: 8
+event: block
+data: {"type":"block","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","seq":3,"block":{"type":"chart","chart":{"protocol_version":"chart.v1","chart_id":"01a236c7-c18b-70bb-bd5c-e32f08c48269","analysis_run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","chart_type":"line","title":"Shakar (TS-2): haftalik birja kotirovkasi (uzex.uz)","description":"Har hafta uzex.uz e’lon qilgan birja kotirovkasi; kuzatuv bo‘lmagan hafta bo‘sh qoladi.","query_result_id":"01a236c7-bd53-7245-8310-5ac218a6b8d7","table":"series","x_axis":{"column":"period","label":null,"scale":"time","zero_based":null},"y_axes":[{"column":"value","label":null,"scale":"linear","zero_based":null}],"series":[{"y_column":"value","label":"Kotirovka","group_by":null,"kind":"line","axis":"left","role":"primary","band":null}],"annotations":[],"benchmark_reference":null,"filters":{},"aggregation_method":null,"dataset_id":"uzex_weekly_quotes","units":{},"currency":"UZS","source_references":[{"dataset_id":"uzex_weekly_quotes","provenance":"observed_public","snapshot_id":"snp_20261202T122955_35ed57","table":"obs.price_observations","observation_ids":["domestic:shakar ts 2 toifali:2026-10-19:exchange_quote","domestic:shakar ts 2 toifali:2026-11-02:exchange_quote","domestic:shakar ts 2 toifali:2026-11-09:exchange_quote","domestic:shakar ts 2 toifali:2026-11-16:exchange_quote"],"observation_count":4,"period_start":"2026-10-19","period_end":"2026-11-16","filters":{"dataset_id":"uzex_weekly_quotes","product_key":"sugar~3d8a3875","price_type":"exchange_quote","freq":"week"},"method_id":"observations.series","method_version":"1.0","source_files":[{"file_id":"01a23661-dee1-7ee0-b053-4b96f3d15804","name":"weekly_quotes_114_p8.html","sha256":"26de08667f48e1e738f840ade8b41dcfdfe9d4f0d911daf46ed95f6ddc2829e3"},{"file_id":"01a23662-1605-76cf-b54a-25814970146b","name":"weekly_quotes_110_p9.html","sha256":"c59a618cec25927a65a891d919786c0f46778ffc2b61bfe64156879429513e6d"},{"file_id":"01a23662-4ca9-7ac1-977c-0ff2484c0fcd","name":"weekly_quotes_106_p9.html","sha256":"dfcb940a56f71a06c842015b4b4b40e58db51dc09b6777bf1cd4eeac560380f3"},{"file_id":"01a23662-8370-7165-9ee6-8daaabfea146","name":"weekly_quotes_102_p9.html","sha256":"644a26315004a7aae8573ff4dd04d0ad45b886869876056fbf063fcd85289cf8"}]}],"data_quality_notes":["Manba narx birligini ko‘rsatmaydi (birlik ko‘rsatilmagan); birlik taxmin qilinmagan.","Mahsulot darajasi: har bir davrda har bir subyektning qiymati (davrdagi kuzatuvlari medianasi), so‘ng subyektlar bo‘yicha mediana; subyektlar soni ko‘rsatilgan."],"export_configuration":{"formats":["csv","json","png"]}}}}
+
+id: 9
+event: block
+data: {"type":"block","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","seq":4,"block":{"type":"finding","title":"Kotirovka dinamikasi","text":"Kotirovka ochiq oynaning birinchi haftasidan oxirgi haftasigacha o‘zgargan; bu hisoblangan natija, sababi alohida tekshirilmagan.","significance":"info","epistemic_status":"calculated_finding","refs":[{"result_id":"01a236c7-bd53-7245-8310-5ac218a6b8d7","path":"column.value.last"}]}}
+
+id: 10
+event: block
+data: {"type":"block","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","seq":5,"block":{"type":"methodology","text":"Har hafta uzex.uz e’lon qilgan birja kotirovkasi olinadi; kuzatuv bo‘lmagan haftalar bo‘sh qoladi va o‘zgarmagan deb hisoblanmaydi.","method_ids":[]}}
+
+id: 11
+event: block
+data: {"type":"block","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","seq":6,"block":{"type":"limitation","text":"Ma’lumot uzex.uz ochiq oynasi (so‘nggi to‘rt hafta) bilan cheklangan va bitta sotuvchini qamraydi, shuning uchun uzoq muddatli trend yoki bozor ulushi haqida xulosa qilinmaydi.","missing_prerequisite":null,"severity":"material"}}
+
+id: 12
+event: block
+data: {"type":"block","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","seq":7,"block":{"type":"evidence","title":"Manbalar","refs":[{"result_id":"01a236c7-bd53-7245-8310-5ac218a6b8d7","path":null}],"sources":[{"dataset_id":"uzex_weekly_quotes","provenance":"observed_public","snapshot_id":"snp_20261202T122955_35ed57","table":"obs.price_observations","observation_ids":["domestic:shakar ts 2 toifali:2026-10-19:exchange_quote","domestic:shakar ts 2 toifali:2026-11-02:exchange_quote","domestic:shakar ts 2 toifali:2026-11-09:exchange_quote","domestic:shakar ts 2 toifali:2026-11-16:exchange_quote"],"observation_count":4,"period_start":"2026-10-19","period_end":"2026-11-16","filters":{"dataset_id":"uzex_weekly_quotes","product_key":"sugar~3d8a3875","price_type":"exchange_quote","freq":"week"},"method_id":"observations.series","method_version":"1.0","source_files":[{"file_id":"01a23661-dee1-7ee0-b053-4b96f3d15804","name":"weekly_quotes_114_p8.html","sha256":"26de08667f48e1e738f840ade8b41dcfdfe9d4f0d911daf46ed95f6ddc2829e3"},{"file_id":"01a23662-1605-76cf-b54a-25814970146b","name":"weekly_quotes_110_p9.html","sha256":"c59a618cec25927a65a891d919786c0f46778ffc2b61bfe64156879429513e6d"},{"file_id":"01a23662-4ca9-7ac1-977c-0ff2484c0fcd","name":"weekly_quotes_106_p9.html","sha256":"dfcb940a56f71a06c842015b4b4b40e58db51dc09b6777bf1cd4eeac560380f3"},{"file_id":"01a23662-8370-7165-9ee6-8daaabfea146","name":"weekly_quotes_102_p9.html","sha256":"644a26315004a7aae8573ff4dd04d0ad45b886869876056fbf063fcd85289cf8"}]}]}}
+
+id: 13
+event: block
+data: {"type":"block","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","seq":8,"block":{"type":"follow_up","actions":[{"label":"Chakana narx bilan alohida ko‘rish","question":"SIAT chakana o‘rtacha narxlarida shakar dinamikasini alohida ko‘rsating","context":{}},{"label":"Boshqa tovar","question":"Dizel yoqilg‘isi kotirovkasi qanday o‘zgardi?","context":{}}]}}
+
+id: 14
+event: run.finished
+data: {"type":"run.finished","run_id":"01a236c7-b9a8-70e9-8da6-7c5d32cb1ac8","finished_at":"2026-12-02T12:43:10.723860Z","duration_ms":2136,"time_to_first_output_ms":2006,"tool_call_count":2,"usage":{"input_tokens":6900,"output_tokens":1790,"cache_read_tokens":11700,"cache_write_tokens":5500,"estimated_cost_usd":0.04662}}
+

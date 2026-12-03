@@ -1,0 +1,97 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "dataset_id": {
+   "title": "Dataset Id",
+   "type": "string"
+  },
+  "product_key": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 20,
+   "title": "Product Key",
+   "type": "array"
+  },
+  "entity_id": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 200,
+   "title": "Entity Id",
+   "type": "array"
+  },
+  "status": {
+   "anyOf": [
+    {
+     "enum": [
+      "ongoing",
+      "closed"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Status"
+  },
+  "min_cumulative_pct": {
+   "anyOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Min Cumulative Pct"
+  },
+  "date_from": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Date From"
+  },
+  "date_to": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Date To"
+  },
+  "limit": {
+   "default": 50,
+   "maximum": 500,
+   "minimum": 1,
+   "title": "Limit",
+   "type": "integer"
+  },
+  "offset": {
+   "default": 0,
+   "minimum": 0,
+   "title": "Offset",
+   "type": "integer"
+  }
+ },
+ "required": [
+  "dataset_id"
+ ],
+ "title": "EpisodeQuery",
+ "type": "object"
+}

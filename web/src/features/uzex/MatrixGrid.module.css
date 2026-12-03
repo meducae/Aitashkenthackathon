@@ -1,0 +1,400 @@
+/* The surveillance matrix: a spreadsheet-dense grid on flat white, hairline dividers, tabular figures. Colour follows
+   the API's flags only: amber bands group an increase episode, red marks a documented condition with its glyph. */
+.frame {
+  position: relative;
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+  overflow: hidden;
+}
+
+/* Dims while a filter change loads and fades back (the transition is on the base .canvas rule, so both ways animate). */
+.frame[data-updating] .canvas {
+  opacity: 0.6;
+}
+
+.scroller {
+  position: relative;
+  overflow: auto;
+  max-height: clamp(20rem, calc(100svh - 18rem), 56rem);
+  min-height: 8rem;
+  overscroll-behavior: contain;
+  font-variant-numeric: tabular-nums;
+  scrollbar-gutter: stable;
+}
+
+.scroller:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: -2px;
+}
+
+.canvas {
+  position: relative;
+  transition: opacity var(--tz-motion-control) var(--tz-ease-standard);
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--tz-color-surface-sunken);
+  border-bottom: var(--tz-border-width) solid var(--tz-color-border);
+}
+
+.body {
+  position: relative;
+}
+
+.row {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+}
+
+.bodyRow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-bottom: var(--tz-border-width) solid var(--tz-color-border-subtle);
+}
+
+.bodyRow:hover .entityCell,
+.bodyRow:hover .metric {
+  background: var(--tz-color-row-hover);
+}
+
+.rowActive .entityCell,
+.rowActive .metric {
+  background: var(--tz-color-primary-soft);
+}
+
+/* Sticky enterprise column. */
+.entity {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 var(--tz-space-3);
+  border-right: var(--tz-border-width) solid var(--tz-color-border);
+  background: var(--tz-color-surface);
+}
+
+.head .entity {
+  background: var(--tz-color-surface-sunken);
+  z-index: 4;
+}
+
+.entityCell {
+  cursor: default;
+}
+
+.entityLabel {
+  overflow: hidden;
+  color: var(--tz-color-ink);
+  font: var(--tz-weight-semibold) var(--tz-text-sm) / 1.3 var(--tz-font-sans);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.entityMeta {
+  overflow: hidden;
+  color: var(--tz-color-ink-3);
+  font: var(--tz-weight-regular) var(--tz-text-xs) / 1.3 var(--tz-font-sans);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Date columns: absolutely placed inside a relative strip as wide as all dates. */
+.dates {
+  position: relative;
+  flex: none;
+}
+
+.dateHead,
+.cell {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.headCell {
+  display: flex;
+  align-items: center;
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-table-head);
+}
+
+.dateHead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 var(--tz-space-2);
+  border-right: var(--tz-border-width) solid var(--tz-color-border-subtle);
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-table-head);
+}
+
+.dateTop {
+  font-size: var(--tz-text-xs);
+}
+
+.dateMain {
+  color: var(--tz-color-ink-2);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.monthStart {
+  border-left: 2px solid var(--tz-color-border-strong);
+}
+
+.monthStart .dateTop {
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.nonTrading {
+  padding: 0;
+  background: var(--tz-color-surface-hover);
+}
+
+/* Cells. */
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 var(--tz-space-2);
+  border-right: var(--tz-border-width) solid var(--tz-color-border-subtle);
+  color: var(--tz-color-ink);
+  font: var(--tz-weight-medium) var(--tz-text-xs) / 1.25 var(--tz-font-numeric);
+  cursor: default;
+}
+
+.cell[data-view='price'],
+.cell[data-view='change'] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.price {
+  color: var(--tz-color-ink);
+  white-space: nowrap;
+}
+
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--tz-color-ink-2);
+  white-space: nowrap;
+}
+
+.change[data-direction='down'],
+.change[data-direction='flat'],
+.change[data-direction='small'] {
+  color: var(--tz-color-ink-3);
+}
+
+.changeNone,
+.gapText {
+  color: var(--tz-color-ink-3);
+  font-weight: var(--tz-weight-regular);
+}
+
+.cell[data-status='non_trading'] {
+  background: var(--tz-color-surface-hover);
+}
+
+.cell[data-status='missing'] {
+  background: var(--tz-color-surface-sunken);
+}
+
+.cell[data-status='missing'] .gapText {
+  text-decoration: underline dotted;
+}
+
+/* Episode band: one amber bracket across consecutive cells of one episode (from the API's episode flags). */
+.cell[data-span] {
+  background: var(--tz-color-warning-soft);
+}
+
+.cell[data-span]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-block: 2px solid var(--tz-color-warning-fill);
+  pointer-events: none;
+}
+
+.cell[data-span='start']::after,
+.cell[data-span='single']::after {
+  border-left: 3px solid var(--tz-color-warning-fill);
+}
+
+.cell[data-span='end']::after,
+.cell[data-span='single']::after {
+  border-right: 3px solid var(--tz-color-warning-fill);
+}
+
+/* A documented monitoring condition: red tint, red text and the critical glyph. */
+.cell[data-tone='critical'] {
+  background: var(--tz-color-critical-soft);
+}
+
+.cell[data-tone='critical'] .price,
+.cell[data-tone='critical'] .change {
+  color: var(--tz-color-critical);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.flagIcon {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  color: var(--tz-color-critical);
+}
+
+/* The active cell (keyboard or pointer). */
+.active {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: -2px;
+}
+
+.scroller:not(:focus-within) .active {
+  outline-color: var(--tz-color-border-hover);
+}
+
+/* Summary metrics: sticky on the right from 960 px, beside the latest dates. */
+.metrics {
+  display: flex;
+  flex: none;
+  background: var(--tz-color-surface);
+}
+
+.scroller[data-sticky-metrics] .metrics {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  border-left: var(--tz-border-width) solid var(--tz-color-border);
+}
+
+.head .metrics {
+  background: var(--tz-color-surface-sunken);
+}
+
+.scroller[data-sticky-metrics] .head .metrics {
+  z-index: 4;
+}
+
+.metricHead {
+  justify-content: flex-end;
+  padding: 0 var(--tz-space-2);
+}
+
+.metric {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--tz-space-1);
+  padding: 0 var(--tz-space-2);
+  background: var(--tz-color-surface);
+  color: var(--tz-color-ink);
+  font: var(--tz-weight-medium) var(--tz-text-xs) / 1.25 var(--tz-font-numeric);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.episodeMetric[data-ongoing] {
+  color: var(--tz-color-warning);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.spark {
+  overflow: visible;
+}
+
+.spark path {
+  fill: none;
+  stroke: var(--tz-color-ink-3);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Header sort buttons. */
+.headLabel {
+  white-space: nowrap;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sortButton:hover {
+  color: var(--tz-color-ink);
+}
+
+.sortCurrent {
+  color: var(--tz-color-primary);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.alignEnd {
+  margin-left: auto;
+}
+
+@media (pointer: coarse) {
+  .sortButton {
+    min-height: 2.75rem;
+  }
+}
+
+/* The legend draws its key with the same cell rules, in flow instead of absolutely placed. */
+.cell.swatch {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 1.5rem;
+  border: var(--tz-border-width) solid var(--tz-color-border-subtle);
+}
+
+.cell.swatchNarrow {
+  width: 0.75rem;
+}
+
+/* "Oxirgi": the last change with its as-of date (the row's latest observation in the window) under it. */
+.lastMetric {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0;
+}
+
+.lastDate {
+  color: var(--tz-color-ink-3);
+  font-weight: var(--tz-weight-regular);
+}

@@ -1,0 +1,17 @@
+.box {
+  max-width: 40rem;
+  padding: var(--tz-space-6);
+  background: var(--tz-color-surface);
+  border: 1px solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+}
+
+.box h1 {
+  margin: 0 0 var(--tz-space-2);
+  font: var(--tz-type-h2);
+}
+
+.box p {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+}

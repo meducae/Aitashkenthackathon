@@ -1,0 +1,42 @@
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  width: var(--skeleton-width, 100%);
+}
+
+.line,
+.block {
+  display: block;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-hover);
+  animation: tz-skeleton-pulse calc(var(--tz-motion-chart) * 4) ease-in-out infinite;
+}
+
+.line {
+  height: 0.8em;
+  margin-block: 0.35em;
+}
+
+.line[data-last='true'] {
+  width: 62%;
+}
+
+.block {
+  width: var(--skeleton-width, 100%);
+  height: var(--skeleton-height, var(--tz-row-height));
+}
+
+.block[data-shape='circle'] {
+  width: var(--skeleton-width, 2.5rem);
+  height: var(--skeleton-height, var(--skeleton-width, 2.5rem));
+  border-radius: var(--tz-radius-round);
+}
+
+/* A slow opacity pulse says "still loading". Its 1.6 s period is written as four --tz-motion-chart steps so that
+   reduced motion, which sets every motion token to 0, stops it. */
+@keyframes tz-skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}

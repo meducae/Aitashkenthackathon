@@ -1,0 +1,79 @@
+.region {
+  position: fixed;
+  inset-inline: var(--tz-gutter);
+  inset-block-end: calc(var(--tz-toast-offset-bottom, 0px) + var(--tz-space-4));
+  z-index: var(--tz-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .region {
+    inset-inline: auto var(--tz-space-6);
+    width: 24rem;
+  }
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+}
+
+.toast {
+  --toast-accent: var(--tz-color-info);
+
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: var(--tz-space-3);
+  padding: var(--tz-space-3) var(--tz-space-2) var(--tz-space-3) var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-inline-start: 4px solid var(--toast-accent);
+  border-radius: var(--tz-radius-lg);
+  background: var(--tz-color-surface);
+  box-shadow: var(--tz-shadow-overlay);
+  pointer-events: auto;
+  animation: tz-toast-in var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.toast[data-tone='success'] {
+  --toast-accent: var(--tz-color-success);
+}
+
+.toast[data-tone='warning'] {
+  --toast-accent: var(--tz-color-warning);
+}
+
+.toast[data-tone='critical'] {
+  --toast-accent: var(--tz-color-critical);
+}
+
+.icon {
+  margin-block-start: 2px;
+  color: var(--toast-accent);
+}
+
+.body {
+  min-width: 0;
+  padding-block: 2px;
+}
+
+.title {
+  font-weight: var(--tz-weight-semibold);
+}
+
+.description {
+  margin-block-start: var(--tz-space-1);
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-md);
+}
+
+@keyframes tz-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--tz-space-2));
+  }
+}

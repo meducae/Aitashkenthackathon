@@ -1,0 +1,10 @@
+/* <AsOf>: a small muted date next to a figure, with a warning badge when its source is stale. */
+.asOf {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-1) var(--tz-space-2);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+  font-variant-numeric: tabular-nums;
+}

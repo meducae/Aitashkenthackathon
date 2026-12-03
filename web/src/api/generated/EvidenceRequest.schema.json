@@ -1,0 +1,300 @@
+{
+ "$defs": {
+  "DateRange": {
+   "properties": {
+    "start": {
+     "format": "date",
+     "title": "Start",
+     "type": "string"
+    },
+    "end": {
+     "format": "date",
+     "title": "End",
+     "type": "string"
+    }
+   },
+   "required": [
+    "start",
+    "end"
+   ],
+   "title": "DateRange",
+   "type": "object"
+  },
+  "RequestEventOut": {
+   "properties": {
+    "at": {
+     "format": "date-time",
+     "title": "At",
+     "type": "string"
+    },
+    "actor": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/UserRef"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "from_status": {
+     "anyOf": [
+      {
+       "enum": [
+        "proposed",
+        "requested",
+        "received",
+        "under_review",
+        "accepted",
+        "rejected",
+        "not_needed"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "From Status"
+    },
+    "to_status": {
+     "enum": [
+      "proposed",
+      "requested",
+      "received",
+      "under_review",
+      "accepted",
+      "rejected",
+      "not_needed"
+     ],
+     "title": "To Status",
+     "type": "string"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Note"
+    },
+    "evidence_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Evidence Id"
+    }
+   },
+   "required": [
+    "at",
+    "actor",
+    "from_status",
+    "to_status",
+    "note",
+    "evidence_id"
+   ],
+   "title": "RequestEventOut",
+   "type": "object"
+  },
+  "UserRef": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "username": {
+     "title": "Username",
+     "type": "string"
+    },
+    "display_name": {
+     "title": "Display Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "username",
+    "display_name"
+   ],
+   "title": "UserRef",
+   "type": "object"
+  }
+ },
+ "description": "One request as the given run derived it (an append-only per-run snapshot: rank, reason, availability), with\nthe request's current review status and history (the only mutable part).",
+ "properties": {
+  "request_id": {
+   "title": "Request Id",
+   "type": "string"
+  },
+  "request_key": {
+   "title": "Request Key",
+   "type": "string"
+  },
+  "case_id": {
+   "title": "Case Id",
+   "type": "string"
+  },
+  "run_id": {
+   "title": "Run Id",
+   "type": "string"
+  },
+  "event_id": {
+   "title": "Event Id",
+   "type": "string"
+  },
+  "template_id": {
+   "title": "Template Id",
+   "type": "string"
+  },
+  "requested_evidence_uz": {
+   "title": "Requested Evidence Uz",
+   "type": "string"
+  },
+  "reason_uz": {
+   "title": "Reason Uz",
+   "type": "string"
+  },
+  "hypothesis_ids": {
+   "items": {
+    "pattern": "^H[0-9]{2}$",
+    "type": "string"
+   },
+   "title": "Hypothesis Ids",
+   "type": "array"
+  },
+  "requirement_id": {
+   "title": "Requirement Id",
+   "type": "string"
+  },
+  "test_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Test Id"
+  },
+  "expected_value_uz": {
+   "title": "Expected Value Uz",
+   "type": "string"
+  },
+  "distinguishes": {
+   "items": {
+    "pattern": "^H[0-9]{2}$",
+    "type": "string"
+   },
+   "title": "Distinguishes",
+   "type": "array"
+  },
+  "required_period": {
+   "$ref": "#/$defs/DateRange"
+  },
+  "required_product_specification": {
+   "additionalProperties": true,
+   "title": "Required Product Specification",
+   "type": "object"
+  },
+  "relevant_enterprise_ids": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Relevant Enterprise Ids",
+   "type": "array"
+  },
+  "current_availability": {
+   "enum": [
+    "available_in_snapshot",
+    "public_source_not_ingested",
+    "requires_authorization",
+    "analyst_can_provide",
+    "not_in_platform"
+   ],
+   "title": "Current Availability",
+   "type": "string"
+  },
+  "review_status": {
+   "enum": [
+    "proposed",
+    "requested",
+    "received",
+    "under_review",
+    "accepted",
+    "rejected",
+    "not_needed"
+   ],
+   "title": "Review Status",
+   "type": "string"
+  },
+  "priority_rank": {
+   "title": "Priority Rank",
+   "type": "integer"
+  },
+  "priority_reason_uz": {
+   "title": "Priority Reason Uz",
+   "type": "string"
+  },
+  "priority_components": {
+   "additionalProperties": {
+    "type": "integer"
+   },
+   "title": "Priority Components",
+   "type": "object"
+  },
+  "history": {
+   "items": {
+    "$ref": "#/$defs/RequestEventOut"
+   },
+   "title": "History",
+   "type": "array"
+  },
+  "created_at": {
+   "format": "date-time",
+   "title": "Created At",
+   "type": "string"
+  },
+  "updated_at": {
+   "format": "date-time",
+   "title": "Updated At",
+   "type": "string"
+  }
+ },
+ "required": [
+  "request_id",
+  "request_key",
+  "case_id",
+  "run_id",
+  "event_id",
+  "template_id",
+  "requested_evidence_uz",
+  "reason_uz",
+  "hypothesis_ids",
+  "requirement_id",
+  "test_id",
+  "expected_value_uz",
+  "distinguishes",
+  "required_period",
+  "required_product_specification",
+  "relevant_enterprise_ids",
+  "current_availability",
+  "review_status",
+  "priority_rank",
+  "priority_reason_uz",
+  "priority_components",
+  "history",
+  "created_at",
+  "updated_at"
+ ],
+ "title": "EvidenceRequest",
+ "type": "object"
+}

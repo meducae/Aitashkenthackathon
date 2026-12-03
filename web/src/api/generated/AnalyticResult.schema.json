@@ -1,0 +1,616 @@
+{
+ "$defs": {
+  "ColumnRole": {
+   "enum": [
+    "dimension",
+    "measure",
+    "identifier",
+    "annotation"
+   ],
+   "title": "ColumnRole",
+   "type": "string"
+  },
+  "ColumnType": {
+   "enum": [
+    "date",
+    "datetime",
+    "number",
+    "integer",
+    "decimal",
+    "string",
+    "boolean"
+   ],
+   "title": "ColumnType",
+   "type": "string"
+  },
+  "DataContext": {
+   "properties": {
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "dataset_label": {
+     "title": "Dataset Label",
+     "type": "string"
+    },
+    "provenance": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "snapshot_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Snapshot Id"
+    },
+    "coverage_start": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Coverage Start"
+    },
+    "coverage_end": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Coverage End"
+    },
+    "as_of": {
+     "anyOf": [
+      {
+       "format": "date-time",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "As Of"
+    },
+    "notes": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Notes",
+     "type": "array"
+    },
+    "demo": {
+     "default": false,
+     "title": "Demo",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "dataset_id",
+    "dataset_label",
+    "provenance"
+   ],
+   "title": "DataContext",
+   "type": "object"
+  },
+  "Eligibility": {
+   "description": "Whether a calculation's prerequisites hold, and why not when they do not.",
+   "properties": {
+    "eligible": {
+     "title": "Eligible",
+     "type": "boolean"
+    },
+    "reasons": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Reasons",
+     "type": "array"
+    },
+    "requirements": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "title": "Requirements",
+     "type": "object"
+    }
+   },
+   "required": [
+    "eligible"
+   ],
+   "title": "Eligibility",
+   "type": "object"
+  },
+  "Fact": {
+   "properties": {
+    "name": {
+     "pattern": "^[a-z][a-z0-9_]{0,62}$",
+     "title": "Name",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "integer"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Value"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    },
+    "exact": {
+     "default": false,
+     "title": "Exact",
+     "type": "boolean"
+    },
+    "note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note"
+    }
+   },
+   "required": [
+    "name",
+    "label_uz",
+    "value"
+   ],
+   "title": "Fact",
+   "type": "object"
+  },
+  "MethodInfo": {
+   "properties": {
+    "method_id": {
+     "title": "Method Id",
+     "type": "string"
+    },
+    "version": {
+     "title": "Version",
+     "type": "string"
+    },
+    "description_uz": {
+     "title": "Description Uz",
+     "type": "string"
+    },
+    "parameters": {
+     "additionalProperties": true,
+     "title": "Parameters",
+     "type": "object"
+    },
+    "requirements": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "title": "Requirements",
+     "type": "object"
+    }
+   },
+   "required": [
+    "method_id",
+    "version",
+    "description_uz"
+   ],
+   "title": "MethodInfo",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  },
+  "QualityReport": {
+   "properties": {
+    "eligible_observations": {
+     "default": 0,
+     "title": "Eligible Observations",
+     "type": "integer"
+    },
+    "excluded_observations": {
+     "default": 0,
+     "title": "Excluded Observations",
+     "type": "integer"
+    },
+    "exclusion_reasons": {
+     "additionalProperties": {
+      "type": "integer"
+     },
+     "title": "Exclusion Reasons",
+     "type": "object"
+    },
+    "coverage": {
+     "additionalProperties": true,
+     "title": "Coverage",
+     "type": "object"
+    },
+    "limitations": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Limitations",
+     "type": "array"
+    },
+    "warnings": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Warnings",
+     "type": "array"
+    }
+   },
+   "title": "QualityReport",
+   "type": "object"
+  },
+  "ResultColumn": {
+   "properties": {
+    "name": {
+     "pattern": "^[a-z][a-z0-9_]{0,62}$",
+     "title": "Name",
+     "type": "string"
+    },
+    "type": {
+     "$ref": "#/$defs/ColumnType"
+    },
+    "role": {
+     "$ref": "#/$defs/ColumnRole"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    },
+    "currency": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Currency"
+    },
+    "description": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Description"
+    }
+   },
+   "required": [
+    "name",
+    "type",
+    "role",
+    "label_uz"
+   ],
+   "title": "ResultColumn",
+   "type": "object"
+  },
+  "ResultTable": {
+   "properties": {
+    "name": {
+     "pattern": "^[a-z][a-z0-9_]{0,62}$",
+     "title": "Name",
+     "type": "string"
+    },
+    "title_uz": {
+     "title": "Title Uz",
+     "type": "string"
+    },
+    "columns": {
+     "items": {
+      "$ref": "#/$defs/ResultColumn"
+     },
+     "title": "Columns",
+     "type": "array"
+    },
+    "rows": {
+     "items": {
+      "items": {},
+      "type": "array"
+     },
+     "title": "Rows",
+     "type": "array"
+    },
+    "row_count": {
+     "title": "Row Count",
+     "type": "integer"
+    },
+    "truncated": {
+     "default": false,
+     "title": "Truncated",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "name",
+    "title_uz",
+    "columns",
+    "rows",
+    "row_count"
+   ],
+   "title": "ResultTable",
+   "type": "object"
+  },
+  "SourceFileRef": {
+   "properties": {
+    "file_id": {
+     "title": "File Id",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "sha256": {
+     "title": "Sha256",
+     "type": "string"
+    }
+   },
+   "required": [
+    "file_id",
+    "name",
+    "sha256"
+   ],
+   "title": "SourceFileRef",
+   "type": "object"
+  },
+  "SourceRef": {
+   "properties": {
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "provenance": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "snapshot_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Snapshot Id"
+    },
+    "table": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Table"
+    },
+    "observation_ids": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 500,
+     "title": "Observation Ids",
+     "type": "array"
+    },
+    "observation_count": {
+     "default": 0,
+     "title": "Observation Count",
+     "type": "integer"
+    },
+    "observation_ids_truncated": {
+     "default": false,
+     "title": "Observation Ids Truncated",
+     "type": "boolean"
+    },
+    "period_start": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period Start"
+    },
+    "period_end": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Period End"
+    },
+    "filters": {
+     "additionalProperties": true,
+     "title": "Filters",
+     "type": "object"
+    },
+    "method_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Method Id"
+    },
+    "method_version": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Method Version"
+    },
+    "source_files": {
+     "items": {
+      "$ref": "#/$defs/SourceFileRef"
+     },
+     "title": "Source Files",
+     "type": "array"
+    }
+   },
+   "required": [
+    "dataset_id",
+    "provenance"
+   ],
+   "title": "SourceRef",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "kind": {
+   "title": "Kind",
+   "type": "string"
+  },
+  "title_uz": {
+   "title": "Title Uz",
+   "type": "string"
+  },
+  "context": {
+   "$ref": "#/$defs/DataContext"
+  },
+  "params": {
+   "additionalProperties": true,
+   "title": "Params",
+   "type": "object"
+  },
+  "eligibility": {
+   "$ref": "#/$defs/Eligibility"
+  },
+  "tables": {
+   "items": {
+    "$ref": "#/$defs/ResultTable"
+   },
+   "title": "Tables",
+   "type": "array"
+  },
+  "facts": {
+   "items": {
+    "$ref": "#/$defs/Fact"
+   },
+   "title": "Facts",
+   "type": "array"
+  },
+  "quality": {
+   "$ref": "#/$defs/QualityReport"
+  },
+  "method": {
+   "$ref": "#/$defs/MethodInfo"
+  },
+  "source_refs": {
+   "items": {
+    "$ref": "#/$defs/SourceRef"
+   },
+   "title": "Source Refs",
+   "type": "array"
+  },
+  "computed_at": {
+   "format": "date-time",
+   "title": "Computed At",
+   "type": "string"
+  }
+ },
+ "required": [
+  "kind",
+  "title_uz",
+  "context",
+  "params",
+  "eligibility",
+  "method",
+  "computed_at"
+ ],
+ "title": "AnalyticResult",
+ "type": "object"
+}

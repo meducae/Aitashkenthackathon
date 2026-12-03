@@ -1,0 +1,8 @@
+.problem {
+  padding: var(--tz-space-3) var(--tz-space-4);
+  border: 1px solid var(--tz-color-border);
+  border-radius: var(--tz-radius-md);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-caption);
+}

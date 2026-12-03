@@ -7,20 +7,28 @@ price screening and competition analysis). Site copy is Uzbek Latin.
 
 | Path | What |
 |---|---|
-| `web/` | Vite 8 + React 19 + TypeScript site. Started from `~/Desktop/IntroGerib` (the State Emblem WebGL intro). |
-| `web/src/intro/` | The 7.4 s intro: `timeline.ts` is the single timeline, `engine/` is the lazy three.js chunk. Behaviour and URL overrides: `web/README.md`. |
-| `web/src/content.ts` | All site copy and `PRODUCT_NAME`. |
-| `web/src/design-system/` | Tokens, fonts and icons from `~/Desktop/UZEX-final` (see its README). Browse at `/dizayn`. |
-| `docs/design/` | Design rules and reference screenshots from UZEX-final. |
+| `docs/directives/` | The user's directives (verbatim) and `README.md` with the decisions that override them. Read first. |
+| `docs/architecture/CONTRACTS.md` | Shared contracts and module ownership. Contracts are lead-owned. |
+| `docs/PROGRESS.md` | What is done, verified and pending. |
+| `server/` | Python 3.12 FastAPI modular monolith (`src/xray`): PostgreSQL for operational data, DuckDB snapshots for analytics. |
+| `web/` | Vite 8 + React 19 + TypeScript 7. Public site with the State Emblem intro (`src/intro`, unchanged) and the analytical workspace (`src/workspace`, `src/features/<area>`). |
+| `web/src/content.ts` | Public site copy and `PRODUCT_NAME`. |
+| `web/src/design-system/` | Tokens (`--tz-*`, motion, compact density), fonts, icons and components learned from `~/Desktop/UZEX-final`. Browse at `/dizayn`. |
+| `data/reference/` | Real public reference snapshots with provenance (`SOURCES.md`). The organizer registry is read in place via `XRAY_REGISTRY_DIR`, never committed. |
+| `infra/` | Docker Compose files. |
 
-## Commands (run in `web/`)
+## Commands
 
 ```sh
-npm run dev        # http://localhost:5173  (?intro=replay to see the intro again)
-npm run typecheck
-npm run lint
-npm test           # vitest
-npm run build
+docker compose -f infra/docker-compose.dev.yml up -d   # PostgreSQL on 127.0.0.1:54330
+cd server && uv sync && uv run xray migrate            # backend environment and schema
+uv run pytest -q                                       # backend tests (creates a throwaway database per run)
+uv run ruff check src tests && uv run mypy             # lint and types
+uv run xray serve                                      # API on http://127.0.0.1:8740
+uv run xray worker                                     # background jobs
+cd web && npm run dev                                  # http://localhost:5173 (?intro=replay to see the intro again)
+npm run typecheck && npm run lint && npm test && npm run build
+npm run gen:api                                        # regenerate web types from the server's Pydantic models
 ```
 
 ## Rules
@@ -30,3 +38,8 @@ npm run build
 - The State Emblem may be displayed only as national context; confirm permission before public deployment
   (`web/assets-src/emblem/SOURCE.md`). The footer disclaimer stays.
 - Do not present the product as a UZEX or state service.
+- The organizer registry is fictional sample data of exchange (wholesale) deals: label it on every surface and never
+  call its prices retail prices. Never mix provenance classes in one analysis (`docs/architecture/CONTRACTS.md`).
+- Every number shown comes from an analytics service over the current snapshot; no hard-coded values. Where real data
+  is missing, a labelled synthetic demo dataset is used (README decision 53), never presented as real; no other mock
+  data outside tests.

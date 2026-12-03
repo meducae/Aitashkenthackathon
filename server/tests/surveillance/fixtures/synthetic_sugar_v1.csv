@@ -1,0 +1,79 @@
+# TEST FIXTURE, NOT DATA. Synthetic price observations in CSV v1, written by hand for the surveillance tests.
+# The sellers SINOV-A and SINOV-B and every price are invented; nothing here describes a real seller or market.
+# Shape of a daily exchange monitoring file: two sellers, a minimum and a maximum price per seller and day.
+# Calendar: weekdays 2025-03-03 .. 2025-03-28; Friday 2025-03-21 is a holiday with no rows from anyone (without an
+# official schedule it still counts as a trading day); Saturday 2025-03-15 has rows from SINOV-A only (an observed
+# day is a trading day). Gaps: SINOV-A has no rows on 03-18 and 03-19 (2 trading days), SINOV-B none on 03-15 and
+# 03-25 .. 03-27 (3 trading days, longer than the 2-day episode gap). SINOV-A range_max moves by single so'm (rounding
+# jitter) on 03-04, 03-05, 03-06, 03-07, 03-12, 03-25 and 03-26. The expected episodes and signals are computed by
+# hand in test_surveillance_recompute.py. Lines starting with # are removed before parsing. The product is the
+# catalogue id `sugar` and source_row a unique test label (sinov-<n>), as the shared CSV v1 parser requires.
+date,entity,owner,product,spec,unit,price_type,price,quantity,region,source_row
+2025-03-03,SINOV-A,,sugar,50 kg qop,t,range_min,13000000,,,sinov-1
+2025-03-03,SINOV-A,,sugar,50 kg qop,t,range_max,13600000,,,sinov-2
+2025-03-03,SINOV-B,,sugar,50 kg qop,t,range_min,12500000,,,sinov-3
+2025-03-03,SINOV-B,,sugar,50 kg qop,t,range_max,12800000,,,sinov-4
+2025-03-04,SINOV-A,,sugar,50 kg qop,t,range_min,13000000,,,sinov-5
+2025-03-04,SINOV-A,,sugar,50 kg qop,t,range_max,13600001,,,sinov-6
+2025-03-04,SINOV-B,,sugar,50 kg qop,t,range_min,12500000,,,sinov-7
+2025-03-04,SINOV-B,,sugar,50 kg qop,t,range_max,12900000,,,sinov-8
+2025-03-05,SINOV-A,,sugar,50 kg qop,t,range_min,13100000,,,sinov-9
+2025-03-05,SINOV-A,,sugar,50 kg qop,t,range_max,13600002,,,sinov-10
+2025-03-05,SINOV-B,,sugar,50 kg qop,t,range_min,12500000,,,sinov-11
+2025-03-05,SINOV-B,,sugar,50 kg qop,t,range_max,13000000,,,sinov-12
+2025-03-06,SINOV-A,,sugar,50 kg qop,t,range_min,13100000,,,sinov-13
+2025-03-06,SINOV-A,,sugar,50 kg qop,t,range_max,13600001,,,sinov-14
+2025-03-06,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-15
+2025-03-06,SINOV-B,,sugar,50 kg qop,t,range_max,13100000,,,sinov-16
+2025-03-07,SINOV-A,,sugar,50 kg qop,t,range_min,13100000,,,sinov-17
+2025-03-07,SINOV-A,,sugar,50 kg qop,t,range_max,13600000,,,sinov-18
+2025-03-07,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-19
+2025-03-07,SINOV-B,,sugar,50 kg qop,t,range_max,13100000,,,sinov-20
+2025-03-10,SINOV-A,,sugar,50 kg qop,t,range_min,13100000,,,sinov-21
+2025-03-10,SINOV-A,,sugar,50 kg qop,t,range_max,13800000,,,sinov-22
+2025-03-10,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-23
+2025-03-10,SINOV-B,,sugar,50 kg qop,t,range_max,13100000,,,sinov-24
+2025-03-11,SINOV-A,,sugar,50 kg qop,t,range_min,13100000,,,sinov-25
+2025-03-11,SINOV-A,,sugar,50 kg qop,t,range_max,14000000,,,sinov-26
+2025-03-11,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-27
+2025-03-11,SINOV-B,,sugar,50 kg qop,t,range_max,13100000,,,sinov-28
+2025-03-12,SINOV-A,,sugar,50 kg qop,t,range_min,13100000,,,sinov-29
+2025-03-12,SINOV-A,,sugar,50 kg qop,t,range_max,14000001,,,sinov-30
+2025-03-12,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-31
+2025-03-12,SINOV-B,,sugar,50 kg qop,t,range_max,13100000,,,sinov-32
+2025-03-13,SINOV-A,,sugar,50 kg qop,t,range_min,13300000,,,sinov-33
+2025-03-13,SINOV-A,,sugar,50 kg qop,t,range_max,14200000,,,sinov-34
+2025-03-13,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-35
+2025-03-13,SINOV-B,,sugar,50 kg qop,t,range_max,13100000,,,sinov-36
+2025-03-14,SINOV-A,,sugar,50 kg qop,t,range_min,13300000,,,sinov-37
+2025-03-14,SINOV-A,,sugar,50 kg qop,t,range_max,14200000,,,sinov-38
+2025-03-14,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-39
+2025-03-14,SINOV-B,,sugar,50 kg qop,t,range_max,13000000,,,sinov-40
+2025-03-15,SINOV-A,,sugar,50 kg qop,t,range_min,13300000,,,sinov-41
+2025-03-15,SINOV-A,,sugar,50 kg qop,t,range_max,15000000,,,sinov-42
+2025-03-17,SINOV-A,,sugar,50 kg qop,t,range_min,13300000,,,sinov-43
+2025-03-17,SINOV-A,,sugar,50 kg qop,t,range_max,15000000,,,sinov-44
+2025-03-17,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-45
+2025-03-17,SINOV-B,,sugar,50 kg qop,t,range_max,13000000,,,sinov-46
+2025-03-18,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-47
+2025-03-18,SINOV-B,,sugar,50 kg qop,t,range_max,13000000,,,sinov-48
+2025-03-19,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-49
+2025-03-19,SINOV-B,,sugar,50 kg qop,t,range_max,13000000,,,sinov-50
+2025-03-20,SINOV-A,,sugar,50 kg qop,t,range_min,13300000,,,sinov-51
+2025-03-20,SINOV-A,,sugar,50 kg qop,t,range_max,15100000,,,sinov-52
+2025-03-20,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-53
+2025-03-20,SINOV-B,,sugar,50 kg qop,t,range_max,13000000,,,sinov-54
+2025-03-24,SINOV-A,,sugar,50 kg qop,t,range_min,13300000,,,sinov-55
+2025-03-24,SINOV-A,,sugar,50 kg qop,t,range_max,15200000,,,sinov-56
+2025-03-24,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-57
+2025-03-24,SINOV-B,,sugar,50 kg qop,t,range_max,13100000,,,sinov-58
+2025-03-25,SINOV-A,,sugar,50 kg qop,t,range_min,13300000,,,sinov-59
+2025-03-25,SINOV-A,,sugar,50 kg qop,t,range_max,15200001,,,sinov-60
+2025-03-26,SINOV-A,,sugar,50 kg qop,t,range_min,13300000,,,sinov-61
+2025-03-26,SINOV-A,,sugar,50 kg qop,t,range_max,15200000,,,sinov-62
+2025-03-27,SINOV-A,,sugar,50 kg qop,t,range_min,13300000,,,sinov-63
+2025-03-27,SINOV-A,,sugar,50 kg qop,t,range_max,15200000,,,sinov-64
+2025-03-28,SINOV-A,,sugar,50 kg qop,t,range_min,13200000,,,sinov-65
+2025-03-28,SINOV-A,,sugar,50 kg qop,t,range_max,15000000,,,sinov-66
+2025-03-28,SINOV-B,,sugar,50 kg qop,t,range_min,12600000,,,sinov-67
+2025-03-28,SINOV-B,,sugar,50 kg qop,t,range_max,13200000,,,sinov-68

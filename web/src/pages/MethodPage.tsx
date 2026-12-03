@@ -1,10 +1,11 @@
 import { Link } from '../components/Link'
+import './MethodPage.css'
 
-// Summary of the detector from the team's AI-11 working spec. Thresholds are the spec's
+// Summary of the detector from the team's working spec. Thresholds are the spec's
 // initial engineering hypotheses, labelled as such.
 export function MethodPage() {
   return (
-    <main id="main" className="page page--method">
+    <main id="main" className="page page--method public-light">
       <header className="section__head">
         <p className="eyebrow">Metodologiya</p>
         <h1 className="page__title">Detektor nimani hisoblaydi.</h1>

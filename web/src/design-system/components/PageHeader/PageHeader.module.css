@@ -1,0 +1,147 @@
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  padding-block: var(--tz-space-2) 0;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--tz-space-4);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  min-width: 0;
+  max-width: 48rem;
+}
+
+/* The eyebrow is a soft pill above the title, not a shouted caps label. */
+.eyebrow {
+  align-self: flex-start;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--tz-radius-pill);
+  background: var(--tz-color-canvas);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+  font-weight: var(--tz-weight-medium);
+}
+
+.title {
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-2xl);
+  font-weight: var(--tz-weight-bold);
+  letter-spacing: -0.02em;
+  outline: none;
+}
+
+[data-density='compact'] .title {
+  font-size: var(--tz-text-2xl);
+}
+
+@media (min-width: 1024px) {
+  .title {
+    font-size: var(--tz-text-3xl);
+  }
+}
+
+.title:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 4px;
+}
+
+.description {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-md);
+  line-height: var(--tz-leading-normal);
+}
+
+/* "Batafsil": a quiet text button at the end of the description line. */
+.more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tz-color-primary);
+  font: inherit;
+  font-weight: var(--tz-weight-medium);
+  cursor: pointer;
+}
+
+.more:hover {
+  text-decoration: underline;
+}
+
+.more:focus-visible {
+  border-radius: var(--tz-radius-xs);
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.details {
+  max-width: 72ch;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+  line-height: var(--tz-leading-normal);
+}
+
+.details > * {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-3);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-4);
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-md);
+}
+
+/* A decorative render on the right of the header. The header reserves its width so text never runs under it. */
+.art {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .header[data-illustrated] {
+    position: relative;
+    min-height: 7.5rem;
+    padding-inline-end: 9rem;
+  }
+
+  .art {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    display: block;
+    width: 7.5rem;
+    height: 7.5rem;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+    pointer-events: none;
+    user-select: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .header[data-illustrated] {
+    min-height: 9rem;
+    padding-inline-end: 11rem;
+  }
+
+  .art {
+    width: 9rem;
+    height: 9rem;
+  }
+}

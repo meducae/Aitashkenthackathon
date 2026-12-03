@@ -1,0 +1,76 @@
+{
+ "version": 1,
+ "description": "VAT rates with their legal source, read on 2026-12-03 (docs/research/international-benchmark.md). A rate is applied only when verified.",
+ "rates": [
+  {
+   "country": "UZ",
+   "scope": "standard",
+   "rate": "12",
+   "product_ids": [],
+   "effective_from": "2023-01-01",
+   "status": "verified",
+   "legal_reference": "O‘zbekiston Respublikasi Soliq kodeksi, 258-modda «Soliq stavkalari», birinchi qism (ЎРҚ-812, 30.12.2022 tahririda)",
+   "source_url": "https://lex.uz/ru/docs/4674902",
+   "quote": "Агар ушбу Кодекснинг 36-бобида бошқача қоида белгиланмаган бўлса, солиқ ставкаси 12 фоиз миқдорида белгиланади.",
+   "document_sha256": "8f514eab3b262843ee73a04aea9fab4f7e38bed1811b7fc689023bd74a0aac5f",
+   "retrieved_on": "2026-12-03",
+   "note_uz": "243-modda (soliqdan ozod qilinadigan aylanma) taqqoslanadigan asosiy oziq-ovqat tovarlarini sanamaydi; alohida hujjatlar bilan berilgan vaqtinchalik imtiyozlar tekshirilmagan."
+  },
+  {
+   "country": "KZ",
+   "scope": "standard",
+   "rate": null,
+   "product_ids": [],
+   "effective_from": null,
+   "status": "not_verified",
+   "legal_reference": "Qozog‘iston Respublikasi Soliq kodeksi: matn o‘qilmadi",
+   "source_url": null,
+   "quote": null,
+   "document_sha256": null,
+   "retrieved_on": "2026-12-03",
+   "note_uz": "Rasmiy manbadan tasdiqlanmagan: QQS qadami bu mamlakat uchun stavkasiz ko‘rsatiladi. adilet.zan.kz hujjat sahifasi JavaScript bilan ochiladi; matn olinmadi."
+  },
+  {
+   "country": "KG",
+   "scope": "standard",
+   "rate": null,
+   "product_ids": [],
+   "effective_from": null,
+   "status": "not_verified",
+   "legal_reference": "Qirg‘iziston Respublikasi Soliq kodeksi: matn o‘qilmadi",
+   "source_url": null,
+   "quote": null,
+   "document_sha256": null,
+   "retrieved_on": "2026-12-03",
+   "note_uz": "Rasmiy manbadan tasdiqlanmagan: QQS qadami bu mamlakat uchun stavkasiz ko‘rsatiladi."
+  },
+  {
+   "country": "RU",
+   "scope": "standard",
+   "rate": null,
+   "product_ids": [],
+   "effective_from": null,
+   "status": "not_verified",
+   "legal_reference": "Rossiya Federatsiyasi Soliq kodeksi, ikkinchi qism: matn o‘qilmadi",
+   "source_url": null,
+   "quote": null,
+   "document_sha256": null,
+   "retrieved_on": "2026-12-03",
+   "note_uz": "Rasmiy manbadan tasdiqlanmagan: QQS qadami bu mamlakat uchun stavkasiz ko‘rsatiladi. Oziq-ovqat uchun pasaytirilgan stavka ham tekshirilmagan."
+  },
+  {
+   "country": "TJ",
+   "scope": "standard",
+   "rate": null,
+   "product_ids": [],
+   "effective_from": null,
+   "status": "not_verified",
+   "legal_reference": "Tojikiston Respublikasi Soliq kodeksi: matn o‘qilmadi",
+   "source_url": null,
+   "quote": null,
+   "document_sha256": null,
+   "retrieved_on": "2026-12-03",
+   "note_uz": "Rasmiy manbadan tasdiqlanmagan: QQS qadami bu mamlakat uchun stavkasiz ko‘rsatiladi."
+  }
+ ]
+}

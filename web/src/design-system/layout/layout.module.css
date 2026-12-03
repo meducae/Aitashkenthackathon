@@ -1,0 +1,112 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-layout-gap);
+  min-width: 0;
+}
+
+.stack[data-align='start'] {
+  align-items: flex-start;
+}
+
+.stack[data-align='center'] {
+  align-items: center;
+}
+
+.stack[data-align='end'] {
+  align-items: flex-end;
+}
+
+.divided > * + * {
+  padding-block-start: var(--tz-layout-gap);
+  border-block-start: var(--tz-border-width) solid var(--tz-color-border);
+}
+
+ul.stack,
+ol.stack,
+ul.cluster,
+ol.cluster,
+ul.grid,
+ol.grid {
+  padding: 0;
+  list-style: none;
+}
+
+fieldset.stack {
+  padding: 0;
+  border: 0;
+}
+
+.cluster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-layout-gap);
+  min-width: 0;
+}
+
+.cluster[data-wrap='false'] {
+  flex-wrap: nowrap;
+}
+
+.cluster[data-align='start'] {
+  align-items: flex-start;
+}
+
+.cluster[data-align='center'] {
+  align-items: center;
+}
+
+.cluster[data-align='end'] {
+  align-items: flex-end;
+}
+
+.cluster[data-align='baseline'] {
+  align-items: baseline;
+}
+
+.cluster[data-justify='center'] {
+  justify-content: center;
+}
+
+.cluster[data-justify='end'] {
+  justify-content: flex-end;
+}
+
+.cluster[data-justify='between'] {
+  justify-content: space-between;
+}
+
+.grid {
+  display: grid;
+  gap: var(--tz-layout-gap);
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--tz-grid-min), 100%), 1fr));
+}
+
+.grid.fixed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+  .grid.fixed {
+    grid-template-columns: repeat(var(--tz-grid-columns), minmax(0, 1fr));
+  }
+}
+
+.container {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: var(--tz-gutter);
+  max-width: calc(var(--tz-content-participant) + 2 * var(--tz-gutter));
+}
+
+.container[data-width='pro'] {
+  max-width: calc(var(--tz-content-pro) + 2 * var(--tz-gutter));
+}
+
+.container[data-width='operator'] {
+  max-width: calc(var(--tz-content-operator) + 2 * var(--tz-gutter));
+}
+
+.container[data-width='prose'] {
+  max-width: calc(40rem + 2 * var(--tz-gutter));
+}

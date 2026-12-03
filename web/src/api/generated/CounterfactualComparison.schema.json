@@ -1,0 +1,261 @@
+{
+ "$defs": {
+  "MechanismFit": {
+   "properties": {
+    "mechanism": {
+     "title": "Mechanism",
+     "type": "string"
+    },
+    "run_id": {
+     "title": "Run Id",
+     "type": "string"
+    },
+    "rmse_pp": {
+     "title": "Rmse Pp",
+     "type": "number"
+    },
+    "end_change_diff_pp": {
+     "title": "End Change Diff Pp",
+     "type": "number"
+    },
+    "timing_diff_days": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Timing Diff Days"
+    },
+    "within_tolerance": {
+     "title": "Within Tolerance",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "mechanism",
+    "run_id",
+    "rmse_pp",
+    "end_change_diff_pp",
+    "timing_diff_days",
+    "within_tolerance"
+   ],
+   "title": "MechanismFit",
+   "type": "object"
+  },
+  "SimulatedPath": {
+   "properties": {
+    "mechanism": {
+     "title": "Mechanism",
+     "type": "string"
+    },
+    "run_id": {
+     "title": "Run Id",
+     "type": "string"
+    },
+    "scenario_id": {
+     "title": "Scenario Id",
+     "type": "string"
+    },
+    "role": {
+     "enum": [
+      "baseline",
+      "scenario"
+     ],
+     "title": "Role",
+     "type": "string"
+    },
+    "spec_sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Spec Sha256",
+     "type": "string"
+    },
+    "artifact_sha256": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Artifact Sha256"
+    },
+    "points": {
+     "items": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "type": "array"
+     },
+     "title": "Points",
+     "type": "array"
+    },
+    "low": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Low"
+    },
+    "high": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "High"
+    },
+    "interval_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Interval Label"
+    }
+   },
+   "required": [
+    "mechanism",
+    "run_id",
+    "scenario_id",
+    "role",
+    "spec_sha256",
+    "artifact_sha256",
+    "points"
+   ],
+   "title": "SimulatedPath",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "comparison_id": {
+   "title": "Comparison Id",
+   "type": "string"
+  },
+  "evaluation_id": {
+   "title": "Evaluation Id",
+   "type": "string"
+  },
+  "observed_event_id": {
+   "title": "Observed Event Id",
+   "type": "string"
+  },
+  "base_date": {
+   "format": "date",
+   "title": "Base Date",
+   "type": "string"
+  },
+  "observed": {
+   "items": {
+    "maxItems": 2,
+    "minItems": 2,
+    "prefixItems": [
+     {
+      "type": "integer"
+     },
+     {
+      "type": "number"
+     }
+    ],
+    "type": "array"
+   },
+   "title": "Observed",
+   "type": "array"
+  },
+  "spec_ids": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Spec Ids",
+   "type": "array"
+  },
+  "paths": {
+   "items": {
+    "$ref": "#/$defs/SimulatedPath"
+   },
+   "title": "Paths",
+   "type": "array"
+  },
+  "fits": {
+   "items": {
+    "$ref": "#/$defs/MechanismFit"
+   },
+   "title": "Fits",
+   "type": "array"
+  },
+  "equivalent_groups": {
+   "items": {
+    "items": {
+     "type": "string"
+    },
+    "type": "array"
+   },
+   "title": "Equivalent Groups",
+   "type": "array"
+  },
+  "identification_limited": {
+   "title": "Identification Limited",
+   "type": "boolean"
+  },
+  "note_uz": {
+   "title": "Note Uz",
+   "type": "string"
+  },
+  "data_class": {
+   "const": "simulation_output",
+   "default": "simulation_output",
+   "title": "Data Class",
+   "type": "string"
+  },
+  "created_at": {
+   "format": "date-time",
+   "title": "Created At",
+   "type": "string"
+  }
+ },
+ "required": [
+  "comparison_id",
+  "evaluation_id",
+  "observed_event_id",
+  "base_date",
+  "observed",
+  "spec_ids",
+  "paths",
+  "fits",
+  "equivalent_groups",
+  "identification_limited",
+  "note_uz",
+  "created_at"
+ ],
+ "title": "CounterfactualComparison",
+ "type": "object"
+}

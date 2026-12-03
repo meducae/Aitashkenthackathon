@@ -1,0 +1,106 @@
+/* Source rows of one evidence item: flat, dense, hashes and raw rows in mono chips that wrap anywhere. */
+.root {
+  display: grid;
+  gap: var(--tz-space-3);
+  min-width: 0;
+}
+
+.muted {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2);
+  margin: 0;
+}
+
+.sources {
+  display: grid;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources > li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.file {
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-sm);
+}
+
+.hash,
+.raw {
+  justify-self: start;
+  padding: 1px 4px;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-weight-regular) var(--tz-text-xs) / 1.4 var(--tz-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.scroll:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tz-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--tz-space-2);
+  border-top: var(--tz-border-width) solid var(--tz-color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table thead th {
+  border-top: 0;
+  color: var(--tz-color-ink-3);
+  font-weight: var(--tz-weight-medium);
+  white-space: nowrap;
+}
+
+.table tbody th {
+  font-weight: var(--tz-weight-medium);
+  white-space: nowrap;
+}
+
+.table tr[data-selected] > * {
+  background: var(--tz-brand-subtle);
+}
+
+.table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table td:last-child {
+  min-width: 16rem;
+}
+
+.caption {
+  padding-bottom: var(--tz-space-2);
+  color: var(--tz-color-ink-2);
+  font-weight: var(--tz-weight-medium);
+  text-align: left;
+}

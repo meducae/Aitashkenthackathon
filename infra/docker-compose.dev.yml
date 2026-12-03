@@ -1,0 +1,22 @@
+# Development services: PostgreSQL only. The API, worker and web dev server run from the host (see README).
+# Port 54330 avoids clashing with other local projects. Credentials are development-only.
+name: xray-dev
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: xray
+      POSTGRES_PASSWORD: xray
+      POSTGRES_DB: xray
+    ports:
+      - "127.0.0.1:54330:5432"
+    volumes:
+      - xray-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U xray -d xray"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  xray-pg:

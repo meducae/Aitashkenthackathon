@@ -1,0 +1,71 @@
+/**
+ * Command center reads (/monitoring): economic factor series, regional prices, dataset freshness and the number of
+ * open cases. Every figure is a service's; these hooks only fetch.
+ */
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { getJson, rawFetch } from '../../api/client'
+import type { AnalyticResult, FactorSeriesRequest, ObservationDatasetOut } from '../../api/generated/contracts'
+import type { DataFreshnessOut } from '../../api/generated/openapi'
+import { OPEN_CASE_STATUSES } from '../uzex/api'
+
+export function useFactor(request: FactorSeriesRequest) {
+  return useQuery({
+    queryKey: ['observations', 'factors', request] as const,
+    queryFn: async ({ signal }) => {
+      const qs = new URLSearchParams(
+        Object.entries(request)
+          .filter(([, v]) => v !== null && v !== undefined)
+          .map(([k, v]) => [k, String(v)]),
+      )
+      const response = await rawFetch(`/api/v1/observations/factors?${qs}`, { signal })
+      return (await response.json()) as AnalyticResult
+    },
+    staleTime: 10 * 60_000,
+  })
+}
+
+/** Every observed price dataset of the current snapshot with its products and price types (GET /observations/datasets). */
+export function useObservationCatalogue() {
+  return useQuery({
+    queryKey: ['observations', 'datasets', 'all'] as const,
+    queryFn: () => getJson<ObservationDatasetOut[]>('/api/v1/observations/datasets'),
+    staleTime: 5 * 60_000,
+  })
+}
+
+export interface RegionsRequest {
+  dataset_id: string
+  product_key: string
+  price_type: string
+}
+
+/** One period of one series across the regions (GET /observations/regions): value, previous value and change per region. */
+export function useRegions(request: RegionsRequest | null) {
+  return useQuery({
+    queryKey: ['observations', 'regions', request] as const,
+    queryFn: () => getJson<AnalyticResult>('/api/v1/observations/regions', { ...request }),
+    enabled: request !== null,
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+  })
+}
+
+/** How fresh each dataset of the current snapshot is, per data class (GET /sources/data-freshness; sources.read). */
+export function useDataFreshness(enabled: boolean) {
+  return useQuery({
+    queryKey: ['sources', 'data-freshness'] as const,
+    queryFn: () => getJson<DataFreshnessOut>('/api/v1/sources/data-freshness'),
+    enabled,
+    staleTime: 5 * 60_000,
+  })
+}
+
+/** The number of open cases the user may see (GET /cases over the open statuses; the page total). */
+export function useOpenCaseCount(enabled: boolean) {
+  return useQuery({
+    queryKey: ['cases', 'open-count'] as const,
+    queryFn: () => getJson<{ total: number }>('/api/v1/cases', { status: [...OPEN_CASE_STATUSES], limit: 1 }),
+    enabled,
+    staleTime: 60_000,
+  })
+}

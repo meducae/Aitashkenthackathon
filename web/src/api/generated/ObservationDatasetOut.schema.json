@@ -1,0 +1,267 @@
+{
+ "$defs": {
+  "ObservationPriceType": {
+   "properties": {
+    "price_type": {
+     "title": "Price Type",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "primary": {
+     "title": "Primary",
+     "type": "boolean"
+    },
+    "geography": {
+     "anyOf": [
+      {
+       "enum": [
+        "national",
+        "region",
+        "city",
+        "district"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Geography"
+    }
+   },
+   "required": [
+    "price_type",
+    "label_uz",
+    "primary"
+   ],
+   "title": "ObservationPriceType",
+   "type": "object"
+  },
+  "ObservationProductKey": {
+   "properties": {
+    "product_key": {
+     "title": "Product Key",
+     "type": "string"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "spec_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Spec Label"
+    },
+    "source_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source Label"
+    },
+    "label_basis": {
+     "anyOf": [
+      {
+       "enum": [
+        "catalogue",
+        "source",
+        "transliteration"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Label Basis"
+    },
+    "price_unit_label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Price Unit Label"
+    }
+   },
+   "required": [
+    "product_key",
+    "label"
+   ],
+   "title": "ObservationProductKey",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  }
+ },
+ "properties": {
+  "dataset_id": {
+   "title": "Dataset Id",
+   "type": "string"
+  },
+  "label": {
+   "title": "Label",
+   "type": "string"
+  },
+  "data_class": {
+   "$ref": "#/$defs/Provenance"
+  },
+  "demo": {
+   "default": false,
+   "title": "Demo",
+   "type": "boolean"
+  },
+  "market_type": {
+   "enum": [
+    "exchange",
+    "wholesale",
+    "retail"
+   ],
+   "title": "Market Type",
+   "type": "string"
+  },
+  "entity_level": {
+   "enum": [
+    "seller",
+    "product"
+   ],
+   "title": "Entity Level",
+   "type": "string"
+  },
+  "geography": {
+   "anyOf": [
+    {
+     "enum": [
+      "national",
+      "region",
+      "city",
+      "district"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Geography"
+  },
+  "freq": {
+   "enum": [
+    "day",
+    "week",
+    "month"
+   ],
+   "title": "Freq",
+   "type": "string"
+  },
+  "product_keys": {
+   "items": {
+    "$ref": "#/$defs/ObservationProductKey"
+   },
+   "title": "Product Keys",
+   "type": "array"
+  },
+  "price_types": {
+   "items": {
+    "$ref": "#/$defs/ObservationPriceType"
+   },
+   "title": "Price Types",
+   "type": "array"
+  },
+  "price_unit_label": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Price Unit Label"
+  },
+  "coverage_start": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Coverage Start"
+  },
+  "coverage_end": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Coverage End"
+  },
+  "source_url": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Source Url"
+  }
+ },
+ "required": [
+  "dataset_id",
+  "label",
+  "data_class",
+  "market_type",
+  "entity_level",
+  "geography",
+  "freq",
+  "product_keys",
+  "price_types",
+  "price_unit_label",
+  "coverage_start",
+  "coverage_end",
+  "source_url"
+ ],
+ "title": "ObservationDatasetOut",
+ "type": "object"
+}

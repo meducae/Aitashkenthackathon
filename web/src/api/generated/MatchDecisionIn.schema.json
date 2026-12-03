@@ -1,0 +1,27 @@
+{
+ "additionalProperties": false,
+ "description": "An analyst's reason is shown with the match in every benchmark, so it is held to the same rule (422).",
+ "properties": {
+  "decision": {
+   "enum": [
+    "approved",
+    "needs_review",
+    "rejected"
+   ],
+   "title": "Decision",
+   "type": "string"
+  },
+  "reason_uz": {
+   "maxLength": 2000,
+   "minLength": 10,
+   "title": "Reason Uz",
+   "type": "string"
+  }
+ },
+ "required": [
+  "decision",
+  "reason_uz"
+ ],
+ "title": "MatchDecisionIn",
+ "type": "object"
+}

@@ -1,0 +1,16 @@
+.trace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2);
+  font-size: var(--tz-text-md);
+}
+
+.code {
+  padding: 0 var(--tz-space-1);
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink);
+  font-family: var(--tz-font-mono);
+  font-size: var(--tz-text-md);
+}

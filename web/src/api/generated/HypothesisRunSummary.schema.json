@@ -1,0 +1,308 @@
+{
+ "$defs": {
+  "DatasetVersion": {
+   "properties": {
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "snapshot_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Snapshot Id"
+    },
+    "source_files": {
+     "items": {
+      "$ref": "#/$defs/EventSourceFile"
+     },
+     "title": "Source Files",
+     "type": "array"
+    },
+    "publication_lag_days": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Publication Lag Days"
+    },
+    "publication_basis": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Publication Basis"
+    }
+   },
+   "required": [
+    "dataset_id",
+    "data_class",
+    "snapshot_id"
+   ],
+   "title": "DatasetVersion",
+   "type": "object"
+  },
+  "EventSourceFile": {
+   "properties": {
+    "file_id": {
+     "title": "File Id",
+     "type": "string"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Sha256",
+     "type": "string"
+    },
+    "retrieved_at": {
+     "anyOf": [
+      {
+       "format": "date",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Retrieved At"
+    }
+   },
+   "required": [
+    "file_id",
+    "name",
+    "sha256"
+   ],
+   "title": "EventSourceFile",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  },
+  "UserRef": {
+   "properties": {
+    "id": {
+     "title": "Id",
+     "type": "string"
+    },
+    "username": {
+     "title": "Username",
+     "type": "string"
+    },
+    "display_name": {
+     "title": "Display Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "username",
+    "display_name"
+   ],
+   "title": "UserRef",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "run_id": {
+   "title": "Run Id",
+   "type": "string"
+  },
+  "case_id": {
+   "title": "Case Id",
+   "type": "string"
+  },
+  "event_id": {
+   "title": "Event Id",
+   "type": "string"
+  },
+  "parent_run_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Parent Run Id"
+  },
+  "trigger": {
+   "enum": [
+    "initial",
+    "recalculate",
+    "evidence_update",
+    "snapshot_update",
+    "registry_update"
+   ],
+   "title": "Trigger",
+   "type": "string"
+  },
+  "mode": {
+   "enum": [
+    "observed",
+    "synthetic_evaluation",
+    "simulation"
+   ],
+   "title": "Mode",
+   "type": "string"
+  },
+  "demo": {
+   "default": false,
+   "title": "Demo",
+   "type": "boolean"
+  },
+  "snapshot_id": {
+   "title": "Snapshot Id",
+   "type": "string"
+  },
+  "as_of": {
+   "format": "date",
+   "title": "As Of",
+   "type": "string"
+  },
+  "retrospective": {
+   "title": "Retrospective",
+   "type": "boolean"
+  },
+  "retrospective_reasons_uz": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Retrospective Reasons Uz",
+   "type": "array"
+  },
+  "source_dataset_versions": {
+   "items": {
+    "$ref": "#/$defs/DatasetVersion"
+   },
+   "title": "Source Dataset Versions",
+   "type": "array"
+  },
+  "registry_versions": {
+   "additionalProperties": {
+    "type": "string"
+   },
+   "title": "Registry Versions",
+   "type": "object"
+  },
+  "methodology_version": {
+   "title": "Methodology Version",
+   "type": "string"
+  },
+  "code_version": {
+   "title": "Code Version",
+   "type": "string"
+  },
+  "method_versions": {
+   "additionalProperties": {
+    "type": "string"
+   },
+   "title": "Method Versions",
+   "type": "object"
+  },
+  "analyst_evidence_ids": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Analyst Evidence Ids",
+   "type": "array"
+  },
+  "inherited_from": {
+   "additionalProperties": {
+    "type": "string"
+   },
+   "title": "Inherited From",
+   "type": "object"
+  },
+  "status": {
+   "enum": [
+    "succeeded",
+    "partial"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "stale": {
+   "title": "Stale",
+   "type": "boolean"
+  },
+  "stale_reasons_uz": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Stale Reasons Uz",
+   "type": "array"
+  },
+  "created_by": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/UserRef"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "created_at": {
+   "format": "date-time",
+   "title": "Created At",
+   "type": "string"
+  }
+ },
+ "required": [
+  "run_id",
+  "case_id",
+  "event_id",
+  "parent_run_id",
+  "trigger",
+  "mode",
+  "snapshot_id",
+  "as_of",
+  "retrospective",
+  "source_dataset_versions",
+  "registry_versions",
+  "methodology_version",
+  "code_version",
+  "method_versions",
+  "analyst_evidence_ids",
+  "status",
+  "stale",
+  "stale_reasons_uz",
+  "created_by",
+  "created_at"
+ ],
+ "title": "HypothesisRunSummary",
+ "type": "object"
+}

@@ -1,0 +1,99 @@
+/* GoInvest's empty and error states: a centred block in a bordered panel, the visual above a bold title and a muted
+   sentence, actions under them. Flat, no shadow. */
+.panel {
+  --state-accent: var(--tz-color-ink-3);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tz-space-3);
+  padding: var(--tz-space-8) var(--tz-space-5);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+  text-align: center;
+}
+
+.panel[data-tone='critical'] {
+  --state-accent: var(--tz-color-critical);
+
+  border-color: color-mix(in srgb, var(--tz-color-critical) 30%, transparent);
+  background: var(--tz-color-critical-soft);
+}
+
+.panel[data-tone='locked'] {
+  --state-accent: var(--tz-color-ink-2);
+}
+
+.visual {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  color: var(--state-accent);
+}
+
+.visual img {
+  width: 6rem;
+  height: 6rem;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tz-space-2);
+  min-width: 0;
+  max-width: 36rem;
+}
+
+.title {
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-lg);
+  font-weight: var(--tz-weight-bold);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-md);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tz-space-3) var(--tz-space-5);
+  margin-block-start: var(--tz-space-2);
+}
+
+/* A whole-page state (a 404): more room, a larger render and the page title's size. */
+.panel[data-level='1'] {
+  gap: var(--tz-space-4);
+  padding: var(--tz-space-12) var(--tz-space-5);
+}
+
+.panel[data-level='1'] .visual img {
+  width: 10rem;
+  height: 10rem;
+}
+
+.panel[data-level='1'] .title {
+  font-size: var(--tz-text-2xl);
+  letter-spacing: -0.02em;
+  outline: none;
+}
+
+@media (min-width: 1024px) {
+  .panel[data-level='1'] .title {
+    font-size: var(--tz-text-3xl);
+  }
+}
+
+.panel[data-level='1'] .content {
+  font-size: var(--tz-text-base);
+}

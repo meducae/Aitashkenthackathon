@@ -1,0 +1,178 @@
+/* Shared field styles: TextField, TextArea, NumberField, DateField, Select, ComboBox, RadioGroup. */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+  min-width: 0;
+}
+
+.label {
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+  line-height: var(--tz-leading-tight);
+}
+
+.required {
+  margin-inline-start: var(--tz-space-2);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+  font-weight: var(--tz-weight-regular);
+}
+
+.description {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tz-space-1);
+  color: var(--tz-color-critical);
+  font-size: var(--tz-text-md);
+  font-weight: var(--tz-weight-medium);
+}
+
+.errorIcon {
+  margin-block-start: 0.15em;
+}
+
+/* The control box: a plain input, or a group holding an input plus suffixes and buttons. */
+.input,
+.group {
+  width: 100%;
+  min-height: var(--tz-control-height);
+  border: var(--tz-border-width) solid var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-md);
+  background: var(--tz-color-surface);
+  color: var(--tz-color-ink);
+  transition: border-color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.input {
+  padding: 0 var(--tz-space-3);
+}
+
+.input::placeholder,
+.groupInput::placeholder {
+  color: var(--tz-color-ink-3);
+  opacity: 1;
+}
+
+.input[data-hovered],
+.group[data-hovered] {
+  border-color: var(--tz-color-border-hover);
+}
+
+/* Focus: the edge takes the focus colour; no halo. */
+.input[data-focused],
+.input:focus-visible {
+  border-color: var(--tz-color-focus);
+  outline: none;
+}
+
+.input[data-invalid],
+.group[data-invalid] {
+  border-color: var(--tz-color-critical);
+}
+
+.input[data-disabled],
+.group[data-disabled] {
+  border-color: var(--tz-color-border);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-disabled);
+}
+
+.textarea {
+  min-height: 6rem;
+  padding-block: var(--tz-space-2);
+  line-height: var(--tz-leading-normal);
+  resize: vertical;
+}
+
+.group {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.group[data-focus-within] {
+  border-color: var(--tz-color-focus);
+}
+
+.groupInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--tz-space-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.groupInput:focus-visible {
+  outline: none;
+}
+
+.unit {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--tz-space-3);
+  border-inline-start: var(--tz-border-width) solid var(--tz-color-border);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-md);
+  font-weight: var(--tz-weight-medium);
+  white-space: nowrap;
+}
+
+.groupButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tz-control-height);
+  border: 0;
+  border-inline-start: var(--tz-border-width) solid var(--tz-color-border);
+  background: transparent;
+  color: var(--tz-color-ink-2);
+  cursor: pointer;
+}
+
+.groupButton[data-hovered] {
+  background: var(--tz-color-surface-sunken);
+}
+
+.groupButton[data-disabled] {
+  color: var(--tz-color-ink-disabled);
+  cursor: not-allowed;
+}
+
+.segments {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 var(--tz-space-3);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.segment {
+  padding: 0 1px;
+  border-radius: var(--tz-radius-xs);
+}
+
+.segment[data-placeholder] {
+  color: var(--tz-color-ink-3);
+}
+
+.segment[data-type='literal'] {
+  color: var(--tz-color-ink-3);
+}
+
+.segment:focus,
+.segment[data-focused] {
+  outline: none;
+  background: var(--tz-color-primary);
+  color: var(--tz-color-on-primary);
+}
