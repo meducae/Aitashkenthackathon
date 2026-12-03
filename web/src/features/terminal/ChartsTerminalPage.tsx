@@ -24,7 +24,7 @@ import { changeText, dateText, directionOf, intervalText, latestChange, MARKET_W
 import type { MarketWatchRow } from '../ticker/types'
 import type { MarketWatchOut, MarketWatchQuery } from '../ticker/types'
 import styles from './ChartsTerminal.module.css'
-import { datasetRows, datasetsForOrigin, resolveSelection, rowFor, topMovers, type Mover } from './model'
+import { datasetRows, datasetsForOrigin, largestMove, openingKey, resolveSelection, rowFor, topMovers, type Mover } from './model'
 
 // Panels of other areas, each in its own chunk, reading and writing the same terminal state.
 const TerminalMarketWatch = lazy(() => import('../intl/TerminalMarketWatch'))
@@ -34,25 +34,12 @@ export default function ChartsTerminalPage() {
   const [state, update] = useTerminalState()
   const catalogueQ = useObservationCatalogue()
   const pool = datasetsForOrigin(catalogueQ.data ?? [], state.origin)
-  const shown = resolveSelection(pool, state)
-  const dataset = shown?.dataset
-  const key = shown?.key
-  const priceType = shown?.priceType
+  // The state's dataset (or the first exchange dataset); its product follows below, once the read model is known.
+  const dataset = resolveSelection(pool, state)?.dataset
 
   useEffect(() => {
     document.title = 'Narx terminali'
   }, [])
-
-  // What is shown is written to the state (replacing the entry, not adding one), so every panel reads the same
-  // selection and the address can be shared.
-  const settle = useEffectEvent((patch: Partial<TerminalState>) => update(patch, { history: 'replace' }))
-  const want = dataset && key ? { dataset_id: dataset.dataset_id, product_key: key.product_key, price_type: priceType ?? null } : null
-  useEffect(() => {
-    if (!want) return
-    if (want.dataset_id !== state.dataset_id || want.product_key !== state.product_key || want.price_type !== state.price_type) {
-      settle(want)
-    }
-  }, [want?.dataset_id, want?.product_key, want?.price_type, state.dataset_id, state.product_key, state.price_type]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The market read model of the dataset (the same call and cache as the market watch): every price and change below
   // is the server's, between comparable observations, with its interval stated.
@@ -67,6 +54,24 @@ export default function ChartsTerminalPage() {
   })
   const rows = datasetRows(watchQ.data, dataset?.dataset_id)
   const movers = topMovers(rows)
+  // With no product named, the terminal opens on sugar, the worked example (/monitoring's product). A dataset without
+  // sugar opens on its largest move, never on a flat series: it waits for the read model, and takes the first product
+  // when nothing moved (or the read model failed).
+  const choosing = dataset !== undefined && !state.product_key && !openingKey(dataset) && watchQ.isPending
+  const shown = choosing ? null : resolveSelection(pool, state, state.product_key ? null : largestMove(movers))
+  const key = shown?.key
+  const priceType = shown?.priceType
+
+  // What is shown is written to the state (replacing the entry, not adding one), so every panel reads the same
+  // selection and the address can be shared.
+  const settle = useEffectEvent((patch: Partial<TerminalState>) => update(patch, { history: 'replace' }))
+  const want = dataset && key ? { dataset_id: dataset.dataset_id, product_key: key.product_key, price_type: priceType ?? null } : null
+  useEffect(() => {
+    if (!want) return
+    if (want.dataset_id !== state.dataset_id || want.product_key !== state.product_key || want.price_type !== state.price_type) {
+      settle(want)
+    }
+  }, [want?.dataset_id, want?.product_key, want?.price_type, state.dataset_id, state.product_key, state.price_type]) // eslint-disable-line react-hooks/exhaustive-deps
   const quote = rowFor(rows, key?.product_key, priceType)
   // The watch: the essential goods' curated rows across datasets (the ticker's call), compact: name, price, change.
   const marketQ = useMarketWatch({ registry: TICKER_REGISTRY, origin: state.origin === 'synthetic' ? 'synthetic' : 'observed' })
@@ -128,6 +133,8 @@ export default function ChartsTerminalPage() {
         isRetrying={catalogueQ.isFetching}
       />
     )
+  } else if (choosing) {
+    canvas = <Skeleton shape="block" height="24rem" />
   } else if (!shown && (state.dataset_id || state.product_key) && state.origin !== 'simulated') {
     canvas = (
       <EmptyState

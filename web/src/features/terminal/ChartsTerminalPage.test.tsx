@@ -85,7 +85,7 @@ const DATASETS = [
   dataset({ dataset_id: 'sample', label: 'Tashkilotchi namunasi', data_class: 'synthetic_evaluation' }),
 ]
 
-function stubApi() {
+function stubApi(watch: unknown = WATCH, datasets: unknown = DATASETS) {
   const calls: URL[] = []
   vi.stubGlobal(
     'fetch',
@@ -93,9 +93,9 @@ function stubApi() {
       const url = new URL(input, 'http://localhost')
       calls.push(url)
       const body = url.pathname.endsWith('/observations/datasets')
-        ? DATASETS
+        ? datasets
         : url.pathname.endsWith('/observations/market-watch')
-          ? WATCH
+          ? watch
           : url.pathname.endsWith('/observations/series')
           ? seriesResult({ title_uz: `${url.searchParams.get('product_key')} · ${url.searchParams.get('price_type')}` })
           : {}
@@ -104,6 +104,8 @@ function stubApi() {
   )
   return calls
 }
+
+const watchOf = (...rows: ReturnType<typeof row>[]) => ({ groups: [{ ...WATCH.groups[0], rows }] })
 
 const nav: { go?: NavigateFunction; search?: string } = {}
 function Probe() {
@@ -144,6 +146,41 @@ describe('Price terminal (/grafik)', () => {
     // The inspector has one name, the navigation's («Market DNA»).
     expect(screen.getAllByText('Market DNA').length).toBeGreaterThan(0)
     expect(screen.queryByText('Bozor DNKsi')).toBeNull()
+  })
+
+  it('opens on sugar in the observed dataset with regional prices, the worked example, found by product id', async () => {
+    const regional = dataset({
+      dataset_id: 'narxstat',
+      label: 'narx.stat.uz haftalik',
+      data_class: 'aggregated_observations',
+      market_type: 'retail',
+      geography: 'region',
+      freq: 'week',
+      product_keys: [
+        { product_key: 'onions~579be96c', label: 'Piyoz', spec_label: null },
+        { product_key: 'sugar~25740219', label: 'Shakar', spec_label: null },
+      ],
+      price_types: [{ price_type: 'average_market', label_uz: 'O‘rtacha bozor narxi', primary: true, geography: 'region' }],
+    })
+    stubApi(WATCH, [...DATASETS, regional])
+    renderAt('/grafik')
+    expect(await screen.findByRole('img', { name: 'sugar~25740219 · average_market' })).toBeTruthy()
+    await waitFor(() => expect(nav.search).toBe('?product_key=sugar%7E25740219&dataset_id=narxstat&price_type=average_market'))
+  })
+
+  it('without sugar, opens on the dataset’s largest move (either sign), never first drawing a flat series', async () => {
+    stubApi(watchOf(row('sugar', 'Shakar', 0.001, '9050000'), row('flour', 'Un', -4, '4100000')))
+    renderAt('/grafik')
+    expect(await screen.findByRole('img', { name: 'flour · range_min' })).toBeTruthy()
+    await waitFor(() => expect(nav.search).toBe('?product_key=flour&dataset_id=uzex_sugar&price_type=range_min'))
+    expect(charts.some((c) => c.title === 'sugar · range_min')).toBe(false)
+  })
+
+  it('opens on the first product when nothing in the dataset moved', async () => {
+    stubApi(watchOf(row('sugar', 'Shakar', 0, '9050000'), row('flour', 'Un', 0.002, '4100000')))
+    renderAt('/grafik')
+    expect(await screen.findByRole('img', { name: 'sugar · range_min' })).toBeTruthy()
+    await waitFor(() => expect(nav.search).toBe('?product_key=sugar&dataset_id=uzex_sugar&price_type=range_min'))
   })
 
   it('syncs a product picked in the watch list and the chart’s interval to every panel, and Back restores them', async () => {
