@@ -156,19 +156,37 @@ numbers. They are not forecast intervals.
 (splits), not by time.
 
 **Measured on the deployed server: none yet.**
-- `GET /api/v1/detector-evaluations` returns `total: 0` (read 14:15), and the lab says «Bu ssenariy uchun detektor
+- `GET /api/v1/detector-evaluations` returns `total: 0` (read 14:26), and the lab says «Bu ssenariy uchun detektor
   baholashi hali yo‘q».
-- A one-command evaluation was handed to the supervisor (14:20) and dry-run on dev with rollback.
-  - Base: the deployed calibrated showcase, horizon 180, 3 replicates.
+- A one-command evaluation was handed to the supervisor at 14:14 and dry-run on dev with rollback. The supervisor has
+  queued it.
+  - Base: a scenario derived from the deployed calibrated showcase: horizon 180, 3 replicates, the same parameter
+    set.
   - Common wholesale shock at day 30; a hidden 4-owner coordination episode at +8 % on days 100–113.
   - Independent jumps 2 per year, 2 % missing observations, same-owner branches.
-  - Test split, 5 matched runs, all four detectors.
-- Until it runs and its metrics are copied here with their evaluation ids, **no detector metric may appear on a
-  slide**.
+  - Test split, 5 matched runs, all four detectors, owner `hakam-data-operator`.
+  - Seeds: `split_seed(20261202, "test", 0..4)` (`server/src/xray/modules/simulation/seeds.py:55`) =
+    1352102725917700191, 15095685806288069036, 4089624203317896587, 6083529331960998765, 3950355577385226514.
+    They are disjoint from the development seeds, and will be checked against the stored runs' `seed`.
+- In the lab, `/simulyator/<its scenario run id>` → «Tahlil» → «Detektor baholash» shows it. The tab lists only
+  evaluations of the opened run's scenario, and the default `/simulyator` view stays on the showcase: evaluation runs
+  are skipped (`web/src/features/simulator/model.ts:292-302`, `server/tests/simulation/test_showcase.py:105-118`).
+- An evaluation of the showcase scenario itself was considered and dropped. Only coordination tests create targets
+  (`server/src/xray/modules/simulation/mechanisms.py:57-58`), so its Aniqlik@5 would read 0 % by construction.
+- Until the evaluation runs and its metrics are copied here with their evaluation ids, **no detector metric may
+  appear on a slide**.
 
-**What the showcase run itself shows.** 591 detector cards over its 3 observation replicates, all from
-`daily_surveillance` (`GET …/cards`). These are per-series leads with no ground truth in a showcase run: cards, not
-accuracy. The group detectors raised no cards on it.
+**What the showcase run itself shows (one run, not an evaluation).**
+- All four detectors screened it: `showcase.py:354` uses `run_detectors_on_artifact`, whose default is every
+  detector (`evaluation/detect.py:349-350`).
+- `GET …/cards` returns 591 cards over the 3 observation replicates, all from `daily_surveillance`.
+  - 16 start in the 90 days before the shock date (2027-01-31); 447 start in the 30 days from it; 128 start later.
+  - The burst is the common +10 % wholesale shock passing through: per-series rules flag it store by store.
+- The three group detectors (`exchange_weekly_sync`, `retail_daily_sync`, `naive_comovement`) raised **0 cards**,
+  although the shock moved every store. The scenario has no hidden coordination, so any group card would have been
+  false.
+- This is one run with no matched-baseline scoring. The stored evaluation is what measures false signals under
+  common shocks.
 
 Synthetic-market results measure detector behaviour. They are never accuracy on the real Uzbek market, and a
 statistical signal is a lead for an analyst, not a finding of wrongdoing.
@@ -208,7 +226,7 @@ volume. The per-unit effect and the 1-kg-a-day buyer are the figures that carry 
 | Virtual districts from the calibration sample | done (V-1..V-11) |
 | Consumer impact (per unit, fixed basket, spending, quantity, consumer surplus) | done |
 | Judges' own reruns through the worker | done, verified live |
-| A stored detector evaluation on the deployed server | **not done**: the command is with the supervisor |
+| A stored detector evaluation on the deployed server | **not done**: queued by the supervisor (command sent 14:14) |
 | An exchange-calibrated shock size | **not done**: no exchange series for sugar on the snapshot, so +10 % is a labelled assumption |
 | Promotion, availability and substitution as scenario shocks | **not done**: designs approved and recorded, not built under the freeze |
 | Engine use of Market DNA profiles | **not done** |
@@ -228,3 +246,9 @@ volume. The per-unit effect and the 1-kg-a-day buyer are the figures that carry 
 - **"Where are the detector metrics?"** None are stored on the deployed server yet (see §15). Synthetic metrics,
   once stored, are detector behaviour, not real-world cartel detection accuracy.
 - **"Those are billions of so‘m."** They are virtual-market volumes, not national losses. Cite the per-unit effect.
+- **"I pressed «Baholashni boshlash» on the showcase and precision is 0 %."** The showcase has no hidden coordination,
+  so it has 0 targets. Aniqlik@5 then reads 0 % by construction, because its denominator is always 5 per replicate,
+  and recall is undefined.
+  - The panel doesn't show the target count; simweb and the lead have been told.
+  - On such a scenario, the meaningful numbers are the false cards: `metrics.by_value[].scenario.false_cards` and
+    `false_during_common_shock` in `GET /api/v1/detector-evaluations`.
