@@ -6,6 +6,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
+import shutil
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
@@ -284,6 +285,73 @@ def test_an_interval_spanning_zero_reads_as_inconclusive_not_as_missing_data(
     h01 = evaluate(world, EVENTS["common_shock"], run_id="run-spans-zero").get("H01")
     assert h01.evaluation_status == "EVALUATED" and h01.evidence_assessment == "INCONCLUSIVE"
     assert "nolni qamraydi" in h01.status_reason_uz and "Dalil yetarli emas" not in h01.status_reason_uz
+
+
+E1_ON = (
+    "dataset_id = 'hyp_world' AND product_key = ? AND price_type = ? AND entity_id = 'E1' AND obs_date = ?"
+)
+
+
+def _auction_copy(world: Path, tmp_path: Path, *statements: tuple[str, list[Any]]) -> Path:
+    path = tmp_path / "world.duckdb"
+    shutil.copy(world, path)
+    con = duckdb.connect(str(path))
+    try:
+        for sql, params in statements:
+            con.execute(sql, params)
+    finally:
+        con.close()
+    return path
+
+
+def test_several_deals_of_one_seller_on_one_day_are_not_conflicting_prices(
+    world: Path, evaluate: Evaluate, tmp_path: Path
+) -> None:
+    """Directive 14, section 13 (H14 1.1.0): on exchange deal data a seller may close several deals a day at
+    different prices; that is no data conflict, so H10 and H11 are not held back by it."""
+    spec = EVENTS["auction"]
+    key = [spec.product_key, spec.price_type, spec.start]
+    path = _auction_copy(
+        world,
+        tmp_path,
+        (
+            "INSERT INTO obs.price_observations SELECT * REPLACE (observation_id || '-lot2' AS observation_id,"
+            f" price * 1.03 AS price, price_value * 1.03 AS price_value) FROM obs.price_observations WHERE {E1_ON}",
+            key,
+        ),
+    )
+    run = evaluate(path, spec, run_id="run-lots")
+    assert "zid narxlar" not in run.get("H14").status_reason_uz, run.get("H14").status_reason_uz
+    assert run.get("H10").gated_by == [] and run.get("H11").gated_by == []
+
+
+def test_a_quality_finding_that_names_the_deal_counts_for_h14(
+    world: Path, evaluate: Evaluate, tmp_path: Path
+) -> None:
+    """Directive 14, section 13 (H14 1.1.0): a registry finding names the deal, the observation is deal:price_type;
+    H14 sees it."""
+    spec = EVENTS["auction"]
+    key = [spec.product_key, spec.price_type, spec.start]
+    path = _auction_copy(
+        world,
+        tmp_path,
+        (
+            "INSERT INTO obs.price_observations SELECT * REPLACE ('D-77:executed' AS observation_id)"
+            f" FROM obs.price_observations WHERE {E1_ON}",
+            key,
+        ),
+        (
+            "INSERT INTO meta.quality_rules VALUES ('Q09_test', 'hyp_world', 'Sinov qoidasi', 'C', 'low', false, 1, NULL)",
+            [],
+        ),
+        (
+            "INSERT INTO meta.quality_findings VALUES ('Q09_test', 'hyp_world', 'D-77', 'sinov', 'accept',"
+            " TIMESTAMPTZ '2026-12-03 08:00:00+05', 'accepted')",
+            [],
+        ),
+    )
+    h14 = evaluate(path, spec, run_id="run-finding").get("H14")
+    assert "sifat qoidasi topilmalari: 1" in h14.status_reason_uz, h14.status_reason_uz
 
 
 def test_a_not_applicable_reason_names_labels_not_codes(world: Path, evaluate: Evaluate) -> None:
