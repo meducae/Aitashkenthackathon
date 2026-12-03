@@ -38,12 +38,42 @@ function exchangeProduct<T extends { data_class: string; products: readonly { pr
   return null
 }
 
+/** "05.11–02.12.2026" from two ISO days (the year once when both share it); null without both days. */
+function windowText(from: string | null, to: string | null): string | null {
+  if (!from || !to) return null
+  const day = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`
+  return from.slice(0, 4) === to.slice(0, 4) ? `${day(from)}–${day(to)}.${to.slice(0, 4)}` : `${day(from)}.${from.slice(0, 4)}–${day(to)}.${to.slice(0, 4)}`
+}
+
+/** A product label inside a sentence: "Shakar" → "shakar"; a label that starts with an acronym stays as it is. */
+function inSentence(label: string): string {
+  const name = label.split(' · ')[0]
+  return name.length > 1 && name[1] === name[1].toLowerCase() ? name[0].toLowerCase() + name.slice(1) : name
+}
+
 function ExchangeJump({ productKey, productLabel }: { productKey: string | null; productLabel: string }) {
   const datasetsQ = useDatasets()
   const found = exchangeProduct(datasetsQ.data, productKey)
   // The service orders episodes by their last day, newest first: one row is the latest episode.
   const episodesQ = useEpisodes(found ? { dataset_id: found.dataset.dataset_id, product_key: [found.productKey], limit: 1, offset: 0 } : null)
-  if (!found) return null
+  if (!found) {
+    // Observed exchange data exists but does not list this product: said so, with the window from the dataset itself.
+    // Synthetic evaluation data is never offered in its place.
+    const observed = productKey ? datasetsQ.data?.find((d) => isDataClass(d.data_class) && OBSERVED_FAMILY.has(d.data_class)) : undefined
+    if (!observed) return null
+    const window = windowText(observed.coverage_start, observed.coverage_end)
+    return (
+      <li>
+        <Link href={`/uzex?dataset=${encodeURIComponent(observed.dataset_id)}`} variant="standalone">
+          Birja kuzatuvi
+        </Link>
+        <span className={styles.caption}>
+          {' '}
+          Birjada {inSentence(productLabel)}: ochiq uzex.uz oynasida{window ? ` (${window})` : ''} bu tovar yo‘q.
+        </span>
+      </li>
+    )
+  }
   const { dataset } = found
   const episode = episodesQ.data?.items[0]
   if (!episode) {
