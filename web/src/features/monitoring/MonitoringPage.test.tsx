@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
 import { RATES, REQUIREMENTS, dataset, seriesResult } from '../goods/fixtures.test-helpers'
@@ -151,12 +151,18 @@ const routes: Handler = (url) => {
   return { status: 404, body: { title: 'Not found', status: 404, detail: p, code: 'not_found' } }
 }
 
+/** The current query string, for links the page rewrites. */
+function Where() {
+  return <output data-testid="where">{useLocation().search}</output>
+}
+
 function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <MonitoringPage />
+        <Where />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -237,6 +243,21 @@ describe('MonitoringPage', () => {
     await waitFor(() =>
       expect(calls.find((u) => u.pathname.endsWith('/observations/regions'))?.searchParams.get('product_key')).toBe('apples~53b11850'),
     )
+  })
+
+  it('rewrites a link to a product the dataset does not have to the product shown, and says so', async () => {
+    const calls = stubApi(routes)
+    renderAt('/monitoring?product=beef~00000000')
+    const map = await screen.findByRole('region', { name: 'Hududlar bo‘yicha narx: Shakar' })
+    expect(within(map).getByText('Havoladagi mahsulot bu to‘plamda yo‘q')).toBeTruthy()
+    expect(plain(within(map).getByText(/o‘rniga Shakar ko‘rsatilmoqda/).textContent)).toBe(
+      'beef~00000000 o‘rniga Shakar ko‘rsatilmoqda; havola shunga yangilandi.',
+    )
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?product=sugar%7E25740219'))
+    // The notice stays after the rewrite; only the shown product is ever requested.
+    expect(within(map).getByText('Havoladagi mahsulot bu to‘plamda yo‘q')).toBeTruthy()
+    const keys = calls.filter((u) => u.pathname.endsWith('/observations/regions')).map((u) => u.searchParams.get('product_key'))
+    expect(new Set(keys)).toEqual(new Set(['sugar~25740219']))
   })
 
   it('flags a stale source: its open episodes are its last state, each R with its date and a link to its evidence', async () => {

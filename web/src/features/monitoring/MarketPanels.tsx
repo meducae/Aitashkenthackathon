@@ -2,8 +2,10 @@
  * The command center's market view of one product (README decision 35): its price in every region for the latest
  * week (the national heat map with its ranked table) and its price series on each market side, exchange and wholesale
  * beside retail, each on its own axis. Observed data only: narx.stat.uz regional prices, UZEX weekly quotes and SIAT
- * city prices. The product is chosen here and kept in the URL.
+ * city prices. The product is chosen here and kept in the URL; a link to a product the dataset does not have is rewritten
+ * to the product shown, with a notice naming both (the URL is the record of what was looked at).
  */
+import { useEffect, useEffectEvent, useState } from 'react'
 import { problemMessage } from '../../api/client'
 import { Disclosure, ErrorState, Notice, Select, Skeleton } from '../../design-system/components'
 import { Panel, Region } from '../../design-system/layout'
@@ -26,6 +28,14 @@ export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps)
   const catalogueQ = useObservationCatalogue()
   const source = regionalSource(catalogueQ.data ?? [])
   const key = source ? pickProductKey(source.dataset, productKey) : undefined
+  // A product key in the link that this dataset does not offer: the map shows `key` instead.
+  const missing = source && key && productKey && productKey !== key.product_key ? productKey : null
+  const [replaced, setReplaced] = useState<string | null>(null)
+  if (missing && replaced !== missing) setReplaced(missing)
+  const rewrite = useEffectEvent((shown: string) => onProductChange(shown))
+  useEffect(() => {
+    if (missing && key) rewrite(key.product_key)
+  }, [missing, key])
   const regionsQ = useRegions(
     source && key ? { dataset_id: source.dataset.dataset_id, product_key: key.product_key, price_type: source.priceType } : null,
   )
@@ -110,7 +120,11 @@ export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps)
               label="Tovar"
               options={options}
               selectedKey={key.product_key}
-              onSelectionChange={(k) => k !== null && onProductChange(String(k))}
+              onSelectionChange={(k) => {
+                if (k === null) return
+                setReplaced(null)
+                onProductChange(String(k))
+              }}
               className={styles.productSelect}
             />
           }
@@ -123,6 +137,11 @@ export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps)
             ) : undefined
           }
         >
+          {replaced && (
+            <Notice tone="info" title="Havoladagi mahsulot bu to‘plamda yo‘q">
+              <code>{replaced}</code> o‘rniga {key.label} ko‘rsatilmoqda; havola shunga yangilandi.
+            </Notice>
+          )}
           {map}
           <ResultLimitations result={result} />
           {result && (
