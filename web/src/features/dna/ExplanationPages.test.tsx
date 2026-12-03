@@ -336,6 +336,17 @@ describe('ExplanationPage', () => {
     expect(within(check).queryByText('price_explanation/1.1.0')).toBeNull()
   })
 
+  it('reads in order on a narrow screen: path, contributions, factors, model check, missing evidence', async () => {
+    stubApi(api())
+    renderAt('/narx-izohi/run-1')
+    await screen.findByText('Kuzatilgan o‘zgarish')
+    const order = ['Kuzatilgan va kutilgan yo‘l', 'Omillar hissasi', 'Omillar va dalil holati', 'Model tekshiruvi', 'Qo‘shimcha dalil kerak']
+    const texts = screen.getAllByRole('heading').map((h) => h.textContent?.trim() ?? '')
+    const at = order.map((title) => texts.findIndex((t) => t.startsWith(title)))
+    expect(at.every((i) => i >= 0)).toBe(true) // every panel is there
+    expect([...at].sort((a, b) => a - b)).toEqual(at) // in this document order, which is the stacking order
+  })
+
   it('titles a run without a unit as the market series', async () => {
     stubApi(api(explanationRun({ entity_label: null })))
     renderAt('/narx-izohi/run-1')

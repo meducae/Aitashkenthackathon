@@ -443,6 +443,8 @@ export default function ExplanationPage() {
                   )}
                 </Panel>
               )}
+              {/* The factor table fills the main column beside the model check and the missing evidence. */}
+              <Factors ex={ex} />
             </div>
           </Region>
         )}
@@ -453,7 +455,7 @@ export default function ExplanationPage() {
           </div>
         </Region>
       </PageGrid>
-      <Factors ex={ex} />
+      {!main && <Factors ex={ex} />}
       <Path ex={ex} />
       <Benchmark ex={ex} />
       {ex.limitations.length > 0 && (
