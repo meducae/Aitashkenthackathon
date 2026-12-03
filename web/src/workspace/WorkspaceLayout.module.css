@@ -96,7 +96,7 @@
   padding-left: var(--rail-axis);
   font: var(--tz-weight-medium) 0.6875rem / 1.4 var(--tz-font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--tz-shell-text-2);
+  color: var(--tz-shell-accent);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -157,6 +157,24 @@
 
 .navItem[data-current] {
   font-weight: var(--tz-weight-semibold);
+  background: var(--tz-shell-active);
+}
+
+.navItem:hover:not([data-current]) {
+  background: var(--tz-shell-hover);
+}
+
+/* The monitoring centre and the price terminal: the product's two main screens (the user's 12:54 order). */
+.navItem[href='/monitoring'],
+.navItem[href='/grafik'] {
+  color: var(--tz-shell-text);
+  font-weight: var(--tz-weight-semibold);
+}
+
+/* Groups separated by a rule, so the workflow reads at a glance. */
+.navGroup + .navGroup {
+  padding-top: var(--tz-space-3);
+  border-top: 1px solid var(--tz-shell-rule);
 }
 
 .navTick {

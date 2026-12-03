@@ -38,6 +38,9 @@
 
 .scroll {
   overflow-x: auto;
+  /* About ten rows, then the table scrolls in place: /monitoring keeps its key figures above the fold. */
+  max-height: 24rem;
+  overflow: auto;
 }
 
 .table {
