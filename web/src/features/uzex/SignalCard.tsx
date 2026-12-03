@@ -7,16 +7,16 @@ import { type ReactNode, useState } from 'react'
 import { Badge, Button, Disclosure } from '../../design-system/components'
 import { formatDate, formatNumber } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
-import { PRIORITY, formatValue } from './present'
+import { PRIORITY, formatSignalValue, signalFieldLabel, signalKindLabel } from './present'
 import type { SurveillanceSignal } from './types'
 import styles from './UzexPage.module.css'
 
 /** How far the engine could check an alternative explanation (surveillance module vocabulary). */
 const ALTERNATIVE_STATUS: Record<string, string> = {
-  supported: 'maʼlumot qo‘llaydi',
+  supported: 'ma’lumot qo‘llaydi',
   tested: 'tekshirilgan',
   unresolved: 'hal qilinmagan',
-  unavailable: 'tekshirish uchun maʼlumot yo‘q',
+  unavailable: 'tekshirish uchun ma’lumot yo‘q',
 }
 const SHOWN_KEYS = new Set(['explanation', 'status', 'detail'])
 /** Evidence ids shown before "show all": a stored signal can cite every observation of its segment (100+). */
@@ -53,10 +53,8 @@ function KeyValues({ title, values }: { title: string; values: Record<string, nu
       <dl>
         {entries.map(([key, value]) => (
           <div key={key}>
-            <dt>
-              <code>{key}</code>
-            </dt>
-            <dd>{formatValue(value)}</dd>
+            <dt>{signalFieldLabel(key)}</dt>
+            <dd>{formatSignalValue(key, value)}</dd>
           </div>
         ))}
       </dl>
@@ -94,14 +92,14 @@ export function SignalCard({
         </div>
       </header>
       <p className={styles.muted}>
-        <code>{signal.kind}</code> · {signal.entity_label ?? '–'} · {signal.product_key ?? '–'} · {formatDate(signal.start_date)} –{' '}
+        {signalKindLabel(signal.kind)} · {signal.entity_label ?? '–'} · {formatDate(signal.start_date)} –{' '}
         {formatDate(signal.end_date)}
       </p>
       <div className={styles.kvGrid}>
         <KeyValues title="Kuzatilgan qiymatlar" values={signal.observed} />
         <KeyValues title="Chegara" values={signal.threshold} />
         <KeyValues title="Taqqoslash bazasi" values={signal.baseline} />
-        <KeyValues title="Maʼlumot sifati" values={signal.data_quality} />
+        <KeyValues title="Ma’lumot sifati" values={signal.data_quality} />
       </div>
       <p className={styles.method}>
         <strong>Usul:</strong> {signal.method} <code>{signal.rule_version}</code>
