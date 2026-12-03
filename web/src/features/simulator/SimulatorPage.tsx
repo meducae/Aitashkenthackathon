@@ -7,7 +7,7 @@
  * simulation surface with the words "Simulyatsiya natijasi — kuzatuv emas"; simulated values are never drawn with
  * observed ones.
  */
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import { useAuth } from '../../app/auth'
@@ -15,6 +15,8 @@ import { Button, EmptyState, ErrorState, Link, Notice, PageHeader, SegmentedCont
 import { Icon } from '../../design-system/icons/Icon'
 import { Drawer, Panel } from '../../design-system/layout'
 import { formatDate, formatNumber } from '../../lib/format'
+import { terminalHref, type Origin } from '../../workspace/terminal/state'
+import { useTerminalState } from '../../workspace/terminal/useTerminalState'
 import { NonObservedNotice } from '../shared/DataClassBadge'
 import { useCalibrations, useCancelRun, useCompare, useConsumerImpact, useParameters, useRun, useRunResults, useRuns, useScenarios } from './api'
 import { CalibrationPanel } from './CalibrationPanel'
@@ -51,10 +53,20 @@ import type { Freq, RunList as Run, Scenario, ScenarioSpecIn } from './types'
 import styles from './Simulator.module.css'
 
 export default function SimulatorPage() {
-  const { runId } = useParams()
+  const { runId: pathRun } = useParams()
   const [search] = useSearchParams()
+  // Directive 11 (decision 62): the shown run is the terminal state's `run`, so it holds across the modes. A link to
+  // /simulyator/:runId is read at once and rewritten to that key, keeping the other keys.
+  const [terminal, updateTerminal] = useTerminalState()
+  const runId = terminal.run ?? pathRun
   const prefill = prefillFromSearch(search)
   const navigate = useNavigate()
+  useEffect(() => {
+    if (pathRun === undefined) return
+    const next = new URLSearchParams(search)
+    next.set('run', pathRun)
+    void navigate({ pathname: '/simulyator', search: `?${next.toString()}` }, { replace: true })
+  }, [pathRun, search, navigate])
   const { can } = useAuth()
   const canRun = can('simulation.run')
   const runs = useRuns()
@@ -81,7 +93,8 @@ export default function SimulatorPage() {
     setEditorOpen(open)
   }
 
-  const select = (id: string) => navigate(`/simulyator/${id}`)
+  // A selection is a new history entry carrying the terminal state; the analysis it opens is simulated.
+  const select = (id: string) => void navigate(terminalHref('/simulyator', terminal, { run: id, origin: 'simulated' }))
   const editor = (key: string, initial: ScenarioSpecIn) => (
     <ScenarioEditor
       key={key}
@@ -139,6 +152,9 @@ export default function SimulatorPage() {
         }
       />
       <NonObservedNotice value="simulation_output" />
+      {terminal.origin !== null && terminal.origin !== 'simulated' && (
+        <OriginNotice origin={terminal.origin} onSimulated={() => updateTerminal({ origin: 'simulated' })} />
+      )}
       {notFound && (
         <Notice tone="warning" live="off" title="Havoladagi hisob ro‘yxatda topilmadi">
           Eng so‘nggi tayyor hisob ko‘rsatilmoqda.
@@ -216,6 +232,25 @@ export default function SimulatorPage() {
         </Drawer>
       )}
     </div>
+  )
+}
+
+const ORIGIN_UZ: Record<Exclude<Origin, 'simulated'>, string> = {
+  observed: 'kuzatilgan bozor',
+  synthetic: 'namuna ma’lumot',
+}
+
+/** The link asks for another data origin: this mode shows the simulated market only, says so and substitutes nothing. */
+function OriginNotice({ origin, onSimulated }: { origin: Exclude<Origin, 'simulated'>; onSimulated: () => void }) {
+  return (
+    <Notice tone="info" live="off" title={`Havoladagi manba — ${ORIGIN_UZ[origin]}: bu rejim faqat simulyatsiyani ko‘rsatadi`}>
+      <span className={styles.actionsRow}>
+        Ular bir tahlilda aralashtirilmaydi.
+        <Button variant="tertiary" size="sm" onPress={onSimulated}>
+          Simulyatsiyani tanlash
+        </Button>
+      </span>
+    </Notice>
   )
 }
 

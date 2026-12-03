@@ -22,8 +22,8 @@ export interface SimulationNavContextProps {
 }
 
 export function SimulationNavContext({ collapsed = false }: SimulationNavContextProps) {
-  const { pathname } = useLocation()
-  const route = simulatorRoute(pathname)
+  const { pathname, search } = useLocation()
+  const route = simulatorRoute(pathname, search)
   const nav = useSimulationNavContext()
   if (!route) return null
   // Until the server answers, the label alone: it is true on every simulator route.

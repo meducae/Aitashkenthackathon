@@ -71,7 +71,7 @@ describe('SimulationSummaryPanel', () => {
     expect(await within(panel).findByText(`${formatNumber(based)} / ${formatNumber(targets.length)}`)).toBeTruthy()
     expect(within(panel).getByText(SIM_LABEL)).toBeTruthy()
     expect(within(panel).getByRole('img', { name: /haftalik, simulyatsiya/ })).toBeTruthy()
-    expect(within(panel).getByRole('link', { name: 'Simulyatorda ochish' }).getAttribute('href')).toBe(`/simulyator/${SCENARIO_RUN}`)
+    expect(within(panel).getByRole('link', { name: 'Simulyatorda ochish' }).getAttribute('href')).toBe(`/simulyator?origin=simulated&run=${SCENARIO_RUN}`)
     expect(within(panel).queryByText('Joriy kalibrlangan hisob yo‘q')).toBeNull()
     // small pages for the command center, the evaluation runs left out by the server, the active set's calibration read
     const runCalls = calls.filter((c) => c.url.pathname.endsWith('/simulation/runs'))
@@ -87,7 +87,7 @@ describe('SimulationSummaryPanel', () => {
     expect(within(panel).getByText(new RegExp(DEFAULTS.note_uz))).toBeTruthy()
     expect(within(panel).getByText(/kuzatilgan narxlar bo‘yicha kalibrlash/)).toBeTruthy()
     // the newest calibrated run is offered only as a link, marked not current; none of its numbers are shown
-    expect(within(panel).getByRole('link', { name: 'Oxirgi hisob (joriy emas)' }).getAttribute('href')).toBe(`/simulyator/${SCENARIO_RUN}`)
+    expect(within(panel).getByRole('link', { name: 'Oxirgi hisob (joriy emas)' }).getAttribute('href')).toBe(`/simulyator?origin=simulated&run=${SCENARIO_RUN}`)
     expect(within(panel).queryByText(factOf(REC.compareWeek, 'final_period_diff_pct')!.label_uz)).toBeNull()
     expect(calls.some((c) => /\/(results|consumer-impact)$/.test(c.url.pathname) || c.url.pathname.endsWith('/compare'))).toBe(false)
   })

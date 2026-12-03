@@ -82,6 +82,13 @@ describe('SimulationNavContext (directive 10 §04)', () => {
     expect(navCalibration(judged({}), REC.parameters).short).toBe('Kalibrlangan to‘plam')
   })
 
+  it('finds the shown run in the terminal state’s run key too (directive 11)', async () => {
+    stubApi()
+    renderNav(`/simulyator?origin=simulated&run=${SCENARIO_RUN}`)
+    expect(await screen.findByText(period)).toBeTruthy()
+    expect(screen.getByTitle(SCENARIO_RUN)).toBeTruthy()
+  })
+
   it('shows the label alone until the server answers', () => {
     stubApi()
     renderNav('/simulyator')

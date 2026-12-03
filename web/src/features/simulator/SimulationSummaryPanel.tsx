@@ -27,6 +27,7 @@ import {
   type CurrentRun,
   type RunPair,
 } from './model'
+import { useTerminalHref } from '../../workspace/terminal/useTerminalState'
 import { Figure, SimChart } from './parts'
 import type { ParameterSet } from './types'
 import styles from './Simulator.module.css'
@@ -94,6 +95,7 @@ export function NoCurrentRun({
   active: ParameterSet
   canRun: boolean
 }) {
+  const href = useTerminalHref()
   // A search cut short by its page limit says how far it looked instead of claiming no run exists.
   const searched =
     state.kind !== 'not_calibrated' && !state.complete ? `so‘nggi ${formatNumber(state.searched)} ta kalibrlangan hisob ichida ` : ''
@@ -127,7 +129,7 @@ export function NoCurrentRun({
           <span className={styles.actionsRow}>
             {canRun && <Link href="/simulyator">Simulyatorni ochish</Link>}
             {latest && (
-              <Link href={`/simulyator/${latest.scenario.id}`} variant="standalone">
+              <Link href={href('/simulyator', { run: latest.scenario.id, origin: 'simulated' })} variant="standalone">
                 Oxirgi hisob (joriy emas)
               </Link>
             )}
@@ -144,6 +146,7 @@ function finishedOn(pair: RunPair): string {
 }
 
 function CurrentSummary({ pair, calibrationRunId }: { pair: RunPair; calibrationRunId: string | null }) {
+  const href = useTerminalHref()
   const run = pair.scenario
   const baselineId = pair.baseline?.id ?? null
   const summary = summaryOf(run)
@@ -211,7 +214,7 @@ function CurrentSummary({ pair, calibrationRunId }: { pair: RunPair; calibration
       ) : (
         <Skeleton shape="block" height="12.5rem" />
       )}
-      <Link href={`/simulyator/${run.id}`} variant="standalone">
+      <Link href={href('/simulyator', { run: run.id, origin: 'simulated' })} variant="standalone">
         Simulyatorda ochish
       </Link>
     </div>

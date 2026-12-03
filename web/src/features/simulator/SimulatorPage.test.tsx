@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
 import { formatDate } from '../../lib/format'
@@ -36,12 +36,20 @@ function Go({ to }: { to: string }) {
   )
 }
 
+/** Where the router is: the path and query the page wrote. */
+function Where() {
+  const { pathname, search } = useLocation()
+  return <output aria-label="Manzil">{pathname + search}</output>
+}
+const where = () => screen.getByRole('status', { name: 'Manzil' }).textContent ?? ''
+
 function renderPage(path = `/simulyator/${SCENARIO_RUN}`, go?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         {go && <Go to={go} />}
+        <Where />
         <Routes>
           <Route path="/simulyator" element={<SimulatorPage />} />
           <Route path="/simulyator/:runId" element={<SimulatorPage />} />
@@ -379,6 +387,34 @@ describe('SimulatorPage (recorded calibrated run)', () => {
       get.mockRestore()
       set.mockRestore()
     }
+  })
+
+  it('reads the shown run from the terminal state and rewrites a /simulyator/:runId link to it once (decision 62)', async () => {
+    stubApi()
+    renderPage(`/simulyator/${SCENARIO_RUN}?product_key=shakar`)
+    expect(await screen.findByRole('region', { name: scenarioName })).toBeTruthy()
+    await waitFor(() => expect(where()).toBe(`/simulyator?product_key=shakar&run=${SCENARIO_RUN}`))
+  })
+
+  it('opens the run in ?run= and writes a selection as run and origin=simulated, keeping the other keys', async () => {
+    stubApi()
+    renderPage(`/simulyator?region=1726&run=${SCENARIO_RUN}`)
+    expect(await screen.findByRole('region', { name: scenarioName })).toBeTruthy()
+    const list = screen.getByRole('list', { name: 'Simulyatsiya hisoblari' })
+    const other = within(list).getAllByRole('button').find((b) => b.getAttribute('aria-current') !== 'true' && /replikatsiya/.test(b.textContent ?? ''))!
+    fireEvent.click(other)
+    await waitFor(() => expect(where()).toMatch(/^\/simulyator\?region=1726&origin=simulated&run=[\w-]+$/))
+    expect(where()).not.toContain(SCENARIO_RUN)
+  })
+
+  it('says when the link asks for another data origin, substitutes nothing and offers the simulated one', async () => {
+    stubApi()
+    renderPage(`/simulyator?origin=observed&run=${SCENARIO_RUN}`)
+    const title = await screen.findByText('Havoladagi manba — kuzatilgan bozor: bu rejim faqat simulyatsiyani ko‘rsatadi')
+    expect(where()).toContain('origin=observed')
+    fireEvent.click(screen.getByRole('button', { name: 'Simulyatsiyani tanlash' }))
+    await waitFor(() => expect(where()).toContain('origin=simulated'))
+    expect(title.isConnected).toBe(false)
   })
 
   it('says so when the run in the link is not listed', async () => {
