@@ -1,0 +1,72 @@
+{
+  "kirish": {
+    "url": "https://xray.86-106-181-114.sslip.io/kirish",
+    "captured_at": "2026-12-03T09:28:24.507Z",
+    "persona": null,
+    "snapshot": null,
+    "expect": "Hakamlar uchun",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "grafik-sugar": {
+    "url": "https://xray.86-106-181-114.sslip.io/grafik?product_key=sugar~25740219&dataset_id=narxstat_weekly&price_type=average_market",
+    "captured_at": "2026-12-03T09:26:29.318Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Shakar",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "hududlar-change": {
+    "url": "https://xray.86-106-181-114.sslip.io/hududlar?product_key=sugar~25740219&layer=data.price_change",
+    "captured_at": "2026-12-03T09:26:38.824Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Toshkent shahri",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "hududlar-yashnobod": {
+    "url": "https://xray.86-106-181-114.sslip.io/hududlar?product_key=sugar~25740219&region=1726&district=1726290",
+    "captured_at": "2026-12-03T09:26:48.841Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Yashnobod",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "tovarlar-sugar": {
+    "url": "https://xray.86-106-181-114.sslip.io/tovarlar/01a23a6c-8422-7d34-89dc-236c33a95903",
+    "captured_at": "2026-12-03T09:26:59.737Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Shakar",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "simulyator": {
+    "url": "https://xray.86-106-181-114.sslip.io/simulyator",
+    "captured_at": "2026-12-03T09:27:08.779Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Simulyatsiya natijasi",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "ai-analyst-sugar": {
+    "url": "https://xray.86-106-181-114.sslip.io/ai-analyst/01a23b1a-720a-79f6-9282-16b6c0d3d7fe",
+    "captured_at": "2026-12-03T09:27:18.225Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "11 895 000",
+    "found": true,
+    "errors": [],
+    "failed": []
+  }
+}
