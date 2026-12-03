@@ -294,7 +294,12 @@ export function pickPair(pairs: RunPair[], runId: string | undefined): RunPair |
     const hit = pairs.find((p) => p.scenario.id === runId || p.baseline?.id === runId)
     if (hit) return hit
   }
-  return pairs.find((p) => isDone(p) && !isEvaluationRun(p.scenario)) ?? pairs[0] ?? null
+  // Without a run in the link: the calibrated showcase first (its calibration admissible on the current snapshot), then
+  // the newest finished run, then the newest.
+  const showcase = pairs.find(
+    (p) => isDone(p) && !isEvaluationRun(p.scenario) && typeof summaryOf(p.scenario).showcase === 'string' && p.scenario.calibration_admissibility?.status === 'admissible',
+  )
+  return showcase ?? pairs.find((p) => isDone(p) && !isEvaluationRun(p.scenario)) ?? pairs[0] ?? null
 }
 
 /** Where the current calibrated run stands (directive 09 §12): the run itself, or why there is none. */
