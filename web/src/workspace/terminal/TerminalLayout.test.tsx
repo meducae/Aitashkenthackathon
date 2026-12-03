@@ -40,7 +40,7 @@ describe('TerminalLayout', () => {
     renderAt('/monitoring?product_key=shakar~0a1b2c3d&region=1726&tab=csv')
     const modes = screen.getByRole('navigation', { name: 'Terminal rejimlari' })
     const links = within(modes).getAllByRole('link')
-    expect(links.map((a) => a.textContent)).toEqual(['Bozor sharhi', 'Hududlar', 'Grafiklar', 'Issiqlik xaritasi', 'Tekshiruv', 'Simulyatsiya'])
+    expect(links.map((a) => a.textContent)).toEqual(['Bozor sharhi', 'Hududlar', 'Grafiklar', 'Issiqlik xaritasi', 'Tekshiruv', 'Qayta ko‘rish', 'Simulyatsiya'])
     expect(within(modes).getByRole('link', { name: 'Bozor sharhi' }).getAttribute('aria-current')).toBe('page')
     expect(within(modes).getByRole('link', { name: 'Hududlar' }).getAttribute('href')).toBe(
       '/hududlar?product_key=shakar%7E0a1b2c3d&region=1726',
