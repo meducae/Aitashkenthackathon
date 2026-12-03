@@ -4,7 +4,7 @@
  * out and counted (a store's policy is never built from them).
  */
 import { problemMessage } from '../../api/client'
-import { Badge, Link, Select, Skeleton, Switch } from '../../design-system/components'
+import { Badge, DemoBadge, Link, Select, Skeleton, Switch } from '../../design-system/components'
 import { Panel } from '../../design-system/layout'
 import { formatDate, formatNumber } from '../../lib/format'
 import { OBSERVED_FAMILY } from '../shared/dataClass'
@@ -37,6 +37,7 @@ export function UnitRail({
       meta={unitsQ.data ? `${formatNumber(units.length)} ta${left > 0 ? ` · ${formatNumber(left)} ta o‘rtacha qator kirmadi` : ''}` : undefined}
     >
       <div className={styles.railControls}>
+        {dataset.demo && <DemoBadge />}
         <Switch
           isSelected={mode.synthetic}
           isDisabled={mode.demo}

@@ -10,6 +10,7 @@ import { problemMessage } from '../../api/client'
 import {
   Badge,
   Button,
+  DemoBadge,
   EmptyState,
   ErrorState,
   Link,
@@ -594,6 +595,7 @@ export default function EntityPage() {
         meta={
           <span className={styles.meta}>
             <DataClassBadge value={h.context.provenance} />
+            {h.context.demo && <DemoBadge />}
             <Badge size="sm" tone="neutral">
               {h.origin_label_uz}
             </Badge>

@@ -12,6 +12,7 @@ import {
   Button,
   Checkbox,
   DateField,
+  DemoBadge,
   EmptyState,
   ErrorState,
   Notice,
@@ -144,6 +145,7 @@ export default function ExplanationRequestPage() {
       {header}
       <p className={styles.meta}>
         <DataClassBadge value={dataset.data_class} />
+        {dataset.demo && <DemoBadge />}
         <span>
           {dataset.label} · {formatDate(dataset.coverage_start)} – {formatDate(dataset.coverage_end)}
         </span>

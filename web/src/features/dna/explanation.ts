@@ -7,6 +7,7 @@
 import { parseDate } from '@internationalized/date'
 import type { components } from '../../api/generated/openapi'
 import { OBSERVED_FAMILY } from '../shared/dataClass'
+import { chooseMode } from './model'
 
 type Schemas = components['schemas']
 export type ExplanationOut = Schemas['ExplanationOut']
@@ -101,14 +102,11 @@ export function explanationDatasets<T extends { data_class: string }>(all: reado
 
 /** Decision 53: with no observed dataset in the snapshot, the request runs on the labelled synthetic sample instead
  * of an empty state (decided by the snapshot, so the run page keeps it after its link adds eval=1). Never mixed. */
-export function explanationMode<T extends { data_class: string }>(
+export function explanationMode<T extends { data_class: string; demo?: boolean }>(
   all: readonly T[],
   synthetic: boolean,
 ): { datasets: T[]; synthetic: boolean; demo: boolean } {
-  const observed = explanationDatasets(all, false)
-  const sample = explanationDatasets(all, true)
-  if (observed.length === 0 && sample.length > 0) return { datasets: sample, synthetic: true, demo: true }
-  return { datasets: synthetic ? sample : observed, synthetic, demo: false }
+  return chooseMode(explanationDatasets(all, false), explanationDatasets(all, true), synthetic)
 }
 
 /** Log points as percent: 100·(e^x − 1). */

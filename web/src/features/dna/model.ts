@@ -33,11 +33,23 @@ export interface Mode {
  * instead of an empty state. The sample alone, never mixed with observed rows.
  */
 export function resolveMode(all: readonly ObservationDatasetOut[], synthetic: boolean): Mode {
-  const observed = datasetsForMode(all, false)
-  const sample = datasetsForMode(all, true)
-  // Decided by the snapshot, not the URL: a demo stays a demo after its links add eval=1.
-  if (observed.length === 0 && sample.length > 0) return { datasets: sample, synthetic: true, demo: true }
-  return { datasets: synthetic ? sample : observed, synthetic, demo: false }
+  return chooseMode(datasetsForMode(all, false), datasetsForMode(all, true), synthetic)
+}
+
+/** Decided by the snapshot, not the URL (a demo stays a demo after its links add eval=1): with no observed dataset,
+ * the generated demo datasets (contract 2.5.0 `demo`) stand in, else the organizer's sample; evaluation mode shows the
+ * organizer's sample, the demo datasets only when there is no sample. */
+export function chooseMode<T extends { demo?: boolean }>(
+  observed: T[],
+  sample: T[],
+  synthetic: boolean,
+): { datasets: T[]; synthetic: boolean; demo: boolean } {
+  const demos = sample.filter((d) => d.demo)
+  const organizer = sample.filter((d) => !d.demo)
+  if (observed.length === 0 && sample.length > 0) {
+    return { datasets: demos.length > 0 ? demos : organizer, synthetic: true, demo: true }
+  }
+  return { datasets: synthetic ? (organizer.length > 0 ? organizer : demos) : observed, synthetic, demo: false }
 }
 
 /**

@@ -8,10 +8,19 @@
 import { useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { ApiProblem, problemMessage } from '../../api/client'
-import { Breadcrumbs, ErrorState, Link, NotFoundState, Notice, PageHeader, Skeleton } from '../../design-system/components'
+import {
+  Breadcrumbs,
+  DemoBadge,
+  ErrorState,
+  Link,
+  NotFoundState,
+  Notice,
+  PageHeader,
+  Skeleton,
+} from '../../design-system/components'
 import { Kpi, KpiStrip, PageGrid, Panel, Region } from '../../design-system/layout'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
-import { FactorWaterfallBlock } from '../hypotheses/blocks'
+import { FactorWaterfallBlock, ObservedExpectedBlock, fromExplanation } from '../hypotheses/blocks'
 import { HypothesisEntry } from '../hypotheses/entry'
 import { DataClassBadge, NonObservedNotice } from '../shared/DataClassBadge'
 import { OBSERVED_FAMILY } from '../shared/dataClass'
@@ -343,6 +352,7 @@ export default function ExplanationPage() {
   }
 
   const caseId = params.get('case')
+  const main = ex.path.length > 0 || ex.decomposition_valid
   const hypotheses = caseId ? (
     <HypothesisEntry caseId={caseId} />
   ) : (
@@ -369,6 +379,7 @@ export default function ExplanationPage() {
       />
       <p className={styles.meta}>
         <DataClassBadge value={dataClass} />
+        {ex.context.demo && <DemoBadge />}
         <span>{ex.context.dataset_label}</span>
         {ex.unit_label && <span>narx birligi: {ex.unit_label}</span>}
       </p>
@@ -380,22 +391,32 @@ export default function ExplanationPage() {
         </Notice>
       )}
       <PageGrid>
-        {ex.decomposition_valid && (
+        {main && (
           <Region span={8}>
-            {/* The waterfall only where it is defensible (directive 09 §10): the decomposition adds up and the drivers
-                forecast better than drift out of sample; otherwise the reason stands in its place. */}
-            <Panel level="primary" title="Omillar hissasi">
-              {ex.attribution_defensible === false ? (
-                <Notice tone="info" title="Omillar bo‘yicha taqsimot ko‘rsatilmaydi">
-                  {ex.attribution_note_uz}
-                </Notice>
-              ) : (
-                <FactorWaterfallBlock explanation={ex} />
+            <div className={styles.detail}>
+              {ex.path.length > 0 && (
+                // Observed and expected from the one model run, cumulative from the base; gaps stay gaps.
+                <Panel level="primary" title="Kuzatilgan va kutilgan yo‘l">
+                  <ObservedExpectedBlock {...fromExplanation(ex)} />
+                </Panel>
               )}
-            </Panel>
+              {ex.decomposition_valid && (
+                // The waterfall only where it is defensible (directive 09 §10): the decomposition adds up and the
+                // drivers forecast better than drift out of sample; otherwise the reason stands in its place.
+                <Panel level="primary" title="Omillar hissasi">
+                  {ex.attribution_defensible === false ? (
+                    <Notice tone="info" title="Omillar bo‘yicha taqsimot ko‘rsatilmaydi">
+                      {ex.attribution_note_uz}
+                    </Notice>
+                  ) : (
+                    <FactorWaterfallBlock explanation={ex} />
+                  )}
+                </Panel>
+              )}
+            </div>
           </Region>
         )}
-        <Region span={ex.decomposition_valid ? 4 : 12}>
+        <Region span={main ? 4 : 12}>
           <div className={styles.detail}>
             <ModelCheckSection ex={ex} />
             <Missing ex={ex} />

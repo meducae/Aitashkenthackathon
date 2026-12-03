@@ -201,7 +201,9 @@ describe('ExplanationPage', () => {
     expect(within(naive).getByText('baholanmadi')).toBeTruthy()
     expect(within(naive).getByText(/52 davr/)).toBeTruthy()
     expect(screen.getByText('OWN-B')).toBeTruthy()
-    // The decomposition is valid: its waterfall is drawn beside the model check.
+    // The path chart from the same run, and the waterfall beside the model check.
+    expect(within(screen.getByRole('region', { name: 'Kuzatilgan va kutilgan yo‘l' })).getAllByRole('img').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Namuna maʼlumot')).toBeNull() // observed data carries no demo badge
     expect(within(screen.getByRole('region', { name: 'Omillar hissasi' })).getAllByRole('img').length).toBeGreaterThan(0)
   })
 
@@ -235,6 +237,12 @@ describe('ExplanationPage', () => {
     expect(within(region).queryByRole('img')).toBeNull()
     expect(within(region).getByText('Omillar bo‘yicha taqsimot ko‘rsatilmaydi')).toBeTruthy()
     expect(screen.getByRole('table', { name: 'Kuzatilgan va kutilgan yo‘l' })).toBeTruthy() // the expected path stays
+  })
+
+  it('marks a run on generated demo data with the demo badge', async () => {
+    stubApi(api(explanationRun({ context: { dataset_id: 'demo_retail', dataset_label: 'Namuna chakana', provenance: 'synthetic_evaluation', demo: true } })))
+    renderAt('/narx-izohi/run-1?eval=1')
+    expect(await screen.findByText('Namuna maʼlumot')).toBeTruthy()
   })
 
   it('keeps the earlier skill line for runs stored before the comparison', async () => {
