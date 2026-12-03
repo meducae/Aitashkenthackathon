@@ -1,7 +1,8 @@
 /**
- * Workspace navigation (lead-owned), the information architecture of directive 04: WHAT happened (monitoring), WHY
- * (Market DNA and explanation), WHERE (local markets), WHAT IF (simulation), plus investigations, the AI analyst and
- * data. Each entry names the permission the server enforces for its data; hiding entries is only a convenience.
+ * Workspace navigation (lead-owned), the information architecture of directive 15 §8: the analyst's workflow (Kuzatish,
+ * Iqtisodiy tahlil, Tekshiruv, Modellashtirish), then the market data and the system. One level: group headings in one
+ * sidebar. Issiqlik xaritasi and Qayta ko‘rish are terminal modes, not entries; no destination is listed twice. Each
+ * entry names the permission the server enforces for its data; hiding entries is only a convenience.
  */
 import type { IconName } from '../design-system/icons/registry'
 import { AREA_READY } from '../features/registry'
@@ -22,37 +23,38 @@ export interface NavGroup {
 
 export const NAV: NavGroup[] = [
   {
-    label: 'Monitoring',
+    label: 'Kuzatish',
     items: [
       { to: '/monitoring', label: 'Monitoring markazi', icon: 'gauge', permission: 'market.read' },
       { to: '/uzex', label: 'UZEX kuzatuvi', icon: 'trade', permission: 'market.read' },
-      { to: '/tovarlar', label: 'Muhim tovarlar', icon: 'box2', permission: 'market.read' },
       { to: '/grafik', label: 'Narx terminali', icon: 'chart', permission: 'market.read' },
     ],
   },
   {
-    label: 'Tahlil',
+    label: 'Iqtisodiy tahlil',
     items: [
       { to: '/korxonalar', label: 'Korxonalar va Market DNA', icon: 'building', permission: 'market.read' },
       { to: '/narx-izohi', label: 'Narx izohi', icon: 'graph', permission: 'market.read' },
-      { to: '/hududlar', label: 'Mahalliy bozorlar', icon: 'map-pin', permission: 'market.read' },
     ],
   },
   {
-    label: 'Laboratoriya',
-    items: [{ to: '/simulyator', label: 'Bozor simulyatori', icon: 'flask', permission: 'market.read' }],
-  },
-  {
-    label: 'Ish',
+    label: 'Tekshiruv',
+    // The hypotheses of a case (/tekshiruvlar/:caseId/gipotezalar) are inside Tekshiruvlar.
     items: [
       { to: '/tekshiruvlar', label: 'Tekshiruvlar', icon: 'courthouse', permission: 'cases.read' },
       { to: '/ai-analyst', label: 'AI tahlilchi', icon: 'agent', permission: 'ai.use' },
     ],
   },
   {
-    label: 'Ma’lumot',
+    label: 'Modellashtirish',
+    items: [{ to: '/simulyator', label: 'Bozor simulyatori', icon: 'flask', permission: 'market.read' }],
+  },
+  {
+    label: 'Bozor ma’lumotlari',
+    // Fiskal cheklar and Chakana narxlar stay listed (the user, 2026-12-04 00:25: «yashirin qolmasin»).
     items: [
-      { to: '/manbalar', label: 'Ma’lumot va metodologiya', icon: 'layer', permission: 'sources.read' },
+      { to: '/tovarlar', label: 'Muhim tovarlar', icon: 'box2', permission: 'market.read' },
+      { to: '/hududlar', label: 'Mahalliy bozorlar', icon: 'map-pin', permission: 'market.read' },
       { to: '/cheklar', label: 'Fiskal cheklar', icon: 'receipt', permission: 'fiscal.read' },
       { to: '/chakana', label: 'Chakana narxlar', icon: 'store', permission: 'market.read' },
     ],
@@ -60,6 +62,7 @@ export const NAV: NavGroup[] = [
   {
     label: 'Tizim',
     items: [
+      { to: '/manbalar', label: 'Ma’lumot va metodologiya', icon: 'layer', permission: 'sources.read' },
       {
         to: '/boshqaruv',
         label: 'Boshqaruv',
