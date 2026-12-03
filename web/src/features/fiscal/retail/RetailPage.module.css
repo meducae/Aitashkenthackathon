@@ -1,0 +1,341 @@
+/*
+ * Chakana narxlar: the same flat language as /cheklar (hairlines, 8 px panels, 6 px chips, compact density, tabular
+ * figures). The sample banner carries the warning edge; days without data are drawn neutral, never as stockouts.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  min-width: 0;
+  padding-top: var(--tz-space-3);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tz-space-3);
+}
+
+.filter {
+  flex: 1 1 24rem;
+  max-width: 40rem;
+}
+
+.muted {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.lead {
+  max-width: 90ch;
+  margin: 0;
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+}
+
+.subTitle {
+  margin: var(--tz-space-2) 0 0;
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-md);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--tz-space-1) var(--tz-space-3);
+  font-size: var(--tz-text-sm);
+}
+
+.tableBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------- KPI strip */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-3) var(--tz-space-4);
+  min-width: 0;
+  padding: var(--tz-space-2) var(--tz-space-3);
+  border: 1px solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+}
+
+.stripClass {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2);
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-1) var(--tz-space-5);
+  margin: 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 4.5rem;
+}
+
+.stat dt {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-2xs);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.stat dd {
+  margin: 0;
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-lg);
+  font-weight: var(--tz-weight-semibold);
+  line-height: 1.25;
+}
+
+.stat[data-tone='caution'] dd {
+  color: var(--tz-color-warning);
+}
+
+/* ---------------------------------------------------------------- sample banner */
+.demo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tz-space-3) var(--tz-space-5);
+  padding: var(--tz-space-4) var(--tz-space-5);
+  border: 1px solid var(--tz-color-border);
+  border-left: 3px solid var(--tz-color-warning);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-warning-soft);
+}
+
+.demoMain {
+  display: flex;
+  flex: 1 1 32rem;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  min-width: 0;
+}
+
+.demoHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-3);
+}
+
+.demoTitle {
+  margin: 0;
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-lg);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.demoText {
+  max-width: 78ch;
+  margin: 0;
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+}
+
+.demoAction {
+  flex: 0 0 auto;
+}
+
+/* ---------------------------------------------------------------- identity review */
+.reviewList,
+.candidates,
+.errors,
+.runs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reviewCard,
+.runResult {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  padding: var(--tz-space-3) var(--tz-space-4);
+  border: 1px solid var(--tz-color-border);
+  border-radius: var(--tz-radius-panel);
+  background: var(--tz-color-surface);
+}
+
+.reviewHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2);
+  font-size: var(--tz-text-sm);
+}
+
+.reviewName {
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.reviewWhy {
+  margin: 0;
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+}
+
+.candidate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tz-space-2);
+  padding: var(--tz-space-2) var(--tz-space-3);
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-sunken);
+  font-size: var(--tz-text-sm);
+}
+
+.candidateActions {
+  display: flex;
+  gap: var(--tz-space-2);
+}
+
+.reviewForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tz-space-3);
+}
+
+.reasonField {
+  flex: 1 1 18rem;
+}
+
+.manual {
+  display: flex;
+  flex: 1 1 22rem;
+  align-items: flex-end;
+  gap: var(--tz-space-2);
+}
+
+.precision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2) var(--tz-space-5);
+  margin: 0;
+}
+
+.precisionItem dt {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+}
+
+.precisionItem dd {
+  margin: 0;
+  color: var(--tz-color-ink);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+}
+
+/* ---------------------------------------------------------------- upload and runs */
+.uploadForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  max-width: 40rem;
+}
+
+.fileField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+}
+
+.fileLabel {
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+}
+
+.fileInputHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.fileInputHidden:focus-visible + .filePicker {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.filePicker {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  min-height: var(--tz-control-height);
+  padding: var(--tz-space-1) var(--tz-space-3);
+  border: var(--tz-border-width) dashed var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-input);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  cursor: pointer;
+}
+
+.filePicker:hover {
+  border-color: var(--tz-color-primary);
+}
+
+.fileName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--tz-text-sm);
+}
+
+.filePickerAction {
+  flex: none;
+  color: var(--tz-color-primary);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+}
+
+.errors {
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+}
+
+.run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-3);
+  padding: var(--tz-space-2) 0;
+  border-bottom: 1px solid var(--tz-color-border);
+  font-size: var(--tz-text-sm);
+}
