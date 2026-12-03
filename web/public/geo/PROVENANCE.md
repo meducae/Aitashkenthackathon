@@ -1,4 +1,4 @@
-# Tashkent city district boundaries: provenance
+# Boundaries of Uzbekistan, its regions and districts: provenance
 
 ## `toshkent-tumanlari.osm.geojson`
 
@@ -118,6 +118,12 @@ heat view.
     most 312 m from the border (median 113 m), within the tolerance. The district map uses its own file.
 - **Tested:** `web/src/features/local/regions.test.ts` checks the file's sha256, that its 14 features are exactly the
   key table's codes and relations, and that each label point lies inside its own region.
+
+## The other 13 regions' districts: `tumanlar/`
+
+One file per region with the drawn districts of the 206 narx.stat.uz district codes (201 drawn; 5 district-level
+cities without an OSM boundary are listed, never drawn), simplified at 0.001° with crossing repair. Source, pairing
+evidence for every code, checks and sha256: `tumanlar/PROVENANCE.md`.
 
 ## Not yet present
 

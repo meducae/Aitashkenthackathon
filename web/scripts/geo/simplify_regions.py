@@ -9,6 +9,13 @@ edges. Coordinates are rounded after simplification. The tolerance belongs to th
 keep fewer than 3 distinct points after rounding, every arc of that ring is simplified again at a quarter of the
 tolerance, for every ring that shares it, until the ring holds. A ring that still collapses at 1/64 of the tolerance
 stops the run with an error; no ring is dropped or kept unsimplified on one side of a shared edge.
+
+Simplified arcs must not cross: two arcs whose rounded segments properly cross (an arc that cut a corner through a
+neighbour, or through another part of its own ring) are simplified again at a quarter of their tolerance, then below
+1/64 of it at tolerance 0 (the source line itself: only points exactly on the line between their neighbours are
+dropped), until no segment crosses. A crossing that the source line itself has (after rounding) cannot be repaired
+here: it is kept as it is and counted in the summary line. The crossing test uses floating-point orientation, exact
+for coordinates rounded to at most 5 decimals over this project's extents; more decimals would need exact arithmetic.
 """
 
 import json
@@ -44,6 +51,40 @@ def douglas_peucker(points, tol):
             stack.append((i, index))
             stack.append((index, j))
     return [p for p, k in zip(points, keep) if k]
+
+
+def orient(p, q, r):
+    v = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    return (v > 0) - (v < 0)
+
+
+def crosses(a, b, c, d):
+    """A proper crossing of segments ab and cd: they cut through each other, sharing no end point."""
+    if len({a, b, c, d}) < 4:
+        return False
+    return orient(a, b, c) * orient(a, b, d) < 0 and orient(c, d, a) * orient(c, d, b) < 0
+
+
+def crossing_pairs(arcs, cell):
+    """Index pairs of arcs (lists of points) with segments that properly cross, found through a uniform grid."""
+    segments = [(n, a, b) for n, arc in enumerate(arcs) for a, b in zip(arc, arc[1:]) if a != b]
+    grid = defaultdict(list)
+    for s, (_, a, b) in enumerate(segments):
+        for gx in range(int(min(a[0], b[0]) // cell), int(max(a[0], b[0]) // cell) + 1):
+            for gy in range(int(min(a[1], b[1]) // cell), int(max(a[1], b[1]) // cell) + 1):
+                grid[(gx, gy)].append(s)
+    pairs, seen = set(), set()
+    for members in grid.values():
+        for i in range(len(members)):
+            for j in range(i + 1, len(members)):
+                key = (members[i], members[j])
+                if key in seen:
+                    continue
+                seen.add(key)
+                (m, a, b), (n, c, d) = segments[key[0]], segments[key[1]]
+                if crosses(a, b, c, d):
+                    pairs.add((min(m, n), max(m, n)))
+    return pairs
 
 
 def rings_of(geometry):
@@ -125,6 +166,28 @@ def main():
         if not lowered:
             break
 
+    # Crossing repair: every distinct arc, rounded as it will be written; lower the arcs that cross until none does.
+    bases = sorted({canonical(arc)[0] for _, _, _, pts in rings for arc in arcs_of(pts)})
+    cell = max(10 * tol, 10 ** -decimals * 10)
+
+    def rounded(base):
+        return [(round(x, decimals), round(y, decimals)) for x, y in simplify_arc(list(base))]
+
+    kept_crossings = set()
+    while True:
+        pairs = crossing_pairs([rounded(b) for b in bases], cell)
+        lowered = False
+        for m, n in sorted(pairs):
+            for index in sorted({m, n}):
+                base = bases[index]
+                current = arc_tolerance.get(base, tol)
+                if current > 0:
+                    arc_tolerance[base] = current / 4 if current / 4 >= floor else 0.0
+                    lowered = True
+        if not lowered:
+            kept_crossings = pairs
+            break
+
     out_rings = {}
     for fi, pi, ri, pts in rings:
         ring = ring_out(pts)
@@ -146,7 +209,8 @@ def main():
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
         fh.write("\n")
     total = sum(len(r) for r in out_rings.values())
-    print(f"rings {len(out_rings)}, points {total}, arcs cached {len(cache)}, arcs at a finer tolerance {len(arc_tolerance)}")
+    print(f"rings {len(out_rings)}, points {total}, arcs cached {len(cache)}, arcs at a finer tolerance {len(arc_tolerance)}, "
+          f"crossings kept from the source {len(kept_crossings)}")
 
 
 if __name__ == "__main__":
