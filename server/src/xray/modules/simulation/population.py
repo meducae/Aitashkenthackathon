@@ -63,6 +63,14 @@ class Population:
         return out
 
 
+def region_cost_levels(seed: int, regions: int, sd: float) -> np.ndarray:
+    """The cost level of each scenario region, in scenario_regions order: exp(sd * (z - mean z)) with z standard
+    normal from the run's own `location` stream, so the levels' geometric mean is 1, and exactly 1 at sd 0. Every
+    replicate, the baseline and the scenario share them (a run-level stream)."""
+    z = run_stream(seed, "location").standard_normal(regions)
+    return np.exp(sd * (z - z.mean()))
+
+
 def build_population(
     spec: ScenarioSpecV1, params: ResolvedParameters, mechanisms: EvaluationMechanisms | None
 ) -> Population:
@@ -123,9 +131,8 @@ def build_population(
             lag[members] = lag[head]
             proc_mult[members] = proc_mult[head]
 
-    # the region cost level: one draw per scenario region from its own stream, centred (geometric mean 1)
-    z = run_stream(spec.seed, "location").standard_normal(len(regions))
-    location_mult = np.exp(params["location_dispersion_sd"] * (z - z.mean()))[np.array(region_idx, dtype=int)]
+    levels = region_cost_levels(spec.seed, len(regions), params["location_dispersion_sd"])
+    location_mult = levels[np.array(region_idx, dtype=int)]
 
     share = mechanisms.ownership_disclosed_share if mechanisms is not None else 1.0
     disclosed = np.ones(n, dtype=bool)
