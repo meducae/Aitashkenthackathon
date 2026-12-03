@@ -14,7 +14,7 @@ import { Icon } from '../../design-system/icons/Icon'
 import { formatDate, formatNumber } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { useStoredResult, useStoredResults } from './api'
-import { type Block, type BlockOf, type BlockType, EPISTEMIC_LABELS, FACTOR_STATUS_LABELS, blockResultIds } from './model'
+import { type Block, type BlockOf, type BlockType, EPISTEMIC_LABELS, FACTOR_STATUS_LABELS, blockResultIds, metricDirection } from './model'
 import styles from './Analyst.module.css'
 
 // ------------------------------------------------------------------------------------------------ context
@@ -126,14 +126,22 @@ function refColumn(result: StoredResult | undefined, path: string | null | undef
   return match ? result?.columns.find((c) => c.name === match[1]) : undefined
 }
 
+const DIRECTION_LABEL = { up: 'o‘sdi', down: 'tushdi', flat: 'o‘zgarmadi' } as const
+
 function KeyMetricView({ block }: { block: BlockOf<'key_metric'> }) {
   const { data } = useStoredResult(block.ref.result_id)
   const column = refColumn(data, block.ref.path)
+  const direction = block.comparison ? metricDirection(block.value, block.comparison_value) : null
   return (
     <BlockFrame block={block} label={block.label}>
       <div className={styles.metric}>
         <span className={styles.metricLabel}>{block.label}</span>
-        <span className={styles.metricValue}>{metricText(block.value, block.format, block.unit, column)}</span>
+        <span className={styles.metricValue} data-direction={direction ?? undefined}>
+          {metricText(block.value, block.format, block.unit, column)}
+          {direction && direction !== 'flat' ? (
+            <Icon name={direction === 'up' ? 'tick-up' : 'tick-down'} size={20} label={DIRECTION_LABEL[direction]} />
+          ) : null}
+        </span>
         {block.comparison ? (
           <span className={styles.metricComparison}>
             {block.comparison_label ?? 'Taqqoslash'}: {metricText(block.comparison_value, block.format, block.unit, column)}

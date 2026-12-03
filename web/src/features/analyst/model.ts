@@ -249,3 +249,11 @@ export function blockName(block: Block): string {
 
 /** One line (decision 56): what the server's number check establishes, and that it is not a verification. */
 export const NUMBER_CHECK_NOTE = 'Matndagi raqamlar keltirilgan natijalarda borligi tekshirilgan; bu tasdiq emas.'
+
+/** The direction of a key metric against its comparison (both server-resolved); no new number is derived or shown. */
+export function metricDirection(value: unknown, comparison: unknown): 'up' | 'down' | 'flat' | null {
+  const a = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN
+  const b = typeof comparison === 'number' ? comparison : typeof comparison === 'string' ? Number(comparison) : NaN
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null
+  return a > b ? 'up' : a < b ? 'down' : 'flat'
+}
