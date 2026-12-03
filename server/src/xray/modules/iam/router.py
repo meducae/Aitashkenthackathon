@@ -94,7 +94,7 @@ def _judges_enabled() -> None:
 @router.get(
     "/auth/judges",
     response_model=list[JudgePersonaOut],
-    summary="Hakam hisoblari (to‘qima shaxslar, faqat yoqilgan joylashuvda)",
+    summary="Hakam hisoblari (faqat yoqilgan joylashuvda)",
     responses={404: {"description": "XRAY_JUDGE_SIGNIN is off (the default)."}},
 )
 def list_judges() -> list[JudgePersonaOut]:
