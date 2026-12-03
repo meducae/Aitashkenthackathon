@@ -237,11 +237,11 @@ describe('CasePage', () => {
         },
       },
       '/api/v1/cases/c-1/events': {
-        body: [{ id: 2, at: '2026-12-02T09:00:00Z', actor: ME, type: 'hypothesis.review', data: { evaluation_id: 'h-1' } }],
+        body: [{ id: 2, at: '2026-12-02T09:00:00Z', actor: ME, type: 'hypothesis.reviewed', data: { evaluation_id: 'h-1' } }],
       },
     })
     renderPage()
-    expect(await screen.findByText('Gipoteza ko‘rib chiqildi')).toBeTruthy()
+    expect(await screen.findByText('Gipoteza bahosi ko‘rib chiqildi')).toBeTruthy()
     expect(screen.getByText('Tashqi hujjat')).toBeTruthy()
     expect(screen.getByText('tahlilchi e’lon qilgan sinf')).toBeTruthy() // the analyst declared it (review I1)
     fireEvent.click(screen.getByRole('button', { name: 'Ko‘rish' }))
