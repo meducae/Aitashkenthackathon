@@ -313,20 +313,41 @@ describe('EntityPage', () => {
     renderAt(path)
     expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
     const histories = calls.filter((u) => u.pathname.endsWith('/decision-history')).map((u) => u.searchParams.get('price_type'))
-    expect(histories).toEqual([null, 'retail_shelf']) // the primary type, never both at once
+    expect(histories).toEqual(['retail_shelf']) // the primary type from the units list: no probe, no 422, never both
     expect(screen.getByText(/Shakar · Javon narxi/)).toBeTruthy() // the type's label, not its code
     expect(screen.getAllByText('Narx turi').length).toBeGreaterThan(0) // the switch to the unit's other type
   })
 
-  it('asks for a price type when the unit has several, never mixing them', async () => {
-    stubApi((url) =>
-      url.pathname.endsWith('/decision-history')
-        ? { status: 422, body: { title: 'x', status: 422, detail: 'Narx turini tanlang.', code: 'price_type_required', known: 'range_max, range_min' } }
-        : routes(url),
+  it('opens a unit whose types miss the primary on the dataset’s first type it has, with no 422 and no question', async () => {
+    // uzex.uz: the dataset's primary is the min/max pair `range`, which no unit lists.
+    const uzex = [{ ...DATASETS[0], price_types: [
+      { price_type: 'range', label_uz: 'Narx oralig‘i', primary: true },
+      { price_type: 'range_min', label_uz: 'Eng past narx', primary: false },
+      { price_type: 'range_max', label_uz: 'Eng yuqori narx', primary: false },
+    ] }, ...DATASETS.slice(1)]
+    const units = unitsResult()
+    units.tables![0].rows = units.tables![0].rows.map((r) => (r[0] === 'E1' ? r.map((v, i) => (i === 6 ? 'range_max, range_min' : v)) : r))
+    const calls = stubApi((url) =>
+      url.pathname.endsWith('/observations/datasets') ? { body: uzex } : url.pathname.endsWith('/market-dna/units') ? { body: units } : routes(url),
     )
     renderAt(path)
-    expect(await screen.findByText(/turlar aralashtirilmaydi/)).toBeTruthy()
-    expect(screen.getAllByText('Narx turi').length).toBeGreaterThan(0)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    const histories = calls.filter((u) => u.pathname.endsWith('/decision-history')).map((u) => u.searchParams.get('price_type'))
+    expect(histories).toEqual(['range_min'])
+    expect(screen.queryByText(/turlar aralashtirilmaydi/)).toBeNull()
+    expect(screen.getAllByText('Narx turi').length).toBeGreaterThan(0) // the switch to the unit's other type
+  })
+
+  it('opens a unit the list does not name on a type from the server’s answer', async () => {
+    const calls = stubApi((url) =>
+      url.pathname.endsWith('/decision-history') && !url.searchParams.get('price_type')
+        ? { status: 422, body: { title: 'x', status: 422, detail: 'Narx turini tanlang.', code: 'price_type_required', known: 'retail_avg, retail_shelf' } }
+        : routes(url),
+    )
+    renderAt('/korxonalar/E9?dataset=retail_shelf&product=sugar')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    const histories = calls.filter((u) => u.pathname.endsWith('/decision-history')).map((u) => u.searchParams.get('price_type'))
+    expect(histories).toEqual([null, 'retail_shelf'])
   })
 
   it('never requests a synthetic sample outside evaluation mode', async () => {

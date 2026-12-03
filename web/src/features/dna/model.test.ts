@@ -5,6 +5,7 @@ import {
   chartDecisions,
   classAllowed,
   markerNote,
+  openingType,
   datasetsForMode,
   decisionEvidence,
   factValue,
@@ -144,5 +145,13 @@ describe('chooseMode', () => {
     expect(shown.map((d) => Math.abs(d.change_pct))).toEqual([30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41])
     expect(shown.map((d) => d.obs_date)).toEqual([...shown.map((d) => d.obs_date)].sort())
     expect(markerNote(41)).toBe(' · eng katta 12 tasi belgilangan; hammasi jadvalda')
+  })
+
+  it('opens a unit on the dataset’s primary type, else the dataset’s first type the unit has, never two at once', () => {
+    const uzex = [{ price_type: 'range', primary: true }, { price_type: 'range_min' }, { price_type: 'range_max' }]
+    expect(openingType(['range_max', 'range_min'], uzex)).toBe('range_min') // the pair's primary is no unit's type
+    expect(openingType(['executed', 'initial_offered'], [{ price_type: 'executed', primary: true }, { price_type: 'initial_offered' }])).toBe('executed')
+    expect(openingType(['other'], uzex)).toBe('other')
+    expect(openingType([], uzex)).toBeNull()
   })
 })

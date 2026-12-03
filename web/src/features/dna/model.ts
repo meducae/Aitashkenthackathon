@@ -270,3 +270,16 @@ export function chartDecisions<T extends { obs_date: string; change_pct: number 
 export function markerNote(decisions: number): string {
   return decisions > CHART_MARKER_LIMIT ? ` · eng katta ${CHART_MARKER_LARGEST} tasi belgilangan; hammasi jadvalda` : ''
 }
+
+/** The price type a unit's history opens on: the dataset's primary type when the unit has it, else the first of the
+ * dataset's own types (in the dataset's order) that the unit has, else the unit's first. One type at a time, named on
+ * the page, with the switch to the unit's others; null only when the unit's types are unknown. */
+export function openingType(
+  unitTypes: readonly string[],
+  datasetTypes: readonly { price_type: string; primary?: boolean | null }[],
+): string | null {
+  if (unitTypes.length === 0) return null
+  const primary = datasetTypes.find((t) => t.primary)?.price_type
+  if (primary && unitTypes.includes(primary)) return primary
+  return datasetTypes.map((t) => t.price_type).find((t) => unitTypes.includes(t)) ?? unitTypes[0]
+}
