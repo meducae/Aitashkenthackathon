@@ -98,6 +98,19 @@ describe('CasePage', () => {
     expect(screen.queryByRole('button', { name: 'Tuzatish' })).toBeNull()
   })
 
+  it('marks a demo case in its header, and an ordinary one without', async () => {
+    stubApi({ ...ROUTES, '/api/v1/cases/c-1': { body: { ...DETAIL, demo: true } } })
+    const { unmount } = renderPage()
+    await screen.findByRole('heading', { level: 1, name: DETAIL.title })
+    expect(screen.getByText('Namuna maʼlumot')).toBeTruthy()
+    unmount()
+    vi.unstubAllGlobals()
+    stubApi(ROUTES)
+    renderPage()
+    await screen.findByRole('heading', { level: 1, name: DETAIL.title })
+    expect(screen.queryByText('Namuna maʼlumot')).toBeNull()
+  })
+
   it('offers no editing on a read-only case', async () => {
     stubApi({ ...ROUTES, '/api/v1/cases/c-1': { body: { ...DETAIL, permissions: [], allowed_transitions: [] } } })
     renderPage()
