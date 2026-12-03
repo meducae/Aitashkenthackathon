@@ -49,7 +49,13 @@ export interface MatrixGridProps {
   isUpdating?: boolean
 }
 
-const HEADER_H = 44
+/** Directive 08.S2 density: a fine pointer gets the compact 36 px header and 38 px two-line rows; touch keeps 44 px for
+ * the header's sort targets and the rows. */
+function coarsePointer(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(pointer: coarse)').matches
+    : false
+}
 const WEEKDAYS = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh']
 const METRICS = [
   { id: 'spark', label: 'Dinamika', width: 72, sort: null },
@@ -98,7 +104,9 @@ export function MatrixGrid({
   const stickyMetrics = width >= 960
   const entityW = narrow ? 140 : 208
   const colW = view === 'change' ? 72 : 92
-  const rowH = view === 'both' ? 44 : 32
+  const coarse = coarsePointer()
+  const HEADER_H = coarse ? 44 : 36
+  const rowH = view === 'both' ? (coarse ? 44 : 38) : 32
 
   const { dates, rows } = data
   const legend = useMemo(() => legendMap(data.legend), [data.legend])
