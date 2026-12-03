@@ -128,6 +128,16 @@ export function parseObservations(result: AnalyticResult | undefined): DistrictO
   return out
 }
 
+/**
+ * The series' largest weekly |change| in per cent, as the service states it (fact `series_change_pct_abs_max`, every
+ * period at the asked level), or null without it: the fixed bound of every change scale (decision 65).
+ */
+export function seriesChangeBound(result: AnalyticResult | undefined): number | null {
+  const value = result?.facts?.find((f) => f.name === 'series_change_pct_abs_max')?.value
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : Number.NaN
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
 /** Observed periods, oldest first. */
 export function periodsOf(rows: readonly DistrictObservation[]): string[] {
   return [...new Set(rows.map((r) => r.period))].sort()

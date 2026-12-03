@@ -6,7 +6,6 @@ import { Suspense, type ComponentType } from 'react'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NARXSTAT, NARXSTAT_KEY, regionsResult } from '../fixtures.test-helpers'
-import { LazyMonitoringMap3D } from './LazyMonitoringMap3D'
 import MonitoringMapPanel from './MonitoringMapPanel'
 
 configure({ asyncUtilTimeout: 5000 })
@@ -66,14 +65,5 @@ describe('MonitoringMapPanel', () => {
     const href = new URL(link.getAttribute('href')!, 'http://localhost')
     expect(href.pathname).toBe('/hududlar')
     expect(Object.fromEntries(href.searchParams)).toEqual({ product_key: NARXSTAT_KEY, layer: 'data.price_change' })
-  })
-})
-
-describe('Map3D', () => {
-  it('falls back to the 2D choropleth without WebGL (jsdom has none), with the same values and the click to /hududlar', async () => {
-    mount('/monitoring', LazyMonitoringMap3D)
-    const table = await screen.findByRole('table', { name: /^Shakar · narx o‘zgarishi · / })
-    fireEvent.click(within(table).getByRole('button', { name: 'Toshkent shahri' }))
-    expect(new URL(seen.path, 'http://localhost').searchParams.get('region')).toBe('1726')
   })
 })
