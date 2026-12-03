@@ -724,10 +724,10 @@ export default function EntityPage() {
           <span className={styles.meta}>
             <DataClassBadge value={h.context.provenance} />
             {h.context.demo && <DemoBadge />}
-            <Badge size="sm" tone="neutral">
+            <Badge size="sm" tone="neutral" className={styles.wrapBadge}>
               {h.origin_label_uz}
             </Badge>
-            <Badge size="sm" tone={posted ? 'neutral' : 'warning'}>
+            <Badge size="sm" tone={posted ? 'neutral' : 'warning'} className={styles.wrapBadge}>
               {h.series_kind_label_uz}
             </Badge>
             {h.owner_id && <Badge size="sm">Egasi: {h.owner_id} · tasdiqlangan</Badge>}
