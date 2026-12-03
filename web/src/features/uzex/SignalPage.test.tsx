@@ -197,8 +197,8 @@ describe('UZEX signal page, contract 424896 (16→17.11.2026)', () => {
     )
 
     // One time axis, two labelled lines.
-    await waitFor(() => expect((priceCharts.at(-1)?.series as unknown[]).length).toBe(2), { timeout: SLOW })
-    expect((priceCharts.at(-1)?.series as { label: string; role: string }[]).map((s) => [s.label, s.role])).toEqual([
+    await waitFor(() => expect(((priceCharts.at(-1)?.series ?? []) as unknown[]).length).toBe(2), { timeout: SLOW })
+    expect(((priceCharts.at(-1)?.series ?? []) as { label: string; role: string }[]).map((s) => [s.label, s.role])).toEqual([
       ['Maksimal narx', 'primary'],
       ['Minimal narx', 'comparison'],
     ])
