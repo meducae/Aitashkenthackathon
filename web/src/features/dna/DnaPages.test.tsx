@@ -30,6 +30,13 @@ afterEach(() => {
 
 type Handler = (url: URL) => { status?: number; body: unknown }
 
+/** The unit page has loaded its history: the heading names the unit (it does from the units list while the history
+ * loads) and the loading state is gone. */
+async function loaded(name: string) {
+  expect(await screen.findByRole('heading', { level: 1, name })).toBeTruthy()
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'Narx qarorlari tarixi yuklanmoqda' })).toBeNull())
+}
+
 function stubApi(handler: Handler) {
   const calls: URL[] = []
   vi.stubGlobal(
@@ -75,7 +82,7 @@ describe('EnterprisesPage', () => {
   it('opens the first unit of the observed seller dataset, with the units in the rail', async () => {
     const calls = stubApi(routes)
     renderAt('/korxonalar')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    await loaded('Do‘kon 1')
     const rail = screen.getByRole('navigation', { name: 'Birliklar ro‘yxati' })
     const link = within(rail).getByRole('link', { name: 'Do‘kon 1' })
     expect(link.getAttribute('href')).toBe('/korxonalar/E1?dataset=retail_shelf&product=sugar')
@@ -122,11 +129,11 @@ describe('EnterprisesPage', () => {
       }),
     )
     renderAt('/korxonalar?eval=1')
-    expect(await screen.findByRole('heading', { level: 1, name: 'S-1a2b' })).toBeTruthy()
+    await loaded('S-1a2b')
     fireEvent.click(screen.getByRole('switch'))
     await waitFor(() => expect(screen.queryByRole('link', { name: 'S-1a2b' })).toBeNull())
     release?.()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    await loaded('Do‘kon 1')
   })
 
   it('runs on the labelled synthetic sample when the snapshot has no observed seller data (decision 53)', async () => {
@@ -189,7 +196,7 @@ describe('EntityPage', () => {
   it('shows the decision history with its as-of date, origin, series kind, events and the parallel-move question', async () => {
     stubApi(routes)
     renderAt(path)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    await loaded('Do‘kon 1')
     expect(screen.getAllByText(/holati: 24\.06\.2025/).length).toBeGreaterThan(0)
     expect(screen.getByText('Ruxsat bilan olingan manba: Do‘kon javon narxlari')).toBeTruthy()
     expect(screen.getByText('Do‘kon e’lon qilgan narx')).toBeTruthy()
@@ -263,7 +270,7 @@ describe('EntityPage', () => {
   it('offers a hypotheses case for this seller only with the permission, and links back to a case it came from', async () => {
     stubApi(routes)
     const first = renderAt(path)
-    await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })
+    await loaded('Do‘kon 1')
     expect(screen.queryByRole('button', { name: /Tekshiruv ochish/ })).toBeNull() // no cases.create
     first.unmount()
     permissions.add('cases.create')
@@ -293,7 +300,7 @@ describe('EntityPage', () => {
   it('opens the stores of one district from the district evidence flow (directive 06 frame 5)', async () => {
     stubApi(routes)
     renderAt('/korxonalar?dataset=retail_shelf&product=sugar&district=Yashnobod')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    await loaded('Do‘kon 1')
     const rail = await screen.findByRole('navigation', { name: 'Birliklar ro‘yxati' })
     const links = within(rail).getAllByRole('link')
     expect(links.map((a) => a.textContent)).toEqual(['Do‘kon 1']) // Do‘kon 2 states no district
@@ -319,7 +326,7 @@ describe('EntityPage', () => {
           : routes(url),
     )
     renderAt(path)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    await loaded('Do‘kon 1')
     const histories = calls.filter((u) => u.pathname.endsWith('/decision-history')).map((u) => u.searchParams.get('price_type'))
     expect(histories).toEqual(['retail_shelf']) // the primary type from the units list: no probe, no 422, never both
     expect(screen.getByText(/Shakar · Javon narxi/)).toBeTruthy() // the type's label, not its code
@@ -339,7 +346,7 @@ describe('EntityPage', () => {
       url.pathname.endsWith('/observations/datasets') ? { body: uzex } : url.pathname.endsWith('/market-dna/units') ? { body: units } : routes(url),
     )
     renderAt(path)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    await loaded('Do‘kon 1')
     const histories = calls.filter((u) => u.pathname.endsWith('/decision-history')).map((u) => u.searchParams.get('price_type'))
     expect(histories).toEqual(['range_min'])
     expect(screen.queryByText(/turlar aralashtirilmaydi/)).toBeNull()
@@ -353,7 +360,7 @@ describe('EntityPage', () => {
         : routes(url),
     )
     renderAt('/korxonalar/E9?dataset=retail_shelf&product=sugar')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    await loaded('Do‘kon 1')
     const histories = calls.filter((u) => u.pathname.endsWith('/decision-history')).map((u) => u.searchParams.get('price_type'))
     expect(histories).toEqual([null, 'retail_shelf'])
   })
