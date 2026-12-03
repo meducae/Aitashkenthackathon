@@ -30,9 +30,11 @@
   border-radius: 0;
 }
 
+/* MapLibre's own stylesheet makes its container position: relative, so the canvas takes the frame's size by width and
+   height, not by absolute insets. */
 .canvas {
-  position: absolute;
-  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .controls {
