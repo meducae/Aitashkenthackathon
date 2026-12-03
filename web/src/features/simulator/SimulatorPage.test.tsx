@@ -536,6 +536,14 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     expect(await within(screen.getByRole('tabpanel')).findByRole('table')).toBeTruthy()
   })
 
+  it('opens the lab without a run on the one-month path where that page is not routed, never «?run=bir-oylik»', async () => {
+    stubApi()
+    renderPage('/simulyator/bir-oylik?product_key=shakar')
+    expect(await screen.findByRole('region', { name: scenarioName })).toBeTruthy()
+    await waitFor(() => expect(where()).toBe('/simulyator?product_key=shakar'))
+    expect(screen.queryByText('Havoladagi hisob ro‘yxatda topilmadi')).toBeNull()
+  })
+
   it('says so when the run in the link is not listed', async () => {
     stubApi()
     renderPage('/simulyator/01a00000-0000-7000-8000-000000000000')

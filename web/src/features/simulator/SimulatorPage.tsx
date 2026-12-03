@@ -54,20 +54,26 @@ import { SensitivityPanel } from './SensitivityPanel'
 import type { Freq, RunList as Run, Scenario, ScenarioSpecIn } from './types'
 import styles from './Simulator.module.css'
 
+/** The one-month price scenario's path segment (routes.tsx). */
+const ONE_MONTH_SLUG = 'bir-oylik'
+
 export default function SimulatorPage() {
   const { runId: pathRun } = useParams()
   const [search] = useSearchParams()
   // Directive 11 (decision 62): the shown run is the terminal state's `run`, so it holds across the modes. A link to
   // /simulyator/:runId is read at once and rewritten to that key, keeping the other keys.
   const [terminal, updateTerminal] = useTerminalState()
-  const runId = terminal.run ?? pathRun
+  // The one-month page's path, where that page is not routed (PRICE_SCENARIO_READY = false), is no run.
+  const legacyRun = pathRun === ONE_MONTH_SLUG ? undefined : pathRun
+  const runId = terminal.run ?? legacyRun
   const prefill = prefillFromSearch(search)
   const navigate = useNavigate()
   useEffect(() => {
     if (pathRun === undefined) return
     const next = new URLSearchParams(search)
-    next.set('run', pathRun)
-    void navigate({ pathname: '/simulyator', search: `?${next.toString()}` }, { replace: true })
+    if (pathRun !== ONE_MONTH_SLUG) next.set('run', pathRun)
+    const query = next.toString()
+    void navigate({ pathname: '/simulyator', search: query ? `?${query}` : '' }, { replace: true })
   }, [pathRun, search, navigate])
   const { can } = useAuth()
   const canRun = can('simulation.run')

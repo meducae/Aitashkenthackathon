@@ -8,12 +8,11 @@ import { PriceScenarioRoute, SimulatorRoute } from './pages'
 export const ready = true
 
 /**
- * /simulyator/bir-oylik (directive 06 frame 5) is routed and linked in every build since the user's order of 2026-12-03
- * (everything working locally must work on the server). Its endpoint was checked on the live dev data by xray-simulation
- * (the per-seller daily dataset, a chosen entity: eligible, with the entity's observed days); where a snapshot has no
- * dataset with per-seller daily prices the page shows its labelled empty state (checked on simweb's stack).
+ * /simulyator/bir-oylik (directive 06 frame 5) is development-only in the final (docs/PRODUCT.md, 2026-12-03 22:35): it is
+ * routed and linked only in development builds, and no core screen links to it. Elsewhere its path opens the lab
+ * without a run (SimulatorPage). The page itself works (checked live in round 1); it is recorded as a next stage.
  */
-export const PRICE_SCENARIO_READY = true
+export const PRICE_SCENARIO_READY = false
 
 export const simulatorRoutes: RouteObject[] = [
   { path: 'simulyator', element: <SimulatorRoute /> },
