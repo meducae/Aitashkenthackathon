@@ -46,11 +46,14 @@
   gap: var(--tz-space-1);
 }
 
+/* Two lines: the name, then the value and the change side by side (fewer collisions than three lines). */
 .label {
   pointer-events: none;
   display: grid;
+  grid-template-columns: auto auto;
+  column-gap: var(--tz-space-1);
   justify-items: center;
-  padding: 2px 6px;
+  padding: 1px 5px;
   border-radius: var(--tz-radius-xs);
   background: color-mix(in srgb, var(--tz-color-surface) 86%, transparent);
   color: var(--tz-text-primary);
@@ -60,7 +63,21 @@
   box-shadow: 0 1px 3px color-mix(in srgb, var(--tz-text-primary) 22%, transparent);
 }
 
+/* A label that would overlap a larger region's: a dot (the hover tooltip shows its values). */
+.label[data-collapsed='true'] {
+  width: 0.5rem;
+  height: 0.5rem;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--tz-text-primary);
+}
+
+.label[data-collapsed='true'] > * {
+  display: none;
+}
+
 .label strong {
+  grid-column: 1 / -1;
   font-weight: var(--tz-weight-semibold, 600);
 }
 
