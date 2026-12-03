@@ -27,7 +27,7 @@ export const CLOSED_STATUSES: ReadonlySet<CaseRef['status']> = new Set(['closed_
 
 export const EVENT_TYPE_UZ: Record<MarketEvent['event_type'], string> = {
   sudden_price_increase: 'Keskin narx o‘sishi',
-  persistent_price_increase: 'Davomli narx o‘sishi',
+  persistent_price_increase: 'Barqaror narx o‘sishi',
   structural_change_point: 'Tuzilmaviy o‘zgarish nuqtasi',
   repeated_parallel_movement: 'Takroriy parallel harakat',
   sharp_price_swing: 'Keskin narx tebranishi',

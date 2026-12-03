@@ -3,7 +3,7 @@ import { CASE, explanation, MATRIX, oe, ROWS, row } from './fixtures.test-helper
 import { isMarketId } from './marketId'
 import { matrixRows } from './blocks/adapters'
 import { ApiProblem } from '../../api/client'
-import { assessmentCounts, decompositionOf, eventMarkers, eventSourceOf, filterRows, movementOf, priceTypeChoices, scopeEventOf, stateTally, supportedTogether } from './model'
+import { assessmentCounts, decompositionOf, EVENT_TYPE_UZ, eventMarkers, eventSourceOf, filterRows, movementOf, priceTypeChoices, scopeEventOf, stateTally, supportedTogether } from './model'
 import { assessmentOf, EVALUATION_STATUS } from './status'
 
 describe('observed against expected', () => {
@@ -133,5 +133,12 @@ describe('price type choice for an interval event', () => {
     expect(priceTypeChoices(problem({ price_types: ['executed'] }))).toEqual([])
     expect(priceTypeChoices(new Error('price_type_required'))).toEqual([])
     expect(priceTypeChoices(null)).toEqual([])
+  })
+})
+
+describe('event type names', () => {
+  it('names a persistent rise as surveillance’s signals and screens do («Barqaror narx o‘sishi»)', () => {
+    expect(EVENT_TYPE_UZ.persistent_price_increase).toBe('Barqaror narx o‘sishi')
+    expect(Object.values(EVENT_TYPE_UZ).filter((label) => label.startsWith('Davomli'))).toEqual([])
   })
 })
