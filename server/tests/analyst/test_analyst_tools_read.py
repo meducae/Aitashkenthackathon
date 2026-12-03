@@ -3,12 +3,16 @@
 * local markets: the district services of explanation.local_markets, offered only when the snapshot has district
   observations and the caller has market.read;
 * the conditional price scenario of simulation.price_scenario, offered only with per-seller observed prices; it runs
-  in a read-only transaction, so it can store nothing.
+  in a read-only transaction, so it can store nothing;
+* the price explanation: the engine called directly (never service.create), so a question stores no explanation run;
+  every number in its result is the engine's own.
 Each tool returns the service's own result, so the analyst shows exactly what the service's screen shows."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -16,13 +20,16 @@ from uuid import uuid4
 import duckdb
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import func, select
 
-from xray.contracts.dna import DistrictObservationsQuery, MarketsQuery
+from xray.contracts.dna import DistrictObservationsQuery, ExplanationRequest, MarketsQuery
 from xray.contracts.results import AnalyticResult
 from xray.contracts.tools import ToolContext, ToolSpec
 from xray.core.errors import NotFound
 from xray.core.schemas import Provenance
+from xray.modules.analyst.explanation_result import KIND as EXPLANATION_KIND
 from xray.modules.analyst.tools import ToolEnv, all_tools, build_registry
+from xray.modules.explanation.engine import explain, pct
 from xray.modules.explanation.local_markets import (
     KIND_COMPETITORS,
     KIND_LIST,
@@ -227,3 +234,77 @@ def test_the_scenario_keeps_its_contract_rules() -> None:
         model.model_validate({**base, "fx_pct": 900.0})
     with pytest.raises(ValidationError):
         model.model_validate({**base, "price_type": "exchange_quote"})
+
+
+# ------------------------------------------------------------------------------------------- price explanation
+
+
+def facts_of(result: AnalyticResult) -> dict[str, Any]:
+    return {f.name: f.value for f in result.facts}
+
+
+def test_the_explanation_tool_reports_the_engine_and_stores_nothing(tool_context: Any, engine) -> None:  # type: ignore[no-untyped-def]
+    from xray.db.schema import ana
+
+    ctx = tool_context("world")
+    args = {
+        "dataset_id": WORLD.dataset_id,
+        "product_key": WORLD.retail_key,
+        "entity_id": WORLD.idiosyncratic_entity,
+        "event_start": WORLD.idiosyncratic_week,
+        "event_end": WORLD.idiosyncratic_week + timedelta(days=6),
+    }
+    with engine.connect() as conn:
+        runs_before = conn.execute(select(func.count()).select_from(ana.explanation_runs)).scalar_one()
+    result = run(ctx, "explain_price_change", **args)
+    with engine.connect() as conn:
+        assert (
+            conn.execute(select(func.count()).select_from(ana.explanation_runs)).scalar_one() == runs_before
+        )
+
+    out = explain(ctx.extras["env"].analytics(ctx), ExplanationRequest.model_validate(args)).out
+    assert result.kind == EXPLANATION_KIND and result.context == out.context
+    facts = facts_of(result)
+    assert facts["observed_change_pct"] == out.observed_change_pct
+    assert facts["expected_change_pct"] == out.expected_change_pct
+    assert facts["residual_change_pct"] == out.residual_change_pct
+    assert facts["decomposition_valid"] is out.decomposition_valid
+    assert out.prediction_interval is not None
+    assert (facts["expected_low_pct"], facts["expected_high_pct"]) == (
+        out.prediction_interval.ci_low,
+        out.prediction_interval.ci_high,
+    )
+
+    factors = {r["factor"]: r for r in rows(result, "factors")}
+    assert set(factors) == {f.factor for f in out.factors}
+    for f in out.factors:
+        row = factors[f.factor]
+        assert (row["evidence_state"], row["contribution_pct"]) == (f.evidence_state, f.contribution_pct)
+        if f.interval is not None:  # log-point bounds through the engine's own pct()
+            assert (row["contribution_low_pct"], row["contribution_high_pct"]) == (
+                pct(f.interval.ci_low),
+                pct(f.interval.ci_high),
+            )
+
+    path = rows(result, "path")
+    assert len(path) == len(out.path) > 1 and out.base_price is not None
+    for row, step in zip(path, out.path, strict=True):
+        assert row["period"] == step.period and row["observations"] == step.n_obs
+        if step.observed_log is not None:  # the contract's mapping: price = base_price · e^log
+            assert row["observed_price"] == round(out.base_price * math.exp(step.observed_log), 2)
+    assert result.quality.limitations == out.limitations
+    assert result.method.method_id == "price_explanation" and result.method.version == out.model_version
+
+
+def test_the_explanation_input_is_strict_and_bounded() -> None:
+    model = spec("explain_price_change").input_model
+    base = {"dataset_id": "d", "product_key": "p", "event_start": "2024-01-01", "event_end": "2024-01-07"}
+    assert model.model_validate(base).drivers == [
+        "usd_uzs",
+        "wholesale_price",
+        "seasonality",
+        "common_market_shock",
+    ]
+    for bad in ({"drivers": ["weather"]}, {"signal_id": "s"}, {"entity_id": "e" * 121}, {"event_end": None}):
+        with pytest.raises(ValidationError):
+            model.model_validate({**base, **bad})

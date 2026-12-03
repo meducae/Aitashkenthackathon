@@ -35,6 +35,7 @@ from xray.contracts.analytics import (
     SynchronizationRequest,
     resolve_service,
 )
+from xray.contracts.dna import DEFAULT_DRIVERS, Driver
 from xray.contracts.observations import FactorSeriesRequest, ObservationSeriesRequest
 from xray.contracts.results import (
     AnalyticResult,
@@ -238,6 +239,16 @@ class ConsumerImpactInput(StrictModel):
     product_key: list[str] = Field(default_factory=list, max_length=30)
     region_id: list[str] = Field(default_factory=list, max_length=14)
     group_by: Literal["product", "region", "month", "product_region", "total"] = "product"
+
+
+class ExplainInput(StrictModel):
+    dataset_id: str = Field(max_length=80)
+    product_key: str = Field(max_length=120)
+    entity_id: str | None = Field(default=None, max_length=120)  # None: the market (aggregate) series
+    price_type: str | None = Field(default=None, max_length=40)
+    event_start: date
+    event_end: date
+    drivers: list[Driver] = Field(default_factory=lambda: list(DEFAULT_DRIVERS), max_length=7)
 
 
 class MarketsInput(StrictModel):
@@ -972,6 +983,16 @@ def _district_observations(ctx: ToolContext, req: DistrictObservationsInput) -> 
     )
 
 
+def _explain(ctx: ToolContext, req: ExplainInput) -> AnalyticResult:
+    """The engine directly, never service.create: the analyst's explanation is computed and not stored."""
+    from xray.contracts.dna import ExplanationRequest
+    from xray.modules.analyst.explanation_result import explanation_result
+    from xray.modules.explanation.engine import explain
+
+    out = explain(env_of(ctx).analytics(ctx), ExplanationRequest.model_validate(req.model_dump())).out
+    return explanation_result(out, req.model_dump(mode="json"))
+
+
 def _local_markets_resolve() -> bool:
     return all(
         _module_function("explanation.local_markets", name) is not None
@@ -1384,6 +1405,21 @@ def all_tools() -> list[tuple[ToolSpec[Any], Callable[[], bool]]]:
             available=_has_districts,
             deep_stage="primary_calculation",
             resolves=_local_markets_resolve,
+        ),
+        _spec(
+            "explain_price_change",
+            "Splits one series' price change between two dates into the contributions of external factors (USD/UZS, "
+            "wholesale price, seasonality, a common market shock, optional benchmarks), each with its evidence state "
+            "and 95 % interval, and the unexplained residual, with the observed and expected price path. A "
+            "decomposition, not a cause or a verdict; computed, never stored.",
+            "Narx o‘zgarishi omillarga ajratilmoqda",
+            ExplainInput,
+            _explain,
+            "market.read",
+            available=_has_observations,
+            deep_stage="alternatives_context",
+            resolves=lambda: _module_function("explanation.engine", "explain") is not None,
+            timeout_s=40.0,
         ),
         _spec(
             "simulate_price_scenario",
