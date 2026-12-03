@@ -3,9 +3,9 @@
 Module `server/src/xray/modules/fiscal` (REST under `/api/v1/fiscal`, screen `/cheklar`). Two paths bring receipts
 in. They are two sources and two datasets, so two data classes, and are never mixed in one analysis.
 
-**Final round.** `/cheklar` is visible in the «Ma’lumot» group (user, 2026-12-04 00:25); decision 72. Its receipts stay labelled as
-analyst-entered samples, because no authorized receipt data exists. Next stage: the authorized Soliq export, once a
-data-sharing agreement exists.
+**Final round.** `/cheklar` is visible in the «Bozor ma’lumotlari» group (user, 2026-12-04 00:25, confirmed «Ko‘rinib
+qolsin»); decision 72. Its receipts stay labelled as analyst-entered samples, because no authorized receipt data exists.
+Next stage: the authorized Soliq export, once a data-sharing agreement exists.
 
 | Path | Source | Dataset | Class | State |
 |---|---|---|---|---|

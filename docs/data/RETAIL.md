@@ -5,8 +5,8 @@ retail data enters only as **exports a retailer authorizes** and an analyst uplo
 Until the snapshot holds one, `/chakana` shows the labelled synthetic sample (*Namuna ma’lumot*, decision 53,
 dataset `demo_retail`, class `synthetic_evaluation`). The sample and the exports are never mixed in one analysis.
 
-**Final round.** `/chakana` is visible in the «Ma’lumot» group (user, 2026-12-04 00:25); decision 72. It shows only the synthetic sample,
-under the «Namuna ma’lumot» banner. Next stages:
+**Final round.** `/chakana` is visible in the «Bozor ma’lumotlari» group (user, 2026-12-04 00:25, confirmed «Ko‘rinib
+qolsin»); decision 72. It shows only the synthetic sample, under the «Namuna ma’lumot» banner. Next stages:
 - an authorized retailer export (none exists yet);
 - the legal discount test: the promotion engine compares a discount with the 30-day *mean* of observed prices
   (`retail/promotion.py`). The Uzbek rule as the press reports it uses the 30-day *minimum*, and no official text of it
