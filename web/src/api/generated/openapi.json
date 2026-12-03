@@ -2348,6 +2348,209 @@
     }
    }
   },
+  "/api/v1/observations/market-watch": {
+   "get": {
+    "tags": [
+     "observations"
+    ],
+    "summary": "Bozor ko‘rinishi: mahsulotlar bo‘yicha so‘nggi solishtiriladigan narx, o‘zgarishlar va qamrov",
+    "operationId": "get_market_watch_api_v1_observations_market_watch_get",
+    "parameters": [
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "market",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "exchange",
+          "retail"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Market"
+      }
+     },
+     {
+      "name": "registry",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "exchange_listed",
+          "essential_goods"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Registry"
+      }
+     },
+     {
+      "name": "region",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Region"
+      }
+     },
+     {
+      "name": "district",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "District"
+      }
+     },
+     {
+      "name": "origin",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "observed",
+        "synthetic"
+       ],
+       "type": "string",
+       "default": "observed",
+       "title": "Origin"
+      }
+     },
+     {
+      "name": "include_demo",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": true,
+       "title": "Include Demo"
+      }
+     },
+     {
+      "name": "range_bound",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "min",
+        "max"
+       ],
+       "type": "string",
+       "default": "min",
+       "title": "Range Bound"
+      }
+     },
+     {
+      "name": "sparkline_points",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 120,
+       "minimum": 2,
+       "default": 30,
+       "title": "Sparkline Points"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MarketWatchOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/surveillance/datasets": {
    "get": {
     "tags": [
@@ -19006,6 +19209,1223 @@
      "fields"
     ],
     "title": "MappingVersion"
+   },
+   "MarketWatchBenchmark": {
+    "properties": {
+     "benchmark_id": {
+      "type": "string",
+      "title": "Benchmark Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "deviation_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deviation Pct"
+     },
+     "period": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "benchmark_id",
+     "label",
+     "deviation_pct",
+     "period",
+     "data_class"
+    ],
+    "title": "MarketWatchBenchmark"
+   },
+   "MarketWatchChange": {
+    "properties": {
+     "interval": {
+      "type": "string",
+      "enum": [
+       "previous",
+       "1W",
+       "1M"
+      ],
+      "title": "Interval"
+     },
+     "basis": {
+      "type": "string",
+      "enum": [
+       "trading_day",
+       "calendar_day",
+       "week",
+       "month"
+      ],
+      "title": "Basis"
+     },
+     "to_period": {
+      "type": "string",
+      "format": "date",
+      "title": "To Period"
+     },
+     "from_period": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "From Period"
+     },
+     "comparable": {
+      "type": "boolean",
+      "title": "Comparable"
+     },
+     "from_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "From Value"
+     },
+     "to_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To Value"
+     },
+     "abs_change": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Abs Change"
+     },
+     "pct_change": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pct Change"
+     },
+     "entities": {
+      "type": "integer",
+      "title": "Entities",
+      "default": 0
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "interval",
+     "basis",
+     "to_period",
+     "from_period",
+     "comparable"
+    ],
+    "title": "MarketWatchChange"
+   },
+   "MarketWatchCount": {
+    "properties": {
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     },
+     "event_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Event Keys"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     }
+    },
+    "type": "object",
+    "required": [
+     "count",
+     "event_keys"
+    ],
+    "title": "MarketWatchCount"
+   },
+   "MarketWatchCoverage": {
+    "properties": {
+     "first_period": {
+      "type": "string",
+      "format": "date",
+      "title": "First Period"
+     },
+     "last_period": {
+      "type": "string",
+      "format": "date",
+      "title": "Last Period"
+     },
+     "periods_with_data": {
+      "type": "integer",
+      "title": "Periods With Data"
+     },
+     "periods_in_window": {
+      "type": "integer",
+      "title": "Periods In Window"
+     },
+     "stale": {
+      "type": "boolean",
+      "title": "Stale"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "first_period",
+     "last_period",
+     "periods_with_data",
+     "periods_in_window",
+     "stale"
+    ],
+    "title": "MarketWatchCoverage"
+   },
+   "MarketWatchDispersion": {
+    "properties": {
+     "level": {
+      "type": "string",
+      "enum": [
+       "region",
+       "city",
+       "district"
+      ],
+      "title": "Level"
+     },
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "units": {
+      "type": "integer",
+      "title": "Units"
+     },
+     "cv": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cv"
+     },
+     "min_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min Value"
+     },
+     "max_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "level",
+     "period",
+     "units",
+     "cv",
+     "min_value",
+     "max_value"
+    ],
+    "title": "MarketWatchDispersion",
+    "description": "Spread across the geography units of the series' own level in the latest period (region and district series);\nthe units' own published values, never derived from another level."
+   },
+   "MarketWatchGap": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "product_label": {
+      "type": "string",
+      "title": "Product Label"
+     },
+     "registry_entry_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Registry Entry Ids"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "product_label",
+     "registry_entry_ids",
+     "reason"
+    ],
+    "title": "MarketWatchGap",
+    "description": "A product in scope with no row: shown as honestly unavailable, never filled."
+   },
+   "MarketWatchGroup": {
+    "properties": {
+     "group": {
+      "type": "string",
+      "enum": [
+       "observed",
+       "synthetic",
+       "demo"
+      ],
+      "title": "Group"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "data_classes": {
+      "items": {
+       "$ref": "#/components/schemas/Provenance"
+      },
+      "type": "array",
+      "title": "Data Classes"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/MarketWatchRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "scale": {
+      "$ref": "#/components/schemas/MarketWatchScale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "group",
+     "label",
+     "data_classes",
+     "demo",
+     "rows",
+     "scale"
+    ],
+    "title": "MarketWatchGroup"
+   },
+   "MarketWatchOut": {
+    "properties": {
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "built_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Built At"
+     },
+     "request": {
+      "$ref": "#/components/schemas/MarketWatchRequest"
+     },
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/MarketWatchGroup"
+      },
+      "type": "array",
+      "title": "Groups"
+     },
+     "unavailable": {
+      "items": {
+       "$ref": "#/components/schemas/MarketWatchGap"
+      },
+      "type": "array",
+      "title": "Unavailable"
+     },
+     "contexts": {
+      "items": {
+       "$ref": "#/components/schemas/DataContext"
+      },
+      "type": "array",
+      "title": "Contexts"
+     },
+     "providers": {
+      "items": {
+       "$ref": "#/components/schemas/MarketWatchProvider"
+      },
+      "type": "array",
+      "title": "Providers"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Notes"
+     },
+     "method": {
+      "$ref": "#/components/schemas/MethodInfo"
+     },
+     "computed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Computed At"
+     },
+     "default_dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Dataset Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "snapshot_id",
+     "built_at",
+     "request",
+     "groups",
+     "unavailable",
+     "contexts",
+     "providers",
+     "method",
+     "computed_at"
+    ],
+    "title": "MarketWatchOut"
+   },
+   "MarketWatchPoint": {
+    "properties": {
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "value_min": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value Min"
+     },
+     "value_max": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value Max"
+     }
+    },
+    "type": "object",
+    "required": [
+     "period"
+    ],
+    "title": "MarketWatchPoint"
+   },
+   "MarketWatchProvider": {
+    "properties": {
+     "provider_id": {
+      "type": "string",
+      "title": "Provider Id"
+     },
+     "owner": {
+      "type": "string",
+      "title": "Owner"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "unavailable",
+       "failed"
+      ],
+      "title": "Status"
+     },
+     "rows_added": {
+      "type": "integer",
+      "title": "Rows Added",
+      "default": 0
+     },
+     "cells_filled": {
+      "type": "integer",
+      "title": "Cells Filled",
+      "default": 0
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "provider_id",
+     "owner",
+     "status"
+    ],
+    "title": "MarketWatchProvider"
+   },
+   "MarketWatchQuality": {
+    "properties": {
+     "excluded": {
+      "type": "integer",
+      "title": "Excluded"
+     },
+     "open_reviews": {
+      "type": "integer",
+      "title": "Open Reviews"
+     },
+     "flags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Flags"
+     }
+    },
+    "type": "object",
+    "required": [
+     "excluded",
+     "open_reviews",
+     "flags"
+    ],
+    "title": "MarketWatchQuality"
+   },
+   "MarketWatchRequest": {
+    "properties": {
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "dataset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Id"
+     },
+     "market": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "exchange",
+         "retail"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Market"
+     },
+     "registry": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "exchange_listed",
+         "essential_goods"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Registry"
+     },
+     "region": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region"
+     },
+     "district": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "District"
+     },
+     "origin": {
+      "type": "string",
+      "enum": [
+       "observed",
+       "synthetic"
+      ],
+      "title": "Origin",
+      "default": "observed"
+     },
+     "include_demo": {
+      "type": "boolean",
+      "title": "Include Demo",
+      "default": true
+     },
+     "range_bound": {
+      "type": "string",
+      "enum": [
+       "min",
+       "max"
+      ],
+      "title": "Range Bound",
+      "default": "min"
+     },
+     "sparkline_points": {
+      "type": "integer",
+      "maximum": 120.0,
+      "minimum": 2.0,
+      "title": "Sparkline Points",
+      "default": 30
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "MarketWatchRequest"
+   },
+   "MarketWatchRow": {
+    "properties": {
+     "row_id": {
+      "type": "string",
+      "title": "Row Id"
+     },
+     "group": {
+      "type": "string",
+      "enum": [
+       "observed",
+       "synthetic",
+       "demo"
+      ],
+      "title": "Group"
+     },
+     "provider_id": {
+      "type": "string",
+      "title": "Provider Id"
+     },
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "product_label": {
+      "type": "string",
+      "title": "Product Label"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "registry_entry_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Registry Entry Ids"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "spec_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Spec Label"
+     },
+     "source_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Label"
+     },
+     "label_basis": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "catalogue",
+         "source",
+         "transliteration"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label Basis"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "dataset_label": {
+      "type": "string",
+      "title": "Dataset Label"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo"
+     },
+     "primary": {
+      "type": "boolean",
+      "title": "Primary",
+      "default": false
+     },
+     "market_type": {
+      "type": "string",
+      "enum": [
+       "exchange",
+       "wholesale",
+       "retail"
+      ],
+      "title": "Market Type"
+     },
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "price_type_label": {
+      "type": "string",
+      "title": "Price Type Label"
+     },
+     "bound": {
+      "type": "string",
+      "enum": [
+       "value",
+       "min",
+       "max"
+      ],
+      "title": "Bound"
+     },
+     "freq": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ],
+      "title": "Freq"
+     },
+     "geography": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "national",
+         "region",
+         "city",
+         "district"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Geography"
+     },
+     "region": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region"
+     },
+     "district": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "District"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     },
+     "price_unit_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Unit Label"
+     },
+     "currency": {
+      "type": "string",
+      "const": "UZS",
+      "title": "Currency",
+      "default": "UZS"
+     },
+     "latest": {
+      "$ref": "#/components/schemas/MarketWatchValue"
+     },
+     "changes": {
+      "items": {
+       "$ref": "#/components/schemas/MarketWatchChange"
+      },
+      "type": "array",
+      "title": "Changes"
+     },
+     "sparkline": {
+      "items": {
+       "$ref": "#/components/schemas/MarketWatchPoint"
+      },
+      "type": "array",
+      "title": "Sparkline"
+     },
+     "dispersion": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MarketWatchDispersion"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "coverage": {
+      "$ref": "#/components/schemas/MarketWatchCoverage"
+     },
+     "source": {
+      "$ref": "#/components/schemas/MarketWatchSource"
+     },
+     "quality": {
+      "$ref": "#/components/schemas/MarketWatchQuality"
+     },
+     "episodes": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MarketWatchCount"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "signals": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MarketWatchCount"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "benchmark": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MarketWatchBenchmark"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "row_id",
+     "group",
+     "provider_id",
+     "product_id",
+     "product_label",
+     "category",
+     "registry_entry_ids",
+     "product_key",
+     "spec_label",
+     "source_label",
+     "label_basis",
+     "dataset_id",
+     "dataset_label",
+     "data_class",
+     "demo",
+     "market_type",
+     "price_type",
+     "price_type_label",
+     "bound",
+     "freq",
+     "geography",
+     "region",
+     "district",
+     "unit",
+     "price_unit_label",
+     "latest",
+     "changes",
+     "sparkline",
+     "coverage",
+     "source",
+     "quality"
+    ],
+    "title": "MarketWatchRow"
+   },
+   "MarketWatchScale": {
+    "properties": {
+     "metric": {
+      "type": "string",
+      "const": "pct_change_previous",
+      "title": "Metric",
+      "default": "pct_change_previous"
+     },
+     "min": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min"
+     },
+     "max": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max"
+     }
+    },
+    "type": "object",
+    "required": [
+     "min",
+     "max"
+    ],
+    "title": "MarketWatchScale",
+    "description": "The colour scale of one group: computed over that group's comparable rows only."
+   },
+   "MarketWatchSource": {
+    "properties": {
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "attribution": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Attribution"
+     },
+     "freshness": {
+      "type": "string",
+      "enum": [
+       "fresh",
+       "stale",
+       "static",
+       "never"
+      ],
+      "title": "Freshness"
+     },
+     "last_received_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Received At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "source_id",
+     "label",
+     "url",
+     "attribution",
+     "freshness",
+     "last_received_at"
+    ],
+    "title": "MarketWatchSource"
+   },
+   "MarketWatchValue": {
+    "properties": {
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "value_min": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value Min"
+     },
+     "value_max": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value Max"
+     },
+     "observations": {
+      "type": "integer",
+      "title": "Observations"
+     },
+     "entities": {
+      "type": "integer",
+      "title": "Entities"
+     },
+     "ref": {
+      "type": "string",
+      "title": "Ref"
+     },
+     "observation_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Observation Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "period",
+     "observations",
+     "entities",
+     "ref",
+     "observation_ids"
+    ],
+    "title": "MarketWatchValue"
    },
    "MatrixCell": {
     "properties": {
