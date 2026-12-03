@@ -239,6 +239,11 @@ observation dated that Monday.
   before the frame (the latest such run on a tie), so the run never read past the frame. Without one, `expected` is
   empty with the reason. A named run whose as-of is after the frame is refused with 422 `invalid_frame`.
 
+The model reference's `fit_window` runs from the event's baseline start to the model's training end (the base
+period). It is not the training window: the training length is the explanation's `diagnostics.training_rows`, which
+the workspace shows (`evaluators/explained.py`, `_model_reference`). The start becomes exact once the explanation
+stores its training start (a next stage).
+
 A partially recalculated run shows its inherited hypotheses in every view: the evidence graph and report merge each
 inherited hypothesis's slice from the run that evaluated it (relationships keep that run's id), missing evidence and
 recommended actions include its requests and actions (with that run's id and rank), and a matrix row's next request
@@ -312,8 +317,12 @@ transaction per case on the current snapshot.
   comes from the stored data and the engine.
 - The `demo` badge follows the dataset (`meta.dataset_demo`), as on every event.
 
-Until xray-surveillance's `inv.cases.demo` lands, no case is a demo case, so the seed does nothing (it fails closed).
-Wiring it into `xray judges reset` is the lead's.
+`inv.cases.demo` (migration `0013_case_demo`) marks a demo case. Only `xray investigations seed-demo` and the
+investigations service's `create_case(..., demo=True)` set it. There is no CLI for this seed yet (a next stage).
+
+On the live demo, an operator script ran the seed after `investigations seed-demo`, for TK-2026-0001 and
+TK-2026-0002. A second script made the sugar case TK-2026-0003, from seller S-39b7d036's sugar signals: it used
+`create_case(..., demo=True)` and the same seed.
 
 ## Scenarios (directive 07) and where they run
 
@@ -351,9 +360,8 @@ Scenarios 1-11, 13 and 14 run as engine tests on the scenario world (`modules/hy
 - **data**: CBU USD/UZS daily archive into `cbu_rates` (H02 on SIAT); the `narxstat_weekly` import (decision 21) with
   a dataset column; the CPI openness check (decision 19); open-window UZEX sources with quantities or start/executed
   prices (H04, H13) if any exist under robots and terms.
-- **dna**: per-step expected path of an explanation run (today only the event-level expected change and its
-  interval are returned; the workspace draws observed points and the end-point interval until then); the run's
-  recorded DNA parameter set (Market DNA by id) compared with the event (directive 07 DNA integration).
+- **dna**: the run's recorded DNA parameter set (Market DNA by id) compared with the event (directive 07 DNA
+  integration). The per-step expected path exists (`ExplanationOut.path`), and observed-expected draws it.
 - **simulation**: the prefilled `ScenarioSpecV1` this engine builds per hypothesis (mechanism → `ShockTarget`), runs
   through `/simulation/scenarios` and `/simulation/runs`; the comparison of observed and simulated paths (scenario 12).
 - **fiscal**: receipt corrections and refunds per merchant and day for H14 and discount lines for H06, where present.
