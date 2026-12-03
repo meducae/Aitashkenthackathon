@@ -21,7 +21,13 @@ from test_runs_api import API, SCENARIO
 from xray.core.ids import uuid7
 from xray.db.schema import iam, sim
 from xray.modules.simulation.calibration import admissibility
-from xray.modules.simulation.calibration.targets import TARGETS, Window, all_targets, price_level
+from xray.modules.simulation.calibration.targets import (
+    DISTRICT_TARGETS,
+    TARGETS,
+    Window,
+    all_targets,
+    price_level,
+)
 from xray.modules.simulation.parameters import DEFAULTS, with_estimate
 
 SIAT_FILE = "siat-3780-2026-11-16.csv"
@@ -162,7 +168,7 @@ def pinned(engine, users, tmp_path_factory: pytest.TempPathFactory) -> dict[str,
 
 def test_every_cited_target_is_pinned_on_exactly_the_rows_it_read(pinned: dict[str, Any]) -> None:
     ok = [r for r in [*pinned["records"], *pinned["levels"]] if r["status"] == "ok"]
-    assert {r["name"] for r in ok} == SIAT_CITED | {"district_dispersion"}
+    assert {r["name"] for r in ok} == SIAT_CITED | set(DISTRICT_TARGETS)
     for r in ok:
         assert {p["dataset_id"] for p in r["pins"]} == set(r["dataset_ids"])
         assert all(p["rows"] > 0 for p in r["pins"])
@@ -180,6 +186,7 @@ def test_every_cited_target_is_pinned_on_exactly_the_rows_it_read(pinned: dict[s
             "rows": 180,
         }
     ]
+    assert pins["district_level"] == pins["district_dispersion"]  # the same region's rows, both read in full
     insufficient = [r for r in pinned["records"] if r["status"] != "ok"]
     assert insufficient and all("pins" not in r for r in insufficient)  # no number from them: nothing cited
 
@@ -193,7 +200,7 @@ def test_every_target_has_a_selection() -> None:
 def test_same_pins_on_a_rebuilt_snapshot_are_admissible(engine, pinned: dict[str, Any]) -> None:  # type: ignore[no-untyped-def]
     verdict = _verdict(engine, pinned["same"], pinned["run_id"])
     assert verdict.status == "admissible" and verdict.sources_admissible and verdict.problems == []
-    assert verdict.targets_checked == 4
+    assert verdict.targets_checked == 5
     assert (verdict.calibration_snapshot_id, verdict.current_snapshot_id) == (pinned["a"], pinned["same"])
     own = _verdict(engine, pinned["a"], pinned["run_id"])  # on its own snapshot: nothing to compare
     assert own.status == "admissible" and own.problems == []
@@ -217,14 +224,11 @@ def test_changed_files_or_rows_make_it_stale(engine, pinned: dict[str, Any]) -> 
 def test_a_cited_source_without_rows_in_its_window_is_inadmissible(engine, pinned: dict[str, Any]) -> None:  # type: ignore[no-untyped-def]
     gone = _verdict(engine, pinned["gone"], pinned["run_id"])
     assert gone.status == "inadmissible" and not gone.sources_admissible
-    (problem,) = gone.problems
-    assert (problem.target, problem.dataset_id, problem.status) == (
-        "district_dispersion",
-        NARXSTAT_DATASET,
-        "missing",
-    )
-    assert (problem.window_start, problem.window_end) == ("2026-09-28", "2026-10-25")
-    assert problem.rows_now == 0 and problem.rows_then == 180 and "qator yo‘q" in problem.reason_uz
+    assert sorted(p.target for p in gone.problems) == sorted(DISTRICT_TARGETS)  # both read the district rows
+    for problem in gone.problems:
+        assert (problem.dataset_id, problem.status) == (NARXSTAT_DATASET, "missing")
+        assert (problem.window_start, problem.window_end) == ("2026-09-28", "2026-10-25")
+        assert problem.rows_now == 0 and problem.rows_then == 180 and "qator yo‘q" in problem.reason_uz
 
     nothing = _verdict(engine, None, pinned["run_id"])
     assert nothing.status == "inadmissible" and nothing.note_uz == admissibility.NO_SNAPSHOT_UZ
@@ -240,7 +244,7 @@ def test_a_calibration_without_pins_is_stale_unless_a_source_is_gone(engine, pin
 
 
 def test_inherited_estimates_carry_their_calibration_s_verdict(engine, pinned: dict[str, Any]) -> None:  # type: ignore[no-untyped-def]
-    siat_only = [r for r in pinned["records"] if r["name"] != "district_dispersion"]
+    siat_only = [r for r in pinned["records"] if r["name"] not in DISTRICT_TARGETS]
     estimate = with_estimate(
         "inflation_annual_pct",
         9.0,
@@ -259,8 +263,8 @@ def test_inherited_estimates_carry_their_calibration_s_verdict(engine, pinned: d
     )
     verdict = _verdict(engine, pinned["gone"], inherited)
     assert verdict.status == "inadmissible"
-    assert [(p.calibration_run_id, p.target) for p in verdict.problems] == [
-        (pinned["run_id"], "district_dispersion")
+    assert sorted((p.calibration_run_id, p.target) for p in verdict.problems) == [
+        (pinned["run_id"], name) for name in sorted(DISTRICT_TARGETS)
     ]
     own, _ = _calibration(
         engine,

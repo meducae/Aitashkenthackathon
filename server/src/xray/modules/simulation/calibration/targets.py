@@ -17,8 +17,12 @@ source references, window and sample size, and a standard error so the validatio
                            bound changes -> wholesale_change_prob_daily, wholesale_change_sd_pct
   usd_uzs_path             CBU rates (obs.factor_observations usd_uzs): log changes per elapsed day -> fx_drift_annual_pct,
                            fx_vol_daily_pct (needs MIN_FX_RETURNS changes)
-  district_dispersion      narxtahlil district averages (price_type district_average): cross-district coefficient of
-                           variation per category and date with >= 3 districts; the median -> the simulated-moments step
+  district_dispersion      narx.stat.uz district averages (price_type district_average) of ONE region: cross-district
+                           coefficient of variation per category and date with >= 3 districts; the median -> the check
+                           of the calibrated model (msm.py), not a fit
+  district_level           the same rows: the between-district sd of the price level a district shares across
+                           categories (log), net of the category-specific and week-to-week parts (method of moments,
+                           95 % interval chi-square(D - 1)) -> location_dispersion_sd
 
 A target with too few observations is returned with status "insufficient" and the reason; its parameter stays a
 scenario assumption. Daily seller-level price-change frequency is never calibrated from these aggregates."""
@@ -33,6 +37,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 OBSERVED = ("observed_public", "observed_authorized", "aggregated_observations")
 MIN_GROWTH_MONTHS = 12
@@ -41,6 +46,8 @@ MIN_SEASONAL_MONTHS = 24
 MIN_DAILY_MOVES = 30
 MIN_FX_RETURNS = 60
 MIN_DISPERSION_POINTS = 2
+MIN_LEVEL_DISTRICTS = 4
+MIN_LEVEL_CATEGORIES = 3
 BOOTSTRAP = 400
 
 
@@ -325,15 +332,14 @@ def usd_uzs_path(con: Any, window: Window) -> Target:
     return target
 
 
-def district_dispersion(con: Any, window: Window, region_id: str | None = None) -> Target:
-    """Median over category-weeks of the coefficient of variation across the districts of ONE region (a stated region,
-    or else the region with the most districts in the window, ties by id). Districts of different regions are never
-    pooled: a nationwide CV would measure regional price levels, not local dispersion."""
+def _district_frame(con: Any, window: Window, region_id: str | None, target: Target) -> pd.DataFrame | None:
+    """One region's district averages in the window: a stated region, or else the region with the most districts in
+    the window (ties by id). Districts of different regions are never pooled: a nationwide figure would measure
+    regional price levels, not local dispersion. None, with the reason on the target, when there are none."""
     frame = _prices(con, ("district_average",), "week", window)
-    target = Target("district_dispersion", window, "insufficient", unit="coefficient of variation")
     if frame.empty:
         target.reason = "Tuman o‘rtacha narxlari oynada yo‘q"
-        return target
+        return None
     frame["region_id"] = frame["region_id"].fillna("")
     counts = frame.groupby("region_id")["entity_id"].nunique()
     if region_id is None:
@@ -350,6 +356,16 @@ def district_dispersion(con: Any, window: Window, region_id: str | None = None) 
     if frame.empty:
         target.extra["districts"] = 0
         target.reason = f"{region_id}: hududda tuman narxlari oynada yo‘q"
+        return None
+    return frame
+
+
+def district_dispersion(con: Any, window: Window, region_id: str | None = None) -> Target:
+    """Median over category-weeks of the coefficient of variation across the districts of ONE region
+    (_district_frame)."""
+    target = Target("district_dispersion", window, "insufficient", unit="coefficient of variation")
+    frame = _district_frame(con, window, region_id, target)
+    if frame is None:
         return target
     per = frame.groupby(["product_key", "obs_date", "entity_id"])["price_value"].mean().reset_index()
     cvs = []
@@ -371,6 +387,85 @@ def district_dispersion(con: Any, window: Window, region_id: str | None = None) 
     target.status = "ok"
     target.value = float(np.median(cvs))
     target.se = float(1.2533 * np.std(cvs, ddof=1) / math.sqrt(target.n)) if target.n > 1 else None
+    return target
+
+
+def level_components(frame: pd.DataFrame) -> dict[str, Any]:
+    """Variance components of one region's log district averages (method of moments):
+
+        log p[c, w, d] = a[c, w] + L[d] + v[c, d] + u[c, w, d]
+
+    L is the price level a district shares across categories (its sd, `sigma`, is the moment for
+    location_dispersion_sd), v a persistent category-specific district deviation, u week-to-week noise. A district's
+    mean deviation from the category-week means, b[d], has variance sigma^2 + (sd_v^2 + sd_u^2 / W) / C[d]; that second
+    term is estimated from the cells' doubly centred residuals around b[d] ((C - 1)(D - 1) degrees of freedom when
+    balanced) and removed. The 95 % interval treats the variance of b[d] as chi-square with D - 1 degrees of freedom
+    and the removed term as known. Districts seen in fewer than half as many categories as the best-covered one are
+    left out (their mean is mostly category noise); a category-week needs >= 3 districts."""
+    g = frame.groupby(["product_key", "obs_date", "entity_id"], as_index=False)["price_value"].mean()
+    g["y"] = np.log(g["price_value"].to_numpy(float))
+    cats = g.groupby("entity_id")["product_key"].nunique()
+    keep = cats[cats >= cats.max() / 2].index
+    out: dict[str, Any] = {"districts_left_out": int(len(cats) - len(keep))}
+    g = g[g["entity_id"].isin(keep)]
+    g = g[g.groupby(["product_key", "obs_date"])["y"].transform("size") >= 3].copy()
+    out.update(
+        districts=int(g["entity_id"].nunique()),
+        categories=int(g["product_key"].nunique()),
+        weeks=int(g["obs_date"].nunique()),
+    )
+    if out["districts"] < MIN_LEVEL_DISTRICTS or out["categories"] < MIN_LEVEL_CATEGORIES:
+        return out
+    g["dev"] = g["y"] - g.groupby(["product_key", "obs_date"])["y"].transform("mean")
+    cells = g.groupby(["product_key", "entity_id"], as_index=False).agg(
+        cell=("dev", "mean"), weeks=("dev", "size")
+    )
+    g = g.merge(cells, on=["product_key", "entity_id"])
+    b = cells.groupby("entity_id")["cell"].mean()
+    d, c = len(b), int(out["categories"])
+    n_cw = int(g.groupby(["product_key", "obs_date"]).ngroups)
+    s2_r = float(((cells["cell"] - cells["entity_id"].map(b)) ** 2).sum()) / max(1, len(cells) - d - c + 1)
+    s2_u = float(((g["dev"] - g["cell"]) ** 2).sum()) / max(1, len(g) - len(cells) - n_cw + c)
+    s2_b = float(b.var(ddof=1))
+    removed = float((1.0 / cells.groupby("entity_id").size()).mean()) * s2_r
+    chi_hi, chi_lo = float(stats.chi2.ppf(0.975, d - 1)), float(stats.chi2.ppf(0.025, d - 1))
+    out.update(
+        sigma=math.sqrt(max(0.0, s2_b - removed)),
+        interval=[
+            math.sqrt(max(0.0, s2_b * (d - 1) / chi_hi - removed)),
+            math.sqrt(max(0.0, s2_b * (d - 1) / chi_lo - removed)),
+        ],
+        raw_level_sd=math.sqrt(s2_b),
+        removed_sd=math.sqrt(removed),
+        category_district_sd=math.sqrt(max(0.0, s2_r - s2_u * float((1.0 / cells["weeks"]).mean()))),
+        week_sd=math.sqrt(s2_u),
+    )
+    return out
+
+
+def district_level(con: Any, window: Window, region_id: str | None = None) -> Target:
+    """The between-district standard deviation of the price level a district shares across categories (log), in ONE
+    region (_district_frame, level_components) -> location_dispersion_sd. The standard error is the 95 % interval's
+    width / 3.92 (the interval is asymmetric; the error only feeds the validation-window comparison)."""
+    target = Target("district_level", window, "insufficient", unit="log sd")
+    frame = _district_frame(con, window, region_id, target)
+    if frame is None:
+        return target
+    target.__dict__.update(_lineage(frame))
+    parts = level_components(frame)
+    target.n = int(parts["districts"])
+    target.extra.update({k: v for k, v in parts.items() if k != "sigma"})
+    if "sigma" not in parts:
+        target.reason = (
+            f"{parts['districts']} ta tuman, {parts['categories']} ta toifa: kamida {MIN_LEVEL_DISTRICTS} ta tuman va "
+            f"{MIN_LEVEL_CATEGORIES} ta toifa kerak (tuman eng ko‘p kuzatilgan tumandagi toifalarning kamida yarmida "
+            "kuzatilgan bo‘lishi kerak)"
+        )
+        return target
+    lo, hi = parts["interval"]
+    target.status = "ok"
+    target.value = float(parts["sigma"])
+    target.se = (hi - lo) / (2 * 1.96)
     return target
 
 
@@ -410,7 +505,9 @@ TARGETS = {
     "exchange_daily_moves": exchange_daily_moves,
     "usd_uzs_path": usd_uzs_path,
     "district_dispersion": district_dispersion,
+    "district_level": district_level,
 }
+DISTRICT_TARGETS = ("district_dispersion", "district_level")  # the same rows: one window key, one region
 
 
 def all_targets(
@@ -423,8 +520,11 @@ def all_targets(
     """Every target in the window (or in its own window when the sources cover different periods)."""
     out = []
     for name, fn in TARGETS.items():
-        w = (overrides or {}).get(name, window)
-        out.append(
-            district_dispersion(con, w, dispersion_region_id) if name == "district_dispersion" else fn(con, w)
-        )
+        w = (overrides or {}).get("district_dispersion" if name in DISTRICT_TARGETS else name, window)
+        if name == "district_dispersion":
+            out.append(district_dispersion(con, w, dispersion_region_id))
+        elif name == "district_level":
+            out.append(district_level(con, w, dispersion_region_id))
+        else:
+            out.append(fn(con, w))
     return out
