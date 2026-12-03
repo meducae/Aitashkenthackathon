@@ -28,7 +28,7 @@ per host holds across all sources. Each source gets its own ingestion run, as `x
 | Order | Source | Requests | When |
 |---|---|---|---|
 | 1 | `cbu_rates` | one JSON per day after the checkpoint | every day |
-| 2 | `uzex_contracts`, listing | `/Trade/ContractsSumNew?page=N&status=1&length=1000` until a short page (at most 30) | when the last complete listing is at least `listing_every_days` (7) old |
+| 2 | `uzex_contracts`, listing | `/Trade/ContractsSumNew?page=N&status=1&length=1000` until a short page (at most `listing_max_pages`, 80) | when the last complete listing is at least `listing_every_days` (7) old |
 | 2 | `uzex_contracts`, deal register | `/Trade/List?page=N&status=1&length=1000` until a short page (at most 15) | when the last complete register is at least `register_every_days` (3) old |
 | 3 | `uzex_monitoring` | one page per contract, the open window only (`LIVE_REFRESH.md`) | every day |
 | 4 | `uzex_weekly_quotes` | the `/WeeklyQuotes` index, then the pages of imports not fetched before | every day |
@@ -86,8 +86,42 @@ PostgreSQL session advisory lock:
     copper cathode, feed, bitumen, gasoline and barley 1 each. 468 contracts map to no catalogue product.
   - Without rebar (expired position 13), 717 contracts qualify for discovery.
   - The value column is never read: the page does not say whether it is a unit price or a deal total.
-- **Contract listing:** page 1 of `ContractsSumNew` (length 1000) has 1,000 rows, 0.9 MB. The pager shows at least
-  10 pages.
+- **Contract listing:** page 1 of `ContractsSumNew` (length 1000) has 1,000 rows, 0.9 MB.
+  - The first collection (2026-12-03) stopped at the old cap of 30 pages with all 30,000 rows full, and the pager on
+    page 30 shows pages up to 34. So the listing is longer than 30 pages. The cap is now `listing_max_pages` (80); a
+    new key reaches sources seeded earlier, whose stored config keeps `max_pages`.
+  - Only 27 of the 152 monitored contracts were among those 30,000 rows. The listing is the only open page that
+    states a contract's lot, so the full pass matters for monitoring (below).
+- **Monitoring prices are lot prices** (verified 2026-12-03 against the register's deal values, which are value and
+  quantity):
+
+  | Contract | Listing lot, unit | Deal value ÷ quantity | Monitoring price |
+  |---|---|---|---|
+  | 57080 urea | 1, тонна | 54 013 080 ÷ 12 t = 4 501 090 per t | 4 501 090 |
+  | 54749 cement | 1, тонна | 315 449 500 ÷ 500 t = 630 899 per t | 630 899 |
+  | 413682 cement (bulk) | not in the stored listing; register: тонна | 28 053 000 ÷ 55 t = 510 054.5 per t | 28 053 000 (one 55 t lot) |
+  | 409213 urea | not in the stored listing; register: килограмм | 1 350 027 ÷ 300 kg = 4 500.09 per kg | 450 009 (100 kg) |
+  | 97172 urea | not in the stored listing; register: килограмм | 27 610 902 ÷ 6 000 kg = 4 601.817 per kg | 460 181.70 (100 kg) |
+
+  - Rule: a monitoring price becomes a price per unit only where the listing states both the unit and the lot
+    (price ÷ (lot × unit factor)). Otherwise it stays the published lot price under a key of its own contract, with
+    the unit "birlik ko‘rsatilmagan", and is never compared with another contract. No unit and no lot is assumed.
+  - The register states the unit but no lot. A newer register row keeps the listing's lot only while the unit is the
+    same.
+  - Two contracts of one seller under one key with different prices on the same day are `conflicting_price`: both
+    rows are quarantined and not eligible, never averaged.
+  - Every build checks for consecutive observations of one series from two contracts that differ ten-fold or more,
+    and notes them in the dataset (`mixed_contract_jumps`).
+  - Before this rule, the kg contracts were read as per tonne at 450 million so‘m beside 4.5 million (Workflow B,
+    snp_20261202T211902_36c47d: +10 126 % and +4 346 % "rises").
+- **Sellers named before their legal form** (`..., "Navoiyazot" AJ`, `Пшеница 3-класс DJURAYEV DJURA BIZNES MCHJ`):
+  - Until 2026-12-03 the seller was read as the bare form (`AJ`, `MCHJ`). Those fold to an empty entity key, so 14
+    monitored contracts of 8 sellers (urea, cement, wheat, LPG) were one entity with an empty id.
+  - Now the seller is the quoted name before the form, or the run of capitalised Latin words before it, with the form.
+  - Where neither is there (a Cyrillic name, `Мега Лидер МЧЖ`), or nothing of the specification would be left, the
+    seller is unknown and each contract is an entity of its own. Nothing is guessed.
+  - Over the 26,285 stored contract names, 1,584 changed, all of them bare-form cases; 135 stay unknown. No product
+    mapping changed.
 - **Monitoring:** one page (wheat contract 60732, the open window) is about 73 KB and took 1.4 s.
 - **Shared contract ids:** register and monitoring use the same contract numbers.
   - Register contract 60732, "Пшеница 3 класс" (deal on 26.11.2026), opens
@@ -235,17 +269,17 @@ What follows from it (lead decision 54):
 |---|---|---|
 | `cbu_rates` | 1 a day | under 1 KB |
 | deal register | 8–9 every third day | about 7.5 MB |
-| contract listing | about 10–11 a week | about 9–10 MB |
+| contract listing | at least 35 a week (the length is known after the first complete pass) | at least 32 MB |
 | monitoring, configured | 2 a day | about 0.15 MB |
 | monitoring, discovered | 150 a day in the first 5 days, then about 717 / 7 ≈ 103 a day (cap 150) | at most about 11 MB a day |
 | weekly quotes | 1 index a day, about 25 pages once a week (2 imports × 12–13 pages of 100) | small |
 
-- **Busiest day:** about 200 requests. At one request per second plus the response time (0.6–1.4 s each), that is
+- **Busiest day:** about 230 requests. At one request per second plus the response time (0.6–1.4 s each), that is
   4–7 minutes.
 - **Typical day:** about 110 requests.
-- **Storage:** about 11–12 MB of raw pages a day on average, roughly 0.35 GB a month:
+- **Storage:** about 15 MB of raw pages a day on average, roughly 0.45 GB a month:
   - the register, 7.5 MB every third day;
-  - the listing, about 9.5 MB a week;
+  - the listing, at least 32 MB a week;
   - about 103 monitoring pages of 73 KB a day.
 
   Identical bytes are stored once, but a monitoring page gains rows every day, so its copies rarely match.

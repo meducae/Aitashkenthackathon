@@ -347,6 +347,19 @@ class Grid:
         return int(idx[1] - idx[0] + 1)
 
 
+def position_dates(grid: Grid, positions: Sequence[int]) -> list[date]:
+    if grid.freq == "month":
+        return [date(p // 12, p % 12 + 1, 1) for p in positions]
+    if grid.freq == "week":
+        return [_EPOCH_MONDAY + timedelta(weeks=int(p)) for p in positions]
+    if grid.trading_days:
+        return [grid.trading_days[int(p)] for p in positions]
+    out = np.busday_offset(
+        np.datetime64(_EPOCH_MONDAY, "D"), np.array(positions, dtype=np.int64), roll="forward"
+    )
+    return [d.astype(date) for d in out]
+
+
 def grid_for(con: duckdb.DuckDBPyConnection, info: DatasetInfo, freq: str) -> Grid:
     if freq == "day":
         if info.calendar_id:

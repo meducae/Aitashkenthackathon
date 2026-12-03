@@ -376,6 +376,21 @@ LOCAL_MARKETS = MethodSpec(
     },
 )
 
+ROLLING_INDICATORS = MethodSpec(
+    method_id="rolling_indicators",
+    version="1.0.0",
+    name_uz="Sirg‘aluvchi ko‘rsatkichlar",
+    description_uz=(
+        "Kuzatilgan narx qatori (bitta to‘plam, mahsulot kaliti va narx turi; bitta birlik yoki bozor qatori) bo‘yicha "
+        "grid davrlari oynasida sirg‘aluvchi o‘rtacha, mediana va volatillik (ketma-ket davrlar log o‘zgarishlarining "
+        "standart chetlanishi, %). Oynada kuzatilmagan davr bo‘lsa, qiymat berilmaydi; hech narsa to‘ldirilmaydi."
+    ),
+    thresholds={"window_min": 2, "window_max": 52},
+    prerequisites={
+        "window": "Oynadagi barcha davrlar kuzatilgan bo‘lishi kerak (volatillik uchun undan oldingi davr ham)."
+    },
+)
+
 METHODS: tuple[MethodSpec, ...] = (
     ROBUST_Z,
     IQR,
@@ -391,5 +406,6 @@ METHODS: tuple[MethodSpec, ...] = (
     DNA,
     EXPLANATION,
     LOCAL_MARKETS,
+    ROLLING_INDICATORS,
 )
 METHODS_BY_ID: dict[str, MethodSpec] = {m.method_id: m for m in METHODS}

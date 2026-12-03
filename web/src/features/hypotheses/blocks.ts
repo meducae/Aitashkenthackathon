@@ -14,7 +14,8 @@ export { SimulationComparisonBlock, type SimulationComparisonBlockProps } from '
 export { NotesBlock, type NotesBlockProps } from './blocks/NotesBlock'
 export { InvestigationFlowBlock, type InvestigationFlowBlockProps } from './blocks/InvestigationFlowBlock'
 export { MarketReplayBlock, type MarketReplayBlockProps } from './blocks/MarketReplayBlock'
-export { REPLAY_LABEL, REPLAY_STEP_MS, replayView } from './blocks/replay'
+export { ReplayController, type ReplayControllerProps } from './blocks/ReplayController'
+export { annotationsOf, recordedDates, REPLAY_LABEL, REPLAY_SPEEDS, REPLAY_STEP_MS, replayView, snapToRecorded, type ReplayAnnotation } from './blocks/replay'
 export {
   actionProps,
   counterfactualProps,

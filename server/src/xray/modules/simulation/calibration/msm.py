@@ -1,20 +1,22 @@
-"""Simulated moments for the parameters that only the model links to an observed aggregate.
+"""The district price dispersion of one region against the calibrated model.
 
-District dispersion: narx.stat.uz publishes district averages, not store prices. In the model the cross-district
-coefficient of variation of district mean prices depends on the agent-level dispersion of markups and procurement
-costs and on how many stores a district average covers (a scenario assumption). One observed moment cannot separate
-the two dispersion parameters: the method scans a grid, keeps every point whose distance to the target is within the
-chi-square(1) 95 % bound, and returns several plausible parameter sets along that ridge instead of a single winner.
-The same seed is used at every grid point (common random numbers), so the objective is smooth in the parameters.
+narx.stat.uz publishes district averages, not store prices. The district cost level (location_dispersion_sd) is
+estimated directly from the price level a district shares across categories (targets.district_level): in the model a
+region's cost multiplier passes one-for-one into its stores' prices (cost-plus rule), so that moment maps to the
+parameter without a simulation; tests/simulation/test_location.py checks the mapping through the engine. Markup and
+procurement dispersion stay stated assumptions (STATED_ASSUMPTIONS): no store-level prices in the snapshot identify
+them.
 
-The grid stops at the economically plausible limits (MARKUP_GRID, PROCUREMENT_GRID), never at the target. Its reach,
-the range of moments it attains, is recorded with every run; a target beyond the reach is stated as such, with the
-reach and the assumptions, and the two parameters stay scenario assumptions (target_position)."""
+The coefficient of variation across districts (targets.district_dispersion) is a check, not a fit: the model runs at
+the calibrated parameters on CHECK_REPLICATES independent seeds (one virtual region per observed district, a stated
+number of stores per district), and the observed CV is placed against the range the model gives (cv_check). In the
+real district averages most of the CV is a persistent category-specific district deviation, which a district cost
+level cannot produce; in the model it comes only from store-level dispersion averaged over a district's stores, both
+stated assumptions (docs/simulation/CALIBRATION.md)."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable
 from datetime import date
 from typing import Any
 
@@ -26,46 +28,31 @@ from xray.modules.simulation.parameters import ResolvedParameters, resolve
 from xray.modules.simulation.plan import compile_plan
 from xray.modules.simulation.population import build_population
 
-CHI2_1_95 = 3.841
-# Plausible limits for one city's retail staples, stated assumptions (no store-level prices in the snapshot to estimate
-# them): markup multiplier sd 0.5 puts the 5-95 % range of markups at 5.3-27.3 % around the scenario's 12 %; procurement
-# sd 0.15 puts purchase costs at 0.78-1.28 times the city mean. Wider values would put the 5th and 95th percentile shops
-# of one city more than 1.64 times apart in what they pay for the same sugar, or their markup above about a third
-# (markup sd 0.6: 32 %). docs/simulation/CALIBRATION.md has the reach these limits give.
-MARKUP_GRID = (0.0, 0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50)
-PROCUREMENT_GRID = (0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.15)
+# Plausible bound for the cost level of the districts of one region, a stated assumption (not estimated): sd 0.15 puts
+# the 5th and 95th percentile districts at 0.78 and 1.28 times the region's level, the dearer about 1.6 times the
+# cheaper for the same staples. A wider gap between neighbouring districts of one region is one that households and
+# traders bridge by buying in the next district, so it does not persist as a cost level. Every region's estimate on
+# the narx.stat.uz snapshot of 2026-12-02 lies well inside it (docs/simulation/CALIBRATION.md).
+LOCATION_LIMIT = 0.15
+STATED_ASSUMPTIONS = ("markup_dispersion_sd", "procurement_dispersion_sd")
+CHECK_REPLICATES = 8
 HORIZON_DAYS = 84
 QUIET_EXTERNAL = {"fx_vol_daily_pct": 0.0, "fuel_vol_daily_pct": 0.0, "import_price_vol_daily_pct": 0.0}
 
 
-@dataclass(frozen=True)
-class GridPoint:
-    markup_sd: float
-    procurement_sd: float
-    moment: float
-    distance: float  # ((moment - target) / se)^2
-    plausible: bool
-
-
 def simulated_dispersion(
     base: ResolvedParameters,
-    markup_sd: float,
-    procurement_sd: float,
     *,
     regions: int,
     agents_per_region: int,
     seed: int,
 ) -> float:
-    """Median over weeks of the cross-region coefficient of variation of region mean shelf prices."""
+    """Median over weeks of the cross-region coefficient of variation of region mean shelf prices, at `base` (external
+    factors held still, so the moment is the cross-section)."""
     records = [dict(r) for r in base.records]
-    values = {
-        "markup_dispersion_sd": markup_sd,
-        "procurement_dispersion_sd": procurement_sd,
-        **QUIET_EXTERNAL,
-    }
     for r in records:
-        if r["name"] in values:
-            r["value"] = values[r["name"]]
+        if r["name"] in QUIET_EXTERNAL:
+            r["value"] = QUIET_EXTERNAL[r["name"]]
     params = resolve(records)
     spec = ScenarioSpecV1(
         name="calibration: district dispersion",
@@ -113,13 +100,13 @@ MIN_REGIONS = 3
 
 
 def population_size(districts: int, agents_per_district: int) -> tuple[int, int]:
-    """Virtual regions and agents per region for the dispersion moment, inside PopulationSpec's limits by
+    """Virtual regions and agents per region for the dispersion check, inside PopulationSpec's limits by
     construction: one virtual region per observed district up to MAX_REGIONS, and at most MAX_OWNERS agents."""
     regions = min(max(MIN_REGIONS, districts), MAX_REGIONS)
     return regions, max(1, min(agents_per_district, MAX_OWNERS // regions))
 
 
-def grid_search(
+def cv_check(
     base: ResolvedParameters,
     target: float,
     se: float,
@@ -127,88 +114,66 @@ def grid_search(
     regions: int,
     agents_per_region: int,
     seed: int,
-    markup_grid: Sequence[float] = MARKUP_GRID,
-    procurement_grid: Sequence[float] = PROCUREMENT_GRID,
+    replicates: int = CHECK_REPLICATES,
     check: Callable[[], None] | None = None,
-) -> list[GridPoint]:
-    points = []
-    for m in markup_grid:
-        for p in procurement_grid:
-            if check is not None:
-                check()
-            moment = simulated_dispersion(
-                base, m, p, regions=regions, agents_per_region=agents_per_region, seed=seed
-            )
-            distance = ((moment - target) / se) ** 2 if np.isfinite(moment) else float("inf")
-            points.append(GridPoint(m, p, moment, float(distance), bool(distance <= CHI2_1_95)))
-    return points
-
-
-def target_position(
-    points: Sequence[GridPoint], target: float, se: float, *, agents_per_region: int
+    category_district_sd: float | None = None,
 ) -> dict[str, Any]:
-    """Where the target lies against the grid's reach: `within`, or `above` / `below` when even the nearest attained
-    moment is outside the chi-square(1) 95 % bound. Outside the reach the note says so plainly, with the reach and the
-    assumptions behind it, instead of reporting an edge point."""
-    moments = [p.moment for p in points if np.isfinite(p.moment)]
-    if not moments:
-        return {"attainable_cv": None, "position": "unknown", "note_uz": "Panjarada hisoblangan moment yo‘q"}
-    lo, hi = min(moments), max(moments)
-    bound = float(np.sqrt(CHI2_1_95)) * se
-    position = "above" if target - hi > bound else "below" if lo - target > bound else "within"
+    """The model's CV across `regions` virtual districts at the calibrated parameters on `replicates` independent
+    seeds, and where the observed CV (target +- 1.96 se) lies against the range they give: within, above or below.
+    Outside it, the note says so with the setting and, above it, why (module docstring)."""
+    moments = []
+    for r in range(replicates):
+        if check is not None:
+            check()
+        moments.append(
+            simulated_dispersion(base, regions=regions, agents_per_region=agents_per_region, seed=seed + r)
+        )
+    finite = [m for m in moments if np.isfinite(m)]
+    if not finite:
+        return {
+            "model_cv": None,
+            "position": "unknown",
+            "note_uz": "Modelda tumanlar bo‘yicha CV hisoblanmadi",
+        }
+    lo, hi = min(finite), max(finite)
+    bound = 1.96 * se
+    position = "above" if target - bound > hi else "below" if target + bound < lo else "within"
     note = None
     if position != "within":
-        side = "yuqori" if position == "above" else "past"
-        m_max = max(p.markup_sd for p in points)
-        p_max = max(p.procurement_sd for p in points)
+        setting = (
+            f"tuman xarajat darajasi sd {base['location_dispersion_sd']:.3f}, ustama sd "
+            f"{base['markup_dispersion_sd']:g}, xarid sd {base['procurement_dispersion_sd']:g}, tumanga "
+            f"{agents_per_region} ta savdo nuqtasi; {len(finite)} ta mustaqil seed"
+        )
         note = (
-            f"Maqsad (tumanlar bo‘yicha CV {target:.4f} ± {se:.4f}) model ishonchli chegaralarda erisha oladigan "
-            f"oraliqdan {side} ({lo:.4f}–{hi:.4f}: ustama tarqoqligi sd ≤ {m_max:g}, xarid tarqoqligi sd ≤ {p_max:g}, "
-            f"tuman o‘rtachasiga {agents_per_region} ta savdo nuqtasi farazi). Dispersiya parametrlari baholanmadi va "
-            "ssenariy farazi bo‘lib qoladi."
+            f"Modeldagi tumanlar bo‘yicha CV {lo:.4f}–{hi:.4f} ({setting}), kuzatilgan {target:.4f} ± {se:.4f} — "
+            f"{'yuqori' if position == 'above' else 'past'}."
         )
         if position == "above":
-            note += " Modelda tuman darajasidagi narx farqi (joylashuv, savdo formati) yo‘q."
-    return {"attainable_cv": [lo, hi], "position": position, "note_uz": note}
-
-
-def plausible_sets(points: Sequence[GridPoint], limit: int = 3) -> list[GridPoint]:
-    """The best point and the two ends of the plausible ridge (by markup dispersion), without duplicates."""
-    ok = [p for p in points if p.plausible]
-    if not ok:
-        return []
-    best = min(ok, key=lambda p: (p.distance, p.markup_sd, p.procurement_sd))
-    low = min(ok, key=lambda p: (p.markup_sd, p.distance))
-    high = max(ok, key=lambda p: (p.markup_sd, -p.distance))
-    chosen: list[GridPoint] = []
-    for p in (best, low, high):
-        if p not in chosen:
-            chosen.append(p)
-    return chosen[:limit]
-
-
-def summary(points: Sequence[GridPoint]) -> dict[str, Any]:
-    ok = [p for p in points if p.plausible]
-    best = min(ok, key=lambda p: (p.distance, p.markup_sd, p.procurement_sd)) if ok else None
-    edges_m = (min(p.markup_sd for p in points), max(p.markup_sd for p in points)) if points else (0.0, 0.0)
-    edges_p = (
-        (min(p.procurement_sd for p in points), max(p.procurement_sd for p in points))
-        if points
-        else (0.0, 0.0)
-    )
-    on_boundary = best is not None and (best.markup_sd in edges_m or best.procurement_sd in edges_p)
+            sd_part = f" (sd {category_district_sd:.3f})" if category_district_sd is not None else ""
+            note += (
+                f" Kuzatilgan farqning asosiy qismi tumanlarning toifaga xos doimiy og‘ishlari{sd_part}: ular "
+                "toifalar bo‘yicha birga o‘zgarmaydi, shuning uchun tuman xarajat darajasi emas. Modelda bunday "
+                "og‘ish faqat do‘konlar ustamasi va xarid shartlari tarqoqligining tuman o‘rtachasidagi savdo "
+                "nuqtalari bo‘yicha o‘rtachasidan keladi; bu ikki parametr va savdo nuqtalari soni ssenariy farazi "
+                "bo‘lib qoladi."
+            )
+        else:
+            note += " Modeldagi do‘kon darajasidagi tarqoqlik farazi kuzatuvdagidan katta."
     return {
-        "grid": [p.__dict__ for p in points],
-        "grid_points": len(points),
-        "plausible_count": len(ok),
-        "best_on_grid_boundary": on_boundary,
-        "identification_uz": (
-            "Kuchsiz: panjaraning katta qismi maqsadga mos keladi"
-            if points and len(ok) > len(points) / 2
-            else "Faqat juftlik cheklangan (bitta momentda ikki parametr)"
-        ),
-        "markup_range": [min(p.markup_sd for p in ok), max(p.markup_sd for p in ok)] if ok else None,
-        "procurement_range": [min(p.procurement_sd for p in ok), max(p.procurement_sd for p in ok)]
-        if ok
-        else None,
+        "model_cv": {
+            "mean": float(np.mean(finite)),
+            "lo": float(lo),
+            "hi": float(hi),
+            "replicates": len(finite),
+        },
+        "position": position,
+        "note_uz": note,
     }
+
+
+def beyond_limit_note(value: float, lo: float, hi: float) -> str:
+    return (
+        f"Tumanlar xarajat darajasi bahosi {value:.3f} (95 % oraliq {lo:.3f}–{hi:.3f}) ishonchli chegaradan "
+        f"({LOCATION_LIMIT:g}) yuqori: qiymat saqlanmadi, parametr ssenariy farazi bo‘lib qoladi."
+    )

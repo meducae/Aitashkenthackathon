@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, Query
 
 from xray.contracts.observations import (
     FactorSeriesRequest,
+    MarketWatchOut,
+    MarketWatchRequest,
     ObservationDatasetOut,
     ObservationRegionsRequest,
     ObservationSeriesRequest,
@@ -16,7 +18,7 @@ from xray.contracts.results import AnalyticResult
 from xray.core.schemas import Provenance
 from xray.modules.iam.deps import require
 from xray.modules.iam.service import Principal
-from xray.modules.observations import service
+from xray.modules.observations import market_watch, service
 from xray.warehouse.access import AnalyticsContextImpl, analytics_context
 
 router = APIRouter(prefix="/observations", tags=["observations"])
@@ -67,3 +69,16 @@ def get_factors(
     ctx: AnalyticsContextImpl = Depends(analytics_context),
 ) -> AnalyticResult:
     return service.factors(ctx.duck(), ctx.snapshot_id, req)
+
+
+@router.get(
+    "/market-watch",
+    response_model=MarketWatchOut,
+    summary="Bozor ko‘rinishi: mahsulotlar bo‘yicha so‘nggi solishtiriladigan narx, o‘zgarishlar va qamrov",
+)
+def get_market_watch(
+    req: Annotated[MarketWatchRequest, Query()],
+    _: Principal = Depends(require("market.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> MarketWatchOut:
+    return market_watch.market_watch(ctx.duck(), ctx.snapshot_id, req)

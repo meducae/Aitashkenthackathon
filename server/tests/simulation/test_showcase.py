@@ -1,20 +1,25 @@
 """The calibrated sugar-market run: produced from a snapshot (the committed real reference series, without the
 quarantined 2024 uzex.uz rows), the price level from the observed sugar average, an exchange stress measured when
-observed exchange data exists and a labelled assumption otherwise, a pinned calibrated parameter set, deterministic
-numbers for the same snapshot and seed, and findable by the dashboard's run filters."""
+observed exchange data exists and a labelled assumption otherwise, a pinned calibrated parameter set, virtual
+districts sized by Tashkent city's calibration sample at the engine's calibrated cost levels, deterministic numbers
+for the same snapshot and seed, and findable by the dashboard's run filters."""
 
 from __future__ import annotations
 
 from uuid import UUID
 
+import numpy as np
 import pandas as pd
 import pytest
-from reference_snapshot import register
+from reference_snapshot import make_current, register
 from sqlalchemy import select
 from test_runs_api import API, drain
 
-from xray.db.schema import iam
+from xray.contracts.simulation import ScenarioSpecV1
+from xray.db.schema import iam, sim
 from xray.modules.simulation import showcase
+from xray.modules.simulation.parameters import resolve
+from xray.modules.simulation.population import build_population
 
 
 def _user(engine, users) -> UUID:  # type: ignore[no-untyped-def]
@@ -30,14 +35,16 @@ def _paths(client, run_id: str) -> list[list]:  # type: ignore[no-untyped-def]
     return next(t for t in body["tables"] if t["name"] == "price_paths")["rows"]
 
 
-def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine, tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine, tmp_path, request) -> None:  # type: ignore[no-untyped-def]
     snapshot_id = register(engine, tmp_path)
+    # the showcase lookup lists only runs whose calibration is admissible on the current snapshot
+    request.addfinalizer(make_current(engine, snapshot_id))
     user_id = _user(engine, users)
     kwargs = {
         "snapshot_id": snapshot_id,
         "replicates": 2,
         "horizon_days": 120,
-        "owners": 10,
+        "owners": 40,  # the CLI default: about 80 stores, so each of the 11 virtual districts has some
         "log": lambda m: None,
     }
     first = showcase.produce(engine, user_id, **kwargs)
@@ -62,9 +69,32 @@ def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine,
     scenario_run = first["runs"]["scenario"]["id"]
     run = client.get(f"{API}/simulation/runs/{scenario_run}").json()
     assert run["summary"]["showcase"] == "sugar_market"
+    assert run["calibration_admissibility"]["status"] == "admissible"
     assert run["summary"]["parameter_set_id"] == first["parameter_set_id"]
     assert run["summary"]["calibration_run_id"] == first["calibration_run_id"]
     spec = client.get(f"{API}/simulation/scenarios/{run['scenario_id']}").json()["spec"]
+    # virtual districts V-1..V-11: as many as Tashkent city's calibration sample, at the calibrated cost level
+    virtual = scen["summary"]["virtual_districts"]
+    ids = [f"V-{i}" for i in range(1, 12)]
+    assert virtual["ids"] == ids and spec["population"]["regions"] == ids
+    assert (virtual["observed_region_id"], virtual["observed_districts"]) == ("toshkent_shahri", 11)
+    assert virtual["location_estimated"] is True and virtual["location_dispersion_sd"] > 0
+    assert "haqiqiy tumanlar emas" in virtual["note_uz"]
+    logs = np.log(list(virtual["cost_levels"].values()))
+    assert abs(logs.mean()) < 1e-5 and logs.std() > 0  # centred, and they differ
+    # the levels stated are the engine's: rebuild the run's population from its spec and parameter set
+    with engine.connect() as conn:
+        records = conn.execute(
+            select(sim.parameter_sets.c.parameters).where(
+                sim.parameter_sets.c.id == UUID(first["parameter_set_id"])
+            )
+        ).scalar_one()
+    pop = build_population(ScenarioSpecV1.model_validate(spec), resolve(records), None)
+    assert pop.regions == tuple(ids)
+    for i, name in enumerate(pop.regions):
+        stores = pop.region_idx == i
+        assert stores.any(), name  # every virtual district has stores
+        assert pop.location_mult[stores] == pytest.approx(virtual["cost_levels"][name], abs=1e-6)
     shock = spec["shocks"][0]
     assert shock["value"] == showcase.FALLBACK_STRESS_PCT and "farazi" in shock["note"]
     found = client.get(

@@ -83,6 +83,9 @@ class AnalystConfig(BaseSettings):
     models_cache_s: float = Field(default=600.0, ge=0)
     cache_ttl: CacheTtl = "5m"
     strict_tools: bool = True
+    max_parallel_tools: int = Field(default=4, ge=1, le=8)  # analytical calls of one turn run concurrently
+    result_cache: bool = True  # reuse snapshot-pure tool results across runs on the same snapshot (cache.py)
+    cancel_poll_s: float = Field(default=1.0, gt=0, le=30)  # how often a run reads its own cancel status
     # JSON object {model_id: {input, output, cache_write_5m, cache_write_1h, cache_read[, long_prompt, ...]}}
     # overriding or extending provider.PRICING (USD per million tokens).
     pricing_json: str | None = None

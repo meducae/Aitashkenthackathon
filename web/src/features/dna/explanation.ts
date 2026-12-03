@@ -6,7 +6,8 @@
  */
 import { parseDate } from '@internationalized/date'
 import type { components } from '../../api/generated/openapi'
-import { NON_OBSERVED } from '../shared/dataClass'
+import { OBSERVED_FAMILY } from '../shared/dataClass'
+import { chooseMode } from './model'
 
 type Schemas = components['schemas']
 export type ExplanationOut = Schemas['ExplanationOut']
@@ -93,10 +94,19 @@ export function requestBody(draft: RequestDraft): ExplanationRequest {
   }
 }
 
-/** The datasets a request may use in this mode: observed classes always, the synthetic sample only in evaluation mode,
- * simulation outputs never (the explanation runs on observed or synthetic-evaluation rows only). */
+/** The datasets a request may use in this mode: the synthetic sample in evaluation mode, the observed family
+ * otherwise; estimated parameters and simulation outputs never (the explanation runs on observed or sample rows). */
 export function explanationDatasets<T extends { data_class: string }>(all: readonly T[], synthetic: boolean): T[] {
-  return all.filter((d) => (synthetic ? d.data_class === 'synthetic_evaluation' : !NON_OBSERVED.has(d.data_class as never)))
+  return all.filter((d) => (synthetic ? d.data_class === 'synthetic_evaluation' : OBSERVED_FAMILY.has(d.data_class as never)))
+}
+
+/** Decision 53: with no observed dataset in the snapshot, the request runs on the labelled synthetic sample instead
+ * of an empty state (decided by the snapshot, so the run page keeps it after its link adds eval=1). Never mixed. */
+export function explanationMode<T extends { data_class: string; demo?: boolean }>(
+  all: readonly T[],
+  synthetic: boolean,
+): { datasets: T[]; synthetic: boolean; demo: boolean } {
+  return chooseMode(explanationDatasets(all, false), explanationDatasets(all, true), synthetic)
 }
 
 /** Log points as percent: 100·(e^x − 1). */
@@ -206,6 +216,53 @@ export function modelCheck(ex: ExplanationOut): ModelCheck {
   const skill = num(d.oos_skill)
   if (skill === null) return { kind: 'not_evaluated', reason: text(d.reason) }
   return skill >= 0.005 ? { kind: 'beats', skill } : { kind: 'no_better', skill }
+}
+
+export interface ComparisonRow {
+  model: string
+  label: string
+  rmse: number | null
+  n: number
+  relativePct: number | null // this model's out-of-sample error against the driver model's, in percent
+  verdict: 'base' | 'within' | 'drivers_better' | 'model_better' | 'not_scored'
+  note: string | null
+}
+
+/** The chronological comparison (directive 09 §10), every model on the driver model's own origins: its error relative
+ * to the driver model, and whether the paired difference exceeds one standard error. */
+export function comparisonRows(ex: ExplanationOut): ComparisonRow[] {
+  const scores = ex.model_comparison ?? []
+  const base = scores.find((m) => m.model === 'drivers')?.oos_rmse ?? null
+  return scores.map((m) => {
+    const diff = m.mse_diff ?? null
+    const scored = m.oos_rmse != null && diff != null
+    const verdict: ComparisonRow['verdict'] = !scored
+      ? 'not_scored'
+      : m.model === 'drivers'
+        ? 'base'
+        : Math.abs(diff) <= (m.mse_diff_se ?? 0)
+          ? 'within'
+          : diff > 0
+            ? 'drivers_better'
+            : 'model_better'
+    return {
+      model: m.model,
+      label: m.label_uz,
+      rmse: m.oos_rmse ?? null,
+      n: m.n,
+      relativePct: scored && base ? 100 * ((m.oos_rmse as number) / base - 1) : null,
+      verdict,
+      note: m.note_uz ?? null,
+    }
+  })
+}
+
+export const VERDICT_LABEL: Record<ComparisonRow['verdict'], string> = {
+  base: 'taqqoslash asosi',
+  within: 'farq bir standart xato ichida',
+  drivers_better: 'omillar modeli aniqroq',
+  model_better: 'bu model aniqroq',
+  not_scored: 'baholanmadi',
 }
 
 export interface BenchmarkView {

@@ -105,16 +105,6 @@
    ]
   },
   {
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 400,
-    "output_tokens": 30,
-    "cache_read": 5100,
-    "cache_write": 200
-   },
-   "content": []
-  },
-  {
    "stop_reason": "tool_use",
    "usage": {
     "input_tokens": 600,
@@ -176,16 +166,6 @@
      }
     }
    ]
-  },
-  {
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 300,
-    "output_tokens": 20,
-    "cache_read": 6300,
-    "cache_write": 100
-   },
-   "content": []
   }
  ]
 }

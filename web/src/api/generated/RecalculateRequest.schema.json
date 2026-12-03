@@ -23,6 +23,15 @@
    "title": "Snapshot",
    "type": "string"
   },
+  "registry": {
+   "default": "parent",
+   "enum": [
+    "parent",
+    "current"
+   ],
+   "title": "Registry",
+   "type": "string"
+  },
   "reason": {
    "maxLength": 20000,
    "minLength": 1,

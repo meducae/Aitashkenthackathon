@@ -10,25 +10,31 @@ import { useParams, useSearchParams } from 'react-router'
 import { ApiProblem, problemMessage } from '../../api/client'
 import {
   Breadcrumbs,
+  DemoBadge,
   ErrorState,
+  Link,
   NotFoundState,
   Notice,
   PageHeader,
-  Section,
   Skeleton,
 } from '../../design-system/components'
+import { Kpi, KpiStrip, PageGrid, Panel, Region } from '../../design-system/layout'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
+import { FactorWaterfallBlock, ObservedExpectedBlock, fromExplanation } from '../hypotheses/blocks'
 import { HypothesisEntry } from '../hypotheses/entry'
-import { AsOf } from '../shared/AsOf'
 import { DataClassBadge, NonObservedNotice } from '../shared/DataClassBadge'
+import { OBSERVED_FAMILY } from '../shared/dataClass'
 import { isForbidden, useExplanation, type ExplanationOut } from './api'
 import {
   benchmarkView,
+  comparisonRows,
   diagnosticRows,
   factorRows,
   logToPct,
   missingEvidence,
   modelCheck,
+  VERDICT_LABEL,
+  type ComparisonRow,
 } from './explanation'
 import { classAllowed } from './model'
 import styles from './DnaPage.module.css'
@@ -37,49 +43,27 @@ const pct = (value: number | null | undefined, decimals = 1) => (value == null ?
 
 function KeyFigures({ ex }: { ex: ExplanationOut }) {
   const pi = ex.prediction_interval
-  const figures: { label: string; value: string; note?: string }[] = [
-    {
-      label: 'Kuzatilgan o‘zgarish',
-      value: pct(ex.observed_change_pct),
-      note: `${formatDate(ex.event_start)} – ${formatDate(ex.event_end)} hodisa oynasi`,
-    },
-    {
-      label: 'Model kutgan o‘zgarish',
-      value: pct(ex.expected_change_pct),
-      note:
-        pi?.ci_low != null && pi.ci_high != null
-          ? `95 % prognoz oralig‘i: ${pct(pi.ci_low)} … ${pct(pi.ci_high)}`
-          : 'prognoz oralig‘i yo‘q',
-    },
-    {
-      label: 'Tushuntirilmagan qoldiq',
-      value: pct(ex.residual_change_pct),
-      note: 'mavjud maʼlumot izohlamagan qism; ustama yoki kelishuv ehtimoli emas',
-    },
-  ]
   return (
-    <div className={styles.panel}>
-      <AsOf date={ex.context.as_of} />
-      <dl className={styles.keyFigures}>
-        {figures.map((f) => (
-          <div key={f.label}>
-            <dt className={styles.kLabel}>{f.label}</dt>
-            <dd className={styles.kValue}>{f.value}</dd>
-            {f.note && <dd className={styles.kNote}>{f.note}</dd>}
-          </div>
-        ))}
-      </dl>
-    </div>
+    <KpiStrip label="Narx o‘zgarishi">
+      <Kpi
+        label="Kuzatilgan o‘zgarish"
+        value={pct(ex.observed_change_pct)}
+        meta={`${formatDate(ex.event_start)} – ${formatDate(ex.event_end)}`}
+      />
+      <Kpi
+        label="Model kutgan o‘zgarish"
+        value={pct(ex.expected_change_pct)}
+        meta={pi?.ci_low != null && pi.ci_high != null ? `95 % prognoz oralig‘i: ${pct(pi.ci_low)} … ${pct(pi.ci_high)}` : 'prognoz oralig‘i yo‘q'}
+      />
+      <Kpi label="Tushuntirilmagan qoldiq" value={pct(ex.residual_change_pct)} meta="ustama yoki kelishuv ehtimoli emas" />
+    </KpiStrip>
   )
 }
 
 function Factors({ ex }: { ex: ExplanationOut }) {
   const rows = factorRows(ex)
   return (
-    <Section
-      title="Omillar va dalil holati"
-      description="Hissa log punktlarda baholanib foizga aylantiriladi; foizlar qo‘shilmaydi. Holat 95 % oraliq bo‘yicha: oraliq nolni o‘z ichiga olsa, dalil yetarli emas."
-    >
+    <Panel level="secondary" title="Omillar va dalil holati" meta="hissa log punktda; foizlar qo‘shilmaydi">
       <div className={styles.tableScroll}>
         <table className={styles.table}>
           <caption className={styles.srOnly}>Omillar va dalil holati</caption>
@@ -111,23 +95,20 @@ function Factors({ ex }: { ex: ExplanationOut }) {
           </tbody>
         </table>
       </div>
-    </Section>
+    </Panel>
   )
 }
 
 function Path({ ex }: { ex: ExplanationOut }) {
   if (ex.path.length === 0) {
     return (
-      <Section title="Davrlar bo‘yicha yo‘l">
+      <Panel level="secondary" title="Davrlar bo‘yicha yo‘l">
         <p className={styles.muted}>Bu izoh davrlar bo‘yicha yo‘l saqlanishidan oldin hisoblangan.</p>
-      </Section>
+      </Panel>
     )
   }
   return (
-    <Section
-      title="Davrlar bo‘yicha yo‘l"
-      description="Har bir davr bazaviy davrga nisbatan, yig‘ma. Kuzatuv bo‘lmagan davr bo‘sh qoladi, to‘ldirilmaydi."
-    >
+    <Panel level="secondary" title="Davrlar bo‘yicha yo‘l" meta="bazaviy davrga nisbatan; bo‘sh davr to‘ldirilmaydi">
       <div className={styles.tableScroll}>
         <table className={styles.table}>
           <caption className={styles.srOnly}>Kuzatilgan va kutilgan yo‘l</caption>
@@ -170,7 +151,7 @@ function Path({ ex }: { ex: ExplanationOut }) {
           </tbody>
         </table>
       </div>
-    </Section>
+    </Panel>
   )
 }
 
@@ -178,10 +159,7 @@ function Missing({ ex }: { ex: ExplanationOut }) {
   const items = missingEvidence(ex)
   if (items.length === 0) return null
   return (
-    <Section
-      title="Qo‘shimcha dalil kerak"
-      description="Bu omillar baholanmadi: ularsiz raqobatlashuvchi izohlarni ajratib bo‘lmaydi. Maʼlumot yo‘qligi gipotezaga qarshi dalil emas."
-    >
+    <Panel level="secondary" title="Qo‘shimcha dalil kerak" meta="yo‘q maʼlumot gipotezaga qarshi dalil emas">
       <ul className={styles.list}>
         {items.map((m, i) => (
           <li key={`${m.factor}:${i}`}>
@@ -189,7 +167,7 @@ function Missing({ ex }: { ex: ExplanationOut }) {
           </li>
         ))}
       </ul>
-    </Section>
+    </Panel>
   )
 }
 
@@ -197,7 +175,8 @@ function Benchmark({ ex }: { ex: ExplanationOut }) {
   const b = benchmarkView(ex)
   if (!b.rule && b.members.length === 0) return null
   return (
-    <Section title="Taqqoslash guruhi (benchmark)" description={b.rule ?? undefined}>
+    <Panel level="secondary" title="Taqqoslash guruhi (benchmark)">
+      {b.rule && <p className={styles.muted}>{b.rule}</p>}
       {b.members.length > 0 ? (
         <ul className={styles.list}>
           {b.members.map((m) => (
@@ -222,15 +201,61 @@ function Benchmark({ ex }: { ex: ExplanationOut }) {
           Kirmagan: {b.excluded.map((e) => `${e.entity} (${e.reason})`).join('; ')}
         </p>
       )}
-    </Section>
+    </Panel>
+  )
+}
+
+/** Directive 09 §10: the driver model against simple baselines on the same chronological origins. */
+function Comparison({ ex, rows }: { ex: ExplanationOut; rows: ComparisonRow[] }) {
+  return (
+    <>
+      <p>
+        {ex.attribution_defensible === false
+          ? ex.attribution_note_uz
+          : 'Bir xil xronologik tekshiruv nuqtalarida omillar modeli oddiy modellar bilan solishtirildi.'}
+      </p>
+      <div className={styles.tableScroll}>
+        <table className={styles.table}>
+          <caption className={styles.srOnly}>Modellar taqqoslovi</caption>
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col" className={styles.num}>
+                Xato
+              </th>
+              <th scope="col">Natija</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.model}>
+                <th scope="row">{r.label}</th>
+                <td className={styles.num}>
+                  {r.verdict === 'base' ? formatNumber(r.rmse, 5) : r.relativePct == null ? '—' : formatPercent(r.relativePct, 0)}
+                </td>
+                <td>
+                  {VERDICT_LABEL[r.verdict]}
+                  {r.note && <div className={styles.muted}>{r.note}</div>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={styles.muted}>
+        Xato: namunadan tashqari RMSE (log), boshqa modellarda omillar modeliga nisbatan; {formatNumber(rows[0]?.n ?? 0)} ta nuqta.
+      </p>
+    </>
   )
 }
 
 function ModelCheckSection({ ex }: { ex: ExplanationOut }) {
   const check = modelCheck(ex)
   const rows = diagnosticRows(ex)
+  const compared = comparisonRows(ex)
   return (
-    <Section title="Model tekshiruvi" description={`Model versiyasi: ${ex.model_version}`}>
+    <Panel level="secondary" title="Model tekshiruvi" meta={ex.model_version}>
+      {compared.length > 0 ? <Comparison ex={ex} rows={compared} /> : (
       <p>
         {check.kind === 'beats'
           ? `Xronologik (rolling-origin) tekshiruvda model faqat drift prognozidan ${formatPercent(check.skill * 100, 1, false)} aniqroq.`
@@ -238,6 +263,7 @@ function ModelCheckSection({ ex }: { ex: ExplanationOut }) {
             ? 'Xronologik (rolling-origin) tekshiruvda model faqat drift prognozidan aniqroq emas: omillar hissasini ehtiyotkorlik bilan o‘qing.'
             : `Xronologik tekshiruv natijasi yo‘q${check.reason ? `: ${check.reason}` : '.'}`}
       </p>
+      )}
       {rows.length > 0 && (
         <dl className={styles.facts}>
           {rows.map((r) => (
@@ -248,7 +274,7 @@ function ModelCheckSection({ ex }: { ex: ExplanationOut }) {
           ))}
         </dl>
       )}
-    </Section>
+    </Panel>
   )
 }
 
@@ -301,12 +327,19 @@ export default function ExplanationPage() {
   if (!ex) return null
   const dataClass = ex.context.provenance
   if (!shown) {
+    // A way into the mode that shows this class, never a mixed screen; a withheld run names nothing of itself.
+    const run = `/narx-izohi/${encodeURIComponent(ex.id)}`
     return (
       <div className={styles.page}>
         {crumbs}
+        <PageHeader title="Narx izohi" />
         {dataClass === 'synthetic_evaluation' ? (
           <Notice tone="warning" title="Sintetik baholash maʼlumoti">
-            Bu izoh sintetik baholash to‘plamida hisoblangan va faqat baholash rejimida ko‘rsatiladi.
+            Bu izoh faqat baholash rejimida ko‘rsatiladi. <Link href={`${run}?eval=1`}>Baholash rejimida ochish</Link>
+          </Notice>
+        ) : OBSERVED_FAMILY.has(dataClass as never) ? (
+          <Notice tone="warning" title="Kuzatilgan maʼlumot">
+            Baholash rejimida faqat sintetik namuna ko‘rsatiladi. <Link href={run}>Kuzatilgan narxlar bilan ochish</Link>
           </Notice>
         ) : (
           <Notice tone="warning" title="Bu bo‘limda ko‘rsatilmaydi">
@@ -319,6 +352,7 @@ export default function ExplanationPage() {
   }
 
   const caseId = params.get('case')
+  const main = ex.path.length > 0 || ex.decomposition_valid
   const hypotheses = caseId ? (
     <HypothesisEntry caseId={caseId} />
   ) : (
@@ -345,6 +379,7 @@ export default function ExplanationPage() {
       />
       <p className={styles.meta}>
         <DataClassBadge value={dataClass} />
+        {ex.context.demo && <DemoBadge />}
         <span>{ex.context.dataset_label}</span>
         {ex.unit_label && <span>narx birligi: {ex.unit_label}</span>}
       </p>
@@ -355,19 +390,50 @@ export default function ExplanationPage() {
           {ex.limitations[0] ?? 'Model baholanmadi.'}
         </Notice>
       )}
+      <PageGrid>
+        {main && (
+          <Region span={8}>
+            <div className={styles.detail}>
+              {ex.path.length > 0 && (
+                // Observed and expected from the one model run, cumulative from the base; gaps stay gaps.
+                <Panel level="primary" title="Kuzatilgan va kutilgan yo‘l">
+                  <ObservedExpectedBlock {...fromExplanation(ex)} />
+                </Panel>
+              )}
+              {ex.decomposition_valid && (
+                // The waterfall only where it is defensible (directive 09 §10): the decomposition adds up and the
+                // drivers forecast better than drift out of sample; otherwise the reason stands in its place.
+                <Panel level="primary" title="Omillar hissasi">
+                  {ex.attribution_defensible === false ? (
+                    <Notice tone="info" title="Omillar bo‘yicha taqsimot ko‘rsatilmaydi">
+                      {ex.attribution_note_uz}
+                    </Notice>
+                  ) : (
+                    <FactorWaterfallBlock explanation={ex} />
+                  )}
+                </Panel>
+              )}
+            </div>
+          </Region>
+        )}
+        <Region span={main ? 4 : 12}>
+          <div className={styles.detail}>
+            <ModelCheckSection ex={ex} />
+            <Missing ex={ex} />
+          </div>
+        </Region>
+      </PageGrid>
       <Factors ex={ex} />
       <Path ex={ex} />
-      <Missing ex={ex} />
       <Benchmark ex={ex} />
-      <ModelCheckSection ex={ex} />
       {ex.limitations.length > 0 && (
-        <Section title="Cheklovlar">
-          <ul className={styles.list}>
+        <Panel level="utility" title="Cheklovlar" headingLevel={3}>
+          <ul className={styles.rows}>
             {ex.limitations.map((text) => (
               <li key={text}>{text}</li>
             ))}
           </ul>
-        </Section>
+        </Panel>
       )}
     </div>
   )

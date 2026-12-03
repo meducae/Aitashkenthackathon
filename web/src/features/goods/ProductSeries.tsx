@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { problemMessage } from '../../api/client'
 import { ResultChart } from '../../charts/ResultChart'
-import { ErrorState, Notice, Select, Skeleton } from '../../design-system/components'
+import { Disclosure, ErrorState, Notice, Select, Skeleton } from '../../design-system/components'
 import { formatDate } from '../../lib/format'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
 import { ResultLimitations } from '../shared/ResultLimitations'
@@ -25,7 +25,11 @@ import {
 } from './model'
 import styles from './GoodsPage.module.css'
 
-export function ProductSeries({ dataset }: { dataset: ObservationDatasetOut }) {
+/**
+ * `compact` (the command center): a shorter chart, and the series' figures and method behind a "Usul va ko‘rsatkichlar"
+ * disclosure; its limitations stay visible, as everywhere.
+ */
+export function ProductSeries({ dataset, compact = false }: { dataset: ObservationDatasetOut; compact?: boolean }) {
   const [productKey, setProductKey] = useState(dataset.product_keys[0]?.product_key)
   const [priceType, setPriceType] = useState(primaryPriceType(dataset))
   const request = productKey && priceType ? seriesRequest(dataset.dataset_id, productKey, priceType) : null
@@ -69,21 +73,14 @@ export function ProductSeries({ dataset }: { dataset: ObservationDatasetOut }) {
     body = (
       <div className={styles.seriesBody} data-updating={updating || undefined} aria-busy={updating || undefined}>
         {updating && <p className={styles.updating}>Tanlangan qator yuklanmoqda…</p>}
-        <ResultChart descriptor={chart.descriptor} table={chart.table} height={260} />
-        {(result?.facts?.length ?? 0) > 0 && (
-          <dl className={styles.facts}>
-            {result!.facts!.map((f) => (
-              <div key={f.name}>
-                <dt>{f.label_uz}</dt>
-                <dd>
-                  {String(f.value ?? '–')}
-                  {f.unit ? ` ${f.unit}` : ''}
-                </dd>
-              </div>
-            ))}
-          </dl>
+        <ResultChart descriptor={chart.descriptor} table={chart.table} height={compact ? 200 : 260} />
+        {compact ? (
+          <Disclosure title="Usul va ko‘rsatkichlar" headingLevel={4}>
+            <SeriesFacts result={result} />
+          </Disclosure>
+        ) : (
+          <SeriesFacts result={result} />
         )}
-        {result && <p className={styles.muted}>Usul: {result.method.description_uz}</p>}
         <ResultLimitations result={result} />
       </div>
     )
@@ -153,5 +150,28 @@ export function ProductSeries({ dataset }: { dataset: ObservationDatasetOut }) {
         <SourceLink url={dataset.source_url} />
       </p>
     </article>
+  )
+}
+
+/** The series' figures as the service returns them, and its method. */
+function SeriesFacts({ result }: { result: ReturnType<typeof useObservationSeries>['data'] }) {
+  if (!result) return null
+  return (
+    <>
+      {(result.facts?.length ?? 0) > 0 && (
+        <dl className={styles.facts}>
+          {result.facts!.map((f) => (
+            <div key={f.name}>
+              <dt>{f.label_uz}</dt>
+              <dd>
+                {String(f.value ?? '–')}
+                {f.unit ? ` ${f.unit}` : ''}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <p className={styles.muted}>Usul: {result.method.description_uz}</p>
+    </>
   )
 }

@@ -102,6 +102,7 @@ def list_runs(
     status: Literal["queued", "running", "succeeded", "failed", "cancelled"] | None = None,
     evaluation: bool | None = None,
     showcase: str | None = Query(default=None, max_length=80),
+    include_history: bool = False,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     _: Principal = Depends(require(READ)),
@@ -118,6 +119,7 @@ def list_runs(
         status=status,
         evaluation=evaluation,
         showcase=showcase,
+        include_history=include_history,
     )
     return Page(items=items, total=total, limit=limit, offset=offset)
 
@@ -134,7 +136,7 @@ def get_run_agents(
 
 @router.get("/simulation/runs/{run_id}", response_model=RunList)
 def get_run(run_id: UUID, _: Principal = Depends(require(READ)), conn: Connection = DB) -> RunList:
-    return runs.run_out(runs.get_run_row(conn, run_id))
+    return runs.with_admissibility(conn, [runs.get_run_row(conn, run_id)])[0]
 
 
 @router.get("/simulation/runs/{run_id}/results", response_model=AnalyticResult)

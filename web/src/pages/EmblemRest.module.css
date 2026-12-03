@@ -1,0 +1,38 @@
+/*
+ * The emblem at rest on the sign-in page (decision 55). The stage is the intro's own: its colour is the engine's
+ * composite background (the intro theme, index.css --bg), so the still and the live frame sit on the same ground.
+ * The slot is the emblem's box (its aspect, about half the stage's height); the engine draws the emblem there.
+ */
+.stage {
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  background: var(--bg);
+}
+
+/* A host can move or size the emblem with --emblem-rest-y (its centre) and --emblem-rest-h (its height). */
+.slot {
+  position: absolute;
+  left: 50%;
+  top: var(--emblem-rest-y, 50%);
+  height: var(--emblem-rest-h, min(48%, 64cqw));
+  aspect-ratio: 0.9829;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+/* The still is the final pose centred at 94 % of a square: scaled so its emblem fills the slot as the engine's does. */
+.still {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: calc(100% / 0.94);
+  width: auto;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  transition: opacity var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.stage[data-renderer='gl'] .still {
+  opacity: 0;
+}

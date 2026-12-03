@@ -191,15 +191,70 @@ _LEGAL_FORMS = r"ООО с УИК|ООО|ОАО|АО|АЖ|МЧЖ|ЧП|УП|ИП|
 _SELLER_TAIL = re.compile(rf"(?:,\s*|\s)((?:{_LEGAL_FORMS})\b.*)$")
 
 
+_FORM_ONLY = re.compile(rf"(?:{_LEGAL_FORMS})[\s.]*")
+_QUOTED_END = re.compile(r"(?:«[^«»]+»|\"[^\"]+\"|“[^“”]+”)$")
+# A word of a Latin seller name: capitalised and without digits ("Indorama", "QARSHI"), or a connector. Lower-case
+# words ("industry"), words with a digit (grades such as "M400", "D20", "2081") and Cyrillic ones end the name; a
+# name with digits ("PAYARIQ 7777") is then unknown rather than taking a grade with it.
+_LATIN_NAME_WORD = re.compile(r"[A-Z][A-Za-z'‘’ʻʼ`&.\-\"«»“”]*|and|va|&")
+_NAME_START = re.compile(r"[\"«“]?[A-Z]")
+_ANY_LETTER = re.compile(r"[^\W\d_]")
+
+
+def _name_before_suffix_form(head: str) -> int | None:
+    """Where the seller's name starts when the legal form follows it ('Пшеница 3-класс «DAFNA IFORI» МЧЖ',
+    'Пшеница 3-класс DJURAYEV DJURA BIZNES MCHJ'): a quoted name, else the run of Latin name words before the form,
+    starting at a capitalised word. None when neither is there, or when no specification would be left (an all-Latin
+    name such as 'AVTOBENZIN AI-80 NEFTGAZ MCHJ' cannot be split safely)."""
+    head = head.rstrip()
+    quoted = _QUOTED_END.search(head)
+    start = quoted.start() if quoted else None
+    if start is None:
+        run: list[re.Match[str]] = []
+        for word in reversed(list(re.finditer(r"\S+", head))):
+            if not _LATIN_NAME_WORD.fullmatch(word.group(0)):
+                break
+            run.insert(0, word)
+        while run and not _NAME_START.match(run[0].group(0)):
+            run.pop(0)
+        start = run[0].start() if run else None
+    if start is None or not _ANY_LETTER.search(head[:start]):
+        return None
+    return start
+
+
+_FORM_AT = re.compile(rf"(?:,\s*|\s)((?:{_LEGAL_FORMS})\b\.?)")
+
+
+def _seller_before_form(head: str, form: str, trailing: str) -> tuple[str, str]:
+    """A legal form after the seller's name: (specification, name and form), or (specification, "") when the name
+    cannot be told from the specification. Text after the form ("(тип сделки-Форвард)") stays in the specification."""
+    start = _name_before_suffix_form(head)
+    spec = (head if start is None else head[:start]).strip(" ,")
+    if trailing:
+        spec = f"{spec} {trailing}"
+    return spec, "" if start is None else f"{head[start:].strip()} {form}"
+
+
 def split_seller(contract_name: str) -> tuple[str, str]:
-    """(specification, seller) from a uzex.uz contract name such as 'Сахар-пеcок категории ТС 2 ООО Angren Shakar' or
-    'Портландцемент М400 Д0, АО "Кызылкумцемент"'. The seller is the text from the last legal-form word; without one
-    it is the text after the last comma; otherwise the seller is unknown (empty)."""
+    """(specification, seller) from a uzex.uz contract name such as 'Сахар-пеcок категории ТС 2 ООО Angren Shakar',
+    'Портландцемент М400 Д0, АО "Кызылкумцемент"' or 'Карбамид ..., "Navoiyazot" AJ'. The seller is the text from the
+    first legal-form word that a name follows. A form that ends the name, or is followed by a comma or a bracket
+    ('... YOG-EKSTRAKSIYA AJ (тип сделки-Форвард)'), stands after the name: the seller is the name before it with the
+    form. Without a form the seller is the text after the last comma; otherwise it is unknown (empty), never a bare
+    legal form."""
     name = re.sub(r"\s+", " ", contract_name).strip()
-    matches = list(_SELLER_TAIL.finditer(name))
-    if matches:
-        m = matches[-1]
-        return name[: m.start()].strip(" ,"), m.group(1).strip()
+    after_name: re.Match[str] | None = None
+    for m in _FORM_AT.finditer(name):
+        rest = name[m.end(1) :].strip()
+        if rest and rest[0] not in ",;(":
+            return name[: m.start()].strip(" ,"), name[m.start(1) :].strip()
+        if not rest:
+            return _seller_before_form(name[: m.start()], m.group(1), "")
+        after_name = after_name or m
+    if after_name:
+        trailing = name[after_name.end(1) :].strip(" ,;")
+        return _seller_before_form(name[: after_name.start()], after_name.group(1), trailing)
     if "," in name:
         head, tail = name.rsplit(",", 1)
         return head.strip(), tail.strip()

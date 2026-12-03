@@ -160,6 +160,13 @@ export function history(over: Partial<DecisionHistoryOut> = {}): DecisionHistory
       },
     ],
     model_version: 'market_dna/1.1.0',
+    // The series behind the decisions: 2 and 3 February, then a gap (no observation in between), 31 March, 1 April.
+    periods: [
+      { period: '2025-02-01', price: 9400, observation_ids: ['E1:2025-02-01'], missing_from: null },
+      { period: '2025-02-03', price: 10000, observation_ids: ['E1:2025-02-03'], missing_from: null },
+      { period: '2025-03-31', price: 10000, observation_ids: ['E1:2025-03-31'], missing_from: '2025-02-04' },
+      { period: '2025-04-01', price: 10800, observation_ids: ['E1:2025-04-01'], missing_from: null },
+    ],
     requested_as_of: null,
     retrospective: false,
     retrospective_reasons_uz: [],
@@ -263,6 +270,15 @@ export function explanationRun(over: Partial<ExplanationOut> = {}): ExplanationO
     ],
     base_price: 12000,
     unit_label: 'so‘m/kg',
+    dna_parameter_set_id: null,
+    model_comparison: [
+      { model: 'drivers', label_uz: 'Omillar modeli (taqsimlangan lag, HAC)', oos_rmse: 0.0041, n: 44, mse_diff: 0, mse_diff_se: 0 },
+      { model: 'drift', label_uz: 'Faqat drift (o‘rtacha o‘zgarish)', oos_rmse: 0.005, n: 44, mse_diff: 0.0000082, mse_diff_se: 0.0000021 },
+      { model: 'zero_change', label_uz: 'O‘zgarishsiz (tasodifiy sayr)', oos_rmse: 0.0042, n: 44, mse_diff: 0.0000008, mse_diff_se: 0.0000019 },
+      { model: 'seasonal_naive', label_uz: 'Mavsumiy naive (bir yil oldingi o‘zgarish)', oos_rmse: null, n: 0, mse_diff: null, mse_diff_se: null, note_uz: '52 davr oldingi o‘zgarish hamma tekshiruv nuqtasida kuzatilmagan' },
+    ],
+    attribution_defensible: true,
+    attribution_note_uz: null,
     ...over,
   }
 }

@@ -1,0 +1,51 @@
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-5);
+  min-width: 0;
+}
+
+.note,
+.empty {
+  margin: 0;
+  color: var(--tz-color-ink-2);
+  font-size: var(--tz-text-sm);
+}
+
+/* One rule or method per line: name, version, definition, then its thresholds in code type. */
+.lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--tz-text-sm);
+}
+
+.lines li {
+  padding-block: var(--tz-space-2);
+  border-block-end: var(--tz-border-width) solid var(--tz-color-border-subtle);
+  overflow-wrap: anywhere;
+}
+
+.lines li[data-active='false'] {
+  color: var(--tz-color-ink-3);
+}
+
+.name {
+  color: var(--tz-color-ink);
+  font-weight: 500;
+}
+
+.version,
+.basis {
+  color: var(--tz-color-ink-3);
+}
+
+.params {
+  display: block;
+  margin-block-start: var(--tz-space-1);
+  color: var(--tz-color-ink-2);
+  font-family: var(--tz-font-mono);
+  font-size: var(--tz-text-xs);
+}

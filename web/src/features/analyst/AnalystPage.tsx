@@ -7,7 +7,7 @@
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import type { SessionState, TurnOut } from '../../api/generated/contracts'
 import type { ChartSelection, Suggestion } from '../../api/generated/openapi'
@@ -30,6 +30,8 @@ import { formatDateTime, formatDuration, formatNumber } from '../../lib/format'
 import { analystKeys, useAnalystStatus, useCreateSession, useDeleteSession, useSession, useSessions, useSuggestions } from './api'
 import { BlockActionsProvider } from './blocks'
 import { Canvas } from './Canvas'
+import { ContextChip } from './ContextChip'
+import { contextFromSearch, withoutContext } from './context'
 import { Inspector } from './Inspector'
 import { clearLiveRun, runQuestion, stopRun, useLiveRun } from './liveRun'
 import { type Block, type LiveRun, type Mode, MODE_LABELS, isActive } from './model'
@@ -258,6 +260,10 @@ function Suggestions({ onAsk, disabled }: { onAsk: (question: string) => void; d
 export default function AnalystPage() {
   const { sessionId } = useParams()
   const navigate = useNavigate()
+  // A view's selection (directive 11 §17), from the URL's terminal keys: it follows the terminal state, goes with every
+  // question while it stays, and is dropped from the URL (only `ask`) when the user dismisses it.
+  const [params, setParams] = useSearchParams()
+  const askContext = useMemo(() => contextFromSearch(params), [params])
   const client = useQueryClient()
   const status = useAnalystStatus()
   const session = useSession(sessionId)
@@ -313,12 +319,12 @@ export default function AnalystPage() {
         const created = await create.mutateAsync()
         if (!created) return
         id = created.id
-        navigate(`/ai-analyst/${id}`)
+        navigate({ pathname: `/ai-analyst/${id}`, search: params.toString() })
       }
       setText('')
       setView({ session: id, turn: 'live', block: null })
       setAnnounce('Tahlil boshlandi.')
-      const run = await runQuestion(id, trimmed, mode, selection)
+      const run = await runQuestion(id, trimmed, mode, selection, askContext)
       setAnnounce(run.status === 'succeeded' ? 'Tahlil yakunlandi.' : run.status === 'cancelled' ? 'Tahlil to‘xtatildi.' : 'Tahlil xato bilan tugadi.')
       await Promise.all([
         client.invalidateQueries({ queryKey: analystKeys.session(id) }),
@@ -326,7 +332,7 @@ export default function AnalystPage() {
         client.invalidateQueries({ queryKey: analystKeys.status }),
       ])
     },
-    [client, configured, create, mode, navigate, running, sessionId],
+    [askContext, client, configured, create, mode, navigate, params, running, sessionId],
   )
 
   return (
@@ -388,10 +394,13 @@ export default function AnalystPage() {
                 description="Javob grafik, jadval va manbalar bilan beriladi."
                 headingLevel={2}
               />
-              <Suggestions onAsk={(q) => void ask(q)} disabled={!canAsk} />
+              {askContext ? null : <Suggestions onAsk={(q) => void ask(q)} disabled={!canAsk} />}
             </section>
           ) : null}
 
+          {askContext ? (
+            <ContextChip context={askContext} onAsk={(q) => void ask(q)} disabled={!canAsk} onDismiss={() => setParams(withoutContext(params))} />
+          ) : null}
           <form
             className={styles.composer}
             onSubmit={(event) => {

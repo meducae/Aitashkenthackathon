@@ -63,7 +63,7 @@ const KIND_INTENT: readonly [prefix: string, intent: Intent][] = [
   ['hypotheses.', 'investigation'],
   ['screening.', 'investigation'],
   ['surveillance.signals', 'investigation'],
-  ['explanation.local_markets', 'regional'],
+  ['local_markets.', 'regional'], // explanation.local_markets: districts, district comparison, district observations
   ['observations.', 'price'],
   ['surveillance.', 'price'],
   ['explanation.', 'price'],

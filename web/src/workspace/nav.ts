@@ -53,6 +53,7 @@ export const NAV: NavGroup[] = [
     items: [
       { to: '/manbalar', label: 'Ma’lumot va metodologiya', icon: 'layer', permission: 'sources.read' },
       { to: '/cheklar', label: 'Fiskal cheklar', icon: 'receipt', permission: 'fiscal.read' },
+      { to: '/chakana', label: 'Chakana narxlar', icon: 'store', permission: 'market.read' },
     ],
   },
   {

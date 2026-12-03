@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_DRIVERS,
   benchmarkView,
+  comparisonRows,
   diagnosticRows,
   draftFromParams,
   draftProblem,
   explainHref,
   explanationDatasets,
+  explanationMode,
   factorRows,
   logToPct,
   missingEvidence,
@@ -60,6 +62,16 @@ describe('explanationDatasets', () => {
   })
 })
 
+describe('explanationMode', () => {
+  it('stands the labelled sample in only when the snapshot has no observed dataset, decided by the snapshot', () => {
+    expect(explanationMode(DATASETS, false)).toMatchObject({ synthetic: false, demo: false })
+    const sampleOnly = [DATASETS[2]]
+    expect(explanationMode(sampleOnly, false)).toMatchObject({ synthetic: true, demo: true })
+    expect(explanationMode(sampleOnly, true)).toMatchObject({ synthetic: true, demo: true }) // a demo stays one after eval=1
+    expect(explanationMode(sampleOnly, false).datasets.map((d) => d.dataset_id)).toEqual(['uzex_registry_sample'])
+  })
+})
+
 describe('run figures', () => {
   it('converts log intervals to percent and keeps the server labels and reasons', () => {
     expect(logToPct(Math.log(1.08))).toBeCloseTo(8, 10)
@@ -91,6 +103,19 @@ describe('run figures', () => {
     expect(keys.slice(0, 3)).toEqual(['freq', 'base_period', 'end_period'])
     expect(keys).not.toContain('oos_skill') // shown as the model check, not as a raw row
     expect(keys).not.toContain('residual_z') // not in this run
+  })
+
+  it('reads the model comparison relative to the driver model, with a one-SE verdict', () => {
+    const rows = comparisonRows(explanationRun())
+    expect(rows.map((r) => [r.model, r.verdict])).toEqual([
+      ['drivers', 'base'],
+      ['drift', 'drivers_better'], // 8.2e-6 > its SE 2.1e-6
+      ['zero_change', 'within'], // 0.8e-6 within its SE 1.9e-6
+      ['seasonal_naive', 'not_scored'],
+    ])
+    expect(rows[1].relativePct).toBeCloseTo(100 * (0.005 / 0.0041 - 1), 10)
+    expect(rows[3].relativePct).toBeNull()
+    expect(comparisonRows(explanationRun({ model_comparison: undefined }))).toEqual([])
   })
 
   it('reads the benchmark membership', () => {

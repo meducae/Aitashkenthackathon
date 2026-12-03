@@ -542,6 +542,7 @@ def evaluate(
                 source_observation_count=e.source_observation_count,
                 source_dataset_versions=list(e.source_dataset_versions),
                 data_origin=e.data_origin,
+                demo=e.demo,
                 mode=e.mode,
                 as_of=ctx.as_of,
                 snapshot_id=ctx.view.snapshot_id,

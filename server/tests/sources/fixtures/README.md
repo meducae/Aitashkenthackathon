@@ -9,6 +9,9 @@ decision 13.
 
 - Sellers `S-01 (sintetik)` (contract `900101`) and `S-02 (sintetik)` (contract `900102`). The source link is
   `https://sintetik.invalid/…`, which points nowhere.
+- `uzex-synthetic-monitoring.csv` ends with the optional `lot` column (1), added 2026-12-03: a monitoring price is
+  the price of one lot, and a copy becomes per-unit prices only where it states the lot. Without it the rows stay
+  lot prices under their own contracts (`docs/data/DAILY_COLLECTION.md`).
 - Weekdays from 21.09.2026 to 16.10.2026, 20 days (26 calendar days). S-01 trades every weekday except 07.10.2026,
   which makes a gap: neither seller has a row that day. S-02 trades 21.09–02.10.2026.
 - Rows: (19 + 10) days × Minimum/Maksimum = 58. Prices in so‘m/t follow a fixed pattern (min = base + step·j +

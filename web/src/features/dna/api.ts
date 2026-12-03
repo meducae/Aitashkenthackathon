@@ -18,6 +18,8 @@ export type DocumentedEvent = Schemas['DocumentedEvent']
 export type DecisionRow = Schemas['DecisionRow']
 export type DnaProfileOut = Schemas['DnaProfileOut']
 export type DnaParameterOut = Schemas['DnaParameterOut']
+export type HistoryPeriod = Schemas['HistoryPeriod']
+export type ObservationProductKey = Schemas['ObservationProductKey']
 export type ExplanationOut = Schemas['ExplanationOut']
 export type ExplanationRequest = Schemas['ExplanationRequest']
 

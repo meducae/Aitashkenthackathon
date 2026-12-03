@@ -107,33 +107,32 @@ function RequestItem({ r, onReview, onSelectHypothesis }: { r: RequestView; onRe
             </p>
           )}
         </details>
-        {r.history.length > 0 && (
-          <>
-            <Button size="sm" variant="tertiary" onPress={() => setHistoryOpen((o) => !o)} aria-expanded={historyOpen}>
-              Tarix ({formatNumber(r.history.length)})
-            </Button>
-            {historyOpen && (
-              <ol className={styles.list}>
-                {r.history.map((h, i) => (
-                  <li key={`${h.at}:${i}`}>
-                    {formatDateTime(h.at)} · {h.actor ?? 'tizim'}: {h.from ? `${REVIEW_STATUS_UZ[h.from]} → ` : ''}
-                    {REVIEW_STATUS_UZ[h.to]}
-                    {h.note ? ` — ${h.note}` : ''}
-                    {h.evidenceId ? ` (dalil ${h.evidenceId.slice(0, 8)})` : ''}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </>
-        )}
-        {onReview && next.length > 0 && (
+        {((onReview && next.length > 0) || r.history.length > 0) && (
           <span className={styles.actions}>
-            {next.map((s) => (
-              <Button key={s} size="sm" variant="secondary" onPress={() => onReview(r.id, s)}>
-                {REVIEW_STATUS_UZ[s]}
+            {onReview &&
+              next.map((s) => (
+                <Button key={s} size="sm" variant="secondary" onPress={() => onReview(r.id, s)}>
+                  {REVIEW_STATUS_UZ[s]}
+                </Button>
+              ))}
+            {r.history.length > 0 && (
+              <Button size="sm" variant="tertiary" onPress={() => setHistoryOpen((o) => !o)} aria-expanded={historyOpen}>
+                Tarix ({formatNumber(r.history.length)})
               </Button>
-            ))}
+            )}
           </span>
+        )}
+        {historyOpen && r.history.length > 0 && (
+          <ol className={styles.list}>
+            {r.history.map((h, i) => (
+              <li key={`${h.at}:${i}`}>
+                {formatDateTime(h.at)} · {h.actor ?? 'tizim'}: {h.from ? `${REVIEW_STATUS_UZ[h.from]} → ` : ''}
+                {REVIEW_STATUS_UZ[h.to]}
+                {h.note ? ` — ${h.note}` : ''}
+                {h.evidenceId ? ` (dalil ${h.evidenceId.slice(0, 8)})` : ''}
+              </li>
+            ))}
+          </ol>
         )}
       </div>
     </li>

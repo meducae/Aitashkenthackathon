@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Iterator
 from typing import Any
 
 import anthropic
@@ -17,7 +16,6 @@ from sqlalchemy import select
 from xray.contracts.analyst import SessionState
 from xray.core.timeutil import tashkent_today
 from xray.db.schema import ai, iam
-from xray.modules.analyst import router as analyst_router
 from xray.modules.analyst import runner, store
 from xray.modules.analyst.runner import AnalystRun, RunInput, error_category
 
@@ -30,24 +28,6 @@ LIMITATION = {
         "severity": "material",
     }
 }
-
-
-@pytest.fixture()
-def scripted(app, no_provider_network) -> Iterator[Any]:  # type: ignore[no-untyped-def]
-    """`scripted(steps, **config)` wires a FakeAnthropic with these steps and this configuration into the app."""
-    guard = app.dependency_overrides.get(analyst_router.llm_client_factory)
-
-    def use(steps: list[Any], **config: Any) -> FakeAnthropic:
-        fake = FakeAnthropic(steps)
-        cfg = analyst_config(max_provider_retries=0, **config)
-        app.dependency_overrides[analyst_router.analyst_config] = lambda: cfg
-        app.dependency_overrides[analyst_router.llm_client_factory] = lambda: lambda _cfg: fake
-        return fake
-
-    yield use
-    app.dependency_overrides.pop(analyst_router.analyst_config, None)
-    if guard is not None:
-        app.dependency_overrides[analyst_router.llm_client_factory] = guard
 
 
 def _run_row(engine, run_id: str) -> Any:  # type: ignore[no-untyped-def]
@@ -70,7 +50,9 @@ def test_tool_call_limit_rejects_further_calls(client, users, engine, scripted) 
         standard_max_tool_calls=1,
     )
     events = ask(client, new_session(client), "Chegarani tekshirish")
-    assert [e["status"] for e in of(events, "tool.finished")] == ["succeeded", "rejected"]
+    # calls of one turn run concurrently and finish in any order; seq is the model's order
+    finished = sorted(of(events, "tool.finished"), key=lambda e: e["seq"])
+    assert [e["status"] for e in finished] == ["succeeded", "rejected"]
     assert kinds(events)[-1] == "run.finished" and of(events, "run.finished")[0]["tool_call_count"] == 1
     rejection = fake.requests[1]["messages"][-1]["content"][1]
     assert rejection["is_error"] and "limit of 1 tool calls" in rejection["content"]

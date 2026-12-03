@@ -9,6 +9,7 @@ stated. Nothing is averaged across datasets, price types or classes, and a frequ
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
@@ -17,6 +18,7 @@ import duckdb
 
 from xray.contracts.observations import (
     RANGE_PAIR,
+    REGIONS_PERIODS_TABLE,
     REGIONS_TABLE,
     SERIES_TABLE,
     FactorSeriesRequest,
@@ -714,6 +716,23 @@ def _change(value: Any, previous: Any) -> tuple[str | None, str | None]:
     return _dec(v - p), pct
 
 
+PLAIN_NUMBER = re.compile(r"[-+]?[0-9]+(?:\.[0-9]+)?")
+
+
+def _plain_number(text: str | None) -> Decimal | None:
+    """The source's own number text as an exact decimal, or None unless it is a plain number (ASCII digits, an
+    optional sign and decimal point: no exponents, separators or other scripts)."""
+    if text is None or PLAIN_NUMBER.fullmatch(text.strip()) is None:
+        return None
+    return Decimal(text.strip())
+
+
+def _exact_text(value: Decimal) -> str:
+    """An exact decimal as text without trailing zeros (13000.0000 -> "13000")."""
+    text = format(value.normalize(), "f")
+    return "0" if text == "-0" else text
+
+
 def regions(
     con: duckdb.DuckDBPyConnection, snapshot_id: str, req: ObservationRegionsRequest
 ) -> AnalyticResult:
@@ -786,6 +805,60 @@ def regions(
             ).fetchall()
         ]
 
+    # The source's own text, unit and published day, only where a unit's period value is exactly one observation
+    # whose source line maps to exactly one published cell; otherwise null, never guessed.
+    published: dict[tuple[date, Any], tuple[Any, ...]] = {}
+    ref_lines = (
+        "SELECT _file_id, _line, any_value(series_id) AS series_id, any_value(period) AS day, "
+        "any_value(raw_value) AS raw_value, count(*) AS n FROM ref.observations GROUP BY 1, 2"
+    )
+    if chosen is not None:
+        for r in con.execute(
+            f"""WITH single AS (
+                    SELECT {trunc} AS period, {unit_key} AS unit, any_value(o.observation_id) AS oid,
+                           any_value(o._file_id) AS f, any_value(o._line) AS l
+                    FROM obs.price_observations o
+                    WHERE {where} AND o.eligible AND {trunc} IN ({", ".join("?" * len(wanted))})
+                    GROUP BY 1, 2 HAVING count(*) = 1)
+                SELECT s.period, s.unit, s.oid,
+                       CASE WHEN r.n = 1 THEN r.raw_value END, CASE WHEN r.n = 1 THEN rs.unit END,
+                       CASE WHEN r.n = 1 THEN r.day END
+                FROM single s LEFT JOIN ({ref_lines}) r ON r._file_id = s.f AND r._line = s.l
+                LEFT JOIN ref.series rs ON rs.series_id = r.series_id""",
+            [*params, *wanted],
+        ).fetchall():
+            published[(r[0], r[1])] = r[2:]
+    period_rows = [
+        [r[0], r[1] if r[2] == 1 and not r[3] else None, int(r[4])]
+        for r in con.execute(
+            f"""SELECT {trunc} AS period, any_value(r.day), count(DISTINCT r.day),
+                       count(*) FILTER (WHERE r.day IS NULL OR r.n <> 1), count(DISTINCT {unit_key})
+                FROM obs.price_observations o
+                LEFT JOIN ({ref_lines}) r ON r._file_id = o._file_id AND r._line = o._line
+                WHERE {where} AND o.eligible GROUP BY 1 ORDER BY 1""",
+            params,
+        ).fetchall()
+    ]
+
+    def published_cells(unit: Any) -> list[Any]:
+        """published_value, published_unit, source_day, observation_id, previous_published_value,
+        previous_source_day, published_change (in the published unit, when both texts are plain numbers)."""
+        now = published.get((chosen, unit)) if chosen else None
+        before = published.get((previous, unit)) if previous else None
+        change = None
+        if now and before and now[3] is not None and now[2] == before[2]:
+            a, b = _plain_number(now[1]), _plain_number(before[1])
+            change = _exact_text(a - b) if a is not None and b is not None else None
+        return [
+            now[1] if now else None,
+            now[2] if now else None,
+            now[3] if now else None,
+            now[0] if now else None,
+            before[1] if before else None,
+            before[3] if before else None,
+            change,
+        ]
+
     def region_label(region_id: Any) -> str | None:
         region = region_ref.BY_ID.get(region_id) if region_id else None
         return region.uz if region else region_id
@@ -802,7 +875,8 @@ def regions(
             change, pct = _change(now[1] if now else None, before[1] if before else None)
             rows.append([region_id, region_label(region_id), _dec(now[1]) if now else None,
                          _dec(before[1]) if before else None, change, pct,
-                         int(now[2]) if now else 0, int(now[3]) if now else 0])  # fmt: skip
+                         int(now[2]) if now else 0, int(now[3]) if now else 0,
+                         *published_cells(region_id)])  # fmt: skip
     else:
         labels = dict(
             con.execute(
@@ -814,7 +888,8 @@ def regions(
             before = values_before.get(entity_id)
             change, pct = _change(now[1], before[1] if before else None)
             rows.append([entity_id, labels.get(entity_id) or entity_id, now[0], region_label(now[0]), _dec(now[1]),
-                         _dec(before[1]) if before else None, change, pct, int(now[2])])  # fmt: skip
+                         _dec(before[1]) if before else None, change, pct, int(now[2]),
+                         *published_cells(entity_id)])  # fmt: skip
     unit_out = None if unit == UNKNOWN_UNIT else unit_label
     money = {"unit": unit_out, "currency": "UZS"}
     head = (
@@ -857,6 +932,22 @@ def regions(
     else:
         tail.append(ResultColumn(name="observations", type=ColumnType.integer, role=ColumnRole.measure,
                                  label_uz="Kuzatuvlar", unit="kuzatuv"))  # fmt: skip
+    tail += [
+        ResultColumn(name="published_value", type=ColumnType.string, role=ColumnRole.annotation,
+                     label_uz="Manbadagi qiymat (matn)"),
+        ResultColumn(name="published_unit", type=ColumnType.string, role=ColumnRole.annotation,
+                     label_uz="Manbadagi birlik"),
+        ResultColumn(name="source_day", type=ColumnType.date, role=ColumnRole.annotation,
+                     label_uz="Manbadagi sana"),
+        ResultColumn(name="observation_id", type=ColumnType.string, role=ColumnRole.identifier,
+                     label_uz="Kuzatuv"),
+        ResultColumn(name="previous_published_value", type=ColumnType.string, role=ColumnRole.annotation,
+                     label_uz="Oldingi davr, manbadagi qiymat"),
+        ResultColumn(name="previous_source_day", type=ColumnType.date, role=ColumnRole.annotation,
+                     label_uz="Oldingi davr, manbadagi sana"),
+        ResultColumn(name="published_change", type=ColumnType.decimal, role=ColumnRole.measure,
+                     label_uz="O‘zgarish, manba birligida"),
+    ]  # fmt: skip
     product_label = con.execute(
         "SELECT label_uz FROM norm.product_keys WHERE product_key = ?", [req.product_key]
     ).fetchone()
@@ -941,7 +1032,33 @@ def regions(
             eligible=with_data > 0,
             reasons=[] if with_data else ["Tanlangan davrda qabul qilingan kuzatuv yo‘q."],
         ),
-        tables=[table],
+        tables=[
+            table,
+            ResultTable(
+                name=REGIONS_PERIODS_TABLE,
+                title_uz=f"{title_label}: kuzatuvi bor davrlar",
+                columns=[
+                    ResultColumn(
+                        name="period", type=ColumnType.date, role=ColumnRole.dimension, label_uz="Davr"
+                    ),
+                    ResultColumn(
+                        name="source_day",
+                        type=ColumnType.date,
+                        role=ColumnRole.annotation,
+                        label_uz="Manbadagi sana",
+                    ),
+                    ResultColumn(
+                        name="units_with_data",
+                        type=ColumnType.integer,
+                        role=ColumnRole.measure,
+                        label_uz="Qiymati bor birliklar",
+                        unit="hudud" if level == "region" else "tuman",
+                    ),
+                ],
+                rows=period_rows,
+                row_count=len(period_rows),
+            ),
+        ],  # fmt: skip
         facts=[
             Fact(name="period", label_uz="Davr", value=chosen.isoformat() if chosen else None),
             Fact(

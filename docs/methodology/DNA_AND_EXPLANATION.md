@@ -128,6 +128,21 @@ whose in-sample estimate fails the out-of-sample test (skill ≤ 0) is `not_iden
 and CI quoted in the note (in the test world the monthly city average showed an FX "elasticity" of 0.65 with CI
 excluding 0 while the truth is 0; the gate removes it).
 
+### 3.0 Shared parameter sets (decision 42)
+
+`GET /market-dna/parameters` (`dataset_id`, `entity_id`, `product_key`, `price_type`, `as_of`; market.read) serves the
+stored parameter set of one unit and product, the same object as `GET /market-dna/profiles/{id}`, so explanation,
+simulation and the hypothesis engine reuse it by its id and record which set they used. The newest set wins; with
+`as_of`, only a set every input of which was known by then qualifies: for each input dataset of the set (prices,
+factors, wholesale), the window's last day plus that dataset's stated or observed lag, else the end of the window's
+period (`xray.warehouse.asof`), and the latest of these. So no reader gets parameters estimated from rows it could not
+have known. Each parameter keeps its state (observed, estimated, assumed for simulation, not identifiable). The price
+type is decided on every stored set: several give 422 `price_type_required` with `known`, whatever the date; no
+qualifying set gives 404 `dna_parameters_not_found`. A plain read needs no snapshot (sets live in PostgreSQL); `as_of`
+reads the snapshot's publication lags (503 `no_snapshot` without one). A price
+explanation records the unit's set known by its event start as `dna_parameter_set_id`, for comparison with its own,
+independently estimated model (none for the market median or a unit without a set).
+
 ### 3.1 Decision history (`market_dna/history.py`, directive 06 frame 4)
 
 `GET /market-dna/decision-history?dataset_id&entity_id&product_key&price_type` (market.read) computes one unit's
@@ -181,6 +196,13 @@ price decisions on the current snapshot. Nothing is stored, so the history alway
 * **Staleness** (directive 05 item 7): `as_of` is the last observation. `stale` when it is older than 2 × cadence
   + 7 days (day 1, week 7, month 31) at the snapshot's build date (at the cutoff when `as_of` is asked), with the
   reason in Uzbek. Without either date a limitation says staleness was not assessed.
+* **Series** (`periods`): every observed period of the unit once, ascending, with the price the decisions compare
+  (the median of its rows) and the rows' observation ids; `gap_before` marks a period whose previous grid period was
+  not observed (`missing_from`: that period's own date, a trading day, a week's Monday or a month's first day), so a
+  chart breaks its line there and never interpolates. Each decision sits on one of these periods.
+* **Screens** show one class family at a time: observed data outside evaluation mode, the synthetic sample in it (or as
+  the decision-53 demo when the snapshot has no observed seller data); estimates and simulation outputs never. The
+  class is checked before any request (a dataset the list does not name is never fetched) and again on the answer.
 * **Cutoff** (`as_of`, directive 07 scenario 13): only rows available by that date are read, for the unit, its peers
   (parallel moves) and the USD/UZS context alike, and the price type and frequency are chosen on them. Availability
   is `xray.warehouse.asof`, the one definition every reader uses: obs_date + the stated or observed lag of
@@ -261,7 +283,24 @@ market shock).
     `no_event_observation`. With fewer than 24 training changes the run returns 200 and is stored with
     `decomposition_valid=false`, no expected value and no contributions (`status = insufficient_data`); the reason is
     the first entry of `limitations` (and `diagnostics.reason`).
-12. **Per-step path** (`path`, with `base_price` and `unit_label`): every grid period from the base to the end period,
+12. **Model comparison** (`model_comparison`, directive 09 §10): the driver model against simple baselines,
+    chronologically. Every model is scored on the training rows the driver model uses, with the same rolling origins
+    (expanding window from 16 rows), so the one-step errors pair: the driver model, the same design with Huber's
+    M-estimator (c = 1.345, MAD scale, iteratively reweighted least squares warm-started from the previous origin),
+    drift only (absent for a trend-only model, which is drift itself), zero change (random walk), a seasonal naive
+    (the change one year earlier; weekly and monthly series with a full year at every origin) and the control-group
+    median (the independent units' change in the same period, entity runs only: a nowcast with information the
+    forecasts lack, labelled so). The driver model's lag count was chosen on these same origins, so its score is
+    mildly optimistic against the baselines; the one-SE margin below and the stated note account for it. Differences
+    are kept to 8 significant digits, so the rule never reads a rounded zero. Each row gives the out-of-sample RMSE and the paired mean squared-error
+    difference to the driver model with its standard error; a baseline whose inputs are missing at some origin is
+    listed with the reason and no score. **Attribution rule**: the waterfall is drawn only when the model has drivers
+    and they forecast better than drift by more than one standard error of the paired difference (the one-SE rule of
+    the lag choice), so a noise driver's chance gain does not earn it; otherwise `attribution_defensible` is false,
+    the reason is a limitation, and the expected path with its interval stays. A trend-only model attributes nothing
+    to drivers and is not judged. The other baselines are reported, not used to veto: the full model already includes
+    seasonality and the benchmark.
+13. **Per-step path** (`path`, with `base_price` and `unit_label`): every grid period from the base to the end period,
     cumulative from the base (price ≈ `base_price` · e^value). Each step applies the end point's own formulas to the
     steps so far: `expected_log` = trend + drivers + seasonality + common shock, the 95 % band from k·σ² plus each
     term's parameter variance, `contributions` per factor with their se, `residual_log`, `n_obs`. The base step is zero

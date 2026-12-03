@@ -34,9 +34,13 @@ from xray.core.errors import UnprocessableData
 from xray.core.schemas import DataContext, Eligibility, Provenance
 from xray.core.timeutil import utcnow
 from xray.modules.fiscal.canon import normalize_unit
-from xray.modules.fiscal.mxik import DATASET_BY_SOURCE
+from xray.modules.fiscal.mxik import DATASET_BY_SOURCE, DEMO_DATASET
 
-DATASETS = tuple(sorted(DATASET_BY_SOURCE.values()))
+# The synthetic sample's dataset is accepted too: it exists only in the sample's own in-memory snapshot (demo.py), and
+# the router's dataset pattern keeps it off the shared snapshot's endpoints.
+DATASETS = tuple(sorted([*DATASET_BY_SOURCE.values(), DEMO_DATASET]))
+DEFAULT_PROVENANCE = {"fiscal_receipt_check": "observed_public", "fiscal_authorized_export": "observed_authorized",
+                      DEMO_DATASET: "synthetic_evaluation"}  # fmt: skip
 DISPLAY = {"t": (1000.0, "so‘m/kg"), "l": (1.0, "so‘m/l"), "pcs": (1.0, "so‘m/dona"), "m": (1.0, "so‘m/m")}
 ROW_CAP = 5000
 METHOD_VERSION = "1"
@@ -63,7 +67,7 @@ def _context(snapshot_id: str, dataset_id: str, row: tuple[Any, ...] | None) -> 
     import json
 
     if row is None:
-        provenance = "observed_public" if dataset_id == "fiscal_receipt_check" else "observed_authorized"
+        provenance = DEFAULT_PROVENANCE[dataset_id]
         return DataContext(dataset_id=dataset_id, dataset_label=dataset_id, provenance=Provenance(provenance),
                            snapshot_id=snapshot_id, notes=[])  # fmt: skip
     return DataContext(

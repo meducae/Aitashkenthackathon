@@ -10,6 +10,7 @@ import type {
   SimObservation,
   CalibrationRun,
   DetectorEvaluation,
+  Freq,
   ParameterSet,
   ResultColumn,
   ResultTable,
@@ -236,6 +237,16 @@ export function calibrationOf(run: RunList, calibrations: readonly CalibrationRu
 export function pairOnSet(pair: RunPair, setId: string): boolean {
   const baselineSet = pair.baseline ? parameterSetOf(pair.baseline) : null
   return parameterSetOf(pair.scenario) === setId && (baselineSet === null || baselineSet === setId)
+}
+
+/** The pair named in the URL (scenario or baseline id), else the newest finished run of the analyst, else the newest.
+ * The lab and its navigation context pick the same run with it. */
+export function pickPair(pairs: RunPair[], runId: string | undefined): RunPair | null {
+  if (runId) {
+    const hit = pairs.find((p) => p.scenario.id === runId || p.baseline?.id === runId)
+    if (hit) return hit
+  }
+  return pairs.find((p) => isDone(p) && !isEvaluationRun(p.scenario)) ?? pairs[0] ?? null
 }
 
 /** Where the current calibrated run stands (directive 09 §12): the run itself, or why there is none. */
@@ -480,6 +491,25 @@ export function specFromScenario(s: Scenario): ScenarioSpecIn {
 }
 
 /** Day index of a date within a run (day 0 = start date); used to place shock markers on the time axis. */
+/**
+ * The scenario's shocks in force during one stored period: a day of the day table, or the Monday-labelled week of the
+ * week table (results.py `_period`), where a shock counts when it overlaps any day of that week. Shock days are artifact
+ * day indices from the scenario's start date.
+ */
+export function shocksActiveIn<S extends { start_day: number; end_day?: number | null }>(
+  shocks: readonly S[],
+  startDate: string,
+  period: string,
+  freq: Freq,
+): S[] {
+  const last = freq === 'week' ? dayToDate(period, 6) : period
+  return shocks.filter((s) => {
+    const from = dayToDate(startDate, s.start_day)
+    const to = s.end_day != null ? dayToDate(startDate, s.end_day) : null
+    return from <= last && (to === null || to >= period)
+  })
+}
+
 export function dayToDate(start: string, day: number): string {
   const d = new Date(`${start}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + day)

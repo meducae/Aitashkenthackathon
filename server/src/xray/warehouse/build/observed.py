@@ -194,7 +194,11 @@ def write_prices(
     records: list[tuple[PriceRecord, str]],
     *,
     write_ref: bool,
+    flag_conflicts: bool = False,
 ) -> dict[str, int]:
+    """flag_conflicts: one entity, product key, day and price type with two different prices (two contracts of one
+    seller under one key) is the CSV rule's conflicting_price: those rows are quarantined and not eligible, never
+    averaged."""
     labels = {p.id: (p.uz, p.ru) for p in catalog.PRODUCTS}
     entities: dict[str, PriceRecord] = {}
     obs_rows: list[list[Any]] = []
@@ -257,6 +261,15 @@ def write_prices(
             [dataset.dataset_id, entity_id, r.entity_type, r.entity_label, r.owner_id, r.owner_verified,
              r.region_id, r.district, r.real_identity],
         )  # fmt: skip
+    conflicting = 0
+    if flag_conflicts:
+        prices: dict[tuple[Any, ...], set[Decimal]] = {}
+        for row in obs_rows:
+            prices.setdefault((row[7], row[11], row[4], row[19]), set()).add(row[20])
+        for row in obs_rows:
+            if len(prices[(row[7], row[11], row[4], row[19])]) > 1:
+                row[28], row[29] = "quarantined", False
+                conflicting += 1
     if obs_rows:
         obs_rows.sort(key=lambda row: row[3])
         insert_rows(con, "obs.price_observations", obs_rows)
@@ -270,6 +283,10 @@ def write_prices(
         notes = []
         if r.unit == UNKNOWN_UNIT:
             notes.append("Manba narx birligini ko‘rsatmaydi (birlik ko‘rsatilmagan).")
+        if (
+            "price_basis" in r.notes
+        ):  # a monitoring lot price whose lot or unit is not stated: its own contract's key
+            notes.append(r.notes["price_basis"])
         if "unit_source" in r.notes:
             notes.append(f"Birlik manbasi: {r.notes['unit_source']}.")
         con.execute(
@@ -306,10 +323,39 @@ def write_prices(
             latest: dict[tuple[str, date], list[Any]] = {(row[0], row[1]): row for row in ref_rows}
             insert_rows(con, "ref.observations", [latest[k] for k in sorted(latest)])
     dataset.rows = len(obs_rows)
-    return {
+    out = {
         "obs": len(obs_rows), "ref": len(ref_rows), "entities": len(entities), "product_keys": len(keys),
         "evidence": len(evidence),
     }  # fmt: skip
+    if flag_conflicts:
+        out["conflicting_price"] = conflicting
+    return out
+
+
+def mixed_contract_jumps(
+    con: duckdb.DuckDBPyConnection, dataset_id: str = "uzex_monitoring", ratio: float = 10.0
+) -> list[tuple[Any, ...]]:
+    """Consecutive eligible observations of one series (entity, product key, price type) that come from two different
+    contracts and differ by `ratio` times or more: the signature of contracts with different units or lots merged into
+    one series. The contract is the first part of a monitoring observation id (contract:day:price type)."""
+    return con.execute(
+        """
+        WITH s AS (
+            SELECT entity_id, product_key, price_type, obs_date, price_value AS p,
+                   split_part(observation_id, ':', 1) AS contract_id,
+                   lag(price_value) OVER w AS prev_p, lag(split_part(observation_id, ':', 1)) OVER w AS prev_c,
+                   lag(obs_date) OVER w AS prev_d
+            FROM obs.price_observations
+            WHERE dataset_id = ? AND eligible AND price_value > 0
+            WINDOW w AS (PARTITION BY entity_id, product_key, price_type ORDER BY obs_date, observation_id)
+        )
+        SELECT entity_id, product_key, price_type, prev_d, obs_date, prev_c, contract_id, prev_p, p
+        FROM s
+        WHERE prev_c IS NOT NULL AND contract_id <> prev_c AND greatest(p / prev_p, prev_p / p) >= ?
+        ORDER BY ALL
+        """,
+        [dataset_id, ratio],
+    ).fetchall()
 
 
 def write_missing(con: duckdb.DuckDBPyConnection, files: list[SourceFile]) -> int:

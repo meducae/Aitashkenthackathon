@@ -62,6 +62,17 @@ class _NoNetwork:
 
 
 @pytest.fixture(autouse=True)
+def fresh_analyst_caches() -> Iterator[None]:
+    """The per-snapshot caches (analyst/cache.py) live for the process; every test starts without them, so a test
+    that replaces a service is never answered from another test's cached result."""
+    from xray.modules.analyst.cache import RESULTS, clear_availability
+
+    RESULTS.clear()
+    clear_availability()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def no_provider_network(request: pytest.FixtureRequest) -> Iterator[None]:
     if "live" in request.keywords or "app" not in request.fixturenames:
         yield
@@ -89,3 +100,25 @@ def replay(app, no_provider_network) -> Iterator[Any]:  # type: ignore[no-untype
     app.dependency_overrides.pop(router.analyst_config, None)
     if guard is not None:
         app.dependency_overrides[router.llm_client_factory] = guard
+
+
+@pytest.fixture()
+def scripted(app, no_provider_network) -> Iterator[Any]:  # type: ignore[no-untyped-def]
+    """`scripted(steps, **config)` wires a FakeAnthropic with these steps and this configuration into the app."""
+    from analyst_fakes import FakeAnthropic
+
+    from xray.modules.analyst import router as analyst_router
+
+    guard = app.dependency_overrides.get(analyst_router.llm_client_factory)
+
+    def use(steps: list[Any], **config: Any) -> FakeAnthropic:
+        fake = FakeAnthropic(steps)
+        cfg = analyst_config(max_provider_retries=0, **config)
+        app.dependency_overrides[analyst_router.analyst_config] = lambda: cfg
+        app.dependency_overrides[analyst_router.llm_client_factory] = lambda: lambda _cfg: fake
+        return fake
+
+    yield use
+    app.dependency_overrides.pop(analyst_router.analyst_config, None)
+    if guard is not None:
+        app.dependency_overrides[analyst_router.llm_client_factory] = guard

@@ -15,6 +15,7 @@ import {
   parseVariant,
   periodsOf,
   rowAt,
+  shocksActiveIn,
   sideBySide,
   tableOf,
   targetLabel,
@@ -27,6 +28,23 @@ describe('run pairs', () => {
     const pair = pairRuns(REC.runs.items).find((p) => p.scenario.id === SCENARIO_RUN)
     expect(pair?.baseline?.id).toBe(BASELINE_RUN)
     expect(pairRuns(REC.runs.items).every((p) => p.scenario.role === 'scenario')).toBe(true)
+  })
+})
+
+describe('shocksActiveIn', () => {
+  // Start Monday 2026-11-02; a shock on days 2..4 is Wednesday to Friday of the first week.
+  const shocks = [{ start_day: 2, end_day: 4 }, { start_day: 10, end_day: null }]
+  it('counts a mid-week shock in the Monday-labelled week it overlaps, and in no other week', () => {
+    expect(shocksActiveIn(shocks, '2026-11-02', '2026-11-02', 'week')).toEqual([shocks[0]])
+    expect(shocksActiveIn(shocks, '2026-11-02', '2026-11-09', 'week')).toEqual([shocks[1]])
+    expect(shocksActiveIn(shocks, '2026-11-02', '2026-10-26', 'week')).toEqual([])
+  })
+  it('counts a shock on a day only from its first to its last day', () => {
+    expect(shocksActiveIn(shocks, '2026-11-02', '2026-11-03', 'day')).toEqual([])
+    expect(shocksActiveIn(shocks, '2026-11-02', '2026-11-04', 'day')).toEqual([shocks[0]])
+    expect(shocksActiveIn(shocks, '2026-11-02', '2026-11-06', 'day')).toEqual([shocks[0]])
+    expect(shocksActiveIn(shocks, '2026-11-02', '2026-11-07', 'day')).toEqual([])
+    expect(shocksActiveIn(shocks, '2026-11-02', '2027-01-01', 'day')).toEqual([shocks[1]])
   })
 })
 

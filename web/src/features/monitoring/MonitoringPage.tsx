@@ -1,11 +1,15 @@
 /**
- * Monitoring markazi (/monitoring): the analyst's start screen. Recent price events (surveillance signals), ongoing
- * increase episodes, the highest-priority leads, the economic context (CBU USD/UZS, base rate) and how fresh each
- * dataset is, with its data class. Every figure comes from an API; there are no summary KPI tiles.
+ * Monitoring markazi (/monitoring), the workspace home and command center (README decision 35). A strip of key
+ * figures (high-priority leads, ongoing increase episodes, open cases, overdue sources); the chosen product's price in
+ * every region and its series on each market side; the surveillance panels (ongoing episodes, leads with their cases,
+ * recent price events); the economic context; and how fresh each dataset is. Every figure comes from a service over
+ * the current snapshot. Without observed daily exchange data the surveillance panels run on the organizer's synthetic
+ * sample through the same services, each marked "Namuna maʼlumot" (README decision 53); no panel mixes the two.
  */
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
+import type { DataFreshnessOut } from '../../api/generated/openapi'
 import { useAuth } from '../../app/auth'
 import { ResultChart } from '../../charts/ResultChart'
 import {
@@ -15,234 +19,263 @@ import {
   Link,
   Notice,
   PageHeader,
-  Section,
   Select,
   Skeleton,
   Table,
   type TableColumn,
 } from '../../design-system/components'
-import { formatDate, formatDecimalString, formatPercent } from '../../lib/format'
+import { Kpi, KpiStrip, PageGrid, Panel, Region } from '../../design-system/layout'
+import { formatDate, formatDateTime, formatDecimalString, formatNumber, formatPercent } from '../../lib/format'
 import { CBU_BASE_RATE, useReferenceRates, useRequirements } from '../goods/api'
 import { rateOn, todayIso } from '../goods/model'
+import { AsOf, StaleNotice } from '../shared/AsOf'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
 import { ResultLimitations } from '../shared/ResultLimitations'
-import { SYNTHETIC_REGISTRY_LABEL } from '../shared/dataClass'
 import { seriesChart } from '../shared/seriesChart'
-import { isNoSnapshot, useDatasets, useEpisodes, useRunsByDataset, useSignals } from '../uzex/api'
-import { eligibleDatasets } from '../uzex/filters'
+import { freshnessOf, type FreshnessOut, useFreshness } from '../shared/sourcesApi'
+import { isNoSnapshot, useDatasets, useEpisodes, useOpenCasesForSignals, useSignals } from '../uzex/api'
 import { PRIORITY } from '../uzex/present'
-import type { Episode, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
-import { useFactor } from './api'
+import type { Episode, EpisodeQuery, SignalQuery, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
+import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
+import { MarketPanels } from './MarketPanels'
 import {
-  RUN_STATUS,
+  FRESHNESS_STATUS,
   daysBefore,
-  seriesLabel,
   episodeHref,
+  freshnessStatus,
   lastObservation,
-  latestRun,
   parseMonitoringParams,
+  seriesLabel,
   signalHref,
+  surveillancePool,
   toMonitoringParams,
   type MonitoringParams,
 } from './model'
-import { AsOf, StaleNotice } from '../shared/AsOf'
-import { freshnessOf, type FreshnessOut, useFreshness } from '../shared/sourcesApi'
 import styles from './MonitoringPage.module.css'
 
-const EVENTS = 15
-const EPISODES = 15
+const EPISODES = 8
 const LEADS = 8
 const FACTOR_DAYS = 180
+
+/**
+ * One query per panel; the strip reads the same pages the panels show (shared cache), plus a one-row page of the high
+ * tier for its count. Signals come in the service's priority order (priority_rank), so the leads are its first page.
+ */
+const episodesQuery = (d: SurveillanceDataset): EpisodeQuery => ({ dataset_id: d.dataset_id, status: 'ongoing', limit: EPISODES, offset: 0 })
+const leadsQuery = (d: SurveillanceDataset): SignalQuery => ({ dataset_id: d.dataset_id, limit: LEADS, offset: 0 })
+const highTierQuery = (d: SurveillanceDataset): SignalQuery => ({ dataset_id: d.dataset_id, tier: 'high', limit: 1, offset: 0 })
+
+/** The surveillance dataset as panels name it: the organizer's sample is always called synthetic exchange deals. */
+interface Surveillance {
+  dataset: SurveillanceDataset
+  /** The organizer's synthetic sample standing in for missing observed data (README decision 53). */
+  demo: boolean
+}
 
 export default function MonitoringPage() {
   const [params, setParams] = useSearchParams()
   const filters = parseMonitoringParams(params)
   const update = (change: Partial<MonitoringParams>) =>
     setParams(toMonitoringParams({ ...filters, ...change }), { replace: true })
+  const { can } = useAuth()
   const datasetsQ = useDatasets()
-  const eligible = eligibleDatasets(datasetsQ.data ?? [], filters.synthetic)
-  const dataset = eligible.find((d) => d.dataset_id === filters.dataset) ?? eligible[0]
+  const { pool, demo } = surveillancePool(datasetsQ.data ?? [], filters.synthetic)
+  const dataset = pool.find((d) => d.dataset_id === filters.dataset) ?? pool[0]
+  const surveillance: Surveillance | null = dataset ? { dataset, demo } : null
   // The source's freshness (GET /sources/freshness): a stale source never supplies a current headline.
   const freshnessQ = useFreshness()
   const freshness = freshnessOf(freshnessQ.data, dataset?.dataset_id)
+  const canSources = can('sources.read')
+  const dataFreshnessQ = useDataFreshness(canSources)
 
   useEffect(() => {
     document.title = 'Monitoring markazi'
   }, [])
 
-  let main: React.ReactNode
+  let surveillancePanels: ReactNode
   if (datasetsQ.isPending) {
-    main = (
-      <div className={styles.columns} role="status" aria-label="Monitoring maʼlumotlari yuklanmoqda">
-        <Skeleton shape="block" height="22rem" />
-        <Skeleton shape="block" height="22rem" />
-      </div>
+    surveillancePanels = (
+      <Region span={7}>
+        <div role="status" aria-label="Kuzatuv maʼlumotlari yuklanmoqda">
+          <Skeleton shape="block" height="22rem" />
+        </div>
+      </Region>
     )
   } else if (datasetsQ.isError && isNoSnapshot(datasetsQ.error)) {
-    main = (
-      <EmptyState
-        icon="layer"
-        title="Tahliliy snapshot hali qurilmagan"
-        description={`${problemMessage(datasetsQ.error)} Hodisalar va epizodlar snapshot qurilib, kuzatuv hisoblangach shu yerda ko‘rinadi.`}
-        action={<Link href="/uzex?tab=csv">CSV faylni tekshirish</Link>}
-      />
+    surveillancePanels = (
+      <Region span={7}>
+        <EmptyState
+          icon="layer"
+          title="Tahliliy snapshot hali qurilmagan"
+          description={`${problemMessage(datasetsQ.error)} Hodisalar va epizodlar snapshot qurilib, kuzatuv hisoblangach shu yerda ko‘rinadi.`}
+          action={<Link href="/uzex?tab=csv">CSV faylni tekshirish</Link>}
+        />
+      </Region>
     )
   } else if (datasetsQ.isError) {
-    main = (
-      <ErrorState
-        title="Maʼlumotlar to‘plamlari yuklanmadi"
-        description={problemMessage(datasetsQ.error)}
-        onRetry={() => datasetsQ.refetch()}
-        isRetrying={datasetsQ.isFetching}
-      />
+    surveillancePanels = (
+      <Region span={7}>
+        <ErrorState
+          title="Kuzatuv to‘plamlari yuklanmadi"
+          description={problemMessage(datasetsQ.error)}
+          onRetry={() => datasetsQ.refetch()}
+          isRetrying={datasetsQ.isFetching}
+        />
+      </Region>
     )
-  } else if (!dataset) {
-    main = (
-      <EmptyState
-        icon="layer"
-        title={filters.synthetic ? 'Sintetik baholash to‘plami yo‘q' : 'Kunlik birja kuzatuvi hali yo‘q'}
-        description={
-          filters.synthetic
-            ? 'Joriy snapshotda sintetik baholash maʼlumotlari yo‘q.'
-            : 'Joriy snapshotda korxonalar bo‘yicha kunlik birja narx qatori yo‘q, shuning uchun epizod va signallar hisoblanmadi. Haftalik birja kotirovkalari va chakana narxlar «Muhim tovarlar» bo‘limida.'
-        }
-        action={
-          filters.synthetic ? undefined : (
-            <Link variant="standalone" href="/tovarlar">
-              Muhim tovarlarga o‘tish
-            </Link>
-          )
-        }
-      />
+  } else if (!surveillance) {
+    surveillancePanels = (
+      <Region span={7}>
+        <EmptyState
+          icon="layer"
+          title="Kuzatuv to‘plami ulanmagan"
+          description="Joriy snapshotda birja kuzatuvi uchun to‘plam yo‘q. Birja va chakana narxlar yuqoridagi panellarda."
+        />
+      </Region>
     )
   } else {
-    main = (
-      <div className={styles.columns}>
-        <div className={styles.column}>
-          <EventsPanel dataset={dataset} synthetic={filters.synthetic} />
-          <EpisodesPanel dataset={dataset} synthetic={filters.synthetic} freshness={freshness} />
-        </div>
-        <div className={styles.column}>
-          <LeadsPanel dataset={dataset} synthetic={filters.synthetic} />
-          <EconomyPanel />
-        </div>
-      </div>
+    surveillancePanels = (
+      <>
+        <Region span={7}>
+          <EpisodesPanel surveillance={surveillance} freshness={freshness} />
+        </Region>
+        <Region span={5}>
+          <LeadsPanel surveillance={surveillance} />
+        </Region>
+      </>
     )
   }
 
+  const built = dataFreshnessQ.data?.built_at
   return (
     <div className={styles.page}>
       <PageHeader
         title="Monitoring markazi"
-        description="So‘nggi narx hodisalari, davom etayotgan o‘sish epizodlari va maʼlumotlarning yangiligi. Signallar tahlilchi uchun yo‘nalish, huquqbuzarlik xulosasi emas."
+        meta={built ? <span className={styles.meta}>Joriy snapshot: {formatDateTime(built)}</span> : undefined}
         actions={
-          eligible.length > 1 ? (
+          pool.length > 1 ? (
             <Select
-              label="Maʼlumotlar to‘plami"
-              options={eligible.map((d) => ({ id: d.dataset_id, label: d.label }))}
+              label="Kuzatuv to‘plami"
+              options={pool.map((d) => ({ id: d.dataset_id, label: d.label }))}
               selectedKey={dataset?.dataset_id ?? null}
               onSelectionChange={(key) => key !== null && update({ dataset: String(key) })}
               className={styles.datasetSelect}
             />
           ) : undefined
         }
-        meta={
-          dataset ? (
-            <span className={styles.meta}>
-              <DataClassBadge value={dataset.data_class} />
-              <span>
-                {dataset.label} · {formatDate(dataset.coverage_start)} – {formatDate(dataset.coverage_end)}
-              </span>
-              <AsOf date={dataset.coverage_end} freshness={freshness} />
-            </span>
-          ) : undefined
-        }
       />
       {dataset && <StaleNotice freshness={freshness} label={dataset.label} />}
-      {filters.synthetic && (
-        <Notice tone="warning" title={SYNTHETIC_REGISTRY_LABEL}>
-          Hodisalar va epizodlar tashkilotchining sintetik namunasidan hisoblangan. Bu bozor yoki chakana narxlar emas.
-        </Notice>
-      )}
-      {main}
-      <FreshnessPanel datasets={datasetsQ.data ?? []} synthetic={filters.synthetic} />
+      <StatusStrip
+        surveillance={surveillance}
+        surveillancePending={datasetsQ.isPending}
+        dataFreshness={canSources ? dataFreshnessQ : null}
+      />
+      <PageGrid>
+        <MarketPanels productKey={filters.product} onProductChange={(product) => update({ product })} />
+        {surveillancePanels}
+        {canSources && (
+          <Region span={8}>
+            <FreshnessPanel query={dataFreshnessQ} />
+          </Region>
+        )}
+        <Region span={4}>
+          <EconomyPanel />
+        </Region>
+      </PageGrid>
     </div>
   )
 }
 
-function EventsPanel({ dataset, synthetic }: { dataset: SurveillanceDataset; synthetic: boolean }) {
+interface CountQuery {
+  isPending: boolean
+  isError: boolean
+  error: unknown
+  /** The previous key's page kept while the next one loads (keepPreviousData): another dataset's figure. */
+  isPlaceholderData?: boolean
+  data?: { total?: number | null }
+}
+
+/** A Kpi's value and state from a page query's total; another dataset's total is never shown as this one's. */
+function countCell(q: CountQuery, waiting = false) {
+  if (waiting || q.isPending || q.isPlaceholderData) return { status: 'loading' as const }
+  if (q.isError) return { status: 'unavailable' as const, unavailableText: problemMessage(q.error) }
+  return { value: formatNumber(q.data?.total ?? 0) }
+}
+
+function StatusStrip({
+  surveillance,
+  surveillancePending,
+  dataFreshness,
+}: {
+  surveillance: Surveillance | null
+  surveillancePending: boolean
+  dataFreshness: { isPending: boolean; isError: boolean; error: unknown; data?: DataFreshnessOut } | null
+}) {
   const { can } = useAuth()
-  const allowed = can('signals.read')
-  const signalsQ = useSignals(allowed ? { dataset_id: dataset.dataset_id, limit: EVENTS, offset: 0 } : null)
-  const columns: TableColumn<SurveillanceSignal>[] = [
-    { id: 'date', header: 'Sana', cell: (s) => formatDate(s.end_date), width: '7rem' },
-    {
-      id: 'event',
-      header: 'Hodisa',
-      isRowHeader: true,
-      cell: (s) => {
-        const href = signalHref(s, dataset.dataset_id, synthetic)
-        return (
-          <span className={styles.stack}>
-            {href ? <Link href={href}>{s.title}</Link> : s.title}
-            <span className={styles.muted}>
-              {[s.entity_label, seriesLabel(dataset, s.product_key, s.price_type)].filter(Boolean).join(' · ')}
-            </span>
-          </span>
-        )
-      },
-    },
-    { id: 'tier', header: 'Ustuvorlik', cell: (s) => <PriorityBadge tier={s.priority_tier} /> },
-  ]
+  const canSignals = can('signals.read')
+  const canCases = can('cases.read') || can('cases.read_all')
+  const dataset = surveillance?.dataset
+  const highQ = useSignals(canSignals && dataset ? highTierQuery(dataset) : null)
+  const leadsQ = useSignals(canSignals && dataset ? leadsQuery(dataset) : null)
+  const episodesQ = useEpisodes(dataset ? episodesQuery(dataset) : null)
+  const casesQ = useOpenCaseCount(canCases)
+  // Without a surveillance dataset (and not loading one) its two figures have no source to read.
+  const noDataset = !dataset && !surveillancePending
+  const sample = surveillance?.demo ? dataset?.label : undefined
+
   return (
-    <Section title="So‘nggi narx hodisalari" description="Kuzatuv qoidalari aniqlagan eng so‘nggi signallar.">
-      {!allowed ? (
-        <Notice tone="info" title="Signallarni ko‘rish uchun ruxsat kerak">
-          Bu bo‘lim <code>signals.read</code> ruxsati bor foydalanuvchilarga ko‘rinadi.
-        </Notice>
-      ) : signalsQ.isPending ? (
-        <Skeleton shape="block" height="14rem" />
-      ) : signalsQ.isError ? (
-        <ErrorState
-          headingLevel={3}
-          title="Signallar yuklanmadi"
-          description={problemMessage(signalsQ.error)}
-          onRetry={() => signalsQ.refetch()}
-          isRetrying={signalsQ.isFetching}
+    <KpiStrip label="Monitoring holati">
+      {canSignals && (
+        <Kpi
+          label="Yuqori ustuvorlikdagi signallar"
+          {...(noDataset ? { status: 'unavailable' as const, unavailableText: 'Kuzatuv to‘plami yo‘q' } : countCell(highQ, surveillancePending))}
+          meta={leadsQ.data && !leadsQ.isPlaceholderData ? `Jami signallar: ${formatNumber(leadsQ.data.total ?? 0)}` : sample}
+          demo={surveillance?.demo}
         />
-      ) : (
-        <>
-          <Table
-            caption="So‘nggi narx hodisalari"
-            hideCaption
-            columns={columns}
-            rows={signalsQ.data.items}
-            getRowId={(s) => s.id}
-            emptyMessage="Bu to‘plamda hozircha signal yo‘q."
-          />
-          {(signalsQ.data.total ?? 0) > signalsQ.data.items.length && (
-            <p className={styles.muted}>
-              {signalsQ.data.items.length} / {signalsQ.data.total} ko‘rsatilgan.{' '}
-              <Link href={`/uzex?dataset=${encodeURIComponent(dataset.dataset_id)}${synthetic ? '&eval=1' : ''}`}>UZEX kuzatuvida ochish</Link>
-            </p>
-          )}
-        </>
       )}
-    </Section>
+      <Kpi
+        label="Davom etayotgan o‘sish epizodlari"
+        {...(noDataset ? { status: 'unavailable' as const, unavailableText: 'Kuzatuv to‘plami yo‘q' } : countCell(episodesQ, surveillancePending))}
+        meta={dataset?.coverage_end ? `Holat: ${formatDate(dataset.coverage_end)}` : undefined}
+        demo={surveillance?.demo}
+      />
+      {canCases && <Kpi label="Ochiq tekshiruvlar" {...countCell(casesQ)} meta="Sizga ko‘rinadiganlari" />}
+      {dataFreshness && <OverdueKpi query={dataFreshness} />}
+    </KpiStrip>
   )
 }
 
-function EpisodesPanel({
-  dataset,
-  synthetic,
-  freshness,
-}: {
-  dataset: SurveillanceDataset
-  synthetic: boolean
-  freshness: FreshnessOut | undefined
-}) {
+function OverdueKpi({ query }: { query: { isPending: boolean; isError: boolean; error: unknown; data?: DataFreshnessOut } }) {
+  if (query.isPending) return <Kpi label="Kechikkan manbalar" status="loading" />
+  if (query.isError || !query.data) {
+    return <Kpi label="Kechikkan manbalar" status="unavailable" unavailableText={problemMessage(query.error)} />
+  }
+  // The service flags each dataset whose next period is due (overdue); datasets without a schedule carry null.
+  const scheduled = query.data.datasets.filter((d) => d.overdue === true || d.overdue === false)
+  const overdue = scheduled.filter((d) => d.overdue === true)
+  return (
+    <Kpi
+      label="Kechikkan manbalar"
+      value={formatNumber(overdue.length)}
+      unit={`/ ${formatNumber(scheduled.length)} jadvalli`}
+      meta={overdue.length ? overdue.map((d) => d.label).join(', ') : 'Jadvalli to‘plamlar o‘z vaqtida'}
+    />
+  )
+}
+
+/** The meta line of a surveillance panel: which dataset, and for the sample that it is synthetic exchange deals. */
+function datasetMeta({ dataset }: Surveillance, extra?: string): string {
+  return [dataset.label, extra].filter(Boolean).join(' · ')
+}
+
+function uzexHref({ dataset, demo }: Surveillance): string {
+  return `/uzex?dataset=${encodeURIComponent(dataset.dataset_id)}${demo ? '&eval=1' : ''}`
+}
+
+function EpisodesPanel({ surveillance, freshness }: { surveillance: Surveillance; freshness: FreshnessOut | undefined }) {
+  const { dataset, demo } = surveillance
   const stale = freshness?.status === 'stale'
-  const episodesQ = useEpisodes({ dataset_id: dataset.dataset_id, status: 'ongoing', limit: EPISODES, offset: 0 })
+  const episodesQ = useEpisodes(episodesQuery(dataset))
   const columns: TableColumn<Episode>[] = [
     {
       id: 'entity',
@@ -250,8 +283,12 @@ function EpisodesPanel({
       isRowHeader: true,
       cell: (e) => (
         <span className={styles.stack}>
-          <Link href={episodeHref(e, synthetic)}>{e.entity_label}</Link>
-          <span className={styles.muted}>{seriesLabel(dataset, e.product_key, e.price_type)}</span>
+          <Link href={episodeHref(e, demo)} className={styles.clamp}>
+            <span title={e.entity_label}>{e.entity_label}</span>
+          </Link>
+          <span className={styles.mutedClamp} title={seriesLabel(dataset, e.product_key, e.price_type)}>
+            {seriesLabel(dataset, e.product_key, e.price_type)}
+          </span>
         </span>
       ),
     },
@@ -265,7 +302,7 @@ function EpisodesPanel({
       // episode's last observation, which for an ongoing episode is the series' latest one.
       cell: (e) => (
         <span className={styles.figureStack}>
-          <Link href={`${episodeHref(e, synthetic)}#dalil`} aria-label={`Jami R ${formatPercent(e.cumulative_pct, 2)}: manba dalillari`}>
+          <Link href={`${episodeHref(e, demo)}#dalil`} aria-label={`Jami R ${formatPercent(e.cumulative_pct, 2)}: manba dalillari`}>
             {formatPercent(e.cumulative_pct, 2)}
           </Link>
           <AsOf date={e.end_date} freshness={freshness} />
@@ -273,17 +310,27 @@ function EpisodesPanel({
       ),
     },
   ]
+  const current = !episodesQ.isPlaceholderData
+  const shown = current ? (episodesQ.data?.items.length ?? 0) : 0
+  const total = current ? (episodesQ.data?.total ?? 0) : 0
   return (
-    <Section
+    <Panel
+      level="secondary"
       // A stale source's open episodes are its last state, not a current headline.
       title={stale ? 'Maʼlumot oxirida ochiq qolgan o‘sish epizodlari' : 'Davom etayotgan o‘sish epizodlari'}
-      description={
-        // Ongoing = not closed by the end of the data: the panel states that date, so it does not read as today.
-        `${dataset.coverage_end ? `Holat: ${formatDate(dataset.coverage_end)} (maʼlumot oxiri). ` : ''}` +
-        'R = 100 × (oxirgi narx / epizoddan oldingi narx − 1), kunlik foizlar yig‘indisi emas.'
+      // Ongoing = not closed by the end of the data: the panel states that date, so it does not read as today.
+      meta={datasetMeta(surveillance, dataset.coverage_end ? `Holat: ${formatDate(dataset.coverage_end)} (maʼlumot oxiri)` : undefined)}
+      demo={demo}
+      actions={<Link href={uzexHref(surveillance)}>UZEX kuzatuvi</Link>}
+      footer={
+        <>
+          R = 100 × (oxirgi narx / epizoddan oldingi narx − 1), kunlik foizlar yig‘indisi emas.
+          {total > shown ? ` ${shown} / ${formatNumber(total)} ko‘rsatilgan.` : ''}
+        </>
       }
     >
-      {episodesQ.isPending ? (
+      {/* While another dataset's page stands in (keepPreviousData), its rows would read as this dataset's. */}
+      {episodesQ.isPending || episodesQ.isPlaceholderData ? (
         <Skeleton shape="block" height="14rem" />
       ) : episodesQ.isError ? (
         <ErrorState
@@ -294,39 +341,45 @@ function EpisodesPanel({
           isRetrying={episodesQ.isFetching}
         />
       ) : (
-        <>
-          <Table
-            caption="Davom etayotgan o‘sish epizodlari"
-            hideCaption
-            columns={columns}
-            rows={episodesQ.data.items}
-            getRowId={(e) => e.id}
-            emptyMessage="Maʼlumot oxirida davom etayotgan o‘sish epizodi yo‘q."
-          />
-          {(episodesQ.data.total ?? 0) > episodesQ.data.items.length && (
-            <p className={styles.muted}>
-              {episodesQ.data.items.length} / {episodesQ.data.total} ko‘rsatilgan.
-            </p>
-          )}
-        </>
+        <Table
+          caption="Davom etayotgan o‘sish epizodlari"
+          hideCaption
+          columns={columns}
+          rows={episodesQ.data.items}
+          getRowId={(e) => e.id}
+          emptyMessage="Maʼlumot oxirida davom etayotgan o‘sish epizodi yo‘q."
+        />
       )}
-    </Section>
+    </Panel>
   )
 }
 
-function LeadsPanel({ dataset, synthetic }: { dataset: SurveillanceDataset; synthetic: boolean }) {
+function LeadsPanel({ surveillance }: { surveillance: Surveillance }) {
+  const { dataset, demo } = surveillance
   const { can } = useAuth()
   const allowed = can('signals.read')
-  const leadsQ = useSignals(allowed ? { dataset_id: dataset.dataset_id, tier: 'high', limit: LEADS, offset: 0 } : null)
+  const leadsQ = useSignals(allowed ? leadsQuery(dataset) : null)
+  // Another dataset's page kept while this one loads is not this dataset's leads.
+  const current = !leadsQ.isPlaceholderData
+  const leads = current ? (leadsQ.data?.items ?? []) : []
+  const total = current ? (leadsQ.data?.total ?? 0) : 0
+  // The open case of each lead, in one request for the whole list.
+  const cases = useOpenCasesForSignals(leads.map((s) => s.signal_key))
   return (
-    <Section
+    <Panel
+      level="secondary"
       title="Tekshiruv ustuvorliklari"
-      description="Yuqori ustuvorlikdagi signallar. Ustuvorlik — tartib, ehtimollik emas."
+      meta={datasetMeta(surveillance, 'ustuvorlik tartibida')}
+      demo={demo}
+      actions={total > leads.length ? <Link href={uzexHref(surveillance)}>Barchasi ({formatNumber(total)})</Link> : undefined}
+      footer="Signal tahlilchi uchun yo‘nalish, huquqbuzarlik xulosasi emas. Ustuvorlik — tartib, ehtimollik emas."
     >
       {!allowed ? (
-        <p className={styles.muted}>Signallarni ko‘rish uchun ruxsat kerak.</p>
-      ) : leadsQ.isPending ? (
-        <Skeleton shape="block" height="10rem" />
+        <Notice tone="info" title="Signallarni ko‘rish uchun ruxsat kerak">
+          Bu bo‘lim <code>signals.read</code> ruxsati bor foydalanuvchilarga ko‘rinadi.
+        </Notice>
+      ) : leadsQ.isPending || !current ? (
+        <Skeleton shape="block" height="14rem" />
       ) : leadsQ.isError ? (
         <ErrorState
           headingLevel={3}
@@ -335,29 +388,41 @@ function LeadsPanel({ dataset, synthetic }: { dataset: SurveillanceDataset; synt
           onRetry={() => leadsQ.refetch()}
           isRetrying={leadsQ.isFetching}
         />
-      ) : leadsQ.data.items.length === 0 ? (
-        <p className={styles.muted}>Yuqori ustuvorlikdagi signal yo‘q.</p>
+      ) : leads.length === 0 ? (
+        <p className={styles.muted}>Bu to‘plamda kuzatuv qoidalari signal aniqlamagan.</p>
       ) : (
-        <ol className={styles.leads}>
-          {leadsQ.data.items.map((s) => {
-            const href = signalHref(s, dataset.dataset_id, synthetic)
+        <ol className={styles.leads} aria-label="Ustuvor signallar">
+          {leads.map((s) => {
+            const href = signalHref(s, dataset.dataset_id, demo)
+            const open = cases.byKey.get(s.signal_key)
             return (
-              <li key={s.id}>
-                <span className={styles.stack}>
-                  {href ? <Link href={href}>{s.title}</Link> : <span>{s.title}</span>}
-                  <span className={styles.muted}>
-                    {[s.entity_label, seriesLabel(dataset, s.product_key), `${formatDate(s.start_date)} – ${formatDate(s.end_date)}`]
-                      .filter(Boolean)
-                      .join(' · ')}
+              <li key={s.id} className={styles.lead}>
+                {href ? (
+                  <Link href={href} className={styles.clamp2}>
+                    <span title={s.title}>{s.title}</span>
+                  </Link>
+                ) : (
+                  <span className={styles.clamp2} title={s.title}>
+                    {s.title}
                   </span>
-                  <span className={styles.recommendation}>{s.recommendation_uz}</span>
+                )}
+                <span className={styles.leadMeta}>
+                  <PriorityBadge tier={s.priority_tier} />
+                  <span>
+                    {s.start_date === s.end_date ? formatDate(s.end_date) : `${formatDate(s.start_date)} – ${formatDate(s.end_date)}`}
+                  </span>
+                  {open && (
+                    <Link href={`/tekshiruvlar/${encodeURIComponent(open.id)}`} className={styles.caseLink}>
+                      Ochiq tekshiruv
+                    </Link>
+                  )}
                 </span>
               </li>
             )
           })}
         </ol>
       )}
-    </Section>
+    </Panel>
   )
 }
 
@@ -373,7 +438,7 @@ function EconomyPanel() {
   const requirementsQ = useRequirements()
   const requirement = requirementsQ.data?.find((r) => r.parameters.threshold_rate_id === CBU_BASE_RATE)
   return (
-    <Section title="Iqtisodiy ko‘rsatkichlar" description="Markaziy bankning rasmiy kursi va asosiy stavkasi.">
+    <Panel level="secondary" title="Iqtisodiy ko‘rsatkichlar" meta="Markaziy bankning rasmiy kursi va asosiy stavkasi">
       <div className={styles.factor}>
         <div className={styles.factorHead}>
           <h3 className={styles.subTitle}>USD/UZS</h3>
@@ -430,64 +495,77 @@ function EconomyPanel() {
           <p className={styles.muted}>Bugungi sana uchun saqlangan stavka yo‘q.</p>
         )}
       </div>
-    </Section>
+    </Panel>
   )
 }
 
-function FreshnessPanel({ datasets, synthetic }: { datasets: readonly SurveillanceDataset[]; synthetic: boolean }) {
-  const shown = eligibleDatasets(datasets, synthetic)
-  const runsQ = useRunsByDataset(shown.map((d) => d.dataset_id))
-  const rows = shown.map((d, i) => ({ dataset: d, runs: runsQ[i] }))
-  const columns: TableColumn<(typeof rows)[number]>[] = [
+type FreshnessRow = DataFreshnessOut['datasets'][number]
+
+function FreshnessPanel({ query }: { query: { isPending: boolean; isError: boolean; error: unknown; data?: DataFreshnessOut; refetch: () => unknown; isFetching: boolean } }) {
+  const columns: TableColumn<FreshnessRow>[] = [
     {
       id: 'dataset',
-      header: 'Maʼlumotlar to‘plami',
+      header: 'Maʼlumotlar to‘plami va sinfi',
       isRowHeader: true,
-      cell: ({ dataset }) => (
+      // The class sits under the name: one column fewer, so names do not break into a column of words.
+      cell: (d) => (
         <span className={styles.stack}>
-          <span>{dataset.label}</span>
-          <SourceLink url={dataset.source_url} />
+          {d.label}
+          <DataClassBadge value={d.data_class} size="sm" />
         </span>
       ),
     },
-    { id: 'class', header: 'Maʼlumot sinfi', cell: ({ dataset }) => <DataClassBadge value={dataset.data_class} size="sm" /> },
     {
-      id: 'coverage',
-      header: 'Kuzatuv davri',
-      cell: ({ dataset }) => `${formatDate(dataset.coverage_start)} – ${formatDate(dataset.coverage_end)}`,
+      id: 'newest',
+      header: 'Eng yangi kuzatuv',
+      cell: (d) => <span className={styles.nowrap}>{d.newest_obs_date ? formatDate(d.newest_obs_date) : '—'}</span>,
     },
     {
-      id: 'run',
-      header: 'Oxirgi hisob-kitob',
-      cell: ({ runs }) => {
-        if (!runs || runs.isPending) return <Skeleton shape="text" width="8rem" />
-        if (runs.isError) return <span className={styles.muted}>{problemMessage(runs.error)}</span>
-        const run = latestRun(runs.data)
-        if (!run) return <span className={styles.muted}>Hali hisoblanmagan</span>
-        const status = RUN_STATUS[run.status]
+      id: 'status',
+      header: 'Holat',
+      cell: (d) => {
+        const s = FRESHNESS_STATUS[freshnessStatus(d.overdue)]
         return (
-          <span className={styles.stack}>
-            <Badge size="sm" tone={status.tone} icon={status.icon}>
-              {status.label}
-            </Badge>
-            <span className={styles.muted}>
-              {run.finished_at ? formatDate(run.finished_at) : run.started_at ? `${formatDate(run.started_at)} dan` : ''}
-              {Object.keys(run.rule_versions).length ? ` · ${Object.keys(run.rule_versions).length} qoida` : ''}
-            </span>
-          </span>
+          <Badge size="sm" tone={s.tone} icon={s.icon}>
+            {s.label}
+          </Badge>
         )
       },
     },
+    {
+      id: 'next',
+      header: 'Keyingi davr',
+      cell: (d) => <span className={styles.nowrap}>{d.next_period_available_from ? `${formatDate(d.next_period_available_from)} dan` : '—'}</span>,
+    },
   ]
-  if (!shown.length) return null
   return (
-    <Section
+    <Panel
+      level="secondary"
       title="Maʼlumot yangiligi va sinflari"
-      description="Har bir to‘plam o‘z sinfi bilan alohida ko‘rsatiladi; sinflar bitta tahlilda aralashtirilmaydi."
+      meta={query.data ? `Joriy snapshot ${formatDateTime(query.data.built_at)} · har bir to‘plam o‘z sinfi bilan` : undefined}
       actions={<Link href="/manbalar">Manbalar va metodologiya</Link>}
     >
-      <Table caption="Maʼlumot yangiligi" hideCaption columns={columns} rows={rows} getRowId={(r) => r.dataset.dataset_id} />
-    </Section>
+      {query.isPending ? (
+        <Skeleton shape="block" height="12rem" />
+      ) : query.isError || !query.data ? (
+        <ErrorState
+          headingLevel={3}
+          title="Maʼlumot yangiligi yuklanmadi"
+          description={problemMessage(query.error)}
+          onRetry={() => query.refetch()}
+          isRetrying={query.isFetching}
+        />
+      ) : (
+        <Table
+          caption="Maʼlumot yangiligi"
+          hideCaption
+          columns={columns}
+          rows={query.data.datasets}
+          getRowId={(d) => d.dataset_id}
+          emptyMessage="Joriy snapshotda to‘plam yo‘q."
+        />
+      )}
+    </Panel>
   )
 }
 

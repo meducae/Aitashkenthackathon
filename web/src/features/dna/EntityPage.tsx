@@ -1,42 +1,46 @@
 /**
- * Market DNA of one unit (/korxonalar/:entityId?dataset&product&price_type): its history of price decisions on the
- * current snapshot (GET /market-dna/decision-history, directive 06 frame 4) and its latest DNA profile. Every decision
- * opens its original rows (GET /sources/lineage); parallel moves are checkable questions with the peers' rows, never
- * findings; the origin and the series kind are labelled on the page (a published bound is never the store's pricing).
+ * Market DNA workspace for one unit (/korxonalar/:entityId?dataset&product&price_type&at): the unit rail, the unit's
+ * price series with its decisions (GET /market-dna/decision-history, directive 06 frame 4), the evidence of the chosen
+ * period or decision (GET /sources/lineage), documented events, parallel moves as checkable questions, and the stored
+ * DNA profile. The data class is checked before any request and again on the answer.
  */
-import { useEffect } from 'react'
-import { useLocation, useParams, useSearchParams } from 'react-router'
+import { type ReactNode, useEffect, useMemo } from 'react'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import {
   Badge,
-  Breadcrumbs,
   Button,
+  DemoBadge,
   EmptyState,
   ErrorState,
   Link,
   Notice,
   PageHeader,
-  Section,
   Select,
   Skeleton,
 } from '../../design-system/components'
+import { Inspector, Kpi, KpiStrip, PageGrid, Panel, Region, WithInspector } from '../../design-system/layout'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
+import { HypothesisEntry } from '../hypotheses/entry'
+import { ObservedExpectedBlock } from '../hypotheses/blocks'
 import { AsOf } from '../shared/AsOf'
 import { DataClassBadge, NonObservedNotice } from '../shared/DataClassBadge'
-import { HypothesisEntry } from '../hypotheses/entry'
+import { OBSERVED_FAMILY } from '../shared/dataClass'
 import { EvidencePanel } from '../shared/EvidencePanel'
-import { explainHref } from './explanation'
 import { useLineages } from '../shared/sourcesApi'
 import {
   type DecisionHistoryOut,
   type DecisionRow,
   type DnaProfileOut,
+  type HistoryPeriod,
   type HistoryQuery,
   type PriceDecision,
   useDecisionHistory,
   useEntityProfiles,
   useObservationDatasets,
+  useUnits,
 } from './api'
+import { explainHref } from './explanation'
 import {
   classAllowed,
   COMPONENT_LABEL,
@@ -44,18 +48,24 @@ import {
   PARAMETER_STATUS_LABEL,
   decisionEvidence,
   offeredPriceTypes,
+  periodEvidence,
   profileFor,
+  resolveMode,
+  scopeHref,
+  seriesPoints,
 } from './model'
+import { ParameterIntervals } from './ParameterIntervals'
+import { UnitRail } from './UnitRail'
 import styles from './DnaPage.module.css'
 
 const price = (v: number) => formatNumber(v, Number.isInteger(v) ? 0 : 2)
 const pct = (v: number) => formatPercent(v, 2)
 
 function share(value: number | null | undefined, ci: { ci_low?: number | null; ci_high?: number | null } | null | undefined) {
-  if (value == null) return { text: '—', note: 'kamida 10 ta yaroqli interval kerak' }
+  if (value == null) return { text: null, note: 'kamida 10 ta interval kerak' }
   const interval =
     ci?.ci_low != null && ci.ci_high != null
-      ? `95 % oraliq: ${formatPercent(ci.ci_low * 100, 1, false)} – ${formatPercent(ci.ci_high * 100, 1, false)}`
+      ? `95 %: ${formatPercent(ci.ci_low * 100, 1, false)} – ${formatPercent(ci.ci_high * 100, 1, false)}`
       : undefined
   return { text: formatPercent(value * 100, 1, false), note: interval }
 }
@@ -67,45 +77,51 @@ function rowsText(rows: readonly DecisionRow[]) {
 function KeyFigures({ h }: { h: DecisionHistoryOut }) {
   const up = share(h.up_frequency, h.up_frequency_ci)
   const down = share(h.down_frequency, h.down_frequency_ci)
-  const figures: { label: string; value: string; note?: string }[] = [
-    {
-      label: 'Kuzatilgan davr',
-      value: `${formatDate(h.first_date)} – ${formatDate(h.last_date)}`,
-      note: `${formatNumber(h.observations)} ta kuzatuv · ${formatNumber(h.valid_intervals)} ta ketma-ket interval`,
-    },
-    {
-      label: 'Narx o‘zgargan kunlar',
-      value: formatNumber(h.changes),
-      note: `${formatNumber(h.ups)} ta oshish · ${formatNumber(h.downs)} ta pasayish · ${formatNumber(h.unchanged)} ta o‘zgarishsiz`,
-    },
-    { label: 'Oshish chastotasi', value: up.text, note: up.note },
-    { label: 'Pasayish chastotasi', value: down.text, note: down.note },
-    {
-      label: 'Odatiy qadam',
-      value: h.typical_step_pct == null ? '—' : formatPercent(h.typical_step_pct, 2, false),
-      note:
-        h.typical_step_abs == null
-          ? 'kamida 3 ta o‘zgarish kerak'
-          : `${price(h.typical_step_abs)} ${h.unit_label ?? ''} (o‘zgarishlar medianasi)`,
-    },
-  ]
   return (
-    <div className={styles.panel}>
-      <AsOf date={h.as_of} stale={h.stale} />
-      <dl className={styles.keyFigures}>
-        {figures.map((f) => (
-          <div key={f.label}>
-            <dt className={styles.kLabel}>{f.label}</dt>
-            <dd className={styles.kValue}>{f.value}</dd>
-            {f.note && <dd className={styles.kNote}>{f.note}</dd>}
-          </div>
-        ))}
-      </dl>
-    </div>
+    <KpiStrip label="Qisqacha">
+      <Kpi
+        label="Kuzatilgan davr"
+        value={`${formatDate(h.first_date)} – ${formatDate(h.last_date)}`}
+        meta={`${formatNumber(h.observations)} ta kuzatuv`}
+      />
+      <Kpi label="Narx o‘zgarishlari" value={formatNumber(h.changes)} meta={`▲ ${formatNumber(h.ups)} · ▼ ${formatNumber(h.downs)}`} />
+      <Kpi label="Oshish chastotasi" value={up.text} meta={up.note} status={up.text ? 'ready' : 'unavailable'} unavailableText="—" />
+      <Kpi label="Pasayish chastotasi" value={down.text} meta={down.note} status={down.text ? 'ready' : 'unavailable'} unavailableText="—" />
+      <Kpi
+        label="Odatiy qadam"
+        value={h.typical_step_pct == null ? null : formatPercent(h.typical_step_pct, 2, false)}
+        meta={h.typical_step_abs == null ? 'kamida 3 ta o‘zgarish kerak' : `${price(h.typical_step_abs)} ${h.unit_label ?? ''}`}
+        status={h.typical_step_pct == null ? 'unavailable' : 'ready'}
+        unavailableText="—"
+      />
+    </KpiStrip>
   )
 }
 
-/** The selected decision's rows traced to their stored file, line and raw row, with the formula. */
+/** The unit's observed series with its decisions marked; a point opens its rows in the inspector. */
+function SeriesChart({ h, at, onSelect }: { h: DecisionHistoryOut; at: string | null; onSelect: (date: string) => void }) {
+  const periods = useMemo(() => h.periods ?? [], [h.periods])
+  const observed = useMemo(() => seriesPoints(periods), [periods])
+  const markers = useMemo(
+    () => h.decisions.map((d) => ({ date: d.obs_date, label: `${d.direction === 'up' ? '▲' : '▼'} ${pct(d.change_pct)}` })),
+    [h.decisions],
+  )
+  const selectedRef = periods.find((p) => p.period === at)?.observation_ids[0] ?? null
+  return (
+    <ObservedExpectedBlock
+      dataClass={h.context.provenance}
+      unit={h.unit_label ?? 'narx'}
+      observed={observed}
+      markers={markers}
+      selectedRef={selectedRef}
+      onSelectPoint={(ref) => {
+        const period = periods.find((p) => p.observation_ids.includes(ref))
+        if (period) onSelect(period.period)
+      }}
+    />
+  )
+}
+
 function DecisionLineage({ decision, datasetId, modelVersion }: { decision: PriceDecision; datasetId: string; modelVersion: string }) {
   const lineagesQ = useLineages(
     datasetId,
@@ -126,19 +142,35 @@ function DecisionLineage({ decision, datasetId, modelVersion }: { decision: Pric
   )
 }
 
+function PeriodLineage({ period, datasetId, modelVersion }: { period: HistoryPeriod; datasetId: string; modelVersion: string }) {
+  const lineagesQ = useLineages(datasetId, period.observation_ids)
+  const failed = lineagesQ.find((q) => q.isError)
+  const isPending = lineagesQ.some((q) => q.isPending)
+  const lineages = lineagesQ.flatMap((q) => (q.data ? [q.data] : []))
+  const evidence = !isPending && !failed ? periodEvidence(period, lineages, modelVersion, { price }) : undefined
+  return (
+    <EvidencePanel
+      id="dalil"
+      evidence={evidence}
+      isPending={isPending}
+      error={failed?.error}
+      onRetry={() => lineagesQ.forEach((q) => q.isError && q.refetch())}
+    />
+  )
+}
+
 function Decisions({
   h,
-  selected,
+  at,
   onSelect,
   synthetic,
 }: {
   h: DecisionHistoryOut
-  selected: string | null
+  at: string | null
   onSelect: (date: string) => void
   synthetic: boolean
 }) {
   const newestFirst = [...h.decisions].reverse()
-  const chosen = h.decisions.find((d) => d.obs_date === selected)
   return (
     <>
       <div className={styles.tableScroll}>
@@ -166,7 +198,7 @@ function Decisions({
           </thead>
           <tbody>
             {newestFirst.map((d) => {
-              const isSelected = d.obs_date === selected
+              const isSelected = d.obs_date === at
               return (
                 <tr key={d.obs_date} data-selected={isSelected || undefined}>
                   <th scope="row">
@@ -186,13 +218,16 @@ function Decisions({
                   </td>
                   <td>
                     <span className={styles.actions}>
-                      {isSelected ? (
-                        <span className={styles.muted}>Tanlangan</span>
-                      ) : (
-                        <Button size="sm" variant="tertiary" aria-label={`Dalil: ${formatDate(d.obs_date)}`} onPress={() => onSelect(d.obs_date)}>
-                          Dalil
-                        </Button>
-                      )}
+                      {/* Stays mounted when chosen, so keyboard focus is kept; aria-pressed says it is open. */}
+                      <Button
+                        size="sm"
+                        variant="tertiary"
+                        aria-label={`Dalil: ${formatDate(d.obs_date)}`}
+                        aria-pressed={isSelected}
+                        onPress={() => onSelect(d.obs_date)}
+                      >
+                        Dalil
+                      </Button>
                       {/* The decision's own period as the event: the base is the previous observed period. */}
                       <Link
                         href={explainHref({
@@ -216,17 +251,12 @@ function Decisions({
           </tbody>
         </table>
       </div>
-      <p className={styles.muted}>
-        Qaror — ikki qo‘shni davr orasidagi narx o‘zgarishi; uzilish orqali o‘zgarish hisoblanmaydi. USD/UZS — shu kungi
-        kurs o‘zgarishi, sabab emas, kontekst.
-      </p>
-      {chosen && <DecisionLineage decision={chosen} datasetId={h.context.dataset_id} modelVersion={h.model_version} />}
+      <p className={styles.muted}>Qaror — ikki qo‘shni davr orasidagi o‘zgarish; USD/UZS — kontekst, sabab emas.</p>
     </>
   )
 }
 
 function Events({ h }: { h: DecisionHistoryOut }) {
-  if (h.events.length === 0) return <p className={styles.muted}>Hujjatlangan hodisa yo‘q.</p>
   return (
     <ul className={styles.list}>
       {h.events.map((e) => (
@@ -244,14 +274,6 @@ function Events({ h }: { h: DecisionHistoryOut }) {
 }
 
 function ParallelMoves({ h }: { h: DecisionHistoryOut }) {
-  if (h.parallel_moves.length === 0) {
-    return (
-      <p className={styles.muted}>
-        Tasodifdan ortiq bir vaqtli harakat topilmadi: har bir mustaqil birlikning o‘z o‘zgarish chastotasi bilan
-        solishtirildi.
-      </p>
-    )
-  }
   return (
     <ul className={styles.list}>
       {h.parallel_moves.map((m) => (
@@ -262,8 +284,7 @@ function ParallelMoves({ h }: { h: DecisionHistoryOut }) {
           </p>
           <p className={styles.question}>{m.question_uz}</p>
           <p className={styles.muted}>
-            Tasodifan kutilgan: {formatNumber(m.expected_same_way, 2)} ta · p = {m.p_value.toPrecision(3)} (Bonferroni bilan
-            tekshirildi)
+            Tasodifan kutilgan: {formatNumber(m.expected_same_way, 2)} ta · p = {m.p_value.toPrecision(3)} (Bonferroni)
           </p>
           <div className={styles.tableScroll}>
             <table className={styles.table}>
@@ -296,9 +317,7 @@ function ParallelMoves({ h }: { h: DecisionHistoryOut }) {
             </table>
           </div>
           {m.peers_total > m.peers.length && (
-            <p className={styles.muted}>
-              Yana {formatNumber(m.peers_total - m.peers.length)} ta birlik ro‘yxatga sig‘madi.
-            </p>
+            <p className={styles.muted}>Yana {formatNumber(m.peers_total - m.peers.length)} ta birlik ro‘yxatga sig‘madi.</p>
           )}
         </li>
       ))}
@@ -308,9 +327,7 @@ function ParallelMoves({ h }: { h: DecisionHistoryOut }) {
 
 /** The stored profile; its as-of carries the history's stale flag, and an older window is said, never hidden. */
 function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: DecisionHistoryOut }) {
-  if (!profile) {
-    return <p className={styles.muted}>Bu qator uchun DNK profili hali hisoblanmagan.</p>
-  }
+  if (!profile) return <p className={styles.muted}>Bu qator uchun DNK profili hali hisoblanmagan.</p>
   return (
     <>
       <p className={styles.meta}>
@@ -319,13 +336,14 @@ function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: Decisi
         </span>
         <AsOf date={profile.window_end} stale={h.stale} />
         <span>Model: {profile.parameters[0]?.model_version ?? '—'}</span>
+        {h.as_of && profile.window_end < h.as_of && (
+          <span className={styles.muted}>qarorlar tarixi {formatDate(h.as_of)} gacha</span>
+        )}
       </p>
-      {h.as_of && profile.window_end < h.as_of && (
-        <p className={styles.muted}>
-          Profil {formatDate(profile.window_end)} gacha bo‘lgan kuzatuvlardan hisoblangan; narx qarorlari tarixi{' '}
-          {formatDate(h.as_of)} gacha.
-        </p>
-      )}
+      <div className={styles.intervals}>
+        <ParameterIntervals parameters={profile.parameters} unit="elastiklik" title="Ta’sirchanlik (elastiklik)" zeroLine />
+        <ParameterIntervals parameters={profile.parameters} unit="%" title="Narx xulqi (%)" />
+      </div>
       <div className={styles.tableScroll}>
         <table className={styles.table}>
           <caption className={styles.srOnly}>DNK parametrlari</caption>
@@ -373,29 +391,32 @@ export default function EntityPage() {
   const { entityId } = useParams()
   const [params, setParams] = useSearchParams()
   const location = useLocation()
-  const dataset = params.get('dataset')
-  const product = params.get('product')
+  const navigate = useNavigate()
+  const datasetId = params.get('dataset')
+  const productKey = params.get('product')
   const priceType = params.get('price_type')
-  const synthetic = params.get('eval') === '1'
+  const at = params.get('at')
   const datasetsQ = useObservationDatasets()
-  const ds = datasetsQ.data?.find((d) => d.dataset_id === dataset)
-  // The dataset's class is checked against the mode before any request; an unknown dataset is left to the server's
-  // 422, and the class of every answer is checked again below.
-  const blockedClass = ds && !classAllowed(ds.data_class, synthetic) ? ds.data_class : null
-  const allowed = !datasetsQ.isPending && blockedClass === null
+  const mode = resolveMode(datasetsQ.data ?? [], params.get('eval') === '1')
+  const ds = datasetsQ.data?.find((d) => d.dataset_id === datasetId)
+  // The dataset's class is checked against the mode before any request, and a dataset the list does not name is never
+  // fetched; the class of every answer is checked again below.
+  const blockedClass = ds && !classAllowed(ds.data_class, mode.synthetic) ? ds.data_class : null
+  const listed = datasetsQ.isSuccess && ds !== undefined
+  const allowed = listed && blockedClass === null
   const query: HistoryQuery | null =
-    entityId && dataset && product && allowed
-      ? { dataset_id: dataset, entity_id: entityId, product_key: product, price_type: priceType }
+    entityId && datasetId && productKey && allowed
+      ? { dataset_id: datasetId, entity_id: entityId, product_key: productKey, price_type: priceType }
       : null
   const historyQ = useDecisionHistory(query)
-  const profilesQ = useEntityProfiles(entityId, dataset, allowed)
+  const profilesQ = useEntityProfiles(entityId, datasetId, allowed)
   const h = historyQ.data
-  const productLabel = ds?.product_keys.find((k) => k.product_key === product)
-  const back = `/korxonalar?${new URLSearchParams({
-    ...(dataset ? { dataset } : {}),
-    ...(product ? { product } : {}),
-    ...(params.get('eval') === '1' ? { eval: '1' } : {}),
-  }).toString()}`
+  // The rail lists the units of the dataset and product in view (the mode's first when the link names another).
+  const railDataset = mode.datasets.find((d) => d.dataset_id === datasetId) ?? mode.datasets[0]
+  const railProduct =
+    railDataset?.product_keys.find((k) => k.product_key === productKey) ?? railDataset?.product_keys[0]
+  // The rail lists the mode's own datasets only, so it is shown (and fetched) whatever the link names.
+  const unitsQ = useUnits(railDataset?.dataset_id ?? null, railProduct?.product_key ?? null)
 
   useEffect(() => {
     document.title = h ? `${h.entity_label} · Market DNA` : 'Market DNA'
@@ -407,57 +428,102 @@ export default function EntityPage() {
     setParams(next, { replace: true, state: location.state })
   }
 
-  const crumbs = <Breadcrumbs items={[{ label: 'Korxonalar va Market DNA', href: back }, { label: h?.entity_label ?? entityId ?? '' }]} />
+  const rail =
+    railDataset && railProduct ? (
+      <UnitRail
+        mode={mode}
+        dataset={railDataset}
+        product={railProduct}
+        unitsQ={unitsQ}
+        selected={entityId ?? null}
+        onScope={(s) => navigate(scopeHref(s))}
+      />
+    ) : null
+  const frame = (detail: ReactNode) => (
+    <div className={styles.page}>
+      <PageGrid>
+        {rail && <Region span={3}>{rail}</Region>}
+        <Region span={rail ? 9 : 12}>
+          <div className={styles.detail}>{detail}</div>
+        </Region>
+      </PageGrid>
+    </div>
+  )
 
-  if (!entityId || !dataset || !product) {
-    return (
-      <div className={styles.page}>
-        {crumbs}
-        <EmptyState
-          headingLevel={1}
-          icon="layer"
-          title="Narx qatori tanlanmagan"
-          description="Bu sahifa korxonalar ro‘yxatidan ochiladi: maʼlumotlar to‘plami va mahsulot havolada bo‘lishi kerak."
-        />
-      </div>
+  if (!entityId || !datasetId || !productKey) {
+    return frame(
+      <EmptyState headingLevel={1} icon="layer" title="Narx qatori tanlanmagan" description="Birlikni chapdagi ro‘yxatdan tanlang." />,
     )
   }
-  const refused = blockedClass ?? (h && !classAllowed(h.context.provenance, synthetic) ? h.context.provenance : null)
+  const heading = <PageHeader title={entityId} />
+  if (datasetsQ.isError) {
+    return frame(
+      <>
+        {heading}
+        <ErrorState
+          title="Maʼlumotlar to‘plamlari yuklanmadi"
+          description={problemMessage(datasetsQ.error)}
+          onRetry={() => datasetsQ.refetch()}
+          isRetrying={datasetsQ.isFetching}
+        />
+      </>,
+    )
+  }
+  if (datasetsQ.isSuccess && !ds) {
+    return frame(
+      <>
+        {heading}
+        <Notice tone="warning" title="Maʼlumotlar to‘plami topilmadi">
+          «{datasetId}» joriy snapshotda yo‘q. <Link href={scopeHref({ dataset: null, product: null, eval: mode.synthetic })}>Birliklar ro‘yxati</Link>
+        </Notice>
+      </>,
+    )
+  }
+  const refused = blockedClass ?? (h && !classAllowed(h.context.provenance, mode.synthetic) ? h.context.provenance : null)
   if (refused) {
-    return (
-      <div className={styles.page}>
-        {crumbs}
+    // A way into the mode that shows this class, never a mixed screen: the sample in evaluation mode, observed rows
+    // outside it; simulation outputs and estimates have their own areas.
+    const reopen = (synthetic: boolean) => {
+      const next = new URLSearchParams(params)
+      if (synthetic) next.set('eval', '1')
+      else next.delete('eval')
+      return `${location.pathname}?${next.toString()}`
+    }
+    return frame(
+      <>
+        {heading}
         {refused === 'synthetic_evaluation' ? (
           <Notice tone="warning" title="Sintetik baholash maʼlumoti">
-            Bu qator faqat sintetik baholash rejimida ko‘rsatiladi. Korxonalar ro‘yxatida rejimni yoqing.
+            Bu qator faqat sintetik baholash rejimida ko‘rsatiladi. <Link href={reopen(true)}>Baholash rejimida ochish</Link>
+          </Notice>
+        ) : OBSERVED_FAMILY.has(refused as never) && !mode.demo ? (
+          <Notice tone="warning" title="Kuzatilgan maʼlumot">
+            Baholash rejimida faqat sintetik namuna ko‘rsatiladi. <Link href={reopen(false)}>Kuzatilgan narxlar bilan ochish</Link>
           </Notice>
         ) : (
           <Notice tone="warning" title="Bu bo‘limda ko‘rsatilmaydi">
-            Korxonalar bo‘limi kuzatilgan narxlarni (baholash rejimida sintetik namunani) ko‘rsatadi; simulyatsiya
-            natijalari va baholangan parametrlar o‘z bo‘limlarida.
+            Simulyatsiya natijalari va baholangan parametrlar o‘z bo‘limlarida.
           </Notice>
         )}
-      </div>
+      </>,
     )
   }
   if (datasetsQ.isPending || historyQ.isPending) {
-    return (
-      <div className={styles.page} role="status" aria-label="Narx qarorlari tarixi yuklanmoqda">
-        {crumbs}
-        <Skeleton shape="block" height="4rem" />
-        <Skeleton shape="block" height="16rem" />
-      </div>
+    return frame(
+      <>
+        {heading}
+        <div role="status" aria-label="Narx qarorlari tarixi yuklanmoqda" className={styles.detail}>
+          <Skeleton shape="block" height="4rem" />
+          <Skeleton shape="block" height="16rem" />
+        </div>
+      </>,
     )
   }
   const offered = offeredPriceTypes(historyQ.error)
   if (offered.length > 0) {
-    return (
-      <div className={styles.page}>
-        {crumbs}
-        <PageHeader
-          title={entityId ?? ''}
-          description="Bu birlikda mahsulotning bir nechta narx turi bor: turlar aralashtirilmaydi. Minimal va maksimal narxlar e’lon qilingan chegaralar, do‘konning narx siyosati emas."
-        />
+    return frame(
+      <>
+        <PageHeader title={entityId} description="Bir nechta narx turi bor: turlar aralashtirilmaydi." />
         <div className={styles.filters}>
           <Select
             label="Narx turi"
@@ -467,24 +533,25 @@ export default function EntityPage() {
             onSelectionChange={(key) => set('price_type', String(key))}
           />
         </div>
-      </div>
+      </>,
     )
   }
   if (historyQ.isError || !h) {
-    return (
-      <div className={styles.page}>
-        {crumbs}
+    return frame(
+      <>
+        {heading}
         <ErrorState
           title="Narx qarorlari tarixi yuklanmadi"
           description={problemMessage(historyQ.error)}
           onRetry={() => historyQ.refetch()}
           isRetrying={historyQ.isFetching}
         />
-      </div>
+      </>,
     )
   }
 
   const posted = h.series_kind === 'posted'
+  const productLabel = ds?.product_keys.find((k) => k.product_key === productKey)
   const productName = productLabel?.spec_label ?? productLabel?.label ?? h.product_key
   const caseParam = params.get('case')
   // Decision 16: an entry into the hypotheses workspace. A view opened from a case links back to it; otherwise a case
@@ -504,17 +571,31 @@ export default function EntityPage() {
       }}
     />
   ) : undefined
-  return (
-    <div className={styles.page}>
-      {crumbs}
+  // A date that is both a decision and a period opens the decision: its evidence holds that period's rows and the
+  // previous period's, with the change formula.
+  const decision = h.decisions.find((d) => d.obs_date === at)
+  const period = decision ? undefined : (h.periods ?? []).find((p) => p.period === at)
+  const inspector =
+    decision || period ? (
+      <Inspector title={`${formatDate(at)} · ${decision ? 'narx qarori' : 'kuzatuv'}`}>
+        {decision ? (
+          <DecisionLineage decision={decision} datasetId={h.context.dataset_id} modelVersion={h.model_version} />
+        ) : (
+          period && <PeriodLineage period={period} datasetId={h.context.dataset_id} modelVersion={h.model_version} />
+        )}
+      </Inspector>
+    ) : undefined
+
+  return frame(
+    <>
       <PageHeader
         title={h.entity_label}
         actions={hypotheses}
         eyebrow={`${productName}${h.price_type ? ` · ${h.price_type}` : ''}${h.unit_label ? ` · ${h.unit_label}` : ''}`}
-        description="Narx qarorlari tarixi joriy snapshot bo‘yicha: har bir qaror asl qatorlari bilan. Bir vaqtli harakatlar — tekshiriladigan savol, kelishuv yoki qoidabuzarlik xulosasi emas."
         meta={
           <span className={styles.meta}>
             <DataClassBadge value={h.context.provenance} />
+            {h.context.demo && <DemoBadge />}
             <Badge size="sm" tone="neutral">
               {h.origin_label_uz}
             </Badge>
@@ -529,38 +610,45 @@ export default function EntityPage() {
       <NonObservedNotice value={h.context.provenance} datasetLabel={h.context.dataset_label ?? undefined} />
       {h.stale && h.stale_reason_uz && (
         <Notice tone="warning" title="Maʼlumot eskirgan">
-          {h.stale_reason_uz} Bu yerdagi ko‘rsatkichlar shu sanadagi holat, joriy holat emas.
+          {h.stale_reason_uz}
         </Notice>
       )}
-
       {h.observations === 0 ? (
         <EmptyState
           icon="history"
           title="Bu do‘kon uchun kuzatuv yuklanmagan"
-          description="Do‘konning o‘z narx tarixi faqat sotuvchi e’lon qilgan narxlar yoki CSV v1 orqali yuklangan kuzatuvlardan tuziladi; tuman yoki shahar o‘rtachasidan tuzilmaydi."
+          description="Do‘kon narx tarixi faqat uning o‘z e’lon qilingan narxlaridan tuziladi."
         />
       ) : (
         <>
-          <Section title="Qisqacha" description={posted ? undefined : h.series_kind_label_uz}>
-            <KeyFigures h={h} />
-          </Section>
-          <Section title={`Narx qarorlari (${formatNumber(h.decisions.length)})`}>
+          <KeyFigures h={h} />
+          <WithInspector inspector={inspector}>
+            <Panel level="primary" title="Narx qatori" meta={`${formatNumber((h.periods ?? []).length)} ta davr · ${formatNumber(h.decisions.length)} ta qaror`}>
+              <SeriesChart h={h} at={at} onSelect={(date) => set('at', date)} />
+            </Panel>
+          </WithInspector>
+          <Panel level="secondary" title={`Narx qarorlari (${formatNumber(h.decisions.length)})`}>
             {h.decisions.length === 0 ? (
-              <p className={styles.muted}>Kuzatilgan davrda ikki qo‘shni davr orasida narx o‘zgarmagan.</p>
+              <p className={styles.muted}>Ikki qo‘shni davr orasida narx o‘zgarmagan.</p>
             ) : (
-              <Decisions h={h} selected={params.get('decision')} onSelect={(date) => set('decision', date)} synthetic={synthetic} />
+              <Decisions h={h} at={at} onSelect={(date) => set('at', date)} synthetic={mode.synthetic} />
             )}
-          </Section>
-          <Section title={`Hujjatlangan hodisalar (${formatNumber(h.events.length)})`}>
-            <Events h={h} />
-          </Section>
-          <Section title="Bir vaqtli harakatlar" description="Boshqa mustaqil birliklar shu kuni xuddi shu yo‘nalishda harakat qilganmi — tasodifdan ortiqmi.">
-            <ParallelMoves h={h} />
-          </Section>
+          </Panel>
+          {h.events.length > 0 && (
+            <Panel level="secondary" title={`Hujjatlangan hodisalar (${formatNumber(h.events.length)})`}>
+              <Events h={h} />
+            </Panel>
+          )}
+          <Panel level="secondary" title="Bir vaqtli harakatlar" meta="tekshiriladigan savol, xulosa emas">
+            {h.parallel_moves.length === 0 ? (
+              <p className={styles.muted}>Tasodifdan ortiq bir vaqtli harakat topilmadi.</p>
+            ) : (
+              <ParallelMoves h={h} />
+            )}
+          </Panel>
         </>
       )}
-
-      <Section title="DNK profili" description="Saqlangan oxirgi profil: parametrlar, ishonch oraliqlari va holati.">
+      <Panel level="secondary" title="DNK profili">
         {profilesQ.isPending ? (
           <Skeleton shape="block" height="6rem" />
         ) : profilesQ.isError ? (
@@ -568,17 +656,16 @@ export default function EntityPage() {
         ) : (
           <Profile profile={profileFor(profilesQ.data, h.product_key, h.price_type)} h={h} />
         )}
-      </Section>
-
+      </Panel>
       {h.limitations.length > 0 && (
-        <Section title="Cheklovlar" level={3}>
+        <Panel level="utility" title="Cheklovlar" headingLevel={3}>
           <ul className={styles.rows}>
             {h.limitations.map((text) => (
               <li key={text}>{text}</li>
             ))}
           </ul>
-        </Section>
+        </Panel>
       )}
-    </div>
+    </>,
   )
 }

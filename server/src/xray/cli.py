@@ -115,6 +115,7 @@ def _openapi(args: argparse.Namespace) -> int:
         charts,
         dna,
         hypotheses,
+        intl,
         observations,
         regulatory,
         results,
@@ -173,6 +174,11 @@ def _openapi(args: argparse.Namespace) -> int:
         "AnalystEvidenceOut": hypotheses.AnalystEvidenceOut,
         "HypothesisReport": hypotheses.HypothesisReport,
         "HypothesisDefinitionOut": hypotheses.HypothesisDefinitionOut,
+        "IntlBenchmarkOut": intl.IntlBenchmarkOut,
+        "ProductMatchOut": intl.ProductMatchOut,
+        "MatchDecisionOut": intl.MatchDecisionOut,
+        "IntlOverviewOut": intl.IntlOverviewOut,
+        "IntlSeriesOut": intl.IntlSeriesOut,
     }
     # Request bodies: exported in validation mode (what the client may send, defaults optional).
     requests: dict[str, Any] = {
@@ -184,6 +190,10 @@ def _openapi(args: argparse.Namespace) -> int:
         "AnalystEvidenceCreate": hypotheses.AnalystEvidenceCreate,
         "AnalystEvidenceWithdraw": hypotheses.AnalystEvidenceWithdraw,
         "CounterfactualCompareRequest": hypotheses.CounterfactualCompareRequest,
+        "IntlBenchmarkRequest": intl.IntlBenchmarkRequest,
+        "MatchDecisionIn": intl.MatchDecisionIn,
+        "IntlOverviewRequest": intl.IntlOverviewRequest,
+        "IntlSeriesRequest": intl.IntlSeriesRequest,
     }
     for mode, models in (("serialization", schemas), ("validation", requests)):
         for name, model in models.items():
@@ -233,6 +243,7 @@ def main(argv: list[str] | None = None) -> int:
         "simulation",
         "analyst",
         "fiscal",
+        "intl",  # xray intl seed
         "investigations",
         "network",
         "public",  # xray verify <number-id>

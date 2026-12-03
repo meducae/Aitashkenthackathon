@@ -1,0 +1,44 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "product_id": {
+   "maxLength": 64,
+   "minLength": 1,
+   "title": "Product Id",
+   "type": "string"
+  },
+  "period": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Period"
+  },
+  "country": {
+   "items": {
+    "enum": [
+     "UZ",
+     "KZ",
+     "KG",
+     "RU",
+     "TJ"
+    ],
+    "type": "string"
+   },
+   "maxItems": 4,
+   "title": "Country",
+   "type": "array"
+  }
+ },
+ "required": [
+  "product_id"
+ ],
+ "title": "IntlBenchmarkRequest",
+ "type": "object"
+}

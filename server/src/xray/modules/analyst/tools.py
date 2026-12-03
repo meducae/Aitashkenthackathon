@@ -19,6 +19,7 @@ import importlib
 import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Literal, cast
@@ -35,6 +36,7 @@ from xray.contracts.analytics import (
     SynchronizationRequest,
     resolve_service,
 )
+from xray.contracts.dna import DEFAULT_DRIVERS, Driver
 from xray.contracts.observations import FactorSeriesRequest, ObservationSeriesRequest
 from xray.contracts.results import (
     AnalyticResult,
@@ -50,6 +52,7 @@ from xray.contracts.results import (
 from xray.contracts.tools import ToolContext, ToolSpec
 from xray.core.schemas import DATA_CLASS_LABELS_UZ, DataContext, Eligibility, Provenance
 from xray.core.timeutil import utcnow
+from xray.modules.analyst.cache import SnapshotVersion, per_snapshot, snapshot_version
 
 log = logging.getLogger("xray.analyst.tools")
 
@@ -72,18 +75,49 @@ class ToolEnv:
     snapshot_path: str | None
     engine: Engine
     _cursors: list[duckdb.DuckDBPyConnection] = field(default_factory=list, repr=False)
+    _version: list[SnapshotVersion | None] = field(default_factory=list, repr=False)  # computed once per run
+    _stopped: bool = field(default=False, repr=False)  # the run interrupted everything: no new cursor
 
     def duck(self) -> duckdb.DuckDBPyConnection:
         if not self.snapshot_id or not self.snapshot_path:
             raise ToolUnavailable("Tahliliy snapshot yo‘q: ma’lumot hali yuklanmagan.")
         from xray.warehouse.access import open_snapshot
 
+        scope = _CALL_CURSORS.get()
         cursor = open_snapshot(self.snapshot_id, self.snapshot_path)
         self._cursors.append(cursor)
+        if scope is not None:
+            scope.append(cursor)
+        # Checked after the cursor is listed: an interrupt either sees this cursor or has set its flag already, so a
+        # call that timed out (or a run that stopped) before its query began cannot start one afterwards.
+        if self._stopped or (scope is not None and scope.interrupted):
+            raise ToolUnavailable("So‘rov to‘xtatildi.")
         return cursor
 
-    def interrupt(self) -> None:
-        for cursor in list(self._cursors):
+    def version(self) -> SnapshotVersion | None:
+        """The pinned snapshot file's version, the key of the per-snapshot caches (cache.py)."""
+        if not self._version:
+            self._version.append(snapshot_version(self.snapshot_id, self.snapshot_path))
+        return self._version[0]
+
+    @contextmanager
+    def call_scope(self) -> Iterator[CallCursors]:
+        """Collects the cursors one tool call opens, in this context and in the thread asyncio.to_thread starts from
+        it (the thread runs in a copy of the context), so a timed-out call interrupts its own queries only."""
+        cursors = CallCursors()
+        token = _CALL_CURSORS.set(cursors)
+        try:
+            yield cursors
+        finally:
+            _CALL_CURSORS.reset(token)
+
+    def interrupt(self, cursors: CallCursors | None = None) -> None:
+        """Interrupt one call's running queries and refuse it new cursors; without a call, every cursor of the run."""
+        if cursors is None:
+            self._stopped = True
+        else:
+            cursors.interrupted = True
+        for cursor in list(self._cursors if cursors is None else cursors):
             with contextlib.suppress(Exception):  # a closed cursor has nothing to interrupt
                 cursor.interrupt()
 
@@ -113,6 +147,23 @@ class ToolEnv:
         )
         impl._cursor = self.duck()
         return impl
+
+
+class CallCursors(list[duckdb.DuckDBPyConnection]):
+    """The cursors one tool call opened; once interrupted, the call may open no more."""
+
+    interrupted = False
+
+
+_CALL_CURSORS: ContextVar[CallCursors | None] = ContextVar("analyst_call_cursors", default=None)
+
+
+def _version_of(ctx: ToolContext) -> SnapshotVersion | None:
+    env = ctx.extras.get("env")
+    return env.version() if isinstance(env, ToolEnv) else None
+
+
+snapshot_only = per_snapshot(_version_of)  # an availability check that reads nothing but the snapshot
 
 
 def env_of(ctx: ToolContext) -> ToolEnv:
@@ -240,6 +291,54 @@ class ConsumerImpactInput(StrictModel):
     group_by: Literal["product", "region", "month", "product_region", "total"] = "product"
 
 
+class ExplainInput(StrictModel):
+    dataset_id: str = Field(max_length=80)
+    product_key: str = Field(max_length=120)
+    entity_id: str | None = Field(default=None, max_length=120)  # None: the market (aggregate) series
+    price_type: str | None = Field(default=None, max_length=40)
+    event_start: date
+    event_end: date
+    drivers: list[Driver] = Field(default_factory=lambda: list(DEFAULT_DRIVERS), max_length=7)
+
+
+class DecisionHistoryInput(StrictModel):
+    dataset_id: str = Field(max_length=80)
+    entity_id: str = Field(max_length=120)
+    product_key: str = Field(max_length=120)
+    price_type: str | None = Field(default=None, max_length=40)  # needed when the unit has several
+
+
+class DnaProfileInput(StrictModel):
+    entity_id: str = Field(max_length=120)
+    dataset_id: str | None = Field(default=None, max_length=80)
+    product_key: str | None = Field(default=None, max_length=120)
+
+
+MAX_PROFILE_RESULTS = 12
+
+
+class MarketsInput(StrictModel):
+    dataset_id: str | None = Field(default=None, max_length=80)  # None: the only dataset with districts
+    product_key: str | None = Field(default=None, max_length=120)
+    region_id: str | None = Field(default=None, max_length=80)
+
+
+class DistrictCompareInput(StrictModel):
+    market_id: str = Field(max_length=160)  # from list_geographic_markets
+    dataset_id: str | None = Field(default=None, max_length=80)
+    product_key: str | None = Field(default=None, max_length=120)
+    price_type: str | None = Field(default=None, max_length=40)
+
+
+class DistrictObservationsInput(StrictModel):
+    product_key: str = Field(max_length=120)
+    dataset_id: str | None = Field(default=None, max_length=80)
+    price_type: str | None = Field(default=None, max_length=40)
+    region_id: str | None = Field(default=None, max_length=80)
+    date_from: date | None = None
+    date_to: date | None = None
+
+
 # ---------------------------------------------------------------------------------------------- catalogue
 
 
@@ -363,6 +462,7 @@ def _catalog(ctx: ToolContext, req: DatasetCatalogInput) -> list[AnalyticResult]
     return results
 
 
+@snapshot_only
 def _has_observations(ctx: ToolContext) -> bool:
     try:
         con = env_of(ctx).duck()
@@ -371,6 +471,7 @@ def _has_observations(ctx: ToolContext) -> bool:
         return False
 
 
+@snapshot_only
 def _has_factors(ctx: ToolContext) -> bool:
     try:
         con = env_of(ctx).duck()
@@ -379,6 +480,7 @@ def _has_factors(ctx: ToolContext) -> bool:
         return False
 
 
+@snapshot_only
 def _has_deals(ctx: ToolContext) -> bool:
     try:
         con = env_of(ctx).duck()
@@ -404,6 +506,7 @@ def _factor_series(ctx: ToolContext, req: FactorSeriesRequest) -> AnalyticResult
 # ---------------------------------------------------------------------------------------------- surveillance
 
 
+@snapshot_only
 def _surveillance_available(ctx: ToolContext) -> bool:
     fn = _module_function("surveillance.service", "datasets")
     if fn is None:
@@ -910,6 +1013,112 @@ def _screening(name: str) -> Callable[[ToolContext, Any], AnalyticResult]:
     return run
 
 
+# ------------------------------------------------------------------------------------------- local markets
+# The district services of explanation.local_markets, read-only over the run's snapshot: what each returns is the
+# service's own result (kinds local_markets.*), so the analyst shows exactly what /explanation shows.
+
+
+@snapshot_only
+def _has_districts(ctx: ToolContext) -> bool:
+    try:
+        con = env_of(ctx).duck()
+        found = con.execute(
+            "SELECT count(*) FROM obs.price_observations WHERE district IS NOT NULL AND eligible"
+        ).fetchone()
+        return bool(found and found[0])
+    except Exception:  # noqa: BLE001 - no snapshot, no table: the tool is not offered
+        return False
+
+
+def _markets(ctx: ToolContext, req: MarketsInput) -> AnalyticResult:
+    from xray.contracts.dna import MarketsQuery
+    from xray.modules.explanation.local_markets import geographic_markets
+
+    return geographic_markets(env_of(ctx).analytics(ctx), MarketsQuery.model_validate(req.model_dump()))
+
+
+def _district_compare(ctx: ToolContext, req: DistrictCompareInput) -> AnalyticResult:
+    from xray.contracts.dna import CompetitorsQuery
+    from xray.modules.explanation.local_markets import district_competitors
+
+    query = CompetitorsQuery.model_validate(req.model_dump(exclude={"market_id"}))
+    return district_competitors(env_of(ctx).analytics(ctx), req.market_id, query)
+
+
+def _district_observations(ctx: ToolContext, req: DistrictObservationsInput) -> AnalyticResult:
+    from xray.contracts.dna import DistrictObservationsQuery
+    from xray.modules.explanation.local_markets import district_observations
+
+    return district_observations(
+        env_of(ctx).analytics(ctx), DistrictObservationsQuery.model_validate(req.model_dump())
+    )
+
+
+def _explain(ctx: ToolContext, req: ExplainInput) -> AnalyticResult:
+    """The engine directly, never service.create: the analyst's explanation is computed and not stored."""
+    from xray.contracts.dna import ExplanationRequest
+    from xray.modules.analyst.explanation_result import explanation_result
+    from xray.modules.explanation.engine import explain
+
+    out = explain(env_of(ctx).analytics(ctx), ExplanationRequest.model_validate(req.model_dump())).out
+    return explanation_result(out, req.model_dump(mode="json"))
+
+
+def _decision_history(ctx: ToolContext, req: DecisionHistoryInput) -> AnalyticResult:
+    from xray.contracts.dna import DecisionHistoryQuery
+    from xray.modules.analyst.dna_result import decision_history_result
+    from xray.modules.market_dna.history import decision_history
+
+    out = decision_history(env_of(ctx).analytics(ctx), DecisionHistoryQuery.model_validate(req.model_dump()))
+    return decision_history_result(out, req.model_dump(mode="json"))
+
+
+def _has_dna_profiles(ctx: ToolContext) -> bool:
+    from xray.modules.market_dna import service
+
+    try:
+        with env_of(ctx).pg() as conn:
+            page = service.list_profiles(
+                conn,
+                entity_id=None,
+                product_key=None,
+                dataset_id=None,
+                price_type=None,
+                latest=True,
+                limit=1,
+                offset=0,
+            )
+        return bool(page.total)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _dna_profiles(ctx: ToolContext, req: DnaProfileInput) -> list[AnalyticResult]:
+    """The unit's latest stored profiles, one result each (one price series and one data class per profile)."""
+    from xray.modules.analyst.dna_result import profile_result
+    from xray.modules.market_dna import service
+
+    env = env_of(ctx)
+    with env.pg() as conn:
+        profiles = service.entity_profiles(conn, req.entity_id, req.dataset_id)
+    if req.product_key:
+        profiles = [p for p in profiles if p.product_key == req.product_key]
+    if not profiles:
+        raise ToolUnavailable(f"«{req.entity_id}» uchun saqlangan DNA profili yo‘q.")
+    if len(profiles) > MAX_PROFILE_RESULTS:
+        raise ToolUnavailable(
+            f"«{req.entity_id}» uchun {len(profiles)} ta profil bor; product_key yoki dataset_id bilan toraytiring."
+        )
+    return [profile_result(p, env.snapshot_id) for p in profiles]
+
+
+def _local_markets_resolve() -> bool:
+    return all(
+        _module_function("explanation.local_markets", name) is not None
+        for name in ("geographic_markets", "district_competitors", "district_observations")
+    )
+
+
 # ---------------------------------------------------------------------------------------------- simulation
 
 
@@ -1011,6 +1220,28 @@ def _sim_compare(ctx: ToolContext, req: SimCompareInput) -> AnalyticResult:
     return compare_runs(base, scen, CompareRequest.model_validate(req.model_dump()))
 
 
+@snapshot_only
+def _has_scenario_base(ctx: ToolContext) -> bool:
+    """Per-seller observed prices of a type the conditional price scenario takes."""
+    try:
+        con = env_of(ctx).duck()
+        found = con.execute(
+            "SELECT count(*) FROM obs.price_observations WHERE eligible AND entity_id IS NOT NULL"
+            " AND price_type IN ('range_min', 'range_max', 'retail_shelf')"
+        ).fetchone()
+        return bool(found and found[0])
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _price_scenario(ctx: ToolContext, req: Any) -> AnalyticResult:
+    from xray.modules.simulation.price_scenario import price_scenario
+
+    env = env_of(ctx)
+    with env.pg() as conn:  # the active parameter set (import share) is read, nothing is written
+        return price_scenario(env.analytics(ctx), conn, req)
+
+
 def _consumer_impact(ctx: ToolContext, req: ConsumerImpactInput) -> AnalyticResult:
     from xray.modules.simulation import runs
     from xray.modules.simulation.impact import ImpactQuery, consumer_impact
@@ -1061,6 +1292,33 @@ def _spec(
 SYNTHETIC_NOTE = (
     "It reads the organizer's sample registry (data class synthetic_evaluation: every deal is invented). Its prices "
     "are never market or retail prices; say so whenever you use it."
+)
+
+
+def _price_scenario_input() -> type[StrictModel]:
+    from xray.modules.simulation.price_scenario import PriceScenarioRequest
+
+    return PriceScenarioRequest
+
+
+# Tools whose results depend only on their validated arguments and the snapshot file: DuckDB reads, no Postgres, no
+# user, no clock beyond computed_at. Their outputs are reused across runs on the same snapshot version (cache.py).
+# Not here: surveillance (rules and rates in Postgres), regulatory registry, simulations, DNA profiles, the price
+# scenario (active parameter set in Postgres), price synchronization (verified ownership links in Postgres decide
+# which sellers count as independent). test_analyst_tools_read fails any listed tool that opens a Postgres connection.
+SNAPSHOT_PURE_TOOLS = frozenset(
+    {
+        "list_available_datasets",
+        "get_observed_price_series",
+        "get_economic_factor_series",
+        "detect_price_anomalies",
+        "detect_structural_changes",
+        "list_geographic_markets",
+        "compare_district_prices",
+        "get_district_price_observations",
+        "explain_price_change",
+        "get_price_decision_history",
+    }
 )
 
 
@@ -1250,6 +1508,101 @@ def all_tools() -> list[tuple[ToolSpec[Any], Callable[[], bool]]]:
             available=_sim_available,
             deep_stage="primary_calculation",
             resolves=lambda: _module_function("simulation.impact", "consumer_impact") is not None,
+        ),
+        _spec(
+            "list_geographic_markets",
+            "Districts (local markets) with observed prices, with units, observations and periods per district. Use "
+            "it first for a regional or district question: it gives the market_id the district tools take. Districts "
+            "are administrative areas, not catchments, and there are no market shares.",
+            "Hududiy bozorlar aniqlanmoqda",
+            MarketsInput,
+            _markets,
+            "market.read",
+            available=_has_districts,
+            deep_stage="scope_coverage",
+            resolves=_local_markets_resolve,
+        ),
+        _spec(
+            "compare_district_prices",
+            "One district's prices over time beside the other districts of its region, period by period, in observed "
+            "units only (never averaged across units; aggregates compared only with aggregates). Takes a market_id "
+            "from list_geographic_markets.",
+            "Tumanlar narxlari solishtirilmoqda",
+            DistrictCompareInput,
+            _district_compare,
+            "market.read",
+            available=_has_districts,
+            deep_stage="benchmark_control",
+            resolves=_local_markets_resolve,
+        ),
+        _spec(
+            "get_district_price_observations",
+            "For one product, per district and period: the value, the previous period's value and the exact change, "
+            "with the source row. Use it to show or check a district's published price change.",
+            "Tuman kuzatuvlari olinmoqda",
+            DistrictObservationsInput,
+            _district_observations,
+            "market.read",
+            available=_has_districts,
+            deep_stage="primary_calculation",
+            resolves=_local_markets_resolve,
+        ),
+        _spec(
+            "explain_price_change",
+            "Splits one series' price change between two dates into the contributions of external factors (USD/UZS, "
+            "wholesale price, seasonality, a common market shock, optional benchmarks), each with its evidence state "
+            "and 95 % interval, and the unexplained residual, with the observed and expected price path. A "
+            "decomposition, not a cause or a verdict; computed, never stored.",
+            "Narx o‘zgarishi omillarga ajratilmoqda",
+            ExplainInput,
+            _explain,
+            "market.read",
+            available=_has_observations,
+            deep_stage="alternatives_context",
+            resolves=lambda: _module_function("explanation.engine", "explain") is not None,
+            timeout_s=40.0,
+        ),
+        _spec(
+            "get_price_decision_history",
+            "One unit's (seller's or store's) price decisions for one product on the snapshot: each change against "
+            "the adjacent period with its rows, consecutive rises, documented events, up and down shares with 95 % "
+            "intervals, typical step and parallel moves of other units tested against chance (a question for a "
+            "specialist, never a finding). A published bound's history is the bound's, not a store's policy.",
+            "Narx qarorlari tarixi olinmoqda",
+            DecisionHistoryInput,
+            _decision_history,
+            "market.read",
+            available=_has_observations,
+            deep_stage="primary_calculation",
+            resolves=lambda: _module_function("market_dna.history", "decision_history") is not None,
+        ),
+        _spec(
+            "get_market_dna_profile",
+            "A unit's latest stored Market DNA profiles (one per product and price type): estimated parameters of "
+            "price behaviour, sensitivity, pass-through, rigidity, competition, chain and local position, each with "
+            "its status (observed, estimated, assumed for simulation, not identifiable), uncertainty and coverage. "
+            "Profiles may come from an earlier snapshot; the result says so.",
+            "Market DNA profili olinmoqda",
+            DnaProfileInput,
+            _dna_profiles,
+            "market.read",
+            available=_has_dna_profiles,
+            deep_stage="alternatives_context",
+            resolves=lambda: _module_function("market_dna.service", "entity_profiles") is not None,
+        ),
+        _spec(
+            "simulate_price_scenario",
+            "A deterministic one-month what-if per observed seller: each seller's observed base-day price moved by a "
+            "change of FX-exposed costs, of local costs and optionally one chosen seller's own change (percent). "
+            "Simulation output beside the observed base, never a forecast; observations never change and nothing is "
+            "stored. Exchange bounds stay wholesale prices.",
+            "Shartli narx ssenariysi hisoblanmoqda",
+            _price_scenario_input(),
+            _price_scenario,
+            "market.read",
+            available=_has_scenario_base,
+            deep_stage="sensitivity",
+            resolves=lambda: _module_function("simulation.price_scenario", "price_scenario") is not None,
         ),
     ]
 

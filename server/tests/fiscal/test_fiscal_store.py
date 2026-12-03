@@ -222,7 +222,11 @@ def test_read_services(db: Any, imported: dict[str, Any]) -> None:
     assert summary.context.provenance.value == "observed_authorized"
     by_state = {row[0]: row[2] for row in summary.tables[0].rows}
     assert by_state["rejected"] == 1 and by_state["quarantined"] == 1 and by_state["verified"] == 1
-    assert {f.name: f.value for f in summary.facts}["receipts"] == 5
+    facts = {f.name: f.value for f in summary.facts}
+    assert facts["receipts"] == 5
+    # the refund (104) is in an eligible state but is not a sale: it never counts as entering analytics
+    assert facts["eligible_receipts"] == overview["soliq_fiscal"].eligible_receipts
+    assert summary.quality.exclusion_reasons.get("not_a_sale") == 1
     assert merchants.total == 2
     assert (
         overview["soliq_fiscal"].receipts == 5

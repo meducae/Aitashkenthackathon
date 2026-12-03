@@ -61,7 +61,24 @@ function sseBody(text: string, hold?: Promise<string>): ReadableStream<Uint8Arra
 interface Call {
   method: string
   path: string
+  query: string
   body: unknown
+}
+
+/** A selection as GET /analyst/context resolves it (the shape of contracts/analyst.py ResolvedContext). */
+const RESOLVED = {
+  context: { kind: 'price_movement', dataset_id: 'uzex_weekly_quotes', product_key: 'sugar~ee79ebe7', region: '1726', date_to: '2026-11-23' },
+  title_uz: 'Narx harakati · Shakar (TS-2)',
+  items: [
+    { key: 'dataset_id', label_uz: 'Manba', value: 'uzex.uz haftalik kotirovkalari' },
+    { key: 'product_key', label_uz: 'Mahsulot', value: 'Shakar (TS-2)' },
+    { key: 'region', label_uz: 'Hudud', value: 'Toshkent shahri' },
+  ],
+  data_class: 'synthetic_evaluation',
+  data_class_label_uz: 'Sintetik baholash',
+  demo: true,
+  questions: ['Bu narx harakatini nima tushuntiradi?', 'Harakat boshqa hududlarda ham bormi?'],
+  tool_args: { dataset_id: 'uzex_weekly_quotes', product_key: 'sugar~ee79ebe7', region_id: 'toshkent_shahri' },
 }
 
 const PERSISTED = (question: string, n: number) => [
@@ -79,6 +96,8 @@ function stubApi(
     refuse?: number
     /** Stored results are answered only once this settles. */
     resultsGate?: Promise<void>
+    /** GET /context answers this resolved selection, or refuses it with this status. */
+    context?: object | number
   } = {},
 ) {
   const calls: Call[] = []
@@ -95,7 +114,7 @@ function stubApi(
       const method = (init?.method ?? 'GET').toUpperCase()
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
       const p = url.pathname.replace('/api/v1/analyst', '')
-      calls.push({ method, path: p, body })
+      calls.push({ method, path: p, query: url.search, body })
       if (p === '/status') {
         const configured = options.configured ?? true
         return json({ configured, provider: 'anthropic', models: {}, models_verified: configured, missing: configured ? [] : ['ANTHROPIC_API_KEY'], daily_token_budget: 3_000_000, used_tokens_today: 0 })
@@ -105,6 +124,11 @@ function stubApi(
           { label: 'Bozor narxlari dinamikasini tahlil qilish', question: 'Shakar narxi qanday o‘zgardi?', state: {}, requires: [] },
           { label: 'Tranzaksiya ishonchliligi', question: 'Fiskal cheklar?', state: {}, requires: ['Soliq fiskal cheklari: awaiting_authorization'] },
         ])
+      }
+      if (p === '/context') {
+        const answer = options.context
+        if (typeof answer === 'number') return json({ title: 'Topilmadi', status: answer, detail: 'Mahsulot kaliti sugar~00000000 kuzatuvlarda yo‘q.', code: 'context_not_found' }, answer)
+        return answer ? json(answer) : json({ title: 'Topilmadi', status: 404, detail: p, code: 'not_found' }, 404)
       }
       if (p === '/sessions' && method === 'GET') return json({ items: [], total: 0, limit: 50, offset: 0 })
       if (p === '/sessions' && method === 'POST') {
@@ -250,6 +274,42 @@ describe('AnalystPage', () => {
     const nav = screen.getByRole('navigation', { name: 'Sessiyadagi savollar' })
     expect(within(nav).getByRole('button', { name: /Oldingi savol/ })).toBeTruthy()
     expect(within(nav).getByRole('button', { name: /Yangi savol/ })).toBeTruthy()
+  })
+
+  it('asks about a view’s selection: the resolved chip, its questions, and the context with each question', async () => {
+    const calls = stubApi({ context: RESOLVED })
+    const user = userEvent.setup()
+    renderPage('/ai-analyst?ask=price_movement&product_key=sugar~ee79ebe7&region=1726&range=2W&chart=line')
+    const chip = await screen.findByRole('region', { name: 'Savol konteksti' })
+    expect(within(chip).getByText(RESOLVED.title_uz)).toBeTruthy()
+    expect(within(chip).getByText('Sintetik baholash')).toBeTruthy()
+    expect(within(chip).getByText('Namuna maʼlumot')).toBeTruthy() // decision 53: the demo badge rides with the selection
+    expect(within(chip).getByText('Toshkent shahri')).toBeTruthy()
+    expect(screen.queryByText('Bozor narxlari dinamikasini tahlil qilish')).toBeNull() // the general suggestions give way
+    // only the analyst's keys are sent, and a value that does not parse (2W) is dropped, never replaced
+    const lookup = calls.find((c) => c.path === '/context')
+    expect(new URLSearchParams(lookup?.query ?? '')).toEqual(new URLSearchParams('kind=price_movement&product_key=sugar~ee79ebe7&region=1726'))
+
+    const question = within(chip).getByRole('button', { name: RESOLVED.questions[0] })
+    await waitFor(() => expect(question.hasAttribute('disabled')).toBe(false))
+    await user.click(question)
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/turns'))).toBe(true))
+    const turn = calls.find((c) => c.method === 'POST' && c.path.endsWith('/turns'))
+    expect(turn?.body).toMatchObject({ text: RESOLVED.questions[0], context: { kind: 'price_movement', product_key: 'sugar~ee79ebe7', region: '1726' } })
+    expect(turn?.body).not.toHaveProperty('context.range')
+    // the selection stays with the new session's URL, so a follow-up question keeps it
+    expect(await screen.findByRole('region', { name: 'Savol konteksti' })).toBeTruthy()
+  })
+
+  it('says when a selection does not resolve, and dismissing it brings back the general questions', async () => {
+    stubApi({ context: 404 })
+    const user = userEvent.setup()
+    renderPage('/ai-analyst?ask=product&product_key=sugar~00000000')
+    expect(await screen.findByText('Tanlov tekshiruvdan o‘tmadi')).toBeTruthy()
+    expect(screen.getByText(/sugar~00000000 kuzatuvlarda yo‘q/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Tanlovni olib tashlash' }))
+    expect(await screen.findByText('Bozor narxlari dinamikasini tahlil qilish')).toBeTruthy()
+    expect(screen.queryByText('Tanlov tekshiruvdan o‘tmadi')).toBeNull()
   })
 
   it('explains a missing API key and disables the composer', async () => {
