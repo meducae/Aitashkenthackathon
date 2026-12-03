@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_DRIVERS,
   benchmarkView,
+  comparisonRows,
   diagnosticRows,
   draftFromParams,
   draftProblem,
@@ -102,6 +103,19 @@ describe('run figures', () => {
     expect(keys.slice(0, 3)).toEqual(['freq', 'base_period', 'end_period'])
     expect(keys).not.toContain('oos_skill') // shown as the model check, not as a raw row
     expect(keys).not.toContain('residual_z') // not in this run
+  })
+
+  it('reads the model comparison relative to the driver model, with a one-SE verdict', () => {
+    const rows = comparisonRows(explanationRun())
+    expect(rows.map((r) => [r.model, r.verdict])).toEqual([
+      ['drivers', 'base'],
+      ['drift', 'drivers_better'], // 8.2e-6 > its SE 2.1e-6
+      ['zero_change', 'within'], // 0.8e-6 within its SE 1.9e-6
+      ['seasonal_naive', 'not_scored'],
+    ])
+    expect(rows[1].relativePct).toBeCloseTo(100 * (0.005 / 0.0041 - 1), 10)
+    expect(rows[3].relativePct).toBeNull()
+    expect(comparisonRows(explanationRun({ model_comparison: undefined }))).toEqual([])
   })
 
   it('reads the benchmark membership', () => {

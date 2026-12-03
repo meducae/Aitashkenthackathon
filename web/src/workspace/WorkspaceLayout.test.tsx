@@ -116,6 +116,34 @@ describe('WorkspaceLayout rail', () => {
     }
   })
 
+  it('keeps focus inside the phone drawer, closes it on Escape and returns focus to the menu button', async () => {
+    const user = userEvent.setup()
+    renderAt('/uzex')
+    const menu = screen.getByRole('button', { name: 'Bo‘limlar' })
+    await user.click(menu)
+    const drawer = await screen.findByRole('dialog', { name: 'Bo‘limlar' })
+    expect(document.activeElement).toBe(within(drawer).getByRole('button', { name: 'Yopish' }))
+    // Tab past the last destination wraps inside the drawer; it never reaches the page behind it.
+    const links = within(drawer).getAllByRole('link')
+    for (let i = 0; i < links.length + 3; i++) {
+      await user.tab()
+      expect(drawer.contains(document.activeElement)).toBe(true)
+    }
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // React Aria restores focus on the next frame after the drawer unmounts.
+    await waitFor(() => expect(document.activeElement).toBe(menu))
+  })
+
+  it('closes the phone drawer when a destination is chosen', async () => {
+    const user = userEvent.setup()
+    renderAt('/uzex')
+    await user.click(screen.getByRole('button', { name: 'Bo‘limlar' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Bo‘limlar' })
+    await user.click(within(drawer).getByRole('link', { name: 'Muhim tovarlar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
   it('opens folded when that was the last choice', () => {
     localStorage.setItem(RAIL_COLLAPSED_KEY, '1')
     renderAt('/monitoring')

@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { configure, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
 import { RegionMap, type RegionValue } from './RegionMap'
 import type { RegionMapCanvasProps } from './RegionMapCanvas'
 import { soatoByRegionId } from './regions'
 import { webglAvailable } from './webgl'
+
+// The canvas is a lazy chunk: on a loaded machine its import can take longer than the default second (as the page's).
+configure({ asyncUtilTimeout: 5000 })
 
 // jsdom has no WebGL; the canvas-path tests switch this on and get the stub canvas below instead of MapLibre.
 vi.mock('./webgl', () => ({ webglAvailable: vi.fn(() => false) }))

@@ -8,6 +8,7 @@ import { problemMessage } from '../../api/client'
 import {
   Badge,
   Breadcrumbs,
+  DemoBadge,
   DescriptionList,
   ErrorState,
   NotFoundState,
@@ -19,7 +20,7 @@ import {
 import { formatDate, formatDateTime } from '../../lib/format'
 import { isNotFound, useCase } from './api'
 import { EvidencePanel } from './EvidencePanel'
-import { CLOSED_STATUSES, PRIORITY, STATUS } from './model'
+import { CLOSED_STATUSES, DEMO_CASE_DESCRIPTION, PRIORITY, STATUS } from './model'
 import { NotesPanel } from './NotesPanel'
 import { PriorityPanel } from './PriorityPanel'
 import { HistoryPanel, MembersPanel, ReportsPanel } from './SidePanels'
@@ -108,6 +109,7 @@ export default function CasePage() {
             <Badge tone={PRIORITY[detail.priority].tone} icon={PRIORITY[detail.priority].icon}>
               Ustuvorlik: {PRIORITY[detail.priority].label}
             </Badge>
+            {detail.demo && <DemoBadge size="md" description={DEMO_CASE_DESCRIPTION} />}
           </span>
         }
         actions={<StatusActions detail={detail} />}

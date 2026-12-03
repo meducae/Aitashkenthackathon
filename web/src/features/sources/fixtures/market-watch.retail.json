@@ -1,0 +1,4392 @@
+{
+ "snapshot_id": "snp_p0_check3",
+ "built_at": "2026-12-03T07:04:56.705716+05:00",
+ "request": {
+  "product_id": null,
+  "product_key": null,
+  "dataset_id": null,
+  "market": "retail",
+  "registry": "essential_goods",
+  "region": null,
+  "district": null,
+  "origin": "observed",
+  "include_demo": true,
+  "range_bound": "min",
+  "sparkline_points": 30
+ },
+ "groups": [
+  {
+   "group": "observed",
+   "label": "Kuzatilgan narxlar",
+   "data_classes": [
+    "aggregated_observations"
+   ],
+   "demo": false,
+   "rows": [
+    {
+     "row_id": "narxstat_weekly|beef~07309db5|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "beef",
+     "product_label": "Mol go‘shti",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-510b-7d7d-9068-cd4a0aebeccd"
+     ],
+     "product_key": "beef~07309db5",
+     "spec_label": "Mol go‘shti",
+     "source_label": "Mol go'shti",
+     "label_basis": "catalogue",
+     "dataset_id": "narxstat_weekly",
+     "dataset_label": "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": true,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "week",
+     "geography": "region",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-11-23",
+      "value": "125885484.7783",
+      "value_min": null,
+      "value_max": null,
+      "observations": 14,
+      "entities": 14,
+      "ref": "e74656c593dafd8b",
+      "observation_ids": [
+       "1703:1180:2026-11-23:average_market",
+       "1706:1180:2026-11-23:average_market",
+       "1708:1180:2026-11-23:average_market",
+       "1710:1180:2026-11-23:average_market",
+       "1712:1180:2026-11-23:average_market",
+       "1714:1180:2026-11-23:average_market",
+       "1718:1180:2026-11-23:average_market",
+       "1722:1180:2026-11-23:average_market",
+       "1724:1180:2026-11-23:average_market",
+       "1726:1180:2026-11-23:average_market",
+       "1727:1180:2026-11-23:average_market",
+       "1730:1180:2026-11-23:average_market",
+       "1733:1180:2026-11-23:average_market",
+       "1735:1180:2026-11-23:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-11-16",
+       "comparable": true,
+       "from_value": "125812479.4248",
+       "to_value": "125885484.7783",
+       "abs_change": "73005.3535",
+       "pct_change": 0.058,
+       "entities": 14,
+       "reason": null
+      },
+      {
+       "interval": "1M",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-10-19",
+       "comparable": true,
+       "from_value": "125449722.8332",
+       "to_value": "125885484.7783",
+       "abs_change": "435761.9451",
+       "pct_change": 0.3474,
+       "entities": 14,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2026-09-28",
+       "value": "125269534.1998",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-05",
+       "value": "125409966.1836",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-12",
+       "value": "125409966.1836",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-19",
+       "value": "125449722.8332",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-26",
+       "value": "125463573.2488",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-02",
+       "value": "125553082.0704",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-09",
+       "value": "125741922.1354",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-16",
+       "value": "125812479.4248",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-23",
+       "value": "125885484.7783",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "region",
+      "period": "2026-11-23",
+      "units": 14,
+      "cv": 0.039874,
+      "min_value": "115596238.1238",
+      "max_value": "137117118.0671"
+     },
+     "coverage": {
+      "first_period": "2026-09-28",
+      "last_period": "2026-11-23",
+      "periods_with_data": 9,
+      "periods_in_window": 9,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "narxstat_weekly",
+      "label": "narx.stat.uz: hududlar bo‘yicha haftalik narxlar",
+      "url": "https://narx.stat.uz/data",
+      "attribution": "narx.stat.uz",
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T20:38:15.852065+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": [
+       "Mahsulot darajasi: hududlar bo‘yicha mediana (14 ta)."
+      ]
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "narxstat_weekly|cottonseed_oil~8ae71044|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "cottonseed_oil",
+     "product_label": "Paxta yog‘i",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-510e-7c1c-8128-08b1bd695092",
+      "01a235d5-50f7-717c-bc75-9b735c2bd134"
+     ],
+     "product_key": "cottonseed_oil~8ae71044",
+     "spec_label": "Paxta yog‘i, 1 litr",
+     "source_label": "Paxta yog'i, 1 litr",
+     "label_basis": "source",
+     "dataset_id": "narxstat_weekly",
+     "dataset_label": "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": true,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "week",
+     "geography": "region",
+     "region": null,
+     "district": null,
+     "unit": "l",
+     "price_unit_label": "so‘m/l",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-11-23",
+      "value": "20231.6005",
+      "value_min": null,
+      "value_max": null,
+      "observations": 14,
+      "entities": 14,
+      "ref": "ae3142ba6f5711ac",
+      "observation_ids": [
+       "1703:1301:2026-11-23:average_market",
+       "1706:1301:2026-11-23:average_market",
+       "1708:1301:2026-11-23:average_market",
+       "1710:1301:2026-11-23:average_market",
+       "1712:1301:2026-11-23:average_market",
+       "1714:1301:2026-11-23:average_market",
+       "1718:1301:2026-11-23:average_market",
+       "1722:1301:2026-11-23:average_market",
+       "1724:1301:2026-11-23:average_market",
+       "1726:1301:2026-11-23:average_market",
+       "1727:1301:2026-11-23:average_market",
+       "1730:1301:2026-11-23:average_market",
+       "1733:1301:2026-11-23:average_market",
+       "1735:1301:2026-11-23:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-11-16",
+       "comparable": true,
+       "from_value": "20232.1694",
+       "to_value": "20231.6005",
+       "abs_change": "-0.5689",
+       "pct_change": -0.0028,
+       "entities": 14,
+       "reason": null
+      },
+      {
+       "interval": "1M",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-10-19",
+       "comparable": true,
+       "from_value": "20125.9023",
+       "to_value": "20231.6005",
+       "abs_change": "105.6982",
+       "pct_change": 0.5252,
+       "entities": 14,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2026-09-28",
+       "value": "20092.7865",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-05",
+       "value": "20112.7684",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-12",
+       "value": "20119.9889",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-19",
+       "value": "20125.9023",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-26",
+       "value": "20139.0256",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-02",
+       "value": "20174.0256",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-09",
+       "value": "20214.2724",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-16",
+       "value": "20232.1694",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-23",
+       "value": "20231.6005",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "region",
+      "period": "2026-11-23",
+      "units": 14,
+      "cv": 0.046751,
+      "min_value": "18664.2301",
+      "max_value": "22226.8551"
+     },
+     "coverage": {
+      "first_period": "2026-09-28",
+      "last_period": "2026-11-23",
+      "periods_with_data": 9,
+      "periods_in_window": 9,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "narxstat_weekly",
+      "label": "narx.stat.uz: hududlar bo‘yicha haftalik narxlar",
+      "url": "https://narx.stat.uz/data",
+      "attribution": "narx.stat.uz",
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T20:38:15.852065+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": [
+       "Mahsulot darajasi: hududlar bo‘yicha mediana (14 ta)."
+      ]
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "narxstat_weekly|eggs~8e4a0d89|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "eggs",
+     "product_label": "Tuxum",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-510d-76c9-a6f9-6b7008719e0b"
+     ],
+     "product_key": "eggs~8e4a0d89",
+     "spec_label": "Tuxum, 10 donasi",
+     "source_label": "Tuxum, 10 donasi",
+     "label_basis": "source",
+     "dataset_id": "narxstat_weekly",
+     "dataset_label": "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": true,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "week",
+     "geography": "region",
+     "region": null,
+     "district": null,
+     "unit": "pcs",
+     "price_unit_label": "so‘m/dona",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-11-23",
+      "value": "1301.46",
+      "value_min": null,
+      "value_max": null,
+      "observations": 14,
+      "entities": 14,
+      "ref": "7d2a30cd524b9d27",
+      "observation_ids": [
+       "1703:135:2026-11-23:average_market",
+       "1706:135:2026-11-23:average_market",
+       "1708:135:2026-11-23:average_market",
+       "1710:135:2026-11-23:average_market",
+       "1712:135:2026-11-23:average_market",
+       "1714:135:2026-11-23:average_market",
+       "1718:135:2026-11-23:average_market",
+       "1722:135:2026-11-23:average_market",
+       "1724:135:2026-11-23:average_market",
+       "1726:135:2026-11-23:average_market",
+       "1727:135:2026-11-23:average_market",
+       "1730:135:2026-11-23:average_market",
+       "1733:135:2026-11-23:average_market",
+       "1735:135:2026-11-23:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-11-16",
+       "comparable": true,
+       "from_value": "1292.7783",
+       "to_value": "1301.46",
+       "abs_change": "8.6817",
+       "pct_change": 0.6716,
+       "entities": 14,
+       "reason": null
+      },
+      {
+       "interval": "1M",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-10-19",
+       "comparable": true,
+       "from_value": "1227.8032",
+       "to_value": "1301.46",
+       "abs_change": "73.6568",
+       "pct_change": 5.9991,
+       "entities": 14,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2026-09-28",
+       "value": "1204.6618",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-05",
+       "value": "1219.7966",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-12",
+       "value": "1223.5866",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-19",
+       "value": "1227.8032",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-26",
+       "value": "1232.5884",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-02",
+       "value": "1242.147",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-09",
+       "value": "1260.324",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-16",
+       "value": "1292.7783",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-23",
+       "value": "1301.46",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "region",
+      "period": "2026-11-23",
+      "units": 14,
+      "cv": 0.0386,
+      "min_value": "1270.1077",
+      "max_value": "1433.661"
+     },
+     "coverage": {
+      "first_period": "2026-09-28",
+      "last_period": "2026-11-23",
+      "periods_with_data": 9,
+      "periods_in_window": 9,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "narxstat_weekly",
+      "label": "narx.stat.uz: hududlar bo‘yicha haftalik narxlar",
+      "url": "https://narx.stat.uz/data",
+      "attribution": "narx.stat.uz",
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T20:38:15.852065+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": [
+       "Mahsulot darajasi: hududlar bo‘yicha mediana (14 ta)."
+      ]
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "narxstat_weekly|flour~954ce18c|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "flour",
+     "product_label": "Un",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-5109-7b3f-a100-293c54d3eed5",
+      "01a235d5-50fd-7d94-a960-2b46544ef810"
+     ],
+     "product_key": "flour~954ce18c",
+     "spec_label": "Bug‘doy uni (1-nav)",
+     "source_label": "Birinchi navli bug'doy uni",
+     "label_basis": "catalogue",
+     "dataset_id": "narxstat_weekly",
+     "dataset_label": "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": true,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "week",
+     "geography": "region",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-11-23",
+      "value": "6184284.1128",
+      "value_min": null,
+      "value_max": null,
+      "observations": 14,
+      "entities": 14,
+      "ref": "736435f1d50b3b99",
+      "observation_ids": [
+       "1703:4002:2026-11-23:average_market",
+       "1706:4002:2026-11-23:average_market",
+       "1708:4002:2026-11-23:average_market",
+       "1710:4002:2026-11-23:average_market",
+       "1712:4002:2026-11-23:average_market",
+       "1714:4002:2026-11-23:average_market",
+       "1718:4002:2026-11-23:average_market",
+       "1722:4002:2026-11-23:average_market",
+       "1724:4002:2026-11-23:average_market",
+       "1726:4002:2026-11-23:average_market",
+       "1727:4002:2026-11-23:average_market",
+       "1730:4002:2026-11-23:average_market",
+       "1733:4002:2026-11-23:average_market",
+       "1735:4002:2026-11-23:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-11-16",
+       "comparable": true,
+       "from_value": "6186312.0848",
+       "to_value": "6184284.1128",
+       "abs_change": "-2027.972",
+       "pct_change": -0.0328,
+       "entities": 14,
+       "reason": null
+      },
+      {
+       "interval": "1M",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-10-19",
+       "comparable": true,
+       "from_value": "6168526.99",
+       "to_value": "6184284.1128",
+       "abs_change": "15757.1228",
+       "pct_change": 0.2554,
+       "entities": 14,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2026-09-28",
+       "value": "6184654.3348",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-05",
+       "value": "6184917.4928",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-12",
+       "value": "6169189.0545",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-19",
+       "value": "6168526.99",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-26",
+       "value": "6167118.4204",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-02",
+       "value": "6187381.9791",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-09",
+       "value": "6188616.2806",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-16",
+       "value": "6186312.0848",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-23",
+       "value": "6184284.1128",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "region",
+      "period": "2026-11-23",
+      "units": 14,
+      "cv": 0.084028,
+      "min_value": "5509305.6041",
+      "max_value": "7308621.2399"
+     },
+     "coverage": {
+      "first_period": "2026-09-28",
+      "last_period": "2026-11-23",
+      "periods_with_data": 9,
+      "periods_in_window": 9,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "narxstat_weekly",
+      "label": "narx.stat.uz: hududlar bo‘yicha haftalik narxlar",
+      "url": "https://narx.stat.uz/data",
+      "attribution": "narx.stat.uz",
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T20:38:15.852065+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": [
+       "Mahsulot darajasi: hududlar bo‘yicha mediana (14 ta)."
+      ]
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "narxstat_weekly|flour~a054adfd|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "flour",
+     "product_label": "Un",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-5109-7b3f-a100-293c54d3eed5",
+      "01a235d5-50fd-7d94-a960-2b46544ef810"
+     ],
+     "product_key": "flour~a054adfd",
+     "spec_label": "Bug‘doy uni (oliy nav)",
+     "source_label": "Oliy navli bug'doy uni",
+     "label_basis": "catalogue",
+     "dataset_id": "narxstat_weekly",
+     "dataset_label": "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": true,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "week",
+     "geography": "region",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-11-23",
+      "value": "9173505.7732",
+      "value_min": null,
+      "value_max": null,
+      "observations": 14,
+      "entities": 14,
+      "ref": "b003e536c44a98c9",
+      "observation_ids": [
+       "1703:4001:2026-11-23:average_market",
+       "1706:4001:2026-11-23:average_market",
+       "1708:4001:2026-11-23:average_market",
+       "1710:4001:2026-11-23:average_market",
+       "1712:4001:2026-11-23:average_market",
+       "1714:4001:2026-11-23:average_market",
+       "1718:4001:2026-11-23:average_market",
+       "1722:4001:2026-11-23:average_market",
+       "1724:4001:2026-11-23:average_market",
+       "1726:4001:2026-11-23:average_market",
+       "1727:4001:2026-11-23:average_market",
+       "1730:4001:2026-11-23:average_market",
+       "1733:4001:2026-11-23:average_market",
+       "1735:4001:2026-11-23:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-11-16",
+       "comparable": true,
+       "from_value": "9176348.264",
+       "to_value": "9173505.7732",
+       "abs_change": "-2842.4908",
+       "pct_change": -0.031,
+       "entities": 14,
+       "reason": null
+      },
+      {
+       "interval": "1M",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-10-19",
+       "comparable": true,
+       "from_value": "9164671.6606",
+       "to_value": "9173505.7732",
+       "abs_change": "8834.1126",
+       "pct_change": 0.0964,
+       "entities": 14,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2026-09-28",
+       "value": "9111116.1266",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-05",
+       "value": "9167968.8742",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-12",
+       "value": "9170868.0583",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-19",
+       "value": "9164671.6606",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-26",
+       "value": "9164363.7393",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-02",
+       "value": "9178577.8666",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-09",
+       "value": "9175432.5263",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-16",
+       "value": "9176348.264",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-23",
+       "value": "9173505.7732",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "region",
+      "period": "2026-11-23",
+      "units": 14,
+      "cv": 0.075421,
+      "min_value": "8069217.366",
+      "max_value": "10735286.7542"
+     },
+     "coverage": {
+      "first_period": "2026-09-28",
+      "last_period": "2026-11-23",
+      "periods_with_data": 9,
+      "periods_in_window": 9,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "narxstat_weekly",
+      "label": "narx.stat.uz: hududlar bo‘yicha haftalik narxlar",
+      "url": "https://narx.stat.uz/data",
+      "attribution": "narx.stat.uz",
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T20:38:15.852065+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": [
+       "Mahsulot darajasi: hududlar bo‘yicha mediana (14 ta)."
+      ]
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "narxstat_weekly|poultry~ca82339f|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "poultry",
+     "product_label": "Parranda go‘shti",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-510c-78d8-9a9c-4229db01071e"
+     ],
+     "product_key": "poultry~ca82339f",
+     "spec_label": "Tovuq go‘shti",
+     "source_label": "Tovuq go'shti",
+     "label_basis": "source",
+     "dataset_id": "narxstat_weekly",
+     "dataset_label": "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": true,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "week",
+     "geography": "region",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-11-23",
+      "value": "31914060.5312",
+      "value_min": null,
+      "value_max": null,
+      "observations": 14,
+      "entities": 14,
+      "ref": "7bfc0d2c0b30bb85",
+      "observation_ids": [
+       "1703:1220:2026-11-23:average_market",
+       "1706:1220:2026-11-23:average_market",
+       "1708:1220:2026-11-23:average_market",
+       "1710:1220:2026-11-23:average_market",
+       "1712:1220:2026-11-23:average_market",
+       "1714:1220:2026-11-23:average_market",
+       "1718:1220:2026-11-23:average_market",
+       "1722:1220:2026-11-23:average_market",
+       "1724:1220:2026-11-23:average_market",
+       "1726:1220:2026-11-23:average_market",
+       "1727:1220:2026-11-23:average_market",
+       "1730:1220:2026-11-23:average_market",
+       "1733:1220:2026-11-23:average_market",
+       "1735:1220:2026-11-23:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-11-16",
+       "comparable": true,
+       "from_value": "31992664.7384",
+       "to_value": "31914060.5312",
+       "abs_change": "-78604.2072",
+       "pct_change": -0.2457,
+       "entities": 14,
+       "reason": null
+      },
+      {
+       "interval": "1M",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-10-19",
+       "comparable": true,
+       "from_value": "32004289.7728",
+       "to_value": "31914060.5312",
+       "abs_change": "-90229.2416",
+       "pct_change": -0.2819,
+       "entities": 14,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2026-09-28",
+       "value": "31950411.8066",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-05",
+       "value": "31962531.7868",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-12",
+       "value": "31980963.8799",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-19",
+       "value": "32004289.7728",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-26",
+       "value": "31988248.1061",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-02",
+       "value": "31968592.2348",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-09",
+       "value": "31956792.529",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-16",
+       "value": "31992664.7384",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-23",
+       "value": "31914060.5312",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "region",
+      "period": "2026-11-23",
+      "units": 14,
+      "cv": 0.060033,
+      "min_value": "29925385.4333",
+      "max_value": "36438446.4739"
+     },
+     "coverage": {
+      "first_period": "2026-09-28",
+      "last_period": "2026-11-23",
+      "periods_with_data": 9,
+      "periods_in_window": 9,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "narxstat_weekly",
+      "label": "narx.stat.uz: hududlar bo‘yicha haftalik narxlar",
+      "url": "https://narx.stat.uz/data",
+      "attribution": "narx.stat.uz",
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T20:38:15.852065+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": [
+       "Mahsulot darajasi: hududlar bo‘yicha mediana (14 ta)."
+      ]
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "narxstat_weekly|rice~36be0cc8|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "rice",
+     "product_label": "Guruch",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-5110-7f4b-a7db-5897a0f251c9"
+     ],
+     "product_key": "rice~36be0cc8",
+     "spec_label": "Guruch",
+     "source_label": "Guruch",
+     "label_basis": "catalogue",
+     "dataset_id": "narxstat_weekly",
+     "dataset_label": "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": true,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "week",
+     "geography": "region",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-11-23",
+      "value": "15164187.2312",
+      "value_min": null,
+      "value_max": null,
+      "observations": 14,
+      "entities": 14,
+      "ref": "8663a089f5e56b14",
+      "observation_ids": [
+       "1703:100:2026-11-23:average_market",
+       "1706:100:2026-11-23:average_market",
+       "1708:100:2026-11-23:average_market",
+       "1710:100:2026-11-23:average_market",
+       "1712:100:2026-11-23:average_market",
+       "1714:100:2026-11-23:average_market",
+       "1718:100:2026-11-23:average_market",
+       "1722:100:2026-11-23:average_market",
+       "1724:100:2026-11-23:average_market",
+       "1726:100:2026-11-23:average_market",
+       "1727:100:2026-11-23:average_market",
+       "1730:100:2026-11-23:average_market",
+       "1733:100:2026-11-23:average_market",
+       "1735:100:2026-11-23:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-11-16",
+       "comparable": true,
+       "from_value": "15187910.1109",
+       "to_value": "15164187.2312",
+       "abs_change": "-23722.8797",
+       "pct_change": -0.1562,
+       "entities": 14,
+       "reason": null
+      },
+      {
+       "interval": "1M",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-10-19",
+       "comparable": true,
+       "from_value": "15208478.2276",
+       "to_value": "15164187.2312",
+       "abs_change": "-44290.9964",
+       "pct_change": -0.2912,
+       "entities": 14,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2026-09-28",
+       "value": "15192467.906",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-05",
+       "value": "15187154.6193",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-12",
+       "value": "15200194.7348",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-19",
+       "value": "15208478.2276",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-26",
+       "value": "15206618.5248",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-02",
+       "value": "15205492.0482",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-09",
+       "value": "15211787.7077",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-16",
+       "value": "15187910.1109",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-23",
+       "value": "15164187.2312",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "region",
+      "period": "2026-11-23",
+      "units": 14,
+      "cv": 0.105922,
+      "min_value": "11162545.9766",
+      "max_value": "17678146.8523"
+     },
+     "coverage": {
+      "first_period": "2026-09-28",
+      "last_period": "2026-11-23",
+      "periods_with_data": 9,
+      "periods_in_window": 9,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "narxstat_weekly",
+      "label": "narx.stat.uz: hududlar bo‘yicha haftalik narxlar",
+      "url": "https://narx.stat.uz/data",
+      "attribution": "narx.stat.uz",
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T20:38:15.852065+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": [
+       "Mahsulot darajasi: hududlar bo‘yicha mediana (14 ta)."
+      ]
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "narxstat_weekly|sugar~25740219|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "sugar",
+     "product_label": "Shakar",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-5111-79b2-a667-d99b885e22c8",
+      "01a235d5-50f1-712a-9ea1-d36ddb6f7aec"
+     ],
+     "product_key": "sugar~25740219",
+     "spec_label": "Shakar",
+     "source_label": "Shakar",
+     "label_basis": "catalogue",
+     "dataset_id": "narxstat_weekly",
+     "dataset_label": "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": true,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "week",
+     "geography": "region",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-11-23",
+      "value": "12222711.8438",
+      "value_min": null,
+      "value_max": null,
+      "observations": 14,
+      "entities": 14,
+      "ref": "931f96a91d086d49",
+      "observation_ids": [
+       "1703:174:2026-11-23:average_market",
+       "1706:174:2026-11-23:average_market",
+       "1708:174:2026-11-23:average_market",
+       "1710:174:2026-11-23:average_market",
+       "1712:174:2026-11-23:average_market",
+       "1714:174:2026-11-23:average_market",
+       "1718:174:2026-11-23:average_market",
+       "1722:174:2026-11-23:average_market",
+       "1724:174:2026-11-23:average_market",
+       "1726:174:2026-11-23:average_market",
+       "1727:174:2026-11-23:average_market",
+       "1730:174:2026-11-23:average_market",
+       "1733:174:2026-11-23:average_market",
+       "1735:174:2026-11-23:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-11-16",
+       "comparable": true,
+       "from_value": "12300981.0745",
+       "to_value": "12222711.8438",
+       "abs_change": "-78269.2307",
+       "pct_change": -0.6363,
+       "entities": 14,
+       "reason": null
+      },
+      {
+       "interval": "1M",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-10-19",
+       "comparable": true,
+       "from_value": "12430058.8235",
+       "to_value": "12222711.8438",
+       "abs_change": "-207346.9797",
+       "pct_change": -1.6681,
+       "entities": 14,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2026-09-28",
+       "value": "12655261.4312",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-05",
+       "value": "12603607.0195",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-12",
+       "value": "12514492.8498",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-19",
+       "value": "12430058.8235",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-26",
+       "value": "12322717.0542",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-02",
+       "value": "12272253.2468",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-09",
+       "value": "12303482.302",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-16",
+       "value": "12300981.0745",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-23",
+       "value": "12222711.8438",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "region",
+      "period": "2026-11-23",
+      "units": 14,
+      "cv": 0.024149,
+      "min_value": "11697291.6667",
+      "max_value": "12784282.5386"
+     },
+     "coverage": {
+      "first_period": "2026-09-28",
+      "last_period": "2026-11-23",
+      "periods_with_data": 9,
+      "periods_in_window": 9,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "narxstat_weekly",
+      "label": "narx.stat.uz: hududlar bo‘yicha haftalik narxlar",
+      "url": "https://narx.stat.uz/data",
+      "attribution": "narx.stat.uz",
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T20:38:15.852065+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": [
+       "Mahsulot darajasi: hududlar bo‘yicha mediana (14 ta)."
+      ]
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "narxstat_weekly|sunflower_oil~5a7eab86|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "sunflower_oil",
+     "product_label": "Kungaboqar yog‘i",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-510f-7ab9-a445-e4f4133369ba"
+     ],
+     "product_key": "sunflower_oil~5a7eab86",
+     "spec_label": "Kungaboqar yog‘i, 1 litr",
+     "source_label": "Kungaboqar yog'i, 1 litr",
+     "label_basis": "source",
+     "dataset_id": "narxstat_weekly",
+     "dataset_label": "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": true,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "week",
+     "geography": "region",
+     "region": null,
+     "district": null,
+     "unit": "l",
+     "price_unit_label": "so‘m/l",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-11-23",
+      "value": "21475.9647",
+      "value_min": null,
+      "value_max": null,
+      "observations": 14,
+      "entities": 14,
+      "ref": "6ed4ab43327a594d",
+      "observation_ids": [
+       "1703:1302:2026-11-23:average_market",
+       "1706:1302:2026-11-23:average_market",
+       "1708:1302:2026-11-23:average_market",
+       "1710:1302:2026-11-23:average_market",
+       "1712:1302:2026-11-23:average_market",
+       "1714:1302:2026-11-23:average_market",
+       "1718:1302:2026-11-23:average_market",
+       "1722:1302:2026-11-23:average_market",
+       "1724:1302:2026-11-23:average_market",
+       "1726:1302:2026-11-23:average_market",
+       "1727:1302:2026-11-23:average_market",
+       "1730:1302:2026-11-23:average_market",
+       "1733:1302:2026-11-23:average_market",
+       "1735:1302:2026-11-23:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-11-16",
+       "comparable": true,
+       "from_value": "21467.9786",
+       "to_value": "21475.9647",
+       "abs_change": "7.9861",
+       "pct_change": 0.0372,
+       "entities": 14,
+       "reason": null
+      },
+      {
+       "interval": "1M",
+       "basis": "week",
+       "to_period": "2026-11-23",
+       "from_period": "2026-10-19",
+       "comparable": true,
+       "from_value": "21366.597",
+       "to_value": "21475.9647",
+       "abs_change": "109.3677",
+       "pct_change": 0.5119,
+       "entities": 14,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2026-09-28",
+       "value": "21298.7911",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-05",
+       "value": "21371.9495",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-12",
+       "value": "21367.1418",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-19",
+       "value": "21366.597",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-26",
+       "value": "21380.2321",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-02",
+       "value": "21401.2215",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-09",
+       "value": "21430.788",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-16",
+       "value": "21467.9786",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-11-23",
+       "value": "21475.9647",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "region",
+      "period": "2026-11-23",
+      "units": 14,
+      "cv": 0.04301,
+      "min_value": "20833.6772",
+      "max_value": "24673.482"
+     },
+     "coverage": {
+      "first_period": "2026-09-28",
+      "last_period": "2026-11-23",
+      "periods_with_data": 9,
+      "periods_in_window": 9,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "narxstat_weekly",
+      "label": "narx.stat.uz: hududlar bo‘yicha haftalik narxlar",
+      "url": "https://narx.stat.uz/data",
+      "attribution": "narx.stat.uz",
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T20:38:15.852065+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": [
+       "Mahsulot darajasi: hududlar bo‘yicha mediana (14 ta)."
+      ]
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "siat_3780|beef~177ec004|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "beef",
+     "product_label": "Mol go‘shti",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-510b-7d7d-9068-cd4a0aebeccd"
+     ],
+     "product_key": "beef~177ec004",
+     "spec_label": "Mol go‘shti",
+     "source_label": "Mol go'shti",
+     "label_basis": "catalogue",
+     "dataset_id": "siat_3780",
+     "dataset_label": "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": false,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "month",
+     "geography": "city",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-10-01",
+      "value": "134802000",
+      "value_min": null,
+      "value_max": null,
+      "observations": 1,
+      "entities": 1,
+      "ref": "cd347caf07b7722c",
+      "observation_ids": [
+       "017:2026-10-01:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "month",
+       "to_period": "2026-10-01",
+       "from_period": "2026-09-01",
+       "comparable": true,
+       "from_value": "132088000",
+       "to_value": "134802000",
+       "abs_change": "2714000",
+       "pct_change": 2.0547,
+       "entities": 1,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2024-05-01",
+       "value": "80540000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-06-01",
+       "value": "82234000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-07-01",
+       "value": "83440000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-08-01",
+       "value": "87899000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-09-01",
+       "value": "90187000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-10-01",
+       "value": "92045000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-11-01",
+       "value": "92141000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-12-01",
+       "value": "92487000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-01-01",
+       "value": "93377000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-02-01",
+       "value": "95965000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-03-01",
+       "value": "108590000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-04-01",
+       "value": "111312000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-05-01",
+       "value": "112691000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-06-01",
+       "value": "112698000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-07-01",
+       "value": "114718000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-08-01",
+       "value": "112933000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-09-01",
+       "value": "113341000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-10-01",
+       "value": "114821000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-11-01",
+       "value": "115206000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-12-01",
+       "value": "116466000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-01-01",
+       "value": "117845000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-02-01",
+       "value": "121192000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-03-01",
+       "value": "122831000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-04-01",
+       "value": "127269000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-05-01",
+       "value": "130291000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-06-01",
+       "value": "132366000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-07-01",
+       "value": "131396000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-08-01",
+       "value": "130887000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-09-01",
+       "value": "132088000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-01",
+       "value": "134802000",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "city",
+      "period": "2026-10-01",
+      "units": 1,
+      "cv": null,
+      "min_value": "134802000",
+      "max_value": "134802000"
+     },
+     "coverage": {
+      "first_period": "2013-01-01",
+      "last_period": "2026-10-01",
+      "periods_with_data": 30,
+      "periods_in_window": 30,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "siat_3780",
+      "label": "SIAT 3780: Toshkent bozorlaridagi o‘rtacha narxlar",
+      "url": "https://siat.stat.uz/data/3780/",
+      "attribution": null,
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T13:35:00.875566+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": []
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "siat_3780|cottonseed_oil~679ec6ae|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "cottonseed_oil",
+     "product_label": "Paxta yog‘i",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-510e-7c1c-8128-08b1bd695092",
+      "01a235d5-50f7-717c-bc75-9b735c2bd134"
+     ],
+     "product_key": "cottonseed_oil~679ec6ae",
+     "spec_label": "Paxta yog‘i (1 litr)",
+     "source_label": "Paxta yog'i (1 litr)",
+     "label_basis": "source",
+     "dataset_id": "siat_3780",
+     "dataset_label": "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": false,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "month",
+     "geography": "city",
+     "region": null,
+     "district": null,
+     "unit": "l",
+     "price_unit_label": "so‘m/l",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-10-01",
+      "value": "21987",
+      "value_min": null,
+      "value_max": null,
+      "observations": 1,
+      "entities": 1,
+      "ref": "ed15cf84f5677d5f",
+      "observation_ids": [
+       "035:2026-10-01:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "month",
+       "to_period": "2026-10-01",
+       "from_period": "2026-09-01",
+       "comparable": true,
+       "from_value": "21987",
+       "to_value": "21987",
+       "abs_change": "0",
+       "pct_change": 0.0,
+       "entities": 1,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2024-05-01",
+       "value": "14954",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-06-01",
+       "value": "14930",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-07-01",
+       "value": "15109",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-08-01",
+       "value": "15489",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-09-01",
+       "value": "15935",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-10-01",
+       "value": "16159",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-11-01",
+       "value": "16886",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-12-01",
+       "value": "18134",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-01-01",
+       "value": "18466",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-02-01",
+       "value": "18493",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-03-01",
+       "value": "18839",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-04-01",
+       "value": "19358",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-05-01",
+       "value": "19950",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-06-01",
+       "value": "20149",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-07-01",
+       "value": "20469",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-08-01",
+       "value": "21138",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-09-01",
+       "value": "21158",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-10-01",
+       "value": "21278",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-11-01",
+       "value": "21476",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-12-01",
+       "value": "21536",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-01-01",
+       "value": "21691",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-02-01",
+       "value": "21747",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-03-01",
+       "value": "21852",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-04-01",
+       "value": "21856",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-05-01",
+       "value": "21874",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-06-01",
+       "value": "21976",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-07-01",
+       "value": "21988",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-08-01",
+       "value": "21936",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-09-01",
+       "value": "21987",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-01",
+       "value": "21987",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "city",
+      "period": "2026-10-01",
+      "units": 1,
+      "cv": null,
+      "min_value": "21987",
+      "max_value": "21987"
+     },
+     "coverage": {
+      "first_period": "2022-01-01",
+      "last_period": "2026-10-01",
+      "periods_with_data": 30,
+      "periods_in_window": 30,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "siat_3780",
+      "label": "SIAT 3780: Toshkent bozorlaridagi o‘rtacha narxlar",
+      "url": "https://siat.stat.uz/data/3780/",
+      "attribution": null,
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T13:35:00.875566+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": []
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "siat_3780|eggs~66befcfd|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "eggs",
+     "product_label": "Tuxum",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-510d-76c9-a6f9-6b7008719e0b"
+     ],
+     "product_key": "eggs~66befcfd",
+     "spec_label": "Tuxum (10 dona)",
+     "source_label": "Tuxum (10 dona)",
+     "label_basis": "source",
+     "dataset_id": "siat_3780",
+     "dataset_label": "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": false,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "month",
+     "geography": "city",
+     "region": null,
+     "district": null,
+     "unit": "pcs",
+     "price_unit_label": "so‘m/dona",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-10-01",
+      "value": "1346.5",
+      "value_min": null,
+      "value_max": null,
+      "observations": 1,
+      "entities": 1,
+      "ref": "b097eeca47921ffa",
+      "observation_ids": [
+       "034:2026-10-01:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "month",
+       "to_period": "2026-10-01",
+       "from_period": "2026-09-01",
+       "comparable": true,
+       "from_value": "1299.2",
+       "to_value": "1346.5",
+       "abs_change": "47.3",
+       "pct_change": 3.6407,
+       "entities": 1,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2024-05-01",
+       "value": "1326.4",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-06-01",
+       "value": "1266.5",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-07-01",
+       "value": "1237",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-08-01",
+       "value": "1238.7",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-09-01",
+       "value": "1248.6",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-10-01",
+       "value": "1271.5",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-11-01",
+       "value": "1295.8",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-12-01",
+       "value": "1414.4",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-01-01",
+       "value": "1283.8",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-02-01",
+       "value": "1217.2",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-03-01",
+       "value": "1259.8",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-04-01",
+       "value": "1190.6",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-05-01",
+       "value": "1142",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-06-01",
+       "value": "1167.6",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-07-01",
+       "value": "1156.8",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-08-01",
+       "value": "1175",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-09-01",
+       "value": "1244.4",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-10-01",
+       "value": "1285.8",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-11-01",
+       "value": "1310.6",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-12-01",
+       "value": "1309.8",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-01-01",
+       "value": "1322.3",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-02-01",
+       "value": "1322.1",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-03-01",
+       "value": "1327.1",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-04-01",
+       "value": "1302.2",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-05-01",
+       "value": "1302.6",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-06-01",
+       "value": "1327.3",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-07-01",
+       "value": "1268.3",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-08-01",
+       "value": "1256.1",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-09-01",
+       "value": "1299.2",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-01",
+       "value": "1346.5",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "city",
+      "period": "2026-10-01",
+      "units": 1,
+      "cv": null,
+      "min_value": "1346.5",
+      "max_value": "1346.5"
+     },
+     "coverage": {
+      "first_period": "2013-01-01",
+      "last_period": "2026-10-01",
+      "periods_with_data": 30,
+      "periods_in_window": 30,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "siat_3780",
+      "label": "SIAT 3780: Toshkent bozorlaridagi o‘rtacha narxlar",
+      "url": "https://siat.stat.uz/data/3780/",
+      "attribution": null,
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T13:35:00.875566+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": []
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "siat_3780|flour~40e10e25|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "flour",
+     "product_label": "Un",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-5109-7b3f-a100-293c54d3eed5",
+      "01a235d5-50fd-7d94-a960-2b46544ef810"
+     ],
+     "product_key": "flour~40e10e25",
+     "spec_label": "Bug‘doy uni (1-nav)",
+     "source_label": "1-navli bug'doy uni",
+     "label_basis": "catalogue",
+     "dataset_id": "siat_3780",
+     "dataset_label": "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": false,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "month",
+     "geography": "city",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-10-01",
+      "value": "7377000",
+      "value_min": null,
+      "value_max": null,
+      "observations": 1,
+      "entities": 1,
+      "ref": "2e72929dead2f5e1",
+      "observation_ids": [
+       "0012:2026-10-01:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "month",
+       "to_period": "2026-10-01",
+       "from_period": "2026-09-01",
+       "comparable": true,
+       "from_value": "7360000",
+       "to_value": "7377000",
+       "abs_change": "17000",
+       "pct_change": 0.231,
+       "entities": 1,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2024-05-01",
+       "value": "7575000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-06-01",
+       "value": "7499000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-07-01",
+       "value": "7558000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-08-01",
+       "value": "7594000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-09-01",
+       "value": "7668000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-10-01",
+       "value": "7683000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-11-01",
+       "value": "7556000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-12-01",
+       "value": "7340000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-01-01",
+       "value": "7301000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-02-01",
+       "value": "7282000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-03-01",
+       "value": "7300000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-04-01",
+       "value": "6938000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-05-01",
+       "value": "6964000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-06-01",
+       "value": "7313000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-07-01",
+       "value": "7351000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-08-01",
+       "value": "7326000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-09-01",
+       "value": "7165000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-10-01",
+       "value": "7203000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-11-01",
+       "value": "7221000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-12-01",
+       "value": "7241000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-01-01",
+       "value": "7284000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-02-01",
+       "value": "7193000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-03-01",
+       "value": "7210000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-04-01",
+       "value": "7235000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-05-01",
+       "value": "7249000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-06-01",
+       "value": "7295000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-07-01",
+       "value": "7347000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-08-01",
+       "value": "7353000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-09-01",
+       "value": "7360000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-01",
+       "value": "7377000",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "city",
+      "period": "2026-10-01",
+      "units": 1,
+      "cv": null,
+      "min_value": "7377000",
+      "max_value": "7377000"
+     },
+     "coverage": {
+      "first_period": "2022-01-01",
+      "last_period": "2026-10-01",
+      "periods_with_data": 30,
+      "periods_in_window": 30,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "siat_3780",
+      "label": "SIAT 3780: Toshkent bozorlaridagi o‘rtacha narxlar",
+      "url": "https://siat.stat.uz/data/3780/",
+      "attribution": null,
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T13:35:00.875566+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": []
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "siat_3780|flour~76ed80f0|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "flour",
+     "product_label": "Un",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-5109-7b3f-a100-293c54d3eed5",
+      "01a235d5-50fd-7d94-a960-2b46544ef810"
+     ],
+     "product_key": "flour~76ed80f0",
+     "spec_label": "Bug‘doy uni (oliy nav)",
+     "source_label": "Oliy navli bug'doy uni",
+     "label_basis": "catalogue",
+     "dataset_id": "siat_3780",
+     "dataset_label": "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": false,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "month",
+     "geography": "city",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-10-01",
+      "value": "10621000",
+      "value_min": null,
+      "value_max": null,
+      "observations": 1,
+      "entities": 1,
+      "ref": "73edca1856b72aac",
+      "observation_ids": [
+       "011:2026-10-01:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "month",
+       "to_period": "2026-10-01",
+       "from_period": "2026-09-01",
+       "comparable": true,
+       "from_value": "10589000",
+       "to_value": "10621000",
+       "abs_change": "32000",
+       "pct_change": 0.3022,
+       "entities": 1,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2024-05-01",
+       "value": "9723000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-06-01",
+       "value": "9710000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-07-01",
+       "value": "9742000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-08-01",
+       "value": "9789000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-09-01",
+       "value": "9960000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-10-01",
+       "value": "10086000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-11-01",
+       "value": "10027000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-12-01",
+       "value": "10105000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-01-01",
+       "value": "10140000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-02-01",
+       "value": "10148000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-03-01",
+       "value": "10102000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-04-01",
+       "value": "10111000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-05-01",
+       "value": "10349000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-06-01",
+       "value": "10354000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-07-01",
+       "value": "10400000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-08-01",
+       "value": "10402000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-09-01",
+       "value": "10240000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-10-01",
+       "value": "10280000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-11-01",
+       "value": "10252000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-12-01",
+       "value": "10238000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-01-01",
+       "value": "10274000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-02-01",
+       "value": "10310000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-03-01",
+       "value": "10423000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-04-01",
+       "value": "10443000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-05-01",
+       "value": "10474000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-06-01",
+       "value": "10509000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-07-01",
+       "value": "10649000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-08-01",
+       "value": "10578000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-09-01",
+       "value": "10589000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-01",
+       "value": "10621000",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "city",
+      "period": "2026-10-01",
+      "units": 1,
+      "cv": null,
+      "min_value": "10621000",
+      "max_value": "10621000"
+     },
+     "coverage": {
+      "first_period": "2014-01-01",
+      "last_period": "2026-10-01",
+      "periods_with_data": 30,
+      "periods_in_window": 30,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "siat_3780",
+      "label": "SIAT 3780: Toshkent bozorlaridagi o‘rtacha narxlar",
+      "url": "https://siat.stat.uz/data/3780/",
+      "attribution": null,
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T13:35:00.875566+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": []
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "siat_3780|poultry~bd1d4a1d|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "poultry",
+     "product_label": "Parranda go‘shti",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-510c-78d8-9a9c-4229db01071e"
+     ],
+     "product_key": "poultry~bd1d4a1d",
+     "spec_label": "Tovuq go‘shti",
+     "source_label": "Tovuq go'shti",
+     "label_basis": "source",
+     "dataset_id": "siat_3780",
+     "dataset_label": "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": false,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "month",
+     "geography": "city",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-10-01",
+      "value": "35849000",
+      "value_min": null,
+      "value_max": null,
+      "observations": 1,
+      "entities": 1,
+      "ref": "6d68521843d92b26",
+      "observation_ids": [
+       "022:2026-10-01:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "month",
+       "to_period": "2026-10-01",
+       "from_period": "2026-09-01",
+       "comparable": true,
+       "from_value": "34882000",
+       "to_value": "35849000",
+       "abs_change": "967000",
+       "pct_change": 2.7722,
+       "entities": 1,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2024-05-01",
+       "value": "33712000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-06-01",
+       "value": "33567000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-07-01",
+       "value": "33292000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-08-01",
+       "value": "33461000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-09-01",
+       "value": "33786000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-10-01",
+       "value": "34297000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-11-01",
+       "value": "34369000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-12-01",
+       "value": "34295000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-01-01",
+       "value": "34385000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-02-01",
+       "value": "34308000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-03-01",
+       "value": "34516000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-04-01",
+       "value": "34310000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-05-01",
+       "value": "33887000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-06-01",
+       "value": "34151000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-07-01",
+       "value": "34925000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-08-01",
+       "value": "36637000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-09-01",
+       "value": "37368000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-10-01",
+       "value": "36606000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-11-01",
+       "value": "35962000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-12-01",
+       "value": "35768000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-01-01",
+       "value": "35962000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-02-01",
+       "value": "36265000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-03-01",
+       "value": "36284000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-04-01",
+       "value": "36079000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-05-01",
+       "value": "35529000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-06-01",
+       "value": "34962000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-07-01",
+       "value": "34528000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-08-01",
+       "value": "34576000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-09-01",
+       "value": "34882000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-01",
+       "value": "35849000",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "city",
+      "period": "2026-10-01",
+      "units": 1,
+      "cv": null,
+      "min_value": "35849000",
+      "max_value": "35849000"
+     },
+     "coverage": {
+      "first_period": "2019-01-01",
+      "last_period": "2026-10-01",
+      "periods_with_data": 30,
+      "periods_in_window": 30,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "siat_3780",
+      "label": "SIAT 3780: Toshkent bozorlaridagi o‘rtacha narxlar",
+      "url": "https://siat.stat.uz/data/3780/",
+      "attribution": null,
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T13:35:00.875566+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": []
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "siat_3780|rice~c68c2805|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "rice",
+     "product_label": "Guruch",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-5110-7f4b-a7db-5897a0f251c9"
+     ],
+     "product_key": "rice~c68c2805",
+     "spec_label": "Guruch",
+     "source_label": "Guruch",
+     "label_basis": "catalogue",
+     "dataset_id": "siat_3780",
+     "dataset_label": "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": false,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "month",
+     "geography": "city",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-10-01",
+      "value": "17652000",
+      "value_min": null,
+      "value_max": null,
+      "observations": 1,
+      "entities": 1,
+      "ref": "a5b26dae02758e92",
+      "observation_ids": [
+       "001:2026-10-01:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "month",
+       "to_period": "2026-10-01",
+       "from_period": "2026-09-01",
+       "comparable": true,
+       "from_value": "17615000",
+       "to_value": "17652000",
+       "abs_change": "37000",
+       "pct_change": 0.21,
+       "entities": 1,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2024-05-01",
+       "value": "22312000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-06-01",
+       "value": "22429000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-07-01",
+       "value": "22701000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-08-01",
+       "value": "22831000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-09-01",
+       "value": "22944000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-10-01",
+       "value": "22380000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-11-01",
+       "value": "21321000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-12-01",
+       "value": "20879000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-01-01",
+       "value": "20724000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-02-01",
+       "value": "20679000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-03-01",
+       "value": "20601000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-04-01",
+       "value": "20668000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-05-01",
+       "value": "20248000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-06-01",
+       "value": "20335000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-07-01",
+       "value": "20411000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-08-01",
+       "value": "20344000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-09-01",
+       "value": "20265000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-10-01",
+       "value": "19974000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-11-01",
+       "value": "19210000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-12-01",
+       "value": "18376000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-01-01",
+       "value": "17833000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-02-01",
+       "value": "17773000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-03-01",
+       "value": "17573000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-04-01",
+       "value": "17443000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-05-01",
+       "value": "17206000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-06-01",
+       "value": "17034000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-07-01",
+       "value": "17490000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-08-01",
+       "value": "17545000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-09-01",
+       "value": "17615000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-01",
+       "value": "17652000",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "city",
+      "period": "2026-10-01",
+      "units": 1,
+      "cv": null,
+      "min_value": "17652000",
+      "max_value": "17652000"
+     },
+     "coverage": {
+      "first_period": "2013-01-01",
+      "last_period": "2026-10-01",
+      "periods_with_data": 30,
+      "periods_in_window": 30,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "siat_3780",
+      "label": "SIAT 3780: Toshkent bozorlaridagi o‘rtacha narxlar",
+      "url": "https://siat.stat.uz/data/3780/",
+      "attribution": null,
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T13:35:00.875566+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": []
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "siat_3780|sugar~62e875a1|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "sugar",
+     "product_label": "Shakar",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-5111-79b2-a667-d99b885e22c8",
+      "01a235d5-50f1-712a-9ea1-d36ddb6f7aec"
+     ],
+     "product_key": "sugar~62e875a1",
+     "spec_label": "Shakar",
+     "source_label": "Shakar",
+     "label_basis": "catalogue",
+     "dataset_id": "siat_3780",
+     "dataset_label": "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": false,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "month",
+     "geography": "city",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-10-01",
+      "value": "12211000",
+      "value_min": null,
+      "value_max": null,
+      "observations": 1,
+      "entities": 1,
+      "ref": "2198feb6af4bf377",
+      "observation_ids": [
+       "073:2026-10-01:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "month",
+       "to_period": "2026-10-01",
+       "from_period": "2026-09-01",
+       "comparable": true,
+       "from_value": "12909000",
+       "to_value": "12211000",
+       "abs_change": "-698000",
+       "pct_change": -5.4071,
+       "entities": 1,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2024-05-01",
+       "value": "14354000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-06-01",
+       "value": "14485000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-07-01",
+       "value": "14507000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-08-01",
+       "value": "14485000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-09-01",
+       "value": "14514000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-10-01",
+       "value": "14411000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-11-01",
+       "value": "14109000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-12-01",
+       "value": "13615000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-01-01",
+       "value": "13492000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-02-01",
+       "value": "13332000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-03-01",
+       "value": "13441000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-04-01",
+       "value": "13436000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-05-01",
+       "value": "13615000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-06-01",
+       "value": "13964000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-07-01",
+       "value": "13858000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-08-01",
+       "value": "13802000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-09-01",
+       "value": "13568000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-10-01",
+       "value": "12848000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-11-01",
+       "value": "12700000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-12-01",
+       "value": "12572000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-01-01",
+       "value": "12616000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-02-01",
+       "value": "12976000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-03-01",
+       "value": "13130000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-04-01",
+       "value": "13346000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-05-01",
+       "value": "13386000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-06-01",
+       "value": "13481000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-07-01",
+       "value": "13283000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-08-01",
+       "value": "13207000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-09-01",
+       "value": "12909000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-01",
+       "value": "12211000",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "city",
+      "period": "2026-10-01",
+      "units": 1,
+      "cv": null,
+      "min_value": "12211000",
+      "max_value": "12211000"
+     },
+     "coverage": {
+      "first_period": "2022-01-01",
+      "last_period": "2026-10-01",
+      "periods_with_data": 30,
+      "periods_in_window": 30,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "siat_3780",
+      "label": "SIAT 3780: Toshkent bozorlaridagi o‘rtacha narxlar",
+      "url": "https://siat.stat.uz/data/3780/",
+      "attribution": null,
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T13:35:00.875566+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": []
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "siat_3780|sunflower_oil~4905b5dc|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "sunflower_oil",
+     "product_label": "Kungaboqar yog‘i",
+     "category": "Oziq-ovqat",
+     "registry_entry_ids": [
+      "01a235d5-510f-7ab9-a445-e4f4133369ba"
+     ],
+     "product_key": "sunflower_oil~4905b5dc",
+     "spec_label": "Kungaboqar yog‘i (1 litr)",
+     "source_label": "Kungaboqar yog'i (1 litr)",
+     "label_basis": "source",
+     "dataset_id": "siat_3780",
+     "dataset_label": "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": false,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "month",
+     "geography": "city",
+     "region": null,
+     "district": null,
+     "unit": "l",
+     "price_unit_label": "so‘m/l",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-10-01",
+      "value": "24080",
+      "value_min": null,
+      "value_max": null,
+      "observations": 1,
+      "entities": 1,
+      "ref": "3408cd7c184c9484",
+      "observation_ids": [
+       "0036:2026-10-01:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "month",
+       "to_period": "2026-10-01",
+       "from_period": "2026-09-01",
+       "comparable": true,
+       "from_value": "24066",
+       "to_value": "24080",
+       "abs_change": "14",
+       "pct_change": 0.0582,
+       "entities": 1,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2024-05-01",
+       "value": "16839",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-06-01",
+       "value": "16915",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-07-01",
+       "value": "17186",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-08-01",
+       "value": "17414",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-09-01",
+       "value": "17657",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-10-01",
+       "value": "18011",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-11-01",
+       "value": "18756",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-12-01",
+       "value": "20336",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-01-01",
+       "value": "20579",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-02-01",
+       "value": "20730",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-03-01",
+       "value": "20986",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-04-01",
+       "value": "20957",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-05-01",
+       "value": "21725",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-06-01",
+       "value": "22127",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-07-01",
+       "value": "22380",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-08-01",
+       "value": "22544",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-09-01",
+       "value": "22615",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-10-01",
+       "value": "22631",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-11-01",
+       "value": "22743",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-12-01",
+       "value": "22784",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-01-01",
+       "value": "22900",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-02-01",
+       "value": "23103",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-03-01",
+       "value": "23376",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-04-01",
+       "value": "23482",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-05-01",
+       "value": "23594",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-06-01",
+       "value": "23756",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-07-01",
+       "value": "23903",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-08-01",
+       "value": "24030",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-09-01",
+       "value": "24066",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-01",
+       "value": "24080",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "city",
+      "period": "2026-10-01",
+      "units": 1,
+      "cv": null,
+      "min_value": "24080",
+      "max_value": "24080"
+     },
+     "coverage": {
+      "first_period": "2022-01-01",
+      "last_period": "2026-10-01",
+      "periods_with_data": 30,
+      "periods_in_window": 30,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "siat_3780",
+      "label": "SIAT 3780: Toshkent bozorlaridagi o‘rtacha narxlar",
+      "url": "https://siat.stat.uz/data/3780/",
+      "attribution": null,
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T13:35:00.875566+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": []
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "siat_3780|wheat~dcc92ef6|average_market",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "wheat",
+     "product_label": "Bug‘doy",
+     "category": "Qishloq xo‘jaligi xomashyosi",
+     "registry_entry_ids": [
+      "01a235d5-5109-7b3f-a100-293c54d3eed5",
+      "01a235d5-50f3-74a7-b441-c25c99516b79"
+     ],
+     "product_key": "wheat~dcc92ef6",
+     "spec_label": "Bug‘doy",
+     "source_label": "Bug'doy",
+     "label_basis": "catalogue",
+     "dataset_id": "siat_3780",
+     "dataset_label": "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
+     "data_class": "aggregated_observations",
+     "demo": false,
+     "primary": false,
+     "market_type": "retail",
+     "price_type": "average_market",
+     "price_type_label": "O‘rtacha bozor narxi",
+     "bound": "value",
+     "freq": "month",
+     "geography": "city",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-10-01",
+      "value": "5167000",
+      "value_min": null,
+      "value_max": null,
+      "observations": 1,
+      "entities": 1,
+      "ref": "b1c1bb76500efab7",
+      "observation_ids": [
+       "0004:2026-10-01:average_market"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "month",
+       "to_period": "2026-10-01",
+       "from_period": "2026-09-01",
+       "comparable": true,
+       "from_value": "5167000",
+       "to_value": "5167000",
+       "abs_change": "0",
+       "pct_change": 0.0,
+       "entities": 1,
+       "reason": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2024-05-01",
+       "value": "5411000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-06-01",
+       "value": "5411000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-07-01",
+       "value": "5411000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-08-01",
+       "value": "5006000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-09-01",
+       "value": "4972000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-10-01",
+       "value": "4993000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-11-01",
+       "value": "4989000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2024-12-01",
+       "value": "4989000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-01-01",
+       "value": "4989000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-02-01",
+       "value": "4947000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-03-01",
+       "value": "4794000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-04-01",
+       "value": "4911000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-05-01",
+       "value": "4961000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-06-01",
+       "value": "4961000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-07-01",
+       "value": "4878000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-08-01",
+       "value": "4822000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-09-01",
+       "value": "4783000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-10-01",
+       "value": "4711000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-11-01",
+       "value": "4767000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2025-12-01",
+       "value": "4805000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-01-01",
+       "value": "4891000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-02-01",
+       "value": "4924000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-03-01",
+       "value": "4961000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-04-01",
+       "value": "4971000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-05-01",
+       "value": "5105000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-06-01",
+       "value": "5193000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-07-01",
+       "value": "5153000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-08-01",
+       "value": "5143000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-09-01",
+       "value": "5167000",
+       "value_min": null,
+       "value_max": null
+      },
+      {
+       "period": "2026-10-01",
+       "value": "5167000",
+       "value_min": null,
+       "value_max": null
+      }
+     ],
+     "dispersion": {
+      "level": "city",
+      "period": "2026-10-01",
+      "units": 1,
+      "cv": null,
+      "min_value": "5167000",
+      "max_value": "5167000"
+     },
+     "coverage": {
+      "first_period": "2013-01-01",
+      "last_period": "2026-10-01",
+      "periods_with_data": 30,
+      "periods_in_window": 30,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "siat_3780",
+      "label": "SIAT 3780: Toshkent bozorlaridagi o‘rtacha narxlar",
+      "url": "https://siat.stat.uz/data/3780/",
+      "attribution": null,
+      "freshness": "fresh",
+      "last_received_at": "2026-12-02T13:35:00.875566+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": []
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    }
+   ],
+   "scale": {
+    "metric": "pct_change_previous",
+    "min": -5.4071,
+    "max": 3.6407
+   }
+  }
+ ],
+ "unavailable": [
+  {
+   "product_id": "milk_packaged",
+   "product_label": "Sut (qadoqlangan)",
+   "registry_entry_ids": [
+    "01a235d5-5112-7949-b520-41ace4cd8b32"
+   ],
+   "reason": "Joriy snapshotda bu mahsulot uchun tanlangan doirada kuzatilgan narx yo‘q."
+  }
+ ],
+ "contexts": [
+  {
+   "dataset_id": "narxstat_weekly",
+   "dataset_label": "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
+   "provenance": "aggregated_observations",
+   "snapshot_id": "snp_p0_check3",
+   "coverage_start": "2026-09-28",
+   "coverage_end": "2026-11-23",
+   "as_of": "2026-12-03T07:04:56.705716+05:00",
+   "notes": [
+    "Hudud (viloyat) va tuman o‘rtacha narxlari; sotuvchi emas. Fayllarni inson narx.stat.uz/data sahifasidan brauzerda yuklab olgan (02.12.2026).",
+    "Kuzatuv sanasi e’lon qilingan haftaning dushanbasi; e’lon kuni (chorshanba) izohda.",
+    "Haftalik qator: 4 haftalik (28 kun) o‘zgarish 716-qarordagi 30 kunlik qoida bilan bir xil emas.",
+    "1-navli bug‘doy unidan non «qolipli non» emas; yangi sog‘ilgan sut «sut (qadoqlangan)» emas: 716-ro‘yxatga bog‘lanishi «tekshirilishi kerak» deb belgilangan.",
+    "narx.stat.uz"
+   ],
+   "demo": false
+  },
+  {
+   "dataset_id": "siat_3780",
+   "dataset_label": "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
+   "provenance": "aggregated_observations",
+   "snapshot_id": "snp_p0_check3",
+   "coverage_start": "2013-01-01",
+   "coverage_end": "2026-10-01",
+   "as_of": "2026-12-03T07:04:56.705716+05:00",
+   "notes": [
+    "O‘lchov birligi SIAT metama’lumotidan: '1 kg so‘mda'; nomida '(1 litr)' yoki '(10 dona)' yozilgan tovarlar o‘sha birlikda.",
+    "Toifa o‘rtachasi: sotuvchi nazorat guruhi sifatida ishlatilmaydi."
+   ],
+   "demo": false
+  }
+ ],
+ "providers": [],
+ "notes": [],
+ "method": {
+  "method_id": "observations.market_watch",
+  "version": "1.0",
+  "description_uz": "Bozor ko‘rinishi: har bir qator bitta to‘plam, mahsulot kaliti va narx turi (observations.series bilan bir xil yig‘ish). O‘zgarishlar faqat solishtiriladigan kuzatuvlar orasida, ikki davrda ham qiymati bor subyektlar bo‘yicha; interval ko‘rsatilgan.",
+  "parameters": {
+   "aggregation": "median_of_entity_medians",
+   "range": "envelope_then_median",
+   "change_panel": "entities_in_both_periods",
+   "tolerance_days": {
+    "1W": 7,
+    "1M": 14
+   },
+   "range_bound": "min"
+  },
+  "requirements": {}
+ },
+ "computed_at": "2026-12-03T02:49:49.889717Z",
+ "default_dataset_id": "narxstat_weekly"
+}

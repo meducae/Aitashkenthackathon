@@ -19,6 +19,7 @@ import duckdb
 
 from xray.contracts.intl import (
     COUNTRY_LABELS_UZ,
+    CURRENCIES,
     DEMO_DATASET,
     FOREIGN_COUNTRIES,
     FX_FACTORS,
@@ -26,11 +27,18 @@ from xray.contracts.intl import (
     METHOD_VERSION,
     UNIT_LABELS_UZ,
     BenchmarkComparison,
+    DeviationRow,
     IntlBenchmarkOut,
     IntlBenchmarkRequest,
+    IntlOverviewOut,
+    IntlOverviewRequest,
+    IntlSeriesOut,
+    IntlSeriesRequest,
     IntlSourceInfo,
     MatchRef,
+    OmittedPeriod,
     PendingMatch,
+    SeriesPoint,
 )
 from xray.contracts.observations import ObservationSeriesRequest
 from xray.contracts.results import MethodInfo
@@ -477,5 +485,218 @@ def benchmarks(
     if any(not c.eligible for c in out.comparisons):
         out.limitations.append(
             "Ba’zi taqqoslashlar uchun o‘sha oyning rasmiy kursi snapshotda yo‘q: farq hisoblanmadi."
+        )
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ deviation views
+def _capital(con: duckdb.DuckDBPyConnection, country: str, demo: bool) -> str | None:
+    """The geography a view shows by default: the source's capital for the country."""
+    for (raw,) in con.execute(
+        "SELECT geographies FROM intl.datasets WHERE demo = ? ORDER BY dataset_id", [demo]
+    ).fetchall():
+        for g in json.loads(raw):
+            if g["country"] == country and g["role"] == "capital":
+                return str(g["geography_id"])
+    return None
+
+
+def _pick(
+    con: duckdb.DuckDBPyConnection, comparisons: list[BenchmarkComparison], geography_id: str | None
+) -> BenchmarkComparison | None:
+    if not comparisons:
+        return None
+    if geography_id is not None:
+        return next((c for c in comparisons if c.foreign.geography_id == geography_id), None)
+    capital = _capital(con, comparisons[0].country, comparisons[0].demo)
+    return next((c for c in comparisons if c.foreign.geography_id == capital), comparisons[0])
+
+
+def _row(product_id: str, product_label: str, c: BenchmarkComparison) -> DeviationRow:
+    return DeviationRow(
+        product_id=product_id,
+        product_label=product_label,
+        comparison_unit=c.comparison_unit,
+        period=c.period,
+        country=c.country,  # type: ignore[arg-type]
+        geography_id=c.foreign.geography_id,
+        geography_label=c.foreign.geography_label,
+        data_class=c.data_class,
+        demo=c.demo,
+        domestic_price_uzs=c.domestic.price_per_unit,
+        foreign_price_uzs=c.foreign_price_uzs,
+        deviation_pct=c.difference_pct,
+        eligible=c.eligible,
+        reasons=c.reasons,
+        comparison_id=c.comparison_id,
+        dataset_ids=sorted({c.domestic.dataset_id, c.foreign.dataset_id}),
+        quality_flags=c.quality_flags,
+    )
+
+
+def _candidate_products(con: duckdb.DuckDBPyConnection, country: str) -> list[tuple[str, str]]:
+    """Catalogue products with a match for the country or demo rows for it, in catalogue order."""
+    return [
+        (r[0], r[1])
+        for r in con.execute(
+            """SELECT p.product_id, p.name_uz FROM norm.products p
+               WHERE p.product_id IN (SELECT product_id FROM intl.product_matches WHERE country = ?)
+                  OR p.product_id IN (SELECT product_id FROM intl.price_observations
+                                      WHERE dataset_id = ? AND country = ? AND product_id IS NOT NULL)
+               ORDER BY p.product_id""",
+            [country, DEMO_DATASET, country],
+        ).fetchall()
+    ]
+
+
+def overview(
+    con: duckdb.DuckDBPyConnection, snapshot_id: str | None, req: IntlOverviewRequest
+) -> IntlOverviewOut:
+    out = IntlOverviewOut(
+        country=req.country,
+        country_label_uz=COUNTRY_LABELS_UZ[req.country],
+        snapshot_id=snapshot_id,
+        requested_period=_month(req.period),
+        method=METHOD,
+        computed_at=utcnow(),
+    )
+    if not _has_intl(con):
+        out.limitations.append(
+            "Bu snapshot xalqaro taqqoslash qatlamidan oldin qurilgan: keyingi qurishda paydo bo‘ladi."
+        )
+        return out
+    sources: dict[str, IntlSourceInfo] = {}
+    without: list[str] = []
+    for product_id, label in _candidate_products(con, req.country):
+        result = benchmarks(
+            con,
+            snapshot_id,
+            IntlBenchmarkRequest(product_id=product_id, period=req.period, country=[req.country]),
+        )
+        chosen = _pick(con, result.comparisons, req.geography_id)
+        if chosen is None:
+            without.append(label)
+            continue
+        (out.demo if chosen.demo else out.observed).append(_row(product_id, label, chosen))
+        for s in result.sources:
+            if s.dataset_id in {chosen.domestic.dataset_id, chosen.foreign.dataset_id}:
+                sources[s.dataset_id] = s
+    out.sources = [sources[k] for k in sorted(sources)]
+    if without:
+        out.limitations.append(f"Taqqoslash hisoblanmadi: {', '.join(without)}.")
+    if out.observed and out.demo:
+        out.limitations.append(
+            "Tasdiqlangan va namuna qatorlar alohida guruhlar: ular bitta shkalada saralanmaydi va bo‘yalmaydi."
+        )
+    return out
+
+
+def quality_items(
+    con: duckdb.DuckDBPyConnection, snapshot_id: str | None, country: str
+) -> list[DeviationRow]:
+    """Observed rows that the data-quality review should see before they are shown prominently (decision 69 feed)."""
+    result = overview(con, snapshot_id, IntlOverviewRequest(country=country))  # type: ignore[arg-type]
+    return [r for r in result.observed if r.quality_flags]
+
+
+def _fx_of(con: duckdb.DuckDBPyConnection, c: BenchmarkComparison) -> tuple[Decimal | None, int | None]:
+    """The rate as the comparison's table shows it, and how many daily rates its month's mean has."""
+    step = next((s for s in c.steps if s.kind == "currency_conversion" and s.status == "applied"), None)
+    if step is None or step.factor is None:
+        return None, None
+    fx = (_demo_fx if c.demo else _official_fx)(con, c.foreign.currency, c.period)
+    return step.factor, fx.rates if fx else None
+
+
+def series(con: duckdb.DuckDBPyConnection, snapshot_id: str | None, req: IntlSeriesRequest) -> IntlSeriesOut:
+    product = con.execute(
+        "SELECT name_uz FROM norm.products WHERE product_id = ?", [req.product_id]
+    ).fetchone()
+    if product is None:
+        raise NotFound(f"Katalogda bunday mahsulot yo‘q: {req.product_id}")
+    if req.date_from and req.date_to and req.date_to < req.date_from:
+        raise UnprocessableData("date_to date_from dan oldin.", code="bad_window")
+    out = IntlSeriesOut(
+        product_id=req.product_id,
+        product_label=product[0],
+        country=req.country,
+        country_label_uz=COUNTRY_LABELS_UZ[req.country],
+        currency=CURRENCIES[req.country],
+        method=METHOD,
+        computed_at=utcnow(),
+    )
+    if not _has_intl(con):
+        out.limitations.append(
+            "Bu snapshot xalqaro taqqoslash qatlamidan oldin qurilgan: keyingi qurishda paydo bo‘ladi."
+        )
+        return out
+    latest = benchmarks(
+        con, snapshot_id, IntlBenchmarkRequest(product_id=req.product_id, country=[req.country])
+    )
+    chosen = _pick(con, latest.comparisons, req.geography_id)
+    if chosen is None:
+        out.limitations.extend(latest.limitations or [f"{out.country_label_uz}: taqqoslash hisoblanmadi."])
+        return out
+    out.geography_id, out.geography_label = chosen.foreign.geography_id, chosen.foreign.geography_label
+    out.comparison_unit, out.data_class, out.demo = chosen.comparison_unit, chosen.data_class, chosen.demo
+    # The months the foreign source records for this item and city: the series' frame. Nothing is filled between them.
+    if chosen.demo:
+        rows = con.execute(
+            "SELECT DISTINCT period FROM intl.price_observations WHERE dataset_id = ? AND product_id = ? AND country = ?",
+            [DEMO_DATASET, req.product_id, req.country],
+        ).fetchall()
+    else:
+        assert chosen.match is not None
+        rows = con.execute(
+            "SELECT DISTINCT p.period FROM intl.price_observations p JOIN intl.product_matches m "
+            "ON m.item_key = p.item_key AND m.country = p.country WHERE m.match_id = ? AND p.dataset_id = ? "
+            "AND p.geography_id = ?",
+            [chosen.match.match_id, chosen.foreign.dataset_id, chosen.foreign.geography_id],
+        ).fetchall()
+    months = sorted(
+        r[0]
+        for r in rows
+        if (req.date_from is None or r[0] >= _month(req.date_from))
+        and (req.date_to is None or r[0] <= req.date_to)
+    )
+    sources: dict[str, IntlSourceInfo] = {}
+    for month in months:
+        result = benchmarks(
+            con,
+            snapshot_id,
+            IntlBenchmarkRequest(product_id=req.product_id, period=month, country=[req.country]),
+        )
+        c = _pick(con, [x for x in result.comparisons if x.demo == chosen.demo], out.geography_id)
+        if c is None:
+            out.omitted.append(
+                OmittedPeriod(period=month, reason_uz="Ikkala tomonning shu oydagi narxi yo‘q.")
+            )
+            continue
+        for s in result.sources:
+            if s.dataset_id in {c.domestic.dataset_id, c.foreign.dataset_id}:
+                sources[s.dataset_id] = s
+        fx, rates = _fx_of(con, c)
+        if not c.eligible or c.foreign_price_uzs is None or c.difference_pct is None or fx is None:
+            out.omitted.append(
+                OmittedPeriod(period=month, reason_uz=c.reasons[0] if c.reasons else "Hisoblanmadi.")
+            )
+            continue
+        out.points.append(
+            SeriesPoint(
+                period=month,
+                domestic_price_uzs=c.domestic.price_per_unit,
+                foreign_price_local=c.foreign.price_per_unit,
+                foreign_price_uzs=c.foreign_price_uzs,
+                deviation_pct=c.difference_pct,
+                fx_uzs_per_unit=fx,
+                fx_rates=rates,
+                comparison_id=c.comparison_id,
+                quality_flags=c.quality_flags,
+            )
+        )
+    out.sources = [sources[k] for k in sorted(sources)]
+    if chosen.demo:
+        out.limitations.append(
+            "Namuna ma’lumot: ikkala tomon, kurs va narx darajasi generatsiya qilingan; haqiqiy narx emas."
         )
     return out

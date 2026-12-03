@@ -154,7 +154,9 @@ class Benchmark:
             s.key.key: [
                 b.obs_date
                 for a, b in zip(s.points, s.points[1:], strict=False)
-                if limit is not None and (b.price >= a.price * limit or b.price * limit <= a.price)
+                if limit is not None
+                and not b.reviewed_extreme
+                and (b.price >= a.price * limit or b.price * limit <= a.price)
             ]
             for s in series
         }
@@ -722,7 +724,8 @@ def guard_signals(
                 data_quality=_quality(series, calendar, c.prev_date, c.obs_date),
                 alternatives=[],
                 recommendation_uz="Ikki kuzatuvning manba qatorlarini solishtiring: birlik (kg yoki t), shartnoma "
-                "yoki tovar xususiyati aralashgan bo‘lishi mumkin.",
+                "yoki tovar xususiyati aralashgan bo‘lishi mumkin. Ma’lumot sifati navbatida qaror qiling: artefakt "
+                "yoki haqiqiy keskin o‘zgarish (keyingi snapshotdan narx harakati sifatida hisoblanadi).",
                 evidence_ids=_ids(series.points, c.index - 1, c.index),
                 priority_tier="info",
                 magnitude=ratio,

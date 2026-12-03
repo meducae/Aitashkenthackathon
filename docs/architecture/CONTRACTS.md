@@ -93,6 +93,43 @@ Parallel work runs in separate Claude Code sessions, each in `.claude/worktrees/
 Schema changes: owners write no Alembic migrations. Propose table or column changes to the lead (SendMessage), who
 updates the contract and the migration on `platform/v1`; owners then merge `platform/v1` into their branch.
 
+## Terminal workspace state (directive 11)
+
+README decisions 61-62. One state for every workspace view, kept in the URL query so any state can be shared and
+restored. Implemented by session web in `web/src/workspace/terminal/` (`useTerminalState()` returns the parsed state
+and an `update(patch)`; `terminalHref(path)` builds a link that carries the state into another view). Keys are
+reserved for the terminal; page-local keys (`tab`, `sort`, `q`, `offset`, `page`) stay page-local. A value that does
+not parse is dropped silently. A view that cannot honour a key says so (for example a district chosen while the dataset
+has regions only) and never substitutes a value.
+
+| Key | Meaning | Value |
+|---|---|---|
+| `product_id` | Registry product | regulatory registry product id |
+| `product_key` | Comparable product specification | observations product key |
+| `region` | Region | SOATO region code |
+| `district` | District | SOATO district code; setting it sets its region; setting a region clears it |
+| `entity` | Enterprise | observations entity id |
+| `owner` | Independent economic owner | owner id, only where ownership is verified |
+| `range` | Observation interval | `1W`, `1M`, `3M`, `6M`, `1Y`, `ALL` |
+| `from`, `to` | Explicit period | ISO dates; they override `range` |
+| `dataset_id` | Data source | dataset id |
+| `price_type` | Price type | as in observations |
+| `market` | Market type | `exchange`, `retail` |
+| `origin` | Data origin, one per analysis | `observed`, `synthetic`, `simulated` |
+| `chart` | Active chart | `line`, `area`, `baseline`, `step`, `range` |
+| `layer` | Active map layer | an id from atlas's layer registry |
+| `frame` | Market replay frame | ISO date of a recorded observation |
+| `event` | Selected event | `episode:<id>`, `signal:<key>` or `event:<id>` |
+| `case` | Investigation | case id |
+| `run` | Simulation run | run id |
+
+Selections that change often (the replay frame while scrubbing) replace the history entry; selections the analyst makes
+push one. Hover (a date under the crosshair, a region under the pointer) is shared in memory, never in the URL. Older
+keys (`viloyat`, `tuman`, `product`, `mahsulot`, `dataset`, `episode`, `signal_key`, `eval=1` for `origin=synthetic`)
+are rewritten to these keys by views that call `useTerminalState()`; the shell and toolbar only read them through
+`useTerminalHref()`, so pages that have not migrated keep working. A repeated `product` is the UZEX matrix's own
+multi-select and is left alone. A new selection resets `offset` and `page`; scrubbing does not.
+
 ## Investigation hypotheses (directive 07)
 
 Drafted by session `hypotheses` (README decision 26), audited by xray-review and revised with the lead's decisions on

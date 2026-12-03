@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -23,7 +24,7 @@ from uuid import uuid4
 import duckdb
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import Engine, func, select
 
 from xray.contracts.dna import (
     DecisionHistoryQuery,
@@ -39,7 +40,13 @@ from xray.core.schemas import Page, Provenance
 from xray.modules.analyst.dna_result import KIND as HISTORY_KIND
 from xray.modules.analyst.dna_result import PARALLEL_NOTE_UZ, PROFILE_KIND
 from xray.modules.analyst.explanation_result import KIND as EXPLANATION_KIND
-from xray.modules.analyst.tools import ToolEnv, ToolUnavailable, all_tools, build_registry
+from xray.modules.analyst.tools import (
+    SNAPSHOT_PURE_TOOLS,
+    ToolEnv,
+    ToolUnavailable,
+    all_tools,
+    build_registry,
+)
 from xray.modules.explanation.engine import explain, pct
 from xray.modules.explanation.local_markets import (
     KIND_COMPETITORS,
@@ -106,9 +113,33 @@ def spec(name: str) -> ToolSpec[Any]:
     return next(s for s, _ in all_tools() if s.name == name)
 
 
+@contextmanager
+def postgres_connections() -> Iterator[list[str]]:
+    """Every Postgres connection opened meanwhile (Engine.begin opens through Engine.connect)."""
+    opened: list[str] = []
+    connect = Engine.connect
+
+    def spy(self: Engine) -> Any:
+        opened.append(str(self.url.database))
+        return connect(self)
+
+    Engine.connect = spy  # type: ignore[method-assign]
+    try:
+        yield opened
+    finally:
+        Engine.connect = connect  # type: ignore[method-assign]
+
+
 def run(ctx: ToolContext, name: str, **args: Any) -> AnalyticResult:
+    """Run a tool; a tool cached per snapshot (SNAPSHOT_PURE_TOOLS) must not open a Postgres connection."""
     tool = spec(name)
-    return tool.run(ctx, tool.input_model.model_validate(args))
+    model = tool.input_model.model_validate(args)
+    if name not in SNAPSHOT_PURE_TOOLS:
+        return tool.run(ctx, model)
+    with postgres_connections() as opened:
+        out = tool.run(ctx, model)
+    assert not opened, f"{name} is cached per snapshot but read Postgres"
+    return out
 
 
 def run_all(ctx: ToolContext, name: str, **args: Any) -> list[AnalyticResult]:
@@ -449,3 +480,40 @@ def test_the_profile_tool_returns_each_stored_profile(
     assert {r.params["product_key"] for r in narrowed} == {one.product_key}
     with pytest.raises(ToolUnavailable, match="saqlangan DNA profili yo‘q"):
         run_all(ctx, "get_market_dna_profile", entity_id="R-yoq")
+
+
+# ------------------------------------------------------------------------------------------- cached tools
+
+
+def test_cached_tools_read_only_the_snapshot(tool_context: Any) -> None:
+    """The tools the runner reuses across runs (SNAPSHOT_PURE_TOOLS) on the plain fixture snapshot; run() fails any
+    that opens a Postgres connection. The local-market, explanation and decision-history tools are checked the same
+    way by their tests above. Price synchronization is kept out of the list: it reads ownership links."""
+    ctx = tool_context("plain")
+    found = (
+        ctx.extras["env"]
+        .duck()
+        .execute("SELECT product_key, count(*) FROM norm.deals GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1")
+        .fetchone()
+    )
+    deals = {"dataset_id": "fixture_registry", "product_key": [found[0]]}
+    series = {"dataset_id": "fixture_uzex_daily", "product_key": "sugar~fx000003", "price_type": "range"}
+    checked = {
+        "list_available_datasets": {"query": "sugar"},
+        "get_observed_price_series": {**series, "freq": "week"},
+        "get_economic_factor_series": {
+            "factor_id": "usd_uzs",
+            "dataset_id": "fixture_registry",
+            "freq": "month",
+        },
+        "detect_price_anomalies": deals,
+        "detect_structural_changes": deals,
+    }
+    for name, args in checked.items():
+        assert run_all(ctx, name, **args), name
+    covered = set(checked) | set(LOCAL) | {"explain_price_change", "get_price_decision_history"}
+    assert covered == SNAPSHOT_PURE_TOOLS
+    sync = spec("analyze_price_synchronization")
+    with postgres_connections() as opened:
+        sync.run(ctx, sync.input_model.model_validate(deals))
+    assert opened and "analyze_price_synchronization" not in SNAPSHOT_PURE_TOOLS

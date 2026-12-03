@@ -588,6 +588,7 @@ export interface MatrixRow {
   spec_label: string;
   price_type: string;
   price_unit_label: string;
+  frequency?: "day" | "week" | "month";
   region_id: string | null;
   region_label: string | null;
   cells: MatrixCell[];
@@ -823,6 +824,7 @@ export interface EnterpriseSeries {
   spec_label: string;
   price_type: string;
   price_unit_label: string;
+  frequency?: "day" | "week" | "month";
   points: MatrixCell[];
   episodes: Episode[];
   signals: SurveillanceSignal[];
@@ -1123,6 +1125,9 @@ export interface ExplanationOut {
   base_price?: number | null;
   unit_label?: string | null;
   dna_parameter_set_id?: string | null;
+  model_comparison?: ModelScore[];
+  attribution_defensible?: boolean;
+  attribution_note_uz?: string | null;
 }
 export interface FactorOut {
   factor: string;
@@ -1159,6 +1164,20 @@ export interface PathContribution {
   factor: string;
   log: number;
   se: number | null;
+}
+/**
+ * One forecasting model scored out of sample on the driver model's own rolling origins (directive 09 §10): fitted
+ * on the training rows before each origin, it predicts that row's change. Paired with the driver model on the same
+ * origins, so a shared outlier cancels.
+ */
+export interface ModelScore {
+  model: "drivers" | "drivers_robust" | "drift" | "zero_change" | "seasonal_naive" | "control_median";
+  label_uz: string;
+  oos_rmse: number | null;
+  n: number;
+  mse_diff: number | null;
+  mse_diff_se: number | null;
+  note_uz?: string | null;
 }
 
 /**
@@ -2523,6 +2542,7 @@ export interface BenchmarkComparison {
   limitations?: string[];
   match?: MatchRef | null;
   context_note_uz?: string;
+  quality_flags?: QualityFlag[];
 }
 /**
  * One side of a comparison, as its source states it, and its price per comparison unit in its own currency.
@@ -2586,6 +2606,10 @@ export interface MatchRef {
   basis_uz: string;
   spec_notes?: string[];
   decided_at?: string | null;
+}
+export interface QualityFlag {
+  code: "extreme_deviation" | "stated_pack_unit";
+  message_uz: string;
 }
 /**
  * A foreign item with verified data whose match to this product waits for review or was rejected.
@@ -2652,4 +2676,112 @@ export interface IntlBenchmarkRequest {
 export interface MatchDecisionIn {
   decision: "approved" | "needs_review" | "rejected";
   reason_uz: string;
+}
+
+/**
+ * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+ *
+ * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+ * aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+ * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+ * as calibration targets or parameters, with lineage.
+ */
+/**
+ * Observed rows and demo rows are two groups: never ranked or coloured on one scale (decision 53, scope rule 5).
+ */
+export interface IntlOverviewOut {
+  kind?: "intl.benchmark_overview";
+  metric_id?: string;
+  definition_uz?: string;
+  unit?: "%";
+  country: "KZ" | "KG" | "RU" | "TJ";
+  country_label_uz: string;
+  snapshot_id?: string | null;
+  requested_period?: string | null;
+  observed?: DeviationRow[];
+  demo?: DeviationRow[];
+  sources?: IntlSourceInfo[];
+  method: MethodInfo;
+  limitations?: string[];
+  computed_at: string;
+}
+export interface DeviationRow {
+  product_id: string;
+  product_label: string;
+  comparison_unit: "kg" | "l" | "pcs";
+  period: string;
+  country: "KZ" | "KG" | "RU" | "TJ";
+  geography_id: string;
+  geography_label: string;
+  data_class: Provenance;
+  demo: boolean;
+  domestic_price_uzs: string;
+  foreign_price_uzs?: string | null;
+  deviation_pct?: number | null;
+  eligible: boolean;
+  reasons?: string[];
+  comparison_id: string;
+  dataset_ids: string[];
+  quality_flags?: QualityFlag[];
+}
+export interface IntlOverviewRequest {
+  period?: string | null;
+  country?: "KZ" | "KG" | "RU" | "TJ";
+  geography_id?: string | null;
+}
+
+/**
+ * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+ *
+ * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+ * aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+ * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+ * as calibration targets or parameters, with lineage.
+ */
+export interface IntlSeriesOut {
+  kind?: "intl.benchmark_series";
+  metric_id?: string;
+  definition_uz?: string;
+  product_id: string;
+  product_label: string;
+  country: "KZ" | "KG" | "RU" | "TJ";
+  country_label_uz: string;
+  geography_id?: string | null;
+  geography_label?: string | null;
+  comparison_unit?: ("kg" | "l" | "pcs") | null;
+  currency: string;
+  data_class?: Provenance | null;
+  demo?: boolean;
+  freq?: "month";
+  points?: IntlSeriesPoint[];
+  omitted?: OmittedPeriod[];
+  sources?: IntlSourceInfo[];
+  method: MethodInfo;
+  limitations?: string[];
+  computed_at: string;
+}
+/**
+ * One recorded month with both sides and the month's rate. A step series: nothing between months is implied.
+ */
+export interface IntlSeriesPoint {
+  period: string;
+  domestic_price_uzs: string;
+  foreign_price_local: string;
+  foreign_price_uzs: string;
+  deviation_pct: number;
+  fx_uzs_per_unit: string;
+  fx_rates?: number | null;
+  comparison_id: string;
+  quality_flags?: QualityFlag[];
+}
+export interface OmittedPeriod {
+  period: string;
+  reason_uz: string;
+}
+export interface IntlSeriesRequest {
+  product_id: string;
+  country?: "KZ" | "KG" | "RU" | "TJ";
+  geography_id?: string | null;
+  date_from?: string | null;
+  date_to?: string | null;
 }

@@ -9,4 +9,5 @@ project yet. Once `ANTHROPIC_API_KEY` is set, `XRAY_LIVE_TESTS=1 uv run pytest t
 checks the live API.
 
 Placeholders `{{result:N}}`, `{{history:N}}` and `{{selection}}` are replaced at replay time with the result ids the
-server returned (see the replay module docstring). Response `i` answers the request with `i` assistant messages.
+server returned (see the replay module docstring). Response `i` answers the request with `i` assistant messages. A turn of accepted blocks in a run that has shown its evidence block closes the answer: no
+response is requested after it (in deep mode, open stages are asked about with that turn's results instead).

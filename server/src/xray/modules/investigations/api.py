@@ -90,6 +90,7 @@ CASE_ROW_FIELDS = (
     "period_end",
     "entity_ids",
     "market_id",
+    "demo",  # decision 53: a sample case (the column inv.cases.demo); xray-hypotheses reads it
 )
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 # case_classes(conn, case_id), family(data_class) and check_family(existing, new) are re-exported from service.py
@@ -176,6 +177,13 @@ def create_case(conn: Connection, actor: Actor, body: CaseCreate) -> CaseDetail:
     _require(actor, "cases.create")
     case_id = service.create_case(conn, actor, body)
     return service.detail(conn, actor, case_id)
+
+
+def seed_demo_cases(conn: Connection, actor: Actor, count: int = 2) -> list[CaseDetail]:
+    """Decision 53, for `xray investigations seed-demo`: the sample cases on the synthetic registry sample (cases.create;
+    none when they exist). Not in __all__: only this module's command calls it."""
+    _require(actor, "cases.create")
+    return [service.detail(conn, actor, c) for c in service.seed_demo_cases(conn, actor, count=count)]
 
 
 def link_signal(conn: Connection, actor: Actor, case_id: UUID, signal_id: str) -> CaseDetail:

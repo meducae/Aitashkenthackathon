@@ -3,7 +3,11 @@
 Identities are virtual and never real merchants: agents are `V-0001`, owners `O-001`, branches `O-001/B1`. Same-owner
 branches share the owner id; branches of a `central_chain` owner also share its pricing parameters (the head office
 decides). Entrant slots (competitor_entry) are allocated up front so that a baseline and its scenario have the same
-arrays: the baseline never activates them."""
+arrays: the baseline never activates them.
+
+Each scenario region has a cost level, exp(location_dispersion_sd * z) with z standard normal and centred across the
+scenario's regions (their geometric mean is 1, so location moves prices between regions, never the price level), drawn
+from its own random stream: at sd 0 every level is exactly 1 and every other draw is unchanged."""
 
 from __future__ import annotations
 
@@ -36,6 +40,7 @@ class Population:
     lag: np.ndarray  # (N,) int response lag in days
     proc_mult: np.ndarray  # (N, K) procurement terms
     demand_weight: np.ndarray  # (N, K) share of base demand
+    location_mult: np.ndarray  # (N,) cost level of the agent's region (location_dispersion_sd)
 
     @property
     def n(self) -> int:
@@ -56,6 +61,14 @@ class Population:
             if len(members) >= 2 and self.strategy[members[0]] == STRATEGY_CODE["central_chain"]:
                 out.append(members)
         return out
+
+
+def region_cost_levels(seed: int, regions: int, sd: float) -> np.ndarray:
+    """The cost level of each scenario region, in scenario_regions order: exp(sd * (z - mean z)) with z standard
+    normal from the run's own `location` stream, so the levels' geometric mean is 1, and exactly 1 at sd 0. Every
+    replicate, the baseline and the scenario share them (a run-level stream)."""
+    z = run_stream(seed, "location").standard_normal(regions)
+    return np.exp(sd * (z - z.mean()))
 
 
 def build_population(
@@ -118,6 +131,9 @@ def build_population(
             lag[members] = lag[head]
             proc_mult[members] = proc_mult[head]
 
+    levels = region_cost_levels(spec.seed, len(regions), params["location_dispersion_sd"])
+    location_mult = levels[np.array(region_idx, dtype=int)]
+
     share = mechanisms.ownership_disclosed_share if mechanisms is not None else 1.0
     disclosed = np.ones(n, dtype=bool)
     for owner in np.unique(owners):
@@ -149,4 +165,5 @@ def build_population(
         lag=lag.astype(int),
         proc_mult=proc_mult,
         demand_weight=demand_weight,
+        location_mult=location_mult,
     )

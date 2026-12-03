@@ -235,13 +235,31 @@ describe('HypothesesPage', () => {
     })
     renderPage()
     const matrix = await screen.findByRole('region', { name: 'Gipotezalar jadvali' }, WAIT)
-    expect(within(matrix).getByText('retrospektiv')).toBeTruthy()
-    expect(screen.getAllByText(/retrospektiv: narx\.stat\.uz fayli: e’lon sanasi noma’lum/).length).toBeGreaterThan(0)
+    // Every row is retrospective, so the run-level notice says it once instead of a badge per row.
+    expect(within(matrix).queryByText('retrospektiv')).toBeNull()
+    const region = screen.getByRole('region', { name: /Gipotezalar matritsasi/ })
+    expect(within(region).getByText('Retrospektiv tahlil: real vaqt natijasi emas', { exact: false })).toBeTruthy()
+    expect(within(region).getByText('Sabablar (1)')).toBeTruthy()
+    expect(within(region).getByText('narx.stat.uz fayli: e’lon sanasi noma’lum')).toBeTruthy()
     expect(screen.getByText(/retrospektiv holat sanasi \(real vaqt emas\)/)).toBeTruthy()
+    // The factor model ran on the same run, so region 5 is qualified too.
+    expect(await within(screen.getByRole('region', { name: /Omillar tushuntirishi/ })).findByText(/Retrospektiv tahlil/, undefined, WAIT)).toBeTruthy()
     fireEvent.click(within(matrix).getByRole('button', { name: /H01 .*: batafsil/ }))
     const inspector = await screen.findByRole('region', { name: /Dalillar inspektori/ })
     // Without reasons from the engine the label still says why it is not real time.
-    expect(await within(inspector).findByText(/retrospektiv: e’lon sanasi noma’lum/)).toBeTruthy()
+    expect(await within(inspector).findByText('e’lon sanasi noma’lum')).toBeTruthy()
+  })
+
+  it('puts no retrospective notice on region 5 when no factor model ran', async () => {
+    stubApi({
+      ...BASE,
+      'GET /api/v1/cases/case-1/hypotheses': { body: { ...MATRIX, run: { ...RUN, retrospective: true, retrospective_reasons_uz: ['kechikkan fayl'] } } },
+      'GET /api/v1/cases/case-1/market-events/ev-1/observed-expected': { body: oe(false) },
+    })
+    renderPage()
+    expect(await screen.findByText(/narx izohi modeli ishga tushirilmagan/, undefined, WAIT)).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: /Omillar tushuntirishi/ })).queryByText(/Retrospektiv tahlil/)).toBeNull()
+    expect(await within(await screen.findByRole('region', { name: /Gipotezalar matritsasi/ }, WAIT)).findByText(/Retrospektiv tahlil/, undefined, WAIT)).toBeTruthy()
   })
 
   it('uploads a document to the case, then attaches the record that references it', async () => {
@@ -348,6 +366,77 @@ describe('HypothesesPage', () => {
       observation_end: '2026-11-04',
       entity_ids: [],
     })
+  })
+
+  it('asks which price type to use when the interval’s series holds several, then posts the chosen one', async () => {
+    const calls = stubApi({
+      ...BASE,
+      'GET /api/v1/cases/case-1': { body: { ...CASE, signals: [], dataset_id: 'test_dataset', product_key: 'test~product', period_start: '2026-11-03', period_end: '2026-11-04' } },
+      'GET /api/v1/cases/case-1/market-events': { body: page([]) },
+      'POST /api/v1/cases/case-1/market-events': (_url, init) =>
+        JSON.parse(String(init?.body)).price_type
+          ? { body: EVENT }
+          : {
+              status: 422,
+              body: { title: 'Unprocessable', status: 422, detail: 'Qatorda bir nechta narx turi bor', code: 'price_type_required', request_id: 'c62ebcc5aa', price_types: 'executed, initial_offered' },
+            },
+    })
+    // Hold the chosen type's request, to see the page while it is in flight.
+    const answer = globalThis.fetch
+    let release = () => {}
+    const held = new Promise<void>((r) => (release = r))
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && JSON.parse(String(init.body)).price_type) await held
+      return answer(input, init)
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Oraliqni hodisa sifatida olish' }))
+    const group = await screen.findByRole('group', { name: 'Hodisa uchun narx turi' })
+    // A choice, not a failure: no error notice, and the bare interval button gives way to the types.
+    expect(screen.queryByText('Hodisa tuzilmadi')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Oraliqni hodisa sifatida olish' })).toBeNull()
+    const offered = within(group).getByRole<HTMLButtonElement>('button', { name: 'boshlang‘ich (taklif) narx' })
+    // The pressed button is gone, so focus lands on the first type rather than the page.
+    await waitFor(() => expect(document.activeElement).toBe(within(group).getByRole('button', { name: 'bitim narxi' })))
+    fireEvent.click(within(group).getByRole('button', { name: 'bitim narxi' }))
+    // One event per interval: the other type cannot be sent while the first is in flight.
+    await waitFor(() => expect(offered.disabled).toBe(true))
+    release()
+    const posts = () => calls.filter((c) => c.init?.method === 'POST')
+    await waitFor(() => expect(posts()).toHaveLength(2))
+    expect(JSON.parse(String(posts()[1].init?.body))).toMatchObject({ origin: 'analyst_interval', product_key: 'test~product', price_type: 'executed' })
+    await waitFor(() => expect(offered.disabled).toBe(false))
+  })
+
+  it('keeps the price-type choice when the chosen type is refused for another reason, and shows that refusal', async () => {
+    stubApi({
+      ...BASE,
+      'GET /api/v1/cases/case-1': { body: { ...CASE, signals: [], dataset_id: 'test_dataset', product_key: 'test~product', period_start: '2026-11-03', period_end: '2026-11-04' } },
+      'GET /api/v1/cases/case-1/market-events': { body: page([]) },
+      'POST /api/v1/cases/case-1/market-events': (_url, init) =>
+        JSON.parse(String(init?.body)).price_type
+          ? { status: 409, body: { title: 'Conflict', status: 409, detail: 'Bu oraliq uchun hodisa allaqachon bor.', code: 'event_exists' } }
+          : { status: 422, body: { title: 'Unprocessable', status: 422, detail: 'Qatorda bir nechta narx turi bor', code: 'price_type_required', price_types: 'executed, initial_offered' } },
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Oraliqni hodisa sifatida olish' }))
+    const group = await screen.findByRole('group', { name: 'Hodisa uchun narx turi' })
+    fireEvent.click(within(group).getByRole('button', { name: 'bitim narxi' }))
+    expect(await screen.findByText(/Bu oraliq uchun hodisa allaqachon bor/)).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Hodisa uchun narx turi' })).toBeTruthy()
+  })
+
+  it('still shows any other refusal of the interval as an error', async () => {
+    stubApi({
+      ...BASE,
+      'GET /api/v1/cases/case-1': { body: { ...CASE, signals: [], dataset_id: 'test_dataset', product_key: 'test~product', period_start: '2026-11-03', period_end: '2026-11-04' } },
+      'GET /api/v1/cases/case-1/market-events': { body: page([]) },
+      'POST /api/v1/cases/case-1/market-events': { status: 422, body: { title: 'Unprocessable', status: 422, detail: 'Mahsulot kaliti kuzatilmagan.', code: 'unknown_product_key' } },
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Oraliqni hodisa sifatida olish' }))
+    expect(await screen.findByText(/Mahsulot kaliti kuzatilmagan/)).toBeTruthy()
+    expect(screen.queryByRole('group', { name: 'Hodisa uchun narx turi' })).toBeNull()
   })
 
   it('offers the first evaluation when the event was never evaluated', async () => {

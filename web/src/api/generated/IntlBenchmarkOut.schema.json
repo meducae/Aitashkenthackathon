@@ -263,6 +263,13 @@
      "default": "Taqqoslash kontekst uchun, xulosa emas: farqni logistika, sifat, soliq, bozor tuzilmasi, davr va mavsum farqlari ham tushuntirishi mumkin. Xorijiy narxning pastligi ichki narx haqida hukm chiqarish uchun asos bo‘lmaydi.",
      "title": "Context Note Uz",
      "type": "string"
+    },
+    "quality_flags": {
+     "items": {
+      "$ref": "#/$defs/QualityFlag"
+     },
+     "title": "Quality Flags",
+     "type": "array"
     }
    },
    "required": [
@@ -700,6 +707,28 @@
    ],
    "title": "Provenance",
    "type": "string"
+  },
+  "QualityFlag": {
+   "properties": {
+    "code": {
+     "enum": [
+      "extreme_deviation",
+      "stated_pack_unit"
+     ],
+     "title": "Code",
+     "type": "string"
+    },
+    "message_uz": {
+     "title": "Message Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "code",
+    "message_uz"
+   ],
+   "title": "QualityFlag",
+   "type": "object"
   }
  },
  "properties": {

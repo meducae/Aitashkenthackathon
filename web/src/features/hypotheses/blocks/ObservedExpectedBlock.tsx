@@ -83,21 +83,22 @@ export function ObservedExpectedBlock(props: ObservedExpectedBlockProps) {
         <>
           {movement && (
             <Chart
-              height={112}
+              height={128}
               ariaLabel={`Kutilgan o‘zgarish ${formatPercent(movement.expected_pct, 1)}, ${formatNumber(movement.level * 100)} % bashorat oralig‘i ${formatPercent(movement.low_pct, 1)} dan ${formatPercent(movement.high_pct, 1)} gacha; kuzatilgan ${formatPercent(movement.observed_pct, 1)}; qoldiq ${formatPercent(movement.residual_pct, 1)}.`}
               deps={[movement]}
               build={(theme, base) => buildMovementComparison(movement, theme, base)}
             />
           )}
           <p className={styles.note}>
-            {expected.baseDate && expected.endDate ? `${formatDate(expected.baseDate)} – ${formatDate(expected.endDate)} · ` : ''}
-            kutilgan {formatPercent(expected.expectedPct, 2)}
-            {movement ? ` (${formatNumber(movement.level * 100)} % oraliq ${formatPercent(movement.low_pct, 2)} … ${formatPercent(movement.high_pct, 2)})` : ''} · kuzatilgan{' '}
-            {formatPercent(expected.observedPct, 2)} · qoldiq {formatPercent(expected.residualPct, 2)}
-            {expected.residualZ != null ? `, z = ${formatNumber(expected.residualZ, 2)}` : ''}
+            {movement ? 'Qoldiq' : `Kutilgan ${formatPercent(expected.expectedPct, 2)}, kuzatilgan ${formatPercent(expected.observedPct, 2)}; qoldiq`} {formatPercent(expected.residualPct, 2)}
+            {expected.residualZ != null ? ` (z = ${formatNumber(expected.residualZ, 2)})` : ''} — omillar izohlamagan qism, kelishuv yoki
+            qonunbuzarlik isboti emas.
+          </p>
+          <p className={styles.muted}>
+            {expected.baseDate && expected.endDate ? `${formatDate(expected.baseDate)} – ${formatDate(expected.endDate)}` : ''}
+            {movement ? ` · ${formatNumber(movement.level * 100)} % bashorat oralig‘i, hodisa ehtimoli emas` : ''}
             {expected.model ? ` · ${expected.model}` : ''}
-            {expected.fitWindow ? ` · moslash oynasi ${formatDate(expected.fitWindow.start)} – ${formatDate(expected.fitWindow.end)}` : ''}. Qoldiq —
-            mavjud omillar izohlamagan qism; u kelishuv yoki qonunbuzarlik isboti emas. Oraliq bashorat oralig‘i, hodisa ehtimoli emas.
+            {expected.fitWindow ? ` · moslash ${formatDate(expected.fitWindow.start)} – ${formatDate(expected.fitWindow.end)}` : ''}
           </p>
         </>
       )}

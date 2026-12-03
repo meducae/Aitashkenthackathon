@@ -1,12 +1,14 @@
 /**
- * District observations as the workspace reads them, from `GET /geographic-markets/observations` (session dna,
- * kind local_markets.district_observations): one row per district and period with the district's previous observed
- * period, the exact changes computed by the service and the row's lineage (source file and line). The client computes
- * no figure of its own: values and changes are the service's, only rounded for display.
+ * Observations as the workspace reads them. District rows come from `GET /geographic-markets/observations` (session
+ * dna, kind local_markets.district_observations): one row per district and period with the district's previous observed
+ * period, the exact changes computed by the service and the row's lineage (source file and line). Region rows come from
+ * `GET /observations/regions` (session data): one period of the stat agency's region rows. The client computes no
+ * figure of its own: values and changes are the service's, only rounded for display.
  */
 import type { AnalyticResult, ResultTable } from '../../api/generated/contracts'
 import { decimalSign, isDecimal, normalizeDecimal, numberToDecimal } from './decimal'
-import { districtForRow, type DistrictKey } from './districts'
+import { districtForRow, type DistrictKey } from './districtIndex'
+import { soatoByRegionId } from './regions'
 
 export const OBSERVATIONS_TABLE = 'observations'
 export const OBSERVATIONS_KIND = 'local_markets.district_observations'
@@ -137,27 +139,39 @@ export interface KeyedObservation {
   row: DistrictObservation
 }
 
-/** The observation of each Tashkent district in one period, by SOATO code (rows that do not join are left out). */
-export function observationsAt(rows: readonly DistrictObservation[], period: string | null): Map<string, KeyedObservation> {
+/** The observation of each district of one region in one period, by SOATO code (rows that do not join are left out). */
+export function observationsAt(rows: readonly DistrictObservation[], period: string | null, region: string): Map<string, KeyedObservation> {
   const out = new Map<string, KeyedObservation>()
   if (!period) return out
   for (const row of rows) {
     if (row.period !== period) continue
-    const key = districtForRow(row)
+    const key = districtForRow(row, region)
     if (key) out.set(key.soato, { key, row })
   }
   return out
 }
 
-/** Rows that do not join a Tashkent district (another region, or a name without a code): listed, never mapped. */
-export function unmatchedRows(rows: readonly DistrictObservation[]): DistrictObservation[] {
-  return rows.filter((r) => districtForRow(r) === null)
+/** Rows that do not join a district of the region (another region, or a name without a code): listed, never mapped. */
+export function unmatchedRows(rows: readonly DistrictObservation[], region: string): DistrictObservation[] {
+  return rows.filter((r) => districtForRow(r, region) === null)
+}
+
+/**
+ * The newest period's day: the source's own when every row of the period agrees on one; otherwise none (a period's
+ * first day is not an observation day, so it is never shown as one).
+ */
+export function latestDay(rows: readonly { period: string; day: string | null }[]): string | null {
+  const latest = rows.reduce<string | null>((max, r) => (max === null || r.period > max ? r.period : max), null)
+  if (latest === null) return null
+  const days = new Set(rows.filter((r) => r.period === latest).map((r) => r.day))
+  const [only] = days
+  return days.size === 1 && only ? only : null
 }
 
 /** One district's observed periods, oldest first. */
-export function seriesOf(rows: readonly DistrictObservation[], soato: string | null): DistrictObservation[] {
+export function seriesOf(rows: readonly DistrictObservation[], soato: string | null, region: string): DistrictObservation[] {
   if (!soato) return []
-  return rows.filter((r) => districtForRow(r)?.soato === soato).sort((a, b) => a.period.localeCompare(b.period))
+  return rows.filter((r) => districtForRow(r, region)?.soato === soato).sort((a, b) => a.period.localeCompare(b.period))
 }
 
 /** published: the service's change of the two published texts; snapshot: its change in the snapshot unit. */
@@ -171,6 +185,9 @@ export interface DisplayChange {
   direction: 'up' | 'down' | 'flat'
 }
 
+/** What the display rules read of a row: district rows and region rows alike. */
+export type PriceRow = Pick<DistrictObservation, 'value' | 'unit' | 'publishedValue' | 'publishedUnit' | 'change' | 'publishedChange'>
+
 /** The published unit label as the service gives it ("so‘m/kg"), else the snapshot unit; never an invented unit. */
 export function priceUnit(row: Pick<DistrictObservation, 'publishedUnit' | 'unit'>, published: boolean): string {
   if (published && row.publishedUnit) return row.publishedUnit
@@ -178,7 +195,7 @@ export function priceUnit(row: Pick<DistrictObservation, 'publishedUnit' | 'unit
 }
 
 /** The row's published text, when it has one with a unit label and it is a plain number. */
-function publishedText(row: DistrictObservation): string | null {
+function publishedText(row: PriceRow): string | null {
   return row.publishedValue && row.publishedUnit && isDecimal(row.publishedValue) ? row.publishedValue : null
 }
 
@@ -187,7 +204,7 @@ function publishedText(row: DistrictObservation): string | null {
  * published unit: every row has a published text and the same published unit label. Otherwise all of them use the
  * snapshot value, so published and snapshot values never share one scale or one unit label.
  */
-export function publishedBasis(rows: readonly DistrictObservation[]): boolean {
+export function publishedBasis(rows: readonly PriceRow[]): boolean {
   const units = new Set(rows.map((r) => r.publishedUnit))
   return rows.length > 0 && rows.every((r) => publishedText(r) !== null) && units.size === 1
 }
@@ -196,7 +213,7 @@ export function publishedBasis(rows: readonly DistrictObservation[]): boolean {
  * The price shown for a row: the source's own text with its published unit when the service gives both (and the set
  * it is compared within allows it, `published`), else the snapshot value.
  */
-export function displayValue(row: DistrictObservation, published = true): { value: string; unit: string; published: boolean } {
+export function displayValue(row: PriceRow, published = true): { value: string; unit: string; published: boolean } {
   const text = published ? publishedText(row) : null
   if (text !== null) return { value: normalizeDecimal(text) ?? text, unit: priceUnit(row, true), published: true }
   return { value: row.value, unit: priceUnit(row, false), published: false }
@@ -207,17 +224,93 @@ export function displayValue(row: DistrictObservation, published = true): { valu
  * texts in the published unit when it is given, else the change in the snapshot unit. Null for a district's first
  * observed period (and when the service gives neither).
  */
-export function displayChange(row: DistrictObservation, published = true): DisplayChange | null {
-  const pick: [string | null, ChangeBasis, boolean][] = [
-    [published && row.publishedUnit ? row.publishedChange : null, 'published', true],
-    [row.change, 'snapshot', false],
-  ]
-  for (const [value, basis, published] of pick) {
-    if (value === null) continue
-    const sign = decimalSign(value)
-    return { value, unit: priceUnit(row, published), basis, direction: sign > 0 ? 'up' : sign < 0 ? 'down' : 'flat' }
+export function displayChange(row: PriceRow, published = true): DisplayChange | null {
+  // The change is on the value's basis: beside a published value only the published change (none without one), never
+  // the snapshot change in the snapshot unit.
+  const onPublished = published && row.publishedUnit !== null
+  const value = onPublished ? row.publishedChange : row.change
+  if (value === null) return null
+  const sign = decimalSign(value)
+  const basis: ChangeBasis = onPublished ? 'published' : 'snapshot'
+  return { value, unit: priceUnit(row, onPublished), basis, direction: sign > 0 ? 'up' : sign < 0 ? 'down' : 'flat' }
+}
+
+export const REGIONS_TABLE = 'regions'
+
+/** One region row of `GET /observations/regions` for its period (a region without a value is left out). */
+export interface RegionObservation extends PriceRow {
+  /** 4-digit SOATO code, from the server's region id. */
+  soato: string
+  regionId: string
+  changePct: number | null
+  /** The source's own day of the row and of the compared row (narx.stat.uz: the file's Wednesday), when given. */
+  sourceDay: string | null
+  previousSourceDay: string | null
+}
+
+export interface RegionObservations {
+  rows: RegionObservation[]
+  /** First day of the period shown, and of the one compared with (the newest earlier period with data). */
+  period: string | null
+  previousPeriod: string | null
+  /** The service's region ids that are not one of the 14 regions (counted, never drawn). */
+  unknownRegions: number
+}
+
+/**
+ * The region rows of the regions endpoint. Published text, unit and day are read when the service gives them (optional
+ * columns, by name); without them the rows use the snapshot value, under the same one-basis rule as district rows.
+ */
+export function parseRegionRows(result: AnalyticResult | undefined): RegionObservations {
+  const table = result?.tables?.find((t) => t.name === REGIONS_TABLE)
+  const params = (result?.params ?? {}) as Record<string, unknown>
+  const out: RegionObservations = { rows: [], period: asText(params.period), previousPeriod: asText(params.previous_period), unknownRegions: 0 }
+  if (!table) return out
+  const r = reader(table)
+  const unit = r.unit('value')
+  for (const row of table.rows) {
+    const regionId = asText(r.get(row, 'region_id'))
+    const value = asDecimal(r.get(row, 'value'))
+    if (!regionId || !value) continue
+    const soato = soatoByRegionId(regionId)
+    if (!soato) {
+      out.unknownRegions += 1
+      continue
+    }
+    out.rows.push({
+      soato,
+      regionId,
+      value,
+      unit,
+      publishedValue: asText(r.get(row, 'published_value')),
+      publishedUnit: asText(r.get(row, 'published_unit')),
+      change: asDecimal(r.get(row, 'change')),
+      publishedChange: asDecimal(r.get(row, 'published_change')),
+      changePct: asNumber(r.get(row, 'change_pct')),
+      sourceDay: asText(r.get(row, 'source_day')),
+      previousSourceDay: asText(r.get(row, 'previous_source_day')),
+    })
   }
-  return null
+  return out
+}
+
+/**
+ * The region's own row as the benchmark of its districts in one period, on their basis: its published text when the
+ * districts are shown in their published unit and the region row has one in the same unit; its snapshot value when both
+ * are in the same snapshot unit. Otherwise null: one comparison never mixes two bases.
+ */
+export function benchmarkOf(
+  region: RegionObservation | null | undefined,
+  districts: readonly PriceRow[],
+  published: boolean,
+): { value: { value: string; unit: string }; change: DisplayChange | null } | null {
+  if (!region || districts.length === 0) return null
+  if (published) {
+    if (!publishedBasis([...districts, region]) || region.publishedUnit !== districts[0].publishedUnit) return null
+  } else if (region.unit === null || districts.some((d) => d.unit !== region.unit)) {
+    return null
+  }
+  return { value: displayValue(region, published), change: displayChange(region, published) }
 }
 
 export const LEVEL_CLASSES = 5

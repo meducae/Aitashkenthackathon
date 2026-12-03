@@ -30,3 +30,7 @@
   min-width: 12rem;
   overflow-wrap: anywhere;
 }
+
+.demo {
+  margin-inline-start: var(--tz-space-2);
+}

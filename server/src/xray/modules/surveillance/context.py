@@ -155,6 +155,7 @@ def episode_context(
         owner_verified=v.series.owner_verified,
         spec_label=v.series.spec_label,
         price_unit_label=v.series.price_unit_label,
+        frequency=v.series.frequency,
         region_id=v.series.key.region_id,
         benchmark=benchmark,
         cells=cells,

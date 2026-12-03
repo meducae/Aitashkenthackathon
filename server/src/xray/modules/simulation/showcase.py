@@ -11,7 +11,10 @@ Steps, all recorded in the database (sim.calibration_runs, sim.parameter_sets, s
   2. Independent windows per source: the first CAL_SHARE of each source's coverage calibrates, the rest validates.
   3. A calibration run (inline) writes draft parameter sets; the best one is pinned in the scenario (and becomes the
      active set only with --activate).
-  4. Scenario "shakar": the virtual market at the calibrated price level (so‘m/kg), baseline against an observed-size
+  4. Scenario "shakar": the virtual market at the calibrated price level (so‘m/kg) in virtual districts V-1..V-n
+     (virtual_districts: n is the number of districts in the calibration sample of the district cost level, 11 for
+     Tashkent city; each at the cost level the engine draws from the calibrated location_dispersion_sd). They are
+     never named or drawn as real districts. Baseline against an observed-size
      wholesale stress: the largest rise of one published exchange bound of one seller over exactly
      STRESS_TRADING_DAYS trading days of the dataset calendar (observed_stress), applied
      from STRESS_START_DAY. Without exchange data the scenario says so and uses
@@ -38,9 +41,11 @@ from xray.contracts.simulation import PopulationSpec, RunRequest, ShockSpec
 from xray.core.ids import uuid7
 from xray.db.schema import iam
 from xray.modules.simulation import runs
+from xray.modules.simulation.calibration import msm
 from xray.modules.simulation.calibration import service as calibration
 from xray.modules.simulation.calibration.targets import OBSERVED, trading_days
 from xray.modules.simulation.evaluation.detect import run_detectors_on_artifact
+from xray.modules.simulation.population import region_cost_levels
 
 PRODUCT_KEY = "shakar"
 CAL_SHARE = 0.6
@@ -97,6 +102,40 @@ def _observed_key(
 
 BOUND_UZ = {"range_min": "minimal narx", "range_max": "maksimal narx"}
 DISPERSION_REGION = "toshkent_shahri"  # the showcase market: districts of Tashkent city (sources.regions id)
+
+
+def virtual_districts(moments: dict[str, Any], seed: int) -> dict[str, Any] | None:
+    """The showcase's virtual districts V-1..V-n. n is the number of districts in the calibration sample of the
+    district cost level (the district_level target in the calibration window; at most PopulationSpec's 14 regions).
+    Each carries the cost level the engine draws for it from the set's location_dispersion_sd
+    (population.region_cost_levels with the run's seed), so a regional view can state it. They are virtual: no
+    district of the sample is named, mapped or matched to one of them. None when the calibration has no district
+    sample: the market stays one virtual region."""
+    level = moments.get("district_level") or {}
+    if level.get("status") != "ok" or not level.get("n"):
+        return None
+    observed = int(level["n"])
+    ids = [f"V-{i}" for i in range(1, min(observed, msm.MAX_REGIONS) + 1)]
+    sd = float(moments.get("location_dispersion_sd") or 0.0)
+    estimated = bool(moments.get("location_estimated"))
+    levels = region_cost_levels(seed, len(ids), sd)
+    spread = (
+        f"har birining xarajat darajasi kalibrlangan tarqoqlikdan (sd {sd:.3f}) tasodifiy olingan"
+        if estimated
+        else f"xarajat darajasi tarqoqligi bu kalibrlashda baholanmadi (sd {sd:g}, ssenariy farazi)"
+    )
+    return {
+        "ids": ids,
+        "observed_region_id": (level.get("extra") or {}).get("region_id"),
+        "observed_districts": observed,
+        "location_dispersion_sd": sd,
+        "location_estimated": estimated,
+        "cost_levels": {name: round(float(x), 6) for name, x in zip(ids, levels, strict=True)},
+        "note_uz": (
+            f"Virtual tumanlar: soni kalibrlash namunasidagi tumanlar sonidan ({observed} ta), {spread}. "
+            "Ular haqiqiy tumanlar emas: nomlanmaydi, xaritada chizilmaydi va kuzatilgan tumanlarga mos kelmaydi."
+        ),
+    }
 
 
 def observed_stress(con: Any, product_key: str) -> dict[str, Any] | None:
@@ -246,6 +285,7 @@ def produce(
         cal = calibration.get_calibration(conn, UUID(ref.calibration_run_id))
     best = next(s for s in cal.results["parameter_sets"] if s["best"])
     log(f"parameter set {best['parameter_set_id']} (best of {len(cal.results['parameter_sets'])})")
+    virtual = virtual_districts(cal.results.get("simulated_moments") or {}, seed)
 
     start = siat.end + timedelta(days=32)
     start = date(start.year, start.month, 1)
@@ -267,6 +307,7 @@ def produce(
         population=PopulationSpec(
             owners=owners,
             branches_per_owner=[1, 2, 3],
+            regions=virtual["ids"] if virtual else [],
             strategy_mix={"partial_adjustment": 0.8, "central_chain": 0.2},
         ),
         shocks=[
@@ -297,6 +338,7 @@ def produce(
             k: cal.results["simulated_moments"].get(k)
             for k in ("region_id", "observed_districts", "virtual_regions", "agents_per_virtual_region")
         },
+        "virtual_districts": virtual,
     }
     with engine.begin() as conn:
         scenario = runs.create_scenario(conn, spec, user_id)

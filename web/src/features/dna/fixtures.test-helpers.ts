@@ -270,6 +270,15 @@ export function explanationRun(over: Partial<ExplanationOut> = {}): ExplanationO
     ],
     base_price: 12000,
     unit_label: 'so‘m/kg',
+    dna_parameter_set_id: null,
+    model_comparison: [
+      { model: 'drivers', label_uz: 'Omillar modeli (taqsimlangan lag, HAC)', oos_rmse: 0.0041, n: 44, mse_diff: 0, mse_diff_se: 0 },
+      { model: 'drift', label_uz: 'Faqat drift (o‘rtacha o‘zgarish)', oos_rmse: 0.005, n: 44, mse_diff: 0.0000082, mse_diff_se: 0.0000021 },
+      { model: 'zero_change', label_uz: 'O‘zgarishsiz (tasodifiy sayr)', oos_rmse: 0.0042, n: 44, mse_diff: 0.0000008, mse_diff_se: 0.0000019 },
+      { model: 'seasonal_naive', label_uz: 'Mavsumiy naive (bir yil oldingi o‘zgarish)', oos_rmse: null, n: 0, mse_diff: null, mse_diff_se: null, note_uz: '52 davr oldingi o‘zgarish hamma tekshiruv nuqtasida kuzatilmagan' },
+    ],
+    attribution_defensible: true,
+    attribution_note_uz: null,
     ...over,
   }
 }

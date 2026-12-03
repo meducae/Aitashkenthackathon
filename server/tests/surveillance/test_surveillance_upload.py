@@ -570,3 +570,64 @@ def test_two_prices_on_one_day_are_a_conflict_where_the_source_publishes_one() -
     )
     [deals] = data.load_series(con, data.require_dataset(con, ds), SeriesFilter())
     assert days[2] in [p.obs_date for p in deals.points] and deals.conflict_days == ()
+
+
+def test_the_guard_feeds_the_quality_queue_and_a_reviewed_extreme_counts_as_a_move() -> None:
+    """Decision 69 (agreed with xray-data): guard.quality_items gives data's build one finding per observation of a
+    scale break's later point and per row of a conflicting day; once a reviewer accepts the break as a valid extreme
+    (meta.quality_findings, decision accept), the next snapshot counts the step as a price move."""
+    from xray.modules.surveillance import data, guard, service
+
+    days = weekdays(6)
+    prices = ["1000", "1010", "1020", "104305.20", "104400", "104500"]  # x102.26 on day 3
+    rows = [
+        f"{d.isoformat()},Alfa,,sugar,,t,range_min,{p},,,r{i}"
+        for i, (d, p) in enumerate(zip(days, prices, strict=True))
+    ]
+    up = parse_upload(("\n".join([HEADER, *rows]) + "\n").encode(), Provenance.observed_public, RECEIVED)
+    con = upload.load_into_duckdb(up)
+    ds = up.dataset.dataset_id
+    con.execute(
+        "INSERT INTO obs.price_observations SELECT * REPLACE (price * 2 AS price, observation_id || '-b' AS "
+        "observation_id) FROM obs.price_observations WHERE dataset_id = ? AND obs_date = ?",
+        [ds, days[1]],
+    )
+    con.execute(
+        "UPDATE meta.datasets SET observation_kind = 'exchange_price_range' WHERE dataset_id = ?", [ds]
+    )
+
+    def ids_on(day: date) -> list[str]:
+        q = "SELECT observation_id FROM obs.price_observations WHERE dataset_id = ? AND obs_date = ? ORDER BY 1"
+        return [r[0] for r in con.execute(q, [ds, day]).fetchall()]
+
+    items = guard.quality_items(con, ds)
+    assert sorted((rule, record) for rule, record, _ in items) == sorted(
+        [("price_data_guard.scale_break", ids_on(days[3])[0])]
+        + [("price_data_guard.data_conflict", i) for i in ids_on(days[1])]
+    )
+    detail = {rule: d for rule, _, d in items}
+    assert detail["price_data_guard.scale_break"].startswith("×102.3: 1020 → 104305.2 ")
+    assert detail["price_data_guard.data_conflict"].startswith("2 narx bir kunda: 1010; 2020 ")
+    assert set(guard.TITLES) == {rule for rule, _, _ in items}
+
+    def guard_breaks() -> list[Any]:
+        comp = service.compute_dataset(
+            con, data.require_dataset(con, ds), default_rules(), NO_RATES, market_signals=False
+        )
+        return [s for s in comp.signals if (s.subject_key or "").endswith("|scale_break")], comp.episodes()
+
+    breaks, episodes = guard_breaks()
+    spans = sorted((e.before_price, e.end_price) for e in episodes)
+    assert len(breaks) == 1 and spans == [
+        (Decimal("1000"), Decimal("1020")),
+        (Decimal("104305.2"), Decimal("104500")),
+    ]
+    con.execute(
+        "INSERT INTO meta.quality_findings VALUES ('price_data_guard.scale_break', ?, ?, 'test', 'accept', now(), "
+        "'accepted')",
+        [ds, ids_on(days[3])[0]],
+    )
+    breaks, episodes = guard_breaks()
+    assert breaks == [] and [(e.before_price, e.end_price, e.increases) for e in episodes] == [
+        (Decimal("1000"), Decimal("104500"), 4)
+    ]  # one episode across the reviewed step

@@ -8,21 +8,33 @@
 import { useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { ApiProblem, problemMessage } from '../../api/client'
-import { Breadcrumbs, ErrorState, Link, NotFoundState, Notice, PageHeader, Skeleton } from '../../design-system/components'
+import {
+  Breadcrumbs,
+  DemoBadge,
+  ErrorState,
+  Link,
+  NotFoundState,
+  Notice,
+  PageHeader,
+  Skeleton,
+} from '../../design-system/components'
 import { Kpi, KpiStrip, PageGrid, Panel, Region } from '../../design-system/layout'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
-import { FactorWaterfallBlock } from '../hypotheses/blocks'
+import { FactorWaterfallBlock, ObservedExpectedBlock, fromExplanation } from '../hypotheses/blocks'
 import { HypothesisEntry } from '../hypotheses/entry'
 import { DataClassBadge, NonObservedNotice } from '../shared/DataClassBadge'
 import { OBSERVED_FAMILY } from '../shared/dataClass'
 import { isForbidden, useExplanation, type ExplanationOut } from './api'
 import {
   benchmarkView,
+  comparisonRows,
   diagnosticRows,
   factorRows,
   logToPct,
   missingEvidence,
   modelCheck,
+  VERDICT_LABEL,
+  type ComparisonRow,
 } from './explanation'
 import { classAllowed } from './model'
 import styles from './DnaPage.module.css'
@@ -193,11 +205,57 @@ function Benchmark({ ex }: { ex: ExplanationOut }) {
   )
 }
 
+/** Directive 09 §10: the driver model against simple baselines on the same chronological origins. */
+function Comparison({ ex, rows }: { ex: ExplanationOut; rows: ComparisonRow[] }) {
+  return (
+    <>
+      <p>
+        {ex.attribution_defensible === false
+          ? ex.attribution_note_uz
+          : 'Bir xil xronologik tekshiruv nuqtalarida omillar modeli oddiy modellar bilan solishtirildi.'}
+      </p>
+      <div className={styles.tableScroll}>
+        <table className={styles.table}>
+          <caption className={styles.srOnly}>Modellar taqqoslovi</caption>
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col" className={styles.num}>
+                Xato
+              </th>
+              <th scope="col">Natija</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.model}>
+                <th scope="row">{r.label}</th>
+                <td className={styles.num}>
+                  {r.verdict === 'base' ? formatNumber(r.rmse, 5) : r.relativePct == null ? '—' : formatPercent(r.relativePct, 0)}
+                </td>
+                <td>
+                  {VERDICT_LABEL[r.verdict]}
+                  {r.note && <div className={styles.muted}>{r.note}</div>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={styles.muted}>
+        Xato: namunadan tashqari RMSE (log), boshqa modellarda omillar modeliga nisbatan; {formatNumber(rows[0]?.n ?? 0)} ta nuqta.
+      </p>
+    </>
+  )
+}
+
 function ModelCheckSection({ ex }: { ex: ExplanationOut }) {
   const check = modelCheck(ex)
   const rows = diagnosticRows(ex)
+  const compared = comparisonRows(ex)
   return (
     <Panel level="secondary" title="Model tekshiruvi" meta={ex.model_version}>
+      {compared.length > 0 ? <Comparison ex={ex} rows={compared} /> : (
       <p>
         {check.kind === 'beats'
           ? `Xronologik (rolling-origin) tekshiruvda model faqat drift prognozidan ${formatPercent(check.skill * 100, 1, false)} aniqroq.`
@@ -205,6 +263,7 @@ function ModelCheckSection({ ex }: { ex: ExplanationOut }) {
             ? 'Xronologik (rolling-origin) tekshiruvda model faqat drift prognozidan aniqroq emas: omillar hissasini ehtiyotkorlik bilan o‘qing.'
             : `Xronologik tekshiruv natijasi yo‘q${check.reason ? `: ${check.reason}` : '.'}`}
       </p>
+      )}
       {rows.length > 0 && (
         <dl className={styles.facts}>
           {rows.map((r) => (
@@ -293,6 +352,7 @@ export default function ExplanationPage() {
   }
 
   const caseId = params.get('case')
+  const main = ex.path.length > 0 || ex.decomposition_valid
   const hypotheses = caseId ? (
     <HypothesisEntry caseId={caseId} />
   ) : (
@@ -319,6 +379,7 @@ export default function ExplanationPage() {
       />
       <p className={styles.meta}>
         <DataClassBadge value={dataClass} />
+        {ex.context.demo && <DemoBadge />}
         <span>{ex.context.dataset_label}</span>
         {ex.unit_label && <span>narx birligi: {ex.unit_label}</span>}
       </p>
@@ -330,15 +391,32 @@ export default function ExplanationPage() {
         </Notice>
       )}
       <PageGrid>
-        {ex.decomposition_valid && (
+        {main && (
           <Region span={8}>
-            {/* The waterfall only for a valid decomposition: log contributions plus the residual add up. */}
-            <Panel level="primary" title="Omillar hissasi">
-              <FactorWaterfallBlock explanation={ex} />
-            </Panel>
+            <div className={styles.detail}>
+              {ex.path.length > 0 && (
+                // Observed and expected from the one model run, cumulative from the base; gaps stay gaps.
+                <Panel level="primary" title="Kuzatilgan va kutilgan yo‘l">
+                  <ObservedExpectedBlock {...fromExplanation(ex)} />
+                </Panel>
+              )}
+              {ex.decomposition_valid && (
+                // The waterfall only where it is defensible (directive 09 §10): the decomposition adds up and the
+                // drivers forecast better than drift out of sample; otherwise the reason stands in its place.
+                <Panel level="primary" title="Omillar hissasi">
+                  {ex.attribution_defensible === false ? (
+                    <Notice tone="info" title="Omillar bo‘yicha taqsimot ko‘rsatilmaydi">
+                      {ex.attribution_note_uz}
+                    </Notice>
+                  ) : (
+                    <FactorWaterfallBlock explanation={ex} />
+                  )}
+                </Panel>
+              )}
+            </div>
           </Region>
         )}
-        <Region span={ex.decomposition_valid ? 4 : 12}>
+        <Region span={main ? 4 : 12}>
           <div className={styles.detail}>
             <ModelCheckSection ex={ex} />
             <Missing ex={ex} />

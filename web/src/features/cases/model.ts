@@ -200,3 +200,6 @@ export function signalDrilldown(s: CaseSignalOut): { href: string; label: string
   out.push({ href: `/uzex?${m}`, label: 'Matritsada ko‘rish' })
   return out
 }
+
+/** What a demo case's badge names for assistive technology (decision 53): the sample it is built on. */
+export const DEMO_CASE_DESCRIPTION = 'tashkilotchining sintetik birja bitimlari namunasi, haqiqiy bozor maʼlumoti emas'

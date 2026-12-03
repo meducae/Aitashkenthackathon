@@ -185,11 +185,20 @@ export interface FlowStep {
  * signals are as known on each day.
  */
 export interface ReplayLike {
-  context: { dataset_id: string }
+  /** `demo` marks labelled sample data (decision 53); it lives in the DataContext with the dataset's label. */
+  context: { dataset_id: string; dataset_label?: string; demo?: boolean }
   data_class: string
   demo?: boolean
+  /**
+   * The dates with a stored observation, in order, when the server lists them (directive 11 §14, proposed by
+   * xray-surveillance); without it they are read off the frames' values.
+   */
+  observation_dates?: readonly string[]
   product_key: string
   price_type: string
+  /** The replay's window as the server resolved it (without dates: the last 60 trading days). */
+  date_from?: string
+  date_to?: string
   series: readonly ReplaySeriesLike[]
   series_total: number
   frames: readonly ReplayFrameLike[]

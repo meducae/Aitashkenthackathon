@@ -1,0 +1,384 @@
+{
+ "$defs": {
+  "IntlSourceInfo": {
+   "properties": {
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "source_id": {
+     "title": "Source Id",
+     "type": "string"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "demo": {
+     "title": "Demo",
+     "type": "boolean"
+    },
+    "attribution_uz": {
+     "title": "Attribution Uz",
+     "type": "string"
+    },
+    "source_url": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source Url"
+    },
+    "terms_url": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Terms Url"
+    },
+    "licence": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Licence"
+    }
+   },
+   "required": [
+    "dataset_id",
+    "source_id",
+    "label",
+    "data_class",
+    "demo",
+    "attribution_uz"
+   ],
+   "title": "IntlSourceInfo",
+   "type": "object"
+  },
+  "MethodInfo": {
+   "properties": {
+    "method_id": {
+     "title": "Method Id",
+     "type": "string"
+    },
+    "version": {
+     "title": "Version",
+     "type": "string"
+    },
+    "description_uz": {
+     "title": "Description Uz",
+     "type": "string"
+    },
+    "parameters": {
+     "additionalProperties": true,
+     "title": "Parameters",
+     "type": "object"
+    },
+    "requirements": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "title": "Requirements",
+     "type": "object"
+    }
+   },
+   "required": [
+    "method_id",
+    "version",
+    "description_uz"
+   ],
+   "title": "MethodInfo",
+   "type": "object"
+  },
+  "OmittedPeriod": {
+   "properties": {
+    "period": {
+     "format": "date",
+     "title": "Period",
+     "type": "string"
+    },
+    "reason_uz": {
+     "title": "Reason Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "period",
+    "reason_uz"
+   ],
+   "title": "OmittedPeriod",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  },
+  "QualityFlag": {
+   "properties": {
+    "code": {
+     "enum": [
+      "extreme_deviation",
+      "stated_pack_unit"
+     ],
+     "title": "Code",
+     "type": "string"
+    },
+    "message_uz": {
+     "title": "Message Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "code",
+    "message_uz"
+   ],
+   "title": "QualityFlag",
+   "type": "object"
+  },
+  "SeriesPoint": {
+   "description": "One recorded month with both sides and the month's rate. A step series: nothing between months is implied.",
+   "properties": {
+    "period": {
+     "format": "date",
+     "title": "Period",
+     "type": "string"
+    },
+    "domestic_price_uzs": {
+     "title": "Domestic Price Uzs",
+     "type": "string"
+    },
+    "foreign_price_local": {
+     "title": "Foreign Price Local",
+     "type": "string"
+    },
+    "foreign_price_uzs": {
+     "title": "Foreign Price Uzs",
+     "type": "string"
+    },
+    "deviation_pct": {
+     "title": "Deviation Pct",
+     "type": "number"
+    },
+    "fx_uzs_per_unit": {
+     "title": "Fx Uzs Per Unit",
+     "type": "string"
+    },
+    "fx_rates": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Fx Rates"
+    },
+    "comparison_id": {
+     "title": "Comparison Id",
+     "type": "string"
+    },
+    "quality_flags": {
+     "items": {
+      "$ref": "#/$defs/QualityFlag"
+     },
+     "title": "Quality Flags",
+     "type": "array"
+    }
+   },
+   "required": [
+    "period",
+    "domestic_price_uzs",
+    "foreign_price_local",
+    "foreign_price_uzs",
+    "deviation_pct",
+    "fx_uzs_per_unit",
+    "comparison_id"
+   ],
+   "title": "IntlSeriesPoint",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "kind": {
+   "const": "intl.benchmark_series",
+   "default": "intl.benchmark_series",
+   "title": "Kind",
+   "type": "string"
+  },
+  "metric_id": {
+   "default": "intl.benchmark_deviation",
+   "title": "Metric Id",
+   "type": "string"
+  },
+  "definition_uz": {
+   "default": "Nisbiy xalqaro farq: Toshkent shahridagi narx ÷ xorijiy shahardagi narx − 1, foizda. Xorijiy narx o‘sha oy rasmiy kurslarining o‘rtachasida so‘mga o‘tkaziladi; ikkala tomon bir oy, bir ma’lumot sinfi, chakana. Kontekst, xulosa emas.",
+   "title": "Definition Uz",
+   "type": "string"
+  },
+  "product_id": {
+   "title": "Product Id",
+   "type": "string"
+  },
+  "product_label": {
+   "title": "Product Label",
+   "type": "string"
+  },
+  "country": {
+   "enum": [
+    "KZ",
+    "KG",
+    "RU",
+    "TJ"
+   ],
+   "title": "Country",
+   "type": "string"
+  },
+  "country_label_uz": {
+   "title": "Country Label Uz",
+   "type": "string"
+  },
+  "geography_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Geography Id"
+  },
+  "geography_label": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Geography Label"
+  },
+  "comparison_unit": {
+   "anyOf": [
+    {
+     "enum": [
+      "kg",
+      "l",
+      "pcs"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Comparison Unit"
+  },
+  "currency": {
+   "title": "Currency",
+   "type": "string"
+  },
+  "data_class": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/Provenance"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
+  },
+  "demo": {
+   "default": false,
+   "title": "Demo",
+   "type": "boolean"
+  },
+  "freq": {
+   "const": "month",
+   "default": "month",
+   "title": "Freq",
+   "type": "string"
+  },
+  "points": {
+   "items": {
+    "$ref": "#/$defs/SeriesPoint"
+   },
+   "title": "Points",
+   "type": "array"
+  },
+  "omitted": {
+   "items": {
+    "$ref": "#/$defs/OmittedPeriod"
+   },
+   "title": "Omitted",
+   "type": "array"
+  },
+  "sources": {
+   "items": {
+    "$ref": "#/$defs/IntlSourceInfo"
+   },
+   "title": "Sources",
+   "type": "array"
+  },
+  "method": {
+   "$ref": "#/$defs/MethodInfo"
+  },
+  "limitations": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Limitations",
+   "type": "array"
+  },
+  "computed_at": {
+   "format": "date-time",
+   "title": "Computed At",
+   "type": "string"
+  }
+ },
+ "required": [
+  "product_id",
+  "product_label",
+  "country",
+  "country_label_uz",
+  "currency",
+  "method",
+  "computed_at"
+ ],
+ "title": "IntlSeriesOut",
+ "type": "object"
+}

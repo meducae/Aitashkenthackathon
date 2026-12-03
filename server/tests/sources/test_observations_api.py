@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -352,6 +353,11 @@ def test_data_freshness_and_exchange_coverage(
     assert "wheat" in cov["not_checked"] and "sugar" not in cov["not_checked"]  # not checked is not absent
 
 
+def series_all(client: Any, params: dict[str, str]) -> list[list[Any]]:
+    body = client.get(f"{BASE}/series", params={**params, "price_type": "average_market"}).json()
+    return body["tables"][0]["rows"]
+
+
 def test_regions_one_week_across_regions_and_districts(client: Any, users: Any, snapshot: str) -> None:
     """GET /observations/regions over the narx.stat.uz excerpts: sugar in the weeks of 16.11 and 23.11, Toshkent shahri
     (viloyat row) and Yashnobod (tuman row)."""
@@ -377,6 +383,19 @@ def test_regions_one_week_across_regions_and_districts(client: Any, users: Any, 
         f"{BASE}/series", params={**params, "price_type": "average_market", "date_from": "2026-11-23"}
     ).json()
     assert series["tables"][0]["rows"][-1][1] == tsh[2]
+    # the source's own text, unit and published Wednesday beside the snapshot value (one observation, one cell)
+    named = dict(zip([c["name"] for c in table["columns"]], tsh, strict=True))
+    assert named["published_unit"] == "so‘m/kg" and named["source_day"] == "2026-11-25"
+    assert named["published_value"] == "12419.264069264069"  # verbatim; so‘m/kg x 1000 = the so‘m/t value
+    assert named["previous_source_day"] == "2026-11-18" and named["observation_id"].startswith("1726:")
+    assert Decimal(named["published_change"]) == Decimal(named["published_value"]) - Decimal(
+        named["previous_published_value"]
+    )
+    empty = dict(zip([c["name"] for c in table["columns"]], rows["andijon"], strict=True))
+    assert empty["published_value"] is None and empty["observation_id"] is None  # no value, nothing guessed
+    periods = next(t for t in out["tables"] if t["name"] == "periods")
+    assert [r[0] for r in periods["rows"]] == [r[0] for r in series_all(client, params) if r[3] > 0]
+    assert periods["rows"][-1] == ["2026-11-23", "2026-11-25", 1]
     # district level: one row per district entity, with its region
     out = client.get(
         f"{BASE}/regions", params={**params, "price_type": "district_average", "period": "2026-11-25"}
@@ -386,6 +405,13 @@ def test_regions_one_week_across_regions_and_districts(client: Any, users: Any, 
     assert (yashnobod[2], yashnobod[4], yashnobod[5], yashnobod[7]) == (
         "toshkent_shahri", "12916666.6667", "13000000", "-0.64",
     )  # fmt: skip
+    district = dict(zip([c["name"] for c in out["tables"][0]["columns"]], yashnobod, strict=True))
+    assert (district["published_unit"], district["source_day"], district["previous_source_day"]) == (
+        "so‘m/kg", "2026-11-25", "2026-11-18",
+    )  # fmt: skip
+    assert Decimal(district["published_change"]) == Decimal(district["published_value"]) - Decimal(
+        district["previous_published_value"]
+    )
     # exchange quotes are one national market: not mapped by region
     quote = _sugar(client)["uzex_weekly_quotes"]
     r = client.get(

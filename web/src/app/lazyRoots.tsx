@@ -4,8 +4,9 @@
  */
 import { lazy } from 'react'
 import { Boot } from './Boot'
+import { loadWorkspaceRoot } from './workspaceLoader'
 
-const WorkspaceRoot = lazy(() => import('../workspace/WorkspaceRoot'))
+const WorkspaceRoot = lazy(loadWorkspaceRoot)
 const LoginPage = lazy(() => import('../pages/LoginPage').then((m) => ({ default: m.LoginPage })))
 const MethodPage = lazy(() => import('../pages/MethodPage').then((m) => ({ default: m.MethodPage })))
 const WorkspaceHome = lazy(() => import('../workspace/WorkspaceHome').then((m) => ({ default: m.WorkspaceHome })))

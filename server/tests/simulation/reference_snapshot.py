@@ -33,37 +33,58 @@ COLUMNS = (
 
 # A CONSTRUCTED block in the shape of narx.stat.uz's weekly file (not real values): 14 regions, 206 SOATO districts
 # (Tashkent city 11, the 13 others 15 each), two price types (district_average per district, average_market per
-# region, both weekly), 3 products, 9 weeks. Districts spread around their region's level with a seeded log-normal
-# sd (DISTRICT_SD, 0.012): inside what the simulated-moments grid reaches with 14 virtual regions of 10 agents (at most
-# about 0.036), so the end-to-end test exercises plausible sets; a larger sd builds a target beyond that reach. Region
+# region, both weekly), 3 products, 9 weeks. Each district has its own price level, common to its products and weeks
+# (seeded, standardised so each region's districts have a realised log sd of exactly LEVEL_SD, 0.03: the district cost
+# level calibration estimates), and every district-product-week value has its own noise (DISTRICT_SD, 0.012). Region
 # levels differ by up to 4x, so a nationwide CV would be large.
+# engine_district_rows builds the same shape from the engine itself (the recovery test).
 NARXSTAT_DATASET = "narxstat_shaped_test"
 NARXSTAT_REGIONS = ("toshkent_shahri", *(f"r{i:02d}" for i in range(1, 14)))
 NARXSTAT_DISTRICTS = {r: (11 if r == "toshkent_shahri" else 15) for r in NARXSTAT_REGIONS}
 NARXSTAT_WEEKS = tuple(date(2026, 9, 28) + timedelta(weeks=k) for k in range(9))
 NARXSTAT_PRODUCTS = ("guruch", "un", "yog")
 DISTRICT_SD = 0.012
+LEVEL_SD = 0.03
 
 
-def narxstat_shaped_rows(district_sd: float = DISTRICT_SD) -> list[tuple]:  # type: ignore[type-arg]
+def narxstat_row(
+    entity: str,
+    region: str,
+    district: str | None,
+    product: str,
+    week: date,
+    ptype: str,
+    v: float,
+    line: int,
+    file_id: str = "narxstat-shaped (constructed)",
+) -> tuple:  # type: ignore[type-arg]
+    return (
+        NARXSTAT_DATASET, "aggregated_observations", "constructed-narxstat-shape", f"{ptype}:{entity}:{product}:{week}",
+        week, None, "week", entity, None, None, product, f"narxstat:{product}", product, "retail", None, None, None,
+        region, district, ptype, round(v, 2), round(v, 2), "UZS", "kg", "so‘m/kg", None, None, None, "accepted",
+        True, file_id, line,
+    )  # fmt: skip
+
+
+def narxstat_shaped_rows(district_sd: float = DISTRICT_SD, level_sd: float = LEVEL_SD) -> list[tuple]:  # type: ignore[type-arg]
     rng = np.random.default_rng(20261203)
+    levels = np.random.default_rng(20261204)  # each district's own level (its products and weeks share it)
     rows: list[tuple] = []  # type: ignore[type-arg]
 
     def row(
         entity: str, region: str, district: str | None, product: str, week: date, ptype: str, v: float
     ) -> tuple:  # type: ignore[type-arg]
-        return (
-            NARXSTAT_DATASET, "aggregated_observations", "constructed-narxstat-shape", f"{ptype}:{entity}:{product}:{week}",
-            week, None, "week", entity, None, None, product, f"narxstat:{product}", product, "retail", None, None, None,
-            region, district, ptype, round(v, 2), round(v, 2), "UZS", "kg", "so‘m/kg", None, None, None, "accepted",
-            True, "narxstat-shaped (constructed)", len(rows) + 2,
-        )  # fmt: skip
+        return narxstat_row(entity, region, district, product, week, ptype, v, len(rows) + 2)
 
     for i, region in enumerate(NARXSTAT_REGIONS):
         level = 10000.0 * (1 + 0.25 * i)
+        z = levels.normal(0.0, 1.0, NARXSTAT_DISTRICTS[region])
+        own = np.exp(
+            level_sd * (z - z.mean()) / z.std(ddof=1)
+        )  # the region's districts: realised sd exactly level_sd
         for product in NARXSTAT_PRODUCTS:
             for week in NARXSTAT_WEEKS:
-                values = level * np.exp(rng.normal(0.0, district_sd, NARXSTAT_DISTRICTS[region]))
+                values = level * own * np.exp(rng.normal(0.0, district_sd, NARXSTAT_DISTRICTS[region]))
                 for k, v in enumerate(values):
                     rows.append(
                         row(
@@ -90,6 +111,77 @@ def narxstat_shaped_rows(district_sd: float = DISTRICT_SD) -> list[tuple]:  # ty
     return rows
 
 
+def engine_district_rows(
+    location_sd: float,
+    *,
+    region: str = "toshkent_shahri",
+    districts: int = 12,
+    per_district: int = 8,
+    products: int = 6,
+    seed: int = 20261203,
+) -> list[tuple]:  # type: ignore[type-arg]
+    """narx.stat.uz-shaped district averages made by the engine itself: `districts` virtual regions of about
+    `per_district` stores, location_dispersion_sd = location_sd, the other parameters at the registry defaults; a row
+    is one district's mean shelf price of one product over one week of NARXSTAT_WEEKS."""
+    from xray.contracts.simulation import PopulationSpec, ScenarioSpecV1
+    from xray.modules.simulation.engine import simulate_replicate
+    from xray.modules.simulation.parameters import resolve
+    from xray.modules.simulation.plan import compile_plan
+    from xray.modules.simulation.population import build_population
+
+    params = resolve([{"name": "location_dispersion_sd", "value": location_sd}])
+    names = [f"{region}-{d:02d}" for d in range(districts)]
+    spec = ScenarioSpecV1(
+        name="recovery: engine-generated district averages",
+        products=[f"p{k}" for k in range(products)],
+        start_date=NARXSTAT_WEEKS[0],
+        horizon_days=7 * len(NARXSTAT_WEEKS),
+        population=PopulationSpec(owners=districts * per_district, branches_per_owner=[1], regions=names),
+        seed=seed,
+        replicates=1,
+    )
+    population = build_population(spec, params, None)
+    trace = simulate_replicate(
+        compile_plan(spec, params, None, population, with_baseline=False), 0, trace=True
+    ).trace
+    assert trace is not None
+    price = trace.price[:, 0].astype(float)  # (T, N, K)
+    active = trace.active[:, 0]  # (T, N)
+    rows: list[tuple] = []  # type: ignore[type-arg]
+    for w, week in enumerate(NARXSTAT_WEEKS):
+        days = slice(7 * w, 7 * w + 7)
+        for d, name in enumerate(names):
+            members = (population.region_idx == d)[None, :] & active[days]
+            if not members.any():
+                continue
+            for k in range(products):
+                value = float(price[days, :, k][members].mean())
+                rows.append(
+                    narxstat_row(
+                        f"engine:{name}",
+                        region,
+                        name,
+                        f"p{k}",
+                        week,
+                        "district_average",
+                        value,
+                        len(rows) + 2,
+                        file_id="engine-generated (recovery test)",
+                    )  # fmt: skip
+                )
+    return rows
+
+
+def with_district_rows(rows: list[tuple]) -> Callable[[duckdb.DuckDBPyConnection], None]:  # type: ignore[type-arg]
+    """An `edit` for register: the constructed district block replaced by `rows`."""
+
+    def edit(con: duckdb.DuckDBPyConnection) -> None:
+        con.execute("DELETE FROM obs.price_observations WHERE dataset_id = ?", [NARXSTAT_DATASET])
+        _price_rows(con, rows)
+
+    return edit
+
+
 def _price_rows(con: duckdb.DuckDBPyConnection, rows: list[tuple]) -> None:  # type: ignore[type-arg]
     """One bulk insert through a DataFrame: executemany took about 35 s for the ~11k rows on a loaded machine."""
     frame = pd.DataFrame(rows, columns=[c.strip() for c in COLUMNS.split(",")])
@@ -100,7 +192,13 @@ def _price_rows(con: duckdb.DuckDBPyConnection, rows: list[tuple]) -> None:  # t
         con.unregister("reference_rows")
 
 
-def load(con: duckdb.DuckDBPyConnection, *, poison: bool = False, district_sd: float = DISTRICT_SD) -> None:
+def load(
+    con: duckdb.DuckDBPyConnection,
+    *,
+    poison: bool = False,
+    district_sd: float = DISTRICT_SD,
+    level_sd: float = LEVEL_SD,
+) -> None:
     create_contract_tables(con)
     rows = []
     with (REF / "siat-3780-2026-11-16.csv").open(encoding="utf-8-sig") as fh:
@@ -191,7 +289,7 @@ def load(con: duckdb.DuckDBPyConnection, *, poison: bool = False, district_sd: f
     # tested on constructed rows (test_calibration._range_db, test_showcase)
     # no narxtahlil rows either: tuman-kuzatuv.csv is quarantined (SOURCES.md, never in a snapshot); the district
     # dispersion target reads a constructed narx.stat.uz-shaped block instead (narxstat_shaped_rows)
-    rows += narxstat_shaped_rows(district_sd)
+    rows += narxstat_shaped_rows(district_sd, level_sd)
     _price_rows(con, rows)
     with (REF / "usd-iyul-2024.csv").open(encoding="utf-8") as fh:
         for line, rec in enumerate(csv.DictReader(fh), start=2):
@@ -208,13 +306,14 @@ def register(
     *,
     poison: bool = False,
     district_sd: float = DISTRICT_SD,
+    level_sd: float = LEVEL_SD,
     edit: Callable[[duckdb.DuckDBPyConnection], None] | None = None,
 ) -> str:
     """Build the reference snapshot in tmp_path (then `edit` it: a rebuilt snapshot) and register it as ready."""
     path = tmp_path / "reference.duckdb"
     con = duckdb.connect(str(path))
     try:
-        load(con, poison=poison, district_sd=district_sd)
+        load(con, poison=poison, district_sd=district_sd, level_sd=level_sd)
         if edit is not None:
             edit(con)
     finally:

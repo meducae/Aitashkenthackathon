@@ -1,0 +1,44 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "period": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Period"
+  },
+  "country": {
+   "default": "KZ",
+   "enum": [
+    "KZ",
+    "KG",
+    "RU",
+    "TJ"
+   ],
+   "title": "Country",
+   "type": "string"
+  },
+  "geography_id": {
+   "anyOf": [
+    {
+     "maxLength": 64,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Geography Id"
+  }
+ },
+ "title": "IntlOverviewRequest",
+ "type": "object"
+}

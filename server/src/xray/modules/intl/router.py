@@ -13,6 +13,10 @@ from xray.contracts.intl import (
     IntlBenchmarkOut,
     IntlBenchmarkRequest,
     IntlMatchListRequest,
+    IntlOverviewOut,
+    IntlOverviewRequest,
+    IntlSeriesOut,
+    IntlSeriesRequest,
     MatchDecisionIn,
     ProductMatchOut,
 )
@@ -65,3 +69,29 @@ def post_decision(
     return review.decide(
         conn, match_id, body, actor_id=principal.user_id, username=principal.username, ip=client_ip(request)
     )
+
+
+@router.get(
+    "/benchmarks/overview",
+    response_model=IntlOverviewOut,
+    summary="Nisbiy xalqaro farq: har mahsulot uchun bitta qator (kuzatilgan va namuna alohida)",
+)
+def get_overview(
+    req: Annotated[IntlOverviewRequest, Query()],
+    _: Principal = Depends(require("market.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> IntlOverviewOut:
+    return service.overview(ctx.duck(), ctx.snapshot_id, req)
+
+
+@router.get(
+    "/benchmarks/series",
+    response_model=IntlSeriesOut,
+    summary="Nisbiy xalqaro farq oyma-oy: narx grafigi uchun qadamli qator",
+)
+def get_series(
+    req: Annotated[IntlSeriesRequest, Query()],
+    _: Principal = Depends(require("market.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> IntlSeriesOut:
+    return service.series(ctx.duck(), ctx.snapshot_id, req)

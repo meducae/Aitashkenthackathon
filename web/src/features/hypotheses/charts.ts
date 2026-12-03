@@ -160,7 +160,8 @@ export function buildObservedSeries(input: ObservedSeriesInput, theme: ChartThem
         silent: true,
         symbol: 'none',
         lineStyle: { color: theme.textMuted, type: 'dotted' },
-        label: { color: theme.textMuted, fontSize: 12, formatter: (p: { name?: string }) => p.name ?? '' },
+        // Along the line, so markers a few days apart never print over each other.
+        label: { position: 'insideEndTop', color: theme.textMuted, fontSize: 11, formatter: (p: { name?: string }) => p.name ?? '' },
         data: markers.map((m) => ({ name: m.label, xAxis: m.date })),
       },
     },
@@ -182,8 +183,9 @@ export function buildObservedSeries(input: ObservedSeriesInput, theme: ChartThem
     ...base,
     grid: grids,
     legend: {
+      // Right-aligned: the price axis names its unit at the top left.
       top: 0,
-      left: 72,
+      right: 16,
       textStyle: { color: theme.textMuted, fontSize: 12 },
       data: [names.observed, ...(withExpected ? [names.expected] : []), ...(withBand ? [names.band] : []), ...(withFactor ? [factor.label] : [])],
     },
@@ -244,7 +246,8 @@ export function buildMovementComparison(m: MovementComparison, theme: ChartTheme
   const rows = ['Kutilgan', 'Kuzatilgan']
   return {
     ...base,
-    grid: { left: 96, right: 24, top: 12, bottom: 32 },
+    // Room above the interval bar for its bounds label.
+    grid: { left: 96, right: 24, top: 28, bottom: 32 },
     tooltip: { show: false },
     yAxis: { id: 'y:row', type: 'category', data: rows, inverse: true, axisLabel: { color: theme.text }, axisLine: { lineStyle: { color: theme.axis } }, axisTick: { show: false } },
     xAxis: {
@@ -273,6 +276,8 @@ export function buildMovementComparison(m: MovementComparison, theme: ChartTheme
           show: true,
           position: 'insideTop',
           distance: -16,
+          // Full strength: the bar's own fill is translucent, its label must not be.
+          opacity: 1,
           color: theme.textMuted,
           fontSize: 12,
           formatter: () => `${levelText} oraliq: ${formatPercent(m.low_pct, 1)} … ${formatPercent(m.high_pct, 1)}`,

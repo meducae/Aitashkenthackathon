@@ -161,7 +161,27 @@ export function actionProps(actions: RecommendedActions) {
 }
 
 /** Region 2's observed series and model end point from GET …/observed-expected. */
-export function observedExpectedProps(oe: ObservedExpected) {
+/**
+ * One period of the expected path GET …/observed-expected returns (xray-hypotheses): the decomposition's expected value
+ * and its band in the observed series' unit. Periods without a decomposition are absent, never interpolated. Read
+ * structurally, so the generated ObservedExpected fits it as it gains the field.
+ */
+export interface ExpectedPathPointLike {
+  date: string
+  observed: number | null
+  expected: number
+  expected_low: number
+  expected_high: number
+  n_obs: number
+}
+
+/** The model's name once: its version string when it already names the kind (price_explanation/1.1.0), else both. */
+function modelName(kind: string, version: string | null | undefined): string {
+  if (!version) return kind
+  return version.startsWith(kind) ? version : `${kind} ${version}`
+}
+
+export function observedExpectedProps(oe: ObservedExpected & { expected_path?: readonly ExpectedPathPointLike[] }) {
   const e = oe.expected
   const expected: ExpectedEndPoint | null = e
     ? {
@@ -174,7 +194,7 @@ export function observedExpectedProps(oe: ObservedExpected) {
         residualZ: e.residual_z,
         baseDate: e.base_date,
         endDate: e.end_date,
-        model: `${e.model.kind}${e.model.model_version ? ` ${e.model.model_version}` : ''}`,
+        model: modelName(e.model.kind, e.model.model_version),
         fitWindow: e.model.fit_window ?? null,
       }
     : null
@@ -183,6 +203,8 @@ export function observedExpectedProps(oe: ObservedExpected) {
     dataClass: oe.data_class,
     unit: oe.unit,
     observed,
+    // Drawn only beside a model's end point: without one the API gives no expected side at all.
+    expectedPath: e ? (oe.expected_path ?? []).map((p) => ({ date: p.date, value: p.expected, low: p.expected_low, high: p.expected_high })) : [],
     expected,
     expectedUnavailableReason: oe.expected_unavailable_reason_uz ?? (e ? null : 'Ishonchli model moslashtirilmagan.'),
     markers: oe.event_markers.map((m) => ({ date: m.date, label: m.label_uz })),

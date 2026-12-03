@@ -238,6 +238,9 @@ class CaseSummary(ApiModel):
         default_factory=list
     )  # the case's subject entities (CaseCreate); empty: the market
     market_id: str | None = None
+    # decision 53: a sample case seeded on the synthetic registry sample (`xray investigations seed-demo`), shown with
+    # the "Namuna ma'lumot" badge beside its data class; no request can set it
+    demo: bool
     # GET /cases?signal_key=: the requested keys linked to this case (empty without the filter), so one call maps
     # many rows to their cases.
     matched_signal_keys: list[str] = Field(default_factory=list)

@@ -27,7 +27,7 @@ describe('the ASCII field behind the emblem (decision 57)', () => {
     expect(at((PHASE.travelStart + PHASE.travelEnd) / 2).field).toBeLessThan(FIELD_LEVEL.physical)
     expect(at(PHASE.travelEnd).field).toBe(0)
     expect(at(DURATION).field).toBe(0)
-    expect(sampleRest(5).field).toBe(0)
+    expect(sampleRest(0).field).toBe(0) // the sign-in rest starts from the field-less final frame
   })
 
   it('never outshines its phase: the level stays within the computational peak, never negative', () => {

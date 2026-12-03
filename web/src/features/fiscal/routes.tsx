@@ -5,8 +5,15 @@
  * 2026-12-03; it does not wait for full data coverage.
  */
 import type { RouteObject } from 'react-router'
-import { FiscalRoute } from './pages'
+import { FiscalRoute, RetailRoute } from './pages'
 
 export const ready = true
 
-export const fiscalRoutes: RouteObject[] = [{ path: 'cheklar', element: <FiscalRoute /> }]
+/**
+ * /chakana (Chakana narxlar, directive 09 §6) lives in this area's module until the lead adds its navigation entry and
+ * readiness (lead-owned glue: workspace/nav.ts, features/registry.ts).
+ */
+export const fiscalRoutes: RouteObject[] = [
+  { path: 'cheklar', element: <FiscalRoute /> },
+  { path: 'chakana', element: <RetailRoute /> },
+]

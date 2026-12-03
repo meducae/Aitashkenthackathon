@@ -139,6 +139,27 @@ class FactorOut(ApiModel):
     details: dict[str, float | str | int | None]
 
 
+ComparedModel = Literal[
+    "drivers", "drivers_robust", "drift", "zero_change", "seasonal_naive", "control_median"
+]
+
+
+class ModelScore(ApiModel):
+    """One forecasting model scored out of sample on the driver model's own rolling origins (directive 09 §10): fitted
+    on the training rows before each origin, it predicts that row's change. Paired with the driver model on the same
+    origins, so a shared outlier cancels."""
+
+    model: ComparedModel
+    label_uz: str
+    oos_rmse: float | None  # log points
+    n: int  # origins
+    mse_diff: (
+        float | None
+    )  # this model's mean squared error minus the driver model's (< 0: it forecasts better)
+    mse_diff_se: float | None  # standard error of that paired mean difference
+    note_uz: str | None = None
+
+
 class PathContribution(ApiModel):
     factor: str
     log: float  # cumulative from the base period
@@ -185,6 +206,11 @@ class ExplanationOut(ApiModel):
     # recorded so readers compare it with this run; the run's own model is estimated independently. None for the
     # market median or a unit without a stored set.
     dna_parameter_set_id: str | None = None
+    model_comparison: list[ModelScore] = Field(default_factory=list)
+    # Attributing the move to drivers is defensible only when they forecast better than drift out of sample; otherwise
+    # the waterfall is withheld with the reason (the expected path and its interval stay).
+    attribution_defensible: bool = True
+    attribution_note_uz: str | None = None
 
 
 class MarketsQuery(StrictModel):

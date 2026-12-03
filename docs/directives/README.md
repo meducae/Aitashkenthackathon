@@ -15,6 +15,7 @@ override the directive text where the two conflict.
 | `08-ui-ux-repositioning.md` | UI/UX repositioning of the whole workspace: a visual system with content-aware layouts, compact shapes and a palette derived from the FairTech site; the Monitoring Center as a command center; the AI Analyst as a generative research canvas with a typed block registry; a redesigned 3D mascot; ten screens each with its own composition; verification with screenshots. |
 | `09-master-optimization.md` | Master optimization: one connected Observe → Explain → Investigate → Simulate → Evaluate system; reference audit; implementation matrix from execution; canonical data foundation; a retail intelligence engine (collection, product identity, availability, promotion, substitution, international benchmark); UZEX, Market DNA, hypotheses, explanation, local market and digital twin optimization; a unified investigation canvas with market replay; the adaptive analyst workspace; measured performance; security; consolidation; acceptance workflows A-G; a final report. Carries the user's answers: hide the intro's NAMUNA panel; the mascot is Mezon. |
 | `10-cinematic-intro-signature-navigation.md` | Cinematic intro and signature navigation: a Gradient ASCII field behind the State Emblem in the intro, synchronised with its phases; a line-based sidebar with a travelling active marker, contextual groups and collapse; the real-versus-simulation context in navigation; one motion language from the intro into the workspace; performance and accessibility checks. |
+| `11-spatial-market-intelligence-financial-terminal.md` | The user's critical dashboard task ("Dashboard uchun juda muhim critical topshiriq bor"): one market intelligence terminal with seven synchronised views over a full-screen 3D map of Uzbekistan, TradingView Lightweight Charts for price series and ECharts for analytical graphics, a ticker, a market watch table, heatmaps, Market Replay across charts and map, investigation, simulation and the analyst in context; data quality first; measured performance. |
 
 ## User decisions that override the directives
 
@@ -299,6 +300,64 @@ The user's orders of 2026-12-03, verbatim: "intro pagedagi frame shart emas o'tk
     (decision 55) with the ASCII field dissolving as the navigation spine appears; the spine's markers and typography
     take their precision from the field. No literal morphing of characters into navigation unless it is both
     exceptional and cheap.
+
+61. **Directive 11 makes the workspace one terminal.** Seven connected views, each a route for deep links inside one
+    shell: market overview `/monitoring`, spatial intelligence `/hududlar`, advanced charts `/grafik`, market heatmap
+    `/issiqlik`, investigation `/tekshiruvlar`, market replay `/qayta-korish`, simulation `/simulyator`. The other
+    workspace pages (Market DNA, price explanation, fiscal receipts, sources, the analyst, administration) live in the
+    same shell and read the same state. The shell: compact collapsible navigation (decision 58's rail), a global toolbar
+    with the mode switch, the ticker strip, a dominant canvas, the market watch panel, a resizable bottom chart and replay
+    dock and the inspector; panels collapse, resize and go fullscreen; tablet and phone get their own composition. No new
+    rail entries per mode. The "previous full-screen 3D spatial directive" that 11 names is not on file; 11 restates it and
+    is read as complete.
+62. **One workspace state (directive 11 section 13).** Every view reads and writes the terminal state defined in
+    `docs/architecture/CONTRACTS.md` ("Terminal workspace state"); the URL is its source of truth, so every state is
+    shareable and restorable. Session web implements it in `web/src/workspace/terminal/` under the lead's contract; other
+    sessions consume `useTerminalState()` and never keep a competing filter for the same field.
+63. **Dependencies (decision 31's rule: lazy chunks, licence and chunk size recorded when they land).** TradingView
+    Lightweight Charts 5.3 (Apache-2.0) is approved for price time series, with the NOTICE and the TradingView
+    attribution its documentation requires (the chart's attribution logo or a visible link). deck.gl 9.4 (MIT;
+    `@deck.gl/core`, `@deck.gl/layers` and `@deck.gl/mapbox` only) is approved only where MapLibre's own layers cannot do
+    the job, such as elevation that animates between replay frames, and only interleaved in MapLibre's WebGL context so
+    the map stays one renderer; the reason is recorded. No other chart or map library. A basemap or terrain is optional:
+    no tile.openstreetmap.org, no provider that needs an account or a key without the user's approval, licences in
+    `data/reference/SOURCES.md`, and the map works without them.
+64. **Geography is real or absent.** National, regional and district boundaries from OpenStreetMap (ODbL, attribution on
+    every map view); observations drill down to the finest level a dataset has (district at most today); mahalla and
+    enterprise points only with verified coordinates (none today); no district value derived from a regional average; no
+    invented building heights. A simulation's geography is virtual: it is drawn as a labelled schematic and never on
+    real boundaries, so no scenario effect is ever assigned to a real region.
+65. **Elevation and colour are analytical.** Each map layer and extrusion states its method, unit, source, period,
+    scaling, height range, missing-data behaviour, resolution, coverage and legend; signed values use a diverging colour,
+    never a negative extrusion; scales stay fixed across comparable regions and replay frames; unavailable areas are
+    neutral or patterned; a higher price is never shown as evidence of misconduct.
+66. **Ticker and market watch: one read model, honest cadence.** Session data owns `GET /observations/market-watch`, a
+    per-product-key read model over the current snapshot (latest comparable price, unit, date, cadence, change over a
+    stated interval or null when not comparable, recorded-observation sparkline, regional dispersion, coverage, source
+    status, data class and demo flag), with a provider registry through which fiscal adds its retail and receipt rows
+    and surveillance its episode and signal counts, so the client computes no changes and makes one call. Product scope
+    comes from the versioned registries; no simulated ticks and no "new transaction" for a rebuilt snapshot; no invented
+    market capitalisation, volume or liquidity; a change a cadence cannot have (the 7-day change of a monthly series) is
+    shown as not applicable, which is a definition and not missing data. Demo rows (decision 53) stand in only for
+    products without observed rows, in their own labelled group, never ranked or coloured on one scale with observed
+    rows.
+67. **One visualization layer.** Lightweight Charts draws price time series in `web/src/charts` (`PriceChart`: line,
+    area, baseline and step; the reported minimum-maximum as a band; candlesticks only with authentic OHLC, which no
+    dataset has today; episode, event, data-quality and benchmark primitives; intervals 1W-ALL only where observations
+    exist; no intraday). ECharts draws the analytical graphics (treemaps, heatmaps, distributions, correlation, valid
+    waterfalls, Sankey on verified relationships, Market DNA, simulation). Both take the same data contracts and the
+    shared formatting; indicators are documented calculations only.
+68. **Heatmaps drill down.** Product tiles are equal-sized unless a documented weight exists; the regional heatmap is
+    the map on real boundaries; the enterprise heatmap appears only where comparable observations exist; observed and
+    demo tiles never share one colour scale; every tile opens its analytical context.
+69. **Data quality before display, one review workflow (directive 11 section 20).** Extreme changes are audited before
+    they are headlined. Data's record-decision queue is the single data-quality review workflow: data's build checks,
+    data's section 20 audit and surveillance's price-data guard all feed it, a reviewer marks an item an artefact
+    (quarantined) or a valid extreme (re-admitted), and every engine honours those decisions. Invalid observations are
+    never read as misconduct, and valid extremes are never hidden.
+70. **Third-party agent skills are audited before installation.** The TradingView Lightweight Charts skill is read in
+    full by xray-review (commands, scripts, external fetches, overlap with existing skills) and installed only after the
+    user approves, because it changes the persistent setup.
 
 ## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
 
