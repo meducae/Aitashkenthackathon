@@ -165,6 +165,14 @@ describe('EntityPage', () => {
     expect(await screen.findByText(/41 ta qaror · eng katta 12 tasi belgilangan; hammasi jadvalda/)).toBeTruthy()
   })
 
+  it('names the unit as the list does, with the dataset’s class, before its history loads', async () => {
+    stubApi((url) => (url.pathname.endsWith('/decision-history') ? { status: 500, body: { title: 'x', status: 500 } } : routes(url)))
+    renderAt(path)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy() // not the code E1
+    expect(await screen.findByText('Narx qarorlari tarixi yuklanmadi')).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1, name: 'E1' })).toBeNull()
+  })
+
   it('names its source under the series: the organizer sample by name, an observed dataset by its label', async () => {
     const sample = { dataset_id: 'uzex_registry_sample', dataset_label: 'Tashkilotchi namunasi', provenance: 'synthetic_evaluation' as const, demo: false }
     stubApi((url) => (url.pathname.endsWith('/decision-history') ? { body: history({ context: sample }) } : routes(url)))

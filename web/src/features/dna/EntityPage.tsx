@@ -446,11 +446,12 @@ export default function EntityPage() {
   // page opens with data (openingType). A unit the list does not name is asked without a type, and the 422's types
   // decide the same way. Types are never mixed: the header names the type and switches to the unit's others.
   const unitsForUnit = railDataset?.dataset_id === datasetId && railProduct?.product_key === productKey
-  const unitTypes = String(
-    (unitsForUnit ? tableRecords(unitsQ.data, 'units').find((u) => String(u.entity_id) === entityId)?.price_types : null) ?? '',
-  )
+  const unitRow = unitsForUnit ? tableRecords(unitsQ.data, 'units').find((u) => String(u.entity_id) === entityId) : undefined
+  const unitTypes = String(unitRow?.price_types ?? '')
     .split(', ')
     .filter(Boolean)
+  // One display name: the list's, in every state (the history's own label once it loads is the same name).
+  const unitName = (unitRow?.entity_label ? String(unitRow.entity_label) : null) ?? entityId
   const ownType = openingType(unitTypes, ds?.price_types ?? [])
   const waitingForTypes = !priceType && unitsForUnit && unitsQ.isPending
   const query: HistoryQuery | null =
@@ -509,7 +510,12 @@ export default function EntityPage() {
       <EmptyState headingLevel={1} icon="layer" title="Narx qatori tanlanmagan" description="Birlikni chapdagi ro‘yxatdan tanlang." />,
     )
   }
-  const heading = <PageHeader title={entityId} />
+  const heading = (
+    <PageHeader
+      title={unitName}
+      meta={ds ? <span className={styles.meta}><DataClassBadge value={ds.data_class} /></span> : undefined}
+    />
+  )
   if (datasetsQ.isError) {
     return frame(
       <>
