@@ -145,7 +145,11 @@ describe('shared blocks on plain data', () => {
     const ex = {
       ...base,
       factors: [...base.factors, idle('inflation', 'Inflyatsiya'), idle('inventory', 'Ombor qoldiqlari')],
-      unavailable_variables: [{ factor: 'inventory', label_uz: 'Ombor qoldiqlari', missing_source: 'manba ulanmagan' }],
+      unavailable_variables: [
+        { factor: 'inventory', label_uz: 'Ombor qoldiqlari', missing_source: 'manba ulanmagan' },
+        // A run stored before F1 names the warehouse table; the page states it in Uzbek (dna's sourceText).
+        { factor: 'promo', label_uz: 'Aksiya', missing_source: 'obs.price_observations.promo: hodisa davrida aksiya belgisi kuzatilmagan (manba bermaydi)' },
+      ],
     }
     render(<FactorWaterfallBlock explanation={ex} />)
     const table = screen.getByRole('region', { name: 'Omillar taqqoslanishi' })
@@ -153,7 +157,10 @@ describe('shared blocks on plain data', () => {
     // Unevaluated and not listed as unavailable: named in one line. Unavailable: named once, with its reason.
     expect(screen.getByText('Baholanmagan omillar (1): Inflyatsiya.')).toBeTruthy()
     expect(screen.getAllByText(/Ombor qoldiqlari/)).toHaveLength(1)
-    expect(within(screen.getByRole('list', { name: 'Hisobga olinmagan omillar' })).getByText(/Ombor qoldiqlari/)).toBeTruthy()
+    const unavailable = screen.getByRole('list', { name: 'Hisobga olinmagan omillar' })
+    expect(within(unavailable).getByText(/Ombor qoldiqlari/)).toBeTruthy()
+    expect(within(unavailable).getByText('Narx kuzatuvlaridagi aksiya belgisi: hodisa davrida kuzatilmagan (manba bermaydi)')).toBeTruthy()
+    expect(unavailable.textContent).not.toMatch(/obs\.price_observations/)
   })
 
   it('maps the API’s expected path in price units, only beside a model’s end point', () => {
