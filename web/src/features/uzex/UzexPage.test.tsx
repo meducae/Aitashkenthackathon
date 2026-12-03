@@ -285,6 +285,16 @@ describe('UzexPage', () => {
     expect(screen.queryByText(/921912462/)).toBeNull()
   })
 
+  it('gives every form field of the filters a name or an id (Chrome flags unnamed fields)', async () => {
+    stubApi(routes)
+    renderAt('/uzex')
+    await screen.findByRole('grid')
+    const unnamed = [...document.querySelectorAll('input, select, textarea')].filter(
+      (el) => (el as HTMLInputElement).type !== 'hidden' && !el.id && !el.getAttribute('name'),
+    )
+    expect(unnamed.map((el) => el.outerHTML.slice(0, 120))).toEqual([])
+  })
+
   it('keeps rows from a second page addressable by their absolute index', async () => {
     stubApi((url) =>
       url.pathname.endsWith('/uzex/matrix')

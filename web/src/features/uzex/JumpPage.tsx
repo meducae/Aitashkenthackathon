@@ -175,7 +175,7 @@ export default function JumpPage() {
         }
         actions={
           <Button iconStart="download" onPress={doExport} isLoading={exporting} isDisabled={data.total_rows === 0}>
-            Excel (XLSX)
+            Excel (.xlsx)
           </Button>
         }
       />
