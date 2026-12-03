@@ -149,7 +149,7 @@ Not done:
   demand shares are scenario assumptions, as the inspector says). They are simulated differences, not national
   consumer losses or cartel damages.
 - **The one-month page shows the unit as «unknown»** («Narx, unknown», «378 182,00 unknown»): the uzex.uz lot prices
-  carry no unit, and the server sends the word `unknown`. Fixed in c4c0827 ( the page then says
-  «birlik ko‘rsatilmagan»), approved for the next web round. Until it is deployed, crop the axis label.
+  carry no unit, and the server sends the word `unknown`. Fixed in c4c0827, approved for the next web round: the page then says «birlik
+  ko‘rsatilmagan». Until it is deployed, crop the axis label.
 - **PriceChart's screen-reader summary** says «N ta kuzatuv» for simulated points too (web's component,
   `web/src/charts/price/PriceChartView.tsx:451`). It is not visible on the slide, but worth a wording fix.
