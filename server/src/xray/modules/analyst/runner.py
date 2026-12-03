@@ -218,6 +218,10 @@ class AnalystRun:
         self.tool_seq = 0
         self.block_seq = 0
         self.evidence_shown = False  # the prompt's closing block was accepted
+        self.shown: dict[
+            str, int
+        ] = {}  # each accepted block's canonical JSON -> its seq (a repeat is not shown twice)
+        self.follow_up_seq: int | None = None  # an answer has one list of next questions
         self.rejections = 0
         self.started_mono = clock()
         self.first_output_mono: float | None = None
@@ -746,8 +750,24 @@ class AnalystRun:
             if self.rejections > MAX_BLOCK_REJECTIONS:
                 raise RunAborted("validation_failed", f"{self.rejections} blocks rejected") from None
             return prompt.error_text("block rejected", exc.reasons), True
-        self.block_seq += 1
         payload = block.model_dump(mode="json")
+        canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, default=str)
+        if canonical in self.shown:  # the same block again: already on the canvas, not an error
+            return json.dumps({"status": "already_shown", "block": self.shown[canonical]}), False
+        if block.type == "follow_up" and self.follow_up_seq is not None:
+            return (
+                prompt.error_text(
+                    "block rejected",
+                    [
+                        f"the answer already has a follow_up block (block {self.follow_up_seq}); send at most one"
+                    ],
+                ),
+                True,
+            )
+        self.block_seq += 1
+        self.shown[canonical] = self.block_seq
+        if block.type == "follow_up":
+            self.follow_up_seq = self.block_seq
         now = utcnow()
         first = self.first_output_mono is None
         if first:

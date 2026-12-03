@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from analyst_fakes import assistant, text, tool_use
 from analyst_helpers import BASE, SNAPSHOT_ID, analyst_config, ask, kinds, new_session, of
 from sqlalchemy import select
 
@@ -384,3 +385,30 @@ def test_one_active_run_per_session_and_two_per_user(client, users, engine, repl
     assert resp.status_code == 429 and resp.json()["code"] == "too_many_active_runs"
     assert client.post(f"{BASE}/runs/{first}/cancel").status_code == 200
     assert kinds(ask(client, sessions[2], "Shakar narxi qanday o‘zgardi?"))[-1] == "run.finished"
+
+
+@pytest.mark.usefixtures("analyst_snapshot")
+def test_a_repeated_block_is_shown_once_and_an_answer_has_one_follow_up(client, users, scripted) -> None:  # type: ignore[no-untyped-def]
+    # the public demo's answer showed the same follow_up block twice
+    limitation = {"block": {"type": "limitation", "text": "Ma’lumot yetarli emas.", "severity": "material"}}
+    follow = {"block": {"type": "follow_up", "actions": [{"label": "Keyingi", "question": "Keyingi savol?"}]}}
+    other = {"block": {"type": "follow_up", "actions": [{"label": "Boshqa", "question": "Boshqa savol?"}]}}
+    fake = scripted(
+        [
+            assistant(
+                tool_use(0, "emit_block", limitation),
+                tool_use(1, "emit_block", follow),
+                tool_use(2, "emit_block", follow),
+                tool_use(3, "emit_block", other),
+                stop_reason="tool_use",
+            ),
+            assistant(text(0, "Tayyor.")),
+        ]
+    )
+    users.login(client, ["analyst"])
+    events = ask(client, new_session(client), "Shakar narxi qanday o‘zgardi?")
+    assert kinds(events)[-1] == "run.finished"
+    assert [e["block"]["type"] for e in of(events, "block")] == ["limitation", "follow_up"]
+    replies = fake.requests[1]["messages"][-1]["content"]
+    assert not replies[2].get("is_error") and "already_shown" in replies[2]["content"]  # not an error
+    assert replies[3]["is_error"] is True and "at most one" in replies[3]["content"]

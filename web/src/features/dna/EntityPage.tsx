@@ -59,6 +59,7 @@ import { DecisionBars } from './DecisionBars'
 import { ParameterIntervals } from './ParameterIntervals'
 import { UnitRail } from './UnitRail'
 import styles from './DnaPage.module.css'
+import { OpenAnalystLink } from '../analyst/OpenAnalyst'
 
 const price = (v: number) => formatNumber(v, Number.isInteger(v) ? 0 : 2)
 const pct = (v: number) => formatPercent(v, 2)
@@ -636,7 +637,14 @@ export default function EntityPage() {
     <>
       <PageHeader
         title={h.entity_label}
-        actions={hypotheses}
+        actions={
+          <>
+            {hypotheses}
+            <OpenAnalystLink
+              context={{ kind: 'dna_profile', entity: entityId ?? null, dataset_id: h.context.dataset_id, product_key: productKey, price_type: h.price_type ?? null }}
+            />
+          </>
+        }
         eyebrow={`${productName}${h.price_type ? ` · ${typeLabel(h.price_type)}` : ''}${h.unit_label ? ` · ${h.unit_label}` : ''}`}
         meta={
           <span className={styles.meta}>
