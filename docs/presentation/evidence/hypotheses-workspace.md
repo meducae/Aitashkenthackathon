@@ -69,6 +69,12 @@ faoliyati yoki kelishuv isboti emas". So by §13's own test ("where a model has 
 defensible fits, and the product says so: the factor attribution is withheld with its reason (the factor region on S2,
 the waterfall on S7: "Omillar bo‘yicha taqsimot ko‘rsatilmaydi"). That withholding is itself a proof element.
 
+**Lead's decision (2026-12-03, about 14:30).**
+- The observed-against-expected chart shows *how the product reasons*. It is never a finding.
+- The live withholding of the attribution («… drift modelidan … aniqroq emas») is the proof of honesty.
+- For the sugar case, check `attribution_defensible` once its runs exist. If true, it can be the example; if false,
+  this same framing applies.
+
 **How to say it.**
 - The skill is negative: out of sample, the expected path does no better than a naive no-change forecast on this
   sample.
