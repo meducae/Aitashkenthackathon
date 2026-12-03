@@ -69,6 +69,14 @@ export function EvaluationPanel({ scenarioId, canRun }: { scenarioId: string; ca
 const ratio = (r: Ratio | undefined) =>
   r && r.value !== null ? `${formatPercent(r.value * 100, 0, false)} (${formatNumber(r.numerator)}/${formatNumber(r.denominator)})` : '–'
 
+/**
+ * A scenario without hidden coordination has no targets: precision and recall are undefined there, not zero (every card
+ * is false by construction). Only an explicit 0 says so; an evaluation without metrics yet keeps «–».
+ */
+const NOT_MEASURABLE = 'o‘lchanmaydi'
+const noTargets = (r: Row) => r.scenario.targets === 0
+const scored = (r: Row, x: Ratio | undefined) => (noTargets(r) ? NOT_MEASURABLE : ratio(x))
+
 interface Row {
   e: DetectorEvaluation
   value: unknown
@@ -94,29 +102,40 @@ function EvaluationTable({ rows }: { rows: DetectorEvaluation[] }) {
         </Badge>
       ),
     },
-    { id: 'p5', header: 'Aniqlik@5', numeric: true, cell: (r) => ratio(r.scenario.precision_at_5) },
-    { id: 'r20', header: 'Qamrov@20', numeric: true, cell: (r) => ratio(r.scenario.recall_at_20) },
-    { id: 'ep', header: 'Hodisa aniqligi', numeric: true, cell: (r) => ratio(r.scenario.event_precision) },
-    { id: 'er', header: 'Hodisa qamrovi', numeric: true, cell: (r) => ratio(r.scenario.event_recall) },
+    { id: 'targets', header: 'Yashirin maqsadlar', numeric: true, cell: (r) => (r.scenario.targets === undefined ? '–' : formatNumber(r.scenario.targets)) },
+    { id: 'p5', header: 'Aniqlik@5', numeric: true, cell: (r) => scored(r, r.scenario.precision_at_5) },
+    { id: 'r20', header: 'Qamrov@20', numeric: true, cell: (r) => scored(r, r.scenario.recall_at_20) },
+    { id: 'ep', header: 'Hodisa aniqligi', numeric: true, cell: (r) => scored(r, r.scenario.event_precision) },
+    { id: 'er', header: 'Hodisa qamrovi', numeric: true, cell: (r) => scored(r, r.scenario.event_recall) },
     {
       id: 'delay',
       header: 'Kechikish (median)',
       numeric: true,
       cell: (r) => {
+        if (noTargets(r)) return NOT_MEASURABLE
         const d = r.scenario.detection_delay_days
         return d && d.median !== null ? `${formatNumber(d.median, 1)} kun (n=${formatNumber(d.n)})` : '–'
       },
     },
+    { id: 'falseScen', header: 'Ssenariyda soxta kartalar', numeric: true, cell: (r) => ratio(r.scenario.false_cards) },
+    { id: 'falseShock', header: 'Umumiy zarba paytida soxta', numeric: true, cell: (r) => ratio(r.scenario.false_during_common_shock) },
     { id: 'falseBase', header: 'Bazaviyda soxta kartalar', numeric: true, cell: (r) => ratio(r.baseline.false_cards) },
     { id: 'when', header: 'Yaratilgan', cell: (r) => formatDateTime(String(r.e.created_at)) },
   ]
   return (
-    <Table
-      caption="Detektorlar: ssenariy mexanizmlari va juftlangan bazaviy hisoblarda"
-      columns={columns}
-      rows={flat}
-      getRowId={(r) => `${r.e.id}:${String(r.value)}`}
-      layout="auto"
-    />
+    <>
+      {flat.some(noTargets) && (
+        <p className={styles.note}>
+          Yashirin kelishuvsiz ssenariy (maqsadlar 0): aniqlik, qamrov va kechikish o‘lchanmaydi; soxta kartalar sanaladi.
+        </p>
+      )}
+      <Table
+        caption="Detektorlar: ssenariy mexanizmlari va juftlangan bazaviy hisoblarda"
+        columns={columns}
+        rows={flat}
+        getRowId={(r) => `${r.e.id}:${String(r.value)}`}
+        layout="auto"
+      />
+    </>
   )
 }
