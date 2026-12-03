@@ -132,9 +132,17 @@ export default function Map3DCanvas({ regions, selected, resetKey, onOpen, onHov
                 'fill-extrusion-opacity': 0.9,
               },
             })
-            // The whole country, Qoraqalpog‘iston to Farg‘ona, centred at the 3D pitch, with room above for the columns.
+            // The whole country, Qoraqalpog‘iston to Farg‘ona, centred at the 3D pitch: room above for the columns and on
+            // the right and below for the tilted eastern valley, in proportion to the frame.
+            const width = el.clientWidth
+            const height = el.clientHeight
             current.fitBounds(bounds(data.features.map((f) => f.geometry)), {
-              padding: { top: 72, bottom: 24, left: 24, right: 24 },
+              padding: {
+                top: Math.round(Math.max(56, height * 0.14)),
+                bottom: Math.round(Math.max(28, height * 0.1)),
+                left: Math.round(Math.max(20, width * 0.04)),
+                right: Math.round(Math.max(36, width * 0.08)),
+              },
               pitch: PITCH_3D,
               bearing: 0,
               animate: false,

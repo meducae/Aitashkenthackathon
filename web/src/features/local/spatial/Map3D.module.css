@@ -19,7 +19,8 @@
 
 .frame {
   position: relative;
-  height: clamp(22rem, 62vh, 42rem);
+  /* The country is about twice as wide as tall: on a narrow screen the frame follows the width. */
+  height: clamp(16rem, min(62vh, 62vw), 42rem);
   border-radius: var(--tz-radius-widget);
   overflow: hidden;
   background: var(--tz-color-canvas);
