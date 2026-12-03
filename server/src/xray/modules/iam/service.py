@@ -14,13 +14,18 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import secrets
+import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import lru_cache
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Connection, delete, func, insert, select, update
+from sqlalchemy import Connection, Engine, create_engine, delete, event, func, insert, select, update
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from xray.core.errors import Conflict, NotFound, TooManyRequests, Unauthorized, UnprocessableData
 from xray.core.ids import uuid7
@@ -411,6 +416,80 @@ def open_session(
     return NewSession(token=token, csrf_token=csrf, expires_at=expires, principal=principal)
 
 
+log = logging.getLogger("xray.iam.sessions")
+TOUCH_AFTER = timedelta(minutes=1)  # last_seen_at is written at most this often per session
+TOUCH_CHECKOUT_SECONDS = 0.5  # a touch never waits longer for a connection: it skips
+TOUCH_STATEMENT_MS = 2_000
+_TOUCH_KEYS = 4_096  # touch attempts remembered before the old ones are pruned
+_touch_lock = threading.Lock()
+_touch_attempts: dict[str, float] = {}  # session id -> monotonic time of this process's last touch attempt
+
+
+def _claim_touch(session_id: str) -> bool:
+    """One touch attempt per session and TOUCH_AFTER in this process. A page load after an idle minute fires its
+    requests at once, and each would otherwise try the same touch."""
+    now = time.monotonic()
+    window = TOUCH_AFTER.total_seconds()
+    with _touch_lock:
+        last = _touch_attempts.get(session_id)
+        if last is not None and now - last < window:
+            return False
+        _touch_attempts[session_id] = now
+        if len(_touch_attempts) > _TOUCH_KEYS:
+            for key in [k for k, t in _touch_attempts.items() if now - t >= window]:
+                del _touch_attempts[key]
+        return True
+
+
+@lru_cache(maxsize=4)
+def _touch_engine(main: Engine) -> Engine:
+    """The touches' own small pool: a touch never takes a connection a request needs, and never waits for one
+    longer than TOUCH_CHECKOUT_SECONDS."""
+    engine = create_engine(
+        main.url,
+        pool_size=2,
+        max_overflow=0,
+        pool_timeout=TOUCH_CHECKOUT_SECONDS,
+        pool_pre_ping=True,
+        pool_recycle=1800,
+    )
+
+    @event.listens_for(engine, "connect")
+    def _on_connect(dbapi_conn: Any, _record: Any) -> None:
+        with dbapi_conn.cursor() as cur:
+            cur.execute(f"SET statement_timeout = {TOUCH_STATEMENT_MS}")
+            cur.execute("SET TIME ZONE 'UTC'")
+        dbapi_conn.commit()
+
+    return engine
+
+
+def _touch(conn: Connection, session_id: str, now: datetime) -> None:
+    """Record the session's activity outside the request's transaction, committed at once.
+
+    The request's transaction lasts until its endpoint returns. A touch there held the session row for the whole
+    request, so one slow request made its session's concurrent requests wait at the same UPDATE until the statement
+    timeout (a 500). Here one request per session and minute tries (_claim_touch), on a pool of its own; the row is
+    held for one statement, a row another transaction holds is skipped (SKIP LOCKED), and a busy pool or any failure
+    is logged, never raised. A skipped touch is recorded by a later request; idle expiry reads last_seen_at as
+    before."""
+    if not _claim_touch(session_id):
+        return
+    try:
+        stale = (
+            select(iam.sessions.c.id)
+            .where(iam.sessions.c.id == session_id, iam.sessions.c.last_seen_at < now - TOUCH_AFTER)
+            .with_for_update(skip_locked=True)
+            .scalar_subquery()
+        )
+        with _touch_engine(conn.engine).begin() as own:
+            own.execute(update(iam.sessions).where(iam.sessions.c.id == stale).values(last_seen_at=now))
+    except PoolTimeout:
+        log.warning("session activity not recorded: no connection within %.1f s", TOUCH_CHECKOUT_SECONDS)
+    except Exception:
+        log.exception("session activity not recorded")
+
+
 def resolve_session(conn: Connection, settings: Settings, token: str | None) -> Principal:
     if not token or len(token) > 200:
         raise Unauthorized()
@@ -439,8 +518,8 @@ def resolve_session(conn: Connection, settings: Settings, token: str | None) -> 
         or row["last_seen_at"] + timedelta(minutes=settings.session_idle_minutes) <= now
     ):
         raise Unauthorized("Sessiya tugagan. Qayta kiring.", code="session_expired")
-    if now - row["last_seen_at"] > timedelta(minutes=1):
-        conn.execute(update(iam.sessions).where(iam.sessions.c.id == session_id).values(last_seen_at=now))
+    if now - row["last_seen_at"] > TOUCH_AFTER:
+        _touch(conn, session_id, now)
     roles = user_roles(conn, row["user_id"])
     return Principal(
         user_id=row["user_id"],
