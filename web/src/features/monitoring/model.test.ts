@@ -1,3 +1,4 @@
+import { readTerminalState } from '../../workspace/terminal/useTerminalState'
 import { describe, expect, it } from 'vitest'
 import { seriesResult } from '../goods/fixtures.test-helpers'
 import { DATASETS, episode, signal } from '../uzex/fixtures.test-helpers'
@@ -6,19 +7,20 @@ import {
   episodeHref,
   lastObservation,
   freshnessStatus,
-  parseMonitoringParams,
+  monitoringSelection,
   seriesLabel,
   signalHref,
   surveillancePool,
-  toMonitoringParams,
 } from './model'
 
 describe('monitoring model', () => {
-  it('keeps the dataset, mode and product in the URL and rejects odd values', () => {
-    const p = parseMonitoringParams(new URLSearchParams('dataset=uzex_sugar&eval=1&product=sugar~25740219'))
-    expect(p).toEqual({ dataset: 'uzex_sugar', synthetic: true, product: 'sugar~25740219' })
-    expect(toMonitoringParams(p).toString()).toBe('dataset=uzex_sugar&eval=1&product=sugar%7E25740219')
-    expect(parseMonitoringParams(new URLSearchParams('dataset=a%20b%3Cx&product=sugar'))).toEqual({ dataset: null, synthetic: false, product: null })
+  it('reads the dataset, mode and product from the terminal state, legacy links included, and rejects odd values', () => {
+    const read = (q: string) => monitoringSelection(readTerminalState(new URLSearchParams(q)))
+    const want = { dataset: 'uzex_sugar', synthetic: true, product: 'sugar~25740219' }
+    // A legacy link, and the same link after the terminal state migrated it (what the map's mount writes).
+    expect(read('dataset=uzex_sugar&eval=1&product=sugar~25740219')).toEqual(want)
+    expect(read('dataset_id=uzex_sugar&origin=synthetic&product_key=sugar~25740219')).toEqual(want)
+    expect(read('dataset=a%20b%3Cx&product=a%20b%3Cx')).toEqual({ dataset: null, synthetic: false, product: null })
   })
 
   it('uses observed surveillance data, and the synthetic sample as labelled demo only without it or on purpose', () => {
