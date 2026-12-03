@@ -9131,13 +9131,10 @@ export interface components {
             /** Factor Timeline */
             factor_timeline: components["schemas"]["FactorPoint"][];
             /** Dataset Id */
-            dataset_id: string;
-            period: components["schemas"]["DateRange"];
-            /**
-             * As Of
-             * Format: date
-             */
-            as_of: string;
+            dataset_id?: string | null;
+            period?: components["schemas"]["DateRange"] | null;
+            /** As Of */
+            as_of?: string | null;
             /** Frame */
             frame?: string | null;
             /** Residual Path */

@@ -798,16 +798,40 @@
    "type": "array"
   },
   "dataset_id": {
-   "title": "Dataset Id",
-   "type": "string"
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Dataset Id"
   },
   "period": {
-   "$ref": "#/$defs/DateRange"
+   "anyOf": [
+    {
+     "$ref": "#/$defs/DateRange"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null
   },
   "as_of": {
-   "format": "date",
-   "title": "As Of",
-   "type": "string"
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "As Of"
   },
   "frame": {
    "anyOf": [
@@ -861,10 +885,7 @@
   "event_markers",
   "expected",
   "expected_unavailable_reason_uz",
-  "factor_timeline",
-  "dataset_id",
-  "period",
-  "as_of"
+  "factor_timeline"
  ],
  "title": "ObservedExpected",
  "type": "object"

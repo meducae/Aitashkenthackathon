@@ -1953,9 +1953,9 @@ export interface ObservedExpected {
   expected_unavailable_reason_uz: string | null;
   expected_path?: ExpectedPathPoint[];
   factor_timeline: FactorPoint[];
-  dataset_id: string;
-  period: DateRange;
-  as_of: string;
+  dataset_id?: string | null;
+  period?: DateRange | null;
+  as_of?: string | null;
   frame?: string | null;
   residual_path?: ResidualPoint[];
   regions?: ChartRegion[];

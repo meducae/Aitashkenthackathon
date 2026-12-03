@@ -31502,15 +31502,36 @@
       "title": "Factor Timeline"
      },
      "dataset_id": {
-      "type": "string",
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Dataset Id"
      },
      "period": {
-      "$ref": "#/components/schemas/DateRange"
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DateRange"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "as_of": {
-      "type": "string",
-      "format": "date",
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "As Of"
      },
      "frame": {
@@ -31565,10 +31586,7 @@
      "event_markers",
      "expected",
      "expected_unavailable_reason_uz",
-     "factor_timeline",
-     "dataset_id",
-     "period",
-     "as_of"
+     "factor_timeline"
     ],
     "title": "ObservedExpected",
     "description": "Dates: an observation's `date` (observed, quality_markers) is its stored obs_date, which the warehouse contract\nmakes the period's first day (week: its first day, an ISO Monday in our weekly data; month: the 1st; day: the\nday). expected_path and residual_path dates are the explanation grid's period starts (ISO Monday weeks, 1st of the\nmonth, the day), so they line up with observations dated at period starts. event_markers and regions are calendar\ndates, inclusive, as the event defines them (a weekly window Monday to Sunday holds the observation dated that\nMonday). A replay frame cuts at observation dates, so a frame on a recorded date shows that observation."

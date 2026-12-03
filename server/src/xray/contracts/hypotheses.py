@@ -1263,9 +1263,10 @@ class ObservedExpected(ApiModel):
     # dated regions and the data-quality markers. as_of is the run's as-of, else the event's available_from; without
     # a frame everything shown is what was available by then. With a frame (?frame=, a replay), everything shown is
     # cut at observations dated on or before it instead, and the run is the one with the latest as-of on or before it.
-    dataset_id: str  # the shown series' source dataset
-    period: DateRange  # the window shown: CONTEXT_PERIODS before the baseline to the event's end
-    as_of: date
+    # The service always sets dataset_id, period and as_of; they default to None only for clients typed before them.
+    dataset_id: str | None = None  # the shown series' source dataset
+    period: DateRange | None = None  # the window shown: from CONTEXT_PERIODS before the baseline to the end
+    as_of: date | None = None
     frame: date | None = None  # the replay frame asked for
     residual_path: list[ResidualPoint] = Field(default_factory=list)  # from expected_path
     regions: list[ChartRegion] = Field(default_factory=list)  # baseline, event, then evidence by start
