@@ -37,6 +37,7 @@ from xray.contracts.dna import (
     ExplanationPathStep,
     ExplanationRequest,
     FactorOut,
+    ModelScore,
     PathContribution,
     Uncertainty,
 )
@@ -235,6 +236,119 @@ def fit_macro(y_train: np.ndarray, drivers: dict[str, np.ndarray], max_lag: int)
         model.null_oos_rmse,
         validation,
     )
+
+
+SEASON_LENGTH = {"week": 52, "month": 12}  # a daily series has no annual naive on its trading grid
+COMPARED_LABELS = {
+    "drivers": "Omillar modeli (taqsimlangan lag, HAC)",
+    "drivers_robust": "Omillar modeli, Huber (chetga chiquvchilarga chidamli)",
+    "drift": "Faqat drift (o‘rtacha o‘zgarish)",
+    "zero_change": "O‘zgarishsiz (tasodifiy sayr)",
+    "seasonal_naive": "Mavsumiy naive (bir yil oldingi o‘zgarish)",
+    "control_median": "Nazorat guruhi medianasi (shu davrdagi mustaqil birliklar)",
+}
+NOT_DEFENSIBLE_UZ = (
+    "Omillar modeli namunadan tashqari prognozda faqat drift modelidan bir standart xatodan ortiq aniqroq emas: "
+    "o‘zgarishni omillarga taqsimlash (waterfall) asoslanmagan, kutilgan yo‘l va uning oralig‘i qoladi."
+)
+
+
+def _huber_errors(x: np.ndarray, y: np.ndarray) -> np.ndarray | None:
+    """Rolling-origin errors of the same design fitted with Huber's M-estimator (statsmodels RLM)."""
+    import statsmodels.api as sm
+
+    errors = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for i in range(dl.MIN_TRAIN, y.size):
+            try:
+                params = sm.RLM(y[:i], x[:i], M=sm.robust.norms.HuberT()).fit().params
+            except (ValueError, np.linalg.LinAlgError):
+                return None
+            errors.append(float(y[i] - x[i] @ params))
+    return np.array(errors, dtype=float)
+
+
+def model_comparison(
+    fit: Fit,
+    y: np.ndarray,
+    arrays: dict[str, np.ndarray],
+    train: np.ndarray,
+    bench: np.ndarray | None,
+    freq: str,
+) -> list[ModelScore]:
+    """Directive 09 §10: the driver model against simple baselines, chronologically. Every model is scored on the
+    training rows the driver model uses, with the same rolling origins (expanding window from dl.MIN_TRAIN), so the
+    errors pair. A baseline whose inputs are missing at some origin is listed with the reason and no score."""
+    rows = [
+        t for t in np.flatnonzero(train).tolist() if math.isfinite(y[t]) and fit.terms(arrays, t) is not None
+    ]
+    if len(rows) <= dl.MIN_TRAIN + 2:
+        return []
+    x = np.array([fit.terms(arrays, t) for t in rows], dtype=float)
+    yy = np.array([y[t] for t in rows], dtype=float)
+    origins = rows[dl.MIN_TRAIN :]
+    const = fit.columns.index("const")
+    errors: dict[str, np.ndarray | None] = {"drivers": dl.rolling_origin_errors(x, yy, dl.MIN_TRAIN)}
+    notes: dict[str, str] = {}
+    if x.shape[1] > 1:
+        errors["drivers_robust"] = _huber_errors(x, yy)
+        if errors["drivers_robust"] is None:
+            notes["drivers_robust"] = "Huber bahosi yaqinlashmadi"
+    errors["drift"] = dl.rolling_origin_errors(x[:, [const]], yy, dl.MIN_TRAIN)
+    errors["zero_change"] = yy[dl.MIN_TRAIN :]
+    season = SEASON_LENGTH.get(freq)
+    if season is not None:
+        prior = np.array([y[t - season] if t >= season else np.nan for t in origins], dtype=float)
+        if np.isfinite(prior).all():
+            errors["seasonal_naive"] = yy[dl.MIN_TRAIN :] - prior
+        else:
+            errors["seasonal_naive"] = None
+            notes["seasonal_naive"] = (
+                f"{season} davr oldingi o‘zgarish hamma tekshiruv nuqtasida kuzatilmagan"
+            )
+    if bench is not None:
+        b = np.array([bench[t] for t in rows], dtype=float)
+        if np.isfinite(b).all():
+            errors["control_median"] = dl.rolling_origin_errors(
+                np.column_stack([np.ones(b.size), b]), yy, dl.MIN_TRAIN
+            )
+        else:
+            errors["control_median"] = None
+            notes["control_median"] = "nazorat guruhi hamma o‘qitish davrida kuzatilmagan"
+    base = errors["drivers"]
+    assert base is not None
+    scores = []
+    for name, err in errors.items():
+        if err is None:
+            scores.append(ModelScore(model=name, label_uz=COMPARED_LABELS[name], oos_rmse=None, n=0,  # type: ignore[arg-type]
+                                     mse_diff=None, mse_diff_se=None, note_uz=notes.get(name)))  # fmt: skip
+            continue
+        diff = err**2 - base**2
+        se = float(np.std(diff, ddof=1) / math.sqrt(diff.size)) if diff.size > 1 else None
+        scores.append(
+            ModelScore(
+                model=name,  # type: ignore[arg-type]
+                label_uz=COMPARED_LABELS[name],
+                oos_rmse=_r(dl.rmse(err)),
+                n=int(err.size),
+                mse_diff=_r(float(np.mean(diff)), 10),
+                mse_diff_se=_r(se, 10),
+                note_uz=notes.get(name),
+            )
+        )
+    return scores
+
+
+def attribution_rule(scores: Sequence[ModelScore], has_drivers: bool) -> tuple[bool, str | None]:
+    """Driver attribution is defensible when the drivers forecast better than drift on the same origins by more than
+    one standard error of the paired mean squared-error difference: the one-SE rule the lag choice uses, so a noise
+    driver's chance gain does not count. A trend-only model attributes nothing to drivers; the rule does not apply."""
+    drift = next((s for s in scores if s.model == "drift"), None)
+    if not has_drivers or drift is None or drift.mse_diff is None:
+        return True, None
+    margin = drift.mse_diff_se if drift.mse_diff_se is not None else 0.0
+    return (True, None) if drift.mse_diff > margin else (False, NOT_DEFENSIBLE_UZ)
 
 
 def refit(
@@ -667,6 +781,7 @@ class Explainer:
 
         # Common market shock: the benchmark's residual after the same macro model and its own seasonal profile.
         benchmark: dict[str, Any] = {"rule": "—", "members": [], "excluded": []}
+        bench: np.ndarray | None = None
         shock_steps: ShockSteps | None = None
         if "common_market_shock" not in requested:
             self.factors["common_market_shock"] = _not_evaluated(
@@ -782,6 +897,13 @@ class Explainer:
             else None
         )
         path = expected_path(series, positions, base_i, event_rows, dates, model)
+        comparison = (
+            model_comparison(fit, y, arrays, train, bench, freq) if isinstance(fit, Fit) and valid else []
+        )
+        has_drivers = isinstance(fit, Fit) and len(fit.columns) > 1
+        defensible, attribution_note = attribution_rule(comparison, has_drivers)
+        if not defensible and attribution_note:
+            self.limitations.append(attribution_note)
         classes = [str(d["data_class"]) for d in self.inputs]
         context = output_context(self.con, self.info, self.ctx.snapshot_id, classes)
         context = context.model_copy(update={"provenance": output_class(classes)})
@@ -819,6 +941,9 @@ class Explainer:
             path=path,
             base_price=float(series.price[base_i]),
             unit_label=self._unit_label(key, entity),
+            model_comparison=comparison,
+            attribution_defensible=defensible,
+            attribution_note_uz=attribution_note,
         )
         event = {
             "dataset_id": req.dataset_id,

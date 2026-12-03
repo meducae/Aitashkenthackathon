@@ -18,11 +18,14 @@ import { OBSERVED_FAMILY } from '../shared/dataClass'
 import { isForbidden, useExplanation, type ExplanationOut } from './api'
 import {
   benchmarkView,
+  comparisonRows,
   diagnosticRows,
   factorRows,
   logToPct,
   missingEvidence,
   modelCheck,
+  VERDICT_LABEL,
+  type ComparisonRow,
 } from './explanation'
 import { classAllowed } from './model'
 import styles from './DnaPage.module.css'
@@ -193,11 +196,57 @@ function Benchmark({ ex }: { ex: ExplanationOut }) {
   )
 }
 
+/** Directive 09 §10: the driver model against simple baselines on the same chronological origins. */
+function Comparison({ ex, rows }: { ex: ExplanationOut; rows: ComparisonRow[] }) {
+  return (
+    <>
+      <p>
+        {ex.attribution_defensible === false
+          ? ex.attribution_note_uz
+          : 'Bir xil xronologik tekshiruv nuqtalarida omillar modeli oddiy modellar bilan solishtirildi.'}
+      </p>
+      <div className={styles.tableScroll}>
+        <table className={styles.table}>
+          <caption className={styles.srOnly}>Modellar taqqoslovi</caption>
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col" className={styles.num}>
+                Xato
+              </th>
+              <th scope="col">Natija</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.model}>
+                <th scope="row">{r.label}</th>
+                <td className={styles.num}>
+                  {r.verdict === 'base' ? formatNumber(r.rmse, 5) : r.relativePct == null ? '—' : formatPercent(r.relativePct, 0)}
+                </td>
+                <td>
+                  {VERDICT_LABEL[r.verdict]}
+                  {r.note && <div className={styles.muted}>{r.note}</div>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={styles.muted}>
+        Xato: namunadan tashqari RMSE (log), boshqa modellarda omillar modeliga nisbatan; {formatNumber(rows[0]?.n ?? 0)} ta nuqta.
+      </p>
+    </>
+  )
+}
+
 function ModelCheckSection({ ex }: { ex: ExplanationOut }) {
   const check = modelCheck(ex)
   const rows = diagnosticRows(ex)
+  const compared = comparisonRows(ex)
   return (
     <Panel level="secondary" title="Model tekshiruvi" meta={ex.model_version}>
+      {compared.length > 0 ? <Comparison ex={ex} rows={compared} /> : (
       <p>
         {check.kind === 'beats'
           ? `Xronologik (rolling-origin) tekshiruvda model faqat drift prognozidan ${formatPercent(check.skill * 100, 1, false)} aniqroq.`
@@ -205,6 +254,7 @@ function ModelCheckSection({ ex }: { ex: ExplanationOut }) {
             ? 'Xronologik (rolling-origin) tekshiruvda model faqat drift prognozidan aniqroq emas: omillar hissasini ehtiyotkorlik bilan o‘qing.'
             : `Xronologik tekshiruv natijasi yo‘q${check.reason ? `: ${check.reason}` : '.'}`}
       </p>
+      )}
       {rows.length > 0 && (
         <dl className={styles.facts}>
           {rows.map((r) => (
@@ -332,9 +382,16 @@ export default function ExplanationPage() {
       <PageGrid>
         {ex.decomposition_valid && (
           <Region span={8}>
-            {/* The waterfall only for a valid decomposition: log contributions plus the residual add up. */}
+            {/* The waterfall only where it is defensible (directive 09 §10): the decomposition adds up and the drivers
+                forecast better than drift out of sample; otherwise the reason stands in its place. */}
             <Panel level="primary" title="Omillar hissasi">
-              <FactorWaterfallBlock explanation={ex} />
+              {ex.attribution_defensible === false ? (
+                <Notice tone="info" title="Omillar bo‘yicha taqsimot ko‘rsatilmaydi">
+                  {ex.attribution_note_uz}
+                </Notice>
+              ) : (
+                <FactorWaterfallBlock explanation={ex} />
+              )}
             </Panel>
           </Region>
         )}

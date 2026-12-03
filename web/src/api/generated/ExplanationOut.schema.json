@@ -259,6 +259,86 @@
    "title": "FactorOut",
    "type": "object"
   },
+  "ModelScore": {
+   "description": "One forecasting model scored out of sample on the driver model's own rolling origins (directive 09 §10): fitted\non the training rows before each origin, it predicts that row's change. Paired with the driver model on the same\norigins, so a shared outlier cancels.",
+   "properties": {
+    "model": {
+     "enum": [
+      "drivers",
+      "drivers_robust",
+      "drift",
+      "zero_change",
+      "seasonal_naive",
+      "control_median"
+     ],
+     "title": "Model",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "oos_rmse": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Oos Rmse"
+    },
+    "n": {
+     "title": "N",
+     "type": "integer"
+    },
+    "mse_diff": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Mse Diff"
+    },
+    "mse_diff_se": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Mse Diff Se"
+    },
+    "note_uz": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note Uz"
+    }
+   },
+   "required": [
+    "model",
+    "label_uz",
+    "oos_rmse",
+    "n",
+    "mse_diff",
+    "mse_diff_se"
+   ],
+   "title": "ModelScore",
+   "type": "object"
+  },
   "PathContribution": {
    "properties": {
     "factor": {
@@ -535,6 +615,30 @@
    ],
    "default": null,
    "title": "Dna Parameter Set Id"
+  },
+  "model_comparison": {
+   "items": {
+    "$ref": "#/$defs/ModelScore"
+   },
+   "title": "Model Comparison",
+   "type": "array"
+  },
+  "attribution_defensible": {
+   "default": true,
+   "title": "Attribution Defensible",
+   "type": "boolean"
+  },
+  "attribution_note_uz": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Attribution Note Uz"
   }
  },
  "required": [

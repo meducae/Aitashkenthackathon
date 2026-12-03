@@ -283,7 +283,20 @@ market shock).
     `no_event_observation`. With fewer than 24 training changes the run returns 200 and is stored with
     `decomposition_valid=false`, no expected value and no contributions (`status = insufficient_data`); the reason is
     the first entry of `limitations` (and `diagnostics.reason`).
-12. **Per-step path** (`path`, with `base_price` and `unit_label`): every grid period from the base to the end period,
+12. **Model comparison** (`model_comparison`, directive 09 §10): the driver model against simple baselines,
+    chronologically. Every model is scored on the training rows the driver model uses, with the same rolling origins
+    (expanding window from 16 rows), so the one-step errors pair: the driver model, the same design with Huber's
+    M-estimator, drift only, zero change (random walk), a seasonal naive (the change one year earlier; weekly and
+    monthly series with a full year at every origin) and the control-group median (the independent units' change in
+    the same period, entity runs only). Each row gives the out-of-sample RMSE and the paired mean squared-error
+    difference to the driver model with its standard error; a baseline whose inputs are missing at some origin is
+    listed with the reason and no score. **Attribution rule**: the waterfall is drawn only when the model has drivers
+    and they forecast better than drift by more than one standard error of the paired difference (the one-SE rule of
+    the lag choice), so a noise driver's chance gain does not earn it; otherwise `attribution_defensible` is false,
+    the reason is a limitation, and the expected path with its interval stays. A trend-only model attributes nothing
+    to drivers and is not judged. The other baselines are reported, not used to veto: the full model already includes
+    seasonality and the benchmark.
+13. **Per-step path** (`path`, with `base_price` and `unit_label`): every grid period from the base to the end period,
     cumulative from the base (price ≈ `base_price` · e^value). Each step applies the end point's own formulas to the
     steps so far: `expected_log` = trend + drivers + seasonality + common shock, the 95 % band from k·σ² plus each
     term's parameter variance, `contributions` per factor with their se, `residual_log`, `n_obs`. The base step is zero

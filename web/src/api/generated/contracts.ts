@@ -1117,6 +1117,9 @@ export interface ExplanationOut {
   base_price?: number | null;
   unit_label?: string | null;
   dna_parameter_set_id?: string | null;
+  model_comparison?: ModelScore[];
+  attribution_defensible?: boolean;
+  attribution_note_uz?: string | null;
 }
 export interface FactorOut {
   factor: string;
@@ -1153,6 +1156,20 @@ export interface PathContribution {
   factor: string;
   log: number;
   se: number | null;
+}
+/**
+ * One forecasting model scored out of sample on the driver model's own rolling origins (directive 09 §10): fitted
+ * on the training rows before each origin, it predicts that row's change. Paired with the driver model on the same
+ * origins, so a shared outlier cancels.
+ */
+export interface ModelScore {
+  model: "drivers" | "drivers_robust" | "drift" | "zero_change" | "seasonal_naive" | "control_median";
+  label_uz: string;
+  oos_rmse: number | null;
+  n: number;
+  mse_diff: number | null;
+  mse_diff_se: number | null;
+  note_uz?: string | null;
 }
 
 /**

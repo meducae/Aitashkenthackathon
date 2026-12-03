@@ -220,6 +220,53 @@ export function modelCheck(ex: ExplanationOut): ModelCheck {
   return skill >= 0.005 ? { kind: 'beats', skill } : { kind: 'no_better', skill }
 }
 
+export interface ComparisonRow {
+  model: string
+  label: string
+  rmse: number | null
+  n: number
+  relativePct: number | null // this model's out-of-sample error against the driver model's, in percent
+  verdict: 'base' | 'within' | 'drivers_better' | 'model_better' | 'not_scored'
+  note: string | null
+}
+
+/** The chronological comparison (directive 09 §10), every model on the driver model's own origins: its error relative
+ * to the driver model, and whether the paired difference exceeds one standard error. */
+export function comparisonRows(ex: ExplanationOut): ComparisonRow[] {
+  const scores = ex.model_comparison ?? []
+  const base = scores.find((m) => m.model === 'drivers')?.oos_rmse ?? null
+  return scores.map((m) => {
+    const diff = m.mse_diff ?? null
+    const scored = m.oos_rmse != null && diff != null
+    const verdict: ComparisonRow['verdict'] = !scored
+      ? 'not_scored'
+      : m.model === 'drivers'
+        ? 'base'
+        : Math.abs(diff) <= (m.mse_diff_se ?? 0)
+          ? 'within'
+          : diff > 0
+            ? 'drivers_better'
+            : 'model_better'
+    return {
+      model: m.model,
+      label: m.label_uz,
+      rmse: m.oos_rmse ?? null,
+      n: m.n,
+      relativePct: scored && base ? 100 * ((m.oos_rmse as number) / base - 1) : null,
+      verdict,
+      note: m.note_uz ?? null,
+    }
+  })
+}
+
+export const VERDICT_LABEL: Record<ComparisonRow['verdict'], string> = {
+  base: 'taqqoslash asosi',
+  within: 'farq bir standart xato ichida',
+  drivers_better: 'omillar modeli aniqroq',
+  model_better: 'bu model aniqroq',
+  not_scored: 'baholanmadi',
+}
+
 export interface BenchmarkView {
   rule: string | null
   members: { unit: string; entities: string }[]

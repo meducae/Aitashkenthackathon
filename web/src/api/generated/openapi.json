@@ -16317,6 +16317,29 @@
        }
       ],
       "title": "Dna Parameter Set Id"
+     },
+     "model_comparison": {
+      "items": {
+       "$ref": "#/components/schemas/ModelScore"
+      },
+      "type": "array",
+      "title": "Model Comparison"
+     },
+     "attribution_defensible": {
+      "type": "boolean",
+      "title": "Attribution Defensible",
+      "default": true
+     },
+     "attribution_note_uz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Attribution Note Uz"
      }
     },
     "type": "object",
@@ -19310,6 +19333,85 @@
      "text"
     ],
     "title": "MethodologyBlock"
+   },
+   "ModelScore": {
+    "properties": {
+     "model": {
+      "type": "string",
+      "enum": [
+       "drivers",
+       "drivers_robust",
+       "drift",
+       "zero_change",
+       "seasonal_naive",
+       "control_median"
+      ],
+      "title": "Model"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "oos_rmse": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Oos Rmse"
+     },
+     "n": {
+      "type": "integer",
+      "title": "N"
+     },
+     "mse_diff": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mse Diff"
+     },
+     "mse_diff_se": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mse Diff Se"
+     },
+     "note_uz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "model",
+     "label_uz",
+     "oos_rmse",
+     "n",
+     "mse_diff",
+     "mse_diff_se"
+    ],
+    "title": "ModelScore",
+    "description": "One forecasting model scored out of sample on the driver model's own rolling origins (directive 09 §10): fitted\non the training rows before each origin, it predicts that row's change. Paired with the driver model on the same\norigins, so a shared outlier cancels."
    },
    "MonitoringRule": {
     "properties": {

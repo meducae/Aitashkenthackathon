@@ -135,6 +135,50 @@ def test_unit_label_is_stated_only_when_the_rows_carry_one(world_two_units: Anal
     assert out.base_price is not None
 
 
+def _scores(out: ExplanationOut) -> dict[str, object]:
+    return {m.model: m for m in out.model_comparison}
+
+
+def test_models_are_compared_on_the_same_origins(world: AnalyticsContextImpl) -> None:
+    """Directive 09 §10: the driver model against simple baselines, chronologically and paired on one set of origins."""
+    out = world_event(world, "R1", WORLD.common_shock_week, days=13)
+    scores = _scores(out)
+    assert list(scores) == [
+        "drivers",
+        "drivers_robust",
+        "drift",
+        "zero_change",
+        "seasonal_naive",
+        "control_median",
+    ]
+    scored = [m for m in out.model_comparison if m.oos_rmse is not None]
+    assert len({m.n for m in scored}) == 1  # the same origins for every scored model
+    drivers, drift = scores["drivers"], scores["drift"]
+    assert drivers.mse_diff == 0 and drift.mse_diff > drift.mse_diff_se  # type: ignore[attr-defined]
+    naive = scores["seasonal_naive"]
+    assert naive.oos_rmse is None and "52 davr" in (naive.note_uz or "")  # type: ignore[attr-defined]  # under a year
+    assert out.attribution_defensible and out.attribution_note_uz is None
+
+
+def test_a_noise_driver_does_not_earn_the_waterfall(world: AnalyticsContextImpl) -> None:
+    """USD/UZS has no effect in this world: its gain over drift is within one standard error, so attributing the move
+    to it is not defensible; the decomposition and the expected path stay."""
+    out = world_event(world, "R1", WORLD.common_shock_week, days=13, drivers=["usd_uzs"])
+    drift = _scores(out)["drift"]
+    assert drift.mse_diff <= drift.mse_diff_se  # type: ignore[attr-defined]
+    assert not out.attribution_defensible and out.attribution_note_uz in out.limitations
+    assert out.decomposition_valid and out.path[-1].expected_log is not None
+
+
+def test_a_trend_only_model_is_not_judged_and_a_market_has_no_control_group(
+    world: AnalyticsContextImpl,
+) -> None:
+    trend = world_event(world, "R1", WORLD.common_shock_week, days=13, drivers=[])
+    assert trend.attribution_defensible and "drivers_robust" not in _scores(trend)
+    market = world_event(world, None, WORLD.common_shock_week, days=13, price_type="retail_shelf")  # type: ignore[arg-type]
+    assert "control_median" not in _scores(market)
+
+
 def test_benchmark_excludes_the_candidate_its_owner_and_aggregates(world: AnalyticsContextImpl) -> None:
     out = world_event(world, "R1", WORLD.idiosyncratic_week)
     units = {m["unit"] for m in out.benchmark["members"]}  # type: ignore[union-attr]
