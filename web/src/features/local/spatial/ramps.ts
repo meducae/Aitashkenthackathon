@@ -1,7 +1,7 @@
 /**
  * The maps' colour ramps, by design-system token: one place for the canvas fill (choropleth.ts) and the legend swatches,
- * so the two always agree. Market colours:
- * - sequential (price levels): amber to red, a heat ramp;
+ * so the two always agree:
+ * - sequential (price levels): light to the brand blue, neutral: a higher price is never shown as bad (decision 65);
  * - diverging (changes): red for a fall, amber for zero, green for a rise (the app's down and up colours).
  */
 import { LEVEL_CLASSES } from '../model'
@@ -9,7 +9,7 @@ import { LEVEL_CLASSES } from '../model'
 export type RampScale = 'sequential' | 'diverging'
 
 export const RAMP_TOKENS = {
-  sequential: ['--tz-color-warning-fill', '--tz-chart-down'],
+  sequential: ['--tz-chart-seq-low', '--tz-chart-seq-high'],
   diverging: ['--tz-chart-down', '--tz-color-warning-fill', '--tz-chart-up'],
 } as const
 
@@ -18,6 +18,8 @@ export const SELECTION_TOKEN = '--tz-color-focus'
 
 /** What the canvas uses where a token cannot be read (no stylesheet, as in tests). */
 export const RAMP_FALLBACKS: Readonly<Record<string, string>> = {
+  '--tz-chart-seq-low': '#eaf0fc',
+  '--tz-chart-seq-high': '#1f4fd0',
   '--tz-color-warning-fill': '#f2a531',
   '--tz-chart-down': '#d12c3a',
   '--tz-chart-up': '#00874f',
