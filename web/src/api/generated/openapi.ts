@@ -748,6 +748,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/observations/market-watch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bozor ko‘rinishi: mahsulotlar bo‘yicha so‘nggi solishtiriladigan narx, o‘zgarishlar va qamrov */
+        get: operations["get_market_watch_api_v1_observations_market_watch_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveillance/datasets": {
         parameters: {
             query?: never;
@@ -7348,6 +7365,398 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** MarketWatchBenchmark */
+        MarketWatchBenchmark: {
+            /** Benchmark Id */
+            benchmark_id: string;
+            /** Label */
+            label: string;
+            /** Deviation Pct */
+            deviation_pct: number | null;
+            /** Period */
+            period: string | null;
+            data_class: components["schemas"]["Provenance"];
+            /** Note */
+            note?: string | null;
+        };
+        /** MarketWatchChange */
+        MarketWatchChange: {
+            /**
+             * Interval
+             * @enum {string}
+             */
+            interval: "previous" | "1W" | "1M";
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "trading_day" | "calendar_day" | "week" | "month";
+            /**
+             * To Period
+             * Format: date
+             */
+            to_period: string;
+            /** From Period */
+            from_period: string | null;
+            /** Comparable */
+            comparable: boolean;
+            /** From Value */
+            from_value?: string | null;
+            /** To Value */
+            to_value?: string | null;
+            /** Abs Change */
+            abs_change?: string | null;
+            /** Pct Change */
+            pct_change?: number | null;
+            /**
+             * Entities
+             * @default 0
+             */
+            entities: number;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** MarketWatchCount */
+        MarketWatchCount: {
+            /** Count */
+            count: number;
+            /** Event Keys */
+            event_keys: string[];
+            /** As Of */
+            as_of?: string | null;
+        };
+        /** MarketWatchCoverage */
+        MarketWatchCoverage: {
+            /**
+             * First Period
+             * Format: date
+             */
+            first_period: string;
+            /**
+             * Last Period
+             * Format: date
+             */
+            last_period: string;
+            /** Periods With Data */
+            periods_with_data: number;
+            /** Periods In Window */
+            periods_in_window: number;
+            /** Stale */
+            stale: boolean;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * MarketWatchDispersion
+         * @description Spread across the geography units of the series' own level in the latest period (region and district series);
+         *     the units' own published values, never derived from another level.
+         */
+        MarketWatchDispersion: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "region" | "city" | "district";
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Units */
+            units: number;
+            /** Cv */
+            cv: number | null;
+            /** Min Value */
+            min_value: string | null;
+            /** Max Value */
+            max_value: string | null;
+        };
+        /**
+         * MarketWatchGap
+         * @description A product in scope with no row: shown as honestly unavailable, never filled.
+         */
+        MarketWatchGap: {
+            /** Product Id */
+            product_id: string;
+            /** Product Label */
+            product_label: string;
+            /** Registry Entry Ids */
+            registry_entry_ids: string[];
+            /** Reason */
+            reason: string;
+        };
+        /** MarketWatchGroup */
+        MarketWatchGroup: {
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "observed" | "synthetic" | "demo";
+            /** Label */
+            label: string;
+            /** Data Classes */
+            data_classes: components["schemas"]["Provenance"][];
+            /** Demo */
+            demo: boolean;
+            /** Rows */
+            rows: components["schemas"]["MarketWatchRow"][];
+            scale: components["schemas"]["MarketWatchScale"];
+        };
+        /** MarketWatchOut */
+        MarketWatchOut: {
+            /** Snapshot Id */
+            snapshot_id: string;
+            /** Built At */
+            built_at: string | null;
+            request: components["schemas"]["MarketWatchRequest"];
+            /** Groups */
+            groups: components["schemas"]["MarketWatchGroup"][];
+            /** Unavailable */
+            unavailable: components["schemas"]["MarketWatchGap"][];
+            /** Contexts */
+            contexts: components["schemas"]["DataContext"][];
+            /** Providers */
+            providers: components["schemas"]["MarketWatchProvider"][];
+            /** Notes */
+            notes?: string[];
+            method: components["schemas"]["MethodInfo"];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /** Default Dataset Id */
+            default_dataset_id?: string | null;
+        };
+        /** MarketWatchPoint */
+        MarketWatchPoint: {
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Value */
+            value?: string | null;
+            /** Value Min */
+            value_min?: string | null;
+            /** Value Max */
+            value_max?: string | null;
+        };
+        /** MarketWatchProvider */
+        MarketWatchProvider: {
+            /** Provider Id */
+            provider_id: string;
+            /** Owner */
+            owner: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "unavailable" | "failed";
+            /**
+             * Rows Added
+             * @default 0
+             */
+            rows_added: number;
+            /**
+             * Cells Filled
+             * @default 0
+             */
+            cells_filled: number;
+            /** Note */
+            note?: string | null;
+        };
+        /** MarketWatchQuality */
+        MarketWatchQuality: {
+            /** Excluded */
+            excluded: number;
+            /** Open Reviews */
+            open_reviews: number;
+            /** Flags */
+            flags: string[];
+        };
+        /** MarketWatchRequest */
+        MarketWatchRequest: {
+            /** Product Id */
+            product_id?: string | null;
+            /** Product Key */
+            product_key?: string | null;
+            /** Dataset Id */
+            dataset_id?: string | null;
+            /** Market */
+            market?: ("exchange" | "retail") | null;
+            /** Registry */
+            registry?: ("exchange_listed" | "essential_goods") | null;
+            /** Region */
+            region?: string | null;
+            /** District */
+            district?: string | null;
+            /**
+             * Origin
+             * @default observed
+             * @enum {string}
+             */
+            origin: "observed" | "synthetic";
+            /**
+             * Include Demo
+             * @default true
+             */
+            include_demo: boolean;
+            /**
+             * Range Bound
+             * @default min
+             * @enum {string}
+             */
+            range_bound: "min" | "max";
+            /**
+             * Sparkline Points
+             * @default 30
+             */
+            sparkline_points: number;
+        };
+        /** MarketWatchRow */
+        MarketWatchRow: {
+            /** Row Id */
+            row_id: string;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "observed" | "synthetic" | "demo";
+            /** Provider Id */
+            provider_id: string;
+            /** Product Id */
+            product_id: string;
+            /** Product Label */
+            product_label: string;
+            /** Category */
+            category: string | null;
+            /** Registry Entry Ids */
+            registry_entry_ids: string[];
+            /** Product Key */
+            product_key: string;
+            /** Spec Label */
+            spec_label: string | null;
+            /** Source Label */
+            source_label: string | null;
+            /** Label Basis */
+            label_basis: ("catalogue" | "source" | "transliteration") | null;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Dataset Label */
+            dataset_label: string;
+            data_class: components["schemas"]["Provenance"];
+            /** Demo */
+            demo: boolean;
+            /**
+             * Primary
+             * @default false
+             */
+            primary: boolean;
+            /**
+             * Market Type
+             * @enum {string}
+             */
+            market_type: "exchange" | "wholesale" | "retail";
+            /** Price Type */
+            price_type: string;
+            /** Price Type Label */
+            price_type_label: string;
+            /**
+             * Bound
+             * @enum {string}
+             */
+            bound: "value" | "min" | "max";
+            /**
+             * Freq
+             * @enum {string}
+             */
+            freq: "day" | "week" | "month";
+            /** Geography */
+            geography: ("national" | "region" | "city" | "district") | null;
+            /** Region */
+            region: string | null;
+            /** District */
+            district: string | null;
+            /** Unit */
+            unit: string | null;
+            /** Price Unit Label */
+            price_unit_label: string | null;
+            /**
+             * Currency
+             * @default UZS
+             * @constant
+             */
+            currency: "UZS";
+            latest: components["schemas"]["MarketWatchValue"];
+            /** Changes */
+            changes: components["schemas"]["MarketWatchChange"][];
+            /** Sparkline */
+            sparkline: components["schemas"]["MarketWatchPoint"][];
+            dispersion?: components["schemas"]["MarketWatchDispersion"] | null;
+            coverage: components["schemas"]["MarketWatchCoverage"];
+            source: components["schemas"]["MarketWatchSource"];
+            quality: components["schemas"]["MarketWatchQuality"];
+            episodes?: components["schemas"]["MarketWatchCount"] | null;
+            signals?: components["schemas"]["MarketWatchCount"] | null;
+            benchmark?: components["schemas"]["MarketWatchBenchmark"] | null;
+        };
+        /**
+         * MarketWatchScale
+         * @description The colour scale of one group: computed over that group's comparable rows only.
+         */
+        MarketWatchScale: {
+            /**
+             * Metric
+             * @default pct_change_previous
+             * @constant
+             */
+            metric: "pct_change_previous";
+            /** Min */
+            min: number | null;
+            /** Max */
+            max: number | null;
+        };
+        /** MarketWatchSource */
+        MarketWatchSource: {
+            /** Source Id */
+            source_id: string;
+            /** Label */
+            label: string;
+            /** Url */
+            url: string | null;
+            /** Attribution */
+            attribution: string | null;
+            /**
+             * Freshness
+             * @enum {string}
+             */
+            freshness: "fresh" | "stale" | "static" | "never";
+            /** Last Received At */
+            last_received_at: string | null;
+        };
+        /** MarketWatchValue */
+        MarketWatchValue: {
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Value */
+            value?: string | null;
+            /** Value Min */
+            value_min?: string | null;
+            /** Value Max */
+            value_max?: string | null;
+            /** Observations */
+            observations: number;
+            /** Entities */
+            entities: number;
+            /** Ref */
+            ref: string;
+            /** Observation Ids */
+            observation_ids: string[];
+        };
         /**
          * MatchDecisionIn
          * @description An analyst's reason is shown with the match in every benchmark, so it is held to the same rule (422).
@@ -11360,6 +11769,22 @@ export type MapEntryIn = components['schemas']['MapEntryIn'];
 export type MappingVersion = components['schemas']['MappingVersion'];
 export type MarketEvent = components['schemas']['MarketEvent'];
 export type MarketEventSource = components['schemas']['MarketEventSource'];
+export type MarketWatchBenchmark = components['schemas']['MarketWatchBenchmark'];
+export type MarketWatchChange = components['schemas']['MarketWatchChange'];
+export type MarketWatchCount = components['schemas']['MarketWatchCount'];
+export type MarketWatchCoverage = components['schemas']['MarketWatchCoverage'];
+export type MarketWatchDispersion = components['schemas']['MarketWatchDispersion'];
+export type MarketWatchGap = components['schemas']['MarketWatchGap'];
+export type MarketWatchGroup = components['schemas']['MarketWatchGroup'];
+export type MarketWatchOut = components['schemas']['MarketWatchOut'];
+export type MarketWatchPoint = components['schemas']['MarketWatchPoint'];
+export type MarketWatchProvider = components['schemas']['MarketWatchProvider'];
+export type MarketWatchQuality = components['schemas']['MarketWatchQuality'];
+export type MarketWatchRequest = components['schemas']['MarketWatchRequest'];
+export type MarketWatchRow = components['schemas']['MarketWatchRow'];
+export type MarketWatchScale = components['schemas']['MarketWatchScale'];
+export type MarketWatchSource = components['schemas']['MarketWatchSource'];
+export type MarketWatchValue = components['schemas']['MarketWatchValue'];
 export type MatchDecisionIn = components['schemas']['MatchDecisionIn'];
 export type MatchDecisionOut = components['schemas']['MatchDecisionOut'];
 export type MatchRef = components['schemas']['MatchRef'];
@@ -12901,6 +13326,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_market_watch_api_v1_observations_market_watch_get: {
+        parameters: {
+            query?: {
+                product_id?: string | null;
+                product_key?: string | null;
+                dataset_id?: string | null;
+                market?: ("exchange" | "retail") | null;
+                registry?: ("exchange_listed" | "essential_goods") | null;
+                region?: string | null;
+                district?: string | null;
+                origin?: "observed" | "synthetic";
+                include_demo?: boolean;
+                range_bound?: "min" | "max";
+                sparkline_points?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketWatchOut"];
                 };
             };
             /** @description Validation Error */
