@@ -3,7 +3,7 @@
  * run's state in one dense band; whose prices, where, under which registry, from which source and how completely
  * observed open on demand. Every value is the MarketEvent as the API normalized it.
  */
-import { Badge, Link } from '../../design-system/components'
+import { Badge } from '../../design-system/components'
 import { formatDate, formatDecimalString, formatNumber, formatPercent } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import type { CaseRef } from './api'
@@ -18,7 +18,6 @@ import {
   QUALITY_UZ,
   shortId,
 } from './model'
-import { isTerminalId, replayHref } from './replayState'
 import styles from './HypothesesPage.module.css'
 
 const REGISTRY_UZ: Record<string, string> = {
@@ -56,21 +55,6 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
         <span className={styles.muted}>
           {run ? `${run.retrospective ? 'retrospektiv holat sanasi' : 'holat sanasi'} ${formatDate(run.as_of)}` : 'hali baholanmagan'}
         </span>
-        {/* One dataset only: a replay never mixes sources; and only keys the terminal state can carry. */}
-        {event.source_dataset_ids.length === 1 && [event.source_dataset_ids[0], event.product_key, event.price_type].every(isTerminalId) && (
-          <Link
-            href={replayHref({
-              dataset_id: event.source_dataset_ids[0],
-              product_key: event.product_key,
-              price_type: event.price_type,
-              from: event.observation_start,
-              to: event.observation_end,
-              case: caseRef.id,
-            })}
-          >
-            Bozorni takrorlash
-          </Link>
-        )}
       </div>
       <details className={styles.stripDetails}>
         <summary className={styles.muted}>Hodisa tafsilotlari</summary>

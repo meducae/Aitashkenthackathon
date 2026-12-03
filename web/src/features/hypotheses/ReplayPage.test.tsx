@@ -176,38 +176,14 @@ describe('/qayta-korish', () => {
   })
 })
 
-describe('the event strip’s replay link', () => {
-  it('links one dataset’s series over the event window, back to the case', () => {
-    render(
+describe('the event strip while the replay is hidden', () => {
+  it('links nowhere to /qayta-korish, so no core screen leads to a hidden area (docs/PRODUCT.md)', () => {
+    const { container } = render(
       <MemoryRouter>
         <EventSummary event={EVENT} caseRef={CASE} run={null} />
       </MemoryRouter>,
     )
-    const href = screen.getByRole('link', { name: 'Bozorni takrorlash' }).getAttribute('href') ?? ''
-    const p = new URLSearchParams(href.split('?')[1])
-    expect(href.startsWith('/qayta-korish?')).toBe(true)
-    expect(Object.fromEntries(p)).toEqual({
-      dataset_id: EVENT.source_dataset_ids[0],
-      product_key: EVENT.product_key,
-      price_type: EVENT.price_type,
-      from: EVENT.observation_start,
-      to: EVENT.observation_end,
-      case: CASE.id,
-    })
-  })
-
-  it('offers no replay for an event drawn from several datasets, or with a key the terminal state cannot carry', () => {
-    const { rerender } = render(
-      <MemoryRouter>
-        <EventSummary event={{ ...EVENT, source_dataset_ids: ['a', 'b'] }} caseRef={CASE} run={null} />
-      </MemoryRouter>,
-    )
     expect(screen.queryByRole('link', { name: 'Bozorni takrorlash' })).toBeNull()
-    rerender(
-      <MemoryRouter>
-        <EventSummary event={{ ...EVENT, product_key: 'shakar oq/1kg' }} caseRef={CASE} run={null} />
-      </MemoryRouter>,
-    )
-    expect(screen.queryByRole('link', { name: 'Bozorni takrorlash' })).toBeNull()
+    expect(container.querySelector('a[href*="qayta-korish"]')).toBeNull()
   })
 })
