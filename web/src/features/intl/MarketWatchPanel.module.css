@@ -69,3 +69,17 @@
   color: var(--tz-text-secondary);
   font-size: var(--tz-text-xs);
 }
+
+.selected td {
+  background: var(--tz-color-primary-soft);
+}
+
+.hovered td {
+  background: var(--tz-color-surface-hover);
+}
+
+.hint {
+  margin-block: 0 var(--tz-space-3);
+  color: var(--tz-text-secondary);
+  font-size: var(--tz-text-sm);
+}

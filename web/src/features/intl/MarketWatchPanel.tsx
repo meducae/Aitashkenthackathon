@@ -5,7 +5,6 @@
  * the DemoBadge (decision 53). Every figure is the server's; the panel only filters and formats.
  */
 import { useDeferredValue, useState } from 'react'
-import { problemMessage } from '../../api/client'
 import {
   Button,
   DemoBadge,
@@ -19,7 +18,10 @@ import { Panel } from '../../design-system/layout'
 import { formatDate, formatDecimalString, formatPercent } from '../../lib/format'
 import { UZBEKISTAN_REGIONS, regionBySoato } from '../local/regions'
 import { DataClassBadge } from '../shared/DataClassBadge'
-import { useMarketWatch } from '../ticker/api'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { getJson, problemMessage } from '../../api/client'
+import { MARKET_WATCH_PATH } from '../ticker/api'
+import type { MarketWatchOut, MarketWatchQuery } from '../ticker/types'
 import type { MarketWatchGroup, MarketWatchRow } from '../ticker/types'
 import {
   DEFAULT_FILTERS,
@@ -47,12 +49,25 @@ export interface MarketWatchViewProps {
   onSelectProduct?: (productId: string) => void
 }
 
-/** The panel's body, without a frame: for the terminal's watch slot. */
-export function MarketWatchView({ onSelectProduct }: MarketWatchViewProps) {
-  const [filters, setFilters] = useState<WatchFilters>(DEFAULT_FILTERS)
+/** What the body needs from its host: the filters, the selection and what a row does. */
+export interface MarketWatchBodyProps {
+  filters: WatchFilters
+  onFilters: (patch: Partial<WatchFilters>) => void
+  /** Extra read-model parameters of the host (the terminal's data origin). */
+  extraQuery?: MarketWatchQuery
+  /** The product key of the selected row (highlighted). */
+  selectedKey?: string | null
+  /** The product key hovered in another view (highlighted lightly). */
+  hoveredKey?: string | null
+  onSelectRow?: (row: MarketWatchRow) => void
+  onHoverRow?: (row: MarketWatchRow | null) => void
+}
+
+/** The panel's body, without a frame: the controls, the groups and the source line. */
+export function MarketWatchBody({ filters, onFilters, extraQuery, ...rowProps }: MarketWatchBodyProps) {
   const search = useDeferredValue(filters.search)
-  const query = useMarketWatch(watchQuery(filters))
-  const set = (patch: Partial<WatchFilters>) => setFilters((f) => ({ ...f, ...patch }))
+  const query = useWatch({ ...watchQuery(filters), ...extraQuery })
+  const set = onFilters
 
   return (
     <div>
@@ -97,7 +112,7 @@ export function MarketWatchView({ onSelectProduct }: MarketWatchViewProps) {
           isRetrying={query.isFetching}
         />
       ) : (
-        <Groups groups={query.data.groups} search={search} onSelectProduct={onSelectProduct} />
+        <Groups groups={query.data.groups} search={search} {...rowProps} />
       )}
       {query.data && (
         <p className={styles.foot}>
@@ -108,15 +123,43 @@ export function MarketWatchView({ onSelectProduct }: MarketWatchViewProps) {
   )
 }
 
-function Groups({
-  groups,
-  search,
-  onSelectProduct,
-}: {
-  groups: MarketWatchGroup[]
-  search: string
-  onSelectProduct?: (productId: string) => void
-}) {
+/**
+ * The read model under the ticker's cache key (one request per view), keeping the previous rows on screen while a new
+ * filter or selection is fetched, so the list never flashes empty.
+ */
+function useWatch(query: MarketWatchQuery) {
+  return useQuery({
+    queryKey: ['observations', 'market-watch', query],
+    queryFn: () => getJson<MarketWatchOut>(MARKET_WATCH_PATH, { ...query }),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** The body with its own filters (a page outside the terminal): a row's product goes to `onSelectProduct`. */
+export function MarketWatchView({ onSelectProduct }: MarketWatchViewProps) {
+  const [filters, setFilters] = useState<WatchFilters>(DEFAULT_FILTERS)
+  const [selected, setSelected] = useState<string | null>(null)
+  return (
+    <MarketWatchBody
+      filters={filters}
+      onFilters={(patch) => setFilters((f) => ({ ...f, ...patch }))}
+      selectedKey={selected}
+      onSelectRow={
+        onSelectProduct
+          ? (row) => {
+              setSelected(row.product_key)
+              onSelectProduct(row.product_id)
+            }
+          : undefined
+      }
+    />
+  )
+}
+
+type RowProps = Pick<MarketWatchBodyProps, 'selectedKey' | 'hoveredKey' | 'onSelectRow' | 'onHoverRow'>
+
+function Groups({ groups, search, ...rowProps }: { groups: MarketWatchGroup[]; search: string } & RowProps) {
   const shown = groups
     .map((group) => ({ group, rows: group.rows.filter((r) => matchesSearch(r, search)) }))
     .filter((g) => g.rows.length > 0)
@@ -140,14 +183,14 @@ function Groups({
             ))}
             {group.demo && <DemoBadge />}
           </div>
-          <RowsTable rows={rows} onSelectProduct={onSelectProduct} />
+          <RowsTable rows={rows} {...rowProps} />
         </section>
       ))}
     </>
   )
 }
 
-function RowsTable({ rows, onSelectProduct }: { rows: MarketWatchRow[]; onSelectProduct?: (productId: string) => void }) {
+function RowsTable({ rows, ...rowProps }: { rows: MarketWatchRow[] } & RowProps) {
   const benchmark = hasBenchmark(rows)
   return (
     <div className={styles.scroll}>
@@ -173,7 +216,7 @@ function RowsTable({ rows, onSelectProduct }: { rows: MarketWatchRow[]; onSelect
         </thead>
         <tbody>
           {rows.map((row) => (
-            <Row key={row.row_id} row={row} benchmark={benchmark} onSelectProduct={onSelectProduct} />
+            <Row key={row.row_id} row={row} benchmark={benchmark} {...rowProps} />
           ))}
         </tbody>
       </table>
@@ -184,12 +227,12 @@ function RowsTable({ rows, onSelectProduct }: { rows: MarketWatchRow[]; onSelect
 function Row({
   row,
   benchmark,
-  onSelectProduct,
-}: {
-  row: MarketWatchRow
-  benchmark: boolean
-  onSelectProduct?: (productId: string) => void
-}) {
+  selectedKey,
+  hoveredKey,
+  onSelectRow,
+  onHoverRow,
+}: { row: MarketWatchRow; benchmark: boolean } & RowProps) {
+  const selected = selectedKey != null && selectedKey === row.product_key
   const change = firstChange(row)
   const place = row.geography === 'national' || !row.region ? 'Respublika' : (regionBySoato(row.region)?.label ?? row.region)
   const latest = row.latest
@@ -201,10 +244,15 @@ function Row({
         : '—'
   const b = row.benchmark
   return (
-    <tr>
+    <tr
+      className={selected ? styles.selected : hoveredKey === row.product_key ? styles.hovered : undefined}
+      aria-current={selected ? 'true' : undefined}
+      onMouseEnter={onHoverRow ? () => onHoverRow(row) : undefined}
+      onMouseLeave={onHoverRow ? () => onHoverRow(null) : undefined}
+    >
       <td>
-        {onSelectProduct ? (
-          <Button variant="tertiary" size="sm" onPress={() => onSelectProduct(row.product_id)}>
+        {onSelectRow ? (
+          <Button variant="tertiary" size="sm" onPress={() => onSelectRow(row)}>
             {row.product_label}
           </Button>
         ) : (
