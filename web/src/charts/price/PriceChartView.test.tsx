@@ -29,6 +29,7 @@ const lc = vi.hoisted(() => ({
 vi.mock('lightweight-charts', () => {
   const createChart = (_el: HTMLElement, options: Record<string, unknown>) => {
     lc.options = options
+    let removed = false
     return {
       addSeries(def: { type: string }, opts: Record<string, unknown>) {
         const s: FakeSeries & Record<string, unknown> = {
@@ -51,6 +52,7 @@ vi.mock('lightweight-charts', () => {
         return s
       },
       removeSeries(s: FakeSeries) {
+        if (removed) throw new Error('Value is undefined') // as the library does on a removed chart
         lc.series = lc.series.filter((x) => x !== s)
       },
       timeScale: () => ({ setVisibleRange: (r: unknown) => lc.visible.push(r), timeToCoordinate: () => 0 }),
@@ -60,7 +62,9 @@ vi.mock('lightweight-charts', () => {
       unsubscribeClick() {},
       setCrosshairPosition: (...args: unknown[]) => lc.crosshairSet.push(args),
       clearCrosshairPosition() {},
-      remove() {},
+      remove() {
+        removed = true
+      },
       takeScreenshot: () => document.createElement('canvas'),
     }
   }
@@ -99,6 +103,11 @@ const BASE: PriceChartProps = {
 const primary = () => lc.series.find((s) => s.def !== 'Line' || s.opts.lineVisible !== false)!
 
 describe('PriceChart', () => {
+  it('unmounts without touching the removed chart (the live crash when the price type changed)', () => {
+    const { unmount } = render(<PriceChartView {...BASE} />)
+    expect(() => unmount()).not.toThrow()
+  })
+
   it('draws recorded observations with gaps as gaps, turns the library’s logo into a caption link and states source, frequency, unit and period', () => {
     render(<PriceChartView {...BASE} />)
     expect(lc.options).toMatchObject({ layout: { attributionLogo: false } })
