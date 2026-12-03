@@ -14,13 +14,13 @@ from uuid import UUID
 
 import duckdb
 import pytest
+from hypothesis_world import EVENTS, EventSpec, location_rows
 
 from xray.contracts.hypotheses import LocationRecord
 from xray.core.errors import ApiError
 from xray.core.schemas import Provenance
 from xray.modules.hypotheses import canonical
 from xray.modules.hypotheses.evaluators.base import RecordIn
-from xray.modules.hypotheses.testing import EVENTS, EventSpec, location_rows
 
 Evaluate = Callable[..., Any]
 ECONOMIC = ("H01", "H02", "H05", "H10", "H11")

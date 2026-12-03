@@ -10,9 +10,9 @@ from typing import Any
 
 import duckdb
 import pytest
+from hypothesis_world import EVENTS
 
 from xray.modules.hypotheses import asof
-from xray.modules.hypotheses.testing import EVENTS
 
 
 @pytest.fixture(scope="module")

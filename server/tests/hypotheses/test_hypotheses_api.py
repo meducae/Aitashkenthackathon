@@ -16,6 +16,7 @@ from uuid import UUID
 
 import duckdb
 import pytest
+from hypothesis_world import EVENTS, build_hypothesis_world
 from sqlalchemy import insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -35,7 +36,6 @@ from xray.modules.hypotheses import demo, events, observed, service, sources
 from xray.modules.hypotheses.events import ResolvedSource
 from xray.modules.hypotheses.observed import NO_FACTORS_UZ, NOT_EVALUATED_AT_FRAME_UZ
 from xray.modules.hypotheses.service import JOB_KIND, MAX_ACTIVE_JOBS
-from xray.modules.hypotheses.testing import EVENTS, build_hypothesis_world
 from xray.modules.iam.permissions import permissions_for
 from xray.modules.investigations import api as inv_api
 from xray.modules.investigations.api import Actor

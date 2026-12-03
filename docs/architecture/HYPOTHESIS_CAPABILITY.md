@@ -344,7 +344,7 @@ TK-2026-0002. A second script made the sugar case TK-2026-0003, from seller S-39
 | 14 | Model uncertainty | synthetic fixture (noisy series) | inside the prediction interval: not overstated |
 | 15 | Evidence update | fixture + an analyst record | affected hypotheses recalculated, earlier run preserved |
 
-Scenarios 1-11, 13 and 14 run as engine tests on the scenario world (`modules/hypotheses/testing.py`,
+Scenarios 1-11, 13 and 14 run as engine tests on the scenario world (`server/tests/hypotheses/hypothesis_world.py`,
 `tests/hypotheses/test_hypothesis_scenarios.py`); 12 and 15 run with persistence. Two rules came out of them:
 
 - **Co-moving drivers (scenario 10).** The explanation model estimates the macro drivers jointly, but when two of them
