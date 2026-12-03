@@ -46,8 +46,14 @@ describe('WorkspaceLayout rail', () => {
     expect(lists.map((l) => l.getAttribute('aria-labelledby') && document.getElementById(l.getAttribute('aria-labelledby')!)?.textContent)).toEqual(
       NAV.map((g) => g.label),
     )
-    const monitoring = within(rail()).getByRole('list', { name: 'Monitoring' })
-    expect(within(monitoring).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/monitoring', '/uzex', '/tovarlar', '/grafik'])
+    const observe = within(rail()).getByRole('list', { name: 'Kuzatish' })
+    expect(within(observe).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/monitoring', '/uzex', '/grafik'])
+    // the market data, Fiskal cheklar and Chakana narxlar listed after Mahalliy bozorlar (the user: «yashirin qolmasin»)
+    const data = within(rail()).getByRole('list', { name: 'Bozor ma’lumotlari' })
+    expect(within(data).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/tovarlar', '/hududlar', '/cheklar', '/chakana'])
+    // no destination twice
+    const hrefs = within(rail()).getAllByRole('link').map((a) => a.getAttribute('href')).filter((h) => h !== '/')
+    expect(new Set(hrefs).size).toBe(hrefs.length)
     expect(within(rail()).getByRole('link', { name: 'Monitoring markazi' }).getAttribute('aria-current')).toBe('page')
     expect(within(rail()).getByRole('link', { name: 'UZEX kuzatuvi' }).getAttribute('aria-current')).toBeNull()
   })
@@ -75,7 +81,7 @@ describe('WorkspaceLayout rail', () => {
 
   it('says «Simulyatsiya — kuzatuv emas» in the laboratory group on the simulator, and only there', () => {
     const { unmount } = renderAt('/simulyator/run-1')
-    const lab = within(rail()).getByRole('list', { name: 'Laboratoriya' }).closest('[data-simulated]')
+    const lab = within(rail()).getByRole('list', { name: 'Modellashtirish' }).closest('[data-simulated]')
     expect(lab).not.toBeNull()
     expect(within(lab as HTMLElement).getByText('Simulyatsiya — kuzatuv emas')).toBeTruthy()
     unmount()

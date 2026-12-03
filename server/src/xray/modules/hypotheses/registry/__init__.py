@@ -1,6 +1,10 @@
 """The hypothesis registry: versioned definitions as data (one JSON file per hypothesis). Each version carries its
 methodology version and the sha256 of its canonical definition; a run records the versions it used, so an
-assessment is always reproducible against the definition that produced it."""
+assessment is always reproducible against the definition that produced it.
+
+A published file entry never changes: its hash is the stored identity of that version. A newer version supersedes it:
+the newest entry a file marks active is the active version, and the older ones are retired in memory with their
+published hash unchanged. Seeding records the retirement (hyp.hypothesis_version_retirements)."""
 
 from __future__ import annotations
 
@@ -114,7 +118,12 @@ def load_from(directory: Path) -> Registry:
             raise ValueError(f"{path.name}: file name must be the hypothesis id")
         versions = [_version(hid, str(raw["family"]), v) for v in raw["versions"]]
         versions.sort(key=lambda v: tuple(int(x) for x in v.version.split(".")), reverse=True)
-        active = next((v for v in versions if v.status == "active"), versions[0])
+        newest = next((v for v in versions if v.status == "active"), None)
+        versions = [  # superseded: retired here, the published entry (and its hash) left as it is
+            v.model_copy(update={"status": "retired"}) if v.status == "active" and v is not newest else v
+            for v in versions
+        ]
+        active = newest or versions[0]
         definitions[hid] = HypothesisDefinitionOut(
             hypothesis_id=hid,
             family=str(raw["family"]),
