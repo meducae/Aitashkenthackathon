@@ -28,6 +28,9 @@ import type { AnalystEvidenceOut, CounterfactualComparison } from '../../api/gen
 import { Comparison } from './CounterfactualLab'
 import { ACTIONS, EVALUATION, explanation, GRAPH, MATRIX, oe, request, row, RUN } from './fixtures.test-helpers'
 
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: ({ title }: { title: string }) => <div role="img" aria-label={title} />,
+}))
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))

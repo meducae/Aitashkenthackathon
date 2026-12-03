@@ -11,6 +11,9 @@ import { CASE, EVENT } from './fixtures.test-helpers'
 import ReplayPage from './ReplayPage'
 import { originMatches, parseIsoDate, readReplayKeys, replayHref } from './replayState'
 
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: ({ title }: { title: string }) => <div role="img" aria-label={title} />,
+}))
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))

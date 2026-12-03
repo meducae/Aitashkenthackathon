@@ -10,6 +10,9 @@ import ExplanationRequestPage from './ExplanationRequestPage'
 import { DATASETS, explanationRun, unitsResult } from './fixtures.test-helpers'
 
 // ECharts cannot draw in jsdom: the chart is a labelled image here; the blocks' tables stay real.
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: ({ title }: { title: string }) => <div role="img" aria-label={title} />,
+}))
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
@@ -283,6 +286,15 @@ describe('ExplanationPage', () => {
     stubApi((call) => (call.url.pathname.endsWith('/observations/datasets') ? { body: uzex } : api()(call)))
     renderAt('/narx-izohi/run-1')
     expect((await screen.findByRole('link', { name: 'www.uzex.uz' })).getAttribute('href')).toBe('https://www.uzex.uz/Trade/OffersMonitoring')
+  })
+
+  it('links the source only for observed data, never for the organizer’s synthetic sample (decision 54)', async () => {
+    const datasets = [...DATASETS, { ...DATASETS[0], dataset_id: 'uzex_registry_sample', source_url: 'https://www.uzex.uz/Trade/OffersMonitoring' }]
+    const run = api(explanationRun({ context: { dataset_id: 'uzex_registry_sample', dataset_label: 'Tashkilotchi namunasi', provenance: 'synthetic_evaluation', demo: false } }))
+    stubApi((call) => (call.url.pathname.endsWith('/observations/datasets') ? { body: datasets } : run(call)))
+    renderAt('/narx-izohi/run-1?eval=1')
+    expect(await screen.findByText('Kuzatilgan o‘zgarish')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'www.uzex.uz' })).toBeNull()
   })
 
   it('says when the run does not exist', async () => {

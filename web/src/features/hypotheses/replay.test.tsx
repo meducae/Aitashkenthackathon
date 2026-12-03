@@ -7,6 +7,9 @@ import { useState } from 'react'
 import { MarketReplayBlock, REPLAY_LABEL, REPLAY_STEP_MS, replayView, type ReplayLike } from './blocks'
 import { annotationsOf, axisRange, buildReplayCrossSection, buildReplayTimeline, focusOf, issuesOn, markedOn, recordedDates, snapToRecorded } from './blocks/replay'
 
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: ({ title }: { title: string }) => <div role="img" aria-label={title} />,
+}))
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
