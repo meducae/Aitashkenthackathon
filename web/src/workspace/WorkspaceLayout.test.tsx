@@ -1,13 +1,26 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../design-system/testing/render'
 import { footer } from '../content'
 import { NAV } from './nav'
+import { SIDEBAR_KEY } from './useSidebarPrefs'
 import { RAIL_COLLAPSED_KEY, WorkspaceLayout } from './WorkspaceLayout'
+
+// jsdom has no PointerEvent: a MouseEvent with a pointer id is enough for the resize edge.
+if (typeof window.PointerEvent === 'undefined') {
+  class PointerEventStub extends MouseEvent {
+    pointerId: number
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init)
+      this.pointerId = init.pointerId ?? 1
+    }
+  }
+  ;(window as unknown as { PointerEvent: typeof PointerEventStub }).PointerEvent = PointerEventStub
+}
 
 const auth = vi.hoisted(() => ({ denied: new Set<string>() }))
 vi.mock('../app/auth', () => ({
@@ -170,3 +183,78 @@ describe('WorkspaceLayout rail', () => {
     expect(screen.getByRole('button', { name: 'Menyuni yoyish' })).toBeTruthy()
   })
 })
+
+describe('WorkspaceLayout floating sidebar (directive 15 §7)', () => {
+  const viewport = window.innerWidth
+  beforeEach(() => Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 }))
+  afterEach(() => Object.defineProperty(window, 'innerWidth', { configurable: true, value: viewport }))
+  const handle = () => screen.getByRole('separator', { name: 'Menyu kengligi' })
+  const stored = () => JSON.parse(localStorage.getItem(SIDEBAR_KEY) ?? 'null') as { width: number; collapsed: boolean } | null
+  const shellWidth = () => (rail().closest('aside')!.parentElement as HTMLElement).style.getPropertyValue('--ws-sidebar-w')
+
+  it('resizes with the keyboard within its limits and keeps the width', async () => {
+    const user = userEvent.setup()
+    renderAt('/monitoring')
+    expect(handle().getAttribute('aria-valuenow')).toBe('240')
+    handle().focus()
+    await user.keyboard('{ArrowRight}')
+    expect(handle().getAttribute('aria-valuenow')).toBe('248')
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}')
+    expect(handle().getAttribute('aria-valuenow')).toBe('280')
+    await user.keyboard('{End}')
+    expect(handle().getAttribute('aria-valuenow')).toBe('320')
+    await user.keyboard('{Home}')
+    expect(handle().getAttribute('aria-valuenow')).toBe('220')
+    expect(stored()).toEqual({ width: 220, collapsed: false })
+    expect(shellWidth()).toBe('220px')
+  })
+
+  it('follows a drag at once, keeps the width on release, and a double-click restores the default', () => {
+    renderAt('/monitoring')
+    fireEvent.pointerDown(handle(), { button: 0, clientX: 240, pointerId: 1 })
+    fireEvent.pointerMove(handle(), { clientX: 300, pointerId: 1 })
+    expect(shellWidth()).toBe('300px')
+    expect(stored()).toBeNull() // nothing is kept while dragging
+    fireEvent.pointerUp(handle(), { clientX: 300, pointerId: 1 })
+    expect(stored()).toEqual({ width: 300, collapsed: false })
+    fireEvent.pointerDown(handle(), { button: 0, clientX: 300, pointerId: 2 })
+    fireEvent.pointerMove(handle(), { clientX: 900, pointerId: 2 })
+    fireEvent.pointerUp(handle(), { clientX: 900, pointerId: 2 })
+    expect(stored()?.width).toBe(320) // never wider than its limit
+    fireEvent.doubleClick(handle())
+    expect(stored()?.width).toBe(240)
+  })
+
+  it('clamps a stored width to its limits and restores it after unfolding', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(SIDEBAR_KEY, JSON.stringify({ width: 400, collapsed: false }))
+    renderAt('/monitoring')
+    expect(handle().getAttribute('aria-valuenow')).toBe('320')
+    await user.click(screen.getByRole('button', { name: 'Menyuni yig‘ish' }))
+    expect(screen.queryByRole('separator')).toBeNull()
+    expect(localStorage.getItem(RAIL_COLLAPSED_KEY)).toBe('1')
+    await act(async () => {
+      await user.click(screen.getByRole('button', { name: 'Menyuni yoyish' }))
+    })
+    expect(handle().getAttribute('aria-valuenow')).toBe('320')
+    await user.click(screen.getByRole('button', { name: 'Standart kenglik' }))
+    expect(handle().getAttribute('aria-valuenow')).toBe('240')
+  })
+
+  it('keeps the icon rail on a tablet, with no resize edge', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width: 1279px'),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    try {
+      renderAt('/monitoring')
+      expect(rail().closest('aside')!.hasAttribute('data-collapsed')).toBe(true)
+      expect(screen.queryByRole('separator')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
