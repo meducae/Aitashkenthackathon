@@ -262,7 +262,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--tz-space-1);
-  padding: var(--tz-space-2) var(--tz-space-2);
+  padding: var(--tz-space-1) var(--tz-space-2);
   border-bottom: var(--tz-border-width) solid var(--tz-color-border);
 }
 
@@ -304,4 +304,13 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+}
+
+/* Market direction colours (UZEX-final): a rise and a fall read at a glance, from the tokens only. */
+.up {
+  color: var(--tz-color-up-text);
+}
+
+.down {
+  color: var(--tz-color-down-text);
 }
