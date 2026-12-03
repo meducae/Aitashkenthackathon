@@ -105,6 +105,11 @@ describe('UzexPage', () => {
     // Never shown as real: the sample's class badge and the demo badge; no "not loaded" empty state.
     expect(screen.getByText('Namuna maʼlumot')).toBeTruthy()
     expect(screen.queryByText('Kunlik narx qatorlari hali yuklanmagan')).toBeNull()
+    // The mode switch shows what is on screen: on, locked, with the reason.
+    const mode = screen.getByRole('switch', { name: 'Sintetik baholash rejimi' }) as HTMLInputElement
+    expect(mode.checked).toBe(true)
+    expect(mode.disabled).toBe(true)
+    expect(screen.getByText(/Kuzatilgan narx qatori yo‘q: namuna ko‘rsatilmoqda\./)).toBeTruthy()
     const grid = screen.getByRole('grid')
     fireEvent.focus(grid)
     fireEvent.keyDown(grid, { key: 'ArrowLeft' })
