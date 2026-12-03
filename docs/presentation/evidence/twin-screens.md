@@ -96,8 +96,10 @@ Common start: open the URL, tap «Tahlilchi (hakam)» on the sign-in page, then 
    scenario without hidden coordination it shows «o‘lchanmaydi» instead of a 0 % precision.
 8. **One-month price scenario.** `/simulyator/bir-oylik`, live since round 1 (226d5c4); the rail shows «Bir oylik
    narx ssenariysi» under «Simulyatsiya — kuzatuv emas». It opens on uzex.uz price levels («Kuzatilgan · ochiq
-   manba»), the first product in the open window (ammonium nitrate, a contract), «Minimal narx», and the seller
-   «MAKSAM CHIRCHIK». The chart shows the observed prices up to the base day 02.12.2026 as a solid line and the
+   manba»), the first product in the open window (ammonium nitrate, a contract), «Minimal narx», and the first seller
+   in its list, shown here as «Sotuvchi A». Capture or present this page with the seller's name blurred (in the
+   selector, the chart title, the sellers' table and the assumptions), as the screening slide masks it as
+   «Sotuvchi A»: the deck names no real enterprise. The chart shows the observed prices up to the base day 02.12.2026 as a solid line and the
    one-month conditional result as a dashed line (`POST /api/v1/simulation/price-scenario`, 200). To show an effect,
    set «USD/UZS o‘zgarishi» to 10 and «Mahalliy xarajat o‘zgarishi» to 5: the page recomputes, and the sellers'
    table shows the new value and the difference. The page says «Prognoz emas; kuzatuvlar o‘zgarmaydi», and
@@ -146,9 +148,8 @@ Not done:
 - **The consumer-impact totals are large numbers.** They depend on the model's demand assumptions (agent counts and
   demand shares are scenario assumptions, as the inspector says). They are simulated differences, not national
   consumer losses or cartel damages.
-- **The one-month page shows the unit as «unknown»** («Narx, unknown», «378 182,00 unknown»). The uzex.uz lot prices
-  carry no unit, and the server sends the word `unknown`. A one-line web fix (treat it as no unit, as PriceChart does
-  for lot prices) is proposed to the lead. Until it ships, crop the axis label or pick a product whose unit is
-  published.
+- **The one-month page shows the unit as «unknown»** («Narx, unknown», «378 182,00 unknown»): the uzex.uz lot prices
+  carry no unit, and the server sends the word `unknown`. Fixed in c4c0827 ( the page then says
+  «birlik ko‘rsatilmagan»), approved for the next web round. Until it is deployed, crop the axis label.
 - **PriceChart's screen-reader summary** says «N ta kuzatuv» for simulated points too (web's component,
   `web/src/charts/price/PriceChartView.tsx:451`). It is not visible on the slide, but worth a wording fix.
