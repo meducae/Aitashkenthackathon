@@ -98,9 +98,26 @@ candidate.
 ## Build
 
 ```sh
-node presentation/tools/render.mjs   # deck/deck.html → exports/png/slide-NN.png (2×) and exports/deck.pdf
+node presentation/tools/render.mjs [deck|plates]   # → exports/<name>/png/slide-NN.png (2×) and exports/<name>/<name>.pdf
 ```
 
-`render.mjs` uses the Playwright already installed in `web/node_modules`, so no new dependency is needed. The PPTX and
-the QR code each need one small tool, which waits for the lead's decision: `pptxgenjs` (the pptx skill's builder) and
-`qrcode` (MIT). Both would live in `presentation/tools`, never in the product.
+- `render.mjs` and `mezon.mjs` use the Playwright already installed in `web/node_modules`.
+- The PPTX and the QR code use two tools the lead approved on 3 Dec 2026, installed in `presentation/tools` only and
+  never in `web/` or `server/`. They are pinned exactly in `tools/package.json` and its lockfile, both releases more
+  than two weeks old, and the transitive versions were resolved with `npm install --before=2026-11-19`:
+
+| Package | Version | Licence | Use |
+|---|---|---|---|
+| `pptxgenjs` | 4.0.1 (26 Jun 2025) | MIT | `tools/pptx.mjs`: the PPTX from the 2× renders plus speaker notes |
+| `qrcode` | 1.5.4 (5 Aug 2024) | MIT | the QR code, only from the URL the supervisor confirms |
+
+```sh
+cd presentation/tools && npm ci --ignore-scripts
+```
+
+## Assets
+
+| File | What | How it was made |
+|---|---|---|
+| `assets/mezon/mezon-{idle,presenting,thinking}.png` | The product's Mezon, 2160 px, transparent | `tools/mezon.mjs` against a temporary dev server: the mascot lab's 3D rig with a 1440 px box at pixel ratio 1.5 |
+| `assets/emblem/emblem-relief-2048.webp` | The intro's final emblem relief, 2048 px, transparent | The intro's own `window.__intro.captureStill(2048)` at `/?intro=debug&t=4.4` (the method in `web/scripts/build-emblem-still.mjs`), converted to WebP. The geometry is the Commons SVG, unmodified (`web/assets-src/emblem/SOURCE.md`) |

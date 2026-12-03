@@ -1,0 +1,11 @@
+{
+  "name": "xray-presentation-tools",
+  "private": true,
+  "description": "Deck build tools (directive 12): render, PPTX and QR. Not part of the product.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "pptxgenjs": "4.0.1",
+    "qrcode": "1.5.4"
+  }
+}
