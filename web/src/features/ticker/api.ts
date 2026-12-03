@@ -90,7 +90,8 @@ export type Direction = 'up' | 'down' | 'flat'
 /** The direction of a comparable change, read from the sign the server computed. */
 export function directionOf(change: MarketWatchChange): Direction | null {
   if (!change.comparable || change.pct_change == null) return null
-  return change.pct_change > 0 ? 'up' : change.pct_change < 0 ? 'down' : 'flat'
+  // A change that rounds to 0,00 % (the two decimals shown) is flat, never a red or green pill (review's nit).
+  return change.pct_change >= 0.005 ? 'up' : change.pct_change <= -0.005 ? 'down' : 'flat'
 }
 
 export function changeText(change: MarketWatchChange): string {

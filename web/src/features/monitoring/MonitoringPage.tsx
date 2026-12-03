@@ -37,7 +37,7 @@ import { freshnessOf, type FreshnessOut, useFreshness } from '../shared/sourcesA
 import { isNoSnapshot, useDatasets, useEpisodes, useOpenCasesForSignals, useSignals } from '../uzex/api'
 import { PRIORITY } from '../uzex/present'
 import type { Episode, EpisodeQuery, SignalQuery, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
-import { LazyMarketWatchPanel } from '../intl'
+import { LazyMarketHeatmap, LazyMarketWatchPanel } from '../intl'
 import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
 import {
@@ -57,6 +57,7 @@ import styles from './MonitoringPage.module.css'
 
 // The market ticker (directive 11 §8), loaded on its own so the page's chunk does not carry it; read only here.
 const MarketTicker = lazy(() => import('../ticker/MarketTicker').then((m) => ({ default: m.MarketTickerStandalone })))
+const TopMovers = lazy(() => import('../ticker/TopMovers').then((m) => ({ default: m.MonitoringTopMovers })))
 
 // A few rows each (the full lists are one link away on /uzex), so the key figures stay above the fold.
 const EPISODES = 5
@@ -181,8 +182,14 @@ export default function MonitoringPage() {
         surveillancePending={datasetsQ.isPending}
         dataFreshness={canSources ? dataFreshnessQ : null}
       />
+      <Suspense fallback={null}>
+        <TopMovers />
+      </Suspense>
       {surveillance && <FocusCards surveillance={surveillance} />}
       <PageGrid>
+        <Region span={12}>
+          <LazyMarketHeatmap />
+        </Region>
         <MarketPanels productKey={filters.product} onProductChange={(product) => update({ product })} />
         <Region span={12}>
           <LazyMarketWatchPanel />
