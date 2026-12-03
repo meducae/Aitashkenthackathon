@@ -9,7 +9,7 @@ import { lazy, Suspense, useEffect, useEffectEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getJson, problemMessage } from '../../api/client'
 import { PriceChart } from '../../charts/PriceChart'
-import { Disclosure, EmptyState, ErrorState, Select, Skeleton } from '../../design-system/components'
+import { DemoBadge, Disclosure, EmptyState, ErrorState, Select, Skeleton } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
 import { TerminalLayout, useTerminalState, type TerminalState } from '../../workspace/terminal'
 import { MarketDnaPanel } from '../dna/pages'
@@ -19,7 +19,8 @@ import { useObservationCatalogue } from '../monitoring/api'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
 import { ResultLimitations } from '../shared/ResultLimitations'
 import { priceRange, priceSeries } from '../shared/seriesChart'
-import { changeText, dateText, directionOf, intervalText, latestChange, MARKET_WATCH_PATH, priceText } from '../ticker/api'
+import { changeText, dateText, directionOf, intervalText, latestChange, MARKET_WATCH_PATH, priceText, TICKER_REGISTRY, tickerGroups, useMarketWatch } from '../ticker/api'
+import type { MarketWatchRow } from '../ticker/types'
 import type { MarketWatchOut, MarketWatchQuery } from '../ticker/types'
 import styles from './ChartsTerminal.module.css'
 import { datasetRows, datasetsForOrigin, resolveSelection, rowFor, topMovers, type Mover } from './model'
@@ -67,6 +68,17 @@ export default function ChartsTerminalPage() {
   const rows = datasetRows(watchQ.data, dataset?.dataset_id)
   const movers = topMovers(rows)
   const quote = rowFor(rows, key?.product_key, priceType)
+  // The watch: the essential goods' curated rows across datasets (the ticker's call), compact: name, price, change.
+  const marketQ = useMarketWatch({ registry: TICKER_REGISTRY, origin: state.origin === 'synthetic' ? 'synthetic' : 'observed' })
+  const groups = marketQ.data?.groups ? tickerGroups(marketQ.data) : []
+  const pick = (r: MarketWatchRow) =>
+    update({
+      product_id: r.product_id,
+      product_key: r.product_key,
+      dataset_id: r.dataset_id,
+      price_type: r.price_type,
+      origin: r.group === 'observed' ? null : 'synthetic',
+    })
 
   const request = dataset && key && priceType ? seriesRequest(dataset.dataset_id, key.product_key, priceType) : null
   const seriesQ = useObservationSeries(request)
@@ -190,9 +202,43 @@ export default function ChartsTerminalPage() {
     title: 'Bozor kuzatuvi',
     content: (
       <div className={styles.dock}>
-        <Suspense fallback={<Skeleton shape="block" height="16rem" />}>
-          <TerminalMarketWatch />
-        </Suspense>
+        {marketQ.isPending ? (
+          <Skeleton shape="block" height="16rem" />
+        ) : marketQ.isError ? (
+          <ErrorState
+            headingLevel={3}
+            title="Bozor kuzatuvi yuklanmadi"
+            description={problemMessage(marketQ.error)}
+            onRetry={() => marketQ.refetch()}
+            isRetrying={marketQ.isFetching}
+          />
+        ) : groups.length === 0 ? (
+          <p className={styles.muted}>Joriy snapshotda muhim tovarlar narxi yo‘q.</p>
+        ) : (
+          groups.map((g) => (
+            <section key={g.group.group} aria-label={g.group.label}>
+              <h3 className={styles.watchGroup}>
+                {g.group.label}
+                {g.group.demo && <DemoBadge />}
+              </h3>
+              <ul className={styles.watch} aria-label={`${g.group.label}: narxlar`}>
+                {g.rows.map((r) => (
+                  <WatchRow
+                    key={r.row_id}
+                    row={r}
+                    current={r.product_key === key?.product_key && r.dataset_id === dataset?.dataset_id}
+                    onSelect={pick}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))
+        )}
+        <Disclosure title="Batafsil jadval va filtrlar" headingLevel={3}>
+          <Suspense fallback={<Skeleton shape="block" height="16rem" />}>
+            <TerminalMarketWatch />
+          </Suspense>
+        </Disclosure>
         {dataset && (
           <Disclosure title={`To‘plamdagi tovarlar (${dataset.product_keys.length})`} headingLevel={3}>
               <ul className={styles.watch} aria-label="To‘plamdagi tovarlar">
@@ -254,15 +300,24 @@ export default function ChartsTerminalPage() {
           </>
         ),
       }}
-      dock={{
+      dock={
+        dataset && (dataset.geography === 'region' || dataset.geography === 'district')
+          ? {
         title: 'Hududlar xaritasi',
         content: (
           <Suspense fallback={<Skeleton shape="block" height="14rem" />}>
             <TerminalMapPanel />
           </Suspense>
         ),
+            }
+          : undefined
+      }
+      inspector={{
+        title: 'Bozor DNKsi',
+        subject: state.entity ? undefined : 'korxona tanlanmagan',
+        idle: !state.entity,
+        content: <MarketDnaPanel />,
       }}
-      inspector={{ title: 'Bozor DNKsi', content: <MarketDnaPanel /> }}
     />
   )
 }
@@ -310,5 +365,33 @@ function MoversStrip({ movers, selected, onSelect }: { movers: Mover[]; selected
         </li>
       ))}
     </ul>
+  )
+}
+
+/** One compact watch row: the product, its latest price and its latest comparable change, coloured. */
+function WatchRow({ row, current, onSelect }: { row: MarketWatchRow; current: boolean; onSelect: (r: MarketWatchRow) => void }) {
+  const change = latestChange(row)
+  const direction = change ? directionOf(change) : null
+  return (
+    <li>
+      <button
+        type="button"
+        className={styles.watchQuote}
+        aria-current={current || undefined}
+        data-current={current || undefined}
+        onClick={() => !current && onSelect(row)}
+        title={`${row.product_label} · ${row.dataset_label} · ${row.price_type_label}`}
+      >
+        <span className={styles.watchName}>{row.product_label}</span>
+        <span className={styles.watchPrice}>{priceText(row.latest)}</span>
+        {change && direction ? (
+          <span className={styles.change} data-direction={direction}>
+            {changeText(change)}
+          </span>
+        ) : (
+          <span className={styles.quoteMeta}>–</span>
+        )}
+      </button>
+    </li>
   )
 }

@@ -47,7 +47,10 @@ afterEach(() => {
 
 const row = (product_key: string, product_label: string, pct: number, value: string) => ({
   row_id: `uzex_sugar:${product_key}`,
+  group: 'observed',
+  product_id: product_key,
   dataset_id: 'uzex_sugar',
+  dataset_label: 'uzex.uz shakar savdolari',
   region: null,
   district: null,
   product_key,
@@ -65,6 +68,8 @@ const WATCH = {
   groups: [
     {
       group: 'observed',
+      label: 'Kuzatilgan narxlar',
+      demo: false,
       rows: [row('sugar', 'Shakar', 2.5, '9050000'), row('flour', 'Un', -1.2, '4100000'), row('salt', 'Tuz', 0.4, '900000')],
     },
   ],
@@ -128,8 +133,10 @@ describe('Price terminal (/grafik)', () => {
     stubApi()
     renderAt('/grafik')
     expect(await screen.findByRole('img', { name: 'sugar · range_min' })).toBeTruthy()
+    // intl's full table sits folded under the compact watch; atlas's map only for a dataset with regional values.
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Batafsil jadval va filtrlar' }))
     expect(await screen.findByText('Bozor kuzatuvi paneli')).toBeTruthy()
-    expect(await screen.findByText('Hududlar xaritasi paneli')).toBeTruthy()
+    expect(screen.queryByText('Hududlar xaritasi paneli')).toBeNull()
     await waitFor(() => expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|sugar|range_min|null'))
     await waitFor(() => expect(nav.search).toBe('?product_key=sugar&dataset_id=uzex_sugar&price_type=range_min'))
     // The synthetic sample is not offered under the observed origin.
@@ -165,7 +172,9 @@ describe('Price terminal (/grafik)', () => {
         const base = seriesResult()
         const body = url.pathname.endsWith('/observations/datasets')
           ? DATASETS
-          : {
+          : url.pathname.endsWith('/observations/market-watch')
+            ? WATCH
+            : {
               ...base,
               tables: [
                 {
@@ -217,6 +226,13 @@ describe('Price terminal (/grafik)', () => {
     expect(quote.querySelector('[data-direction="up"]')).not.toBeNull()
     await user.click(items[2])
     await waitFor(() => expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|flour|range_min|null'))
+    // The compact watch: name, price and coloured change per row; the chart's product is current.
+    const watch = screen.getByRole('list', { name: 'Kuzatilgan narxlar: narxlar' })
+    const rows = within(watch).getAllByRole('button')
+    expect(rows).toHaveLength(3)
+    expect(rows.find((r) => r.getAttribute('aria-current') === 'true')?.textContent).toContain('Un')
+    await user.click(rows.find((r) => r.textContent?.startsWith('Tuz'))!)
+    await waitFor(() => expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|salt|range_min|null'))
   })
 
   it('never silently replaces a dataset or product another panel selected', async () => {
