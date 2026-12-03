@@ -45,6 +45,31 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const row = (product_key: string, product_label: string, pct: number, value: string) => ({
+  row_id: `uzex_sugar:${product_key}`,
+  dataset_id: 'uzex_sugar',
+  region: null,
+  district: null,
+  product_key,
+  product_label,
+  price_type: 'range_min',
+  price_type_label: 'Minimal narx',
+  unit: 'so‘m/t',
+  freq: 'day',
+  latest: { period: '2024-01-03', value },
+  changes: [
+    { interval: 'previous', basis: 'trading_day', from_period: '2024-01-02', to_period: '2024-01-03', comparable: true, pct_change: pct },
+  ],
+})
+const WATCH = {
+  groups: [
+    {
+      group: 'observed',
+      rows: [row('sugar', 'Shakar', 2.5, '9050000'), row('flour', 'Un', -1.2, '4100000'), row('salt', 'Tuz', 0.4, '900000')],
+    },
+  ],
+}
+
 const DATASETS = [
   dataset({
     product_keys: [
@@ -64,7 +89,9 @@ function stubApi() {
       calls.push(url)
       const body = url.pathname.endsWith('/observations/datasets')
         ? DATASETS
-        : url.pathname.endsWith('/observations/series')
+        : url.pathname.endsWith('/observations/market-watch')
+          ? WATCH
+          : url.pathname.endsWith('/observations/series')
           ? seriesResult({ title_uz: `${url.searchParams.get('product_key')} · ${url.searchParams.get('price_type')}` })
           : {}
       return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
@@ -169,6 +196,27 @@ describe('Price terminal (/grafik)', () => {
         { time: '2026-11-30', min: 378182, max: 378182 },
       ],
     })
+  })
+
+  it('shows the dataset’s largest rises and falls in their colours, and the chart’s latest price and change; a mover selects its product', async () => {
+    const user = userEvent.setup()
+    stubApi()
+    renderAt('/grafik?product_key=sugar&dataset_id=uzex_sugar&price_type=range_min')
+    const strip = await screen.findByRole('list', { name: 'Eng katta o‘zgarishlar' })
+    const items = within(strip).getAllByRole('button')
+    // Rises from the largest, then falls from the largest; each is the server's comparable change with its interval.
+    expect(items.map((b) => [b.textContent?.split(/[+−-]/)[0], b.getAttribute('data-direction')])).toEqual([
+      ['Shakar', 'up'],
+      ['Tuz', 'up'],
+      ['Un', 'down'],
+    ])
+    expect(items[0].getAttribute('aria-pressed')).toBe('true')
+    expect(items[0].textContent).toContain('02.01–03.01')
+    // The quote above the chart: the row's latest price, unit and change, coloured by direction.
+    const quote = (await screen.findByText('so‘m/t', { selector: 'span' })).closest('p')!
+    expect(quote.querySelector('[data-direction="up"]')).not.toBeNull()
+    await user.click(items[2])
+    await waitFor(() => expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|flour|range_min|null'))
   })
 
   it('never silently replaces a dataset or product another panel selected', async () => {

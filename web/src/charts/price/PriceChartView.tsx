@@ -113,6 +113,14 @@ const MARKER_STYLE: Record<PriceMarker['kind'], { shape: SeriesMarkerBar<Time>['
   shock: { shape: 'arrowUp', position: 'belowBar', color: (t) => t.roles.muted },
 }
 
+/** A series' colour: the primary its role colour; comparisons take the categorical palette by position; others their role's. */
+function seriesColor(s: PriceSeries, index: number, isPrimary: boolean, theme: ChartTheme): string {
+  if (isPrimary) return theme.roles.primary
+  const role = s.role ?? 'comparison'
+  if (role === 'comparison' && theme.categorical.length > 1) return theme.categorical[index % theme.categorical.length]
+  return ROLE_STYLE[role].color(theme)
+}
+
 const pad = (n: number) => String(n).padStart(2, '0')
 
 function toIso(time: Time): string {
@@ -294,7 +302,7 @@ export default function PriceChartView({
       const style = ROLE_STYLE[s.role ?? 'comparison']
       const line = chart.addSeries(LineSeries, {
         ...common,
-        color: style.color(theme),
+        color: seriesColor(s, series.indexOf(s), false, theme),
         lineWidth: 2,
         lineStyle: style.dashed ? LineStyle.Dashed : LineStyle.Solid,
         lineType: s.step ? LineType.WithSteps : LineType.Simple,
@@ -442,7 +450,7 @@ export default function PriceChartView({
           {legendDate && <span className={styles.legendDate}>{formatDate(legendDate)}</span>}
           {series.map((s) => (
             <span key={s.id} className={styles.legendItem}>
-              <span className={styles.swatch} style={{ background: theme ? (s === primary ? theme.roles.primary : ROLE_STYLE[s.role ?? 'comparison'].color(theme)) : undefined }} />
+              <span className={styles.swatch} style={{ background: theme ? seriesColor(s, series.indexOf(s), s === primary, theme) : undefined }} />
               {s.label}: <strong>{legendDate ? fmt(valueOn(s, legendDate)) : '–'}</strong>
             </span>
           ))}
