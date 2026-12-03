@@ -3,7 +3,7 @@
  * steps), Home and End; a double click restores the default. `direction` says which way a positive move grows the
  * panel it sizes.
  */
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import styles from './TerminalLayout.module.css'
 
 export interface SplitterProps {
@@ -25,6 +25,14 @@ const BIG_STEP = 64
 
 export function Splitter({ label, controls, orientation, direction, value, min, max, initial, onChange, onDragging }: SplitterProps) {
   const drag = useRef<{ start: number; value: number } | null>(null)
+  // A drag ends however the pointer is lost (the splitter hidden by a resize, the tab left) and on unmount.
+  const end = () => {
+    if (!drag.current) return
+    drag.current = null
+    onDragging?.(false)
+  }
+  const endOnUnmount = useEffectEvent(end)
+  useEffect(() => () => endOnUnmount(), [])
   const axis = (e: PointerEvent) => (orientation === 'vertical' ? e.clientX : e.clientY)
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -57,7 +65,7 @@ export function Splitter({ label, controls, orientation, direction, value, min, 
       onDoubleClick={() => onChange(initial)}
       onPointerDown={(e) => {
         if (e.button !== 0) return
-        e.currentTarget.setPointerCapture(e.pointerId)
+        e.currentTarget.setPointerCapture?.(e.pointerId)
         drag.current = { start: axis(e), value }
         onDragging?.(true)
       }}
@@ -67,15 +75,11 @@ export function Splitter({ label, controls, orientation, direction, value, min, 
         onChange(Math.min(max, Math.max(min, next)))
       }}
       onPointerUp={(e) => {
-        if (!drag.current) return
-        e.currentTarget.releasePointerCapture(e.pointerId)
-        drag.current = null
-        onDragging?.(false)
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+        end()
       }}
-      onPointerCancel={() => {
-        drag.current = null
-        onDragging?.(false)
-      }}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
     />
   )
 }

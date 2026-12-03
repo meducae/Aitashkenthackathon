@@ -54,6 +54,8 @@ describe('terminal state', () => {
       'district=1726266&product_key=un%7E11223344&dataset_id=d1',
     )
     expect(migrateLegacyParams(new URLSearchParams('region=1726&tab=csv'))).toBeNull()
+    // /hududlar's week key is the recorded date of the observation: a replay frame.
+    expect(migrateLegacyParams(new URLSearchParams('davr=2026-11-16'))?.toString()).toBe('frame=2026-11-16')
   })
 
   it('leaves a repeated product (the UZEX matrix’s own multi-select) alone, and drops eval=0', () => {
@@ -69,6 +71,20 @@ describe('terminal state', () => {
     )
     expect(terminalHref('/uzex?tab=csv', EMPTY_TERMINAL_STATE)).toBe('/uzex?tab=csv')
     expect(terminalHref('/monitoring', EMPTY_TERMINAL_STATE)).toBe('/monitoring')
+  })
+
+  it('parses patch values like URL values: one that does not parse clears its key and never writes a region', () => {
+    const inTashkent = applyPatch(EMPTY_TERMINAL_STATE, { district: '1726266' })
+    expect(applyPatch(inTashkent, { district: 'abc' })).toMatchObject({ district: null, region: '1726' })
+    expect(applyPatch(EMPTY_TERMINAL_STATE, { range: '2D' as never })).toMatchObject({ range: null })
+  })
+
+  it('keeps a link’s hash, its repeated keys and its legacy keys (which win over the state)', () => {
+    const state = parse('region=1726&product_key=shakar~0a1b2c3d')
+    expect(terminalHref('/uzex?product=a~00000001&product=b~00000002#matritsa', state)).toBe(
+      '/uzex?product_key=shakar%7E0a1b2c3d&region=1726&product=a%7E00000001&product=b%7E00000002#matritsa',
+    )
+    expect(terminalHref('/hududlar?viloyat=1703', state)).toBe('/hududlar?product_key=shakar%7E0a1b2c3d&region=1703')
   })
 
   it('treats a frame-only patch as scrubbing', () => {

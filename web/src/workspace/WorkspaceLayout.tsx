@@ -18,6 +18,7 @@ import { Icon } from '../design-system/icons/Icon'
 import { EASE_STANDARD, motionS } from '../design-system/motion'
 import { Swap, WorkspaceMotion } from '../design-system/motionPrimitives'
 import { NAV, canSee, isCurrent, isListed } from './nav'
+import { RAIL_COLLAPSED_KEY } from './railPrefs'
 import styles from './WorkspaceLayout.module.css'
 
 function useWorkspaceSurface() {
@@ -33,7 +34,7 @@ function useWorkspaceSurface() {
 }
 
 /** The rail's collapsed state, kept across visits (localStorage; a private window keeps it for the session). */
-export const RAIL_COLLAPSED_KEY = 'xray.rail.collapsed'
+export { RAIL_COLLAPSED_KEY }
 
 function useCollapsedRail(): [boolean, (collapsed: boolean) => void] {
   const [collapsed, setCollapsed] = useState(() => {

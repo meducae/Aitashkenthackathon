@@ -166,6 +166,13 @@ export function parseTerminalState(params: URLSearchParams): TerminalState {
  * new region); a district sets its region.
  */
 export function applyPatch(state: TerminalState, patch: TerminalPatch): TerminalState {
+  // A patch value goes through the same parser as the URL: one that does not parse clears its key.
+  const parsed: Record<string, string | null> = {}
+  for (const [key, value] of Object.entries(patch) as [TerminalKey, string | null | undefined][]) {
+    if (!(key in PARSERS)) continue
+    parsed[key] = value == null || value === '' ? null : PARSERS[key](String(value))
+  }
+  patch = parsed as TerminalPatch
   const next: TerminalState = { ...state, ...patch }
   if ('region' in patch && !('district' in patch) && next.district && next.region !== regionOfDistrict(next.district)) {
     next.district = null
@@ -187,11 +194,13 @@ export function writeTerminalState(state: TerminalState, base?: URLSearchParams)
 
 /**
  * Legacy keys and what they become. `product` and `mahsulot` are a single product key (a repeated `product` is the
- * UZEX matrix's own multi-select and stays); `eval=1` is the synthetic origin.
+ * UZEX matrix's own multi-select and stays); `davr` (/hududlar's week, its first day: the observation's recorded date)
+ * is a replay frame; `eval=1` is the synthetic origin.
  */
 const LEGACY: Record<string, (value: string) => TerminalPatch | null> = {
   viloyat: (v) => ({ region: v }),
   tuman: (v) => ({ district: v }),
+  davr: (v) => ({ frame: v }),
   product: (v) => ({ product_key: v }),
   mahsulot: (v) => ({ product_key: v }),
   dataset: (v) => ({ dataset_id: v }),
@@ -232,13 +241,26 @@ export function migrateLegacyParams(params: URLSearchParams): URLSearchParams | 
  * page-local keys. `path` may carry its own query, which wins for the keys it names.
  */
 export function terminalHref(path: string, state: TerminalState, patch: TerminalPatch = {}): string {
-  const [pathname, query = ''] = path.split('?', 2)
-  const own = new URLSearchParams(query)
-  const next = applyPatch(state, patch)
-  const params = writeTerminalState(next)
-  for (const [k, v] of own) params.set(k, v)
+  const hashAt = path.indexOf('#')
+  const hash = hashAt >= 0 ? path.slice(hashAt) : ''
+  const beforeHash = hashAt >= 0 ? path.slice(0, hashAt) : path
+  const queryAt = beforeHash.indexOf('?')
+  const pathname = queryAt >= 0 ? beforeHash.slice(0, queryAt) : beforeHash
+  const rawOwn = new URLSearchParams(queryAt >= 0 ? beforeHash.slice(queryAt + 1) : '')
+  // The link's own query (legacy keys read as terminal keys) wins for the keys it names; repeated keys stay repeated.
+  const own = migrateLegacyParams(rawOwn) ?? rawOwn
+  const params = writeTerminalState(applyPatch(state, patch))
+  for (const key of new Set(own.keys())) {
+    params.delete(key)
+    for (const value of own.getAll(key)) params.append(key, value)
+  }
   const search = params.toString()
-  return search ? `${pathname}?${search}` : pathname
+  return `${pathname}${search ? `?${search}` : ''}${hash}`
+}
+
+/** Whether two states are the same analysis (every key equal). */
+export function sameState(a: TerminalState, b: TerminalState): boolean {
+  return TERMINAL_KEYS.every((k) => a[k] === b[k])
 }
 
 /** True when a patch changes only the replay frame: scrubbing replaces the history entry instead of adding one. */

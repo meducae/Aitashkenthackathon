@@ -16,8 +16,16 @@ export interface TerminalHover {
 let current: TerminalHover | null = null
 const listeners = new Set<() => void>()
 
+function same(a: TerminalHover | null, b: TerminalHover | null): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof TerminalHover>
+  return [...keys].every((k) => a[k] === b[k])
+}
+
+/** Sets the shared hover; an equal value (a new object on every pointer move) notifies nobody. */
 export function setTerminalHover(next: TerminalHover | null): void {
-  if (next === current) return
+  if (same(next, current)) return
   current = next
   for (const listener of listeners) listener()
 }

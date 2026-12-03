@@ -1,6 +1,7 @@
 /**
  * `useTerminalState()` returns `[state, update]`: the terminal state of the current URL and an updater that writes a
- * patch. Selections add a history entry; scrubbing the replay frame replaces it (or pass `{ history }`). Each update
+ * patch. Selections add a history entry; scrubbing the replay frame replaces it (or pass `{ history }`); a patch that
+ * changes nothing does neither. Each update
  * starts from the latest state written, so two quick updates never undo each other. A changed selection resets the
  * view's paging (`offset`, `page`); other page-local keys stay.
  *
@@ -13,6 +14,7 @@ import { useSearchParams } from 'react-router'
 import {
   applyPatch,
   isScrub,
+  sameState,
   migrateLegacyParams,
   parseTerminalState,
   terminalHref,
@@ -49,6 +51,8 @@ export function useTerminalState(): [TerminalState, TerminalUpdate] {
     (patch, options) => {
       const { state: current, params: currentParams } = latest.current
       const next = applyPatch(current, patch)
+      // Nothing changed: no history entry, paging kept.
+      if (sameState(current, next)) return
       const out = writeTerminalState(next, migrateLegacyParams(currentParams) ?? currentParams)
       if (!isScrub(patch)) {
         out.delete('offset')

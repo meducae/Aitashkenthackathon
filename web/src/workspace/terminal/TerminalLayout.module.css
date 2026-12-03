@@ -250,17 +250,27 @@
   writing-mode: vertical-rl;
 }
 
-/* Fullscreen: the browser's, or, where it has none, the panel over the page. */
-.panel:fullscreen {
-  border: 0;
-  border-radius: 0;
-}
-
+/* A panel filling the window over the page (under the drawer and React Aria's overlays). */
 .panel[data-maximised] {
   position: fixed;
   inset: 0;
   z-index: 45;
   border-radius: 0;
+}
+
+/* Folded (where folding applies): only the name and the button that opens the panel. */
+@media (min-width: 768px) {
+  .panel[data-folded] :is(.panelSubject, .slotActions, .fullscreenButton) {
+    display: none;
+  }
+}
+
+.slotActions,
+.fullscreenButton,
+.foldButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 
 /* Splitters: the gutters between panels; a line shows on hover, focus and drag. */
@@ -422,7 +432,7 @@
     display: block;
   }
 
-  .panelActions :global([aria-expanded]) {
+  .foldButton {
     display: none;
   }
 }

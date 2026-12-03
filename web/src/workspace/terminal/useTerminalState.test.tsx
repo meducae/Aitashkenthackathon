@@ -42,6 +42,15 @@ describe('useTerminalState', () => {
     expect(new URLSearchParams(seen.search).has('offset')).toBe(false)
   })
 
+  it('adds no history entry and keeps paging when a patch changes nothing', async () => {
+    const { seen, router } = setup('/uzex?region=1726&offset=40')
+    const before = router.state.location.key
+    await act(async () => seen.state![1]({ region: '1726' }))
+    await act(async () => seen.state![1]({}))
+    expect(router.state.location.key).toBe(before)
+    expect(seen.search).toBe('?region=1726&offset=40')
+  })
+
   it('reads legacy keys at once and rewrites them in place, without a new history entry', async () => {
     const { seen, router } = setup('/hududlar?viloyat=1726&product=shakar~0a1b2c3d')
     expect(seen.state![0]).toMatchObject({ region: '1726', product_key: 'shakar~0a1b2c3d' })
@@ -69,6 +78,15 @@ describe('terminal hover', () => {
     act(() => setTerminalHover({ date: '2026-11-16' }))
     expect(a.result.current).toEqual({ date: '2026-11-16' })
     expect(b.result.current).toEqual({ date: '2026-11-16' })
+    // A new but equal object (every pointer move) re-renders nobody.
+    let renders = 0
+    renderHook(() => {
+      renders++
+      return useTerminalHover()
+    })
+    const start = renders
+    act(() => setTerminalHover({ date: '2026-11-16' }))
+    expect(renders).toBe(start)
     act(() => setTerminalHover(null))
     expect(a.result.current).toBeNull()
   })
