@@ -154,6 +154,16 @@ def rows(result: AnalyticResult, table: str) -> list[dict[str, Any]]:
     return [dict(zip(names, r, strict=True)) for r in found.rows]
 
 
+def test_a_class_without_datasets_answers_with_the_classes_there_are(tool_context: Any) -> None:
+    # the public demo's catalogue call failed as a tool error when the model asked for a class the snapshot lacked
+    out = run_all(tool_context("world"), "list_available_datasets", data_class="observed_authorized")
+    assert out and all(r.context.provenance.value != "observed_authorized" for r in out)
+    for result in out:
+        assert any("sinfidagi to‘plam joriy snapshotda yo‘q" in note for note in result.quality.limitations)
+    plain = run_all(tool_context("world"), "list_available_datasets")
+    assert all(not r.quality.limitations for r in plain)  # an unfiltered catalogue carries no such note
+
+
 def test_offered_only_with_district_observations_and_market_read(tool_context: Any) -> None:
     offered = {s.name for s in build_registry(tool_context("world"))}
     assert set(LOCAL) <= offered

@@ -348,6 +348,15 @@ def _catalog(ctx: ToolContext, req: DatasetCatalogInput) -> list[AnalyticResult]
     env = env_of(ctx)
     con = env.duck()
     items = observations.datasets(con, None, [req.data_class.value] if req.data_class else None)
+    notes: list[str] = []
+    if req.data_class and not items:
+        # A class the snapshot has no dataset of is an answer, not a tool error: the catalogue says so and lists the
+        # classes it has, so the model can tell the user what exists instead of stopping on an error row.
+        asked = DATA_CLASS_LABELS_UZ.get(req.data_class.value, req.data_class.value)
+        notes.append(
+            f"«{asked}» sinfidagi to‘plam joriy snapshotda yo‘q; mavjud sinflardagi to‘plamlar ko‘rsatildi."
+        )
+        items = observations.datasets(con, None, None)
     built_at = _snapshot_built_at(con)
     needle = req.query.strip().casefold()
     by_class: dict[str, list[Any]] = {}
@@ -396,6 +405,7 @@ def _catalog(ctx: ToolContext, req: DatasetCatalogInput) -> list[AnalyticResult]
                 ),
                 params=req.model_dump(mode="json"),
                 eligibility=Eligibility(eligible=True),
+                quality=QualityReport(limitations=list(notes)),
                 tables=[
                     table(
                         "datasets",

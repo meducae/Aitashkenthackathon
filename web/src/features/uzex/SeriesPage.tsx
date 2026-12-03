@@ -37,6 +37,7 @@ import { EvidencePanel } from '../shared/EvidencePanel'
 import { episodeEvidence } from '../shared/evidence'
 import { freshnessOf, type FreshnessOut, useFreshness, useLineages } from '../shared/sourcesApi'
 import styles from './SeriesPage.module.css'
+import { OpenAnalystLink } from '../analyst/OpenAnalyst'
 
 function SeriesChart({
   series,
@@ -448,6 +449,11 @@ export default function SeriesPage() {
       {crumbs}
       <PageHeader
         title={series.entity_label}
+        actions={
+          <OpenAnalystLink
+            context={{ kind: 'price_movement', dataset_id: series.context.dataset_id, product_key: product, price_type: priceType, entity: entityId ?? null }}
+          />
+        }
         eyebrow={`${series.spec_label} · ${priceTypeLabel} · ${series.price_unit_label}`}
         description="Kunlik narx qatori, o‘sish epizodlari va dalillari."
         details={<p>Signallar tahlil uchun yo‘nalish, huquqbuzarlik xulosasi emas.</p>}
