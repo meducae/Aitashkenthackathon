@@ -104,8 +104,16 @@ The call to action is the primary blue (it was the UZEX green). The UZEX brandbo
 - Chart axes: every x axis thins its labels to the chart's width, about one date per 88 px (`charts/axisLabels.ts`;
   `Chart` passes its size to the option builder), keeps edge dates inside the plot and hides any label that would
   still collide; time axes carry no axis name.
-- The shell: a deep navy rail (`--tz-shell-*`) with white and blue-grey text and a slim accent bar on the current item,
-  beside the light canvas; a 48 px top bar (`--tz-ws-topbar-height`). The phone drawer uses the same navy.
+- The shell: a deep navy rail (`--tz-shell-*`) beside the light canvas; a 48 px top bar (`--tz-ws-topbar-height`). The
+  phone drawer uses the same navy and the same navigation.
+- The rail is a line instrument (decision 58): each workflow group of `nav.ts` is a 1 px spine (`--tz-shell-rule`) on
+  one x, with a 4 px tick per destination and its name in mono capitals; the current destination carries one accent
+  marker on the spine (2 × 16 px plus its tick) that travels between destinations (Motion shared layout, `control`
+  timing); a page inside a section adds a branch tick and `aria-current="true"` (the section's own page is
+  `aria-current="page"`). No pills, fills, glows or magnification: hover brightens the name and lengthens the tick.
+  It folds from 15rem to 3.5rem on its icon axis (`panel` timing; labels clipped and faded, names in tooltips on
+  hover and keyboard focus), and the choice is kept (`xray.rail.collapsed`). On simulated markets the group's spine is
+  dashed and says «Simulyatsiya — kuzatuv emas» («SIM» folded): shape and text, never colour alone (decision 59).
 
 ### Type for analysis
 

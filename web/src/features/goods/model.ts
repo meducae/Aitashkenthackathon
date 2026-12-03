@@ -237,7 +237,7 @@ export function seriesUnit(result: AnalyticResult | undefined, datasetUnit: stri
 /** A short source name from a dataset label: its domain ("narx.stat.uz"), else the part before a colon or dash ("SIAT"). */
 export function sourceName(label: string): string {
   const domain = /^((?:[a-z0-9-]+\.)+[a-z]{2,})(?=[\s:]|$)/i.exec(label)
-  if (domain) return domain[1]
+  if (domain) return domain[1].toLowerCase()
   const head = label.split(/\s*[:—–]\s*/)[0].trim()
   return head.length > 0 && head.length <= 24 ? head : label
 }

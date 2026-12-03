@@ -320,7 +320,7 @@ export default function UzexPage() {
   }
 
   const filterForm = (
-    <MatrixFiltersForm filters={filters} datasets={eligible} dataset={dataset} onChange={update} />
+    <MatrixFiltersForm filters={filters} datasets={eligible} dataset={dataset} onChange={update} demo={demo} />
   )
 
   const matrixTab = (

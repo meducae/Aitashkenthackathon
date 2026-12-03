@@ -26,6 +26,8 @@ export interface MatrixFiltersProps {
   datasets: readonly SurveillanceDataset[]
   dataset: SurveillanceDataset | undefined
   onChange: (change: Partial<MatrixFilters>) => void
+  /** The organizer sample stands in because the snapshot has no observed series (README decision 53). */
+  demo?: boolean
 }
 
 function toCalendar(value: string | null): CalendarDate | null {
@@ -77,7 +79,7 @@ function useRegistryName(): (id: NonNullable<MatrixFilters['registry']>) => stri
   return (id) => registriesQ.data?.find((r) => r.id === id)?.name_uz ?? REGISTRY_FALLBACK[id]
 }
 
-export function MatrixFiltersForm({ filters, datasets, dataset, onChange }: MatrixFiltersProps) {
+export function MatrixFiltersForm({ filters, datasets, dataset, onChange, demo = false }: MatrixFiltersProps) {
   const registryName = useRegistryName()
   const productOptions: SelectOption[] = (dataset?.products ?? [])
     .filter((p) => !filters.registry || p.registry_ids.includes(filters.registry))
@@ -172,13 +174,22 @@ export function MatrixFiltersForm({ filters, datasets, dataset, onChange }: Matr
         description="Undan kichigi tekis hisoblanadi"
         formatOptions={{ maximumFractionDigits: 1 }}
       />
-      <Switch
-        isSelected={filters.synthetic}
-        onChange={(on) => onChange({ synthetic: on, dataset: null, products: [], entities: [], priceType: null })}
-        className={styles.filterSwitch}
-      >
-        Sintetik baholash rejimi
-      </Switch>
+      {/* Without observed series the sample is what is shown: the switch says so and cannot be turned off. */}
+      <div>
+        <Switch
+          isSelected={filters.synthetic || demo}
+          isDisabled={demo && !filters.synthetic}
+          onChange={(on) => onChange({ synthetic: on, dataset: null, products: [], entities: [], priceType: null })}
+          className={styles.filterSwitch}
+        >
+          Sintetik baholash rejimi
+        </Switch>
+        {demo && !filters.synthetic && (
+          <p className={styles.filterHint}>
+            <Icon name="info" size={12} /> Kuzatilgan narx qatori yo‘q: namuna ko‘rsatilmoqda.
+          </p>
+        )}
+      </div>
     </div>
   )
 }

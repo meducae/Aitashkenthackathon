@@ -160,6 +160,8 @@ describe('coverage tags', () => {
     expect(sourceName('SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)')).toBe('SIAT')
     expect(sourceName('Sintetik baholash — tashkilotchi namunasi')).toBe('Sintetik baholash')
     expect(sourceName('Tashkilotchi namunasi')).toBe('Tashkilotchi namunasi')
+    // A domain is one source whatever its case.
+    expect(sourceName('UZEX.uz kotirovkalari')).toBe('uzex.uz')
   })
 
   it('groups datasets by source within one class and never merges two classes', () => {
