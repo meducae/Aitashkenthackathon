@@ -15,12 +15,14 @@ import { ready as local } from './local/routes'
 import { ready as monitoring } from './monitoring/routes'
 import { ready as simulator } from './simulator/routes'
 import { ready as sources } from './sources/routes'
+import { ready as heatmap } from './heatmap/routes'
 import { ready as terminal } from './terminal/routes'
 import { ready as uzex } from './uzex/routes'
 
 export const AREA_READY: Record<string, boolean> = {
   '/monitoring': monitoring,
   '/grafik': terminal,
+  '/issiqlik': heatmap,
   '/uzex': uzex,
   '/tovarlar': goods,
   '/korxonalar': enterprises,

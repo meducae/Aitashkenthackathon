@@ -348,6 +348,9 @@ export default function PriceChartView({
 
     if (period) chart.timeScale().setVisibleRange({ from: period.from as Time, to: period.to as Time })
     return () => {
+      // On unmount the chart effect's cleanup runs first and removes the chart with its series and markers; touching
+      // the removed chart throws (the live crash when /korxonalar's price type changed).
+      if (chartRef.current !== chart) return
       markerApi?.detach()
       for (const s of created) chart.removeSeries(s)
       primaryRef.current = null
