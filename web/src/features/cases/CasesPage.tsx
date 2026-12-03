@@ -9,6 +9,7 @@ import { useAuth } from '../../app/auth'
 import {
   Badge,
   ChoiceChips,
+  DemoBadge,
   EmptyState,
   ErrorState,
   Link,
@@ -25,6 +26,7 @@ import { formatDateTime, formatNumber } from '../../lib/format'
 import { isForbidden, useCaseQueue } from './api'
 import { CreateInvestigationButton } from './CreateInvestigationButton'
 import {
+  DEMO_CASE_DESCRIPTION,
   PAGE_SIZE,
   PRIORITIES,
   PRIORITY,
@@ -49,7 +51,16 @@ const COLUMNS: TableColumn<CaseSummary>[] = [
       </Link>
     ),
   },
-  { id: 'title', header: 'Nomi', cell: (c) => <span className={styles.title}>{c.title}</span> },
+  {
+    id: 'title',
+    header: 'Nomi',
+    cell: (c) => (
+      <span className={styles.title}>
+        {c.title}
+        {c.demo && <DemoBadge className={styles.demo} description={DEMO_CASE_DESCRIPTION} />}
+      </span>
+    ),
+  },
   {
     id: 'priority',
     header: 'Ustuvorlik',

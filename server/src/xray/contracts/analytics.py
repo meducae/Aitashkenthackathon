@@ -257,6 +257,17 @@ class MethodsRequest(StrictModel):
     method_id: str | None = None
 
 
+class RollingIndicatorsRequest(StrictModel):
+    dataset_id: str
+    product_key: str
+    price_type: str | None = None  # required when the product has several types (422 price_type_required)
+    entity_id: str | None = None  # None: the dataset's market series
+    freq: Literal["day", "week", "month"] | None = None  # None: the finest its source supports
+    window: int = Field(default=4, ge=2, le=52)
+    date_from: date | None = None
+    date_to: date | None = None
+
+
 # --------------------------------------------------------------------------------------------- service registry
 
 
@@ -537,6 +548,15 @@ SERVICES: tuple[ServiceSpec, ...] = (
         MethodsRequest,
         "market.read",
         "Definitions, thresholds and versions of every method.",
+    ),
+    ServiceSpec(
+        "rolling_indicators",
+        "screening",
+        "/analysis/rolling-indicators",
+        RollingIndicatorsRequest,
+        "market.read",
+        "Moving average, rolling median and rolling volatility of an observed price series; a window with an"
+        " unobserved period gives no value.",
     ),
 )
 

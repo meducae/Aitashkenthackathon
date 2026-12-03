@@ -52,7 +52,14 @@ CellFlag = Literal[
     "sudden_increase",
     "sharp_price_swing",
     "below_min_move",
+    "scale_break",  # price_data_guard: a 10x jump or fall between consecutive observations, a data issue
+    "data_conflict",  # price_data_guard: several prices for one series on one day; the day has no price
 ]
+
+
+# The frequency of a series' stored observations (obs.price_observations.freq): every chart states its source,
+# frequency, unit and period (directive 11 §20).
+SeriesFrequency = Literal["day", "week", "month"]
 
 
 class MatrixRequest(StrictModel):
@@ -103,6 +110,9 @@ class MatrixRow(ApiModel):
     spec_label: str
     price_type: str
     price_unit_label: str
+    frequency: SeriesFrequency = (
+        "day"  # directive 11 §20: the stored observations' frequency; every chart states it
+    )
     # Region is part of the series key: one seller's regional rows are separate rows, never a median across regions.
     region_id: str | None
     region_label: str | None
@@ -245,6 +255,7 @@ class EnterpriseSeries(ApiModel):
     spec_label: str
     price_type: str
     price_unit_label: str  # e.g. "so‘m/t"; the same values as MatrixRow
+    frequency: SeriesFrequency = "day"  # directive 11 §20: the stored observations' frequency
     points: list[MatrixCell]
     episodes: list[Episode]
     signals: list[SurveillanceSignal]
@@ -403,6 +414,9 @@ class EpisodeContext(ApiModel):
     owner_verified: bool
     spec_label: str
     price_unit_label: str
+    frequency: SeriesFrequency = (
+        "day"  # directive 11 §20: the stored observations' frequency; every chart states it
+    )
     region_id: str | None
     benchmark: EpisodeBenchmark  # members 0: the dataset has no comparable series for this one
     cells: list[MatrixCell]  # before_date to end_date as the matrix shows them; missing days stay missing
@@ -410,4 +424,86 @@ class EpisodeContext(ApiModel):
     signals: list[SurveillanceSignal]  # on this series inside the episode's period, ranked
     open_case: CaseRef | None
     case_draft: CaseCreate
+    limitations: list[str]
+
+
+# ------------------------------------------------------------------------------------------- Market Replay (decision 46)
+
+REPLAY_MAX_TRADING_DAYS = 120
+REPLAY_MAX_SERIES = 200
+
+
+class ReplayQuery(StrictModel):
+    """GET /surveillance/replay. Without dates: the last 60 trading days up to the newest observation of the product."""
+
+    dataset_id: str
+    product_key: str
+    price_type: str
+    date_from: date | None = None
+    date_to: date | None = None
+    series_key: list[str] = Field(default_factory=list, max_length=REPLAY_MAX_SERIES)  # empty: every series
+
+
+class ReplaySeries(ApiModel):
+    series_key: str
+    entity_id: str
+    entity_label: str  # synthetic sellers are codes, never names
+    spec_label: str
+    region_id: str | None
+    price_unit_label: str
+    frequency: SeriesFrequency = (
+        "day"  # directive 11 §20: the stored observations' frequency; every chart states it
+    )
+
+
+class ReplayValue(ApiModel):
+    series_key: str
+    price: DecimalStr  # the stored observation of that day; a series without one that day is absent
+    observation_ids: list[str]
+
+
+class ReplayEpisode(ApiModel):
+    """An upward episode as known on the frame's day: recomputed on the points up to that day."""
+
+    episode_key: str  # the same key as the stored episode it grows into
+    series_key: str
+    start_date: date
+    before_price: DecimalStr
+    last_price: DecimalStr
+    increases: int
+    cumulative_pct: float
+    status: Literal["ongoing", "closed"]  # closed: a change that day ended it
+
+
+class ReplaySignal(ApiModel):
+    """A signal whose condition held on that day's data (sudden and persistent rise only)."""
+
+    signal_key: str  # the stored signal's key when the run found the same signal
+    kind: str
+    title: str
+    series_key: str
+    priority_tier: Literal["high", "medium", "low", "info"]
+
+
+class ReplayFrame(ApiModel):
+    date: date
+    trading_day: bool  # false: no session that day by the dataset's calendar
+    values: list[ReplayValue]
+    episodes: list[ReplayEpisode]
+    signals: list[ReplaySignal]
+
+
+class ReplayOut(ApiModel):
+    """Market Replay of stored price observations (never an order book): one frame per calendar day, each holding
+    only what the data showed by that day. Missing days stay missing; nothing is filled in."""
+
+    context: DataContext
+    data_class: Provenance
+    product_key: str
+    price_type: str
+    date_from: date
+    date_to: date
+    series: list[ReplaySeries]  # at most REPLAY_MAX_SERIES, most observed in the window first
+    series_total: int  # series with an observation in the window, before the cap
+    frames: list[ReplayFrame]
     limitations: list[str]

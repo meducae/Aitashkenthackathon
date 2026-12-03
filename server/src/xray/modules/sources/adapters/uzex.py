@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlparse
 
 from xray.modules.sources.adapters.common import (
     UNITS,
+    UNKNOWN_UNIT,
     ContractRecord,
     Parsed,
     PriceRecord,
@@ -38,6 +39,20 @@ class ContractInfo:
     name: str | None  # as published in the listing or on the monitoring page
     unit_raw: str | None  # 'тонна', 'килограмм', ... from the listing
     unit_source: str | None
+    # The lot in units of `unit_raw`, as the ContractsSumNew listing states it ("Lot"); None where no open page states
+    # it (the deal register does not). A monitoring price is the price of one lot (verified 2026-12-03 against the
+    # register's deal values: contract 57080, lot 1 t, 4 501 090 per lot = per t; contract 413682, deals of 55 t,
+    # 28 053 000 per lot; contracts 409213 and 97172, lot 100 kg, 450 009 per lot = 4 500.09 per kg).
+    lot: Decimal | None = None
+
+
+def parse_lot(text: str | None) -> Decimal | None:
+    """The listing's "Lot" cell as a positive number of units, or None when it is empty or not a number."""
+    try:
+        lot = parse_decimal(text) if text else None
+    except ValueError:
+        return None
+    return lot if lot is not None and lot > 0 else None
 
 
 def _monitoring_record(
@@ -54,21 +69,38 @@ def _monitoring_record(
     unit_source: str | None,
     product_name: str,
     url: str | None,
+    lot: Decimal | None,
     region_id: str | None = None,
 ) -> PriceRecord:
-    price, unit = price_per_normalized_unit(value, published_unit_raw)
+    """A monitoring price is the price of one lot. It becomes a price per normalized unit only where the contract's
+    unit and lot are both stated; otherwise it stays the published lot price under a key of its own contract (unit
+    unknown), so contracts with different lots never share a series and no unit is assumed."""
     product_id = product_for_name(product_name) or product_for_name(spec_label)
     notes = {"contract_id": contract_id}
+    if published_unit_raw in UNITS and lot is not None:
+        price, unit = price_per_normalized_unit(value, published_unit_raw, per=lot)
+        if lot != 1:
+            notes["lot"] = f"{lot.normalize():f} {published_unit_raw}"
+    else:
+        price, unit = value, UNKNOWN_UNIT
+        spec_label = f"{spec_label} · shartnoma {contract_id}"
+        notes["price_basis"] = (
+            "Bir lot narxi; lot hajmi yoki o‘lchov birligi ochiq sahifada e’lon qilinmagan, shuning uchun narx boshqa "
+            "shartnomalar bilan solishtirilmaydi."
+        )
     if unit_source:
         notes["unit_source"] = unit_source
+    owner = (
+        entity_key(seller) if seller else ""
+    )  # a seller that folds to nothing is no identity: per contract
     return PriceRecord(
         line=line,
         obs_date=day,
         freq="day",
-        entity_id=entity_key(seller) if seller else f"contract-{contract_id}",
-        entity_label=seller or f"Shartnoma {contract_id}",
+        entity_id=owner or f"contract-{contract_id}",
+        entity_label=seller if owner else f"Shartnoma {contract_id}",
         entity_type="enterprise",
-        real_identity=bool(seller),
+        real_identity=bool(owner),
         product_id=product_id,
         product_name=product_name,
         spec_label=spec_label,
@@ -80,7 +112,7 @@ def _monitoring_record(
         published_unit=published_unit_raw or "сум",
         market_type="exchange",
         series_id=f"uzex_monitoring:{contract_id}:{'min' if price_type == 'range_min' else 'max'}",
-        owner_id=entity_key(seller) if seller else None,
+        owner_id=owner or None,
         region_id=region_id,
         source_url=url,
         key=(contract_id, day.isoformat(), price_type),
@@ -118,10 +150,17 @@ def parse_monitoring_csv(data: bytes, contracts: dict[str, ContractInfo] | None 
             if info and info.name
             else f"{row['mahsulot']} {row['nav_qadoq']}".strip()
         )
-        unit_raw, unit_source = (
-            (info.unit_raw, info.unit_source)
+        # The copy's numbers are the page's lot prices: the listing's unit and lot apply where the listing has the
+        # contract. Otherwise the copy's 'birlik' column states the unit and its optional 'lot' column the lot; a
+        # copy without a lot keeps the price as a lot price under its own contract (no lot is assumed).
+        unit_raw, unit_source, lot = (
+            (info.unit_raw, info.unit_source, info.lot)
             if info and info.unit_raw
-            else (_CSV_UNITS.get(row["birlik"]), "jamoa nusxasidagi 'birlik' ustuni")
+            else (
+                _CSV_UNITS.get(row["birlik"]),
+                "jamoa nusxasidagi 'birlik' ustuni",
+                parse_lot(row.get("lot")),
+            )
         )
         out.prices.append(
             _monitoring_record(
@@ -137,6 +176,7 @@ def parse_monitoring_csv(data: bytes, contracts: dict[str, ContractInfo] | None 
                 unit_source=unit_source if unit_raw else None,
                 product_name=info.name if info and info.name else row["mahsulot"],
                 url=url,
+                lot=lot,
             )
         )
     return out
@@ -201,6 +241,7 @@ def parse_monitoring_html(
                     unit_source=info.unit_source if info and unit_raw else None,
                     product_name=published_name,
                     url=url,
+                    lot=info.lot if info else None,
                 )
             )
     out.meta["contract_name"] = published_name

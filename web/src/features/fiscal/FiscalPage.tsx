@@ -1,16 +1,17 @@
 /**
  * Fiskal cheklar (/cheklar): an evidence intake and integrity workspace. Two paths, never mixed: the public receipt
- * check (analyst-entered sample) and the authorized export (awaiting access). A path without receipts shows its
- * intake-first state; with receipts: the ledger with a receipt inspector beside it (a drawer on narrow screens), the
- * integrity band, the receipt-price band and the MXIK mapping. Entry opens as a drawer. URL: ?manba=eksport,
- * ?chek=<id>, ?kiritish=1.
+ * check (analyst-entered sample) and the authorized export (awaiting access). The workspace is the ledger with a
+ * receipt inspector beside it (a drawer on narrow screens), the integrity band, the receipt-price band and the MXIK
+ * mapping. A path without receipts shows the same workspace over the synthetic sample (Namuna ma’lumot, decision 53)
+ * under a banner that says so and keeps the real entry action at hand; the first real receipt replaces it. Entry
+ * opens as a drawer. URL: ?manba=eksport, ?chek=<id>, ?kiritish=1.
  */
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../../app/auth'
 import { Button, Drawer, PageHeader, SegmentedControl, Skeleton } from '../../design-system/components'
-import { useFiscalSources, useIntegrity, type SourceId } from './api'
-import { IntakeState } from './IntakeState'
+import { DEMO_SOURCE, useFiscalDemo, useFiscalSources, useIntegrity, type SourceId, type ViewSource } from './api'
+import { DemoNotice } from './DemoNotice'
 import { IntegrityBand, IntegrityFrame } from './IntegrityBand'
 import { KpiStrip } from './KpiStrip'
 import { Ledger } from './Ledger'
@@ -32,7 +33,12 @@ export default function FiscalPage() {
   const source: SourceId = params.get('manba') === EXPORT_PARAM ? 'soliq_fiscal' : 'soliq_receipt_check'
   const openId = params.get('chek')
   const sourcesQ = useFiscalSources()
-  const integrityQ = useIntegrity(source)
+  const current = sourcesQ.data?.find((s) => s.source_id === source)
+  const isDemo = current?.receipts === 0
+  const demoQ = useFiscalDemo(isDemo)
+  const view: ViewSource = isDemo ? DEMO_SOURCE : source
+  const shown = isDemo ? demoQ.data?.source : current
+  const integrityQ = useIntegrity(view, current !== undefined)
   const canSubmit = can('fiscal.submit')
   const entering = canSubmit && params.get('kiritish') === '1'
 
@@ -52,19 +58,20 @@ export default function FiscalPage() {
     go({ chek: id })
   }
 
-  const blocked = queryState(sourcesQ, 'Manbalar', 'fiscal.read')
-  const current = sourcesQ.data?.find((s) => s.source_id === source)
+  const blocked = queryState(sourcesQ, 'Manbalar', 'fiscal.read') ?? (isDemo && queryState(demoQ, 'Namuna', 'fiscal.read'))
+  const notice = isDemo && current && (
+    <DemoNotice path={current} note={demoQ.data?.generator.note_uz} canSubmit={canSubmit} onEnter={openEntry} />
+  )
 
   let body
   if (blocked) body = blocked
-  else if (!current) body = <Skeleton shape="block" height="10rem" />
-  else if (current.receipts === 0) body = <IntakeState source={current} canSubmit={canSubmit} onEnter={openEntry} />
+  else if (!shown) body = <Skeleton shape="block" height="10rem" />
   else {
     body = (
       <>
         <div className={styles.workspace} data-wide={wide || undefined}>
-          <section className={styles.ledgerRegion} aria-label="Chek daftari">
-            <Ledger key={source} source={source} openId={openId} onOpen={openReceipt} />
+          <section className={styles.ledgerRegion} aria-label={isDemo ? 'Chek daftari (namuna)' : 'Chek daftari'}>
+            <Ledger key={view} source={view} openId={openId} onOpen={openReceipt} />
           </section>
           {wide && (
             <aside className={styles.inspector} aria-label="Chek inspektori">
@@ -72,7 +79,8 @@ export default function FiscalPage() {
                 <ReceiptInspector
                   key={openId}
                   id={openId}
-                  provenance={current.provenance}
+                  provenance={shown.provenance}
+                  demo={isDemo}
                   onClose={() => go({ chek: null })}
                   autoFocus={focusId === openId}
                 />
@@ -90,8 +98,8 @@ export default function FiscalPage() {
         ) : (
           <IntegrityFrame>{queryState(integrityQ, 'Yaxlitlik', 'fiscal.read')}</IntegrityFrame>
         )}
-        <PriceBand datasetId={current.dataset_id} />
-        <MxikPanel />
+        <PriceBand datasetId={shown.dataset_id} />
+        {!isDemo && <MxikPanel />}
       </>
     )
   }
@@ -116,12 +124,13 @@ export default function FiscalPage() {
           value={source}
           onChange={(v) => go({ manba: v === 'soliq_fiscal' ? EXPORT_PARAM : null, chek: null })}
         />
-        {current && <KpiStrip source={current} integrity={integrityQ.data} integrityFailed={integrityQ.isError} />}
+        {shown && <KpiStrip source={shown} integrity={integrityQ.data} integrityFailed={integrityQ.isError} />}
       </div>
+      {notice}
       {body}
-      {!wide && openId && current && current.receipts > 0 && (
+      {!wide && openId && shown && (
         <Drawer isOpen onOpenChange={(open) => !open && go({ chek: null })} title="Chek" size="lg">
-          <ReceiptInspector id={openId} provenance={current.provenance} />
+          <ReceiptInspector id={openId} provenance={shown.provenance} demo={isDemo} />
         </Drawer>
       )}
       {entering && (

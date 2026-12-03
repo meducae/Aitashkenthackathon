@@ -274,7 +274,9 @@ def _plan_listing(cursor: dict[str, Any], config: dict[str, Any], today: date, l
     """listing_complete: as register_complete, for the ContractsSumNew listing."""
     state = {"more": True}
     stored: set[int] = set()
-    for page in range(1, int(config.get("max_pages", 30)) + 1):
+    # listing_max_pages replaces max_pages (30), which stopped one page short of the listing's end on 2026-12-03:
+    # a new key reaches sources seeded before it, whose stored config keeps the old one.
+    for page in range(1, int(config.get("listing_max_pages", config.get("max_pages", 30))) + 1):
         if not state["more"]:
             return
 

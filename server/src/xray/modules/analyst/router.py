@@ -14,7 +14,9 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import Connection
 
 from xray.contracts.analyst import (
+    AnalystContext,
     AnalystStatus,
+    ResolvedContext,
     RunOut,
     SessionCreate,
     SessionDetail,
@@ -30,6 +32,7 @@ from xray.core.errors import Forbidden, NotFound, ServiceUnavailable, TooManyReq
 from xray.core.logging import request_id_var
 from xray.core.schemas import Page
 from xray.core.timeutil import tashkent_today, utcnow
+from xray.modules.analyst import context as contexts
 from xray.modules.analyst import export, results, store, suggestions
 from xray.modules.analyst.config import AnalystConfig, get_analyst_config
 from xray.modules.analyst.prompt import history_text
@@ -156,6 +159,7 @@ def ask(
         raise NotFound("Tanlangan grafik natijasi topilmadi.", code="result_not_found")
     limits = cfg.limits(body.mode)
     snapshot_id, snapshot_path, info = _snapshot()
+    resolved = _resolve_context(body.context, snapshot_id, snapshot_path, conn) if body.context else None
     prior = store.history(conn, owner, session_id)
     prior_result_ids = [
         rid for turn in prior for block in (turn.blocks or []) for rid in _block_result_ids(block)
@@ -166,6 +170,8 @@ def ask(
         context["selection"] = body.selection.model_dump(mode="json", exclude_none=True)
     if body.state is not None:
         context["state_change"] = body.state.model_dump(mode="json", exclude_unset=True)
+    if resolved is not None:
+        context["analyst_context"] = resolved.model_dump(mode="json", exclude={"questions"})
     _user_turn, assistant_turn, run_id = store.start_turn(
         conn,
         owner_id=owner,
@@ -189,6 +195,7 @@ def ask(
         question=body.text,
         mode=body.mode,
         selection=body.selection,
+        selected_context=contexts.prompt_view(resolved) if resolved else None,
         state=state,
         history_text=history_text(prior, known),
         snapshot_id=snapshot_id,
@@ -205,6 +212,31 @@ def ask(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no", "X-Run-Id": run_id},
     )
+
+
+def _resolve_context(
+    ctx: AnalystContext, snapshot_id: str | None, snapshot_path: str | None, conn: Connection
+) -> ResolvedContext:
+    from xray.warehouse.access import open_snapshot
+
+    con = open_snapshot(snapshot_id, snapshot_path) if snapshot_id and snapshot_path else None
+    try:
+        return contexts.resolve(ctx, con=con, pg=conn)
+    finally:
+        if con is not None:
+            con.close()
+
+
+@router.get(
+    "/context",
+    response_model=ResolvedContext,
+    summary="Ko‘rinishdan berilgan kontekst: tekshirilgan nomlar, ma’lumot sinfi va taklif qilinadigan savollar",
+)
+def get_context(
+    q: Annotated[AnalystContext, Query()], _: Principal = Depends(require(USE)), conn: Connection = DB
+) -> ResolvedContext:
+    snapshot_id, snapshot_path, _info = _snapshot()
+    return _resolve_context(q, snapshot_id, snapshot_path, conn)
 
 
 def _check_active_runs(conn: Connection, cfg: AnalystConfig, owner: str, session_id: str) -> None:

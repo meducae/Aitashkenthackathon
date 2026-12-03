@@ -1117,6 +1117,11 @@
   "data_origin": {
    "$ref": "#/$defs/Provenance"
   },
+  "demo": {
+   "default": false,
+   "title": "Demo",
+   "type": "boolean"
+  },
   "mode": {
    "enum": [
     "observed",

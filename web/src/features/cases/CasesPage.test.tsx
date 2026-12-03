@@ -55,6 +55,17 @@ describe('CasesPage', () => {
     expect(calls[0].url.searchParams.getAll('status')).toEqual(['open', 'in_review', 'awaiting_evidence', 'escalated'])
   })
 
+  it('marks a demo case with the sample badge, and an ordinary one without', async () => {
+    const demo = { ...SUMMARY, id: 'c-2', number: 'TK-2026-0002', title: 'Namuna: shakar', demo: true }
+    stubApi({ '/api/v1/cases': { body: { ...PAGE, items: [SUMMARY, demo], total: 2 } } })
+    renderPage()
+    const row = (n: string) => screen.getByRole('link', { name: n }).closest('tr')!
+    await screen.findByRole('link', { name: 'TK-2026-0002' })
+    expect(within(row('TK-2026-0002')).getByText('Namuna maʼlumot')).toBeTruthy()
+    expect(within(row('TK-2026-0002')).getByText(/haqiqiy bozor maʼlumoti emas/)).toBeTruthy()
+    expect(within(row('TK-2026-0001')).queryByText('Namuna maʼlumot')).toBeNull()
+  })
+
   it('filters by priority through the URL and asks the server', async () => {
     const calls = stubApi({ '/api/v1/cases': { body: PAGE } })
     renderPage()

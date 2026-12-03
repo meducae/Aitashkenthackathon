@@ -3,7 +3,7 @@
  * against (shared evidence counted once), what is missing, the method and the next evidence request. Optional filters
  * by assessment and by evidence availability. No score and no probability: there is none to show.
  */
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { ChoiceChips, Notice, SegmentedControl, VisuallyHidden } from '../../../design-system/components'
 import { formatNumber } from '../../../lib/format'
 import styles from '../HypothesesPage.module.css'
@@ -57,6 +57,8 @@ export function HypothesisMatrixBlock({
   const together = supportedTogether(all)
   const compact = density === 'compact'
   const cols = compact ? 5 : 8
+  // The block-level notice already covers a run whose every row is retrospective; a row badge then repeats it.
+  const rowRetro = !(retrospectiveReasons && all.every((r) => r.retrospective))
   return (
     <div className={styles.block}>
       {title && <BlockHeading level={headingLevel}>{title}</BlockHeading>}
@@ -120,7 +122,7 @@ export function HypothesisMatrixBlock({
               </tr>
             )}
             {rows.map((r) => (
-              <MatrixLine key={r.id} row={r} compact={compact} selected={r.id === selectedId} onSelect={onSelect} />
+              <MatrixLine key={r.id} row={r} compact={compact} selected={r.id === selectedId} onSelect={onSelect} retroBadge={rowRetro} />
             ))}
           </tbody>
         </table>
@@ -129,7 +131,44 @@ export function HypothesisMatrixBlock({
   )
 }
 
-function MatrixLine({ row, compact, selected, onSelect }: { row: MatrixRowView; compact: boolean; selected: boolean; onSelect?: (id: string) => void }) {
+/**
+ * A method id (name@version) that breaks only after the dots of its name, so the column keeps a readable width instead
+ * of wrapping per letter; the version stays whole.
+ */
+function MethodId({ id }: { id: string }) {
+  const at = id.indexOf('@')
+  const name = at < 0 ? id : id.slice(0, at)
+  const version = at < 0 ? '' : id.slice(at)
+  return (
+    <code className={`${styles.code} ${styles.methodId}`}>
+      {name.split('.').map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 && (
+            <>
+              .<wbr />
+            </>
+          )}
+          {part}
+        </Fragment>
+      ))}
+      {version}
+    </code>
+  )
+}
+
+function MatrixLine({
+  row,
+  compact,
+  selected,
+  onSelect,
+  retroBadge,
+}: {
+  row: MatrixRowView
+  compact: boolean
+  selected: boolean
+  onSelect?: (id: string) => void
+  retroBadge: boolean
+}) {
   const missing = row.missing.filter((m) => !m.met)
   const shared = new Set(row.shared)
   const supportShared = row.supporting.filter((id) => shared.has(id)).length
@@ -151,7 +190,7 @@ function MatrixLine({ row, compact, selected, onSelect }: { row: MatrixRowView; 
         ) : (
           <span className={styles.rowName}>{name}</span>
         )}
-        {row.retrospective && <RetrospectiveLabel compact />}
+        {retroBadge && row.retrospective && <RetrospectiveLabel compact />}
       </th>
       {!compact && (
         <td>
@@ -167,7 +206,7 @@ function MatrixLine({ row, compact, selected, onSelect }: { row: MatrixRowView; 
         {supportShared > 0 && <span className={styles.muted}> ({formatNumber(supportShared)} umumiy)</span>}
       </td>
       <td className={styles.num}>{formatNumber(row.contradicting.length)}</td>
-      <td>
+      <td className={compact ? undefined : styles.textCell}>
         {missing.length === 0 ? (
           <span className={styles.muted}>—</span>
         ) : compact ? (
@@ -193,10 +232,12 @@ function MatrixLine({ row, compact, selected, onSelect }: { row: MatrixRowView; 
       </td>
       {!compact && (
         <td>
-          <code className={styles.code}>{row.method ?? '–'}</code>
+          {row.method ? <MethodId id={row.method} /> : <code className={styles.code}>–</code>}
         </td>
       )}
-      {!compact && <td>{row.nextStep ? <span className={styles.clamp}>{row.nextStep}</span> : <span className={styles.muted}>—</span>}</td>}
+      {!compact && (
+        <td className={styles.textCell}>{row.nextStep ? <span className={styles.clamp}>{row.nextStep}</span> : <span className={styles.muted}>—</span>}</td>
+      )}
     </tr>
   )
 }

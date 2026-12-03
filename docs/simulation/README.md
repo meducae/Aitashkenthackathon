@@ -7,7 +7,7 @@ conditional price scenario of directive 06.
 | Document | Contents |
 |---|---|
 | [MODEL.md](MODEL.md) | Agents, daily schedule, causal graph, shock units, the parameter registry, mechanisms, randomness, storage, intervals |
-| [CALIBRATION.md](CALIBRATION.md) | Observed targets, independent windows, simulated moments, validation statuses, parameter sets |
+| [CALIBRATION.md](CALIBRATION.md) | Observed targets, independent windows, the district cost level and the CV check, validation statuses, parameter sets |
 | [DETECTORS_AND_EVALUATION.md](DETECTORS_AND_EVALUATION.md) | Screens, screening runs, signals and triage; detector evaluation and its metrics |
 | [IMPACT_AND_SCENARIOS.md](IMPACT_AND_SCENARIOS.md) | Consumer impact, the one-month conditional price scenario, the calibrated sugar showcase |
 | [BENCHMARK.md](BENCHMARK.md) | The measured 300 agents × 30 products × 730 days run |
@@ -30,10 +30,10 @@ retail prices.
 |---|---|
 | `POST /simulation/scenarios`, `POST /simulation/scenarios/{id}/validate`, `POST /simulation/runs`, `POST /simulation/runs/{id}/cancel` (owner only) | `simulation.run` |
 | `GET /simulation/scenarios`, `GET /simulation/scenarios/{id}` | `market.read` |
-| `GET /simulation/runs` (filters include `evaluation`, `showcase`), `GET /simulation/runs/{id}` | `market.read` |
+| `GET /simulation/runs` (filters include `evaluation`, `showcase`; `calibrated=true` and `showcase` list only runs whose calibration is admissible on the current snapshot, `include_history=true` adds the rest, each with `calibration_admissibility`), `GET /simulation/runs/{id}` | `market.read` |
 | `GET /simulation/runs/{id}/results`, `/paths`, `/observations`, `/agents`, `/cards`, `/consumer-impact` | `market.read` |
 | `POST /simulation/compare` | `market.read` |
-| `GET /simulation/parameters` | `market.read` |
+| `GET /simulation/parameters` (the registry defaults and «Joriy kalibrlangan hisob yo‘q» when the active set's calibration is not admissible; CALIBRATION.md) | `market.read` |
 | `POST /simulation/price-scenario` | `market.read` |
 | `POST /detector-evaluations`, `POST /calibration/runs` | `simulation.run` |
 | `GET /detector-evaluations[/{id}]`, `GET /calibration/runs[/{id}]` | `market.read` |
@@ -57,14 +57,16 @@ uv run python -m xray.modules.simulation.benchmark [--detectors all] [--out FILE
 ## Limitations
 
 - **The model is a stylised market**, calibrated to aggregates. Monthly SIAT categories, district averages and CBU
-  rates cannot identify seller-level behaviour. The daily price-change frequency of a seller, markups, menu costs and
-  adjustment speeds stay scenario assumptions with that label.
+  rates cannot identify seller-level behaviour. The daily price-change frequency of a seller, markups, markup and
+  purchase-cost dispersion, menu costs and adjustment speeds stay scenario assumptions with that label. The district
+  cost level is estimated, but a district's category-specific deviations are not modelled. The cross-district CV is
+  reported against the calibrated model, not fitted.
 - **Exchange calibration waits for data.** The 2024 uzex.uz rows are quarantined (README decision 13). The exchange
   target and the showcase stress need the open-window archive to accumulate.
 - **Inflation is a proxy.** The monthly growth target comes from Tashkent food categories, not the CPI. On short
   windows its validation is low power, shown as "tasdiqlandi (kuchsiz test)".
-- **Intervals are Monte Carlo only.** Parameter uncertainty is not propagated into run intervals. Plausible parameter
-  sets are separate drafts.
+- **Intervals are Monte Carlo only.** Parameter uncertainty is not propagated into run intervals. Each estimate's
+  interval is stored with its record.
 - **Detector evaluation is synthetic.** Its precision and recall describe behaviour on the virtual market under the
   planned mechanisms. They are not real-world detection rates.
 - **Consumer impact is simulated.** It is excess expenditure under the scenario's assumptions, never damage or an

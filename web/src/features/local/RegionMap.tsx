@@ -39,13 +39,17 @@ export interface RegionMapProps {
   values: ReadonlyMap<string, RegionValue>
   /** Map name and table caption, e.g. "Shakar · 25-noyabr 2026". */
   title: string
-  legend: { label: string; unit: string }
+  /** The value's name and unit; no unit when the map has no values (a region chooser). */
+  legend: { label: string; unit?: string }
   selected?: string | null
   onSelect?: (soato: string) => void
   /** The values' data class (one class per map). */
   dataClass: Provenance
   /** Where the ranked table goes: below the map (default), or beside it from 1280 px. */
   tableLayout?: 'below' | 'side'
+  /** Every region can be chosen, with or without a value (a host that opens a region's districts). Default: only a
+   * region with a value. */
+  selectWithoutValue?: boolean
 }
 
 interface Ranked {
@@ -62,7 +66,16 @@ interface Hover {
   height: number
 }
 
-export function RegionMap({ values, title, legend, selected = null, onSelect, dataClass, tableLayout = 'below' }: RegionMapProps) {
+export function RegionMap({
+  values,
+  title,
+  legend,
+  selected = null,
+  onSelect,
+  dataClass,
+  tableLayout = 'below',
+  selectWithoutValue = false,
+}: RegionMapProps) {
   const [failure, setFailure] = useState<string | null>(() => (webglAvailable() ? null : 'Bu brauzerda WebGL yo‘q.'))
   const [verified, setVerified] = useState<boolean | null | undefined>(undefined)
   const [hover, setHover] = useState<Hover | null>(null)
@@ -90,8 +103,9 @@ export function RegionMap({ values, title, legend, selected = null, onSelect, da
     const withValue = ranked.filter((r) => r.entry)
     const extremes = withValue.length ? { max: withValue[0].entry!.text, min: withValue.at(-1)!.entry!.text } : null
     const unmatched = [...values.keys()].filter((soato) => !regionBySoato(soato)).length
-    return { regions, ranked, extremes, unmatched, selectable: new Set(usable.keys()) }
-  }, [values])
+    const selectable = new Set(selectWithoutValue ? UZBEKISTAN_REGIONS.map((r) => r.soato) : usable.keys())
+    return { regions, ranked, extremes, unmatched, selectable }
+  }, [values, selectWithoutValue])
 
   const hovered = hover ? ranked.find((r) => r.key.soato === hover.soato) : undefined
   const unselectRow = (setter: typeof setHoverRow, soato: string) => setter((current) => (current === soato ? null : current))
@@ -111,7 +125,7 @@ export function RegionMap({ values, title, legend, selected = null, onSelect, da
                 regions={regions}
                 selected={selected}
                 focused={hoverRow ?? focusRow}
-                // As in the table: only a region with a value can be selected.
+                // As in the table: only a region with a value can be selected, unless the host opens every region.
                 onSelect={(soato) => {
                   if (selectable.has(soato)) onSelect?.(soato)
                 }}
@@ -144,7 +158,8 @@ export function RegionMap({ values, title, legend, selected = null, onSelect, da
         <DataClassBadge value={dataClass} size="sm" />
         <div className={styles.legend}>
           <span className={styles.legendTitle}>
-            {legend.label}, {legend.unit}
+            {legend.label}
+            {legend.unit ? `, ${legend.unit}` : ''}
           </span>
           <span className={styles.legendScale} aria-hidden="true">
             {Array.from({ length: LEVEL_CLASSES }, (_, i) => (
@@ -186,7 +201,7 @@ export function RegionMap({ values, title, legend, selected = null, onSelect, da
             {ranked.map(({ key, entry }) => {
               const isSelected = key.soato === selected
               const name =
-                entry && onSelect ? (
+                selectable.has(key.soato) && onSelect ? (
                   <button
                     type="button"
                     className={styles.rowButton}

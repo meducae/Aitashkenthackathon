@@ -93,6 +93,43 @@ Parallel work runs in separate Claude Code sessions, each in `.claude/worktrees/
 Schema changes: owners write no Alembic migrations. Propose table or column changes to the lead (SendMessage), who
 updates the contract and the migration on `platform/v1`; owners then merge `platform/v1` into their branch.
 
+## Terminal workspace state (directive 11)
+
+README decisions 61-62. One state for every workspace view, kept in the URL query so any state can be shared and
+restored. Implemented by session web in `web/src/workspace/terminal/` (`useTerminalState()` returns the parsed state
+and an `update(patch)`; `terminalHref(path)` builds a link that carries the state into another view). Keys are
+reserved for the terminal; page-local keys (`tab`, `sort`, `q`, `offset`, `page`) stay page-local. A value that does
+not parse is dropped silently. A view that cannot honour a key says so (for example a district chosen while the dataset
+has regions only) and never substitutes a value.
+
+| Key | Meaning | Value |
+|---|---|---|
+| `product_id` | Registry product | regulatory registry product id |
+| `product_key` | Comparable product specification | observations product key |
+| `region` | Region | SOATO region code |
+| `district` | District | SOATO district code; setting it sets its region; setting a region clears it |
+| `entity` | Enterprise | observations entity id |
+| `owner` | Independent economic owner | owner id, only where ownership is verified |
+| `range` | Observation interval | `1W`, `1M`, `3M`, `6M`, `1Y`, `ALL` |
+| `from`, `to` | Explicit period | ISO dates; they override `range` |
+| `dataset_id` | Data source | dataset id |
+| `price_type` | Price type | as in observations |
+| `market` | Market type | `exchange`, `retail` |
+| `origin` | Data origin, one per analysis | `observed`, `synthetic`, `simulated` |
+| `chart` | Active chart | `line`, `area`, `baseline`, `step`, `range` |
+| `layer` | Active map layer | an id from atlas's layer registry |
+| `frame` | Market replay frame | ISO date of a recorded observation |
+| `event` | Selected event | `episode:<id>`, `signal:<key>` or `event:<id>` |
+| `case` | Investigation | case id |
+| `run` | Simulation run | run id |
+
+Selections that change often (the replay frame while scrubbing) replace the history entry; selections the analyst makes
+push one. Hover (a date under the crosshair, a region under the pointer) is shared in memory, never in the URL. Older
+keys (`viloyat`, `tuman`, `product`, `mahsulot`, `dataset`, `episode`, `signal_key`, `eval=1` for `origin=synthetic`)
+are rewritten to these keys by views that call `useTerminalState()`; the shell and toolbar only read them through
+`useTerminalHref()`, so pages that have not migrated keep working. A repeated `product` is the UZEX matrix's own
+multi-select and is left alone. A new selection resets `offset` and `page`; scrubbing does not.
+
 ## Investigation hypotheses (directive 07)
 
 Drafted by session `hypotheses` (README decision 26), audited by xray-review and revised with the lead's decisions on
@@ -102,9 +139,14 @@ the module docstring of `contracts/hypotheses.py`; module `server/src/xray/modul
 
 - **MarketEvent** (directive field list, plus `price_class`, `mode`, `observation_coverage`, `geographic_market`
   with its definition): normalized from a stored signal (`origin: signal`; the server resolves the producing engine
-  and maps the signal kind through registry data), a surveillance episode, an analyst interval or a simulation run.
-  The full source observation set is stored (`hyp.market_event_observations`) with its sha256; responses list at most
-  500 ids plus the count. An event without source observations is refused.
+  and maps the signal kind through registry data), a surveillance episode or an analyst interval; a simulation run
+  as a source is not built (422 `event_origin_not_available`). The window and the baseline's lead are each at most
+  366 days. The full source observation set is stored (`hyp.market_event_observations`) with its sha256; responses
+  list at most 500 ids plus the count. An event without source observations is refused. `demo` (additive, decision
+  53) marks an event on a demo dataset (`meta.dataset_demo`); its runs, evaluations and matrix rows carry it, and it
+  is accepted only on a demo case (422 `demo_event_on_real_case`). When the series has several price types and the
+  request names none, or names one the series lacks, the answer is 422 `price_type_required` with `price_types`: the
+  eligible types, sorted and joined by ", " (the explanation service's form). The workspace offers them as choices.
 - **Registry**: `HypothesisDefinitionOut` / `HypothesisVersionOut` are data
   (`modules/hypotheses/registry/definitions/*.json`, seeded with `content_sha256`; versions are insert-only, a changed
   definition needs a new version, a retirement is a recorded event). Each version names `method_id`, `method_version`
@@ -117,8 +159,9 @@ the module docstring of `contracts/hypotheses.py`; module `server/src/xray/modul
   validators reject such terms in property names, metric names and labels, test labels and statistics, evidence values
   and titles. They match word tokens: ball and score as whole words, the ehtimol*, aybdor*, kartel*, probabilit*,
   likelihood*, guilt* and cartel* prefixes, and "ishonch" or "confidence" alone or as "ishonch darajasi/bali",
-  "confidence level/score". "ishonch
-  oralig‘i", "confidence interval", ishonchli*, ballon* and z_score are allowed. The canonical form is for hashing
+  "confidence level/score"; in Cyrillic, балл and its forms, the эҳтимол*/эхтимол*, вероятност*, картел* and айбдор*
+  prefixes, and "ишонч" alone or as "ишонч даражаси". "ishonch oralig‘i" (ишонч оралиғи), "confidence interval",
+  ishonchli*, ballon* and z_score are allowed. The canonical form is for hashing
   only: stored documents keep full values, and money in evidence values is a Decimal string. `benchmark_reference` is a
   typed `BenchmarkDefinition`. `result_sha256` covers the canonical result without ids and timestamps.
 - **As-of and retrospective results**: a run pins its snapshot and reads only observations available by `as_of`
@@ -127,13 +170,30 @@ the module docstring of `contracts/hypotheses.py`; module `server/src/xray/modul
   relied on the period-end fallback or a lower-bound lag, on a file retrieved after `as_of`, or on an analyst record
   entered after `as_of` (a record enters a recalculation at the parent's as_of only with that reason); each used file's sha256
   and retrieval date are stored with the run. Runs also store `code_version` and every evaluator and reused-service
-  version; `stale` considers registry and method versions and records added or withdrawn since.
+  version; `stale` considers registry and method versions and records added or withdrawn since. A recalculation
+  keeps each hypothesis's version unless `registry: "current"` (additive) asks for the active ones (trigger
+  `registry_update`). Case reads (matrix, graph, missing evidence, actions, report, observed-expected) share one
+  default: the latest run of the event, by default the case's latest event; `event_id` and `run_id` must agree.
+- **ObservedExpected** (workspace region 2): the observed series with markers, the stored explanation's
+  `ExpectedMovement` and, additive, `expected_path` (`ExpectedPathPoint`: the engine's per-period path in price units
+  with its 95 % band); empty with a reason when the run has no explanation.
+- **Counterfactual** (scenario 12): `CounterfactualSpec` is a prefilled `ScenarioSpecV1` stored with its sha256, with
+  each prefilled value's source in `assumptions`. `CounterfactualComparison` reads simulation runs by id only, under
+  `cases.edit` and `market.read`. A run is accepted only when all of these hold:
+  - it matches an issued spec except for shock values;
+  - its scenario carries no hidden evaluation mechanisms;
+  - every compared run shares one parameter set, engine version and seed.
+
+  Anything else is `counterfactual_spec_mismatch`. The observed path (`observed`) and every simulated path share one
+  day axis from `base_date`, the event's baseline observation. Paths and fits are `simulation_output`, compared with
+  the observed path and never mixed into it.
 - **Evidence graph**: `EvidenceItem` (kind, epistemic type and data class coupled by a validator: an observation is
   observed_public, observed_authorized or aggregated_observations, an estimate over real data estimated_parameters; structured values,
   lineage, `shared_key`, `derived_from` ancestors) and `EvidenceRelationship` (`SUPPORTS`, `CONTRADICTS`,
   `CONSISTENT_WITH`, `REQUIRES`, `DEPENDS_ON`, `ALTERNATIVE_TO`, `DERIVED_FROM`, `UNRESOLVED`). An `EvidenceLink` is
   `independent` only when it shares no item and no `DERIVED_FROM` ancestor (model run, signal, driver series; the
-  event's own observation set excepted) with any other link, of the same hypothesis or another one (`dependent_via`
+  event's own observation set excepted, so statistics read only from the event series count as independent of each
+  other: weaker agreement than across sources, review N8) with any other link, of the same hypothesis or another one (`dependent_via`
   names them); `shared_evidence` lists the common items.
 - **EvidenceRequest**: the directive's nine fields, an ordinal `priority_rank` with its reason and components, as an
   append-only snapshot per run; only `review_status` (with its history) changes. Requests come only from unmet

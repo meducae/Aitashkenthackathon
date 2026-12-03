@@ -12,7 +12,8 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from xray.core.ids import uuid7
-from xray.db.schema import ana
+from xray.db.schema import ana, inv
+from xray.modules.investigations.service import CLOSED_STATUSES
 from xray.modules.surveillance import service as surveillance_service
 from xray.modules.surveillance.runner import run_datasets
 from xray.warehouse.access import invalidate_cache
@@ -55,7 +56,8 @@ def inv_snapshot(engine, tmp_path_factory: pytest.TempPathFactory) -> Iterator[s
 
 @pytest.fixture()
 def fixture_signals(engine, inv_snapshot: str) -> list[dict[str, Any]]:  # type: ignore[no-untyped-def]
-    """The stored signals of the module's surveillance run, highest priority first."""
+    """The stored signals of the module's surveillance run, highest priority first, without those another test has
+    already put in an open case (a signal is in at most one open case, and test modules share the run)."""
     with engine.connect() as conn:
         run_id = conn.execute(
             select(ana.screening_runs.c.id)
@@ -63,8 +65,14 @@ def fixture_signals(engine, inv_snapshot: str) -> list[dict[str, Any]]:  # type:
             .order_by(ana.screening_runs.c.created_at.desc())
             .limit(1)
         ).scalar_one()
+        taken = select(inv.case_signals.c.signal_key).join(
+            inv.cases, inv.cases.c.id == inv.case_signals.c.case_id
+        )
+        taken = taken.where(inv.cases.c.status.notin_(CLOSED_STATUSES))
         rows = conn.execute(
-            select(ana.signals).where(ana.signals.c.run_id == run_id).order_by(ana.signals.c.priority_rank)
+            select(ana.signals)
+            .where(ana.signals.c.run_id == run_id, ana.signals.c.signal_key.notin_(taken))
+            .order_by(ana.signals.c.priority_rank)
         ).mappings()
         return [dict(r) for r in rows]
 
@@ -81,6 +89,7 @@ def make_signal(engine, inv_snapshot: str) -> Callable[..., str]:  # type: ignor
         end: date = date(2025, 1, 10),
         observed: dict[str, Any] | None = None,
         reliability: dict[str, Any] | None = None,
+        dataset_id: str = "test_dataset",
     ) -> str:
         with engine.begin() as conn:
             run_id = uuid7()
@@ -90,7 +99,7 @@ def make_signal(engine, inv_snapshot: str) -> Callable[..., str]:  # type: ignor
                     snapshot_id=inv_snapshot,
                     method_id="test_engine",
                     method_version="1",
-                    dataset_id="test_dataset",
+                    dataset_id=dataset_id,
                     params={},
                     status="succeeded",
                 )
@@ -102,7 +111,7 @@ def make_signal(engine, inv_snapshot: str) -> Callable[..., str]:  # type: ignor
                     run_id=run_id,
                     signal_key=f"test|{signal_id}",
                     kind=kind,
-                    dataset_id="test_dataset",
+                    dataset_id=dataset_id,
                     provenance=provenance,
                     product_key="sugar~test",
                     region_id=None,

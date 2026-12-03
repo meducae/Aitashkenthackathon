@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useLayoutEffect } from 'react'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FROM_INTRO } from '../app/introHandover'
 import { footer, PRODUCT_NAME } from '../content'
 import type { IntroDecision } from '../intro/introPolicy'
 import { homeFor } from '../workspace/nav'
@@ -116,6 +117,7 @@ describe('IntroPage', () => {
     fireEvent.transitionEnd(main, { propertyName: 'background-color' })
     expect(at(router)).toBe(SIGN_IN_PATH)
     expect(router.state.historyAction).toBe('REPLACE')
+    expect(router.state.location.state).toEqual(FROM_INTRO) // the hand-over (decision 60)
   })
 
   it('leaves after the fallback delay when no transition end arrives', async () => {
@@ -169,6 +171,7 @@ describe('IntroPage', () => {
     expect(at(router)).toBe('/')
     await endNaturally()
     expect(at(router)).toBe(HOME)
+    expect(router.state.location.state).toEqual(FROM_INTRO) // the workspace knows it came from the intro
   })
 
   it('a signed-in visitor continuing from the static composition goes to their home', () => {

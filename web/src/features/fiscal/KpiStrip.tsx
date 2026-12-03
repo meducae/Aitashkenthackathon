@@ -1,5 +1,5 @@
 /**
- * The selected path's figures in one compact strip: receipts, lines, merchant codes, receipts that enter analytics,
+ * The selected path's (or the synthetic sample's) figures in one compact strip: receipts, lines, merchant codes, receipts that enter analytics,
  * open integrity signals and the period. Counts come from GET /fiscal/sources and the integrity summary's facts.
  */
 import { Badge } from '../../design-system/components'
@@ -35,7 +35,11 @@ export function KpiStrip({
     <div className={styles.strip}>
       <div className={styles.stripClass}>
         <DataClassBadge value={source.provenance} size="sm" />
-        {source.path === 'authorized_export' ? (
+        {source.path === 'demo' ? (
+          <Badge tone="warning" icon="magic" size="sm">
+            Namuna ma’lumot
+          </Badge>
+        ) : source.path === 'authorized_export' ? (
           <Badge tone="warning" icon="hourglass" size="sm">
             Ruxsat etilgan eksport: kirish kutilmoqda
           </Badge>

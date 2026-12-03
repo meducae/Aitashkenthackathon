@@ -163,21 +163,6 @@
      }
     }
    ]
-  },
-  {
-   "stop_reason": "end_turn",
-   "usage": {
-    "input_tokens": 600,
-    "output_tokens": 40,
-    "cache_read": 4400,
-    "cache_write": 300
-   },
-   "content": [
-    {
-     "type": "text",
-     "text": "Javob tayyor."
-    }
-   ]
   }
  ]
 }

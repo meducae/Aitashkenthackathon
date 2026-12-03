@@ -1,25 +1,39 @@
 /**
- * Market replay (directive 09 §13, decision 46): the stored observations of a product's series, day by day, as they
- * were known on each day: the followed series up to the current day, every series' stored price that day, and the
- * signals and episodes known by then. Historical replay, not simulation: nothing is interpolated, a missing
- * observation stays empty, and every value links to its observation rows. Under reduced motion there is no autoplay;
- * the day is stepped by hand. Plain data from xray-surveillance's GET /surveillance/replay; nothing fetches here.
+ * Market replay (directive 09 §13, decision 46; directive 11 §14): the stored observations of a product's series, date
+ * by recorded date, as they were known on each: the followed series up to the active date with the events known by
+ * then, every series' stored price that date, and the signals, episodes and data issues known by then. Historical
+ * replay, not simulation: nothing is interpolated, a missing observation stays empty, and every value links to its
+ * observation rows. The frame is the terminal state's `frame` when the host passes `onFrameChange` (the map and
+ * charts follow it), else the block's own. Plain data from xray-surveillance's GET /surveillance/replay; nothing
+ * fetches here.
  */
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Chart } from '../../../charts/Chart'
-import { Badge, Button, IconButton } from '../../../design-system/components'
-import { useReducedMotion } from '../../../design-system/motion'
+import { Badge, DemoBadge } from '../../../design-system/components'
 import { formatDate, formatNumber } from '../../../lib/format'
 import { DataClassBadge } from '../../shared/DataClassBadge'
 import styles from '../HypothesesPage.module.css'
+import { PRICE_TYPE_UZ } from '../model'
 import { BlockHeading } from './BlockHeading'
-import { buildReplayCrossSection, buildReplayTimeline, focusOf, REPLAY_LABEL, REPLAY_STEP_MS, replayView } from './replay'
+import { annotationsOf, buildReplayCrossSection, buildReplayTimeline, focusOf, isDataIssue, recordedDates, REPLAY_LABEL, replayView, type ReplayAnnotation } from './replay'
+import { ReplayController } from './ReplayController'
 import type { HeadingLevel, ReplayFrameLike, ReplayLike } from './types'
 
 export interface MarketReplayBlockProps {
   replay: ReplayLike
   /** The series the timeline follows (series keys, at most eight); by default the first ones in the server's order. */
   focus?: readonly string[]
+  /**
+   * The active frame, the terminal state's `frame` (an ISO date). With `onFrameChange` the block keeps no frame of its
+   * own; a date without a stored observation is not honoured: the block says so and starts at the first recorded date.
+   */
+  frame?: string | null
+  /** A step, the scrubber or playback reports 'scrub' (replace the history entry); an annotation reports 'select'. */
+  onFrameChange?: (date: string, how: 'scrub' | 'select') => void
+  /** The terminal state's `event` (`signal:<key>`, `episode:<key>`): its annotation is marked. */
+  selectedEvent?: string | null
+  /** An annotation was chosen: its event key and the recorded date it lands on, one selection (push both). */
+  onSelectEvent?: (event: string, date: string) => void
   /** Opens a value's observation rows (/sources/lineage); without it the rows are named by count. */
   onOpenSource?: (datasetId: string, observationIds: readonly string[]) => void
   height?: number
@@ -30,41 +44,39 @@ export interface MarketReplayBlockProps {
 const STATUS_UZ = { ongoing: 'davom etmoqda', closed: 'yopilgan' } as const
 const TIER_UZ = { high: 'yuqori', medium: 'o‘rta', low: 'past', info: 'ma’lumot' } as const
 
-export function MarketReplayBlock({ replay, focus, onOpenSource, height = 280, title, headingLevel }: MarketReplayBlockProps) {
+export function MarketReplayBlock(props: MarketReplayBlockProps) {
+  const { replay, focus, frame: requestedFrame = null, onFrameChange, selectedEvent = null, onSelectEvent, onOpenSource, height = 280, title, headingLevel } = props
   const view = useMemo(() => replayView(replay), [replay])
   const followed = useMemo(() => focusOf(view, focus), [view, focus])
-  const reduced = useReducedMotion()
-  const sliderId = useId()
-  const last = replay.frames.length - 1
-  const [index, setIndex] = useState(0)
-  const [playing, setPlaying] = useState(false)
-  // A new replay (another product or window) starts on its first day, stopped.
+  const recorded = useMemo(() => recordedDates(replay), [replay])
+  const annotations = useMemo(() => annotationsOf(replay, view.labels), [replay, view])
+  const controlled = onFrameChange !== undefined
+  const [local, setLocal] = useState<string | null>(null)
+  // A new replay (another product or window) starts on its first recorded date, stopped (the controller remounts).
   const [shown, setShown] = useState(replay)
+  const [generation, setGeneration] = useState(0)
   if (shown !== replay) {
     setShown(replay)
-    setIndex(0)
-    setPlaying(false)
+    setLocal(null)
+    setGeneration((g) => g + 1)
   }
-  const at = Math.min(index, Math.max(last, 0))
-  const atEnd = at >= last
-  // Playback ends for good on the last day or under reduced motion: stepping back afterwards never resumes it.
-  if (playing && (atEnd || reduced)) setPlaying(false)
-  const running = playing && !reduced && !atEnd
+  const requested = controlled ? requestedFrame : local
+  const honoured = requested !== null && recorded.includes(requested)
+  const current = honoured ? requested : (recorded[0] ?? null)
+  const at = current === null ? -1 : replay.frames.findIndex((f) => f.date === current)
+  const frame: ReplayFrameLike | undefined = at >= 0 ? replay.frames[at] : undefined
 
-  useEffect(() => {
-    if (!running) return undefined
-    const timer = window.setTimeout(() => setIndex((i) => Math.min(i + 1, last)), REPLAY_STEP_MS)
-    return () => window.clearTimeout(timer)
-  }, [running, at, last])
+  const step = (date: string) => (controlled ? onFrameChange(date, 'scrub') : setLocal(date))
+  const choose = (a: ReplayAnnotation, date: string) => {
+    if (onSelectEvent) onSelectEvent(a.key, date)
+    else if (controlled) onFrameChange(date, 'select')
+    else setLocal(date)
+  }
 
-  const frame: ReplayFrameLike | undefined = replay.frames[at]
+  const first = replay.date_from ?? replay.frames[0]?.date
+  const lastDate = replay.date_to ?? replay.frames.at(-1)?.date
   const stored = frame ? view.values[at].size : 0
-  // A manual step stops playback.
-  const go = (i: number) => {
-    setPlaying(false)
-    setIndex(Math.max(0, Math.min(i, last)))
-  }
-
+  const known = current === null ? 0 : annotations.filter((a) => a.date <= current).length
   return (
     <div className={styles.block}>
       {title && <BlockHeading level={headingLevel}>{title}</BlockHeading>}
@@ -73,61 +85,39 @@ export function MarketReplayBlock({ replay, focus, onOpenSource, height = 280, t
           {REPLAY_LABEL}
         </Badge>
         <DataClassBadge value={replay.data_class} size="sm" />
+        {(replay.context.demo || replay.demo) && <DemoBadge />}
         <span className={styles.muted}>
-          {replay.product_key} · {replay.price_type}
+          {replay.context.dataset_label ?? replay.context.dataset_id} · {replay.product_key} · {PRICE_TYPE_UZ[replay.price_type] ?? replay.price_type}
+          {view.unit && ` · ${view.unit}`} · kuzatuv sanalari bo‘yicha
+          {first && lastDate && ` · ${formatDate(first)} – ${formatDate(lastDate)}`}
         </span>
       </p>
-      {!frame ? (
+      {!frame || current === null ? (
         <p className={styles.muted}>Bu oynada takrorlanadigan kun yo‘q.</p>
       ) : (
         <>
-          <div className={styles.replayControls}>
-            <Button size="sm" variant="tertiary" onPress={() => go(0)} isDisabled={at === 0}>
-              Boshiga
-            </Button>
-            <IconButton size="sm" variant="secondary" icon="chevron-left" label="Oldingi kun" onPress={() => go(at - 1)} isDisabled={at === 0} />
-            {!reduced && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onPress={() => {
-                  if (running) setPlaying(false)
-                  else {
-                    if (atEnd) setIndex(0)
-                    setPlaying(true)
-                  }
-                }}
-              >
-                {running ? 'To‘xtatish' : 'Ijro etish'}
-              </Button>
-            )}
-            <IconButton size="sm" variant="secondary" icon="chevron-right" label="Keyingi kun" onPress={() => go(at + 1)} isDisabled={atEnd} />
-            <label className={styles.replaySliderLabel} htmlFor={sliderId}>
-              Kun
-            </label>
-            <input
-              id={sliderId}
-              className={styles.replaySlider}
-              type="range"
-              min={0}
-              max={Math.max(last, 0)}
-              step={1}
-              value={at}
-              aria-valuetext={formatDate(frame.date)}
-              onChange={(e) => go(Number(e.target.value))}
-            />
-          </div>
-          {reduced && <p className={styles.note}>Harakatni kamaytirish yoqilgan: avtomatik ijro o‘chirilgan, kunlarni qadam-baqadam ko‘ring.</p>}
-          <p className={styles.text} aria-live={running ? 'off' : 'polite'}>
-            <strong>{formatDate(frame.date)}</strong> · {formatNumber(at + 1)} / {formatNumber(last + 1)} kun ·{' '}
-            {frame.trading_day ? `${formatNumber(stored)} ta qatorda saqlangan narx` : 'savdo bo‘lmagan kun'}
-            {!frame.trading_day && stored > 0 && ` (${formatNumber(stored)} ta qatorda shu sanaga yozilgan narx)`}
-          </p>
+          {requested !== null && !honoured && (
+            <p className={styles.note}>{formatDate(requested)} bu qatorlarda kuzatuv sanasi emas: takrorlash birinchi kuzatuv sanasidan ko‘rsatilmoqda.</p>
+          )}
+          <ReplayController
+            key={generation}
+            dates={recorded}
+            current={current}
+            onStep={step}
+            annotations={annotations}
+            selectedEvent={selectedEvent}
+            onSelectAnnotation={choose}
+            detail={
+              frame.trading_day
+                ? `${formatNumber(stored)} ta qatorda saqlangan narx`
+                : `savdo bo‘lmagan kun (${formatNumber(stored)} ta qatorda shu sanaga yozilgan narx)`
+            }
+          />
           <Chart
             height={height}
-            ariaLabel={`${REPLAY_LABEL}, ${view.unit}: ${followed.map((k) => view.labels.get(k) ?? k).join(', ')}; ${formatDate(replay.frames[0].date)} – ${formatDate(frame.date)}. Kun qiymatlari quyidagi jadvalda.`}
-            deps={[replay, followed.join('\u0001'), at]}
-            build={(theme, base) => buildReplayTimeline(replay, view, followed, at, theme, base)}
+            ariaLabel={`${REPLAY_LABEL}, ${view.unit}: ${followed.map((k) => view.labels.get(k) ?? k).join(', ')}; ${formatDate(replay.frames[0].date)} – ${formatDate(frame.date)}${known > 0 ? `; ${formatNumber(known)} ta hodisa belgilangan` : ''}. Kun qiymatlari quyidagi jadvalda.`}
+            deps={[replay, followed.join('\u0001'), at, annotations]}
+            build={(theme, base) => buildReplayTimeline(replay, view, followed, at, theme, base, annotations)}
           />
           <Chart
             height={Math.max(160, Math.round(height * 0.6))}
@@ -160,18 +150,35 @@ export function MarketReplayBlock({ replay, focus, onOpenSource, height = 280, t
   )
 }
 
-/** The signals and episodes known on the current day, with the episode's figures as of that day. */
+/**
+ * The signals and episodes known on the active date, with the episode's figures as of that date; data issues (a scale
+ * break, two prices for one series) apart, never as a rise.
+ */
 function Known({ frame, labels, units }: { frame: ReplayFrameLike; labels: ReadonlyMap<string, string>; units: ReadonlyMap<string, string> }) {
+  const rises = frame.signals.filter((s) => !isDataIssue(s))
+  const issues = frame.signals.filter(isDataIssue)
   if (frame.signals.length === 0 && frame.episodes.length === 0) return <p className={styles.muted}>Shu kungacha bu qatorlarda signal yoki epizod ma’lum emas.</p>
   return (
     <div className={styles.stack}>
-      {frame.signals.length > 0 && (
+      {rises.length > 0 && (
         <>
-          <p className={styles.subhead}>Shu kungacha ma’lum signallar ({formatNumber(frame.signals.length)})</p>
+          <p className={styles.subhead}>Shu kungacha ma’lum signallar ({formatNumber(rises.length)})</p>
           <ul className={styles.list}>
-            {frame.signals.map((s) => (
+            {rises.map((s) => (
               <li key={s.signal_key}>
                 {s.title} · {labels.get(s.series_key) ?? s.series_key} · ustuvorlik: {TIER_UZ[s.priority_tier]}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {issues.length > 0 && (
+        <>
+          <p className={styles.subhead}>Ma’lumot muammolari, narx o‘sishi emas ({formatNumber(issues.length)})</p>
+          <ul className={styles.list}>
+            {issues.map((s) => (
+              <li key={s.signal_key}>
+                {s.title} · {labels.get(s.series_key) ?? s.series_key}
               </li>
             ))}
           </ul>

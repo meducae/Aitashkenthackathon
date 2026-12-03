@@ -497,3 +497,18 @@ def test_report_jobs_are_visible_only_to_those_who_see_the_case(engine, actor) -
         for malformed in ([str(cid)], str(cid), None):  # never a 500 on a payload that is not an object
             assert not api.job_visible(conn, owner, {"kind": "investigations.report", "payload": malformed})
         assert api.job_visible(conn, outsider, {"kind": "surveillance.run", "payload": {}})  # not judged here
+
+
+def test_the_report_attributes_every_source_as_its_terms_require(engine, actor, make_signal) -> None:  # type: ignore[no-untyped-def]
+    """Decision 54: uzex.uz requires "Manba: www.uzex.uz" wherever its data is used; the report names every distinct
+    source of the case's data with the catalog's line and link, and a dataset outside the catalog as an upload."""
+    analyst = actor(["analyst"])
+    uzex = UUID(_create(engine, analyst, [make_signal(dataset_id="uzex_monitoring")], "Birja kuzatuvi").id)
+    upload = UUID(_create(engine, analyst, [make_signal(dataset_id="csv_0123abcd")], "Yuklangan fayl").id)
+    when = datetime(2026, 12, 3, tzinfo=UTC)
+    with engine.connect() as conn:
+        html, _ = report.render(conn, uzex, analyst, None, when)
+        other, _ = report.render(conn, upload, analyst, None, when)
+    assert html.count("Manba: www.uzex.uz") == 1  # one line per source, however many items use it
+    assert '<a href="https://uzex.uz/home/monitoring">' in html
+    assert "www.uzex.uz" not in other and "Yuklangan CSV/XLSX fayl" in other

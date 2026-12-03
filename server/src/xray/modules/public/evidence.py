@@ -173,11 +173,17 @@ Formula: {formula}
 Hisob: {snapshot} snapshoti, metod {method} v{version}.
 
 Qanday tekshiriladi:
-1. sources.csv dagi har bir manbani oching (url) yoki saqlangan faylni sha256 bo‘yicha solishtiring.
-2. rows.csv dagi har bir qatorni o‘sha faylning `line`-qatorida toping: CSV faylda faylning o‘z qatori (sarlavha = 1),
-   HTML sahifa jadvalida sarlavhadan keyingi qator tartibi (birinchi ma’lumot qatori = 1).
+1. sources.csv dagi sha256 — serverda saqlangan nusxaning xeshi. To‘plamda xom fayllar yo‘q. Manba sahifasini qayta
+   yuklash bayt-bayt bir xil nusxa bermaydi (sahifa har javobga o‘z tekshiruv belgisini qo‘shadi), shuning uchun
+   saqlangan nusxa bilan solishtirish serverda bajariladi: {verify}
+2. rows.csv dagi har bir qatorni manba faylida `line` bo‘yicha toping:
+   - CSV: faylning o‘z qatori (sarlavha = 1);
+   - HTML jadval: saqlangan sahifadagi sarlavhadan keyingi qator tartibi (birinchi ma’lumot qatori = 1). uzex.uz
+     jadvalni sahifalarga bo‘lib beradi va o‘z «№» raqamini sahifalar bo‘ylab davom ettiradi, shuning uchun jonli
+     sahifada qatorni `label` ustunidagi nom bo‘yicha toping: u manba yozganidek;
+   - XLSX: varaqdagi qator raqami, Excel ko‘rsatganidek;
+   - JSON: yozuvning ro‘yxatdagi o‘rni (birinchisi = 1).
 3. Formulani shu qiymatlar bilan hisoblang va {precision} kasr xonasigacha yaxlitlang: natija {shown} bo‘lishi kerak.
-Serverda: {verify}
 """
 
 

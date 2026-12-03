@@ -14,13 +14,13 @@ import { formatDate } from '../../lib/format'
 import {
   cellOf,
   columnOf,
-  dayToDate,
   formatCell,
   formatInterval,
   numOf,
   pairDescriptor,
   periodsOf,
   rowAt,
+  shocksActiveIn,
   sideBySide,
   tableOf,
   TARGET_LABEL_UZ,
@@ -153,16 +153,11 @@ export function Playback({ scenario, baseline, compare, product, freq, startDate
     yLabel: 'Narx',
     lo: 'price_wavg_lo',
     hi: 'price_wavg_hi',
-    marker: { x: current, label: formatDate(current) },
+    // The date is in the transport above the chart; a label on the line would cover the axis name at the first frame.
+    marker: { x: current, label: '' },
   })
 
-  const activeShocks = startDate
-    ? shocks.filter((s) => {
-        const from = dayToDate(startDate, s.start_day)
-        const to = s.end_day != null ? dayToDate(startDate, s.end_day) : null
-        return current >= from && (to === null || current <= to)
-      })
-    : []
+  const activeShocks = startDate ? shocksActiveIn(shocks, startDate, current, freq) : []
 
   const diffTable = tableOf(compare ?? undefined, 'differences')
   const diffRow = diffTable ? rowAt(diffTable, current, product) : undefined
@@ -208,15 +203,7 @@ export function Playback({ scenario, baseline, compare, product, freq, startDate
         />
       </div>
 
-      {activeShocks.length > 0 && (
-        <p className={styles.shockLine}>
-          <Icon name="flask" size={16} />
-          Faol ssenariy zarbalari: {activeShocks.map((s) => TARGET_LABEL_UZ[s.target]).join(', ')}
-        </p>
-      )}
-
-      <PriceChain scenario={scenario} baseline={baseline} period={current} product={product} />
-
+      <SimChart descriptor={descriptor} table={chart} height={360} />
       {diffTable && diffRow && (
         <p className={styles.diffLine}>
           {unit.on} ssenariy − bazaviy (juftlangan replikatsiyalar):{' '}
@@ -225,15 +212,21 @@ export function Playback({ scenario, baseline, compare, product, freq, startDate
           {formatInterval(numOf(diffTable, diffRow, 'diff_pct_lo'), numOf(diffTable, diffRow, 'diff_pct_hi'), columnOf(diffTable, 'diff_pct'), 2)}
         </p>
       )}
-
-      <SimChart descriptor={descriptor} table={chart} height={300} />
+      {activeShocks.length > 0 && (
+        <p className={styles.shockLine}>
+          <Icon name="flask" size={16} />
+          Faol ssenariy zarbalari: {activeShocks.map((s) => TARGET_LABEL_UZ[s.target]).join(', ')}
+        </p>
+      )}
+      <PriceChain scenario={scenario} baseline={baseline} period={current} product={product} />
     </div>
   )
 }
 
 /**
  * The price-propagation chain at one stored period (a day of the day table, or a week of the week table): baseline and
- * scenario side by side at every layer, each layer only when the result carries its column. Shared with the dashboard.
+ * scenario side by side at every layer, each layer only when the result carries its column. One signal path in causal
+ * order that lays itself out by its own width (a row of stages, or a column). Shared with the dashboard.
  */
 export function PriceChain({
   scenario,
@@ -247,11 +240,13 @@ export function PriceChain({
   product: string | null
 }) {
   return (
-    <ol className={styles.chain} aria-label={`Narx tarqalishi, ${formatDate(period)}`}>
-      {STAGES.map((stage) => (
-        <ChainStage key={stage.id} stage={stage} scenario={scenario} baseline={baseline} period={period} product={product} />
-      ))}
-    </ol>
+    <div className={styles.chainBox}>
+      <ol className={styles.chain} aria-label={`Narx tarqalishi, ${formatDate(period)}`}>
+        {STAGES.map((stage) => (
+          <ChainStage key={stage.id} stage={stage} scenario={scenario} baseline={baseline} period={period} product={product} />
+        ))}
+      </ol>
+    </div>
   )
 }
 
@@ -282,40 +277,42 @@ function ChainStage({
         <Icon name={stage.icon} size={20} />
         <span>{stage.title}</span>
       </span>
-      <dl className={styles.stageValues}>
-        {bTable && (
-          <div>
-            <dt>Bazaviy</dt>
-            <dd>{formatCell(value(bTable, bRow, stage.column), col)}</dd>
-          </div>
-        )}
-        <div>
-          <dt>Ssenariy</dt>
-          <dd>
-            <strong>{formatCell(value(sTable, sRow, stage.column), col)}</strong>
-          </dd>
-        </div>
-        {stage.lo && stage.hi && sRow && columnOf(sTable, stage.lo) && (
-          <div>
-            <dt>Oraliq</dt>
-            <dd>{formatInterval(value(sTable, sRow, stage.lo), value(sTable, sRow, stage.hi), col)}</dd>
-          </div>
-        )}
-        {stage.extra?.map((x) =>
-          columnOf(sTable, x.column) && sRow ? (
-            <div key={x.column}>
-              <dt>{x.label}</dt>
-              <dd>{formatCell(value(sTable, sRow, x.column), columnOf(sTable, x.column))}</dd>
+      <div className={styles.stageDetail}>
+        <dl className={styles.stageValues}>
+          {bTable && (
+            <div>
+              <dt>Bazaviy</dt>
+              <dd>{formatCell(value(bTable, bRow, stage.column), col)}</dd>
             </div>
-          ) : null,
+          )}
+          <div>
+            <dt>Ssenariy</dt>
+            <dd>
+              <strong>{formatCell(value(sTable, sRow, stage.column), col)}</strong>
+            </dd>
+          </div>
+          {stage.lo && stage.hi && sRow && columnOf(sTable, stage.lo) && (
+            <div>
+              <dt>Oraliq</dt>
+              <dd>{formatInterval(value(sTable, sRow, stage.lo), value(sTable, sRow, stage.hi), col)}</dd>
+            </div>
+          )}
+          {stage.extra?.map((x) =>
+            columnOf(sTable, x.column) && sRow ? (
+              <div key={x.column}>
+                <dt>{x.label}</dt>
+                <dd>{formatCell(value(sTable, sRow, x.column), columnOf(sTable, x.column))}</dd>
+              </div>
+            ) : null,
+          )}
+        </dl>
+        {stage.note && <span className={styles.stageNote}>{stage.note}</span>}
+        {stage.id === 'price' && sRow && cellOf(sTable, sRow, 'price_p10') !== null && (
+          <span className={styles.stageNote}>
+            Agentlar 10–90%: {formatInterval(value(sTable, sRow, 'price_p10'), value(sTable, sRow, 'price_p90'), col)}
+          </span>
         )}
-      </dl>
-      {stage.note && <span className={styles.stageNote}>{stage.note}</span>}
-      {stage.id === 'price' && sRow && cellOf(sTable, sRow, 'price_p10') !== null && (
-        <span className={styles.stageNote}>
-          Agentlar 10–90%: {formatInterval(value(sTable, sRow, 'price_p10'), value(sTable, sRow, 'price_p90'), col)}
-        </span>
-      )}
+      </div>
     </li>
   )
 }

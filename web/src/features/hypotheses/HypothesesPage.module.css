@@ -151,10 +151,6 @@
     padding: var(--tz-space-1);
     margin: calc(-1 * var(--tz-space-1));
   }
-
-  .lower {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  }
 }
 
 /* Facts of the event: a dense definition grid. */
@@ -199,6 +195,8 @@
 
 /* Dense analytical tables in a hairline frame with 8 px corners. */
 .frame {
+  /* Positioned, so absolutely placed descendants (visually hidden captions) stay inside the scroll box. */
+  position: relative;
   min-width: 0;
   overflow-x: auto;
   border: var(--tz-border-width) solid var(--tz-color-border);
@@ -212,7 +210,9 @@
 
 .table {
   width: 100%;
-  border-collapse: collapse;
+  /* Separate borders with no spacing look the same, and each cell keeps its own border when the row header sticks. */
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: var(--tz-text-sm);
 }
 
@@ -239,6 +239,35 @@
 
 .table tr[data-selected] > * {
   background: var(--tz-brand-subtle);
+}
+
+/* The row header stays in view while a wide table scrolls sideways (the matrix needs about 61 rem). */
+.frame .table thead th:first-child,
+.frame .table tbody th[scope='row'] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--tz-color-surface);
+  box-shadow: inset calc(-1 * var(--tz-border-width)) 0 0 var(--tz-color-border);
+}
+
+.frame .table thead th:first-child {
+  background: var(--tz-color-surface-sunken);
+}
+
+.frame .table tbody tr[data-selected] > th[scope='row'] {
+  background: var(--tz-brand-subtle);
+}
+
+@media (min-width: 768px) {
+  .frame .table tbody th[scope='row'] {
+    min-width: 11rem;
+  }
+
+  /* Prose cells wide enough to keep rows short; the frame scrolls sideways with the row header in view. */
+  .table .textCell {
+    min-width: 15rem;
+  }
 }
 
 .table .num {
@@ -285,6 +314,11 @@
   color: var(--tz-color-ink-2);
   font: var(--tz-weight-regular) var(--tz-text-xs) / 1.4 var(--tz-font-mono);
   overflow-wrap: anywhere;
+}
+
+/* Method ids break only where the markup allows (after a dot), never inside a word. */
+.methodId {
+  overflow-wrap: normal;
 }
 
 .list {
@@ -442,6 +476,51 @@ a.flowLink:focus-visible {
   outline: 2px solid var(--tz-color-focus);
   outline-offset: 2px;
   border-radius: var(--tz-radius-xs);
+}
+
+/* Replay annotations: one chip per event, its mark coloured as its line on the timeline. */
+.annotationList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2);
+  margin: var(--tz-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.annotationList .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  max-inline-size: 100%;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+
+.annotationList .chip[aria-current='true'] {
+  border-color: var(--tz-color-primary);
+  box-shadow: inset 0 0 0 1px var(--tz-color-primary);
+}
+
+.annotationMark {
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--tz-color-ink-3);
+}
+
+.chip[data-kind='signal'] .annotationMark {
+  background: var(--tz-color-warning-fill);
+}
+
+.chip[data-kind='episode'] .annotationMark {
+  background: var(--tz-chart-role-benchmark);
+}
+
+.chip[data-kind='data_issue'] .annotationMark {
+  border: 1px dashed var(--tz-color-ink-3);
+  background: transparent;
 }
 
 /* Shared blocks. */

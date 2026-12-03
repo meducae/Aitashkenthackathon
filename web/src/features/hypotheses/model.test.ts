@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { CASE, explanation, MATRIX, oe, ROWS, row } from './fixtures.test-helpers'
 import { isMarketId } from './marketId'
 import { matrixRows } from './blocks/adapters'
-import { assessmentCounts, decompositionOf, eventMarkers, eventSourceOf, filterRows, movementOf, scopeEventOf, stateTally, supportedTogether } from './model'
+import { ApiProblem } from '../../api/client'
+import { assessmentCounts, decompositionOf, eventMarkers, eventSourceOf, filterRows, movementOf, priceTypeChoices, scopeEventOf, stateTally, supportedTogether } from './model'
 import { assessmentOf, EVALUATION_STATUS } from './status'
 
 describe('observed against expected', () => {
@@ -115,5 +116,22 @@ describe('hypotheses summary for the case page', () => {
       }, []),
     )
     expect(tally.reduce((n, t) => n + t.ids.length, 0)).toBe(ROWS.length)
+  })
+})
+
+describe('price type choice for an interval event', () => {
+  const problem = (extra: Record<string, unknown>) =>
+    new ApiProblem({ title: 'Unprocessable', status: 422, detail: 'Qatorda bir nechta narx turi bor', code: 'price_type_required', ...extra })
+
+  it('lists the server’s price types once each, trimmed, in its order', () => {
+    expect(priceTypeChoices(problem({ price_types: 'executed, initial_offered,executed , ' }))).toEqual(['executed', 'initial_offered'])
+  })
+
+  it('offers nothing for any other problem, a missing list or a non-problem error', () => {
+    expect(priceTypeChoices(problem({ code: 'unknown_product_key', price_types: 'executed' }))).toEqual([])
+    expect(priceTypeChoices(problem({}))).toEqual([])
+    expect(priceTypeChoices(problem({ price_types: ['executed'] }))).toEqual([])
+    expect(priceTypeChoices(new Error('price_type_required'))).toEqual([])
+    expect(priceTypeChoices(null)).toEqual([])
   })
 })

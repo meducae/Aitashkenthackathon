@@ -426,6 +426,12 @@ def test_evidence_lists_the_rows_the_formula_and_a_pack(anonymous, engine, snaps
     assert [(r["role"], r["obs_date"], r["value"], r["line"]) for r in rows][0] == (
         "start", "2026-10-19", "11895000.0000", "2",
     )  # fmt: skip
+    readme = z.read(f"{number_id}/README.txt").decode()
+    # The sha256 names the server's stored copy (a re-fetch never matches byte for byte; the pack holds no raw files),
+    # and the line rule covers every source format the numbers come from.
+    assert "serverda saqlangan nusxaning xeshi" in readme and f"xray verify {number_id}" in readme
+    assert all(kind in readme for kind in ("- CSV:", "- HTML jadval:", "- XLSX:", "- JSON:"))
+    assert "«№»" in readme and "`label`" in readme
     method = json.loads(z.read(f"{number_id}/method.json"))
     assert method["shown"] == "+0,21%" and "rows" not in method
     assert (

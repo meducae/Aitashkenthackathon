@@ -225,6 +225,17 @@ DEFAULTS: tuple[Parameter, ...] = (
         "Agentlar xarid shartlari tarqoqligi.",
     ),
     _p(
+        "location_dispersion_sd",
+        "agent",
+        0.0,
+        "log",
+        0.0,
+        1.0,
+        "Hududlar (tumanlar) xarajat darajasi tarqoqligi: hududdagi barcha savdo nuqtalari birlik tannarxining umumiy "
+        "ko‘paytuvchisi (ijara, logistika, mahalliy yetkazib beruvchilar), log-normal; hududlar bo‘yicha geometrik o‘rtachasi 1. "
+        "0 — hududlar o‘rtasida xarajat farqi yo‘q.",
+    ),
+    _p(
         "adjustment_speed_dispersion",
         "agent",
         0.3,

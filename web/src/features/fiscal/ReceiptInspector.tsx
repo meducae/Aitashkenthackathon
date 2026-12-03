@@ -86,6 +86,7 @@ function ReviewForm({ id, manual }: { id: string; manual: boolean }) {
   )
 }
 
+/** A receipt of the synthetic sample (Namuna ma’lumot) is shown read-only: a review decision is for real receipts. */
 function Detail({ receipt }: { receipt: ReceiptDetail }) {
   const { can } = useAuth()
   const payments = Object.entries(receipt.payments ?? {}).filter(([, v]) => v !== null)
@@ -176,7 +177,7 @@ function Detail({ receipt }: { receipt: ReceiptDetail }) {
           </ul>
         </>
       )}
-      {can('fiscal.review') && (
+      {can('fiscal.review') && receipt.provenance !== 'synthetic_evaluation' && (
         <>
           <h4 className={styles.inspectorHeading}>Ishonchlilik qarori</h4>
           <ReviewForm id={receipt.id} manual={manual} />
@@ -190,19 +191,22 @@ function Detail({ receipt }: { receipt: ReceiptDetail }) {
  * The inspector's content for one receipt. `provenance` is the data class of the selected path: a receipt of the other
  * path (a hand-edited ?chek=) is not shown there, because the two classes are never mixed in one view. `onClose` adds
  * the side panel's head (a drawer has its own); `autoFocus` moves focus to that head when a user opened the receipt.
+ * `demo` reads the receipt from the synthetic sample instead of the operational store.
  */
 export function ReceiptInspector({
   id,
   provenance,
+  demo = false,
   onClose,
   autoFocus = false,
 }: {
   id: string
   provenance: string
+  demo?: boolean
   onClose?: () => void
   autoFocus?: boolean
 }) {
-  const receiptQ = useReceipt(id)
+  const receiptQ = useReceipt(id, demo)
   const state = queryState(receiptQ, 'Chek', 'fiscal.read')
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -211,8 +215,8 @@ export function ReceiptInspector({
   const receipt = receiptQ.data
   let body
   if (state) body = state
-  else if (!receipt) body = <Skeleton shape="block" height="10rem" />
-  else if (String(receipt.provenance) !== provenance) {
+  else if (receipt === undefined) body = <Skeleton shape="block" height="10rem" />
+  else if (receipt === null || String(receipt.provenance) !== provenance) {
     body = (
       <Notice tone="warning" title="Bu chek tanlangan manbaga tegishli emas">
         Har bir manba alohida ma’lumot sinfi va ular bitta ko‘rinishda aralashtirilmaydi. Chekni o‘z manbasida oching.

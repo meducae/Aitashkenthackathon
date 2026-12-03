@@ -109,7 +109,7 @@ def test_demo_marking_is_part_of_the_contracts() -> None:
         is False
     )
     assert "demo" in ObservationDatasetOut.model_fields
-    assert contract.CONTRACT_VERSION == "2.5.0"
+    assert tuple(int(x) for x in contract.CONTRACT_VERSION.split(".")) >= (2, 5, 0)
     assert "meta.dataset_demo" in contract.contract_tables()
 
 

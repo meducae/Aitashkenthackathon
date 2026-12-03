@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import Field, field_validator
 
 from xray.contracts.fiscal import ReceiptDetail
+from xray.contracts.results import AnalyticResult
 from xray.core.schemas import ApiModel, DecimalStr, Provenance
 
 
@@ -97,10 +98,11 @@ class ImportOut(ApiModel):
 
 
 class FiscalSourceOut(ApiModel):
-    """One input path: its data class and integration state, and the real counts in the operational store."""
+    """One input path: its data class and integration state, and the real counts in the operational store. Path
+    `demo` is the synthetic sample (FiscalDemoOut.source), counted from the sample itself."""
 
     source_id: str
-    path: Literal["authorized_export", "receipt_check"]
+    path: Literal["authorized_export", "receipt_check", "demo"]
     dataset_id: str
     provenance: Provenance
     integration_state: str  # from src.sources (sources catalogue)
@@ -175,3 +177,26 @@ class ReceiptDetailOut(ReceiptDetail):
     receipt_link: str | None
     payments: dict[str, DecimalStr | None]
     line_details: list[LineDetailOut]
+
+
+class DemoGeneratorOut(ApiModel):
+    generator_id: str
+    version: str
+    seed: int
+    identifier_prefix: str  # every synthetic identifier starts with it
+    note_uz: str
+
+
+class FiscalDemoOut(ApiModel):
+    """Namuna ma’lumot (decision 53): the synthetic receipt sample a path without receipts shows on /cheklar, class
+    synthetic_evaluation throughout. Receipts are generated; their signals, states, integrity summary and price band
+    are computed by the real engine and analytics (modules/fiscal/demo.py). Never stored, never mixed with observed
+    receipts, never sent to the model provider."""
+
+    generator: DemoGeneratorOut
+    source: FiscalSourceOut
+    receipts: list[ReceiptDetailOut]  # newest first, as the ledger lists
+    integrity: AnalyticResult
+    series: AnalyticResult
+    sampling: AnalyticResult
+    impact: AnalyticResult

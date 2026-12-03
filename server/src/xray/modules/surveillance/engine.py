@@ -18,8 +18,10 @@ Episode modes (min_move m: an increase needs r > 0 and r >= m; |r| < m is "below
 In both tolerant modes small moves are tolerated only while the price stays within m % of the episode's running high:
 a drift of m % or more below it ends the episode (so several below-minimum decreases cannot turn an upward episode
 into a fall, and R stays positive).
-In every mode a change across more than max_gap_trading_days missing trading days ends the running episode (such a
-change may still start a new one, whose missing days are recorded). An episode is `ongoing` when nothing has ended it
+In every mode a change across more than max_gap_trading_days missing trading days ends the running episode and belongs
+to no episode, not even as an opening increase: the next episode starts from the first point after the gap, so R never
+spans unobserved months (review B-1; before price_episode v3 such a change could open an episode whose before point
+lay any distance in the past). An episode is `ongoing` when nothing has ended it
 by the evaluation date, and the series has at most max_gap_trading_days missing trading days after its last point."""
 
 from __future__ import annotations
@@ -32,9 +34,11 @@ from typing import Literal
 
 from xray.contracts.surveillance import EpisodeMode
 
-ChangeKind = Literal["up", "down", "unchanged", "below_min"]
+ChangeKind = Literal["up", "down", "unchanged", "below_min", "scale_break"]
 WEEKDAY_RULE = "weekday_rule"  # calendar basis when no official schedule is stored
 EpisodeStatus = Literal["ongoing", "closed"]
+# directive 11 §20: the frequency of a series' stored observations (obs.price_observations.freq); every chart states it
+Frequency = Literal["day", "week", "month"]
 HUNDRED = Decimal(100)
 
 
@@ -73,6 +77,9 @@ class DayPoint:
     obs_date: date
     price: Decimal
     observation_ids: tuple[str, ...]
+    # decision 69: a reviewer accepted the scale break into this point as a valid extreme (data's record-decision
+    # queue, meta.quality_findings); the step then counts as a price move
+    reviewed_extreme: bool = False
 
 
 @dataclass
@@ -86,7 +93,10 @@ class Series:
     price_unit_label: str
     points: list[DayPoint]
     excluded_rows: int = 0  # ineligible rows, and rows with a price <= 0 (never divided by)
+    # price_data_guard: days with several prices where the source publishes one per day; such a day has no point
+    conflict_days: tuple[tuple[date, tuple[Decimal, ...], tuple[str, ...]], ...] = ()
     region_label: str | None = None
+    frequency: Frequency = "day"  # the stored observations' frequency (data.SeriesFilter.freq)
 
 
 class TradingCalendar:
@@ -160,17 +170,29 @@ def classify(new: Decimal, old: Decimal, min_move_pct: float) -> ChangeKind:
     return "up" if pct > 0 else "down"
 
 
-def compute_changes(points: list[DayPoint], calendar: TradingCalendar, min_move_pct: float) -> list[Change]:
-    """One change per pair of consecutive observed points; the kind is classify()'s, with the ratio computed once."""
+def compute_changes(
+    points: list[DayPoint], calendar: TradingCalendar, min_move_pct: float, max_ratio: float | None = None
+) -> list[Change]:
+    """One change per pair of consecutive observed points; the kind is classify()'s, with the ratio computed once.
+    With max_ratio (price_data_guard), a price of max_ratio times the previous one or more, or 1/max_ratio of it or
+    less, is a "scale_break": a unit or contract mix-up in the data, never a price move."""
     changes: list[Change] = []
     kind: ChangeKind
+    limit = Decimal(str(max_ratio)) if max_ratio else None
     for i in range(1, len(points)):
         prev, cur = points[i - 1], points[i]
         if cur.price == prev.price:
             pct, kind = 0.0, "unchanged"
         else:
             pct = pct_change(cur.price, prev.price)
-            kind = "below_min" if abs(pct) < min_move_pct else ("up" if pct > 0 else "down")
+            if (
+                limit is not None
+                and not cur.reviewed_extreme
+                and (cur.price >= prev.price * limit or cur.price * limit <= prev.price)
+            ):
+                kind = "scale_break"
+            else:
+                kind = "below_min" if abs(pct) < min_move_pct else ("up" if pct > 0 else "down")
         changes.append(
             Change(
                 index=i,
@@ -197,10 +219,10 @@ class EpisodeParams:
 
 def resets_episodes(c: Change, params: EpisodeParams) -> bool:
     """After this change find_episodes' state no longer depends on earlier points: a decrease or a gap always ends an
-    episode (and a gap followed by an increase starts one at this change), and in strict mode so does any non-increase.
+    episode (and a change across a gap belongs to no episode), and in strict mode so does any non-increase.
     A bounded load is exact for every episode that starts at or after such a change."""
     return (
-        c.kind == "down"
+        c.kind in ("down", "scale_break")
         or c.missing_between > params.max_gap_trading_days
         or (params.mode == "strict" and c.kind != "up")
     )
@@ -221,8 +243,12 @@ class EpisodeSpan:
     observed_days: int  # points in [start_date, end_date]
     calendar_days: int  # end_date - start_date + 1
     missing_trading_days: int  # trading days in (before_date, end_date] without an observation
+    largest_gap_trading_days: int  # the longest single gap among them (review B-1 acceptance)
     status: EpisodeStatus
     observation_ids: tuple[str, ...]  # the before point and every point of the episode
+    closed_on: date | None = (
+        None  # the date of the change that ended it; None while it runs at the data's end
+    )
 
 
 def find_episodes(
@@ -236,13 +262,17 @@ def find_episodes(
     spans: list[EpisodeSpan] = []
     cur: dict[str, int] | None = None
 
-    def close(state: dict[str, int], status: EpisodeStatus) -> None:
-        spans.append(_span(points, changes, state, status))
+    def close(state: dict[str, int], status: EpisodeStatus, on: date | None = None) -> None:
+        spans.append(_span(points, changes, state, status, on))
 
     for c in changes:
-        if cur is not None and c.missing_between > params.max_gap_trading_days:
-            close(cur, "closed")
-            cur = None
+        # a change across a long gap (review B-1) or a scale break (price_data_guard) ends the running episode and
+        # belongs to no episode
+        if c.missing_between > params.max_gap_trading_days or c.kind == "scale_break":
+            if cur is not None:
+                close(cur, "closed", c.obs_date)
+                cur = None
+            continue
         if c.kind == "up":
             if cur is None:
                 cur = {
@@ -261,18 +291,18 @@ def find_episodes(
                     cur["high"] = c.index
         elif c.kind == "down":
             if cur is not None:
-                close(cur, "closed")
+                close(cur, "closed", c.obs_date)
                 cur = None
         elif cur is not None:  # unchanged or below the minimum move
             if params.mode == "strict":
-                close(cur, "closed")
+                close(cur, "closed", c.obs_date)
                 cur = None
             else:
                 cur["flat"] += 1
                 floor = points[cur["high"]].price * (1 - Decimal(str(params.min_move_pct)) / 100)
                 drifted = params.min_move_pct > 0 and c.price <= floor
                 if drifted or (params.mode == "flat_interrupted" and cur["flat"] > params.max_flat_run):
-                    close(cur, "closed")
+                    close(cur, "closed", c.obs_date)
                     cur = None
     if cur is not None:
         last = points[-1].obs_date
@@ -281,8 +311,29 @@ def find_episodes(
     return spans
 
 
+def span_as_of(
+    points: list[DayPoint], changes: list[Change], span: EpisodeSpan, last_index: int, status: EpisodeStatus
+) -> EpisodeSpan:
+    """The episode as known when points[last_index] was the latest point (Market Replay): the same before and start
+    points, the increases up to that point. find_episodes only looks back, so this equals its result on the prefix
+    points[: last_index + 1]; requires span.start_index <= last_index."""
+    upto = min(span.end_index, last_index)
+    ups = [i for i in range(span.start_index, upto + 1) if changes[i - 1].kind == "up"]
+    state = {
+        "before": span.before_index,
+        "start": span.start_index,
+        "last_up": ups[-1],
+        "increases": len(ups),
+    }
+    return _span(points, changes, state, status)
+
+
 def _span(
-    points: list[DayPoint], changes: list[Change], s: dict[str, int], status: EpisodeStatus
+    points: list[DayPoint],
+    changes: list[Change],
+    s: dict[str, int],
+    status: EpisodeStatus,
+    closed_on: date | None = None,
 ) -> EpisodeSpan:
     before, start, end = points[s["before"]], points[s["start"]], points[s["last_up"]]
     ids: list[str] = []
@@ -302,8 +353,12 @@ def _span(
         observed_days=s["last_up"] - s["start"] + 1,
         calendar_days=(end.obs_date - start.obs_date).days + 1,
         missing_trading_days=sum(c.missing_between for c in changes[s["start"] - 1 : s["last_up"]]),
+        largest_gap_trading_days=max(
+            (c.missing_between for c in changes[s["start"] - 1 : s["last_up"]]), default=0
+        ),
         status=status,
         observation_ids=tuple(ids),
+        closed_on=closed_on,
     )
 
 
@@ -338,7 +393,11 @@ class SwingPoint:
 
 
 def sharp_swings(
-    points: list[DayPoint], rates: RateTable, window_days: int, max_reference_lag_days: int
+    points: list[DayPoint],
+    rates: RateTable,
+    window_days: int,
+    max_reference_lag_days: int,
+    breaks: tuple[int, ...] = (),
 ) -> list[SwingPoint]:
     """For every point with a reference: rise = 100 * (P_t / P_ref - 1), where P_ref is the last observation on or
     before t - window_days and at most max_reference_lag_days older than that day. Flagged when rise >= the base
@@ -349,6 +408,8 @@ def sharp_swings(
         target = p.obs_date - timedelta(days=window_days)
         j = bisect.bisect_right(dates, target) - 1
         if j < 0 or (target - dates[j]).days > max_reference_lag_days:
+            continue
+        if any(j < b <= i for b in breaks):  # a window across a scale break (price_data_guard) is not a rise
             continue
         rise = pct_change(p.price, points[j].price)
         rate = rates.at(p.obs_date)

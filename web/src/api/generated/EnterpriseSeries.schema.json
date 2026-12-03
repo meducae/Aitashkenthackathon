@@ -311,7 +311,9 @@
        "episode",
        "sudden_increase",
        "sharp_price_swing",
-       "below_min_move"
+       "below_min_move",
+       "scale_break",
+       "data_conflict"
       ],
       "type": "string"
      },
@@ -617,6 +619,16 @@
   },
   "price_unit_label": {
    "title": "Price Unit Label",
+   "type": "string"
+  },
+  "frequency": {
+   "default": "day",
+   "enum": [
+    "day",
+    "week",
+    "month"
+   ],
+   "title": "Frequency",
    "type": "string"
   },
   "points": {

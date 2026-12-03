@@ -1,0 +1,175 @@
+{
+ "$defs": {
+  "MatchDecisionOut": {
+   "properties": {
+    "decision": {
+     "enum": [
+      "approved",
+      "needs_review",
+      "rejected"
+     ],
+     "title": "Decision",
+     "type": "string"
+    },
+    "reason_uz": {
+     "title": "Reason Uz",
+     "type": "string"
+    },
+    "origin": {
+     "enum": [
+      "curated",
+      "analyst"
+     ],
+     "title": "Origin",
+     "type": "string"
+    },
+    "decided_by": {
+     "anyOf": [
+      {
+       "format": "uuid",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Decided By"
+    },
+    "at": {
+     "format": "date-time",
+     "title": "At",
+     "type": "string"
+    }
+   },
+   "required": [
+    "decision",
+    "reason_uz",
+    "origin",
+    "at"
+   ],
+   "title": "MatchDecisionOut",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "match_id": {
+   "format": "uuid",
+   "title": "Match Id",
+   "type": "string"
+  },
+  "source_id": {
+   "title": "Source Id",
+   "type": "string"
+  },
+  "country": {
+   "enum": [
+    "UZ",
+    "KZ",
+    "KG",
+    "RU",
+    "TJ"
+   ],
+   "title": "Country",
+   "type": "string"
+  },
+  "foreign_item": {
+   "title": "Foreign Item",
+   "type": "string"
+  },
+  "foreign_unit": {
+   "title": "Foreign Unit",
+   "type": "string"
+  },
+  "product_id": {
+   "title": "Product Id",
+   "type": "string"
+  },
+  "domestic_dataset_id": {
+   "title": "Domestic Dataset Id",
+   "type": "string"
+  },
+  "domestic_spec_label": {
+   "title": "Domestic Spec Label",
+   "type": "string"
+  },
+  "domestic_price_type": {
+   "title": "Domestic Price Type",
+   "type": "string"
+  },
+  "comparison_unit": {
+   "enum": [
+    "kg",
+    "l",
+    "pcs"
+   ],
+   "title": "Comparison Unit",
+   "type": "string"
+  },
+  "basis_uz": {
+   "title": "Basis Uz",
+   "type": "string"
+  },
+  "spec_notes": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Spec Notes",
+   "type": "array"
+  },
+  "origin": {
+   "enum": [
+    "curated",
+    "analyst"
+   ],
+   "title": "Origin",
+   "type": "string"
+  },
+  "definition_sha256": {
+   "title": "Definition Sha256",
+   "type": "string"
+  },
+  "status": {
+   "enum": [
+    "approved",
+    "needs_review",
+    "rejected"
+   ],
+   "title": "Status",
+   "type": "string"
+  },
+  "history": {
+   "items": {
+    "$ref": "#/$defs/MatchDecisionOut"
+   },
+   "title": "History",
+   "type": "array"
+  },
+  "created_at": {
+   "format": "date-time",
+   "title": "Created At",
+   "type": "string"
+  }
+ },
+ "required": [
+  "match_id",
+  "source_id",
+  "country",
+  "foreign_item",
+  "foreign_unit",
+  "product_id",
+  "domestic_dataset_id",
+  "domestic_spec_label",
+  "domestic_price_type",
+  "comparison_unit",
+  "basis_uz",
+  "spec_notes",
+  "origin",
+  "definition_sha256",
+  "status",
+  "history",
+  "created_at"
+ ],
+ "title": "ProductMatchOut",
+ "type": "object"
+}

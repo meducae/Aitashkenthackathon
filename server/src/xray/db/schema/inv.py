@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     Date,
@@ -61,6 +62,8 @@ cases = Table(
         "entity_ids", JSONB, nullable=False, server_default=text("'[]'::jsonb")
     ),  # the subject; []: the market
     Column("market_id", Text),  # the area an aggregate covers (CaseCreate.market_id)
+    # decision 53: a sample case, set only by `xray investigations seed-demo` (never by CaseCreate)
+    Column("demo", Boolean, nullable=False, server_default=text("false")),
     CheckConstraint(enum_check("status", CASE_STATUSES), name="status"),
     CheckConstraint(enum_check("priority", CASE_PRIORITIES), name="priority"),
     CheckConstraint(enum_check("data_class", DATA_CLASSES), name="data_class"),

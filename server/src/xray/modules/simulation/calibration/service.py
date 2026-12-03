@@ -2,13 +2,14 @@
 
 A request names a snapshot (default: the current one), a calibration window and an independent validation window
 (they must not overlap). The job computes every target in both windows (targets.py), turns the calibration-window
-targets into estimates (direct moment estimators where the model maps one moment to one parameter; simulated moments
-for the dispersion pair, msm.py), checks each estimate against the validation window, and writes one draft parameter
-set per plausible dispersion point. With `activate`, the best set becomes the active set (the previous one retires);
-runs created afterwards use it, runs already created keep the set they recorded.
+targets into estimates (direct moment estimators where the model maps one moment to one parameter, the district cost
+level among them), checks each estimate against the validation window, places the observed cross-district CV against
+the calibrated model (msm.py, a check, not a fit) and writes one draft parameter set. With `activate` it becomes the
+active set (the previous one retires); runs created afterwards use it, runs already created keep the set they recorded.
 
-Parameters without a usable target keep their registry value as a scenario assumption, with the reason. The daily
-seller price-change frequency stays a scenario assumption: none of these aggregates observes it."""
+Parameters without a usable target keep their registry value as a scenario assumption, with the reason; markup and
+procurement dispersion are stated assumptions (no store-level prices identify them). The daily seller price-change
+frequency stays a scenario assumption: none of these aggregates observes it."""
 
 from __future__ import annotations
 
@@ -29,6 +30,12 @@ from xray.core.timeutil import utcnow
 from xray.db.schema import ana, sim
 from xray.modules.ops import jobs
 from xray.modules.simulation.calibration import msm
+from xray.modules.simulation.calibration.admissibility import (
+    Admissibility,
+    calibration_admissibility,
+    data_derived,
+    with_pins,
+)
 from xray.modules.simulation.calibration.targets import Target, Window, all_targets, price_level
 from xray.modules.simulation.parameters import (
     DEFAULTS_BY_NAME,
@@ -39,7 +46,7 @@ from xray.modules.simulation.parameters import (
 )
 
 JOB_KIND = "simulation.calibration"
-METHOD = "direct_moments+simulated_moments.v1"
+METHOD = "direct_moments+district_level+cv_check.v2"
 NOTE_FREQUENCY = (
     "Kunlik sotuvchi darajasidagi narx o‘zgarish chastotasi kalibrlanmadi: agregat manbalar uni kuzatmaydi; "
     "ssenariy farazi bo‘lib qoladi."
@@ -84,7 +91,8 @@ class CalibrationRequest(StrictModel):
     snapshot_id: str | None = None  # default: the current snapshot
     calibration_window: WindowIn
     validation_window: WindowIn
-    # sources cover different periods: a target may use its own pair of independent windows
+    # sources cover different periods: a target may use its own pair of independent windows (district_dispersion's
+    # pair also applies to district_level: the same rows)
     target_windows: dict[
         Literal[
             "monthly_price_growth",
@@ -130,10 +138,12 @@ class CalibrationRunOut(ApiModel):
     targets: dict[str, Any]
     results: dict[str, Any]
     created_at: datetime
+    # a succeeded calibration: are the sources it cites unchanged in the current snapshot (admissibility.py)
+    admissibility: Admissibility | None = None
     data_class: Literal["estimated_parameters"] = "estimated_parameters"
 
 
-def _out(row: Any) -> CalibrationRunOut:
+def _out(row: Any, verdict: Admissibility | None = None) -> CalibrationRunOut:
     return CalibrationRunOut(
         id=str(row["id"]),
         method=row["method"],
@@ -147,6 +157,7 @@ def _out(row: Any) -> CalibrationRunOut:
         targets=dict(row["targets"]),
         results=dict(row["results"]),
         created_at=row["created_at"],
+        admissibility=verdict,
     )
 
 
@@ -166,19 +177,12 @@ ORIGIN_LABELS_UZ = {
     "inherited": "oldingi faol to‘plamdan olindi",
     "default": "ro‘yxatning boshlang‘ich qiymati",
 }
-DATA_DERIVED = ("estimated_from_data", "directly_observed")
 REASON_OTHER_SNAPSHOT_UZ = (
     "Oldingi baho olinmadi: manbasi ({source}) joriy snapshotda ({snapshot}) qayta tasdiqlanmadi — manba endi "
     "ruxsat etilmaydi yoki tekshirib bo‘lmaydi (13-qaror)"
 )
 REASON_REJECTED_NOW_UZ = "Oldingi baho olinmadi: shu kalibrlashdagi yangi baho rad etildi ({reasons})"
 NOTE_GENERAL_LEVEL_UZ = "; mahsulot narx darajasi to‘plamda saqlanmaydi, umumiy price_level qo‘llanadi"
-
-
-def _data_derived(record: dict[str, Any]) -> bool:
-    """Estimated from a dataset (direct estimates, simulated moments, observed price levels), as opposed to a
-    registry default, a stated assumption or a research value."""
-    return record["identifiability"] in DATA_DERIVED or record.get("calibration_date") is not None
 
 
 def _source_snapshot(record: dict[str, Any]) -> str:
@@ -210,7 +214,7 @@ def clean_base(
     carried: list[dict[str, Any]] = []
     origins: dict[str, dict[str, Any]] = {}
     for record in active_records:
-        if _data_derived(record) and _source_snapshot(record) != snapshot_id:
+        if data_derived(record) and _source_snapshot(record) != snapshot_id:
             default = DEFAULTS_BY_NAME.get(str(record["name"]))
             reason = REASON_OTHER_SNAPSHOT_UZ.format(source=record.get("source"), snapshot=snapshot_id)
             origins[str(record["name"])] = _origin(
@@ -251,7 +255,7 @@ def kept_records(
         origin = origins[name]
         default = DEFAULTS_BY_NAME.get(name)
         source = r
-        if name in rejected and _data_derived(r):
+        if name in rejected and data_derived(r):
             reason = REASON_REJECTED_NOW_UZ.format(reasons="; ".join(map(str, rejected[name])))
             if default is None:  # a product price level without its estimate: the general level applies
                 kept_origins[name] = _origin("default", None, reason + NOTE_GENERAL_LEVEL_UZ) | {
@@ -317,14 +321,18 @@ def get_calibration(conn: Connection, run_id: UUID) -> CalibrationRunOut:
     )
     if row is None:
         raise NotFound("Kalibrlash topilmadi.")
-    return _out(row)
+    return _out(row, _verdict(conn, row))
 
 
 def list_calibrations(conn: Connection, limit: int, offset: int) -> tuple[list[CalibrationRunOut], int]:
     t = sim.calibration_runs
     total = int(conn.execute(select(func.count()).select_from(t)).scalar_one())
     rows = conn.execute(select(t).order_by(desc(t.c.created_at)).limit(limit).offset(offset)).mappings()
-    return [_out(r) for r in rows], total
+    return [_out(r, _verdict(conn, r)) for r in rows], total
+
+
+def _verdict(conn: Connection, row: Any) -> Admissibility | None:
+    return calibration_admissibility(conn, row["id"]) if row["status"] == "succeeded" else None
 
 
 Z_LIMIT = 2.0
@@ -513,6 +521,33 @@ def estimates(
             {"z": None, "consistent": None},
             tested=False,
         )
+    level = cal["district_level"]
+    if level.status == "ok" and level.value is not None and level.se is not None:
+        vlevel = val["district_level"]
+        agree = _agree(level.value, level.se, vlevel.value, vlevel.se)
+        lo, hi = level.extra["interval"]
+        if level.value > msm.LOCATION_LIMIT:  # beyond the plausible bound: stated plainly, never stored
+            checks.append(
+                {
+                    "parameter": "location_dispersion_sd",
+                    "target": level.name,
+                    "estimate": level.value,
+                    "rejected": [f"beyond_plausible_limit: {level.value:.3f} > {msm.LOCATION_LIMIT:g}"],
+                    "note_uz": msm.beyond_limit_note(level.value, lo, hi),
+                    **agree,
+                }
+            )
+        else:
+            add(
+                "location_dispersion_sd",
+                level.value,
+                level,
+                "method of moments on one region's district averages: the between-district variance of the price "
+                "level a district shares across categories, net of the category-specific and week-to-week parts; "
+                "95 % interval chi-square(districts - 1)",
+                {"lo": lo, "hi": hi},
+                agree,
+            )
     return records, checks
 
 
@@ -628,6 +663,12 @@ def execute_calibration(
             max(req.calibration_window.end, req.validation_window.end),
         )
         levels = [(pl, price_level(con, pl.observed_product_key, level_window)) for pl in req.price_levels]
+        # every cited target pinned to the files and rows it read (admissibility on later snapshots)
+        stored = {
+            "calibration": with_pins(con, [x.record() for x in cal.values()]),
+            "validation": with_pins(con, [x.record() for x in val.values()]),
+            "levels": with_pins(con, [t.record() for _, t in levels]),
+        }
     finally:
         con.close()
     if progress is not None:
@@ -638,104 +679,55 @@ def execute_calibration(
     records += level_records
     checks += level_checks
 
-    dispersion = cal["district_dispersion"]
-    grid: list[msm.GridPoint] = []
-    chosen: list[msm.GridPoint] = []
-    msm_note = None
+    dispersion, level = cal["district_dispersion"], cal["district_level"]
+    for r in records:
+        r["origin"] = _origin("re_estimated", r["source"])
+    estimated = {r["name"] for r in records}
+    rejected = {str(c["parameter"]): list(c["rejected"]) for c in checks if c.get("rejected")}
+    base_records, base_origins = kept_records(base, origins, estimated, rejected)
+    calibrated = resolve([*base_records, *records])
+    # the cross-district CV: a check of the calibrated model, not a fit (msm.py)
+    cv: dict[str, Any] = {}
     regions, agents_per_region = 0, 0
-    position: dict[str, Any] = {}
     if dispersion.status == "ok" and dispersion.value is not None and dispersion.se:
         regions, agents_per_region = msm.population_size(
             int(dispersion.extra.get("districts", msm.MIN_REGIONS)), req.agents_per_district
         )
-        grid = msm.grid_search(
-            base,
+        cv = msm.cv_check(
+            calibrated,
             dispersion.value,
             dispersion.se,
             regions=regions,
             agents_per_region=agents_per_region,
             seed=req.seed,
             check=check_cancelled,
+            category_district_sd=level.extra.get("category_district_sd"),
         )
-        chosen = msm.plausible_sets(grid)
-        position = msm.target_position(
-            grid, dispersion.value, dispersion.se, agents_per_region=agents_per_region
-        )
-        if not chosen:
-            msm_note = position["note_uz"] or (
-                "Panjarada maqsadga yaqin nuqta topilmadi: dispersiya parametrlari bu kalibrlashda baholanmadi "
-                "(qiymat va manbasi — parameter_origins da)"
-            )
+        msm_note = cv["note_uz"]
     else:
         msm_note = dispersion.reason or "Dispersiya maqsadi yo‘q"
+    location_check = next((c for c in checks if c["parameter"] == "location_dispersion_sd"), None)
     if progress is not None:
         progress({"stage": "simulated_moments", "fraction": 0.8})
 
-    for r in records:
-        r["origin"] = _origin("re_estimated", r["source"])
-    estimated = {r["name"] for r in records}
-    rejected = {str(c["parameter"]): list(c["rejected"]) for c in checks if c.get("rejected")}
-    base_records, base_origins = kept_records(base, origins, estimated, rejected)
-    sets: list[dict[str, Any]] = []
-    best_origins: dict[str, dict[str, Any]] = {}
     with engine.begin() as conn:
-        versions = int(
+        version = int(
             conn.execute(select(func.coalesce(func.max(sim.parameter_sets.c.version), 0))).scalar_one()
         )
-        variants: list[msm.GridPoint | None] = [*chosen, None]  # None: no dispersion estimate (fallback only)
-        for point in variants:
-            if point is None and sets:
-                break
-            i = len(sets)
-            extra: list[dict[str, Any]] = []
-            if point is not None:
-                ridge = msm.summary(grid)
-                for name, value, rng in (
-                    ("markup_dispersion_sd", point.markup_sd, ridge["markup_range"]),
-                    ("procurement_dispersion_sd", point.procurement_sd, ridge["procurement_range"]),
-                ):
-                    extra.append(
-                        with_estimate(
-                            name,
-                            value,
-                            source=f"{snapshot_id}: {', '.join(dispersion.dataset_ids)}",
-                            method="simulated moments (district CV); only the pair is constrained",
-                            calibration_date=stamp,
-                            identifiability="unidentified",
-                            uncertainty={"plausible_min": rng[0], "plausible_max": rng[1]},
-                        )
-                    )
-            bad = [problem for e in extra for problem in validate_record(e)]
-            if bad:  # a grid point outside the registry range is reported, never stored
-                msm_note = "; ".join(bad)
-                continue
-            for e in extra:
-                e["origin"] = _origin("re_estimated", e["source"])
-            kept = [r for r in base_records if r["name"] not in {e["name"] for e in extra}]
-            set_id = uuid7()
-            conn.execute(
-                sim.parameter_sets.insert().values(
-                    id=set_id,
-                    name=f"Kalibrlash {stamp} — variant {i + 1}",
-                    version=versions + 1 + i,
-                    status="draft",
-                    parameters=[*kept, *records, *extra],
-                    calibration_run_id=run_id,
-                    created_by=user_id,
-                )
+        best_id = uuid7()
+        conn.execute(
+            sim.parameter_sets.insert().values(
+                id=best_id,
+                name=f"Kalibrlash {stamp}",
+                version=version + 1,
+                status="draft",
+                parameters=[*base_records, *records],
+                calibration_run_id=run_id,
+                created_by=user_id,
             )
-            if not sets:
-                best_origins = base_origins | {r["name"]: r["origin"] for r in [*records, *extra]}
-            sets.append(
-                {
-                    "parameter_set_id": str(set_id),
-                    "markup_dispersion_sd": point.markup_sd if point else None,
-                    "procurement_dispersion_sd": point.procurement_sd if point else None,
-                    "distance": point.distance if point else None,
-                    "best": i == 0,
-                }
-            )
-        best_id = UUID(sets[0]["parameter_set_id"])
+        )
+        best_origins = base_origins | {r["name"]: r["origin"] for r in records}
+        sets = [{"parameter_set_id": str(best_id), "best": True}]
         # an estimate whose independent validation could not run is usable when pinned, but never made active
         blockers = sorted(
             r["name"]
@@ -758,21 +750,26 @@ def execute_calibration(
             "assumptions_kept": sorted(
                 r["name"] for r in base_records if r["identifiability"] == "scenario_assumption"
             ),
-            # the best set's (sets[0]); the variants differ only in the two simulated-moments parameters
             "parameter_origins": [
                 {"parameter": name, **origin} for name, origin in sorted(best_origins.items())
             ],
             "simulated_moments": {
                 "target": dispersion.record(),
+                "district_level": level.record(),
                 "agents_per_district_assumption": req.agents_per_district,
                 "region_id": dispersion.extra.get("region_id"),
                 "observed_districts": dispersion.extra.get("districts"),
-                "virtual_regions": regions if grid else None,
-                "agents_per_virtual_region": agents_per_region if grid else None,
-                # the range of moments the grid attains, and where the target lies against it
-                "attainable_cv": position.get("attainable_cv"),
-                "target_position": position.get("position"),
-                **(msm.summary(grid) if grid else {}),
+                "virtual_regions": regions or None,
+                "agents_per_virtual_region": agents_per_region or None,
+                # the district cost level the set carries: estimated here, or kept (with its origin) when not
+                "location_dispersion_sd": calibrated["location_dispersion_sd"],
+                "location_estimated": "location_dispersion_sd" in estimated,
+                "location_limit": msm.LOCATION_LIMIT,
+                "location_note_uz": (location_check or {}).get("note_uz") or level.reason,
+                "stated_assumptions": {name: calibrated[name] for name in msm.STATED_ASSUMPTIONS},
+                # the model's CV at the calibrated parameters and where the observed CV lies against it
+                "model_cv": cv.get("model_cv"),
+                "target_position": cv.get("position"),
                 "note_uz": msm_note,
             },
             "parameter_sets": sets,
@@ -787,13 +784,9 @@ def execute_calibration(
             .where(t.c.id == run_id)
             .values(
                 status="succeeded",
-                targets={
-                    "snapshot_id": snapshot_id,
-                    "calibration": [x.record() for x in cal.values()],
-                    "validation": [x.record() for x in val.values()],
-                },
+                targets={"snapshot_id": snapshot_id, **stored},
                 results=results,
                 output_parameter_set_id=best_id,
             )
         )
-    return {"calibration_run_id": str(run_id), "parameter_sets": [s["parameter_set_id"] for s in sets]}
+    return {"calibration_run_id": str(run_id), "parameter_sets": [str(best_id)]}

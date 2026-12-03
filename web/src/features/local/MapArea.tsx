@@ -15,6 +15,9 @@ import styles from './Local.module.css'
 const DistrictMap = lazy(() => import('./DistrictMap'))
 
 export interface MapAreaProps {
+  file: { url: string; sha256: string }
+  /** The map's accessible name. */
+  title: string
   districts: readonly MapDistrict[]
   selected: string | null
   onSelect: (soato: string) => void
@@ -22,7 +25,7 @@ export interface MapAreaProps {
   range: { min: string; max: string; unit: string } | null
 }
 
-export function MapArea({ districts, selected, onSelect, range }: MapAreaProps) {
+export function MapArea({ file, title, districts, selected, onSelect, range }: MapAreaProps) {
   const [failure, setFailure] = useState<string | null>(() => (webglAvailable() ? null : 'Bu brauzerda WebGL yo‘q.'))
   const [verified, setVerified] = useState<boolean | null | undefined>(undefined)
 
@@ -36,7 +39,15 @@ export function MapArea({ districts, selected, onSelect, range }: MapAreaProps) 
         <div className={styles.mapFrame}>
           <MapBoundary onError={() => setFailure('Xarita moduli yuklanmadi.')}>
             <Suspense fallback={<Skeleton shape="block" height="100%" />}>
-              <DistrictMap districts={districts} selected={selected} onSelect={onSelect} onFailure={setFailure} onVerified={setVerified} />
+              <DistrictMap
+                file={file}
+                title={title}
+                districts={districts}
+                selected={selected}
+                onSelect={onSelect}
+                onFailure={setFailure}
+                onVerified={setVerified}
+              />
             </Suspense>
           </MapBoundary>
         </div>

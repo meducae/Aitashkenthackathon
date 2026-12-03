@@ -12,12 +12,11 @@ import { Icon } from '../../design-system/icons/Icon'
 import { Swap } from '../../design-system/motionPrimitives'
 import { formatDate } from '../../lib/format'
 import { HypothesisEntry, type CaseScope } from '../hypotheses/entry'
-import { MAP_REGION_ID } from './api'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
 import { isDataClass } from '../shared/dataClass'
 import { useLineages, type LineageOut } from '../shared/sourcesApi'
 import { decimalToNumber, decimalsEqual, subtractDecimal } from './decimal'
-import type { DistrictKey } from './districts'
+import type { DistrictKey } from './districtIndex'
 import { DIRECTION_MARK, ROUNDING_RULE, changeSpoken, formatChange, exactText, formatDayMonthUz, formatDayUz, formatPrice } from './format'
 import { displayChange, displayValue, labelledIndices, publishedBasis, weeksBetween, type DisplayChange, type DistrictObservation } from './model'
 import styles from './Local.module.css'
@@ -29,6 +28,8 @@ export interface EvidenceSheetProps {
   productLabel: string
   /** The selected product key (the case scope of the hypotheses entry). */
   productKey: string | null
+  /** The server's id of the district's region (the case scope's region and market). */
+  regionId: string
   district: DistrictKey | null
   /** The district's row in the selected period (null: not observed then). */
   row: DistrictObservation | null
@@ -231,6 +232,7 @@ function caseScope({
   dataClass,
   productLabel,
   productKey,
+  regionId,
   district,
   row,
   change,
@@ -240,6 +242,7 @@ function caseScope({
   dataClass: string
   productLabel: string
   productKey: string | null
+  regionId: string
   district: DistrictKey
   row: DistrictObservation
   change: DisplayChange
@@ -256,16 +259,28 @@ function caseScope({
       `farq ${formatChange(change.value)} ${change.unit} (aniq ${exactText(change.value)}). Manba: ${datasetLabel}.`,
     dataset_id: datasetId,
     product_key: productKey,
-    region_id: MAP_REGION_ID,
+    region_id: regionId,
     entity_ids: [`narxstat:${district.soato}`],
-    market_id: `district:${MAP_REGION_ID}:${district.soato}`,
+    market_id: `district:${regionId}:${district.soato}`,
     period_start: row.previousPeriod,
     period_end: row.period,
     data_class: isDataClass(dataClass) ? dataClass : null,
   }
 }
 
-export function EvidenceSheet({ datasetId, datasetLabel, dataClass, productLabel, productKey, district, row, series, period, sourceUrl }: EvidenceSheetProps) {
+export function EvidenceSheet({
+  datasetId,
+  datasetLabel,
+  dataClass,
+  productLabel,
+  productKey,
+  regionId,
+  district,
+  row,
+  series,
+  period,
+  sourceUrl,
+}: EvidenceSheetProps) {
   // Both rows behind the change (shared lineage cache with the other evidence screens).
   const ids = row?.observationId ? [row.observationId, ...(row.previousObservationId ? [row.previousObservationId] : [])] : []
   const [lineage, previousLineage] = useLineages(datasetId, ids) as [UseQueryResult<LineageOut>?, UseQueryResult<LineageOut>?]
@@ -327,7 +342,7 @@ export function EvidenceSheet({ datasetId, datasetLabel, dataClass, productLabel
                     Snapshot birligida: <span className={styles.mono}>{exactText(row.change)}</span> {row.unit}
                   </p>
                 ) : null}
-                <HypothesisEntry scope={caseScope({ datasetId, datasetLabel, dataClass, productLabel, productKey, district, row, change })} />
+                <HypothesisEntry scope={caseScope({ datasetId, datasetLabel, dataClass, productLabel, productKey, regionId, district, row, change })} />
               </div>
             ) : (
               <p className={styles.caption}>Bu tumanning birinchi kuzatilgan davri: oldingi qiymat yo‘q.</p>

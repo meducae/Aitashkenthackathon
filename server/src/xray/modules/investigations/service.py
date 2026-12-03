@@ -491,9 +491,9 @@ def _single(values: Iterable[Any]) -> Any:
     return next(iter(distinct)) if len(distinct) == 1 else None
 
 
-def create_case(conn: Connection, actor: Actor, body: CaseCreate) -> UUID:
+def create_case(conn: Connection, actor: Actor, body: CaseCreate, *, demo: bool = False) -> UUID:
     """The creator becomes the lead. Without explicit scope, the case takes the dataset, product, region and period
-    its signals share."""
+    its signals share. `demo` (decision 53) is passed only by seed_demo_cases; CaseCreate cannot carry it."""
     signal_ids = [_uuid(i, "Signal", "unknown_signal") for i in body.signal_ids]
     signals = load_signals(conn, signal_ids)
     check_family([body.data_class] if body.data_class else [], [s.data_class for s in signals])
@@ -516,6 +516,7 @@ def create_case(conn: Connection, actor: Actor, body: CaseCreate) -> UUID:
             data_class=body.data_class,
             entity_ids=list(dict.fromkeys(body.entity_ids)),
             market_id=body.market_id,
+            demo=demo,
             created_by=actor.user_id,
         )
     )
@@ -538,9 +539,87 @@ def create_case(conn: Connection, actor: Actor, body: CaseCreate) -> UUID:
             "data_class": body.data_class,
             "entity_ids": list(dict.fromkeys(body.entity_ids)),
             "market_id": body.market_id,
+            **({"demo": True} if demo else {}),
         },
     )
     return case_id
+
+
+DEMO_DATASET = (
+    "uzex_registry_sample"  # the organizer's registry: fictional exchange deals, synthetic_evaluation
+)
+DEMO_CLASS = "synthetic_evaluation"
+DEMO_SIGNALS_PER_CASE = 5
+DEMO_SUMMARY = (
+    "Namuna ma’lumot. Tashkilotchining sintetik birja bitimlari namunasi (sintetik baholash ma’lumoti, sotuvchilar "
+    "kod bilan) bo‘yicha kuzatuv signallaridan avtomatik tuzilgan namunaviy tekshiruv. Narxlar birja bitimlari "
+    "narxi, chakana narx emas. Signal — tahlil uchun yo‘nalish, qoidabuzarlik isboti emas."
+)
+
+
+def seed_demo_cases(
+    conn: Connection, actor: Actor, *, dataset_id: str = DEMO_DATASET, count: int = 2
+) -> list[UUID]:
+    """Decision 53: up to `count` sample cases from the latest surveillance run of the synthetic registry sample on
+    the current snapshot, one per subject (the product and entity of its highest-priority signal), each with that
+    subject's signals of the run (at most DEMO_SIGNALS_PER_CASE, data-quality signals left out, none already in an
+    open case). Class synthetic_evaluation, fixed on the case; marked demo. Idempotent: nothing is created while the
+    dataset has a demo case, open or closed."""
+    from xray.modules.surveillance.rules import METHOD_ID  # the method id of surveillance runs
+
+    if conn.execute(
+        select(cases.c.id).where(cases.c.demo, cases.c.dataset_id == dataset_id).limit(1)
+    ).first():
+        return []
+    run_id = conn.execute(
+        select(ana.screening_runs.c.id)
+        .join(ana.snapshots, ana.snapshots.c.id == ana.screening_runs.c.snapshot_id)
+        .where(
+            ana.snapshots.c.is_current,
+            ana.screening_runs.c.dataset_id == dataset_id,
+            ana.screening_runs.c.method_id == METHOD_ID,
+            ana.screening_runs.c.status == "succeeded",
+        )
+        .order_by(ana.screening_runs.c.created_at.desc())
+        .limit(1)
+    ).scalar()
+    if run_id is None:
+        raise NotFound(
+            f"Joriy snapshotda {dataset_id} uchun kuzatuv natijasi yo‘q: avval "
+            f"`xray surveillance run --dataset {dataset_id} --wait`.",
+            code="no_surveillance_run",
+        )
+    taken = (
+        select(case_signals.c.signal_key)
+        .join(cases, cases.c.id == case_signals.c.case_id)
+        .where(cases.c.status.notin_(CLOSED_STATUSES))
+    )
+    rows = conn.execute(
+        select(ana.signals.c.id, ana.signals.c.product_key, ana.signals.c.entities, ana.signals.c.title)
+        .where(
+            ana.signals.c.run_id == run_id,
+            ana.signals.c.provenance == DEMO_CLASS,
+            ana.signals.c.kind != "insufficient_data",
+            ana.signals.c.signal_key.notin_(taken),
+        )
+        .order_by(ana.signals.c.priority_rank, ana.signals.c.id)
+    ).all()
+    subjects: dict[tuple[str | None, str | None], list[Any]] = {}
+    for r in rows:
+        entity = (r.entities or [{}])[0].get("entity_id")
+        group = subjects.setdefault((r.product_key, entity), [])
+        if len(group) < DEMO_SIGNALS_PER_CASE:
+            group.append(r)
+    created: list[UUID] = []
+    for group in list(subjects.values())[:count]:
+        body = CaseCreate(
+            title=f"Namuna: {group[0].title}"[:200],
+            summary=DEMO_SUMMARY,
+            signal_ids=[str(r.id) for r in group],
+            data_class=Provenance.synthetic_evaluation,
+        )
+        created.append(create_case(conn, actor, body, demo=True))
+    return created
 
 
 def patch_case(conn: Connection, actor: Actor, case_id: UUID, body: CasePatch) -> None:
@@ -820,6 +899,7 @@ def _summary(row: Any, extra: dict[str, Any]) -> dict[str, Any]:
         "region_id": row["region_id"],
         "entity_ids": list(row["entity_ids"] or []),
         "market_id": row["market_id"],
+        "demo": row["demo"],
         "updated_at": row["updated_at"],
         "created_at": row["created_at"],
         **extra,

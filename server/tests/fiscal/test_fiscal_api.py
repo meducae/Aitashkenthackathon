@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +56,33 @@ def test_anonymous_and_unpermitted(client: Any, users: Any, fiscal_db: Any) -> N
     assert client.get(f"{API}/receipts", params={"source_id": "soliq_receipt_check"}).status_code == 403
     assert client.post(f"{API}/receipt-checks", json=_body()).status_code == 403
     assert client.get(f"{API}/mxik").status_code == 403
+
+
+def test_the_synthetic_sample_needs_read_and_stays_off_the_shared_snapshot(
+    client: Any, users: Any, fiscal_db: Any
+) -> None:
+    """Decision 53: GET /fiscal/demo needs fiscal.read like every read route, and its dataset is refused by the
+    endpoints that read the shared snapshot, so the sample can never be asked for as if it were stored data."""
+    assert client.get(f"{API}/demo").status_code == 401
+    users.login(client, [_role(lacks=("fiscal.read",))])
+    assert client.get(f"{API}/demo").status_code == 403
+    users.login(client, [_role(has="fiscal.read")])
+    r = client.get(f"{API}/demo")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["source"]["provenance"] == "synthetic_evaluation" and body["source"]["path"] == "demo"
+    assert body["receipts"] and all(x["receipt_number"].startswith("NAMUNA-") for x in body["receipts"])
+    assert client.get(f"{API}/receipts", params={"source_id": "demo_fiscal"}).status_code == 422
+    assert client.get(f"{API}/integrity/summary", params={"source_id": "demo_fiscal"}).status_code == 422
+    # the snapshot routes answer 503 here (no snapshot in this database) before validating, so read their declared
+    # dataset pattern: it admits the stored datasets and never the sample
+    paths = client.app.openapi()["paths"]
+    for route in ("series", "impact", "sampling"):
+        (param,) = [p for p in paths[f"{API}/{route}"]["get"]["parameters"] if p["name"] == "dataset_id"]
+        pattern = param["schema"]["pattern"]
+        assert re.fullmatch(pattern, "fiscal_receipt_check") and not re.fullmatch(pattern, "demo_fiscal"), (
+            route
+        )
 
 
 def test_manual_receipt_entry_with_link_evidence(client: Any, users: Any, fiscal_db: Any) -> None:

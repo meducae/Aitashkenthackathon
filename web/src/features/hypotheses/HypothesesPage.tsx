@@ -5,7 +5,7 @@
  * explanation and the action queue below. Every value comes from the hypotheses API over the
  * current snapshot. The selected event, run and hypothesis live in the URL (?hodisa=&run=&gipoteza=).
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { ApiProblem, problemMessage } from '../../api/client'
 import { useAuth } from '../../app/auth'
@@ -32,7 +32,7 @@ import { EvidenceInspector } from './EvidenceInspector'
 import { FactorRegion } from './FactorRegion'
 import { HypothesisMatrixRegion } from './HypothesisMatrixRegion'
 import { flowSteps, InvestigationFlowBlock } from './blocks'
-import { CASE_STATUS_UZ, CLOSED_STATUSES, EVENT_TYPE_UZ, eventSourceOf, scopeEventOf } from './model'
+import { CASE_STATUS_UZ, CLOSED_STATUSES, EVENT_TYPE_UZ, eventSourceOf, PRICE_TYPE_UZ, priceTypeChoices, scopeEventOf } from './model'
 import { ObservedExpectedRegion } from './ObservedExpectedRegion'
 import { ProblemNotice, QueryBlock, Region, ServicePending } from './parts'
 import styles from './HypothesesPage.module.css'
@@ -118,7 +118,8 @@ function CaseWorkspace({ caseRef }: { caseRef: CaseRef }) {
       ) : (
         <QueryBlock q={eventsQ} label="Bozor hodisalari" height="10rem">
           {(events) => {
-            if (events.length === 0) return <NoEvent caseRef={caseRef} canWrite={canWrite} />
+            // Keyed by the scope it offers: a changed scope starts over, without a stale price-type choice.
+            if (events.length === 0) return <NoEvent key={scopeKey(caseRef)} caseRef={caseRef} canWrite={canWrite} />
             const eventId = params.get('hodisa') ?? events[0].event_id
             const event = events.find((e) => e.event_id === eventId) ?? events[0]
             return (
@@ -165,9 +166,26 @@ function WorkspacePending({ caseId, error, onRetry }: { caseId: string; error: u
  * A case without a market event: the real ways to make one, by normalizing one of the case's signals or the case's
  * own scope (dataset, product, period and its sellers or district, else the market median series) into an event.
  */
+/** The identity of the scope NoEvent offers as an interval event. */
+function scopeKey(c: CaseRef): string {
+  const s = scopeEventOf(c)
+  return s ? JSON.stringify(s) : 'none'
+}
+
 function NoEvent({ caseRef, canWrite }: { caseRef: CaseRef; canWrite: boolean }) {
   const create = useCreateEvent(caseRef.id)
   const scope = scopeEventOf(caseRef)
+  // The interval's series holds several price types (never mixed): the server lists them and the analyst picks one.
+  // Kept in state so the choice stays on screen while the chosen type is submitted.
+  const offered = create.variables?.origin === 'analyst_interval' ? priceTypeChoices(create.error) : []
+  const [priceTypes, setPriceTypes] = useState<string[]>([])
+  if (offered.length > 0 && offered.join('\u0001') !== priceTypes.join('\u0001')) setPriceTypes(offered)
+  // The pressed button gives way to the choice, so focus moves to the first type instead of falling to the page.
+  const choiceRef = useRef<HTMLDivElement>(null)
+  const choosing = priceTypes.length > 0
+  useEffect(() => {
+    if (choosing) choiceRef.current?.querySelector('button')?.focus()
+  }, [choosing])
   return (
     <Region id="hodisa" no={1} title="Hodisa">
       <p className={styles.text}>Bu tekshiruvda hali bozor hodisasi yo‘q. Gipotezalar hodisaga nisbatan baholanadi.</p>
@@ -180,11 +198,29 @@ function NoEvent({ caseRef, canWrite }: { caseRef: CaseRef; canWrite: boolean })
           {caseRef.data_classes.map((c) => (
             <DataClassBadge key={c} value={c} size="sm" />
           ))}
-          {canWrite && (
+          {canWrite && priceTypes.length === 0 && (
             <Button size="sm" variant="secondary" isLoading={create.isPending && create.variables?.origin === 'analyst_interval'} onPress={() => create.mutate(scope)}>
               Oraliqni hodisa sifatida olish
             </Button>
           )}
+        </div>
+      )}
+      {scope && canWrite && priceTypes.length > 0 && (
+        <div ref={choiceRef} className={styles.inline} role="group" aria-label="Hodisa uchun narx turi">
+          <span className={styles.text}>Qatorda bir nechta narx turi bor va ular aralashtirilmaydi; birini tanlang:</span>
+          {priceTypes.map((t) => (
+            <Button
+              key={t}
+              size="sm"
+              variant="secondary"
+              isLoading={create.isPending && create.variables?.price_type === t}
+              // One event per interval: no second type while a request is in flight.
+              isDisabled={create.isPending}
+              onPress={() => create.mutate({ ...scope, price_type: t })}
+            >
+              {PRICE_TYPE_UZ[t] ?? t}
+            </Button>
+          ))}
         </div>
       )}
       {scope && (scope.entity_ids ?? []).length === 0 && (
@@ -216,7 +252,7 @@ function NoEvent({ caseRef, canWrite }: { caseRef: CaseRef; canWrite: boolean })
           ))}
         </ul>
       )}
-      {create.error && (
+      {create.error && offered.length === 0 && (
         <ProblemNotice title="Hodisa tuzilmadi" error={create.error} />
       )}
     </Region>

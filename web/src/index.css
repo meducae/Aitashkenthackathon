@@ -55,7 +55,9 @@ a {
   outline-offset: 3px;
 }
 
-code {
+/* The intro and public pages' code chips. :where() keeps a bare `code` specificity, so their own classes still win;
+   the workspace has its own light chips (workspace/workspace.css) instead of this dark theme's ink and surface. */
+:where(html:not([data-surface='workspace'])) code {
   font-family: var(--mono);
   font-size: 0.92em;
   color: var(--ink);

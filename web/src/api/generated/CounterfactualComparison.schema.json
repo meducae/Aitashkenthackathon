@@ -169,6 +169,28 @@
    "title": "Observed Event Id",
    "type": "string"
   },
+  "base_date": {
+   "format": "date",
+   "title": "Base Date",
+   "type": "string"
+  },
+  "observed": {
+   "items": {
+    "maxItems": 2,
+    "minItems": 2,
+    "prefixItems": [
+     {
+      "type": "integer"
+     },
+     {
+      "type": "number"
+     }
+    ],
+    "type": "array"
+   },
+   "title": "Observed",
+   "type": "array"
+  },
   "spec_ids": {
    "items": {
     "type": "string"
@@ -224,6 +246,8 @@
   "comparison_id",
   "evaluation_id",
   "observed_event_id",
+  "base_date",
+  "observed",
   "spec_ids",
   "paths",
   "fits",

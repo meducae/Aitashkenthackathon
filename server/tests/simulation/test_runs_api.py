@@ -358,7 +358,7 @@ def test_unpaired_runs_must_share_everything_but_the_treatment() -> None:
         "n_agents": 5,
         "n_products": 1,
         "parameter_set_id": None,
-        "engine_version": "sim-engine.2",
+        "engine_version": "sim-engine.3",
         "scenario_spec": spec,
     }
     other = run | {"scenario_spec": spec | {"shocks": [2]}}
