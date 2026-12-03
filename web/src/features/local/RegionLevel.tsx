@@ -17,7 +17,7 @@ import { districtFile, districtsOf, type DistrictKey } from './districtIndex'
 import type { MapDistrict } from './DistrictMap'
 import { DistrictTable, type TableBenchmark } from './DistrictTable'
 import { EvidenceSheet } from './EvidenceSheet'
-import { changeSpoken, DIRECTION_MARK, formatChange, formatDayUz, formatPrice, linkText } from './format'
+import { changeSpoken, DIRECTION_MARK, formatChange, formatDayUz, formatPrice } from './format'
 import { MapArea } from './MapArea'
 import {
   benchmarkOf,
@@ -43,9 +43,8 @@ export interface RegionLevelProps {
   shortProduct: string
   region: RegionKey
   district: DistrictKey | null
-  /** The link's period (first day), and a `davr` that is no calendar day, verbatim. */
+  /** The terminal state's frame: the period (its first day) the link asks for; null: the newest. */
   requestedPeriod: string | null
-  rejectedPeriod: string | null
   /** Lines about the link's region or district that could not be shown (`placeLines`). */
   placeLines: readonly string[]
   /** The toolbar (product picker and this headline) and the dataset's notices. */
@@ -61,7 +60,6 @@ export function RegionLevel({
   region,
   district,
   requestedPeriod,
-  rejectedPeriod,
   placeLines,
   head,
   onSelectDistrict,
@@ -144,12 +142,11 @@ export function RegionLevel({
   const missingPeriod = requestedPeriod && periods.length > 0 && !periods.includes(requestedPeriod) ? requestedPeriod : null
   const shown = shownDay ? formatDayUz(shownDay) : 'oxirgi'
   const lines = [
-    ...(rejectedPeriod ? [`Havoladagi «${linkText(rejectedPeriod)}» sana emas: ${shown} kuzatuvi ko‘rsatilmoqda.`] : []),
     ...(missingPeriod ? [`${formatDayUz(missingPeriod)} haftasida bu mahsulot ${region.statName} tumanlarida kuzatilmagan: ${shown} kuzatuvi ko‘rsatilmoqda.`] : []),
     ...placeLines,
   ]
-  // The same, in a state that shows no observation (error, none observed): what the link asked for is still said.
-  const linkLines = [...(rejectedPeriod ? [`Havoladagi «${linkText(rejectedPeriod)}» sana emas.`] : []), ...placeLines]
+  // In a state that shows no observation (error, none observed), what the link asked for is still said.
+  const linkLines = placeLines
 
   let body: ReactNode
   if (observations.isPending) {

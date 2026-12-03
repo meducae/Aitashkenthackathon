@@ -11,7 +11,7 @@ import { formatPercent } from '../../lib/format'
 import { ResultLimitations } from '../shared/ResultLimitations'
 import { regionPriceType, useRegionObservations } from './api'
 import { decimalToNumber } from './decimal'
-import { formatDayUz, formatPrice, formatWeekUz, linkText } from './format'
+import { formatDayUz, formatPrice, formatWeekUz } from './format'
 import { displayValue, publishedBasis, type RegionObservation } from './model'
 import { RegionMap, type RegionValue } from './RegionMap'
 import { LinkNotice } from './RegionLevel'
@@ -21,9 +21,8 @@ export interface RepublicLevelProps {
   dataset: ObservationDatasetOut
   productKey: string
   shortProduct: string
-  /** The link's period (first day), and a `davr` that is no calendar day, verbatim. */
+  /** The terminal state's frame: the period (its first day) the link asks for; null: the newest. */
   requestedPeriod: string | null
-  rejectedPeriod: string | null
   placeLines: readonly string[]
   head: (headline: ReactNode) => ReactNode
   onSelectRegion: (soato: string) => void
@@ -36,7 +35,7 @@ function weekName(rows: readonly RegionObservation[], period: string | null): st
   return days.size === 1 && only ? formatDayUz(only) : formatWeekUz(period)
 }
 
-export function RepublicLevel({ dataset, productKey, shortProduct, requestedPeriod, rejectedPeriod, placeLines, head, onSelectRegion }: RepublicLevelProps) {
+export function RepublicLevel({ dataset, productKey, shortProduct, requestedPeriod, placeLines, head, onSelectRegion }: RepublicLevelProps) {
   const priceType = regionPriceType(dataset)
   const requested = useRegionObservations(dataset.dataset_id, productKey, priceType, requestedPeriod)
   // A week the link names that has no region rows: the newest week instead, said so.
@@ -66,12 +65,11 @@ export function RepublicLevel({ dataset, productKey, shortProduct, requestedPeri
   const week = shown.data ? weekName(rows, shown.data.period) : null
 
   const lines = [
-    ...(rejectedPeriod && week ? [`Havoladagi «${linkText(rejectedPeriod)}» sana emas: ${week} ko‘rsatilmoqda.`] : []),
     ...(emptyWeek && requestedPeriod && week ? [`${formatWeekUz(requestedPeriod)}da bu mahsulotning hudud qatorlari yo‘q: ${week} ko‘rsatilmoqda.`] : []),
     ...placeLines,
   ]
-  // The same, in a state that shows no week (chooser, error): what the link asked for is still said.
-  const linkLines = [...(rejectedPeriod ? [`Havoladagi «${linkText(rejectedPeriod)}» sana emas.`] : []), ...placeLines]
+  // In a state that shows no week (chooser, error), what the link asked for is still said.
+  const linkLines = placeLines
 
   let body: ReactNode
   if (districtOnly) {
