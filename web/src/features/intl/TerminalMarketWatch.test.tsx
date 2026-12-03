@@ -64,6 +64,13 @@ describe('TerminalMarketWatch (11.SYNC)', () => {
     )
   })
 
+  it('states its snapshot and computation date in Uzbek, never the method’s internal id', async () => {
+    mount('/grafik')
+    const foot = await screen.findByText(new RegExp(`Joriy snapshot ${retail.snapshot_id}`))
+    expect(foot.textContent).toContain('hisoblangan')
+    expect(foot.textContent).not.toContain(retail.method.method_id)
+  })
+
   it('shows a labelled hint while nothing is selected, and highlights a product hovered in another view', async () => {
     mount('/grafik')
     await firstButton(first.product_label)

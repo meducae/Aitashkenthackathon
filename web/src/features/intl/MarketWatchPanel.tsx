@@ -112,7 +112,8 @@ export function MarketWatchBody({ filters, onFilters, extraQuery, ...rowProps }:
       )}
       {query.data && (
         <p className={styles.foot}>
-          Snapshot {query.data.snapshot_id} · {query.data.method.method_id} · hisoblangan {formatDate(query.data.computed_at)}
+          {/* Uzbek copy only: the snapshot and when it was computed, never the method's internal id. */}
+          Joriy snapshot {query.data.snapshot_id} · hisoblangan {formatDate(query.data.computed_at)}
         </p>
       )}
     </div>

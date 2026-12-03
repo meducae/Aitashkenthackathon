@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../design-system/testing/render'
+import { footer } from '../content'
 import { NAV } from './nav'
 import { RAIL_COLLAPSED_KEY, WorkspaceLayout } from './WorkspaceLayout'
 
@@ -49,6 +50,13 @@ describe('WorkspaceLayout rail', () => {
     expect(within(monitoring).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/monitoring', '/uzex', '/tovarlar', '/grafik'])
     expect(within(rail()).getByRole('link', { name: 'Monitoring markazi' }).getAttribute('aria-current')).toBe('page')
     expect(within(rail()).getByRole('link', { name: 'UZEX kuzatuvi' }).getAttribute('aria-current')).toBeNull()
+  })
+
+  it('carries the shared disclaimer from content.ts, never its own copy, and the note on signals', () => {
+    renderAt('/monitoring')
+    const text = screen.getByRole('contentinfo').textContent ?? ''
+    expect(text).toContain(footer.disclaimer)
+    expect(text).toContain('Statistik signallar huquqiy xulosa emas')
   })
 
   it('lists only the destinations the user may open', () => {

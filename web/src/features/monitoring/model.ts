@@ -19,6 +19,16 @@ export interface MonitoringParams {
 const ID = /^[\w.:-]{1,128}$/
 const PRODUCT_KEY = /^[a-z0-9_]+~[0-9a-f]{8}$/
 
+/**
+ * How many counted cases come from the organizer's sample (each case says so: `demo`), and whether all of them do. "All"
+ * needs every counted case on the page; a page that lists fewer than its total never claims it.
+ */
+export function sampleCases(page: { total: number; items?: readonly { demo: boolean }[] } | undefined): { count: number; all: boolean } {
+  const items = page?.items ?? []
+  const count = items.filter((c) => c.demo).length
+  return { count, all: page !== undefined && page.total > 0 && items.length === page.total && count === page.total }
+}
+
 export function parseMonitoringParams(params: URLSearchParams): MonitoringParams {
   const dataset = params.get('dataset')
   const product = params.get('product')

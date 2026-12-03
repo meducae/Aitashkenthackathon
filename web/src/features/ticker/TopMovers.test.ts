@@ -41,3 +41,12 @@ describe('changeText', () => {
     expect(changeText(c(-0.5))).toMatch(/0,50/)
   })
 })
+
+describe('TopMovers layout', () => {
+  it('gives a name its own line in a narrow column instead of cutting it to «B…»', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync(new URL('./TopMovers.module.css', import.meta.url), 'utf8')
+    expect(css).toMatch(/\.side \{[^}]*container-type: inline-size;/)
+    expect(css).toMatch(/@container \(max-width: 22rem\) \{\s*\.name \{\s*grid-column: 1 \/ -1;\s*white-space: normal;/)
+  })
+})

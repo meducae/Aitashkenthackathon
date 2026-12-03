@@ -12,7 +12,7 @@ import { lazy, Suspense, useCallback, useEffect, useState, type DOMAttributes, t
 import { Dialog, Focusable, Modal, ModalOverlay, type FocusableElement } from 'react-aria-components'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../app/auth'
-import { PRODUCT_NAME } from '../content'
+import { PRODUCT_NAME, footer } from '../content'
 import { Tooltip } from '../design-system/components'
 import { Icon } from '../design-system/icons/Icon'
 import { EASE_STANDARD, motionS } from '../design-system/motion'
@@ -243,9 +243,9 @@ export function WorkspaceLayout() {
             <Outlet />
           </Swap>
         </main>
+        {/* The shared disclaimer (one copy, content.ts), then what the workspace adds about its signals. */}
         <footer className={styles.footer}>
-          Mustaqil tahliliy vosita. Davlat organlari tomonidan tasdiqlanmagan va ularning rasmiy xizmati emas. Statistik
-          signallar huquqiy xulosa emas: qarorni vakolatli tahlilchi qabul qiladi.
+          {footer.disclaimer} Statistik signallar huquqiy xulosa emas: qarorni vakolatli tahlilchi qabul qiladi.
         </footer>
       </div>
       {/* The phone and tablet navigation: a modal drawer. React Aria keeps focus inside it, hides the page behind it

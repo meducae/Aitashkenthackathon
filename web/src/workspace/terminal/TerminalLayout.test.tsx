@@ -229,3 +229,12 @@ describe('terminal modes', () => {
     expect(isModeAvailable(charts, { '/grafik': true }, false)).toBe(true)
   })
 })
+
+describe('TerminalLayout mode switch on a phone', () => {
+  it('wraps the modes instead of a sideways strip that cuts a label', async () => {
+    const { readFileSync } = await import('node:fs')
+    // By path from the web root (vitest's working directory): jsdom gives import.meta.url no file scheme.
+    const css = readFileSync('src/workspace/terminal/TerminalLayout.module.css', 'utf8')
+    expect(css).toMatch(/@media \(max-width: 767\.98px\) \{\s*\.modes \{\s*overflow-x: visible;\s*\}\s*\.modes ul \{\s*flex-wrap: wrap;/)
+  })
+})

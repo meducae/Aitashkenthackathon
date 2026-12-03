@@ -88,6 +88,9 @@
 .textarea {
   min-height: 6rem;
   padding-block: var(--tz-space-2);
+  /* A textarea does not inherit the page font (browsers default it to monospace); the shorthand resets line-height,
+     so it comes first. */
+  font: inherit;
   line-height: var(--tz-leading-normal);
   resize: vertical;
 }
