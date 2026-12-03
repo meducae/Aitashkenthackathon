@@ -191,6 +191,29 @@ def _source_file_rows(con: duckdb.DuckDBPyConnection, dataset_id: str, rows: lis
         )
 
 
+def _monitoring_contract_notes(
+    con: duckdb.DuckDBPyConnection, d: observed.DatasetOut, stats: dict[str, Any]
+) -> None:
+    """How monitoring lot prices become series, the conflicts held back, and the mixed-contract check's result."""
+    d.notes.append(
+        "Monitoring narxi bir lot narxidir. Shartnomaning o‘lchov birligi va loti uzex.uz ro‘yxatida (ContractsSumNew) "
+        "e’lon qilingan joyda narx bir birlikka keltiriladi; aks holda u o‘z shartnomasining kalitida, birlik "
+        "ko‘rsatilmagan holda qoladi va boshqa shartnomalar bilan bitta qatorga qo‘shilmaydi."
+    )
+    if stats.get("conflicting_price"):
+        d.notes.append(
+            f"Zid narx: bitta sotuvchi, mahsulot kaliti va kun uchun ikki xil narx (ikki shartnoma) — "
+            f"{stats['conflicting_price']} ta kuzatuv karantinga olindi; ular o‘rtachalanmaydi."
+        )
+    jumps = observed.mixed_contract_jumps(con, d.dataset_id)
+    stats["mixed_contract_jumps"] = len(jumps)
+    if jumps:
+        d.notes.append(
+            f"Tekshiruv: {len(jumps)} ta qatorda ketma-ket ikki kuzatuv turli shartnomalardan va narxi kamida 10 "
+            "barobar farq qiladi; bu shartnomalarning loti yoki birligi manbada noto‘g‘ri bo‘lishi mumkin."
+        )
+
+
 def _write_dataset(
     con: duckdb.DuckDBPyConnection, d: observed.DatasetOut, table: str = "obs.price_observations"
 ) -> None:
@@ -271,8 +294,14 @@ def build_into(
             ]
             d = observed.dataset_for(source_id)
             stats[source_id] = observed.write_prices(
-                con, d, observed._newest_wins(files_parsed), write_ref=True
+                con,
+                d,
+                observed._newest_wins(files_parsed),
+                write_ref=True,
+                flag_conflicts=source_id == "uzex_monitoring",
             )
+            if source_id == "uzex_monitoring":
+                _monitoring_contract_notes(con, d, stats[source_id])
             stats[source_id]["missing"] = observed.write_missing(con, files_parsed)
             if any(r.file_kind in ingest.OPEN_WINDOW_KINDS for r in rows):
                 outside = sum(int(f.parsed.meta.get("outside_open_window", "0")) for f in files_parsed)

@@ -405,25 +405,38 @@ export interface SimPath {
   id: string
   label: string
   role: 'baseline' | 'scenario'
-  points: readonly (readonly [number, number])[]
-  /** Replicate band (a simulation range, not a prediction interval), aligned with points. */
-  low?: readonly number[] | null
-  high?: readonly number[] | null
+  /** (x, value): x is a day index from the scenario's day 0, or an ISO date; a null value is a gap. */
+  points: readonly (readonly [number | string, number | null])[]
+  /** Replicate band (a simulation range, not a prediction interval), aligned with points; null where a run has none. */
+  low?: readonly (number | null)[] | null
+  high?: readonly (number | null)[] | null
 }
 
+export interface SimAxis {
+  /** 'day': days from the scenario's day 0; 'date': calendar periods. */
+  x: 'day' | 'date'
+  /** The value axis name, with its unit. */
+  unit: string
+  /** Appended to values in the tooltip (' %' for percent changes). */
+  suffix?: string
+}
+
+const DAY_AXIS: SimAxis = { x: 'day', unit: '% (0-kundan)', suffix: ' %' }
+
 /**
- * Simulated paths as the comparison returned them; the baseline dashed, a replicate band where the run has one. Every
- * coordinate is the server's; nothing here is interpolated or derived from observed data.
+ * Simulated paths as the server returned them; the baseline dashed, a replicate band where the run has one, gaps where a
+ * value is null. Every coordinate is the server's; nothing here is interpolated or derived from observed data.
  */
-export function buildSimulatedPaths(paths: readonly SimPath[], theme: ChartTheme, base: object): object {
+export function buildSimulatedPaths(paths: readonly SimPath[], theme: ChartTheme, base: object, axis: SimAxis = DAY_AXIS): object {
   const scenarios = paths.filter((p) => p.role === 'scenario')
   const colourOf = (p: SimPath) => (p.role === 'baseline' ? theme.roles.muted : theme.categorical[scenarios.indexOf(p) % theme.categorical.length])
   const series: object[] = []
   for (const p of paths) {
     const colour = colourOf(p)
-    if (p.low && p.high && p.low.length === p.points.length && p.high.length === p.points.length) {
-      const lo = p.low
-      const hi = p.high
+    const lo = p.low
+    const hi = p.high
+    if (lo && hi && lo.length === p.points.length && hi.length === p.points.length) {
+      const pair = (i: number) => (lo[i] !== null && hi[i] !== null ? [lo[i] as number, hi[i] as number] : null)
       series.push(
         {
           id: `${p.id}:band-base`,
@@ -432,8 +445,9 @@ export function buildSimulatedPaths(paths: readonly SimPath[], theme: ChartTheme
           stackStrategy: 'all',
           silent: true,
           symbol: 'none',
+          connectNulls: false,
           lineStyle: { opacity: 0 },
-          data: p.points.map(([day], i) => [day, lo[i]]),
+          data: p.points.map(([x], i) => [x, pair(i)?.[0] ?? null]),
           tooltip: { show: false },
         },
         {
@@ -443,10 +457,14 @@ export function buildSimulatedPaths(paths: readonly SimPath[], theme: ChartTheme
           stackStrategy: 'all',
           silent: true,
           symbol: 'none',
+          connectNulls: false,
           lineStyle: { opacity: 0 },
           areaStyle: { color: colour, opacity: 0.14 },
-          // Stacked on the lower bound: the band's height at each day, drawn from the server's two bounds.
-          data: p.points.map(([day], i) => [day, hi[i] - lo[i]]),
+          // Stacked on the lower bound: the band's height at each point, drawn from the server's two bounds.
+          data: p.points.map(([x], i) => {
+            const b = pair(i)
+            return [x, b ? b[1] - b[0] : null]
+          }),
           tooltip: { show: false },
         },
       )
@@ -456,30 +474,41 @@ export function buildSimulatedPaths(paths: readonly SimPath[], theme: ChartTheme
       name: p.label,
       type: 'line',
       symbol: 'none',
+      connectNulls: false,
       lineStyle: { color: colour, width: 2, type: p.role === 'baseline' ? 'dashed' : 'solid' },
       itemStyle: { color: colour },
-      data: p.points.map(([day, pct]) => [day, pct]),
+      data: p.points.map(([x, v]) => [x, v]),
     })
   }
+  const suffix = axis.suffix ?? ''
   return {
     ...base,
     grid: { left: 56, right: 24, top: 36, bottom: 40 },
     legend: { top: 0, textStyle: { color: theme.textMuted, fontSize: 12 }, data: paths.map((p) => p.label) },
-    tooltip: { ...(base as { tooltip: object }).tooltip, trigger: 'axis', valueFormatter: (v: unknown) => (typeof v === 'number' ? `${formatNumber(v, 1)} %` : '–') },
-    xAxis: {
-      id: 'x:day',
-      type: 'value',
-      name: 'kun',
-      nameTextStyle: { color: theme.textMuted, fontSize: 12 },
-      axisLabel: { color: theme.textMuted },
-      axisLine: { lineStyle: { color: theme.axis } },
-      splitLine: { show: false },
-    },
+    tooltip: { ...(base as { tooltip: object }).tooltip, trigger: 'axis', valueFormatter: (v: unknown) => (typeof v === 'number' ? `${formatNumber(v, 1)}${suffix}` : '–') },
+    xAxis:
+      axis.x === 'day'
+        ? {
+            id: 'x:day',
+            type: 'value',
+            name: 'kun',
+            nameTextStyle: { color: theme.textMuted, fontSize: 12 },
+            axisLabel: { color: theme.textMuted },
+            axisLine: { lineStyle: { color: theme.axis } },
+            splitLine: { show: false },
+          }
+        : {
+            id: 'x:date',
+            type: 'time',
+            axisLabel: { color: theme.textMuted, hideOverlap: true, formatter: timeLabel },
+            axisLine: { lineStyle: { color: theme.axis } },
+            splitLine: { show: false },
+          },
     yAxis: {
-      id: 'y:pct',
+      id: 'y:value',
       type: 'value',
       scale: true,
-      name: '% (0-kundan)',
+      name: axis.unit,
       nameTextStyle: { color: theme.textMuted, fontSize: 12 },
       axisLabel: { color: theme.textMuted, formatter: (v: number) => formatNumber(v, 1) },
       splitLine: { lineStyle: { color: theme.grid } },

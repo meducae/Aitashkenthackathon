@@ -32,6 +32,7 @@ MODULES: tuple[str, ...] = (
     "investigations",  # cases, evidence, reports
     "hypotheses",  # investigation hypothesis engine: events, runs, evidence graph (session: hypotheses)
     "fiscal",  # fiscal receipt integrity (awaiting authorized data)
+    "intl",  # international price benchmarks (session: intl)
     "network",  # relationship graphs
     "public",  # unauthenticated, aggregated public data for the landing page
 )

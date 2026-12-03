@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { DemoBadge } from '../components/DemoBadge';
 import { Skeleton } from '../components/Skeleton';
 import { cx } from '../cx';
 import { Icon } from '../icons/Icon';
@@ -45,11 +46,13 @@ export interface KpiProps {
   unavailableText?: ReactNode;
   /** Alert cell: a red rule on its leading edge. Only for genuine alerts (README decision 29). */
   alert?: boolean;
+  /** A figure computed from labelled synthetic demo data (README decision 53): the "Namuna maʼlumot" badge under it. */
+  demo?: boolean;
 }
 
 const TREND_ICON = { up: 'arrow-up', down: 'arrow-down', flat: 'minus' } as const;
 
-export function Kpi({ label, value, unit, trend, meta, status = 'ready', unavailableText = 'Maʼlumot yo‘q', alert = false }: KpiProps) {
+export function Kpi({ label, value, unit, trend, meta, status = 'ready', unavailableText = 'Maʼlumot yo‘q', alert = false, demo = false }: KpiProps) {
   return (
     <div className={styles.kpi} data-alert={alert ? '' : undefined} aria-busy={status === 'loading' || undefined}>
       <dt className={styles.kpiLabel}>{label}</dt>
@@ -72,6 +75,11 @@ export function Kpi({ label, value, unit, trend, meta, status = 'ready', unavail
         </dd>
       )}
       {meta != null && <dd className={styles.kpiMeta}>{meta}</dd>}
+      {demo && (
+        <dd className={styles.kpiMeta}>
+          <DemoBadge />
+        </dd>
+      )}
     </div>
   );
 }

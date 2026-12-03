@@ -765,6 +765,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/surveillance/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signallar soni: ma’lumot sinfi bo‘yicha, daraja va holat kesimida
+         * @description The command center's counts (directive 08): the latest run of each daily dataset, one entry per data class.
+         */
+        get: operations["get_overview_api_v1_surveillance_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveillance/uzex/matrix": {
         parameters: {
             query?: never;
@@ -808,6 +828,40 @@ export interface paths {
         };
         /** Korxona narx qatori */
         get: operations["get_enterprise_api_v1_surveillance_uzex_enterprises__entity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveillance/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bozor takrorlanishi: saqlangan kuzatuvlar kunma-kun, epizod va signallar o‘sha kuni ma’lum bo‘lganidek */
+        get: operations["get_replay_api_v1_surveillance_replay_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveillance/episode-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Epizodning tekshiruv konteksti: korxona, mahsulot, sanalar, taqqoslash, kuzatuvlar, tekshiruv */
+        get: operations["get_episode_context_api_v1_surveillance_episode_context_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -931,6 +985,40 @@ export interface paths {
          * @description Withdrawn (README decision 13): no reference file is served. The route stays so old links get the reason.
          */
         get: operations["get_upload_sample_api_v1_surveillance_upload_sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveillance/upload-template.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CSV v1 shabloni (bitta SINOV qatori bilan) */
+        get: operations["get_upload_template_csv_api_v1_surveillance_upload_template_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surveillance/upload-template.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CSV v1 shabloni Excel faylida (ustunlar qoidasi bilan) */
+        get: operations["get_upload_template_xlsx_api_v1_surveillance_upload_template_xlsx_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1272,6 +1360,23 @@ export interface paths {
         };
         /** One profile with its parameters */
         get: operations["get_profile_api_v1_market_dna_profiles__profile_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market-dna/parameters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stored parameter set of a unit and product as of a date (decision 42: reused by id) */
+        get: operations["get_parameters_api_v1_market_dna_parameters_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1942,6 +2047,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tekshiruvlar soni: sinf va holat bo‘yicha
+         * @description The command center's case counts (directive 08), over the cases the user may see.
+         */
+        get: operations["get_cases_overview_api_v1_cases_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/assignable-users": {
         parameters: {
             query?: never;
@@ -2596,6 +2721,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fiscal/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Namuna ma’lumot: sintetik cheklar (haqiqiy emas, qaror 53)
+         * @description The synthetic sample a path without receipts shows: computed by the real integrity engine and analytics, never
+         *     stored, never mixed with observed receipts (modules/fiscal/demo.py).
+         */
+        get: operations["get_demo_api_v1_fiscal_demo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fiscal/contract": {
         parameters: {
             query?: never;
@@ -2837,6 +2983,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/intl/benchmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xalqaro narx taqqoslashi: bitta mahsulot, bitta oy (kontekst, xulosa emas) */
+        get: operations["get_benchmarks_api_v1_intl_benchmarks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/intl/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xorijiy tovar moslashtirishlari va qarorlari */
+        get: operations["get_matches_api_v1_intl_matches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/intl/matches/{match_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Moslashtirish bo‘yicha qaror (keyingi snapshotdan kuchga kiradi) */
+        post: operations["post_decision_api_v1_intl_matches__match_id__decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/highlights": {
         parameters: {
             query?: never;
@@ -2888,44 +3085,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/registry-coverage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Ijtimoiy ahamiyatga ega mahsulotlar (VMQ-716, 1-ilova) va ularning kuzatuv qamrovi */
-        get: operations["get_registry_coverage_api_v1_public_registry_coverage_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/public/simulation-teaser": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Simulyatsiya natijasi (kuzatuv emas): oxirgi kalibrlangan hisob */
-        get: operations["get_simulation_teaser_api_v1_public_simulation_teaser_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdjustmentStep */
+        AdjustmentStep: {
+            /** Order */
+            order: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "source_price" | "unit_normalization" | "currency_conversion" | "vat" | "comparison" | "price_level" | "geography" | "logistics" | "quality";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "domestic" | "foreign" | "both";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "applied" | "not_applied" | "caveat";
+            /** Label Uz */
+            label_uz: string;
+            /** Input Value */
+            input_value?: string | null;
+            /** Factor */
+            factor?: string | null;
+            /** Output Value */
+            output_value?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Note Uz */
+            note_uz?: string | null;
+        };
         /** AdminPasswordReset */
         AdminPasswordReset: {
             /** New Password */
@@ -2976,6 +3173,30 @@ export interface components {
             roles?: string[] | null;
             /** Is Active */
             is_active?: boolean | null;
+        };
+        /** Admissibility */
+        Admissibility: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "admissible" | "stale" | "inadmissible";
+            /** Sources Admissible */
+            sources_admissible: boolean;
+            /** Label Uz */
+            label_uz: string;
+            /** Calibration Run Id */
+            calibration_run_id: string;
+            /** Calibration Snapshot Id */
+            calibration_snapshot_id: string | null;
+            /** Current Snapshot Id */
+            current_snapshot_id: string | null;
+            /** Targets Checked */
+            targets_checked: number;
+            /** Problems */
+            problems: components["schemas"]["TargetCheck"][];
+            /** Note Uz */
+            note_uz?: string | null;
         };
         /** AgentOut */
         AgentOut: {
@@ -3353,6 +3574,55 @@ export interface components {
             /** Source */
             source: string | null;
         };
+        /** BenchmarkComparison */
+        BenchmarkComparison: {
+            /** Comparison Id */
+            comparison_id: string;
+            data_class: components["schemas"]["Provenance"];
+            /** Demo */
+            demo: boolean;
+            /**
+             * Country
+             * @enum {string}
+             */
+            country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+            /** Country Label Uz */
+            country_label_uz: string;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /**
+             * Comparison Unit
+             * @enum {string}
+             */
+            comparison_unit: "kg" | "l" | "pcs";
+            domestic: components["schemas"]["PriceSide"];
+            foreign: components["schemas"]["PriceSide"];
+            /** Foreign Price Uzs */
+            foreign_price_uzs?: string | null;
+            /** Difference Uzs */
+            difference_uzs?: string | null;
+            /** Difference Pct */
+            difference_pct?: number | null;
+            /** Price Level Ratio */
+            price_level_ratio?: number | null;
+            /** Eligible */
+            eligible: boolean;
+            /** Reasons */
+            reasons?: string[];
+            /** Steps */
+            steps: components["schemas"]["AdjustmentStep"][];
+            /** Limitations */
+            limitations?: string[];
+            match?: components["schemas"]["MatchRef"] | null;
+            /**
+             * Context Note Uz
+             * @default Taqqoslash kontekst uchun, xulosa emas: farqni logistika, sifat, soliq, bozor tuzilmasi, davr va mavsum farqlari ham tushuntirishi mumkin. Xorijiy narxning pastligi ichki narx haqida hukm chiqarish uchun asos bo‘lmaydi.
+             */
+            context_note_uz: string;
+        };
         /**
          * BenchmarkDefinition
          * @description The comparison set behind a benchmark test (H01 common shock, H08, H09, H11).
@@ -3511,12 +3781,31 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            admissibility?: components["schemas"]["Admissibility"] | null;
             /**
              * Data Class
              * @default estimated_parameters
              * @constant
              */
             data_class: "estimated_parameters";
+        };
+        /**
+         * CaseClassCounts
+         * @description The cases of one data class by status. A case's class is the one kept on it (fixed at creation or taken from its
+         *     first linked signal or evidence); a case with no data yet has data_class None. Never summed across classes.
+         */
+        CaseClassCounts: {
+            data_class: components["schemas"]["Provenance"] | null;
+            /** Data Class Label */
+            data_class_label: string;
+            /** By Status */
+            by_status: {
+                [key: string]: number;
+            };
+            /** Open */
+            open: number;
+            /** Total */
+            total: number;
         };
         /** CaseCreate */
         CaseCreate: {
@@ -3632,6 +3921,19 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * CaseOverview
+         * @description GET /cases/overview: the command center's case counts (directive 08), over the cases the user may see.
+         */
+        CaseOverview: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "all" | "member";
+            /** Classes */
+            classes: components["schemas"]["CaseClassCounts"][];
+        };
         /** CasePatch */
         CasePatch: {
             /** Title */
@@ -3640,6 +3942,17 @@ export interface components {
             summary?: string | null;
             /** Priority */
             priority?: ("high" | "medium" | "low") | null;
+        };
+        /** CaseRef */
+        CaseRef: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /** CaseSignalOut */
         CaseSignalOut: {
@@ -4094,6 +4407,11 @@ export interface components {
             as_of?: string | null;
             /** Notes */
             notes?: string[];
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
         };
         /**
          * DataFreshnessOut
@@ -4394,6 +4712,17 @@ export interface components {
             model_version: string;
             /** Limitations */
             limitations: string[];
+            /** Periods */
+            periods?: components["schemas"]["HistoryPeriod"][];
+            /** Requested As Of */
+            requested_as_of?: string | null;
+            /**
+             * Retrospective
+             * @default false
+             */
+            retrospective: boolean;
+            /** Retrospective Reasons Uz */
+            retrospective_reasons_uz?: string[];
         };
         /**
          * DecisionRow
@@ -4431,6 +4760,19 @@ export interface components {
             elasticity: number;
             /** Elasticity Ref */
             elasticity_ref?: string | null;
+        };
+        /** DemoGeneratorOut */
+        DemoGeneratorOut: {
+            /** Generator Id */
+            generator_id: string;
+            /** Version */
+            version: string;
+            /** Seed */
+            seed: number;
+            /** Identifier Prefix */
+            identifier_prefix: string;
+            /** Note Uz */
+            note_uz: string;
         };
         /** DetectorEvaluationOut */
         DetectorEvaluationOut: {
@@ -4859,6 +5201,61 @@ export interface components {
             stale: boolean;
             /** Signal Ids */
             signal_ids?: string[];
+        };
+        /**
+         * EpisodeBenchmark
+         * @description The comparison the engine made for this episode (detectors.Benchmark.change): the median change of comparable
+         *     series of the same dataset from before_date to end_date, the subject and its verified owner's series excluded.
+         */
+        EpisodeBenchmark: {
+            /** Members */
+            members: number;
+            /** Required */
+            required: number;
+            /** Median Pct */
+            median_pct: number | null;
+            /** Subject Pct */
+            subject_pct: number;
+            /** Deviation Pp */
+            deviation_pp: number | null;
+            /** Series Keys */
+            series_keys: string[];
+            /** Method Uz */
+            method_uz: string;
+        };
+        /**
+         * EpisodeContext
+         * @description An episode's investigation context resolved in one call (directive 09 §7): the seller, product, dates, the
+         *     benchmark the engine used, every matrix cell of the period with its observations and their source lines, the
+         *     episode's signals, the open case that already holds one of them (only if the user may see it), and a case draft
+         *     that POST /cases accepts as it is.
+         */
+        EpisodeContext: {
+            context: components["schemas"]["DataContext"];
+            episode: components["schemas"]["Episode"];
+            /** Entity Label */
+            entity_label: string;
+            /** Owner Id */
+            owner_id: string | null;
+            /** Owner Verified */
+            owner_verified: boolean;
+            /** Spec Label */
+            spec_label: string;
+            /** Price Unit Label */
+            price_unit_label: string;
+            /** Region Id */
+            region_id: string | null;
+            benchmark: components["schemas"]["EpisodeBenchmark"];
+            /** Cells */
+            cells: components["schemas"]["MatrixCell"][];
+            /** Sources */
+            sources: components["schemas"]["ObservationSource"][];
+            /** Signals */
+            signals: components["schemas"]["SurveillanceSignal"][];
+            open_case: components["schemas"]["CaseRef"] | null;
+            case_draft: components["schemas"]["CaseCreate"];
+            /** Limitations */
+            limitations: string[];
         };
         /** EpisodeSummary */
         EpisodeSummary: {
@@ -5529,6 +5926,8 @@ export interface components {
             base_price?: number | null;
             /** Unit Label */
             unit_label?: string | null;
+            /** Dna Parameter Set Id */
+            dna_parameter_set_id?: string | null;
         };
         /**
          * ExplanationPathStep
@@ -5753,8 +6152,26 @@ export interface components {
             mappings: components["schemas"]["MappingVersion"][];
         };
         /**
+         * FiscalDemoOut
+         * @description Namuna ma’lumot (decision 53): the synthetic receipt sample a path without receipts shows on /cheklar, class
+         *     synthetic_evaluation throughout. Receipts are generated; their signals, states, integrity summary and price band
+         *     are computed by the real engine and analytics (modules/fiscal/demo.py). Never stored, never mixed with observed
+         *     receipts, never sent to the model provider.
+         */
+        FiscalDemoOut: {
+            generator: components["schemas"]["DemoGeneratorOut"];
+            source: components["schemas"]["FiscalSourceOut"];
+            /** Receipts */
+            receipts: components["schemas"]["ReceiptDetailOut"][];
+            integrity: components["schemas"]["AnalyticResult"];
+            series: components["schemas"]["AnalyticResult"];
+            sampling: components["schemas"]["AnalyticResult"];
+            impact: components["schemas"]["AnalyticResult"];
+        };
+        /**
          * FiscalSourceOut
-         * @description One input path: its data class and integration state, and the real counts in the operational store.
+         * @description One input path: its data class and integration state, and the real counts in the operational store. Path
+         *     `demo` is the synthetic sample (FiscalDemoOut.source), counted from the sample itself.
          */
         FiscalSourceOut: {
             /** Source Id */
@@ -5763,7 +6180,7 @@ export interface components {
              * Path
              * @enum {string}
              */
-            path: "authorized_export" | "receipt_check";
+            path: "authorized_export" | "receipt_check" | "demo";
             /** Dataset Id */
             dataset_id: string;
             provenance: components["schemas"]["Provenance"];
@@ -5883,6 +6300,24 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HistoryPeriod
+         * @description One observed period of the unit's series on the decision grid: the price the decisions compare (the median of
+         *     its rows) and the rows' observation ids (GET /sources/lineage opens them). Unobserved periods are absent.
+         */
+        HistoryPeriod: {
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Price */
+            price: number;
+            /** Observation Ids */
+            observation_ids: string[];
+            /** Missing From */
+            missing_from: string | null;
         };
         /** HypothesisDefinitionOut */
         HypothesisDefinitionOut: {
@@ -6438,6 +6873,57 @@ export interface components {
             /** Resolved At */
             resolved_at: string | null;
         };
+        /** IntlBenchmarkOut */
+        IntlBenchmarkOut: {
+            /**
+             * Kind
+             * @default intl.benchmark
+             * @constant
+             */
+            kind: "intl.benchmark";
+            /** Product Id */
+            product_id: string;
+            /** Product Label */
+            product_label: string;
+            /** Snapshot Id */
+            snapshot_id?: string | null;
+            /** Requested Period */
+            requested_period?: string | null;
+            /** Comparisons */
+            comparisons: components["schemas"]["BenchmarkComparison"][];
+            /** Pending Review */
+            pending_review?: components["schemas"]["PendingMatch"][];
+            /** Sources */
+            sources?: components["schemas"]["IntlSourceInfo"][];
+            method: components["schemas"]["MethodInfo"];
+            /** Limitations */
+            limitations?: string[];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+        };
+        /** IntlSourceInfo */
+        IntlSourceInfo: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Source Id */
+            source_id: string;
+            /** Label */
+            label: string;
+            data_class: components["schemas"]["Provenance"];
+            /** Demo */
+            demo: boolean;
+            /** Attribution Uz */
+            attribution_uz: string;
+            /** Source Url */
+            source_url?: string | null;
+            /** Terms Url */
+            terms_url?: string | null;
+            /** Licence */
+            licence?: string | null;
+        };
         /** JobOut */
         JobOut: {
             /** Id */
@@ -6511,7 +6997,7 @@ export interface components {
              * Flag
              * @enum {string}
              */
-            flag: "increase" | "decrease" | "unchanged" | "consecutive_increase" | "episode_start" | "episode" | "sudden_increase" | "sharp_price_swing" | "below_min_move";
+            flag: "increase" | "decrease" | "unchanged" | "consecutive_increase" | "episode_start" | "episode" | "sudden_increase" | "sharp_price_swing" | "below_min_move" | "scale_break" | "data_conflict";
             /**
              * Tone
              * @enum {string}
@@ -6895,6 +7381,62 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /**
+         * MatchDecisionIn
+         * @description An analyst's reason is shown with the match in every benchmark, so it is held to the same rule (422).
+         */
+        MatchDecisionIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "needs_review" | "rejected";
+            /** Reason Uz */
+            reason_uz: string;
+        };
+        /** MatchDecisionOut */
+        MatchDecisionOut: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "needs_review" | "rejected";
+            /** Reason Uz */
+            reason_uz: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "curated" | "analyst";
+            /** Decided By */
+            decided_by?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /** MatchRef */
+        MatchRef: {
+            /** Match Id */
+            match_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "needs_review" | "rejected";
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "curated" | "analyst";
+            /** Basis Uz */
+            basis_uz: string;
+            /** Spec Notes */
+            spec_notes?: string[];
+            /** Decided At */
+            decided_at?: string | null;
+        };
         /** MatrixCell */
         MatrixCell: {
             /**
@@ -6914,7 +7456,7 @@ export interface components {
             /** Change Abs */
             change_abs?: string | null;
             /** Flags */
-            flags?: ("increase" | "decrease" | "unchanged" | "consecutive_increase" | "episode_start" | "episode" | "sudden_increase" | "sharp_price_swing" | "below_min_move")[];
+            flags?: ("increase" | "decrease" | "unchanged" | "consecutive_increase" | "episode_start" | "episode" | "sudden_increase" | "sharp_price_swing" | "below_min_move" | "scale_break" | "data_conflict")[];
             /** Observation Ids */
             observation_ids?: string[];
         };
@@ -7274,6 +7816,11 @@ export interface components {
             label: string;
             data_class: components["schemas"]["Provenance"];
             /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /**
              * Market Type
              * @enum {string}
              */
@@ -7345,6 +7892,20 @@ export interface components {
             label_basis?: ("catalogue" | "source" | "transliteration") | null;
             /** Price Unit Label */
             price_unit_label?: string | null;
+        };
+        /**
+         * ObservationSource
+         * @description Where an observation of the episode comes from: the stored source file and its line (meta.source_files).
+         */
+        ObservationSource: {
+            /** Observation Id */
+            observation_id: string;
+            /** File Name */
+            file_name: string | null;
+            /** File Sha256 */
+            file_sha256: string | null;
+            /** Line */
+            line: number | null;
         };
         /** ObservedExpected */
         ObservedExpected: {
@@ -7855,6 +8416,9 @@ export interface components {
             data_class: "estimated_parameters";
             /** Note Uz */
             note_uz: string;
+            calibration_admissibility?: components["schemas"]["Admissibility"] | null;
+            /** Skipped Parameter Set Id */
+            skipped_parameter_set_id?: string | null;
         };
         /** PasswordChangeIn */
         PasswordChangeIn: {
@@ -7901,6 +8465,30 @@ export interface components {
             change_pct_hi: number | null;
             /** Change Replicates */
             change_replicates: number;
+        };
+        /**
+         * PendingMatch
+         * @description A foreign item with verified data whose match to this product waits for review or was rejected.
+         */
+        PendingMatch: {
+            /** Match Id */
+            match_id: string;
+            /**
+             * Country
+             * @enum {string}
+             */
+            country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+            /** Source Id */
+            source_id: string;
+            /** Foreign Item */
+            foreign_item: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "needs_review" | "rejected";
+            /** Reason Uz */
+            reason_uz: string;
         };
         /** PermissionOut */
         PermissionOut: {
@@ -8026,6 +8614,82 @@ export interface components {
              */
             use_history_threshold: boolean;
         };
+        /**
+         * PriceSide
+         * @description One side of a comparison, as its source states it, and its price per comparison unit in its own currency.
+         */
+        PriceSide: {
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "domestic" | "foreign";
+            data_class: components["schemas"]["Provenance"];
+            /** Demo */
+            demo: boolean;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Dataset Label */
+            dataset_label: string;
+            /**
+             * Country
+             * @enum {string}
+             */
+            country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+            /** Geography Id */
+            geography_id: string;
+            /** Geography Label */
+            geography_label: string;
+            /**
+             * Geography Level
+             * @enum {string}
+             */
+            geography_level: "national" | "city" | "region";
+            /** Item Label */
+            item_label: string;
+            /** Product Key */
+            product_key?: string | null;
+            /** Price Type */
+            price_type: string;
+            /**
+             * Market Type
+             * @enum {string}
+             */
+            market_type: "retail" | "wholesale";
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /**
+             * Freq
+             * @constant
+             */
+            freq: "month";
+            /** Published Price */
+            published_price: string;
+            /** Published Unit */
+            published_unit: string;
+            /** Currency */
+            currency: string;
+            /** Price Per Unit */
+            price_per_unit: string;
+            /** Observations */
+            observations: number;
+            /** Observation Ids */
+            observation_ids?: string[];
+            /** Source Url */
+            source_url?: string | null;
+            /** Source File Id */
+            source_file_id?: string | null;
+            /** Source Line */
+            source_line?: number | null;
+            /**
+             * Vat Inclusion
+             * @enum {string}
+             */
+            vat_inclusion: "stated_included" | "stated_excluded" | "not_stated";
+        };
         /** PriceTypeOut */
         PriceTypeOut: {
             /** Price Type */
@@ -8106,6 +8770,61 @@ export interface components {
             period_end: string | null;
             /** Reason */
             reason: string;
+        };
+        /** ProductMatchOut */
+        ProductMatchOut: {
+            /**
+             * Match Id
+             * Format: uuid
+             */
+            match_id: string;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Country
+             * @enum {string}
+             */
+            country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+            /** Foreign Item */
+            foreign_item: string;
+            /** Foreign Unit */
+            foreign_unit: string;
+            /** Product Id */
+            product_id: string;
+            /** Domestic Dataset Id */
+            domestic_dataset_id: string;
+            /** Domestic Spec Label */
+            domestic_spec_label: string;
+            /** Domestic Price Type */
+            domestic_price_type: string;
+            /**
+             * Comparison Unit
+             * @enum {string}
+             */
+            comparison_unit: "kg" | "l" | "pcs";
+            /** Basis Uz */
+            basis_uz: string;
+            /** Spec Notes */
+            spec_notes: string[];
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "curated" | "analyst";
+            /** Definition Sha256 */
+            definition_sha256: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "needs_review" | "rejected";
+            /** History */
+            history: components["schemas"]["MatchDecisionOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** ProductMismatchSpec */
         ProductMismatchSpec: {
@@ -8342,56 +9061,6 @@ export interface components {
             items: components["schemas"]["PublicHighlight"][];
             /** Freshness Date */
             freshness_date?: string | null;
-        };
-        /** PublicRegistryCoverage */
-        PublicRegistryCoverage: {
-            /** Registry Id */
-            registry_id: string;
-            /** Title Uz */
-            title_uz: string;
-            /** Legal Basis */
-            legal_basis: string;
-            /** Source Url */
-            source_url: string;
-            /** Snapshot Id */
-            snapshot_id: string;
-            /** Items */
-            items: components["schemas"]["PublicRegistryItem"][];
-        };
-        /** PublicRegistryItem */
-        PublicRegistryItem: {
-            /** Entry Id */
-            entry_id: string;
-            /** Position */
-            position: number;
-            /** Name Uz */
-            name_uz: string;
-            /**
-             * Coverage
-             * @enum {string}
-             */
-            coverage: "observed" | "not_observed";
-            /** Datasets */
-            datasets: string[];
-            /** Latest Observation */
-            latest_observation: string | null;
-        };
-        /** PublicSimulationTeaser */
-        PublicSimulationTeaser: {
-            /**
-             * Data Class
-             * @constant
-             */
-            data_class: "simulation_output";
-            /** Label Uz */
-            label_uz: string;
-            /** Run Id */
-            run_id: string;
-            /** Scenario Label */
-            scenario_label: string;
-            /** Calibration Targets */
-            calibration_targets: string[];
-            result: components["schemas"]["AnalyticResult"];
         };
         /** QualityFindingRef */
         QualityFindingRef: {
@@ -8872,6 +9541,124 @@ export interface components {
          * @enum {string}
          */
         Reliability: "eligible" | "all";
+        /**
+         * ReplayEpisode
+         * @description An upward episode as known on the frame's day: recomputed on the points up to that day.
+         */
+        ReplayEpisode: {
+            /** Episode Key */
+            episode_key: string;
+            /** Series Key */
+            series_key: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Before Price */
+            before_price: string;
+            /** Last Price */
+            last_price: string;
+            /** Increases */
+            increases: number;
+            /** Cumulative Pct */
+            cumulative_pct: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ongoing" | "closed";
+        };
+        /** ReplayFrame */
+        ReplayFrame: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Trading Day */
+            trading_day: boolean;
+            /** Values */
+            values: components["schemas"]["ReplayValue"][];
+            /** Episodes */
+            episodes: components["schemas"]["ReplayEpisode"][];
+            /** Signals */
+            signals: components["schemas"]["ReplaySignal"][];
+        };
+        /**
+         * ReplayOut
+         * @description Market Replay of stored price observations (never an order book): one frame per calendar day, each holding
+         *     only what the data showed by that day. Missing days stay missing; nothing is filled in.
+         */
+        ReplayOut: {
+            context: components["schemas"]["DataContext"];
+            data_class: components["schemas"]["Provenance"];
+            /** Product Key */
+            product_key: string;
+            /** Price Type */
+            price_type: string;
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /** Series */
+            series: components["schemas"]["ReplaySeries"][];
+            /** Series Total */
+            series_total: number;
+            /** Frames */
+            frames: components["schemas"]["ReplayFrame"][];
+            /** Limitations */
+            limitations: string[];
+        };
+        /** ReplaySeries */
+        ReplaySeries: {
+            /** Series Key */
+            series_key: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Entity Label */
+            entity_label: string;
+            /** Spec Label */
+            spec_label: string;
+            /** Region Id */
+            region_id: string | null;
+            /** Price Unit Label */
+            price_unit_label: string;
+        };
+        /**
+         * ReplaySignal
+         * @description A signal whose condition held on that day's data (sudden and persistent rise only).
+         */
+        ReplaySignal: {
+            /** Signal Key */
+            signal_key: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Series Key */
+            series_key: string;
+            /**
+             * Priority Tier
+             * @enum {string}
+             */
+            priority_tier: "high" | "medium" | "low" | "info";
+        };
+        /** ReplayValue */
+        ReplayValue: {
+            /** Series Key */
+            series_key: string;
+            /** Price */
+            price: string;
+            /** Observation Ids */
+            observation_ids: string[];
+        };
         /** ReportOut */
         ReportOut: {
             /** Id */
@@ -9119,6 +9906,7 @@ export interface components {
             summary?: {
                 [key: string]: unknown;
             };
+            calibration_admissibility?: components["schemas"]["Admissibility"] | null;
         };
         /** RunOut */
         RunOut: {
@@ -9597,6 +10385,38 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /**
+         * SignalClassCounts
+         * @description One data class's surveillance signals in the current snapshot: the latest succeeded run of each daily dataset of
+         *     that class. Counts by priority tier and by analyst state; never summed with another class (directive 04).
+         */
+        SignalClassCounts: {
+            data_class: components["schemas"]["Provenance"];
+            /** Data Class Label */
+            data_class_label: string;
+            /** Dataset Ids */
+            dataset_ids: string[];
+            /** Computed At */
+            computed_at: string | null;
+            /** High */
+            high: number;
+            /** Medium */
+            medium: number;
+            /** Low */
+            low: number;
+            /** Info */
+            info: number;
+            /** Untriaged */
+            untriaged: number;
+            /** Reviewing */
+            reviewing: number;
+            /** Escalated */
+            escalated: number;
+            /** Dismissed */
+            dismissed: number;
+            /** Total */
+            total: number;
+        };
         /** SignalLink */
         SignalLink: {
             /** Signal Id */
@@ -9829,6 +10649,8 @@ export interface components {
             row_count: number | null;
             /** Columns */
             columns: string[] | null;
+            /** Received By */
+            received_by?: string | null;
         };
         /** SourceFileRef */
         SourceFileRef: {
@@ -10047,6 +10869,18 @@ export interface components {
             /** Source Url */
             source_url: string | null;
         };
+        /**
+         * SurveillanceOverview
+         * @description GET /surveillance/overview: the command center's signal counts (directive 08).
+         */
+        SurveillanceOverview: {
+            /** Snapshot Id */
+            snapshot_id: string;
+            /** Classes */
+            classes: components["schemas"]["SignalClassCounts"][];
+            /** Datasets Without Run */
+            datasets_without_run: string[];
+        };
         /** SurveillanceRunOut */
         SurveillanceRunOut: {
             /** Id */
@@ -10173,6 +11007,30 @@ export interface components {
             /** Job Kinds */
             job_kinds: string[];
         };
+        /** TargetCheck */
+        TargetCheck: {
+            /** Calibration Run Id */
+            calibration_run_id: string;
+            /** Target */
+            target: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Window Start */
+            window_start: string;
+            /** Window End */
+            window_end: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "missing" | "changed" | "unpinned";
+            /** Rows Then */
+            rows_then: number | null;
+            /** Rows Now */
+            rows_now: number;
+            /** Reason Uz */
+            reason_uz: string;
+        };
         /** TrajectoryPoint */
         TrajectoryPoint: {
             /** Day */
@@ -10293,6 +11151,11 @@ export interface components {
             rejected: components["schemas"]["RejectedRow"][];
             /** Rejected Total */
             rejected_total: number;
+            /**
+             * Conflicts Total
+             * @default 0
+             */
+            conflicts_total: number;
             /** Series */
             series: number;
             /** Episodes */
@@ -10432,10 +11295,12 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type AdjustmentStep = components['schemas']['AdjustmentStep'];
 export type AdminPasswordReset = components['schemas']['AdminPasswordReset'];
 export type AdminUserCreate = components['schemas']['AdminUserCreate'];
 export type AdminUserOut = components['schemas']['AdminUserOut'];
 export type AdminUserPatch = components['schemas']['AdminUserPatch'];
+export type Admissibility = components['schemas']['Admissibility'];
 export type AgentOut = components['schemas']['AgentOut'];
 export type AgentPage = components['schemas']['AgentPage'];
 export type AlternativeExplanationBlock = components['schemas']['AlternativeExplanationBlock'];
@@ -10454,6 +11319,7 @@ export type AxisScale = components['schemas']['AxisScale'];
 export type AxisSpec = components['schemas']['AxisSpec'];
 export type BaselinePeriod = components['schemas']['BaselinePeriod'];
 export type BehaviourSource = components['schemas']['BehaviourSource'];
+export type BenchmarkComparison = components['schemas']['BenchmarkComparison'];
 export type BenchmarkDefinition = components['schemas']['BenchmarkDefinition'];
 export type BenchmarkExclusion = components['schemas']['BenchmarkExclusion'];
 export type BenchmarkMember = components['schemas']['BenchmarkMember'];
@@ -10465,10 +11331,13 @@ export type CalendarBrief = components['schemas']['CalendarBrief'];
 export type CalibrationRef = components['schemas']['CalibrationRef'];
 export type CalibrationRequest = components['schemas']['CalibrationRequest'];
 export type CalibrationRunOut = components['schemas']['CalibrationRunOut'];
+export type CaseClassCounts = components['schemas']['CaseClassCounts'];
 export type CaseCreate = components['schemas']['CaseCreate'];
 export type CaseDetail = components['schemas']['CaseDetail'];
 export type CaseEventOut = components['schemas']['CaseEventOut'];
+export type CaseOverview = components['schemas']['CaseOverview'];
 export type CasePatch = components['schemas']['CasePatch'];
+export type CaseRef = components['schemas']['CaseRef'];
 export type CaseSignalOut = components['schemas']['CaseSignalOut'];
 export type CaseSummary = components['schemas']['CaseSummary'];
 export type ChartBlock = components['schemas']['ChartBlock'];
@@ -10505,6 +11374,7 @@ export type DateRange = components['schemas']['DateRange'];
 export type DecisionHistoryOut = components['schemas']['DecisionHistoryOut'];
 export type DecisionRow = components['schemas']['DecisionRow'];
 export type DemandSpec = components['schemas']['DemandSpec'];
+export type DemoGeneratorOut = components['schemas']['DemoGeneratorOut'];
 export type DetectorEvaluationOut = components['schemas']['DetectorEvaluationOut'];
 export type DetectorEvaluationRequest = components['schemas']['DetectorEvaluationRequest'];
 export type DnaEstimateRequest = components['schemas']['DnaEstimateRequest'];
@@ -10520,6 +11390,8 @@ export type EntryCoverage = components['schemas']['EntryCoverage'];
 export type EntryOut = components['schemas']['EntryOut'];
 export type EntryProductOut = components['schemas']['EntryProductOut'];
 export type Episode = components['schemas']['Episode'];
+export type EpisodeBenchmark = components['schemas']['EpisodeBenchmark'];
+export type EpisodeContext = components['schemas']['EpisodeContext'];
 export type EpisodeSummary = components['schemas']['EpisodeSummary'];
 export type EvaluateRequest = components['schemas']['EvaluateRequest'];
 export type EvaluationMechanisms = components['schemas']['EvaluationMechanisms'];
@@ -10559,6 +11431,7 @@ export type FieldDefinition = components['schemas']['FieldDefinition'];
 export type FileKindOut = components['schemas']['FileKindOut'];
 export type FindingBlock = components['schemas']['FindingBlock'];
 export type FiscalContract = components['schemas']['FiscalContract'];
+export type FiscalDemoOut = components['schemas']['FiscalDemoOut'];
 export type FiscalSourceOut = components['schemas']['FiscalSourceOut'];
 export type FiscalStatus = components['schemas']['FiscalStatus'];
 export type FollowUpAction = components['schemas']['FollowUpAction'];
@@ -10567,6 +11440,7 @@ export type Freq = components['schemas']['Freq'];
 export type FreshnessOut = components['schemas']['FreshnessOut'];
 export type GeographicMarket = components['schemas']['GeographicMarket'];
 export type HttpValidationError = components['schemas']['HTTPValidationError'];
+export type HistoryPeriod = components['schemas']['HistoryPeriod'];
 export type HypothesisDefinitionOut = components['schemas']['HypothesisDefinitionOut'];
 export type HypothesisEvaluation = components['schemas']['HypothesisEvaluation'];
 export type HypothesisMatrix = components['schemas']['HypothesisMatrix'];
@@ -10580,6 +11454,8 @@ export type IngestionErrorOut = components['schemas']['IngestionErrorOut'];
 export type IngestionRunDetail = components['schemas']['IngestionRunDetail'];
 export type IngestionRunOut = components['schemas']['IngestionRunOut'];
 export type IntegritySignalOut = components['schemas']['IntegritySignalOut'];
+export type IntlBenchmarkOut = components['schemas']['IntlBenchmarkOut'];
+export type IntlSourceInfo = components['schemas']['IntlSourceInfo'];
 export type JobOut = components['schemas']['JobOut'];
 export type JobRef = components['schemas']['JobRef'];
 export type KeyMetricBlock = components['schemas']['KeyMetricBlock'];
@@ -10595,6 +11471,9 @@ export type MapEntryIn = components['schemas']['MapEntryIn'];
 export type MappingVersion = components['schemas']['MappingVersion'];
 export type MarketEvent = components['schemas']['MarketEvent'];
 export type MarketEventSource = components['schemas']['MarketEventSource'];
+export type MatchDecisionIn = components['schemas']['MatchDecisionIn'];
+export type MatchDecisionOut = components['schemas']['MatchDecisionOut'];
+export type MatchRef = components['schemas']['MatchRef'];
 export type MatrixCell = components['schemas']['MatrixCell'];
 export type MatrixResponse = components['schemas']['MatrixResponse'];
 export type MatrixRow = components['schemas']['MatrixRow'];
@@ -10618,6 +11497,7 @@ export type ObservationDatasetOut = components['schemas']['ObservationDatasetOut
 export type ObservationPage = components['schemas']['ObservationPage'];
 export type ObservationPriceType = components['schemas']['ObservationPriceType'];
 export type ObservationProductKey = components['schemas']['ObservationProductKey'];
+export type ObservationSource = components['schemas']['ObservationSource'];
 export type ObservedExpected = components['schemas']['ObservedExpected'];
 export type OpenRef = components['schemas']['OpenRef'];
 export type OwnershipRecord = components['schemas']['OwnershipRecord'];
@@ -10649,6 +11529,7 @@ export type ParameterSetOut = components['schemas']['ParameterSetOut'];
 export type PasswordChangeIn = components['schemas']['PasswordChangeIn'];
 export type PathContribution = components['schemas']['PathContribution'];
 export type PathPoint = components['schemas']['PathPoint'];
+export type PendingMatch = components['schemas']['PendingMatch'];
 export type PermissionOut = components['schemas']['PermissionOut'];
 export type PopulationSpec = components['schemas']['PopulationSpec'];
 export type PriceDecision = components['schemas']['PriceDecision'];
@@ -10656,10 +11537,12 @@ export type PriceLeadershipSpec = components['schemas']['PriceLeadershipSpec'];
 export type PriceLevelIn = components['schemas']['PriceLevelIn'];
 export type PriceMeasure = components['schemas']['PriceMeasure'];
 export type PriceScenarioRequest = components['schemas']['PriceScenarioRequest'];
+export type PriceSide = components['schemas']['PriceSide'];
 export type PriceTypeOut = components['schemas']['PriceTypeOut'];
 export type PricingSpec = components['schemas']['PricingSpec'];
 export type PriorityAssessment = components['schemas']['PriorityAssessment'];
 export type PriorityContributor = components['schemas']['PriorityContributor'];
+export type ProductMatchOut = components['schemas']['ProductMatchOut'];
 export type ProductMismatchSpec = components['schemas']['ProductMismatchSpec'];
 export type PromotionRecord = components['schemas']['PromotionRecord'];
 export type PromotionSpec = components['schemas']['PromotionSpec'];
@@ -10669,9 +11552,6 @@ export type PublicEvidenceRow = components['schemas']['PublicEvidenceRow'];
 export type PublicEvidenceSource = components['schemas']['PublicEvidenceSource'];
 export type PublicHighlight = components['schemas']['PublicHighlight'];
 export type PublicHighlights = components['schemas']['PublicHighlights'];
-export type PublicRegistryCoverage = components['schemas']['PublicRegistryCoverage'];
-export type PublicRegistryItem = components['schemas']['PublicRegistryItem'];
-export type PublicSimulationTeaser = components['schemas']['PublicSimulationTeaser'];
 export type QualityFindingRef = components['schemas']['QualityFindingRef'];
 export type QualityMarker = components['schemas']['QualityMarker'];
 export type QualityReport = components['schemas']['QualityReport'];
@@ -10693,6 +11573,12 @@ export type RegistryGoodOut = components['schemas']['RegistryGoodOut'];
 export type RegistryOut = components['schemas']['RegistryOut'];
 export type RejectedRow = components['schemas']['RejectedRow'];
 export type Reliability = components['schemas']['Reliability'];
+export type ReplayEpisode = components['schemas']['ReplayEpisode'];
+export type ReplayFrame = components['schemas']['ReplayFrame'];
+export type ReplayOut = components['schemas']['ReplayOut'];
+export type ReplaySeries = components['schemas']['ReplaySeries'];
+export type ReplaySignal = components['schemas']['ReplaySignal'];
+export type ReplayValue = components['schemas']['ReplayValue'];
 export type ReportOut = components['schemas']['ReportOut'];
 export type RequestEventOut = components['schemas']['RequestEventOut'];
 export type RequirementOut = components['schemas']['RequirementOut'];
@@ -10728,6 +11614,7 @@ export type SessionState = components['schemas']['SessionState'];
 export type SessionSummary = components['schemas']['SessionSummary'];
 export type SharedEvidence = components['schemas']['SharedEvidence'];
 export type ShockSpec = components['schemas']['ShockSpec'];
+export type SignalClassCounts = components['schemas']['SignalClassCounts'];
 export type SignalLink = components['schemas']['SignalLink'];
 export type SignalOut = components['schemas']['SignalOut'];
 export type SimObservation = components['schemas']['SimObservation'];
@@ -10744,11 +11631,13 @@ export type StoredResult = components['schemas']['StoredResult'];
 export type Suggestion = components['schemas']['Suggestion'];
 export type SummaryBlock = components['schemas']['SummaryBlock'];
 export type SurveillanceDataset = components['schemas']['SurveillanceDataset'];
+export type SurveillanceOverview = components['schemas']['SurveillanceOverview'];
 export type SurveillanceRunOut = components['schemas']['SurveillanceRunOut'];
 export type SurveillanceRunRequest = components['schemas']['SurveillanceRunRequest'];
 export type SurveillanceSignal = components['schemas']['SurveillanceSignal'];
 export type SweepSpec = components['schemas']['SweepSpec'];
 export type SystemStatus = components['schemas']['SystemStatus'];
+export type TargetCheck = components['schemas']['TargetCheck'];
 export type TrajectoryPoint = components['schemas']['TrajectoryPoint'];
 export type TriageRequest = components['schemas']['TriageRequest'];
 export type TurnCreate = components['schemas']['TurnCreate'];
@@ -12159,6 +13048,26 @@ export interface operations {
             };
         };
     };
+    get_overview_api_v1_surveillance_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveillanceOverview"];
+                };
+            };
+        };
+    };
     get_matrix_api_v1_surveillance_uzex_matrix_get: {
         parameters: {
             query: {
@@ -12265,6 +13174,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnterpriseSeries"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_replay_api_v1_surveillance_replay_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                product_key: string;
+                price_type: string;
+                date_from?: string | null;
+                date_to?: string | null;
+                series_key?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_episode_context_api_v1_surveillance_episode_context_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                entity_id: string;
+                episode_key: string;
+                product_key?: string | null;
+                price_type?: string | null;
+                series_key?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeContext"];
                 };
             };
             /** @description Validation Error */
@@ -12521,6 +13502,42 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+        };
+    };
+    get_upload_template_csv_api_v1_surveillance_upload_template_csv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_upload_template_xlsx_api_v1_surveillance_upload_template_xlsx_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -13305,6 +14322,41 @@ export interface operations {
             };
         };
     };
+    get_parameters_api_v1_market_dna_parameters_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                entity_id: string;
+                product_key: string;
+                price_type?: string | null;
+                as_of?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnaProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_units_api_v1_market_dna_units_get: {
         parameters: {
             query: {
@@ -13344,6 +14396,7 @@ export interface operations {
                 entity_id: string;
                 product_key: string;
                 price_type?: string | null;
+                as_of?: string | null;
             };
             header?: never;
             path?: never;
@@ -13742,6 +14795,7 @@ export interface operations {
                 status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled") | null;
                 evaluation?: boolean | null;
                 showcase?: string | null;
+                include_history?: boolean;
                 limit?: number;
                 offset?: number;
             };
@@ -14784,6 +15838,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cases_overview_api_v1_cases_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseOverview"];
                 };
             };
         };
@@ -16142,6 +17216,26 @@ export interface operations {
             };
         };
     };
+    get_demo_api_v1_fiscal_demo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalDemoOut"];
+                };
+            };
+        };
+    };
     get_contract_api_v1_fiscal_contract_get: {
         parameters: {
             query?: never;
@@ -16573,6 +17667,107 @@ export interface operations {
             };
         };
     };
+    get_benchmarks_api_v1_intl_benchmarks_get: {
+        parameters: {
+            query: {
+                product_id: string;
+                period?: string | null;
+                country?: ("UZ" | "KZ" | "KG" | "RU" | "TJ")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntlBenchmarkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_matches_api_v1_intl_matches_get: {
+        parameters: {
+            query?: {
+                status?: ("approved" | "needs_review" | "rejected") | null;
+                product_id?: string | null;
+                source_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMatchOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_decision_api_v1_intl_matches__match_id__decisions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_highlights_api_v1_public_highlights_get: {
         parameters: {
             query?: never;
@@ -16654,53 +17849,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-        };
-    };
-    get_registry_coverage_api_v1_public_registry_coverage_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublicRegistryCoverage"];
-                };
-            };
-        };
-    };
-    get_simulation_teaser_api_v1_public_simulation_teaser_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublicSimulationTeaser"];
-                };
-            };
-            /** @description Kalibrlangan simulyatsiya hisobi hali yo‘q */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

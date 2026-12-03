@@ -1,6 +1,7 @@
 /** Shared pieces of the workspace regions: the region frame, status badges and the loading/error states. */
 import type { ReactNode } from 'react'
 import { ApiProblem, problemMessage } from '../../api/client'
+import { isServiceMissing } from './api'
 import { Badge, Button, Notice, Skeleton } from '../../design-system/components'
 import { EVALUATION_STATUS, assessmentOf, type EvaluationStatus, type EvidenceAssessment, type StatusPresentation } from './status'
 import styles from './HypothesesPage.module.css'
@@ -55,6 +56,7 @@ export function QueryBlock<T>({
 }) {
   if (q.isPending) return <Skeleton shape="block" height={height} />
   if (q.error || q.data === undefined) {
+    if (isServiceMissing(q.error)) return <ServicePending what={label} error={q.error} onRetry={() => void q.refetch()} />
     const status = q.error instanceof ApiProblem ? q.error.status : null
     if (status === 403) {
       return (
@@ -80,6 +82,44 @@ export function QueryBlock<T>({
   return <>{children(q.data)}</>
 }
 
+/**
+ * The interim state of a region or action whose endpoint this server does not have yet (the hypotheses API is
+ * deployed in steps): a plain note instead of the raw "Not Found", with the request id to quote, and nothing computed
+ * or guessed in its place. A region offers a retry; an action says that nothing was saved.
+ */
+export function ServicePending({ what, error, action = false, onRetry }: { what: string; error?: unknown; action?: boolean; onRetry?: () => void }) {
+  const requestId = error instanceof ApiProblem && error.requestId ? error.requestId.slice(0, 8) : null
+  return (
+    <Notice
+      tone="info"
+      title={`${what}: xizmat hali ulanmagan`}
+      action={
+        onRetry ? (
+          <Button size="sm" variant="secondary" onPress={onRetry}>
+            Qayta urinish
+          </Button>
+        ) : undefined
+      }
+    >
+      {action
+        ? 'Bu amalning xizmati serverda hali ishga tushirilmagan: hech narsa saqlanmadi va hisoblanmadi.'
+        : 'Bu bo‘limning xizmati serverda hali ishga tushirilmagan: uning o‘rnida hech qanday natija hisoblanmaydi va taxmin qilinmaydi.'}
+      {requestId && ` (so‘rov: ${requestId})`}
+    </Notice>
+  )
+}
+
+/** A failed action's notice: the interim note when its endpoint is not deployed yet, else the problem with its request id. */
+export function ProblemNotice({ error, title, infoCodes = [] }: { error: unknown; title: string; infoCodes?: readonly string[] }) {
+  if (isServiceMissing(error)) return <ServicePending what={title} error={error} action />
+  const info = error instanceof ApiProblem && infoCodes.includes(error.code)
+  return (
+    <Notice tone={info ? 'info' : 'critical'} title={title}>
+      {problemMessage(error)}
+    </Notice>
+  )
+}
+
 /** The default reason when the engine labels a result retrospective without saying why. */
 const RETRO_DEFAULT = 'e’lon sanasi noma’lum'
 
@@ -98,7 +138,7 @@ export function RetrospectiveLabel({ reasons, compact = false }: { reasons?: rea
   }
   return (
     <Notice tone="info" title="Retrospektiv tahlil: real vaqt natijasi emas">
-      {text.map((r) => `retrospektiv: ${r}`).join('; ')}. Holat sanasidagi ma’lumot o‘sha kuni hali e’lon qilinmagan bo‘lishi mumkin.
+      {text.map((r) => `retrospektiv: ${r}`).join('; ')}: holat sanasida bu ma’lumot hali e’lon qilinmagan bo‘lishi mumkin.
     </Notice>
   )
 }

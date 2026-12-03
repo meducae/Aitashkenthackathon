@@ -1,13 +1,15 @@
 """Market DNA endpoints (contracts/dna.py). Reads need market.read; estimation runs as a job (screening.run).
 
-Route order matters: /market-dna/profiles, /market-dna/profiles/{id}, /market-dna/units and
+Route order matters: /market-dna/profiles, /market-dna/profiles/{id}, /market-dna/parameters, /market-dna/units and
 /market-dna/decision-history are declared before /market-dna/{entity_id}."""
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
+import duckdb
 from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 from sqlalchemy import Connection
@@ -29,7 +31,7 @@ from xray.modules.market_dna.history import decision_history
 from xray.modules.market_dna.jobs import KIND
 from xray.modules.market_dna.units import units
 from xray.modules.ops import jobs
-from xray.warehouse.access import AnalyticsContextImpl, analytics_context
+from xray.warehouse.access import AnalyticsContextImpl, analytics_context, context_for
 
 router = APIRouter(prefix="/market-dna", tags=["market_dna"])
 
@@ -46,6 +48,14 @@ class ProfileQuery(StrictModel):
 
 class EntityQuery(StrictModel):
     dataset_id: str | None = None
+
+
+class ParametersQuery(StrictModel):
+    dataset_id: str
+    entity_id: str
+    product_key: str
+    price_type: str | None = None  # required when the unit has sets of several price types
+    as_of: date | None = None  # only a set whose window was known by then (warehouse.asof)
 
 
 class UnitsQuery(StrictModel):
@@ -80,6 +90,36 @@ def get_profile(
     conn: Connection = DB,
 ) -> DnaProfileOut:
     return service.get_profile(conn, profile_id)
+
+
+@router.get(
+    "/parameters",
+    response_model=DnaProfileOut,
+    summary="The stored parameter set of a unit and product as of a date (decision 42: reused by id)",
+)
+def get_parameters(
+    q: Annotated[ParametersQuery, Query()],
+    principal: Principal = Depends(require("market.read")),
+    conn: Connection = DB,
+) -> DnaProfileOut:
+    def read(con: duckdb.DuckDBPyConnection | None) -> DnaProfileOut:
+        return service.parameter_set(
+            conn,
+            con,
+            dataset_id=q.dataset_id,
+            entity_id=q.entity_id,
+            product_key=q.product_key,
+            price_type=q.price_type,
+            as_of=q.as_of,
+        )
+
+    if q.as_of is None:  # stored sets live in PostgreSQL: a plain read needs no snapshot
+        return read(None)
+    ctx = context_for(principal)  # the publication lags of the snapshot decide what was known by as_of
+    try:
+        return read(ctx.duck())
+    finally:
+        ctx.close()
 
 
 @router.get(

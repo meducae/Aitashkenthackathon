@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { asciiFieldChunk } from './asciiField'
 
 /**
  * Single full-screen pass over the HDR scene render. Every representation change happens here,
@@ -7,6 +8,7 @@ import * as THREE from 'three'
  *   - scan line: rows it has passed leave the glyph state (surveillance resolving the data)
  *   - analytical heat field: perceptual palette over the render's luminance
  *   - steel grade, vignette, grain
+ *   - the ASCII field behind the emblem (asciiField.ts), added to the stage colour where the scene is empty
  *   - glitch bursts at every change of state: macro-block displacement, horizontal tears, channel
  *     split and posterised blocks; optionally confined to the flagged region (anomaly detected)
  * Tone mapping (ACES fit) and sRGB encoding are done here as well.
@@ -92,6 +94,8 @@ float sdTriangle(vec2 p, vec2 p0, vec2 p1, vec2 p2) {
                    vec2(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));
   return -sqrt(d.x) * sign(d.y);
 }
+
+${asciiFieldChunk}
 
 void main() {
   float rowTop = 1.0 - vUv.y; // 0 at the top of the screen
@@ -182,7 +186,10 @@ void main() {
   vec2 q = vUv - 0.5;
   q.x *= uRes.x / uRes.y;
   float vig = 1.0 - uVignette * smoothstep(0.35, 1.25, length(q));
-  vec3 outc = uBg * vig * (1.0 - clamp(alpha, 0.0, 1.0)) + col;
+  // The ASCII field joins the stage colour, so it shows only where the scene is empty; at uField 0 nothing changes.
+  vec3 bg = uBg;
+  if (uField > 0.0) bg += asciiField(frag, cellSize);
+  vec3 outc = bg * vig * (1.0 - clamp(alpha, 0.0, 1.0)) + col;
 
   vec3 srgb = toSRGB(outc);
   srgb += (hash(frag + fract(uTime) * 61.0) - 0.5) * uGrain;
@@ -227,6 +234,9 @@ export function createComposite(
       uVignette: { value: 0 },
       uGrain: { value: 0.012 },
       uBg: { value: new THREE.Vector3(bg.r, bg.g, bg.b) },
+      uField: { value: 0 },
+      uFieldTime: { value: 0 },
+      uFieldDisc: { value: new THREE.Vector3(0, 0, 1) },
       uScanColor: { value: new THREE.Vector3(scanColor.r, scanColor.g, scanColor.b) },
       uHotA: { value: new THREE.Vector2(0.5, 0.5) },
       uHotB: { value: new THREE.Vector2(0.5, 0.5) },

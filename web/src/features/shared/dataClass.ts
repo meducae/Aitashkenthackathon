@@ -4,6 +4,7 @@
  * here until it has a label.
  */
 import type { Provenance } from '../../api/generated/contracts'
+import type { BadgeTone } from '../../design-system/components'
 import type { IconName } from '../../design-system/icons/registry'
 
 export type DataClass = Provenance
@@ -28,6 +29,16 @@ export const DATA_CLASS_ICON: Record<DataClass, IconName> = {
 }
 
 /** Classes that are not observations of the real market: never mixed with observed data, always labelled. */
+/** Badge tone of each class: observed families in the primary, synthetic and simulated in caution. */
+export const DATA_CLASS_TONE: Record<DataClass, BadgeTone> = {
+  observed_public: 'primary',
+  observed_authorized: 'primary',
+  aggregated_observations: 'primary',
+  estimated_parameters: 'neutral',
+  synthetic_evaluation: 'warning',
+  simulation_output: 'warning',
+}
+
 export const NON_OBSERVED: ReadonlySet<DataClass> = new Set<DataClass>(['synthetic_evaluation', 'simulation_output'])
 
 /** Observed data (published, authorized or aggregated observations): no estimates, samples or simulations. */

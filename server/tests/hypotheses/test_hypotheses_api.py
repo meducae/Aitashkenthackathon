@@ -756,7 +756,9 @@ def test_two_users_recalculating_the_latest_run_at_once_wait_and_one_is_refused(
     case_id = _case(client)
     event = _event(client, case_id)
     parent = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H01"]).json()
-    reviewer = users.create(["reviewer"])  # cases.read_all and cases.edit: edits the analyst's open case
+    reviewer = users.create(
+        ["reviewer"]
+    )  # a case member with the analyst role edits (read_all alone only decides)
     with engine.connect() as conn:
         reviewer_id = conn.execute(
             select(iam.users.c.id).where(iam.users.c.username == reviewer)
@@ -765,6 +767,12 @@ def test_two_users_recalculating_the_latest_run_at_once_wait_and_one_is_refused(
         Actor(user_id=UUID(me["id"]), username=me["username"], permissions=permissions_for({"analyst"})),
         Actor(user_id=reviewer_id, username=reviewer, permissions=permissions_for({"reviewer"})),
     ]
+    with engine.begin() as conn:  # setup only: membership is what gives edit on another analyst's case
+        conn.execute(
+            insert(inv.case_members).values(
+                case_id=UUID(case_id), user_id=reviewer_id, role="analyst", added_by=UUID(me["id"])
+            )
+        )
     req = RecalculateRequest(run_id=parent["run_id"], hypothesis_ids=["H14"], reason="Bir vaqtda.")
 
     def recalculate_as(actor: Actor) -> Callable[[Any], Any]:
@@ -1180,7 +1188,7 @@ def demo_snapshot(engine: Any, tmp_path_factory: pytest.TempPathFactory, hyp_sna
     con = duckdb.connect(str(path))
     try:
         con.execute(
-            "CREATE TABLE meta.dataset_demo (dataset_id VARCHAR, generator VARCHAR, generator_version VARCHAR,"
+            "CREATE TABLE IF NOT EXISTS meta.dataset_demo (dataset_id VARCHAR, generator VARCHAR, generator_version VARCHAR,"
             " seed BIGINT)"
         )
         con.execute("INSERT INTO meta.dataset_demo VALUES ('hyp_world', 'hypotheses.testing', '1', 7)")

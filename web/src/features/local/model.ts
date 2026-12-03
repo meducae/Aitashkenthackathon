@@ -250,3 +250,17 @@ export function productIdOf(productKey: string | null): string | null {
   const m = productKey?.match(/^([a-z0-9_]+)~[0-9a-f]{8}$/)
   return m ? m[1] : null
 }
+
+/** Most date labels on the series chart's axis; every observed week keeps a tick. */
+export const AXIS_DATE_LABELS = 4
+
+/**
+ * The points whose dates are labelled on the series chart: the selected one (or the latest), then every k-th point
+ * counted outward from it, k growing with the number of points, so labels never crowd the axis.
+ */
+export function labelledIndices(count: number, selected: number, most = AXIS_DATE_LABELS): number[] {
+  if (count <= 0) return []
+  const anchor = selected >= 0 && selected < count ? selected : count - 1
+  const step = Math.max(1, Math.ceil(count / most))
+  return Array.from({ length: count }, (_, i) => i).filter((i) => Math.abs(i - anchor) % step === 0)
+}

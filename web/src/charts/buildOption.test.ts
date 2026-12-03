@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import type { ChartDescriptor } from '../api/generated/contracts'
+import { labelSlotsFor } from './axisLabels'
 import { buildOption, ChartBuildError, formatValue, type TableLike } from './buildOption'
 import type { ChartTheme } from './theme'
 
@@ -40,6 +41,27 @@ describe('buildOption', () => {
     expect(option.series.map((s) => s.name)).toEqual(['A', 'B'])
     expect(option.series[0].data).toEqual([['2025-01-06', 1000], ['2025-01-13', 1050]])
     expect(option.series[1].data).toEqual([['2025-01-06', 990], ['2025-01-13', null]])
+  })
+
+  it('thins date labels to the chart width: three on a 390 px phone, more on a wide panel, never cut at the edges', () => {
+    expect(labelSlotsFor(390)).toBe(3)
+    expect(labelSlotsFor(352)).toBe(3) // a 22rem inspector at 1440
+    expect(labelSlotsFor(1100)).toBe(8)
+    expect(labelSlotsFor(0)).toBe(4)
+    type Axis = { splitNumber?: number; axisLabel: { hideOverlap: boolean; alignMinLabel: string; alignMaxLabel: string; formatter?: unknown } }
+    const phone = (buildOption(base, table, theme, {}, { width: 390, labelSlots: labelSlotsFor(390) }) as { xAxis: Axis }).xAxis
+    expect(phone.splitNumber).toBe(3)
+    expect(phone.axisLabel).toMatchObject({ hideOverlap: true, alignMinLabel: 'left', alignMaxLabel: 'right' })
+    expect(typeof phone.axisLabel.formatter).toBe('function')
+    expect((buildOption(base, table, theme, {}, { width: 390, labelSlots: 3 }) as { grid: { right: number } }).grid.right).toBe(36)
+    const wide = (buildOption(base, table, theme, {}, { width: 1100, labelSlots: labelSlotsFor(1100) }) as { xAxis: Axis }).xAxis
+    expect(wide.splitNumber).toBe(8)
+    // A category axis labels every k-th point: 40 weeks on 3 slots label every 14th.
+    const many: TableLike = { ...table, rows: Array.from({ length: 40 }, (_, i) => [`W${i}`, 'A', 1000 + i]) }
+    const category = { ...base, x_axis: { column: 'week', scale: 'category' as const } }
+    const manyTable: TableLike = { ...many, columns: [{ ...table.columns[0], type: 'string' }, table.columns[1], table.columns[2]] }
+    const axis = (buildOption(category, manyTable, theme, {}, { width: 390, labelSlots: 3 }) as { xAxis: { axisLabel: { interval: number } } }).xAxis
+    expect(axis.axisLabel.interval).toBe(13)
   })
 
   it('does not force price axes to zero unless asked', () => {

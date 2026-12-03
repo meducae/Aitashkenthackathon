@@ -3,12 +3,15 @@
  * come from the local OSM extract, checked against its recorded sha256; there are no tiles, glyphs, sprites or other
  * network requests. Labels are HTML buttons (keyboard-reachable, no glyph server). The fill is the price level of the
  * selected period; districts without an observation are quietly hatched; the selected district gets a strong outline.
+ * Where labels would overlap or be cut at the frame's edge, the smaller districts' labels shrink to dots
+ * (`labelLayout.ts`), re-laid out on load, move, zoom, resize and every value change.
  */
 import { Marker, type Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createChoropleth, loadBoundaries, setAreaState } from './choropleth'
 import { BOUNDARIES_SHA256, BOUNDARIES_URL, districtByRelation } from './districts'
-import { labelPoint } from './geometry'
+import { labelPoint, planarArea } from './geometry'
+import { collapsedLabels } from './labelLayout'
 import styles from './Local.module.css'
 
 export interface MapDistrict {
@@ -64,10 +67,22 @@ export default function DistrictMap({ districts, selected, onSelect, onFailure, 
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const labels = useRef(new Map<string, HTMLButtonElement>())
+  const areas = useRef(new Map<string, number>())
   const [loaded, setLoaded] = useState(false)
   const select = useEffectEvent((soato: string) => onSelect(soato))
   const fail = useEffectEvent((reason: string) => onFailure(reason))
   const verifiedEvent = useEffectEvent((verified: boolean | null) => onVerified?.(verified))
+  // Measures every label at full size, then shrinks the ones that would collide (reads `selected` at call time).
+  const layoutLabels = useEffectEvent(() => {
+    const frame = container.current?.getBoundingClientRect() ?? null
+    const boxes = [...labels.current].map(([soato, el]) => {
+      delete el.dataset.collapsed
+      const { left, top, right, bottom } = el.getBoundingClientRect()
+      return { id: soato, left, top, right, bottom, priority: areas.current.get(soato) ?? 0 }
+    })
+    const dots = collapsedLabels(boxes, frame, selected)
+    for (const [soato, el] of labels.current) el.dataset.collapsed = String(dots.has(soato))
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -96,6 +111,8 @@ export default function DistrictMap({ districts, selected, onSelect, onFailure, 
           }
           const current = instance
           current.on('load', () => setLoaded(true))
+          current.on('moveend', () => layoutLabels())
+          current.on('resize', () => layoutLabels())
           for (const feature of data.features) {
             const key = districtByRelation(feature.properties.osm_id)
             if (!key) continue
@@ -112,6 +129,7 @@ export default function DistrictMap({ districts, selected, onSelect, onFailure, 
             })
             button.addEventListener('keydown', (event) => event.stopPropagation())
             labels.current.set(key.soato, button)
+            areas.current.set(key.soato, planarArea(feature.geometry))
             markers.push(new Marker({ element: button, anchor: 'center' }).setLngLat(labelPoint(feature.geometry)).addTo(current))
           }
           map.current = current
@@ -124,10 +142,12 @@ export default function DistrictMap({ districts, selected, onSelect, onFailure, 
         if (!cancelled) fail('Xarita ishga tushmadi.')
       })
     const labelMap = labels.current
+    const areaMap = areas.current
     return () => {
       cancelled = true
       markers.forEach((m) => m.remove())
       labelMap.clear()
+      areaMap.clear()
       instance?.remove()
       map.current = null
     }
@@ -142,6 +162,8 @@ export default function DistrictMap({ districts, selected, onSelect, onFailure, 
         setAreaState(current, d.relation, { observed: d.observed, level: d.level, selected: d.soato === selected })
       }
     }
+    // Values, the selection and the labels' widths changed: lay the labels out again.
+    if (current && loaded) layoutLabels()
   }, [districts, selected, loaded])
 
   return <div ref={container} className={styles.mapCanvas} />

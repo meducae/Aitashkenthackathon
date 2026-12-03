@@ -1,0 +1,1238 @@
+[
+{
+"soato": "1703202",
+"statName": "Oltinko‘l tumani",
+"line": 3,
+"region": "1703"
+},
+{
+"soato": "1703203",
+"statName": "Andijon tumani",
+"line": 4,
+"region": "1703"
+},
+{
+"soato": "1703206",
+"statName": "Baliqchi tumani",
+"line": 5,
+"region": "1703"
+},
+{
+"soato": "1703209",
+"statName": "Bo‘ston tumani",
+"line": 6,
+"region": "1703"
+},
+{
+"soato": "1703210",
+"statName": "Buloqboshi tumani",
+"line": 7,
+"region": "1703"
+},
+{
+"soato": "1703211",
+"statName": "Jalaquduq tumani",
+"line": 8,
+"region": "1703"
+},
+{
+"soato": "1703214",
+"statName": "Izboskan tumani",
+"line": 9,
+"region": "1703"
+},
+{
+"soato": "1703217",
+"statName": "Ulug‘nor tumani",
+"line": 10,
+"region": "1703"
+},
+{
+"soato": "1703220",
+"statName": "Qo‘rg‘ontepa tumani",
+"line": 11,
+"region": "1703"
+},
+{
+"soato": "1703224",
+"statName": "Asaka tumani",
+"line": 12,
+"region": "1703"
+},
+{
+"soato": "1703227",
+"statName": "Marxamat tumani",
+"line": 13,
+"region": "1703"
+},
+{
+"soato": "1703230",
+"statName": "Shaxrixon tumani",
+"line": 14,
+"region": "1703"
+},
+{
+"soato": "1703232",
+"statName": "Paxtaobod tumani",
+"line": 15,
+"region": "1703"
+},
+{
+"soato": "1703236",
+"statName": "Xo‘jaobod tumani",
+"line": 16,
+"region": "1703"
+},
+{
+"soato": "1703401",
+"statName": "Andijon shahri",
+"line": 17,
+"region": "1703"
+},
+{
+"soato": "1703408",
+"statName": "Xonobod shahri",
+"line": 18,
+"region": "1703"
+},
+{
+"soato": "1706204",
+"statName": "Olot tumani",
+"line": 20,
+"region": "1706"
+},
+{
+"soato": "1706207",
+"statName": "Buxoro tumani",
+"line": 21,
+"region": "1706"
+},
+{
+"soato": "1706212",
+"statName": "Vobkent tumani",
+"line": 22,
+"region": "1706"
+},
+{
+"soato": "1706215",
+"statName": "G‘ijduvon tumani",
+"line": 23,
+"region": "1706"
+},
+{
+"soato": "1706219",
+"statName": "Kogon tumani",
+"line": 24,
+"region": "1706"
+},
+{
+"soato": "1706230",
+"statName": "Qorako‘l tumani",
+"line": 25,
+"region": "1706"
+},
+{
+"soato": "1706232",
+"statName": "Qorovulbozor tumani",
+"line": 26,
+"region": "1706"
+},
+{
+"soato": "1706240",
+"statName": "Peshku tumani",
+"line": 27,
+"region": "1706"
+},
+{
+"soato": "1706242",
+"statName": "Romitan tumani",
+"line": 28,
+"region": "1706"
+},
+{
+"soato": "1706246",
+"statName": "Jondor tumani",
+"line": 29,
+"region": "1706"
+},
+{
+"soato": "1706258",
+"statName": "Shofirkon tumani",
+"line": 30,
+"region": "1706"
+},
+{
+"soato": "1706401",
+"statName": "Buxoro shahri",
+"line": 31,
+"region": "1706"
+},
+{
+"soato": "1706403",
+"statName": "Kogon shahri",
+"line": 32,
+"region": "1706"
+},
+{
+"soato": "1708204",
+"statName": "Baxmal tumani",
+"line": 34,
+"region": "1708"
+},
+{
+"soato": "1708209",
+"statName": "G‘allaorol tumani",
+"line": 35,
+"region": "1708"
+},
+{
+"soato": "1708215",
+"statName": "Do‘stlik tumani",
+"line": 36,
+"region": "1708"
+},
+{
+"soato": "1708218",
+"statName": "Zomin tumani",
+"line": 37,
+"region": "1708"
+},
+{
+"soato": "1708220",
+"statName": "Zarbdor tumani",
+"line": 38,
+"region": "1708"
+},
+{
+"soato": "1708223",
+"statName": "Mirzacho‘l tumani",
+"line": 39,
+"region": "1708"
+},
+{
+"soato": "1708228",
+"statName": "Paxtakor tumani",
+"line": 40,
+"region": "1708"
+},
+{
+"soato": "1708235",
+"statName": "Forish tumani",
+"line": 41,
+"region": "1708"
+},
+{
+"soato": "1708237",
+"statName": "Yangiobod tumani",
+"line": 42,
+"region": "1708"
+},
+{
+"soato": "1708401",
+"statName": "Jizzax shahri",
+"line": 43,
+"region": "1708"
+},
+{
+"soato": "1710207",
+"statName": "G‘uzor tumani",
+"line": 45,
+"region": "1710"
+},
+{
+"soato": "1710212",
+"statName": "Dehqonobod tumani",
+"line": 46,
+"region": "1710"
+},
+{
+"soato": "1710220",
+"statName": "Qamashi tumani",
+"line": 47,
+"region": "1710"
+},
+{
+"soato": "1710229",
+"statName": "Koson tumani",
+"line": 48,
+"region": "1710"
+},
+{
+"soato": "1710232",
+"statName": "Kitob tumani",
+"line": 49,
+"region": "1710"
+},
+{
+"soato": "1710233",
+"statName": "Mirishkor tumani",
+"line": 50,
+"region": "1710"
+},
+{
+"soato": "1710234",
+"statName": "Muborak tumani",
+"line": 51,
+"region": "1710"
+},
+{
+"soato": "1710235",
+"statName": "Nishon tumani",
+"line": 52,
+"region": "1710"
+},
+{
+"soato": "1710237",
+"statName": "Kasbi tumani",
+"line": 53,
+"region": "1710"
+},
+{
+"soato": "1710240",
+"statName": "Ko‘kdala tumani",
+"line": 54,
+"region": "1710"
+},
+{
+"soato": "1710242",
+"statName": "Chiroqchi tumani",
+"line": 55,
+"region": "1710"
+},
+{
+"soato": "1710245",
+"statName": "Shahrisabz tumani",
+"line": 56,
+"region": "1710"
+},
+{
+"soato": "1710250",
+"statName": "Yakkabog‘ tumani",
+"line": 57,
+"region": "1710"
+},
+{
+"soato": "1710401",
+"statName": "Qarshi shahri",
+"line": 58,
+"region": "1710"
+},
+{
+"soato": "1710405",
+"statName": "Shahrisabz shahri",
+"line": 59,
+"region": "1710"
+},
+{
+"soato": "1712211",
+"statName": "Konimex tumani",
+"line": 61,
+"region": "1712"
+},
+{
+"soato": "1712216",
+"statName": "Qiziltepa tumani",
+"line": 62,
+"region": "1712"
+},
+{
+"soato": "1712230",
+"statName": "Navbahor tumani",
+"line": 63,
+"region": "1712"
+},
+{
+"soato": "1712234",
+"statName": "Karmana tumani",
+"line": 64,
+"region": "1712"
+},
+{
+"soato": "1712238",
+"statName": "Nurota tumani",
+"line": 65,
+"region": "1712"
+},
+{
+"soato": "1712244",
+"statName": "Tomdi tumani",
+"line": 66,
+"region": "1712"
+},
+{
+"soato": "1712248",
+"statName": "Uchquduq tumani",
+"line": 67,
+"region": "1712"
+},
+{
+"soato": "1712251",
+"statName": "Xatirchi tumani",
+"line": 68,
+"region": "1712"
+},
+{
+"soato": "1712401",
+"statName": "Navoiy shahri",
+"line": 69,
+"region": "1712"
+},
+{
+"soato": "1712408",
+"statName": "Zarafshon shahri",
+"line": 70,
+"region": "1712"
+},
+{
+"soato": "1714204",
+"statName": "Mingbuloq tumani",
+"line": 72,
+"region": "1714"
+},
+{
+"soato": "1714207",
+"statName": "Kosonsoy tumani",
+"line": 73,
+"region": "1714"
+},
+{
+"soato": "1714212",
+"statName": "Namangan tumani",
+"line": 74,
+"region": "1714"
+},
+{
+"soato": "1714216",
+"statName": "Norin tumani",
+"line": 75,
+"region": "1714"
+},
+{
+"soato": "1714219",
+"statName": "Pop tumani",
+"line": 76,
+"region": "1714"
+},
+{
+"soato": "1714224",
+"statName": "To‘raqo‘rg‘on tumani",
+"line": 77,
+"region": "1714"
+},
+{
+"soato": "1714229",
+"statName": "Uychi tumani",
+"line": 78,
+"region": "1714"
+},
+{
+"soato": "1714234",
+"statName": "Uchqo‘rg‘on tumani",
+"line": 79,
+"region": "1714"
+},
+{
+"soato": "1714236",
+"statName": "Chortoq tumani",
+"line": 80,
+"region": "1714"
+},
+{
+"soato": "1714237",
+"statName": "Chust tumani",
+"line": 81,
+"region": "1714"
+},
+{
+"soato": "1714242",
+"statName": "Yangiqo‘rg‘on tumani",
+"line": 82,
+"region": "1714"
+},
+{
+"soato": "1714401",
+"statName": "Namangan shahri",
+"line": 83,
+"region": "1714"
+},
+{
+"soato": "1718203",
+"statName": "Oqdaryo tumani",
+"line": 85,
+"region": "1718"
+},
+{
+"soato": "1718206",
+"statName": "Bulung‘ur tumani",
+"line": 86,
+"region": "1718"
+},
+{
+"soato": "1718209",
+"statName": "Jomboy tumani",
+"line": 87,
+"region": "1718"
+},
+{
+"soato": "1718212",
+"statName": "Ishtixon tumani",
+"line": 88,
+"region": "1718"
+},
+{
+"soato": "1718215",
+"statName": "Kattaqo‘rg‘on tumani",
+"line": 89,
+"region": "1718"
+},
+{
+"soato": "1718216",
+"statName": "Qo‘shrabot tumani",
+"line": 90,
+"region": "1718"
+},
+{
+"soato": "1718218",
+"statName": "Narpay tumani",
+"line": 91,
+"region": "1718"
+},
+{
+"soato": "1718224",
+"statName": "Payariq tumani",
+"line": 92,
+"region": "1718"
+},
+{
+"soato": "1718227",
+"statName": "Pastdarg‘om tumani",
+"line": 93,
+"region": "1718"
+},
+{
+"soato": "1718230",
+"statName": "Paxtachi tumani",
+"line": 94,
+"region": "1718"
+},
+{
+"soato": "1718233",
+"statName": "Samarqand tumani",
+"line": 95,
+"region": "1718"
+},
+{
+"soato": "1718235",
+"statName": "Nurobod tumani",
+"line": 96,
+"region": "1718"
+},
+{
+"soato": "1718236",
+"statName": "Urgut tumani",
+"line": 97,
+"region": "1718"
+},
+{
+"soato": "1718238",
+"statName": "Tayloq tumani",
+"line": 98,
+"region": "1718"
+},
+{
+"soato": "1718401",
+"statName": "Samarqand shahri",
+"line": 99,
+"region": "1718"
+},
+{
+"soato": "1718406",
+"statName": "Kattaqo‘rg‘on shahri",
+"line": 100,
+"region": "1718"
+},
+{
+"soato": "1722201",
+"statName": "Oltinsoy tumani",
+"line": 102,
+"region": "1722"
+},
+{
+"soato": "1722202",
+"statName": "Angor tumani",
+"line": 103,
+"region": "1722"
+},
+{
+"soato": "1722203",
+"statName": "Bandixon tumani",
+"line": 104,
+"region": "1722"
+},
+{
+"soato": "1722204",
+"statName": "Boysun tumani",
+"line": 105,
+"region": "1722"
+},
+{
+"soato": "1722207",
+"statName": "Muzrabot tumani",
+"line": 106,
+"region": "1722"
+},
+{
+"soato": "1722210",
+"statName": "Denov tumani",
+"line": 107,
+"region": "1722"
+},
+{
+"soato": "1722212",
+"statName": "Jarqo‘rg‘on tumani",
+"line": 108,
+"region": "1722"
+},
+{
+"soato": "1722214",
+"statName": "Qumqo‘rg‘on tumani",
+"line": 109,
+"region": "1722"
+},
+{
+"soato": "1722215",
+"statName": "Qiziriq tumani",
+"line": 110,
+"region": "1722"
+},
+{
+"soato": "1722217",
+"statName": "Sariosiyo tumani",
+"line": 111,
+"region": "1722"
+},
+{
+"soato": "1722220",
+"statName": "Termiz tumani",
+"line": 112,
+"region": "1722"
+},
+{
+"soato": "1722221",
+"statName": "Uzun tumani",
+"line": 113,
+"region": "1722"
+},
+{
+"soato": "1722223",
+"statName": "Sherobod tumani",
+"line": 114,
+"region": "1722"
+},
+{
+"soato": "1722226",
+"statName": "Sho‘rchi tumani",
+"line": 115,
+"region": "1722"
+},
+{
+"soato": "1722401",
+"statName": "Termiz shahri",
+"line": 116,
+"region": "1722"
+},
+{
+"soato": "1724212",
+"statName": "Boyovut tumani",
+"line": 118,
+"region": "1724"
+},
+{
+"soato": "1724220",
+"statName": "Guliston tumani",
+"line": 119,
+"region": "1724"
+},
+{
+"soato": "1724226",
+"statName": "Sardoba tumani",
+"line": 120,
+"region": "1724"
+},
+{
+"soato": "1724231",
+"statName": "Sirdaryo tumani",
+"line": 121,
+"region": "1724"
+},
+{
+"soato": "1724401",
+"statName": "Guliston shahri",
+"line": 122,
+"region": "1724"
+},
+{
+"soato": "1724413",
+"statName": "Yangiyer shahri",
+"line": 123,
+"region": "1724"
+},
+{
+"soato": "1726262",
+"statName": "Uchtepa tumani",
+"line": 125,
+"region": "1726"
+},
+{
+"soato": "1726264",
+"statName": "Bektemir tumani",
+"line": 126,
+"region": "1726"
+},
+{
+"soato": "1726266",
+"statName": "Yunusobod tumani",
+"line": 127,
+"region": "1726"
+},
+{
+"soato": "1726269",
+"statName": "Mirzo Ulug‘bek tumani",
+"line": 128,
+"region": "1726"
+},
+{
+"soato": "1726273",
+"statName": "Mirobod tumani",
+"line": 129,
+"region": "1726"
+},
+{
+"soato": "1726277",
+"statName": "Shayxontoxur tumani",
+"line": 130,
+"region": "1726"
+},
+{
+"soato": "1726280",
+"statName": "Olmazor tumani",
+"line": 131,
+"region": "1726"
+},
+{
+"soato": "1726283",
+"statName": "Sirg‘ali tumani",
+"line": 132,
+"region": "1726"
+},
+{
+"soato": "1726287",
+"statName": "Yakkasaroy tumani",
+"line": 133,
+"region": "1726"
+},
+{
+"soato": "1726290",
+"statName": "Yashnobod tumani",
+"line": 134,
+"region": "1726"
+},
+{
+"soato": "1726294",
+"statName": "Chilonzor tumani",
+"line": 135,
+"region": "1726"
+},
+{
+"soato": "1727206",
+"statName": "Oqqo‘rg‘on tumani",
+"line": 137,
+"region": "1727"
+},
+{
+"soato": "1727224",
+"statName": "Bo‘stonliq tumani",
+"line": 138,
+"region": "1727"
+},
+{
+"soato": "1727228",
+"statName": "Bo‘ka tumani",
+"line": 139,
+"region": "1727"
+},
+{
+"soato": "1727233",
+"statName": "Quyichirchiq tumani",
+"line": 140,
+"region": "1727"
+},
+{
+"soato": "1727239",
+"statName": "Yuqorichirchiq tumani",
+"line": 141,
+"region": "1727"
+},
+{
+"soato": "1727249",
+"statName": "Parkent tumani",
+"line": 142,
+"region": "1727"
+},
+{
+"soato": "1727250",
+"statName": "Pskent tumani",
+"line": 143,
+"region": "1727"
+},
+{
+"soato": "1727256",
+"statName": "Chinoz tumani",
+"line": 144,
+"region": "1727"
+},
+{
+"soato": "1727265",
+"statName": "Toshkent tumani",
+"line": 145,
+"region": "1727"
+},
+{
+"soato": "1727401",
+"statName": "Nurafshon shahri",
+"line": 146,
+"region": "1727"
+},
+{
+"soato": "1727404",
+"statName": "Olmaliq shahri",
+"line": 147,
+"region": "1727"
+},
+{
+"soato": "1727407",
+"statName": "Angren shahri",
+"line": 148,
+"region": "1727"
+},
+{
+"soato": "1727413",
+"statName": "Bekobod shahri",
+"line": 149,
+"region": "1727"
+},
+{
+"soato": "1727415",
+"statName": "Ohangaron shahri",
+"line": 150,
+"region": "1727"
+},
+{
+"soato": "1727419",
+"statName": "Chirchiq shahri",
+"line": 151,
+"region": "1727"
+},
+{
+"soato": "1727424",
+"statName": "Yangiyo‘l shahri",
+"line": 152,
+"region": "1727"
+},
+{
+"soato": "1730203",
+"statName": "Oltiariq tumani",
+"line": 154,
+"region": "1730"
+},
+{
+"soato": "1730206",
+"statName": "Qo‘shtepa tumani",
+"line": 155,
+"region": "1730"
+},
+{
+"soato": "1730209",
+"statName": "Bog‘dod tumani",
+"line": 156,
+"region": "1730"
+},
+{
+"soato": "1730212",
+"statName": "Buvayda tumani",
+"line": 157,
+"region": "1730"
+},
+{
+"soato": "1730215",
+"statName": "Beshariq tumani",
+"line": 158,
+"region": "1730"
+},
+{
+"soato": "1730218",
+"statName": "Quva tumani",
+"line": 159,
+"region": "1730"
+},
+{
+"soato": "1730221",
+"statName": "Uchko‘prik tumani",
+"line": 160,
+"region": "1730"
+},
+{
+"soato": "1730224",
+"statName": "Rishton tumani",
+"line": 161,
+"region": "1730"
+},
+{
+"soato": "1730226",
+"statName": "So‘x tumani",
+"line": 162,
+"region": "1730"
+},
+{
+"soato": "1730227",
+"statName": "Toshloq tumani",
+"line": 163,
+"region": "1730"
+},
+{
+"soato": "1730230",
+"statName": "O‘zbekiston tumani",
+"line": 164,
+"region": "1730"
+},
+{
+"soato": "1730233",
+"statName": "Farg‘ona tumani",
+"line": 165,
+"region": "1730"
+},
+{
+"soato": "1730236",
+"statName": "Dang‘ara tumani",
+"line": 166,
+"region": "1730"
+},
+{
+"soato": "1730238",
+"statName": "Furqat tumani",
+"line": 167,
+"region": "1730"
+},
+{
+"soato": "1730242",
+"statName": "Yozyovon tumani",
+"line": 168,
+"region": "1730"
+},
+{
+"soato": "1730401",
+"statName": "Farg‘ona shahri",
+"line": 169,
+"region": "1730"
+},
+{
+"soato": "1730405",
+"statName": "Qo‘qon shahri",
+"line": 170,
+"region": "1730"
+},
+{
+"soato": "1730408",
+"statName": "Quvasoy shahri",
+"line": 171,
+"region": "1730"
+},
+{
+"soato": "1730412",
+"statName": "Marg‘ilon shahri",
+"line": 172,
+"region": "1730"
+},
+{
+"soato": "1733204",
+"statName": "Bog‘ot tumani",
+"line": 174,
+"region": "1733"
+},
+{
+"soato": "1733208",
+"statName": "Gurlan tumani",
+"line": 175,
+"region": "1733"
+},
+{
+"soato": "1733212",
+"statName": "Qo‘shko‘pir tumani",
+"line": 176,
+"region": "1733"
+},
+{
+"soato": "1733220",
+"statName": "Xazorasp tumani",
+"line": 177,
+"region": "1733"
+},
+{
+"soato": "1733221",
+"statName": "Tuproqqal’a tumani",
+"line": 178,
+"region": "1733"
+},
+{
+"soato": "1733223",
+"statName": "Xonqa tumani",
+"line": 179,
+"region": "1733"
+},
+{
+"soato": "1733230",
+"statName": "Shovot tumani",
+"line": 180,
+"region": "1733"
+},
+{
+"soato": "1733233",
+"statName": "Yangiariq tumani",
+"line": 181,
+"region": "1733"
+},
+{
+"soato": "1733236",
+"statName": "Yangibozor tumani",
+"line": 182,
+"region": "1733"
+},
+{
+"soato": "1733401",
+"statName": "Urganch shahri",
+"line": 183,
+"region": "1733"
+},
+{
+"soato": "1733406",
+"statName": "Xiva shahri",
+"line": 184,
+"region": "1733"
+},
+{
+"soato": "1735204",
+"statName": "Amudaryo tumani",
+"line": 186,
+"region": "1735"
+},
+{
+"soato": "1735207",
+"statName": "Beruniy tumani",
+"line": 187,
+"region": "1735"
+},
+{
+"soato": "1735209",
+"statName": "Bo‘zatov tumani",
+"line": 188,
+"region": "1735"
+},
+{
+"soato": "1735211",
+"statName": "Qorao‘zak tumani",
+"line": 189,
+"region": "1735"
+},
+{
+"soato": "1735212",
+"statName": "Kegeyli tumani",
+"line": 190,
+"region": "1735"
+},
+{
+"soato": "1735215",
+"statName": "Qo‘ng‘irot tumani",
+"line": 191,
+"region": "1735"
+},
+{
+"soato": "1735218",
+"statName": "Qanliko‘l tumani",
+"line": 192,
+"region": "1735"
+},
+{
+"soato": "1735222",
+"statName": "Mo‘ynoq tumani",
+"line": 193,
+"region": "1735"
+},
+{
+"soato": "1735225",
+"statName": "Nukus tumani",
+"line": 194,
+"region": "1735"
+},
+{
+"soato": "1735228",
+"statName": "Taxiatosh tumani",
+"line": 195,
+"region": "1735"
+},
+{
+"soato": "1735230",
+"statName": "Taxtako‘pir tumani",
+"line": 196,
+"region": "1735"
+},
+{
+"soato": "1735233",
+"statName": "To‘rtko‘l tumani",
+"line": 197,
+"region": "1735"
+},
+{
+"soato": "1735236",
+"statName": "Xo‘jayli tumani",
+"line": 198,
+"region": "1735"
+},
+{
+"soato": "1735240",
+"statName": "Chimboy tumani",
+"line": 199,
+"region": "1735"
+},
+{
+"soato": "1735243",
+"statName": "Shumanay tumani",
+"line": 200,
+"region": "1735"
+},
+{
+"soato": "1735250",
+"statName": "Ellikkala tumani",
+"line": 201,
+"region": "1735"
+},
+{
+"soato": "1735401",
+"statName": "Nukus shahri",
+"line": 202,
+"region": "1735"
+},
+{
+"soato": "1710224",
+"statName": "Qarshi tumani",
+"line": 6015,
+"region": "1710"
+},
+{
+"soato": "1712412",
+"statName": "G‘ozg‘on shahri",
+"line": 6033,
+"region": "1712"
+},
+{
+"soato": "1727253",
+"statName": "O‘rtachirchiq tumani",
+"line": 6065,
+"region": "1727"
+},
+{
+"soato": "1733217",
+"statName": "Urganch tumani",
+"line": 6075,
+"region": "1733"
+},
+{
+"soato": "1733226",
+"statName": "Xiva tumani",
+"line": 6079,
+"region": "1733"
+},
+{
+"soato": "1708201",
+"statName": "Arnasoy tumani",
+"line": 6126,
+"region": "1708"
+},
+{
+"soato": "1708212",
+"statName": "Sharof Rashidov tumani",
+"line": 6129,
+"region": "1708"
+},
+{
+"soato": "1708225",
+"statName": "Zafarobod tumani",
+"line": 6134,
+"region": "1708"
+},
+{
+"soato": "1724206",
+"statName": "Oqoltin tumani",
+"line": 6208,
+"region": "1724"
+},
+{
+"soato": "1724216",
+"statName": "Sayxunobod tumani",
+"line": 6210,
+"region": "1724"
+},
+{
+"soato": "1724228",
+"statName": "Mirzaobod tumani",
+"line": 6213,
+"region": "1724"
+},
+{
+"soato": "1724410",
+"statName": "Shirin shahri",
+"line": 6216,
+"region": "1724"
+},
+{
+"soato": "1726292",
+"statName": "Yangihayot tumani",
+"line": 6228,
+"region": "1726"
+},
+{
+"soato": "1727212",
+"statName": "Ohangaron tumani",
+"line": 6231,
+"region": "1727"
+},
+{
+"soato": "1727220",
+"statName": "Bekobod tumani",
+"line": 6232,
+"region": "1727"
+},
+{
+"soato": "1727237",
+"statName": "Zangiota tumani",
+"line": 6236,
+"region": "1727"
+},
+{
+"soato": "1727248",
+"statName": "Qibray tumani",
+"line": 6238,
+"region": "1727"
+},
+{
+"soato": "1727259",
+"statName": "Yangiyo‘l tumani",
+"line": 6243,
+"region": "1727"
+},
+{
+"soato": "1724235",
+"statName": "Xovos tumani",
+"line": 6613,
+"region": "1724"
+}
+]

@@ -97,6 +97,48 @@ def test_explanation_is_stored_and_read_back(client, users, engine, world_snapsh
     assert "factor_order" not in run.model_spec
 
 
+def _estimate_dna(client, engine, **window: str) -> str:  # type: ignore[no-untyped-def]
+    """Estimate the event unit's DNA through the API (a job) and return the newest stored set's id."""
+    from xray.modules.market_dna.jobs import KIND
+    from xray.modules.ops import jobs
+
+    entity = TRUTH.idiosyncratic_entity
+    body = {
+        "dataset_id": TRUTH.dataset_id,
+        "entity_id": [entity],
+        "product_key": [TRUTH.retail_key],
+        **window,
+    }
+    assert client.post("/api/v1/market-dna/estimate", json=body).status_code == 202
+    row = jobs.claim(engine, [KIND])
+    assert row is not None and jobs.run_one(engine, row) == "succeeded"
+    page = client.get(
+        "/api/v1/market-dna/profiles", params={"dataset_id": TRUTH.dataset_id, "entity_id": entity}
+    )
+    return str(page.json()["items"][0]["id"])
+
+
+def test_a_run_records_the_units_dna_set_known_before_the_event(
+    client, users, engine, world_snapshot: str
+) -> None:  # type: ignore[no-untyped-def]
+    """Decision 42: the unit's stored parameter set whose window ended in a period known by the event start is recorded;
+    a newer set estimated over the whole series (through the event) is not."""
+    users.login(client, ["data_operator"])
+    early = _estimate_dna(
+        client, engine, window_end=(TRUTH.idiosyncratic_week - timedelta(weeks=8)).isoformat()
+    )
+    whole = _estimate_dna(client, engine)
+    assert whole != early
+    created = client.post(EXPLAIN, json=_body()).json()
+    assert created["dna_parameter_set_id"] == early
+    assert (
+        client.get(f"{EXPLAIN}/{created['id']}").json()["dna_parameter_set_id"] == early
+    )  # stored with the run
+    market = client.post(EXPLAIN, json=_body(entity_id=None, price_type="retail_shelf"))
+    assert market.status_code == 200, market.text
+    assert market.json()["dna_parameter_set_id"] is None  # the market median has no unit
+
+
 def test_runs_stored_before_factor_positions_keep_their_order(
     client, users, engine, world_snapshot: str
 ) -> None:  # type: ignore[no-untyped-def]

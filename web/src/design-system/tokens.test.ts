@@ -13,15 +13,23 @@ function block(selector: string): string {
 }
 
 describe('workspace tokens (directive 08)', () => {
-  it('keeps workspace radii inside README decision 28: 6 px controls and tags, 8 px panels, at most 12 px', () => {
-    const body = block("html[data-surface='workspace']")
-    const radii = [...body.matchAll(/--tz-radius-[a-z0-9-]+:\s*(\d+)px/g)].map((m) => Number(m[1]))
-    expect(radii.length).toBeGreaterThan(10)
-    expect(Math.max(...radii)).toBeLessThanOrEqual(12)
-    expect(body).toMatch(/--tz-radius-button:\s*6px/)
-    expect(body).toMatch(/--tz-radius-tag:\s*6px/)
-    expect(body).toMatch(/--tz-radius-panel:\s*8px/)
-    expect(body).toMatch(/--tz-radius-dialog:\s*12px/)
+  it('keeps the UZEX-final radius scale in the workspace (README decision 56): no workspace radius overrides', () => {
+    const root = block(':root')
+    const px = (name: string) => root.match(new RegExp(`\\n\\s*${name}:\\s*(\\d+)px`))?.[1]
+    expect([px('--tz-radius-xs'), px('--tz-radius-sm'), px('--tz-radius-md'), px('--tz-radius-lg'), px('--tz-radius-xl')]).toEqual(['6', '8', '12', '16', '24'])
+    expect(px('--tz-radius-composer')).toBe('28')
+    expect(root).toMatch(/--tz-radius-panel:\s*var\(--tz-radius-xl\)/)
+    expect(root).toMatch(/--tz-radius-dialog:\s*var\(--tz-radius-xl\)/)
+    expect(root).toMatch(/--tz-radius-button:\s*var\(--tz-radius-md\)/)
+    expect(block("html[data-surface='workspace']")).not.toMatch(/--tz-radius-/)
+  })
+
+  it('never takes the UZEX brandbook colours as the product identity (README decision 56)', () => {
+    const root = block(':root')
+    const uzex = [resolve('--tz-ref-uzex-blue', root), resolve('--tz-ref-uzex-green', root)].map((c) => c.toLowerCase())
+    for (const role of ['--tz-color-primary', '--tz-color-primary-fill', '--tz-color-cta', '--tz-color-focus', '--tz-color-ai']) {
+      expect(uzex, role).not.toContain(resolve(role, root).toLowerCase())
+    }
   })
 
   it('defines the four panel levels, the simulation surface and no shadows', () => {
@@ -88,6 +96,8 @@ describe('token contrast (WCAG 2.2 AA, the ratios recorded in docs/design/DESIGN
   const NON_TEXT: [string, string][] = [
     ['--tz-color-border-strong', '--tz-color-surface'],
     ['--tz-color-border-strong', '--tz-color-canvas'],
+    ['--tz-color-border-strong', '--tz-color-surface-sunken'],
+    ['--tz-color-border-hover', '--tz-color-surface'],
     ['--tz-shell-accent', '--tz-shell-bg'],
     ['--tz-shell-accent', '--tz-shell-active'],
   ]

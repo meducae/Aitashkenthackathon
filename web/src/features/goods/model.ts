@@ -233,3 +233,31 @@ export function seriesUnit(result: AnalyticResult | undefined, datasetUnit: stri
   }
   return datasetUnit ?? undefined
 }
+
+/** A short source name from a dataset label: its domain ("narx.stat.uz"), else the part before a colon or dash ("SIAT"). */
+export function sourceName(label: string): string {
+  const domain = /^((?:[a-z0-9-]+\.)+[a-z]{2,})(?=[\s:]|$)/i.exec(label)
+  if (domain) return domain[1].toLowerCase()
+  const head = label.split(/\s*[:—–]\s*/)[0].trim()
+  return head.length > 0 && head.length <= 24 ? head : label
+}
+
+/** One coverage tag: a source within one data class, with the full names of its datasets. */
+export interface CoverageTag {
+  source: string
+  dataClass: string
+  labels: string[]
+}
+
+/** Coverage grouped into tags by source and class, in first-seen order; two classes never share a tag. */
+export function coverageTags(items: readonly EntryCoverage[]): CoverageTag[] {
+  const tags = new Map<string, CoverageTag>()
+  for (const c of items) {
+    const source = sourceName(c.label)
+    const key = `${source}\u0000${c.data_class}`
+    const tag = tags.get(key) ?? { source, dataClass: c.data_class, labels: [] }
+    tag.labels.push(c.label)
+    tags.set(key, tag)
+  }
+  return [...tags.values()]
+}

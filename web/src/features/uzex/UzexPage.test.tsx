@@ -95,6 +95,36 @@ describe('UzexPage', () => {
     await waitFor(() => expect(calls.some((u) => u.searchParams.get('dataset_id') === 'uzex_registry_sample')).toBe(true))
   })
 
+  it('opens the organizer sample as labelled demo data when the snapshot has no observed series, its links in eval mode', async () => {
+    const calls = stubApi((url) =>
+      url.pathname.endsWith('/surveillance/datasets') ? { body: DATASETS.filter((d) => d.data_class === 'synthetic_evaluation') } : routes(url),
+    )
+    renderAt('/uzex')
+    expect(await screen.findByRole('grid', { name: /Narx matritsasi/ })).toBeTruthy()
+    expect(calls.find((u) => u.pathname.endsWith('/uzex/matrix'))?.searchParams.get('dataset_id')).toBe('uzex_registry_sample')
+    // Never shown as real: the sample's class badge and the demo badge; no "not loaded" empty state.
+    expect(screen.getByText('Namuna maʼlumot')).toBeTruthy()
+    expect(screen.queryByText('Kunlik narx qatorlari hali yuklanmagan')).toBeNull()
+    // The mode switch shows what is on screen: on, locked, with the reason.
+    const mode = screen.getByRole('switch', { name: 'Sintetik baholash rejimi' }) as HTMLInputElement
+    expect(mode.checked).toBe(true)
+    expect(mode.disabled).toBe(true)
+    expect(screen.getByText(/Kuzatilgan narx qatori yo‘q: namuna ko‘rsatilmoqda\./)).toBeTruthy()
+    const grid = screen.getByRole('grid')
+    fireEvent.focus(grid)
+    fireEvent.keyDown(grid, { key: 'ArrowLeft' })
+    fireEvent.keyDown(grid, { key: 'ArrowLeft' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Epizod tahlili' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/dataset=uzex_registry_sample.*&eval=1$/))
+  })
+
+  it('shows observed data without the demo badge', async () => {
+    stubApi(routes)
+    renderAt('/uzex')
+    expect(await screen.findByRole('grid', { name: /Narx matritsasi/ })).toBeTruthy()
+    expect(screen.queryByText('Namuna maʼlumot')).toBeNull()
+  })
+
   it('refuses a synthetic dataset named in the URL outside synthetic mode', async () => {
     const calls = stubApi(routes)
     renderAt('/uzex?dataset=uzex_registry_sample')

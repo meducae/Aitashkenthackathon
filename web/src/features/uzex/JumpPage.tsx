@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import { Chart } from '../../charts/Chart'
+import { DATE_LABEL_HALF, xAxisLabelDensity } from '../../charts/axisLabels'
 import {
   Breadcrumbs,
   Button,
@@ -160,7 +161,8 @@ export default function JumpPage() {
       <PageHeader
         title={title}
         eyebrow={`${productLabel} · ${priceTypeLabel}`}
-        description="Sotuvchilar yonma-yon: bir xil sanalar va bir xil narx o‘qi. Har bir panel o‘z narx qatori bo‘yicha alohida hisoblangan; panellar o‘rtasida tovar oqimi yoki sabab bog‘liqligi ko‘rsatilmaydi."
+        description="Sotuvchilar yonma-yon: bir xil sanalar va narx o‘qi."
+        details={<p>Har bir panel o‘z narx qatori bo‘yicha alohida hisoblangan; panellar o‘rtasida tovar oqimi yoki sabab bog‘liqligi ko‘rsatilmaydi.</p>}
         meta={
           <span className={styles.meta}>
             <DataClassBadge value={data.context.provenance} />
@@ -313,9 +315,9 @@ function PanelChart({
       height={200}
       ariaLabel={`${row.entity_label}: ${formatDate(window.from)} – ${formatDate(window.to)}, ${observed} ta kuzatilgan narx; ${summary}.`}
       deps={[series, focus.from, focus.to, window.from, window.to, range?.min, range?.max]}
-      build={(theme, base) => ({
+      build={(theme, base, size) => ({
         ...base,
-        grid: { left: 64, right: 12, top: 24, bottom: 28 },
+        grid: { left: 64, right: DATE_LABEL_HALF, top: 24, bottom: 28 },
         tooltip: {
           ...(base as { tooltip: object }).tooltip,
           trigger: 'axis',
@@ -327,7 +329,13 @@ function PanelChart({
           min: window.from,
           max: window.to,
           axisLine: { lineStyle: { color: theme.axis } },
-          axisLabel: { color: theme.textMuted, hideOverlap: true, formatter: (v: number) => formatDate(new Date(v).toISOString().slice(0, 10)) },
+          // About one date per 88 px of chart width, edge labels kept inside (charts/axisLabels.ts).
+          splitNumber: size.labelSlots,
+          axisLabel: {
+            ...xAxisLabelDensity('time', 0, size.labelSlots).axisLabel,
+            color: theme.textMuted,
+            formatter: (v: number) => formatDate(new Date(v).toISOString().slice(0, 10)),
+          },
           splitLine: { show: false },
         },
         yAxis: {

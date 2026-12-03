@@ -18,31 +18,29 @@
   min-width: 16rem;
 }
 
+.productSelect {
+  min-width: 14rem;
+}
+
+/* The previous product stays while the next one loads, dimmed and marked busy. */
+.updatable[data-updating] {
+  opacity: 0.6;
+  transition: opacity var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.caseLink {
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+}
+
 .muted {
   margin: 0;
   color: var(--tz-color-ink-3);
   font-size: var(--tz-text-sm);
-}
-
-/* Events and episodes on the left, leads and the economic context on the right, from 1280 px. */
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--tz-space-4);
-  align-items: start;
-}
-
-@media (min-width: 1280px) {
-  .columns {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  }
-}
-
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tz-space-4);
-  min-width: 0;
 }
 
 .stack {
@@ -56,18 +54,62 @@
 .leads {
   display: flex;
   flex-direction: column;
-  gap: var(--tz-space-3);
   margin: 0;
-  padding-left: var(--tz-space-5);
+  padding: 0 0 0 var(--tz-space-5);
   font-variant-numeric: tabular-nums;
 }
 
 .leads li::marker {
   color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
 }
 
-.recommendation {
-  color: var(--tz-color-ink-2);
+/* One lead: its title on at most two lines, then tier, dates and any open case on one line. */
+.lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+  padding: var(--tz-space-2) 0;
+}
+
+.lead + .lead {
+  border-top: var(--tz-border-width) solid var(--tz-color-border-subtle);
+}
+
+.leadMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-1) var(--tz-space-3);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+/* Source names run long (full product specs): one or two lines, the rest in the title attribute or the linked page. */
+.clamp,
+.mutedClamp,
+.clamp2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.clamp2 {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* A keyboard user reads the whole name on the focused link (the title attribute is mouse-only). */
+.clamp:focus-visible,
+.clamp2:focus-visible {
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+}
+
+.mutedClamp {
+  color: var(--tz-color-ink-3);
   font-size: var(--tz-text-sm);
 }
 
@@ -108,15 +150,6 @@
   font: inherit;
   font-size: var(--tz-text-sm);
   font-weight: var(--tz-weight-regular);
-}
-
-/* The global `code` rule belongs to the intro's dark theme; workspace codes are light chips. */
-.page code {
-  padding: 1px 4px;
-  border-radius: var(--tz-radius-xs);
-  background: var(--tz-color-surface-sunken);
-  color: var(--tz-color-ink-2);
-  font: var(--tz-weight-regular) var(--tz-text-xs) / 1.4 var(--tz-font-mono);
 }
 
 /* A headline figure with its as-of date under it (Jami R). */

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ObservationDatasetOut } from '../../api/generated/contracts'
@@ -9,6 +9,10 @@ import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import { NARXSTAT, NARXTAHLIL, SIAT, SIAT_SERIES, lineageOf, observationsResult } from './fixtures.test-helpers'
 import LocalMarketsPage from './LocalMarketsPage'
 import { useLocalSelection } from './selection'
+
+// These pages chain several mocked requests (dataset, observations, lineage, source rows); on a loaded machine the
+// default 1 s wait has run out before the last one rendered. A ceiling, not a delay: fast renders pass at once.
+configure({ asyncUtilTimeout: 5000 })
 
 // jsdom has no canvas; the chart host renders its accessible name only. jsdom has no WebGL either, so the map area
 // takes its no-WebGL path and the dated table carries the selection (the fallback under test).
@@ -251,6 +255,86 @@ describe('LocalMarketsPage', () => {
     expect(screen.getByText('Sintetik baholash rejimi')).toBeTruthy()
   })
 
+  it('says so when the link names a product this dataset does not have, and never shows another product instead', async () => {
+    const calls = stubApi(api())
+    renderAt('/hududlar?eval=1&mahsulot=sugar~00000000')
+    expect(await screen.findByText('So‘ralgan mahsulot topilmadi')).toBeTruthy()
+    expect(screen.getByText(/Havoladagi «sugar~00000000» mahsuloti .* to‘plamida yo‘q\. Uning o‘rniga boshqa mahsulot ko‘rsatilmadi/)).toBeTruthy()
+    expect(screen.getByText('Sintetik baholash rejimi')).toBeTruthy()
+    expect(screen.queryByRole('table', { name: /^Tumanlar/ })).toBeNull()
+    expect(calls.some((u) => u.pathname.endsWith('/geographic-markets/observations'))).toBe(false)
+    expect(where().get('mahsulot')).toBe('sugar~00000000')
+    fireEvent.click(screen.getByRole('button', { name: 'Asosiy mahsulotni ko‘rsatish' }))
+    expect(await districtTable()).toBeTruthy()
+    expect(where().get('mahsulot')).toBeNull()
+    expect(where().get('eval')).toBe('1')
+  })
+
+  it('says which week it shows when the link names a week without observations, and when it names an unknown district', async () => {
+    stubApi(api())
+    renderAt('/hududlar?davr=2020-01-06&tuman=1726999')
+    await districtTable()
+    const notice = screen.getByText('Havoladagi tanlov topilmadi').closest('[data-tone]')!
+    expect(notice).toBeTruthy()
+    expect(plain(notice.textContent)).toMatch(/6-yanvar 2020 haftasida bu mahsulot kuzatilmagan: 25-noyabr 2026 kuzatuvi ko‘rsatilmoqda\./)
+    expect(plain(notice.textContent)).toContain('«1726999» kodi Toshkent tumanlari ro‘yxatida yo‘q: hech qaysi tuman tanlanmagan.')
+  })
+
+  it('treats a malformed product key in the link like an unknown one: said so, nothing requested, nothing swapped', async () => {
+    const calls = stubApi(api())
+    renderAt('/hududlar?mahsulot=a%20b')
+    expect(await screen.findByText('So‘ralgan mahsulot topilmadi')).toBeTruthy()
+    expect(screen.getByText('Havoladagi «a b» mahsulot kaliti emas. Uning o‘rniga boshqa mahsulot ko‘rsatilmadi: ro‘yxatdan mahsulot tanlang.')).toBeTruthy()
+    expect(calls.some((u) => u.pathname.endsWith('/geographic-markets/observations'))).toBe(false)
+    expect(screen.queryByRole('table', { name: /^Tumanlar/ })).toBeNull()
+    expect(where().get('mahsulot')).toBe('a b')
+    fireEvent.click(screen.getByRole('button', { name: 'Asosiy mahsulotni ko‘rsatish' }))
+    expect(await districtTable()).toBeTruthy()
+    expect(where().get('mahsulot')).toBeNull()
+  })
+
+  it('keeps a rejected week and district in the link behind a missing product, and says so once a product is shown', async () => {
+    stubApi(api())
+    renderAt('/hududlar?mahsulot=nope&davr=2026-13-45&tuman=abc')
+    expect(await screen.findByText('So‘ralgan mahsulot topilmadi')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Asosiy mahsulotni ko‘rsatish' }))
+    const table = await districtTable()
+    expect(where().get('mahsulot')).toBeNull()
+    expect(where().get('davr')).toBe('2026-13-45')
+    expect(where().get('tuman')).toBe('abc')
+    const notice = () => plain(screen.getByText('Havoladagi tanlov topilmadi').closest('[data-tone]')!.textContent)
+    expect(notice()).toContain('Havoladagi «2026-13-45» sana emas: 25-noyabr 2026 kuzatuvi ko‘rsatilmoqda.')
+    expect(notice()).toContain('«abc» kodi Toshkent tumanlari ro‘yxatida yo‘q')
+    // Picking a district replaces only the rejected district; the rejected week and its line stay.
+    fireEvent.click(within(table).getByRole('button', { name: 'Chilonzor' }))
+    expect(where().get('tuman')).toBe('1726294')
+    expect(where().get('davr')).toBe('2026-13-45')
+    await waitFor(() => expect(notice()).not.toContain('«abc»'))
+    expect(notice()).toContain('Havoladagi «2026-13-45» sana emas')
+    // Picking a week replaces the rejected week: nothing rejected is left, and neither is the notice.
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Kuzatuv sanasi' })).getAllByRole('radio')[1])
+    expect(where().get('davr')).toBe('2026-11-16')
+    await waitFor(() => expect(screen.queryByText('Havoladagi tanlov topilmadi')).toBeNull())
+  })
+
+  it('says a link date that is no calendar day is not a date, verbatim, and shows the latest week', async () => {
+    stubApi(api())
+    renderAt('/hududlar?davr=2026-13-45&tuman=17262%3Cb%3E')
+    await districtTable()
+    const notice = screen.getByText('Havoladagi tanlov topilmadi').closest('[data-tone]')!
+    expect(plain(notice.textContent)).toContain('Havoladagi «2026-13-45» sana emas: 25-noyabr 2026 kuzatuvi ko‘rsatilmoqda.')
+    expect(plain(notice.textContent)).toContain('«17262<b>» kodi Toshkent tumanlari ro‘yxatida yo‘q')
+    expect(notice.textContent).not.toContain('undefined')
+    expect(notice.querySelector('b')).toBeNull()
+  })
+
+  it('shows no such notice for a link whose week and district exist', async () => {
+    stubApi(api())
+    renderAt('/hududlar?davr=2026-11-23&tuman=1726290')
+    await districtTable()
+    expect(screen.queryByText('Havoladagi tanlov topilmadi')).toBeNull()
+  })
+
   it('shows a service refusal as an error, not as an empty map', async () => {
     stubApi(
       api({
@@ -263,6 +347,37 @@ describe('LocalMarketsPage', () => {
     renderAt('/hududlar')
     expect(await screen.findByText('Tuman kuzatuvlari yuklanmadi')).toBeTruthy()
     expect(screen.getByText(/ikki birlik/)).toBeTruthy()
+  })
+
+  it('keeps a rejected link value through unrelated updates, verbatim, until that value itself changes', () => {
+    function Updates() {
+      const [, update, rejected] = useLocalSelection()
+      return (
+        <>
+          <p data-testid="rejected">{JSON.stringify(rejected)}</p>
+          <button type="button" onClick={() => update({ soato: '1726294' })}>
+            tuman
+          </button>
+          <button type="button" onClick={() => update({ productKey: null })}>
+            mahsulot
+          </button>
+        </>
+      )
+    }
+    render(
+      <MemoryRouter initialEntries={['/hududlar?mahsulot=a%20b&davr=2026-13-45&tuman=abc&eval=1']}>
+        <Routes>
+          <Route path="/hududlar" element={<Updates />} />
+        </Routes>
+        <Where />
+      </MemoryRouter>,
+    )
+    expect(JSON.parse(screen.getByTestId('rejected').textContent!)).toEqual({ productKey: 'a b', period: '2026-13-45', soato: 'abc' })
+    fireEvent.click(screen.getByRole('button', { name: 'tuman' }))
+    expect(Object.fromEntries(where())).toEqual({ mahsulot: 'a b', davr: '2026-13-45', tuman: '1726294', eval: '1' })
+    fireEvent.click(screen.getByRole('button', { name: 'mahsulot' }))
+    expect(Object.fromEntries(where())).toEqual({ davr: '2026-13-45', tuman: '1726294', eval: '1' })
+    expect(JSON.parse(screen.getByTestId('rejected').textContent!)).toEqual({ productKey: null, period: '2026-13-45', soato: null })
   })
 
   it('keeps both of two quick selection updates (date, then district)', () => {

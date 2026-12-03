@@ -80,6 +80,10 @@ export const EVIDENCE_KIND: Record<string, Look> = {
   external_document: { label: 'Tashqi hujjat', tone: 'neutral', icon: 'document' },
 }
 
+/** Evidence kinds whose data class the analyst declared (review I1); never shown as a computed class. */
+export const DECLARED_CLASS_KINDS: ReadonlySet<string> = new Set(['attachment', 'external_document'])
+export const DECLARED_CLASS_LABEL = 'tahlilchi e’lon qilgan sinf'
+
 export const EVENT_LABEL: Record<string, string> = {
   created: 'Tekshiruv ochildi',
   updated: 'Ma’lumotlari o‘zgartirildi',

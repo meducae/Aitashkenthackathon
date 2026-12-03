@@ -48,7 +48,6 @@ from xray.modules.screening.stats.context import seasonality_test
 from xray.modules.screening.stats.obs_series import (
     DatasetInfo,
     EntityInfo,
-    Grid,
     ObsSeries,
     SeriesKey,
     changes_on_grid,
@@ -61,6 +60,7 @@ from xray.modules.screening.stats.obs_series import (
     output_class,
     output_context,
     period_of,
+    position_dates,
     price_types,
     require_dataset,
 )
@@ -169,19 +169,6 @@ def minor_contribution(contribution: float, se: float, observed: float) -> float
         return None
     share = (1.0 if observed > 0 else -1.0) * contribution / abs(observed)
     return share if share < NEGLIGIBLE_SHARE else None
-
-
-def position_dates(grid: Grid, positions: Sequence[int]) -> list[date]:
-    if grid.freq == "month":
-        return [date(p // 12, p % 12 + 1, 1) for p in positions]
-    if grid.freq == "week":
-        return [_EPOCH_MONDAY + timedelta(weeks=int(p)) for p in positions]
-    if grid.trading_days:
-        return [grid.trading_days[int(p)] for p in positions]
-    out = np.busday_offset(
-        np.datetime64(_EPOCH_MONDAY, "D"), np.array(positions, dtype=np.int64), roll="forward"
-    )
-    return [d.astype(date) for d in out]
 
 
 @dataclass

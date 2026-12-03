@@ -222,6 +222,12 @@ def load_entities(con: Any, dataset_id: str) -> dict[str, tuple[str, str | None,
     return {str(r[0]): (str(r[1]), r[2], bool(r[3])) for r in rows}
 
 
+# Observation kinds with many prices a day (deals): the daily value is the median (or the min/max of a range type).
+# Every other kind publishes one price per series and day, so two different prices that day are a conflict
+# (price_data_guard): the day gets no price, and the rows are shown as a data issue.
+AGGREGATED_KINDS = frozenset({"executed_transactions"})
+
+
 def load_series(con: Any, meta: DatasetMeta, f: SeriesFilter) -> list[Series]:
     """Daily series (one value per observed day) of eligible rows with a positive price. Region and district are
     part of the key: rows of one seller in two regions are two series, never a median across regions. The region
@@ -236,7 +242,8 @@ def load_series(con: Any, meta: DatasetMeta, f: SeriesFilter) -> list[Series]:
                     WHEN o.price_type = 'range_max' THEN max(o.price)
                     ELSE median(o.price) END AS price,
                list(o.observation_id ORDER BY o.observation_id) AS ids,
-               min(o.spec_label), min(o.price_unit_label), min(o.data_class), min(r.name_uz)
+               min(o.spec_label), min(o.price_unit_label), min(o.data_class), min(r.name_uz),
+               list_sort(list_distinct(list(o.price))) AS prices
         FROM obs.price_observations o
         LEFT JOIN norm.regions r ON r.region_id = o.region_id
         WHERE {where} AND o.eligible AND o.price > 0
@@ -279,6 +286,10 @@ def load_series(con: Any, meta: DatasetMeta, f: SeriesFilter) -> list[Series]:
                 region_label=(str(r[14]) if r[14] is not None else key.region_id),
             )
             out.append(current)
+        if len(r[15]) > 1 and meta.observation_kind not in AGGREGATED_KINDS:
+            prices = tuple(Decimal(x) for x in r[15])
+            current.conflict_days = (*current.conflict_days, (r[8], prices, tuple(map(str, r[10]))))
+            continue
         current.points.append(DayPoint(r[8], Decimal(r[9]), tuple(map(str, r[10]))))
     return out
 

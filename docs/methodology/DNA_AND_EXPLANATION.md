@@ -128,6 +128,21 @@ whose in-sample estimate fails the out-of-sample test (skill ≤ 0) is `not_iden
 and CI quoted in the note (in the test world the monthly city average showed an FX "elasticity" of 0.65 with CI
 excluding 0 while the truth is 0; the gate removes it).
 
+### 3.0 Shared parameter sets (decision 42)
+
+`GET /market-dna/parameters` (`dataset_id`, `entity_id`, `product_key`, `price_type`, `as_of`; market.read) serves the
+stored parameter set of one unit and product, the same object as `GET /market-dna/profiles/{id}`, so explanation,
+simulation and the hypothesis engine reuse it by its id and record which set they used. The newest set wins; with
+`as_of`, only a set every input of which was known by then qualifies: for each input dataset of the set (prices,
+factors, wholesale), the window's last day plus that dataset's stated or observed lag, else the end of the window's
+period (`xray.warehouse.asof`), and the latest of these. So no reader gets parameters estimated from rows it could not
+have known. Each parameter keeps its state (observed, estimated, assumed for simulation, not identifiable). The price
+type is decided on every stored set: several give 422 `price_type_required` with `known`, whatever the date; no
+qualifying set gives 404 `dna_parameters_not_found`. A plain read needs no snapshot (sets live in PostgreSQL); `as_of`
+reads the snapshot's publication lags (503 `no_snapshot` without one). A price
+explanation records the unit's set known by its event start as `dna_parameter_set_id`, for comparison with its own,
+independently estimated model (none for the market median or a unit without a set).
+
 ### 3.1 Decision history (`market_dna/history.py`, directive 06 frame 4)
 
 `GET /market-dna/decision-history?dataset_id&entity_id&product_key&price_type` (market.read) computes one unit's
@@ -179,8 +194,28 @@ price decisions on the current snapshot. Nothing is stored, so the history alway
   * In the test world, where every store moves almost every week, three independent peers moving together is chance
     and nothing is reported.
 * **Staleness** (directive 05 item 7): `as_of` is the last observation. `stale` when it is older than 2 × cadence
-  + 7 days (day 1, week 7, month 31) at the snapshot's build date, with the reason in Uzbek. Without a build date a
-  limitation says staleness was not assessed.
+  + 7 days (day 1, week 7, month 31) at the snapshot's build date (at the cutoff when `as_of` is asked), with the
+  reason in Uzbek. Without either date a limitation says staleness was not assessed.
+* **Series** (`periods`): every observed period of the unit once, ascending, with the price the decisions compare
+  (the median of its rows) and the rows' observation ids; `gap_before` marks a period whose previous grid period was
+  not observed (`missing_from`: that period's own date, a trading day, a week's Monday or a month's first day), so a
+  chart breaks its line there and never interpolates. Each decision sits on one of these periods.
+* **Screens** show one class family at a time: observed data outside evaluation mode, the synthetic sample in it (or as
+  the decision-53 demo when the snapshot has no observed seller data); estimates and simulation outputs never. The
+  class is checked before any request (a dataset the list does not name is never fetched) and again on the answer.
+* **Cutoff** (`as_of`, directive 07 scenario 13): only rows available by that date are read, for the unit, its peers
+  (parallel moves) and the USD/UZS context alike, and the price type and frequency are chosen on them. Availability
+  is `xray.warehouse.asof`, the one definition every reader uses: obs_date + the stated or observed lag of
+  `meta.dataset_publication`, otherwise the end of the observation's own period. With no stated lag, a daily row is
+  known from the next day, so `as_of=D` reads daily rows up to D − 1, and a weekly or monthly row once its week or
+  month has ended (the limitation states the rule that applied: the stated lag, or the period end); the reference app's
+  "up to the selected day" corresponds to `as_of=D+1` there. A snapshot without `meta.dataset_publication` (before
+  2.4.0) reads every lag as unknown, never as zero. The answer echoes `requested_as_of`. It is `retrospective`, with
+  `retrospective_reasons_uz`, when availability rests on the period-end fallback or a lower-bound lag, or when a file
+  used was received after the cutoff (`meta.source_file_receipts`; a file without a receipt is not flagged). The
+  existence of the product and of a requested price type is checked on the whole snapshot, so a misspelt key or type
+  is still a 422; this reveals only that the key or type exists, never a value. Without a requested type, the choice
+  (and the 422 `price_type_required`) is made on the rows known by the cutoff.
 * **Owners**: a verified owner is named (`owner_id`) for observed sources only; synthetic samples and simulated sellers
   appear as codes alone. The same rule holds in the units list. `model_version` names the Market DNA model used.
 

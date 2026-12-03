@@ -236,7 +236,7 @@ def test_run_job_stores_episodes_and_signals(client, users, engine, current_snap
     runs = client.get(f"{BASE}/runs", params={"dataset_id": DS}).json()
     assert len(runs) == before + 1
     assert runs[0]["status"] == "succeeded" and runs[0]["snapshot_id"] == current_snapshot
-    assert len(runs[0]["rule_versions"]) == 10 and runs[0]["counts"]["episodes"] == 4
+    assert len(runs[0]["rule_versions"]) == 11 and runs[0]["counts"]["episodes"] == 4
 
     users.login(client, ["analyst"])
     eps = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS}).json()
@@ -290,6 +290,115 @@ def test_run_job_stores_episodes_and_signals(client, users, engine, current_snap
     assert client.get(f"{BASE}/signals", params={"dataset_id": DS}).status_code == 403
 
 
+def test_overview_counts_the_latest_run_by_class(client, users, engine, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    """The command center's counts (directive 08): one entry per data class over the latest run, by tier and state."""
+    users.login(client, ["data_operator"])
+    assert client.post(f"{BASE}/runs", json={"dataset_id": DS}).status_code == 202
+    assert _drain(engine) == ["succeeded"]
+    users.login(client, ["analyst"])
+    run = client.get(f"{BASE}/runs", params={"dataset_id": DS}).json()[0]
+    signals = client.get(f"{BASE}/signals", params={"dataset_id": DS, "limit": 500}).json()["items"]
+    body = client.get(f"{BASE}/overview")
+    assert body.status_code == 200, body.text
+    out = body.json()
+    assert out["snapshot_id"] == current_snapshot and DS not in out["datasets_without_run"]
+    assert len({c["data_class"] for c in out["classes"]}) == len(
+        out["classes"]
+    )  # one entry per class, never mixed
+    [mine] = [c for c in out["classes"] if DS in c["dataset_ids"]]
+    assert {s["data_class"] for s in signals} == {mine["data_class"]}
+    assert mine["total"] == run["counts"]["signals"] == len(signals) > 0
+    assert mine["computed_at"] is not None
+    for tier in ("high", "medium", "low", "info"):
+        assert mine[tier] == sum(s["priority_tier"] == tier for s in signals)
+    assert mine["untriaged"] + mine["reviewing"] + mine["escalated"] + mine["dismissed"] == mine["total"]
+    # a surveillance signal takes its state through an investigation case (linking sets "reviewing"); take one that
+    # no other test has put in a case, so it is still untriaged
+    from xray.db.schema import inv
+
+    with engine.connect() as conn:
+        cased = set(conn.execute(select(inv.case_signals.c.signal_key)).scalars())
+    fresh = next(s for s in signals if s["signal_key"] not in cased)
+    opened = client.post(
+        "/api/v1/cases",
+        json={"title": "Kuzatuv signali", "summary": "Hisoblagich testi.", "signal_ids": [fresh["id"]]},
+    )
+    assert opened.status_code == 201, opened.text
+    after = next(c for c in client.get(f"{BASE}/overview").json()["classes"] if DS in c["dataset_ids"])
+    assert (after["reviewing"], after["untriaged"]) == (mine["reviewing"] + 1, mine["untriaged"] - 1)
+    users.login(client, ["admin"])  # no signals.read
+    assert client.get(f"{BASE}/overview").status_code == 403
+
+
+def test_episode_context_is_resolved_and_opens_a_case(client, users, engine, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    """Directive 09 §7: an episode's context in one call, from the matrix's own computation; its case draft opens a
+    case as it is, and the context then names that case to a member, never to an outsider."""
+    from xray.db.schema import inv
+
+    users.login(client, ["data_operator"])
+    assert client.post(f"{BASE}/runs", json={"dataset_id": DS}).status_code == 202
+    assert _drain(engine) == ["succeeded"]
+    with engine.connect() as conn:  # signal keys another test already put in an open case
+        taken = set(
+            conn.execute(
+                select(inv.case_signals.c.signal_key)
+                .join(inv.cases, inv.cases.c.id == inv.case_signals.c.case_id)
+                .where(inv.cases.c.status.in_(["open", "in_review", "awaiting_evidence", "escalated"]))
+            ).scalars()
+        )
+    users.login(client, ["analyst"])
+    signals = {
+        x["id"]: x
+        for x in client.get(f"{BASE}/signals", params={"dataset_id": DS, "limit": 500}).json()["items"]
+    }
+    episodes = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS, "limit": 500}).json()["items"]
+    e = next(
+        x
+        for x in episodes
+        if x["signal_ids"] and not {signals[i]["signal_key"] for i in x["signal_ids"]} & taken
+    )
+    params = {
+        k: e[k] for k in ("dataset_id", "entity_id", "episode_key", "product_key", "price_type", "series_key")
+    }
+    got = client.get(f"{BASE}/episode-context", params=params)
+    assert got.status_code == 200, got.text
+    c = got.json()
+    assert (
+        c["episode"]["id"] == e["id"] and c["episode"]["signal_ids"] == e["signal_ids"]
+    )  # the stored records
+    assert c["context"]["snapshot_id"] == current_snapshot and c["context"]["provenance"] == e["data_class"]
+    dates = [x["date"] for x in c["cells"]]
+    assert dates[0] == e["before_date"] and dates[-1] == e["end_date"] and dates == sorted(dates)
+    in_cells = [i for x in c["cells"] for i in x["observation_ids"]]
+    assert set(e["observation_ids"]) <= set(in_cells)
+    assert [x["observation_id"] for x in c["sources"]] == list(dict.fromkeys(in_cells))
+    b = c["benchmark"]
+    assert b["subject_pct"] == e["cumulative_pct"] and b["members"] == len(b["series_keys"])
+    if b["median_pct"] is not None:
+        assert abs(b["deviation_pp"] - (e["cumulative_pct"] - b["median_pct"])) < 1e-9
+    assert {x["id"] for x in c["signals"]} == set(e["signal_ids"])
+    assert all(e["start_date"] <= x["start_date"] and x["end_date"] <= e["end_date"] for x in c["signals"])
+    draft = c["case_draft"]
+    assert draft["signal_ids"] == e["signal_ids"] and draft["entity_ids"] == [e["entity_id"]]
+    assert (draft["dataset_id"], draft["product_key"], draft["data_class"]) == (
+        DS,
+        e["product_key"],
+        e["data_class"],
+    )
+    assert (draft["period_start"], draft["period_end"]) == (e["start_date"], e["end_date"])
+    assert c["open_case"] is None and any("yo‘llanma" in x for x in c["limitations"])
+    opened = client.post("/api/v1/cases", json=draft)  # the draft is accepted as it is
+    assert opened.status_code == 201, opened.text
+    again = client.get(f"{BASE}/episode-context", params=params).json()
+    assert again["open_case"]["number"] == opened.json()["number"]
+    users.login(client, ["analyst"])  # another analyst: not a member, so the case is not named
+    assert client.get(f"{BASE}/episode-context", params=params).json()["open_case"] is None
+    missing = client.get(f"{BASE}/episode-context", params={**params, "episode_key": "no-such-episode"})
+    assert missing.status_code == 404 and missing.json()["code"] == "episode_not_found"
+    users.login(client, ["admin"])  # no signals.read
+    assert client.get(f"{BASE}/episode-context", params=params).status_code == 403
+
+
 def test_post_without_csrf_is_rejected(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
     users.login(client, ["data_operator"])
     token = client.headers.pop("X-CSRF-Token")
@@ -333,8 +442,8 @@ def test_synthetic_fixture_verifies_completely_over_http(client, users, engine) 
     assert body["data_class"] == "observed_public"
     assert (body["rows_read"], body["rows_accepted"], body["rejected_total"]) == (68, 68, 0)
     assert (
-        body["series"] == 4 and body["episodes_total"] == len(body["episodes"]) == 10
-    )  # see test_surveillance_recompute
+        body["series"] == 4 and body["episodes_total"] == len(body["episodes"]) == 9
+    )  # see test_surveillance_recompute (B-1: the rise across the 3-day gap is in no episode)
     # Registry B as the next build copies it: sugar outside the basket is a limitation, never a rejection
     from xray.modules.regulatory.service import monitored_products
 
@@ -350,6 +459,16 @@ def test_upload_sample_is_withdrawn(client, users) -> None:  # type: ignore[no-u
     resp = client.get(f"{BASE}/upload-sample")
     assert resp.status_code == 404 and resp.json()["code"] == "upload_sample_unavailable"
     assert "uzex" not in resp.text.lower()
+
+
+def test_upload_templates_download(client, users) -> None:  # type: ignore[no-untyped-def]
+    assert client.get(f"{BASE}/upload-template.csv").status_code == 401
+    users.login(client, ["analyst"])
+    for suffix, media in (("csv", "text/csv"), ("xlsx", "application/vnd.openxmlformats")):
+        got = client.get(f"{BASE}/upload-template.{suffix}")
+        assert got.status_code == 200 and got.headers["content-type"].startswith(media)
+        assert f'filename="narx-kuzatuv-shablon-v1.{suffix}"' in got.headers["content-disposition"]
+        assert got.content
 
 
 def test_upload_sample_requires_login(client) -> None:  # type: ignore[no-untyped-def]
@@ -421,7 +540,7 @@ def test_cli_run_wait_one_dataset(engine, current_snapshot: str, capsys) -> None
     assert job["status"] == "succeeded" and job["dataset_id"] == DS
     result = job["result"]
     assert result["snapshot_id"] == current_snapshot and result["scope"] == "datasets"
-    assert result["rule_versions"]["price_episode"] == "2" and len(result["rule_versions"]) == 10
+    assert result["rule_versions"]["price_episode"] == "3" and len(result["rule_versions"]) == 11
     [run] = result["runs"]
     assert run["dataset_id"] == DS and run["status"] == "succeeded" and run["counts"]["episodes"] == 4
     with engine.connect() as conn:
@@ -526,3 +645,26 @@ def test_a_run_follows_its_job(engine, current_snapshot: str) -> None:  # type: 
         with engine.begin() as conn:
             conn.execute(delete(ana.screening_runs).where(ana.screening_runs.c.dataset_id == dataset))
             conn.execute(delete(jobs_table).where(jobs_table.c.id == job_id))
+
+
+def test_replay_serves_the_stored_days_of_a_product(client, users) -> None:  # type: ignore[no-untyped-def]
+    """Decision 46: GET /surveillance/replay over the stored snapshot; every value carries its observations."""
+    users.login(client, ["analyst"])
+    [e] = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS, "limit": 1}).json()["items"]
+    params = {
+        "dataset_id": DS,
+        "product_key": e["product_key"],
+        "price_type": e["price_type"],
+        "date_to": e["end_date"],
+    }
+    out = client.get(f"{BASE}/replay", params=params)
+    assert out.status_code == 200, out.text
+    body = out.json()
+    assert (
+        body["context"]["dataset_id"] == DS and body["date_to"] == e["end_date"] and body["series_total"] >= 1
+    )
+    assert body["frames"][-1]["date"] == e["end_date"]
+    assert all(v["observation_ids"] for f in body["frames"] for v in f["values"])
+    assert any(x["episode_key"] == e["episode_key"] for f in body["frames"] for x in f["episodes"])
+    users.login(client, ["admin"])  # no signals.read
+    assert client.get(f"{BASE}/replay", params=params).status_code == 403

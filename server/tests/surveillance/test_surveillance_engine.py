@@ -147,9 +147,28 @@ def test_gap_longer_than_allowed_ends_the_episode() -> None:
     assert changes[1].missing_between == 3
     assert [(e.before_price, e.end_price, e.status) for e in eps] == [
         (Decimal("100"), Decimal("101"), "closed"),
-        (Decimal("101"), Decimal("103"), "ongoing"),
+        (Decimal("102"), Decimal("103"), "ongoing"),
     ]
-    assert eps[1].missing_trading_days == 3  # the new episode starts across the gap and records it
+    # review B-1: the change across the gap is in no episode; the next one starts from the first point after it
+    assert (eps[1].missing_trading_days, eps[1].largest_gap_trading_days) == (0, 0)
+
+
+def test_an_episode_never_opens_across_a_long_gap() -> None:
+    """Review B-1: S-0e742e4a's shape. One point, ten months unobserved, then three rises: the episode is the three
+    rises from the first point after the gap (R = 140/110 − 1), not 57 % "in 9 days" from a price ten months old."""
+    _, _, changes, eps = run(["100", *([None] * 208), "110", "120", "130", "140"])
+    assert changes[0].missing_between == 208 and changes[0].kind == "up"
+    [ep] = eps
+    assert (ep.before_price, ep.end_price, ep.increases) == (Decimal("110"), Decimal("140"), 3)
+    assert ep.cumulative_pct == pytest.approx(100 * (140 / 110 - 1))
+    assert (ep.missing_trading_days, ep.largest_gap_trading_days) == (0, 0)
+
+
+def test_short_gaps_inside_an_episode_are_summed_and_the_largest_kept() -> None:
+    """Each change may cross at most max_gap missing trading days; their sum may be larger and is disclosed."""
+    _, _, _, eps = run(["100", "101", None, None, "102", None, None, "103", None, "104"], max_gap=2)
+    [ep] = eps
+    assert (ep.increases, ep.missing_trading_days, ep.largest_gap_trading_days) == (4, 5, 2)
 
 
 def test_weekend_and_holiday_are_not_missing_and_not_stable_days() -> None:

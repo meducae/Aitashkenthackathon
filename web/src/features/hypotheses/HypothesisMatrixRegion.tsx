@@ -5,7 +5,7 @@
  */
 import { useMemo } from 'react'
 import { HypothesisMatrixBlock, matrixProps } from './blocks'
-import type { EvidenceRequest, HypothesisMatrix } from './contract.draft'
+import type { EvidenceRequest, HypothesisMatrix } from '../../api/generated/contracts'
 import { Region } from './parts'
 
 export function HypothesisMatrixRegion({

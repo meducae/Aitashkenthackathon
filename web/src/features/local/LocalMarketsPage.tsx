@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { problemMessage } from '../../api/client'
-import { EmptyState, ErrorState, Notice, PageHeader, Select, Skeleton } from '../../design-system/components'
+import { Button, EmptyState, ErrorState, Notice, PageHeader, Select, Skeleton } from '../../design-system/components'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
 import { DATA_CLASS_LABELS_UZ } from '../shared/dataClass'
 import { AsOf, StaleNotice } from '../shared/AsOf'
@@ -19,14 +19,14 @@ import type { MapDistrict } from './DistrictMap'
 import { TASHKENT_DISTRICTS, districtBySoato } from './districts'
 import { DistrictTable } from './DistrictTable'
 import { EvidenceSheet } from './EvidenceSheet'
-import { DIRECTION_MARK, changeSpoken, formatChange, formatDayUz, formatPrice } from './format'
+import { changeSpoken, DIRECTION_MARK, formatChange, formatDayUz, formatPrice, linkText } from './format'
 import { MapArea } from './MapArea'
 import { displayChange, displayValue, levelClasses, observationsAt, periodsOf, publishedBasis, seriesOf, unmatchedRows } from './model'
 import { resolvePeriod, useLocalSelection } from './selection'
 import styles from './Local.module.css'
 
 export default function LocalMarketsPage() {
-  const [selection, update] = useLocalSelection()
+  const [selection, update, rejected] = useLocalSelection()
 
   useEffect(() => {
     document.title = 'Mahalliy bozorlar'
@@ -36,13 +36,17 @@ export default function LocalMarketsPage() {
   const dataset = mapDataset(all.data) ?? undefined
   const defaults = useProductDatasets(DEFAULT_PRODUCT_ID)
   const defaultKey = defaults.data?.find((d) => d.dataset_id === dataset?.dataset_id)?.product_keys[0]?.product_key ?? null
-  const productKey =
-    (selection.productKey && dataset?.product_keys.some((k) => k.product_key === selection.productKey) ? selection.productKey : null) ??
-    defaultKey ??
-    (defaults.isPending ? null : (dataset?.product_keys[0]?.product_key ?? null))
+  // A product named in the link that is malformed or that this dataset does not have is said so, never replaced by
+  // another product.
+  const missingProduct =
+    rejected.productKey ??
+    (selection.productKey && dataset && !dataset.product_keys.some((k) => k.product_key === selection.productKey) ? selection.productKey : null)
+  const productKey = missingProduct
+    ? null
+    : (selection.productKey ?? defaultKey ?? (defaults.isPending ? null : (dataset?.product_keys[0]?.product_key ?? null)))
   const product = dataset?.product_keys.find((k) => k.product_key === productKey)
   // The dataset lists no product: nothing to ask for (the query stays disabled, so say so).
-  const nothingToShow = Boolean(dataset) && !defaults.isPending && !productKey
+  const nothingToShow = Boolean(dataset) && !missingProduct && !defaults.isPending && !productKey
 
   const observations = useDistrictObservations(dataset?.dataset_id ?? null, productKey)
   const rows = useMemo(() => observations.data?.rows ?? [], [observations.data])
@@ -104,6 +108,10 @@ export default function LocalMarketsPage() {
   const latestDay = periods.length ? (sourceDates.get(periods.at(-1)!) ?? periods.at(-1)!) : null
 
   const select = (soato: string) => update({ soato })
+  // A week or district named in the link that is malformed or does not exist here: the page says what it shows instead.
+  const notADay = rejected.period
+  const missingPeriod = selection.period && periods.length > 0 && !periods.includes(selection.period) ? selection.period : null
+  const missingDistrict = rejected.soato ?? (selection.soato && !selectedKey ? selection.soato : null)
   const productLabel = product?.spec_label ?? product?.label ?? 'Mahsulot'
   const shortProduct = product?.label.split(' · ')[0] ?? productLabel
 
@@ -163,7 +171,22 @@ export default function LocalMarketsPage() {
         <NonObservedNotice value={dataset.data_class} datasetLabel={dataset.label} />
         <StaleNotice freshness={freshness} label={dataset.label} />
 
-        {nothingToShow ? (
+        {missingProduct ? (
+          <EmptyState
+            icon="location"
+            title="So‘ralgan mahsulot topilmadi"
+            description={`${
+              rejected.productKey
+                ? `Havoladagi «${linkText(missingProduct)}» mahsulot kaliti emas.`
+                : `Havoladagi «${linkText(missingProduct)}» mahsuloti «${dataset.label}» to‘plamida yo‘q.`
+            } Uning o‘rniga boshqa mahsulot ko‘rsatilmadi: ro‘yxatdan mahsulot tanlang.`}
+            action={
+              <Button size="sm" variant="secondary" onPress={() => update({ productKey: null })}>
+                Asosiy mahsulotni ko‘rsatish
+              </Button>
+            }
+          />
+        ) : nothingToShow ? (
           <EmptyState icon="location" title="Bu to‘plamda mahsulot yo‘q" description="Tuman kuzatuvlari so‘ralmadi." />
         ) : observations.isPending ? (
           <Skeleton shape="block" height="28rem" />
@@ -178,6 +201,24 @@ export default function LocalMarketsPage() {
           <EmptyState icon="location" title="Bu mahsulot tumanlarda kuzatilmagan" description="Boshqa mahsulotni tanlang." />
         ) : (
           <>
+            {notADay || missingPeriod || missingDistrict ? (
+              <Notice tone="info" live="off" title="Havoladagi tanlov topilmadi">
+                {notADay ? (
+                  <span className={styles.noticeLine}>
+                    Havoladagi «{linkText(notADay)}» sana emas: {shownDay ? formatDayUz(shownDay) : 'oxirgi'} kuzatuvi ko‘rsatilmoqda.
+                  </span>
+                ) : null}
+                {missingPeriod ? (
+                  <span className={styles.noticeLine}>
+                    {formatDayUz(missingPeriod)} haftasida bu mahsulot kuzatilmagan: {shownDay ? formatDayUz(shownDay) : 'oxirgi'} kuzatuvi
+                    ko‘rsatilmoqda.
+                  </span>
+                ) : null}
+                {missingDistrict ? (
+                  <span className={styles.noticeLine}>«{linkText(missingDistrict)}» kodi Toshkent tumanlari ro‘yxatida yo‘q: hech qaysi tuman tanlanmagan.</span>
+                ) : null}
+              </Notice>
+            ) : null}
             <div className={styles.workspace}>
               <div className={styles.mapColumn}>
                 <MapArea districts={mapDistricts} selected={selection.soato} onSelect={select} range={range} />

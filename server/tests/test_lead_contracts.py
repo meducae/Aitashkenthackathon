@@ -97,3 +97,45 @@ def test_a_denial_recorded_inside_a_handler_reaches_the_audit_trail(engine) -> N
     assert row.outcome == "denied" and row.resource_type == "service"
     assert row.resource_id == "investigations.add_evidence"
     assert row.details == {"reason": "missing_permission", "permission": "cases.edit"}
+
+
+def test_demo_marking_is_part_of_the_contracts() -> None:
+    from xray.contracts.observations import ObservationDatasetOut
+    from xray.core.schemas import DataContext
+    from xray.warehouse import contract
+
+    assert (
+        DataContext(dataset_id="d", dataset_label="d", provenance=Provenance.synthetic_evaluation).demo
+        is False
+    )
+    assert "demo" in ObservationDatasetOut.model_fields
+    assert tuple(int(x) for x in contract.CONTRACT_VERSION.split(".")) >= (2, 5, 0)
+    assert "meta.dataset_demo" in contract.contract_tables()
+
+
+def test_a_job_is_visible_only_to_its_creator_admins_and_for_system_jobs_operators(
+    client, users, engine
+) -> None:
+    from xray.modules.ops import jobs
+
+    owner = users.create(["analyst"], username="lead.jobs.owner")
+    with engine.begin() as conn:
+        owner_id = conn.execute(
+            text("SELECT id FROM iam.users WHERE username = :u"), {"u": owner}
+        ).scalar_one()
+        own_job = jobs.enqueue(conn, "lead.check", {}, created_by=owner_id)
+        system_job = jobs.enqueue(conn, "lead.check", {})
+
+    users.login(client, ["analyst"])  # another analyst: neither job, and the same 404 as an unknown id
+    assert client.get(f"/api/v1/ops/jobs/{own_job}").status_code == 404
+    assert client.get(f"/api/v1/ops/jobs/{system_job}").status_code == 404
+
+    resp = client.post("/api/v1/auth/login", json={"username": owner, "password": "correct-horse-battery-9"})
+    assert resp.status_code == 200, resp.text
+    client.headers["X-CSRF-Token"] = resp.json()["csrf_token"]
+    assert client.get(f"/api/v1/ops/jobs/{own_job}").status_code == 200  # the creator
+    assert client.get(f"/api/v1/ops/jobs/{system_job}").status_code == 404  # not an operator
+
+    users.login(client, ["admin"])
+    assert client.get(f"/api/v1/ops/jobs/{own_job}").status_code == 200
+    assert client.get(f"/api/v1/ops/jobs/{system_job}").status_code == 200

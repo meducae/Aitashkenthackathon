@@ -43,9 +43,9 @@ import {
   DASHBOARD_PRODUCT,
   factOf,
   isDone,
-  isEvaluationRun,
   pairRuns,
   parameterSetOf,
+  pickPair,
   progressOf,
   runProducts,
   runRegions,
@@ -193,15 +193,6 @@ function Header() {
   )
 }
 
-/** The pair named in the URL (scenario or baseline id), else the newest finished run of the analyst, else the newest. */
-function pickPair(pairs: RunPair[], runId: string | undefined): RunPair | null {
-  if (runId) {
-    const hit = pairs.find((p) => p.scenario.id === runId || p.baseline?.id === runId)
-    if (hit) return hit
-  }
-  return pairs.find((p) => isDone(p) && !isEvaluationRun(p.scenario)) ?? pairs[0] ?? null
-}
-
 function copyOf(s: Scenario) {
   const spec = specFromScenario(s)
   return { ...spec, name: spec.name.length <= 150 ? `${spec.name} (nusxa)` : spec.name }
@@ -253,12 +244,11 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
   const baselineId = pair.baseline && pair.baseline.status === 'succeeded' ? pair.baseline.id : null
   const runId = done ? run.id : null
 
+  // One period for the playback and the response charts: weekly first (the lighter artefact); the day tables load only
+  // when the analyst picks «Kunlik» (§17).
   const sWeek = useRunResults(runId, freq)
   const bWeek = useRunResults(done ? baselineId : null, freq)
   const cmp = useCompare(done ? baselineId : null, runId, freq)
-  const sDay = useRunResults(runId, 'day')
-  const bDay = useRunResults(done ? baselineId : null, 'day')
-  const cmpDay = useCompare(done ? baselineId : null, runId, 'day')
   const calibration = calibrationOf(run, calibrationList)
   const name = scenario?.name ?? scenarioName(undefined, run)
 
@@ -282,16 +272,35 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
           <RunPending pair={pair} />
         ) : (
           <>
-            <Section title="Hisoblangan holatlar: ijro" level={2} actions={<SimLabel compact />}>
-              {sDay.isError ? (
-                <ErrorState description={problemMessage(sDay.error)} onRetry={() => void sDay.refetch()} headingLevel={3} />
-              ) : sDay.data ? (
+            <Section
+              title="Hisoblangan holatlar: ijro"
+              level={2}
+              actions={
+                <>
+                  <SegmentedControl
+                    label="Davr"
+                    options={[
+                      { id: 'week', label: 'Haftalik' },
+                      { id: 'day', label: 'Kunlik' },
+                    ]}
+                    value={freq}
+                    onChange={setFreq}
+                    size="sm"
+                  />
+                  <SimLabel compact />
+                </>
+              }
+            >
+              {sWeek.isError ? (
+                <ErrorState description={problemMessage(sWeek.error)} onRetry={() => void sWeek.refetch()} headingLevel={3} />
+              ) : sWeek.data ? (
                 <Playback
-                  key={`${run.id}:${product}`}
-                  scenario={sDay.data}
-                  baseline={bDay.data ?? null}
-                  compare={cmpDay.data ?? null}
+                  key={`${run.id}:${product}:${freq}`}
+                  scenario={sWeek.data}
+                  baseline={bWeek.data ?? null}
+                  compare={cmp.data ?? null}
                   product={product}
+                  freq={freq}
                   startDate={scenario?.spec.start_date ?? null}
                   shocks={scenario?.spec.shocks ?? []}
                 />
@@ -310,16 +319,6 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
                   label: 'Bozor javobi',
                   content: (
                     <div className={styles.stackLg}>
-                      <SegmentedControl
-                        label="Davr"
-                        options={[
-                          { id: 'week', label: 'Haftalik' },
-                          { id: 'day', label: 'Kunlik' },
-                        ]}
-                        value={freq}
-                        onChange={setFreq}
-                        size="sm"
-                      />
                       {sWeek.isError ? (
                         <ErrorState description={problemMessage(sWeek.error)} onRetry={() => void sWeek.refetch()} headingLevel={3} />
                       ) : sWeek.data ? (
