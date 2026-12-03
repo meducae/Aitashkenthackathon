@@ -8,6 +8,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The level shown (republic or a region): focused when a level change removed the control used, not a control. */
+.level {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-4);
+  min-width: 0;
+}
+
+.level:focus {
+  outline: none;
+}
+
 .headerMeta {
   display: inline-flex;
   flex-wrap: wrap;
@@ -585,6 +597,12 @@
 
 .rowEmpty .districtName {
   color: var(--tz-color-ink-3);
+}
+
+/* The region's own row above its districts: the benchmark, set apart by a strong rule, never by colour alone. */
+.rowBenchmark th,
+.rowBenchmark td {
+  border-bottom: 1px solid var(--tz-color-border-strong);
 }
 
 .change {

@@ -1,18 +1,15 @@
 /**
- * API calls of the district workspace (permission market.read; lineage sources.read). Every figure on the screen comes
- * from these responses over the current snapshot.
+ * API calls of the local markets workspace (permission market.read; lineage sources.read). Every figure on the screen
+ * comes from these responses over the current snapshot.
  */
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../../api/client'
 import type { AnalyticResult, ObservationDatasetOut } from '../../api/generated/contracts'
 import { OBSERVED_FAMILY, isDataClass } from '../shared/dataClass'
-import { parseObservations, type DistrictObservation } from './model'
+import { parseObservations, parseRegionRows, type DistrictObservation, type RegionObservations } from './model'
 
 const OBSERVATIONS = '/api/v1/observations'
 const MARKETS = '/api/v1/geographic-markets'
-
-/** The map covers Tashkent city's districts (the region id both district sources use). */
-export const MAP_REGION_ID = 'toshkent_shahri'
 
 /** The default product of the first frame («Shakar · …»): a registry-level product id. */
 export const DEFAULT_PRODUCT_ID = 'sugar'
@@ -20,7 +17,8 @@ export const DEFAULT_PRODUCT_ID = 'sugar'
 export const localKeys = {
   datasets: ['local', 'datasets'] as const,
   productDatasets: (productId: string) => ['local', 'datasets', productId] as const,
-  observations: (datasetId: string, productKey: string) => ['local', 'observations', datasetId, productKey] as const,
+  observations: (datasetId: string, productKey: string, regionId: string) => ['local', 'observations', datasetId, productKey, regionId] as const,
+  regions: (datasetId: string, productKey: string, priceType: string, period: string | null) => ['local', 'regions', datasetId, productKey, priceType, period] as const,
   series: (datasetId: string, productKey: string, priceType: string, from: string | null) => ['local', 'series', datasetId, productKey, priceType, from] as const,
 }
 
@@ -45,6 +43,11 @@ export function cityDataset(datasets: readonly ObservationDatasetOut[] | undefin
 
 export function primaryPriceType(dataset: Pick<ObservationDatasetOut, 'price_types'> | undefined): string | null {
   return dataset?.price_types.find((p) => p.primary)?.price_type ?? dataset?.price_types[0]?.price_type ?? null
+}
+
+/** The price type the dataset publishes per region (narx.stat.uz: average_market, the stat agency's region rows). */
+export function regionPriceType(dataset: Pick<ObservationDatasetOut, 'price_types'> | undefined): string | null {
+  return dataset?.price_types.find((p) => p.geography === 'region')?.price_type ?? null
 }
 
 export function useAllDatasets() {
@@ -72,23 +75,49 @@ export interface DistrictObservations {
 }
 
 /**
- * The district rows of one product. No price type is sent: a dataset's primary type is its region level (narx.stat.uz:
- * average_market), and the service itself uses the one type that has district rows (several give 422
- * price_type_required, shown as an error, never guessed here).
+ * The district rows of one product in one region (the server's region id). No price type is sent: a dataset's primary
+ * type is its region level (narx.stat.uz: average_market), and the service itself uses the one type that has district
+ * rows (several give 422 price_type_required, shown as an error, never guessed here).
  */
-export function useDistrictObservations(datasetId: string | null, productKey: string | null) {
+export function useDistrictObservations(datasetId: string | null, productKey: string | null, regionId: string | null) {
   return useQuery({
-    queryKey: localKeys.observations(datasetId ?? '', productKey ?? ''),
+    queryKey: localKeys.observations(datasetId ?? '', productKey ?? '', regionId ?? ''),
     queryFn: async (): Promise<DistrictObservations> => {
       const result = await getJson<AnalyticResult>(`${MARKETS}/observations`, {
         dataset_id: datasetId,
         product_key: productKey,
-        region_id: MAP_REGION_ID,
+        region_id: regionId,
       })
       return { rows: parseObservations(result), result }
     },
-    // No placeholder from another product or dataset: their rows must never show under this one's name.
-    enabled: Boolean(datasetId && productKey),
+    // No placeholder from another product, dataset or region: their rows must never show under this one's name.
+    enabled: Boolean(datasetId && productKey && regionId),
+    staleTime: 5 * 60_000,
+  })
+}
+
+export interface RegionValues extends RegionObservations {
+  /** The whole response (facts, limitations). */
+  result: AnalyticResult
+}
+
+/**
+ * One period of the stat agency's region rows of a product (`period`: any day of it; null: the newest with data). A
+ * product the source publishes by district only answers 422 `unknown_series` (narx.stat.uz fuels); the page says so.
+ */
+export function useRegionObservations(datasetId: string | null, productKey: string | null, priceType: string | null, period: string | null) {
+  return useQuery({
+    queryKey: localKeys.regions(datasetId ?? '', productKey ?? '', priceType ?? '', period),
+    queryFn: async (): Promise<RegionValues> => {
+      const result = await getJson<AnalyticResult>(`${OBSERVATIONS}/regions`, {
+        dataset_id: datasetId,
+        product_key: productKey,
+        price_type: priceType,
+        period,
+      })
+      return { ...parseRegionRows(result), result }
+    },
+    enabled: Boolean(datasetId && productKey && priceType),
     staleTime: 5 * 60_000,
   })
 }

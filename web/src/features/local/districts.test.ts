@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { BOUNDARIES_SHA256, BOUNDARIES_URL, TASHKENT_DISTRICTS, districtByRelation, districtBySoato, districtForRow, normalizeName } from './districts'
+import { BOUNDARIES_SHA256, BOUNDARIES_URL, TASHKENT_DISTRICTS, normalizeName } from './districts'
+import { districtByRelation, districtBySoato, districtFile, districtForRow, districtsOf, joinNames, regionCode } from './districtIndex'
+import { NATIONAL_DISTRICTS } from './nationalDistricts'
+import { UZBEKISTAN_REGIONS } from './regions'
 import { bounds, insidePolygon, labelPoint, type AreaGeometry } from './geometry'
 import { isCalendarDay, localHref, parseLocalSelection, rejectedParams, resolvePeriod, stepPeriod, toLocalParams } from './selection'
 
@@ -27,14 +30,46 @@ describe('district key table', () => {
     expect(boundaries.features.map((f) => f.properties.osm_id).sort()).toEqual(TASHKENT_DISTRICTS.map((d) => d.osmRelation).sort())
   })
 
-  it('joins a row by code first, by exact name only without one', () => {
-    expect(districtForRow({ soato: '1726294', district: 'Yashnobod tumani' })?.label).toBe('Chilonzor')
-    expect(districtForRow({ soato: '1703202', district: 'Yashnobod tumani' })).toBeNull()
-    expect(districtForRow({ soato: null, district: 'Sirg‘ali tumani' })?.soato).toBe('1726283')
-    expect(districtForRow({ soato: null, district: "Sirg'ali  tumani" })?.soato).toBe('1726283')
-    expect(districtForRow({ soato: null, district: 'Yashnobod' })?.soato).toBe('1726290')
-    expect(districtForRow({ soato: null, district: 'Yashnobod shahri' })).toBeNull()
+  it('joins a row by code first, by exact name only without one, and only within the region shown', () => {
+    expect(districtForRow({ soato: '1726294', district: 'Yashnobod tumani' }, '1726')?.label).toBe('Chilonzor')
+    expect(districtForRow({ soato: '1703202', district: 'Yashnobod tumani' }, '1726')).toBeNull()
+    expect(districtForRow({ soato: '1703202', district: 'Yashnobod tumani' }, '1703')?.soato).toBe('1703202')
+    expect(districtForRow({ soato: null, district: 'Sirg‘ali tumani' }, '1726')?.soato).toBe('1726283')
+    expect(districtForRow({ soato: null, district: "Sirg'ali  tumani" }, '1726')?.soato).toBe('1726283')
+    expect(districtForRow({ soato: null, district: 'Yashnobod' }, '1726')?.soato).toBe('1726290')
+    expect(districtForRow({ soato: null, district: 'Yashnobod tumani' }, '1703')).toBeNull()
+    expect(districtForRow({ soato: null, district: 'Yashnobod shahri' }, '1726')).toBeNull()
     expect(normalizeName(' Mirzo  Ulugʻbek tumani ')).toBe('Mirzo Ulug‘bek tumani')
+  })
+})
+
+describe('national district index', () => {
+  it('gives every region its districts and its boundary file, and nothing for an unknown region', () => {
+    for (const region of UZBEKISTAN_REGIONS) {
+      expect(districtsOf(region.soato).length, region.soato).toBeGreaterThan(0)
+      expect(districtsOf(region.soato).every((d) => regionCode(d.soato) === region.soato)).toBe(true)
+      expect(districtFile(region.soato)?.url, region.soato).toMatch(/\.osm\.geojson$/)
+    }
+    expect(UZBEKISTAN_REGIONS.reduce((n, r) => n + districtsOf(r.soato).length, 0)).toBe(206)
+    expect(districtFile('1726')).toEqual({ url: BOUNDARIES_URL, sha256: BOUNDARIES_SHA256 })
+    expect(districtsOf('1799')).toEqual([])
+    expect(districtFile('1799')).toBeNull()
+    expect(districtsOf(null)).toEqual([])
+  })
+
+  it('looks a district up by code and by relation across the country; a city without a boundary has no relation', () => {
+    expect(districtBySoato('1703202')?.statName).toMatch(/tumani$/)
+    expect(districtBySoato('1799999')).toBeNull()
+    expect(districtByRelation(districtBySoato('1703202')!.osmRelation!)?.soato).toBe('1703202')
+    expect(NATIONAL_DISTRICTS.filter((d) => d.osmRelation === null).every((d) => districtBySoato(d.soato)?.osmRelation === null)).toBe(true)
+  })
+
+  it('lets each name of the join reach exactly its own district within its region', () => {
+    for (const d of NATIONAL_DISTRICTS) {
+      const names = joinNames(regionCode(d.soato))
+      expect(names.get(normalizeName(d.statName)), d.statName).toBe(d)
+      expect(names.get(normalizeName(d.label)), d.label).toBe(d)
+    }
   })
 })
 
@@ -58,18 +93,21 @@ describe('label points', () => {
 
 describe('selection', () => {
   it('reads valid parameters and drops anything else', () => {
-    const s = parseLocalSelection(new URLSearchParams('mahsulot=sugar~0c1d2e3f&davr=2026-11-16&tuman=1726294&eval=1'))
-    expect(s).toEqual({ productKey: 'sugar~0c1d2e3f', period: '2026-11-16', soato: '1726294', synthetic: true })
-    const bad = new URLSearchParams('mahsulot=<x>&davr=16.11.2026&tuman=yashnobod&eval=yes')
-    expect(parseLocalSelection(bad)).toEqual({ productKey: null, period: null, soato: null, synthetic: false })
+    const s = parseLocalSelection(new URLSearchParams('mahsulot=sugar~0c1d2e3f&davr=2026-11-16&viloyat=1726&tuman=1726294&eval=1'))
+    expect(s).toEqual({ productKey: 'sugar~0c1d2e3f', period: '2026-11-16', region: '1726', soato: '1726294', synthetic: true })
+    const bad = new URLSearchParams('mahsulot=<x>&davr=16.11.2026&viloyat=andijon&tuman=yashnobod&eval=yes')
+    expect(parseLocalSelection(bad)).toEqual({ productKey: null, period: null, region: null, soato: null, synthetic: false })
     // Kept verbatim so the page can say what the link asked for, instead of quietly showing something else.
-    expect(rejectedParams(bad)).toEqual({ productKey: '<x>', period: '16.11.2026', soato: 'yashnobod' })
-    expect(rejectedParams(new URLSearchParams('mahsulot=sugar~0c1d2e3f&davr=2026-11-16&tuman=1726294'))).toEqual({
+    expect(rejectedParams(bad)).toEqual({ productKey: '<x>', period: '16.11.2026', region: 'andijon', soato: 'yashnobod' })
+    expect(rejectedParams(new URLSearchParams('mahsulot=sugar~0c1d2e3f&davr=2026-11-16&viloyat=1726&tuman=1726294'))).toEqual({
       productKey: null,
       period: null,
+      region: null,
       soato: null,
     })
-    expect(rejectedParams(new URLSearchParams('mahsulot=&davr='))).toEqual({ productKey: null, period: null, soato: null })
+    expect(rejectedParams(new URLSearchParams('mahsulot=&davr=&viloyat='))).toEqual({ productKey: null, period: null, region: null, soato: null })
+    // A region code has four digits: a district code is not a region.
+    expect(rejectedParams(new URLSearchParams('viloyat=1726290')).region).toBe('1726290')
   })
 
   it('takes only real calendar days as periods', () => {
@@ -81,9 +119,10 @@ describe('selection', () => {
   })
 
   it('round-trips through the URL and links from other screens', () => {
-    const s = { productKey: 'sugar~0c1d2e3f', period: '2026-11-23', soato: '1726290', synthetic: false }
+    const s = { productKey: 'sugar~0c1d2e3f', period: '2026-11-23', region: '1726', soato: '1726290', synthetic: false }
     expect(parseLocalSelection(toLocalParams(s))).toEqual(s)
     expect(localHref({ soato: '1726290', period: '2026-11-23' })).toBe('/hududlar?davr=2026-11-23&tuman=1726290')
+    expect(localHref({ region: '1703', period: '2026-11-23' })).toBe('/hududlar?davr=2026-11-23&viloyat=1703')
     expect(localHref({})).toBe('/hududlar')
   })
 

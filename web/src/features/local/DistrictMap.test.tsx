@@ -72,6 +72,7 @@ const value = (d: typeof YASHNOBOD, valueText: string): MapDistrict => ({
   spoken: `${d.label}: ${valueText} so‘m/kg`,
 })
 const DISTRICTS = [value(YASHNOBOD, '12 917'), value(CHILONZOR, '12 400'), value(MIROBOD, '12 250')]
+const FILE = { url: '/geo/tumanlar/test.osm.geojson', sha256: 'f'.repeat(64) }
 
 function fakeMap() {
   const handlers: Record<string, () => void> = {}
@@ -113,7 +114,7 @@ async function renderMap(selected: string | null = null) {
     map.container = el
     return map as never
   })
-  const props = { districts: DISTRICTS, selected, onSelect: vi.fn(), onFailure: vi.fn() }
+  const props = { file: FILE, title: 'Toshkent shahri tumanlari xaritasi', districts: DISTRICTS, selected, onSelect: vi.fn(), onFailure: vi.fn() }
   const view = render(
     <StrictMode>
       <DistrictMap {...props} />
@@ -123,6 +124,14 @@ async function renderMap(selected: string | null = null) {
   act(() => map.handlers.load())
   return { map, view, props, root: container! }
 }
+
+describe('DistrictMap', () => {
+  it('loads the region’s own boundary file and names the map after the region', async () => {
+    await renderMap()
+    expect(loadBoundaries).toHaveBeenCalledWith(FILE.url, FILE.sha256)
+    expect(vi.mocked(createChoropleth).mock.calls[0][2]).toMatchObject({ title: 'Toshkent shahri tumanlari xaritasi' })
+  })
+})
 
 describe('DistrictMap label layout', () => {
   it('shrinks the smaller of two overlapping labels to a dot once the map has loaded, and keeps every label a named button', async () => {

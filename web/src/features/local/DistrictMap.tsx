@@ -9,7 +9,7 @@
 import { Marker, type Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createChoropleth, loadBoundaries, setAreaState } from './choropleth'
-import { BOUNDARIES_SHA256, BOUNDARIES_URL, districtByRelation } from './districts'
+import { districtByRelation } from './districtIndex'
 import { labelPoint, planarArea } from './geometry'
 import { collapsedLabels } from './labelLayout'
 import styles from './Local.module.css'
@@ -29,6 +29,11 @@ export interface MapDistrict {
 }
 
 export interface DistrictMapProps {
+  /** The region's boundary file (`districtFile`), checked against its recorded sha256. */
+  file: { url: string; sha256: string }
+  /** The map's accessible name, e.g. "Andijon viloyati tumanlari xaritasi". */
+  title: string
+  /** The drawn districts (a city without an OSM boundary has no area here). */
   districts: readonly MapDistrict[]
   selected: string | null
   onSelect: (soato: string) => void
@@ -63,7 +68,7 @@ function renderLabel(el: HTMLButtonElement, d: MapDistrict, selected: boolean) {
   }
 }
 
-export default function DistrictMap({ districts, selected, onSelect, onFailure, onVerified }: DistrictMapProps) {
+export default function DistrictMap({ file, title, districts, selected, onSelect, onFailure, onVerified }: DistrictMapProps) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const labels = useRef(new Map<string, HTMLButtonElement>())
@@ -88,7 +93,7 @@ export default function DistrictMap({ districts, selected, onSelect, onFailure, 
     let cancelled = false
     let instance: MapLibreMap | null = null
     const markers: Marker[] = []
-    loadBoundaries(BOUNDARIES_URL, BOUNDARIES_SHA256)
+    loadBoundaries(file.url, file.sha256)
       .then(
         ({ data, verified }) => {
           if (cancelled || !container.current) return
@@ -99,7 +104,7 @@ export default function DistrictMap({ districts, selected, onSelect, onFailure, 
           }
           try {
             instance = createChoropleth(container.current, data, {
-              title: 'Toshkent tumanlari xaritasi',
+              title,
               onClickArea: (relation) => {
                 const key = districtByRelation(relation)
                 if (key) select(key.soato)
@@ -151,7 +156,8 @@ export default function DistrictMap({ districts, selected, onSelect, onFailure, 
       instance?.remove()
       map.current = null
     }
-  }, [])
+    // A new region is a new map: the host also remounts it (key), so its labels and areas start empty.
+  }, [file.url, file.sha256, title])
 
   useEffect(() => {
     const current = map.current
