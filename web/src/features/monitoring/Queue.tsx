@@ -3,16 +3,21 @@
  * the chosen scope, from GET /surveillance/events. One event is one contract and window, its minimum and maximum
  * episodes together, each signal and rule kept. With none for the product, one line says so and the scope's top three
  * follow, labelled with the scope, so the first screen always has a signal to open. The events are exchange data
- * (uzex.uz), labelled with their class; nothing here is mixed with the retail map.
+ * (uzex.uz), labelled with their class; nothing here is mixed with the retail map. Mezon sits beside the queue (decision
+ * 74): it turns its ring when an event is chosen and offers «Dalilni ochish» only once that event's series has loaded
+ * with real rows; its button is the queue's one evidence action.
  */
 import type { ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import { problemMessage } from '../../api/client'
 import { Badge, ErrorState, Link, Skeleton } from '../../design-system/components'
 import { formatDate, formatPercent } from '../../lib/format'
 import { useTerminalState } from '../../workspace/terminal'
 import { productIdOf } from '../local/model'
+import { Mezon, type MezonState } from '../mezon'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { PRIORITY } from '../uzex/present'
+import { useEnterpriseSeries } from '../uzex/api'
 import type { SurveillanceDataset } from '../uzex/types'
 import { useSurveillanceEvents } from './api'
 import { eventHref, leadMember, type QueueEvent, type SurveillanceScope } from './model'
@@ -40,6 +45,17 @@ export function Queue({ dataset, demo, scope, scopeLabel }: QueueProps) {
   const top = useSurveillanceEvents(none ? { dataset_id: dataset.dataset_id, scope, status: 'open', limit: FALLBACK } : null)
   const selected = state.event?.startsWith('event:') ? state.event.slice('event:'.length) : null
   const select = (e: QueueEvent) => update({ event: `event:${e.event_key}` }, { history: 'replace' })
+  const navigate = useNavigate()
+  // The chosen event's evidence: its lead member's series, the data the signal page opens on (cached for it).
+  const chosen = [...(own.data?.items ?? []), ...(top.data?.items ?? [])].find((e) => e.event_key === selected)
+  const lead = chosen ? leadMember(chosen) : undefined
+  const evidenceQ = useEnterpriseSeries(
+    chosen?.entity_id,
+    chosen && lead ? { dataset_id: chosen.dataset_id, product_key: chosen.product_key, price_type: lead.price_type } : null,
+  )
+  const evidenceHref = chosen ? eventHref(chosen, demo) : null
+  const ready = Boolean(evidenceHref) && (evidenceQ.data?.points.length ?? 0) > 0
+  const mezonState: MezonState = !chosen ? 'kutish' : evidenceQ.isPending ? 'tanlash' : ready ? 'dalil_tayyor' : 'kutish'
 
   let body: ReactNode
   if (own.isPending || (none && top.isPending)) {
@@ -67,7 +83,7 @@ export function Queue({ dataset, demo, scope, scopeLabel }: QueueProps) {
         {items.length > 0 ? (
           <>
             <h3 className={styles.queueSubhead}>{scopeLabel} bo‘yicha</h3>
-            <Rows items={items} selected={selected} onSelect={select} demo={demo} />
+            <Rows items={items} selected={selected} onSelect={select} />
           </>
         ) : (
           <p className={styles.queueNote}>Bu qamrovda ochiq hodisa yo‘q.</p>
@@ -75,7 +91,7 @@ export function Queue({ dataset, demo, scope, scopeLabel }: QueueProps) {
       </>
     )
   } else {
-    body = <Rows items={own.data?.items ?? []} selected={selected} onSelect={select} demo={demo} />
+    body = <Rows items={own.data?.items ?? []} selected={selected} onSelect={select} />
   }
 
   return (
@@ -90,6 +106,15 @@ export function Queue({ dataset, demo, scope, scopeLabel }: QueueProps) {
         </span>
       </header>
       {body}
+      <div className={styles.queueMezon}>
+        <Mezon
+          state={mezonState}
+          selectionKey={chosen?.event_key}
+          onOpenEvidence={mezonState === 'dalil_tayyor' && evidenceHref ? () => navigate(evidenceHref) : undefined}
+          size="compact"
+        />
+        {!chosen && <span className={styles.queueNote}>Dalilni ochish uchun hodisani tanlang.</span>}
+      </div>
       <Link href={demo ? '/uzex?eval=1' : '/uzex'} className={styles.queueAll}>
         Barcha mahsulotlar
       </Link>
@@ -97,13 +122,11 @@ export function Queue({ dataset, demo, scope, scopeLabel }: QueueProps) {
   )
 }
 
-function Rows({ items, selected, onSelect, demo }: { items: QueueEvent[]; selected: string | null; onSelect: (e: QueueEvent) => void; demo: boolean }) {
+function Rows({ items, selected, onSelect }: { items: QueueEvent[]; selected: string | null; onSelect: (e: QueueEvent) => void }) {
   return (
     <ol className={styles.queueList}>
       {items.map((e) => {
         const isSelected = e.event_key === selected
-        const lead = leadMember(e)
-        const href = eventHref(e, demo)
         const contracts = e.contract_ids.length ? `shartnoma ${e.contract_ids.join(', ')}` : null
         return (
           <li key={e.event_key} className={styles.queueItem} data-selected={isSelected || undefined}>
@@ -122,11 +145,6 @@ function Rows({ items, selected, onSelect, demo }: { items: QueueEvent[]; select
                 </Badge>
               )}
             </button>
-            {isSelected && href && lead && (
-              <Link href={href} className={styles.queueEvidence}>
-                Dalilni ochish
-              </Link>
-            )}
           </li>
         )
       })}

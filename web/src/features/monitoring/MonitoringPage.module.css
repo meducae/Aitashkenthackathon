@@ -491,7 +491,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.queueEvidence,
+/* the queue's links */
 .queueAll {
   justify-self: start;
+}
+
+/* Mezon beside the queue's evidence action: never over the map, a chart or a table (directive 12 §4). */
+.queueMezon {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-3);
 }

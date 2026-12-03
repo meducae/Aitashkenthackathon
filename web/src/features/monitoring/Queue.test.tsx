@@ -9,6 +9,19 @@ import { DATASETS } from '../uzex/fixtures.test-helpers'
 import type { QueueEvent } from './model'
 import { Queue } from './Queue'
 
+// Mezon draws with WebGL; here its contract is what matters: its state, and the one evidence button it renders.
+vi.mock('../mezon', () => ({
+  Mezon: ({ state, onOpenEvidence }: { state: string; onOpenEvidence?: () => void }) => (
+    <div data-testid="mezon" data-state={state}>
+      {onOpenEvidence && (
+        <button type="button" onClick={onOpenEvidence}>
+          Dalilni ochish
+        </button>
+      )}
+    </div>
+  ),
+}))
+
 const dataset = DATASETS[0]
 
 const event = (key: string, over: Partial<QueueEvent> = {}): QueueEvent => ({
@@ -31,14 +44,14 @@ const event = (key: string, over: Partial<QueueEvent> = {}): QueueEvent => ({
   ...over,
 })
 
-function stub(handler: (url: URL) => unknown) {
+function stub(handler: (url: URL) => unknown | Promise<unknown>) {
   const calls: URL[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string) => {
       const url = new URL(input, 'http://localhost')
       calls.push(url)
-      const body = handler(url)
+      const body = await handler(url)
       const status = body instanceof Error ? 500 : 200
       return new Response(JSON.stringify(body instanceof Error ? { title: 'Xato', status, detail: body.message } : body), {
         status,
@@ -50,7 +63,8 @@ function stub(handler: (url: URL) => unknown) {
 }
 
 function Where() {
-  return <output data-testid="where">{useLocation().search}</output>
+  const { pathname, search } = useLocation()
+  return <output data-testid="where">{pathname + search}</output>
 }
 
 function renderAt(path: string) {
@@ -70,7 +84,11 @@ afterEach(() => vi.unstubAllGlobals())
 describe('Monitoring queue', () => {
   it('lists the product’s open events: seller, contract, window, R per price type and priority; a chosen one opens its evidence', async () => {
     const user = userEvent.setup()
-    const calls = stub(() => ({ items: [event('k1')], total: 1 }))
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const calls = stub((url) => (url.pathname.includes('/uzex/enterprises/') ? held.then(() => ({ points: [{}] })) : { items: [event('k1')], total: 1 }))
     renderAt('/monitoring?product_key=lpg~a0f4aa87')
     const queue = await screen.findByRole('region', { name: 'Tekshiruv navbati' })
     const row = await within(queue).findByRole('button', { name: /TRIMARD BIZNES/ })
@@ -80,14 +98,23 @@ describe('Monitoring queue', () => {
     expect(row.textContent).toContain('O‘rta ustuvorlik')
     const asked = calls.find((u) => u.pathname.endsWith('/surveillance/events'))!
     expect(Object.fromEntries(asked.searchParams)).toEqual({ dataset_id: dataset.dataset_id, scope: 'all', status: 'open', product_id: 'lpg', limit: '5' })
-    // No evidence action until an event is chosen; then the largest move's episode opens.
-    expect(within(queue).queryByRole('link', { name: 'Dalilni ochish' })).toBeNull()
+    // Mezon waits, and offers no evidence until an event is chosen and its series has loaded with rows.
+    expect(screen.getByTestId('mezon').dataset.state).toBe('kutish')
+    expect(within(queue).queryByRole('button', { name: 'Dalilni ochish' })).toBeNull()
     await user.click(row)
     await waitFor(() => expect(screen.getByTestId('where').textContent).toContain('event=event%3Ak1'))
-    const evidence = within(queue).getByRole('link', { name: 'Dalilni ochish' })
-    expect(evidence.getAttribute('href')).toContain('/uzex/E1?')
-    expect(evidence.getAttribute('href')).toContain('price_type=range_max')
-    expect(evidence.getAttribute('href')).toContain('episode=ep-max')
+    await waitFor(() => expect(screen.getByTestId('mezon').dataset.state).toBe('tanlash'))
+    expect(within(queue).queryByRole('button', { name: 'Dalilni ochish' })).toBeNull()
+    release()
+    await waitFor(() => expect(screen.getByTestId('mezon').dataset.state).toBe('dalil_tayyor'))
+    const series = calls.find((u) => u.pathname.includes('/uzex/enterprises/E1'))!
+    expect(series.searchParams.get('price_type')).toBe('range_max')
+    // The one evidence action opens the largest move's episode.
+    await user.click(within(queue).getByRole('button', { name: 'Dalilni ochish' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/uzex\/E1\?/))
+    const opened = decodeURIComponent(screen.getByTestId('where').textContent ?? '')
+    expect(opened).toContain('price_type=range_max')
+    expect(opened).toContain('ep-max')
   })
 
   it('with no open event for the product, says so in one line and lists the scope’s top three, labelled with the scope', async () => {
