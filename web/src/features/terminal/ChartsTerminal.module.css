@@ -75,3 +75,99 @@
   opacity: 0.6;
   transition: opacity var(--tz-motion-hover);
 }
+
+.quote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--tz-space-2);
+  margin: 0 0 var(--tz-space-2);
+  padding: 0 var(--tz-space-3);
+}
+
+.quotePrice {
+  font: var(--tz-type-price);
+  font-variant-numeric: tabular-nums;
+  color: var(--tz-color-ink);
+}
+
+.quoteUnit,
+.quoteMeta {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+}
+
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px var(--tz-space-1);
+  border-radius: var(--tz-radius-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.change[data-direction='up'] {
+  color: var(--tz-color-up-text);
+  background: var(--tz-color-up-soft);
+}
+
+.change[data-direction='down'] {
+  color: var(--tz-color-down-text);
+  background: var(--tz-color-down-soft);
+}
+
+.movers {
+  display: flex;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.mover {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  max-width: 22rem;
+  padding: var(--tz-space-1) var(--tz-space-2);
+  border: 1px solid var(--tz-color-border);
+  border-inline-start: 3px solid var(--tz-color-border);
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mover[data-direction='up'] {
+  border-inline-start-color: var(--tz-color-up);
+}
+
+.mover[data-direction='down'] {
+  border-inline-start-color: var(--tz-color-down);
+}
+
+.mover:hover {
+  background: var(--tz-color-surface-hover);
+}
+
+.mover[aria-pressed='true'] {
+  background: var(--tz-color-primary-soft);
+  border-color: var(--tz-color-primary);
+}
+
+.mover:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 1px;
+}
+
+.moverName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--tz-color-ink);
+}

@@ -6,9 +6,11 @@
  * datasets by default, the organizer's synthetic sample only under origin=synthetic, simulations never.
  */
 import { lazy, Suspense, useEffect, useEffectEvent } from 'react'
-import { problemMessage } from '../../api/client'
+import { useQuery } from '@tanstack/react-query'
+import { getJson, problemMessage } from '../../api/client'
 import { PriceChart } from '../../charts/PriceChart'
 import { Disclosure, EmptyState, ErrorState, Select, Skeleton } from '../../design-system/components'
+import { Icon } from '../../design-system/icons/Icon'
 import { TerminalLayout, useTerminalState, type TerminalState } from '../../workspace/terminal'
 import { MarketDnaPanel } from '../dna/pages'
 import { useObservationSeries } from '../goods/api'
@@ -17,8 +19,10 @@ import { useObservationCatalogue } from '../monitoring/api'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
 import { ResultLimitations } from '../shared/ResultLimitations'
 import { priceRange, priceSeries } from '../shared/seriesChart'
+import { changeText, dateText, directionOf, intervalText, latestChange, MARKET_WATCH_PATH, priceText } from '../ticker/api'
+import type { MarketWatchOut, MarketWatchQuery } from '../ticker/types'
 import styles from './ChartsTerminal.module.css'
-import { datasetsForOrigin, resolveSelection } from './model'
+import { datasetRows, datasetsForOrigin, resolveSelection, rowFor, topMovers, type Mover } from './model'
 
 // Panels of other areas, each in its own chunk, reading and writing the same terminal state.
 const TerminalMarketWatch = lazy(() => import('../intl/TerminalMarketWatch'))
@@ -48,6 +52,21 @@ export default function ChartsTerminalPage() {
       settle(want)
     }
   }, [want?.dataset_id, want?.product_key, want?.price_type, state.dataset_id, state.product_key, state.price_type]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The market read model of the dataset (the same call and cache as the market watch): every price and change below
+  // is the server's, between comparable observations, with its interval stated.
+  const watchQuery: MarketWatchQuery | null = dataset
+    ? { dataset_id: dataset.dataset_id, origin: state.origin === 'synthetic' ? 'synthetic' : 'observed' }
+    : null
+  const watchQ = useQuery({
+    queryKey: ['observations', 'market-watch', watchQuery],
+    queryFn: () => getJson<MarketWatchOut>(MARKET_WATCH_PATH, { ...watchQuery }),
+    enabled: watchQuery !== null,
+    staleTime: 60_000,
+  })
+  const rows = datasetRows(watchQ.data, dataset?.dataset_id)
+  const movers = topMovers(rows)
+  const quote = rowFor(rows, key?.product_key, priceType)
 
   const request = dataset && key && priceType ? seriesRequest(dataset.dataset_id, key.product_key, priceType) : null
   const seriesQ = useObservationSeries(request)
@@ -137,6 +156,7 @@ export default function ChartsTerminalPage() {
   } else {
     canvas = (
       <div className={styles.updatable} data-updating={seriesQ.isPlaceholderData || undefined} aria-busy={seriesQ.isPlaceholderData || undefined}>
+        {quote && <Quote row={quote} />}
         <PriceChart
           title={result.title_uz}
           series={lines}
@@ -213,6 +233,15 @@ export default function ChartsTerminalPage() {
       title="Narx terminali"
       controls={controls}
       watch={watch}
+      ticker={
+        movers.rises.length + movers.falls.length > 0 ? (
+          <MoversStrip
+            movers={[...movers.rises, ...movers.falls]}
+            selected={key?.product_key}
+            onSelect={(m) => update({ product_key: m.row.product_key, price_type: m.row.price_type })}
+          />
+        ) : undefined
+      }
       canvas={{
         title: 'Narx grafigi',
         subject: key && dataset ? <span title={`${key.label} · ${dataset.label}`}>{`${key.label} · ${dataset.label}`}</span> : undefined,
@@ -235,5 +264,51 @@ export default function ChartsTerminalPage() {
       }}
       inspector={{ title: 'Bozor DNKsi', content: <MarketDnaPanel /> }}
     />
+  )
+}
+
+/** The selected series' latest price and its latest comparable change, in rise and fall colours, interval stated. */
+function Quote({ row }: { row: NonNullable<ReturnType<typeof rowFor>> }) {
+  const change = latestChange(row)
+  const direction = change ? directionOf(change) : null
+  return (
+    <p className={styles.quote}>
+      <span className={styles.quotePrice}>{priceText(row.latest)}</span>
+      <span className={styles.quoteUnit}>{row.unit ?? 'birlik ko‘rsatilmagan'}</span>
+      {change && direction && (
+        <span className={styles.change} data-direction={direction}>
+          <Icon name={direction === 'up' ? 'arrow-up' : direction === 'down' ? 'arrow-down' : 'minus'} size={12} />
+          {changeText(change)}
+        </span>
+      )}
+      <span className={styles.quoteMeta}>{change ? intervalText(change) : dateText(row)}</span>
+    </p>
+  )
+}
+
+/** The dataset's largest rises and falls; choosing one selects that product for every panel. */
+function MoversStrip({ movers, selected, onSelect }: { movers: Mover[]; selected: string | undefined; onSelect: (m: Mover) => void }) {
+  return (
+    <ul className={styles.movers} aria-label="Eng katta o‘zgarishlar">
+      {movers.map((m) => (
+        <li key={m.row.row_id}>
+          <button
+            type="button"
+            className={styles.mover}
+            data-direction={m.direction}
+            aria-pressed={m.row.product_key === selected}
+            onClick={() => onSelect(m)}
+            title={`${m.row.product_label} · ${m.row.price_type_label}`}
+          >
+            <span className={styles.moverName}>{m.row.product_label}</span>
+            <span className={styles.change} data-direction={m.direction}>
+              <Icon name={m.direction === 'up' ? 'arrow-up' : 'arrow-down'} size={12} />
+              {changeText(m.change)}
+            </span>
+            <span className={styles.quoteMeta}>{intervalText(m.change)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }
