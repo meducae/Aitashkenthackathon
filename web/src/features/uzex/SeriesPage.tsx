@@ -26,7 +26,7 @@ import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataCla
 import { OBSERVED_FAMILY, isDataClass } from '../shared/dataClass'
 import { useDatasets, useEnterpriseSeries, useOpenCasesForSignals, useRules } from './api'
 import { EPISODE_MODES } from './filters'
-import { jumpHref } from './jumpModel'
+import { explanationHref, jumpHref } from './jumpModel'
 import { HypothesisEntry } from '../hypotheses/entry'
 import { STATUS_LABEL, formatPrice } from './matrixModel'
 import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode, zoomWindow } from './seriesModel'
@@ -269,7 +269,19 @@ function EpisodeAnalysis({
                 key={s.signal_key}
                 signal={s}
                 showEvidence
-                actions={<SignalCase signal={s} datasetId={series.context.dataset_id} seriesSignals={series.signals} />}
+                actions={
+                  <>
+                    <SignalCase signal={s} datasetId={series.context.dataset_id} seriesSignals={series.signals} />
+                    {s.product_key && (
+                      <Link
+                        variant="standalone"
+                        href={explanationHref({ ...s, product_key: s.product_key, dataset_id: series.context.dataset_id })}
+                      >
+                        Narx izohi
+                      </Link>
+                    )}
+                  </>
+                }
               />
             ))}
           </div>
@@ -544,6 +556,9 @@ export default function SeriesPage() {
               <Link variant="standalone" href={jumpHref(selected, params.get('eval') === '1')}>
                 Shu kunlarda barcha sotuvchilar
               </Link>
+              <Link variant="standalone" href={explanationHref(selected)}>
+                Narx izohi
+              </Link>
               <HypothesisEntry
                 scope={{
                   title: `${series.entity_label} · ${productLabel}: ${formatDate(selected.start_date)} – ${formatDate(selected.end_date)} narx epizodi`,
@@ -579,7 +594,19 @@ export default function SeriesPage() {
                 signal={s}
                 headingLevel={3}
                 showEvidence
-                actions={<SignalCase signal={s} datasetId={series.context.dataset_id} seriesSignals={series.signals} />}
+                actions={
+                  <>
+                    <SignalCase signal={s} datasetId={series.context.dataset_id} seriesSignals={series.signals} />
+                    {s.product_key && (
+                      <Link
+                        variant="standalone"
+                        href={explanationHref({ ...s, product_key: s.product_key, dataset_id: series.context.dataset_id })}
+                      >
+                        Narx izohi
+                      </Link>
+                    )}
+                  </>
+                }
               />
             ))}
           </div>
