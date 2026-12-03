@@ -41,12 +41,6 @@ LABEL_UZ = (
     "Sintetik baholash: virtual bozorda detektorlar xatti-harakati. Haqiqiy kartel aniqlash aniqligi emas; "
     "ball — tartib, ehtimol emas."
 )
-MECHANISM_FIELDS = (
-    "missing_rate",
-    "contaminated_rate",
-    "ownership_disclosed_share",
-    "independent_jump_rate_per_year",
-)
 
 
 class SweepSpec(StrictModel):
