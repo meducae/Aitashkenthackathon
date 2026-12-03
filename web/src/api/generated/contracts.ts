@@ -1918,6 +1918,13 @@ export interface ObservedExpected {
   expected_unavailable_reason_uz: string | null;
   expected_path?: ExpectedPathPoint[];
   factor_timeline: FactorPoint[];
+  dataset_id: string;
+  period: DateRange;
+  as_of: string;
+  residual_path?: ResidualPoint[];
+  regions?: ChartRegion[];
+  quality_markers?: QualityMarker[];
+  quality_markers_total?: number;
 }
 export interface SeriesPoint {
   date: string;
@@ -1965,6 +1972,56 @@ export interface FactorPoint {
   unit: string;
   dataset_id: string;
   data_class: Provenance;
+}
+/**
+ * Observed against expected on one published period of the expected path, in percent of the expected price:
+ * residual_pct = 100 * (observed / expected - 1). The band is the path's 95 % band in the same terms, so a point
+ * inside it moved as the drivers predict. A period without an observation is left out: a gap, never filled. Draw it
+ * as a baseline series around 0.
+ */
+export interface ResidualPoint {
+  date: string;
+  residual_pct: number;
+  band_low_pct: number;
+  band_high_pct: number;
+}
+/**
+ * A dated window drawn behind the price (PriceChart's region primitive). baseline and event are the event's own
+ * windows. Evidence measured over the baseline is listed on the baseline region. Evidence measured over the event
+ * window, or from the baseline to the event's end, is listed on the event region. Evidence over any other period
+ * gets a region of its own, one per period and data class. The event's own observation set is never a region:
+ * the observed series shows it.
+ */
+export interface ChartRegion {
+  start: string;
+  end: string;
+  kind: "baseline" | "event" | "evidence";
+  label_uz: string;
+  evidence_ids?: string[];
+  used_by?: string[];
+  data_class: Provenance;
+  source?: EventOriginRef | null;
+}
+/**
+ * An observation in the shown window that data quality excluded, limited or reviewed (PriceChart's
+ * data-quality marker). It is placed by date only: an excluded price may be an artefact, so it is never drawn as a
+ * price. States and decisions are the snapshot's, so the reviewer's decisions are those built into it.
+ */
+export interface QualityMarker {
+  date: string;
+  observation_id: string;
+  entity_id: string;
+  reliability_state: string;
+  excluded: boolean;
+  label_uz: string;
+  findings: QualityFindingRef[];
+}
+export interface QualityFindingRef {
+  rule_id: string;
+  title_uz: string | null;
+  classification: string | null;
+  decision: string | null;
+  resulting_state: string;
 }
 
 export interface CounterfactualSpec {

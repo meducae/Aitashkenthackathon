@@ -3787,6 +3787,39 @@ export interface components {
             export_configuration?: components["schemas"]["ExportConfig"];
         };
         /**
+         * ChartRegion
+         * @description A dated window drawn behind the price (PriceChart's region primitive). baseline and event are the event's own
+         *     windows. Evidence measured over the baseline is listed on the baseline region. Evidence measured over the event
+         *     window, or from the baseline to the event's end, is listed on the event region. Evidence over any other period
+         *     gets a region of its own, one per period and data class. The event's own observation set is never a region:
+         *     the observed series shows it.
+         */
+        ChartRegion: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "baseline" | "event" | "evidence";
+            /** Label Uz */
+            label_uz: string;
+            /** Evidence Ids */
+            evidence_ids?: string[];
+            /** Used By */
+            used_by?: string[];
+            data_class: components["schemas"]["Provenance"];
+            source?: components["schemas"]["EventOriginRef"] | null;
+        };
+        /**
          * ChartSelection
          * @description A chart point or range the user selected, sent with a follow-up action.
          */
@@ -7342,6 +7375,25 @@ export interface components {
             expected_path?: components["schemas"]["ExpectedPathPoint"][];
             /** Factor Timeline */
             factor_timeline: components["schemas"]["FactorPoint"][];
+            /** Dataset Id */
+            dataset_id: string;
+            period: components["schemas"]["DateRange"];
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Residual Path */
+            residual_path?: components["schemas"]["ResidualPoint"][];
+            /** Regions */
+            regions?: components["schemas"]["ChartRegion"][];
+            /** Quality Markers */
+            quality_markers?: components["schemas"]["QualityMarker"][];
+            /**
+             * Quality Markers Total
+             * @default 0
+             */
+            quality_markers_total: number;
         };
         /**
          * OpenRef
@@ -8341,6 +8393,44 @@ export interface components {
             calibration_targets: string[];
             result: components["schemas"]["AnalyticResult"];
         };
+        /** QualityFindingRef */
+        QualityFindingRef: {
+            /** Rule Id */
+            rule_id: string;
+            /** Title Uz */
+            title_uz: string | null;
+            /** Classification */
+            classification: string | null;
+            /** Decision */
+            decision: string | null;
+            /** Resulting State */
+            resulting_state: string;
+        };
+        /**
+         * QualityMarker
+         * @description An observation in the shown window that data quality excluded, limited or reviewed (PriceChart's
+         *     data-quality marker). It is placed by date only: an excluded price may be an artefact, so it is never drawn as a
+         *     price. States and decisions are the snapshot's, so the reviewer's decisions are those built into it.
+         */
+        QualityMarker: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Observation Id */
+            observation_id: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Reliability State */
+            reliability_state: string;
+            /** Excluded */
+            excluded: boolean;
+            /** Label Uz */
+            label_uz: string;
+            /** Findings */
+            findings: components["schemas"]["QualityFindingRef"][];
+        };
         /** QualityReport */
         QualityReport: {
             /**
@@ -8863,6 +8953,26 @@ export interface components {
             parameters?: {
                 [key: string]: number | string | boolean | null;
             };
+        };
+        /**
+         * ResidualPoint
+         * @description Observed against expected on one published period of the expected path, in percent of the expected price:
+         *     residual_pct = 100 * (observed / expected - 1). The band is the path's 95 % band in the same terms, so a point
+         *     inside it moved as the drivers predict. A period without an observation is left out: a gap, never filled. Draw it
+         *     as a baseline series around 0.
+         */
+        ResidualPoint: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Residual Pct */
+            residual_pct: number;
+            /** Band Low Pct */
+            band_low_pct: number;
+            /** Band High Pct */
+            band_high_pct: number;
         };
         /** ResultColumn */
         ResultColumn: {
@@ -10363,6 +10473,7 @@ export type CaseSignalOut = components['schemas']['CaseSignalOut'];
 export type CaseSummary = components['schemas']['CaseSummary'];
 export type ChartBlock = components['schemas']['ChartBlock'];
 export type ChartDescriptor = components['schemas']['ChartDescriptor'];
+export type ChartRegion = components['schemas']['ChartRegion'];
 export type ChartSelection = components['schemas']['ChartSelection'];
 export type ChartType = components['schemas']['ChartType'];
 export type ClaimOut = components['schemas']['ClaimOut'];
@@ -10561,6 +10672,8 @@ export type PublicHighlights = components['schemas']['PublicHighlights'];
 export type PublicRegistryCoverage = components['schemas']['PublicRegistryCoverage'];
 export type PublicRegistryItem = components['schemas']['PublicRegistryItem'];
 export type PublicSimulationTeaser = components['schemas']['PublicSimulationTeaser'];
+export type QualityFindingRef = components['schemas']['QualityFindingRef'];
+export type QualityMarker = components['schemas']['QualityMarker'];
 export type QualityReport = components['schemas']['QualityReport'];
 export type QualityRuleOut = components['schemas']['QualityRuleOut'];
 export type QuarantineItemOut = components['schemas']['QuarantineItemOut'];
@@ -10584,6 +10697,7 @@ export type ReportOut = components['schemas']['ReportOut'];
 export type RequestEventOut = components['schemas']['RequestEventOut'];
 export type RequirementOut = components['schemas']['RequirementOut'];
 export type RequirementSpec = components['schemas']['RequirementSpec'];
+export type ResidualPoint = components['schemas']['ResidualPoint'];
 export type ResultColumn = components['schemas']['ResultColumn'];
 export type ResultRef = components['schemas']['ResultRef'];
 export type ResultTable = components['schemas']['ResultTable'];
@@ -15343,6 +15457,8 @@ export interface operations {
         parameters: {
             query?: {
                 run_id?: string | null;
+                /** @description Replay frame: only what was available by this date */
+                as_of?: string | null;
             };
             header?: never;
             path: {

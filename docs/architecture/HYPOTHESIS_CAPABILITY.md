@@ -204,6 +204,38 @@ residual z) and `expected_path`: the engine's own per-period path (`ExplanationO
 drivers the model read, filtered by the same as-of rule. Without an explanation, `expected` is empty and
 `expected_unavailable_reason_uz` says why; nothing is interpolated.
 
+### Chart primitives, data quality and replay frames (directive 11)
+
+The same read is shaped for PriceChart's primitives. Every chart states its source (`dataset_id`, `data_class`),
+frequency, unit and period (`period`: the window shown), and `as_of` names the availability cut.
+
+- **Residuals** (`residual_path`): for each published period of the expected path that has an observation,
+  `100 · (observed / expected − 1)` with the 95 % band in the same terms, drawn as a baseline series around 0. A point
+  inside the band moved as the drivers predict. A period without an observation is a gap, never filled.
+- **Regions** (`regions`): the baseline and the event window come first; the event region carries the event's source
+  (signal, episode or analyst interval). Dated evidence of the run's graph is listed on the window it was measured
+  over: the baseline, or the event (its window, or from the baseline to its end). Evidence over another period gets
+  its own region, one per period and data class. The event's own observation set is never a region, because the
+  observed series shows it.
+- **Data quality** (`quality_markers`, section 20, decision 69): every observation in the window that data quality
+  excluded (not eligible: quarantined, rejected or otherwise unusable), limited (accepted with limitations) or flagged
+  (a finding, reviewed or not). Each marker carries its rule titles, classifications, the reviewer's decision from
+  data's record-decision queue and the resulting state. A marker is placed by date only: an excluded price may be an
+  artefact, so it is never drawn as a price. The series and the event read eligible observations only, so a
+  quarantined spike never enters them, and a limited observation that the event uses is disclosed on the event
+  (`data_quality_notes`). A finding names the observation, or for the registry the deal behind both price types
+  (`<deal_id>:<price_type>`). States and decisions are the snapshot's. At most 500 markers are returned (excluded
+  first, then limited, then reviewed); `quality_markers_total` counts them all.
+- **Replay frames** (`?as_of=`): the observed series, factors and markers show only what was available by the frame.
+  The expected side comes from the event's run with the latest as-of on or before the frame (the latest such run on
+  a tie). Without one, `expected` is empty with the reason. A named run whose as-of is after the frame is refused with
+  422 `invalid_as_of`, because it read data the frame had not seen.
+
+A partially recalculated run shows its inherited hypotheses in every view: the evidence graph and report merge each
+inherited hypothesis's slice from the run that evaluated it (relationships keep that run's id), missing evidence and
+recommended actions include its requests and actions (with that run's id and rank), and a matrix row's next request
+is ranked within the run that derived it.
+
 ## Counterfactual comparison (scenario 12)
 
 `POST /hypothesis-evaluations/{id}/counterfactual` (`modules/hypotheses/counterfactual.py`) issues a prefilled,

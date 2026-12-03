@@ -1186,6 +1186,57 @@ class EventMarker(ApiModel):
     label_uz: str
 
 
+class ResidualPoint(ApiModel):
+    """Observed against expected on one published period of the expected path, in percent of the expected price:
+    residual_pct = 100 * (observed / expected - 1). The band is the path's 95 % band in the same terms, so a point
+    inside it moved as the drivers predict. A period without an observation is left out: a gap, never filled. Draw it
+    as a baseline series around 0."""
+
+    date: date
+    residual_pct: float
+    band_low_pct: float  # 100 * (expected_low / expected - 1)
+    band_high_pct: float  # 100 * (expected_high / expected - 1)
+
+
+class ChartRegion(ApiModel):
+    """A dated window drawn behind the price (PriceChart's region primitive). baseline and event are the event's own
+    windows. Evidence measured over the baseline is listed on the baseline region. Evidence measured over the event
+    window, or from the baseline to the event's end, is listed on the event region. Evidence over any other period
+    gets a region of its own, one per period and data class. The event's own observation set is never a region:
+    the observed series shows it."""
+
+    start: date
+    end: date  # inclusive
+    kind: Literal["baseline", "event", "evidence"]
+    label_uz: str
+    evidence_ids: list[str] = Field(default_factory=list)  # items of the run's evidence graph
+    used_by: list[HypothesisId] = Field(default_factory=list)  # the hypotheses that used those items
+    data_class: Provenance
+    source: EventOriginRef | None = None  # the event region only: where the event came from
+
+
+class QualityFindingRef(ApiModel):
+    rule_id: str
+    title_uz: str | None  # the rule's title (meta.quality_rules); None when the rule is not listed
+    classification: str | None  # A to E, as in meta.quality_rules
+    decision: str | None  # the reviewer's decision in data's record-decision queue; None: not reviewed
+    resulting_state: str  # the record's reliability state after the decisions
+
+
+class QualityMarker(ApiModel):
+    """An observation in the shown window that data quality excluded, limited or reviewed (PriceChart's
+    data-quality marker). It is placed by date only: an excluded price may be an artefact, so it is never drawn as a
+    price. States and decisions are the snapshot's, so the reviewer's decisions are those built into it."""
+
+    date: date
+    observation_id: str  # opens /sources/lineage
+    entity_id: str
+    reliability_state: str  # accepted | accepted_with_limitations | quarantined | rejected
+    excluded: bool  # not eligible: never in the series, the event or any statistic
+    label_uz: str  # one line: the state and the first rule's title
+    findings: list[QualityFindingRef]  # empty when the state alone explains it
+
+
 class ObservedExpected(ApiModel):
     case_id: str
     event_id: str
@@ -1201,6 +1252,17 @@ class ObservedExpected(ApiModel):
     # Additive (DNA ExplanationOut.path): empty for runs stored before the path existed or without an explanation.
     expected_path: list[ExpectedPathPoint] = Field(default_factory=list)
     factor_timeline: list[FactorPoint]
+    # Additive (directive 11, PriceChart primitives): what the chart states (source, period, availability cut), the
+    # residuals, the dated regions and the data-quality markers. as_of is the cut of everything shown: the frame
+    # asked for, else the run's as-of, else the event's available_from.
+    dataset_id: str  # the shown series' source dataset
+    period: DateRange  # the window shown: CONTEXT_PERIODS before the baseline to the event's end
+    as_of: date
+    residual_path: list[ResidualPoint] = Field(default_factory=list)  # from expected_path
+    regions: list[ChartRegion] = Field(default_factory=list)  # baseline, event, then evidence by start
+    # At most 500, keeping excluded markers first, then limited, then reviewed; returned by date.
+    quality_markers: list[QualityMarker] = Field(default_factory=list)
+    quality_markers_total: int = 0  # every marker in the window, before the cap
 
 
 # ------------------------------------------------------------------------------------------------------ counterfactual
