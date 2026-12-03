@@ -27,7 +27,8 @@ export function ObservedExpectedRegion({ event, oe }: { event: MarketEvent; oe: 
     return { label: points[0].label_uz, unit: points[0].unit, dataClass: points[0].data_class, points: points.map((p) => ({ date: p.date, value: p.value })) }
   }, [factor, oe.factor_timeline])
   const window = useMemo(() => ({ start: event.observation_start, end: event.observation_end }), [event.observation_start, event.observation_end])
-  const datasetId = event.source_dataset_ids[0] ?? null
+  // The shown series' own source when the server names it, else the event's first.
+  const datasetId = props.disclosure?.source ?? event.source_dataset_ids[0] ?? null
   return (
     <Region
       id="narx"

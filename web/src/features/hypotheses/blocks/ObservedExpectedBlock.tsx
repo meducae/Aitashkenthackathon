@@ -12,7 +12,7 @@ import { DataClassBadge } from '../../shared/DataClassBadge'
 import { buildMovementComparison, buildObservedSeries, type MovementComparison, type ObservedPoint } from '../charts'
 import styles from '../HypothesesPage.module.css'
 import { BlockHeading } from './BlockHeading'
-import type { ExpectedEndPoint, ExpectedPathStep, FactorSeries, HeadingLevel, SeriesPoint } from './types'
+import type { ChartDisclosure, ExpectedEndPoint, ExpectedPathStep, FactorSeries, HeadingLevel, QualityMarkerLike, SeriesPoint } from './types'
 
 export interface ObservedExpectedBlockProps {
   dataClass: string
@@ -25,7 +25,13 @@ export interface ObservedExpectedBlockProps {
   window?: { start: string; end: string } | null
   markers?: readonly { date: string; label: string }[]
   factor?: FactorSeries | null
-  /** Called with a point's `ref` when it is chosen on the chart or in the table. */
+  /** Source, frequency, period and availability cut, stated beside the unit (directive 11 §20). */
+  disclosure?: ChartDisclosure | null
+  /** Observations data quality excluded, limited or reviewed: listed by date, never drawn as prices. */
+  qualityMarkers?: readonly QualityMarkerLike[]
+  /** Every marker in the window before the server's cap. */
+  qualityTotal?: number
+  /** Called with a point's `ref` when it is chosen on the chart or in the table (a quality marker's observation too). */
   onSelectPoint?: (ref: string) => void
   selectedRef?: string | null
   height?: number
@@ -34,9 +40,10 @@ export interface ObservedExpectedBlockProps {
 }
 
 const PRICE_NAMES = { observed: 'Kuzatilgan', expected: 'Kutilgan', band: 'Kutilgan oraliq' }
+const FREQ_UZ = { day: 'kunlik', week: 'haftalik', month: 'oylik' } as const
 
 export function ObservedExpectedBlock(props: ObservedExpectedBlockProps) {
-  const { dataClass, unit, observed, expectedPath, expected, expectedUnavailableReason, window = null, factor = null, onSelectPoint, selectedRef = null } = props
+  const { dataClass, unit, observed, expectedPath, expected, expectedUnavailableReason, window = null, factor = null, onSelectPoint, selectedRef = null, disclosure = null } = props
   const points: ObservedPoint[] = useMemo(() => observed.map((p) => ({ date: p.date, value: p.value, observation_id: p.ref ?? null })), [observed])
   const markers = useMemo(() => (props.markers ?? []).map((m) => ({ date: m.date, kind: '', label: m.label })), [props.markers])
   const movement: MovementComparison | null =
@@ -54,6 +61,8 @@ export function ObservedExpectedBlock(props: ObservedExpectedBlockProps) {
         {factor && <DataClassBadge value={factor.dataClass} size="sm" />}
         <span className={styles.muted}>
           {formatNumber(observed.filter((p) => p.value !== null).length)} ta kuzatuv · {unit}
+          {disclosure &&
+            ` · manba ${disclosure.source} · ${FREQ_UZ[disclosure.freq]} · ${formatDate(disclosure.period.start)} – ${formatDate(disclosure.period.end)}${disclosure.asOf ? ` · ${formatDate(disclosure.asOf)} holatiga` : ''}`}
         </span>
       </p>
       <Chart
@@ -102,8 +111,47 @@ export function ObservedExpectedBlock(props: ObservedExpectedBlockProps) {
           </p>
         </>
       )}
+      {(props.qualityMarkers?.length ?? 0) > 0 && (
+        <QualityMarkers markers={props.qualityMarkers ?? []} total={props.qualityTotal ?? 0} selectedRef={selectedRef} onSelect={onSelectPoint} />
+      )}
       <SeriesTable observed={observed} unit={unit} selectedRef={selectedRef} onSelect={onSelectPoint} />
     </div>
+  )
+}
+
+/** Data quality in the shown window, by date: what was excluded or limited and why; each opens its source row. */
+function QualityMarkers({
+  markers,
+  total,
+  selectedRef,
+  onSelect,
+}: {
+  markers: readonly QualityMarkerLike[]
+  total: number
+  selectedRef: string | null
+  onSelect?: (ref: string) => void
+}) {
+  const excluded = markers.filter((m) => m.excluded).length
+  return (
+    <details>
+      <summary className={styles.muted}>
+        Ma’lumot sifati belgilari ({total > markers.length ? `${formatNumber(markers.length)} / ${formatNumber(total)}` : formatNumber(markers.length)}
+        {excluded > 0 ? `, ${formatNumber(excluded)} tasi hisobdan chiqarilgan` : ''})
+      </summary>
+      <ul className={styles.list} aria-label="Ma’lumot sifati belgilari">
+        {markers.map((m) => (
+          <li key={m.observation_id} aria-current={m.observation_id === selectedRef ? 'true' : undefined}>
+            {formatDate(m.date)} · {m.label_uz}
+            {m.excluded ? ' · hisobdan chiqarilgan, narx sifatida chizilmaydi' : ''}{' '}
+            {onSelect && (
+              <button type="button" className={styles.chip} onClick={() => onSelect(m.observation_id)}>
+                Manba qatori
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 
