@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decimalSign, decimalsEqual, isDecimal, normalizeDecimal, numberToDecimal, subtractDecimal } from './decimal'
 import { observationsResult, SOURCE_ROWS } from './fixtures.test-helpers'
-import { DIRECTION_MARK, ROUNDING_RULE, changeSpoken, exactText, formatChange, formatDayMonthUz, formatDayUz, formatPrice } from './format'
+import { DIRECTION_MARK, ROUNDING_RULE, changeSpoken, exactText, formatChange, formatDayMonthUz, formatDayUz, formatPrice, linkText } from './format'
 import {
   LEVEL_CLASSES,
   displayChange,
@@ -58,6 +58,18 @@ describe('format', () => {
     expect(formatChange('-0.5')).toBe('−0,50')
     expect(exactText('-83.333333333334')).toBe('−83.333333333334')
     expect(ROUNDING_RULE).toContain('butun so‘mgacha')
+  })
+
+  it('shows a link value back verbatim, cut at 40 characters and never inside one, with control and direction characters made visible', () => {
+    expect(linkText('2026-13-45')).toBe('2026-13-45')
+    expect(linkText('x'.repeat(40))).toBe('x'.repeat(40))
+    expect(linkText('x'.repeat(41))).toBe(`${'x'.repeat(40)}…`)
+    // An emoji at the cut is kept whole or left out, never split into half a surrogate pair.
+    const cut = linkText(`${'x'.repeat(39)}😀😀`)
+    expect(cut).toBe(`${'x'.repeat(39)}😀…`)
+    expect(/[\uD800-\uDFFF]/.test(cut.replace(/😀/g, ''))).toBe(false)
+    expect(linkText('abc\u202Edef\u0000g')).toBe('abc\uFFFDdef\uFFFDg')
+    expect(linkText('17262<b>')).toBe('17262<b>')
   })
 })
 
