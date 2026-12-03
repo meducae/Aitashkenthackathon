@@ -78,13 +78,13 @@ ROLES: dict[str, Role] = {
         Role(
             "investigator",
             "Tergovchi",
-            "Tahlilchi huquqlari, tayinlash, eksport va fiskal ma’lumotni o‘qish.",
+            "Tahlilchi huquqlari, tekshiruvlarni tayinlash va eksport qilish.",
             _ANALYST | {"cases.assign", "cases.export", "fiscal.read"},
         ),
         Role(
             "reviewer",
             "Nazoratchi",
-            "Barcha tekshiruvlarni ko‘radi, yakuniy qaror va fiskal ishonchlilik qarori.",
+            "Barcha tekshiruvlarni ko‘radi va yakuniy qarorni chiqaradi.",
             frozenset(
                 {
                     "market.read",
