@@ -44,3 +44,32 @@ through `XRAY_REGISTRY_DIR`, and its own README says every record is fictional (
   - Tests use the synthetic `server/tests/sources/fixtures/uzex-synthetic-monitoring*.csv`.
   - `usd-iyul-2024.csv` (official CBU rates) and the 2024 editions of the regulatory documents stay. They are open
     sources, not exchange history behind a subscription.
+
+## Retail sources evaluated (directive 09 §6.1, decision 40)
+
+Session fiscal (retail and fiscal intelligence) checked these on 2026-12-03.
+- Pages read: only the homepage, `/robots.txt`, the terms page, and at most two catalogue pages per site.
+- Method: a generic User-Agent, no login, no forms, and no undocumented API. A page that refused was not retried.
+- Quotes from Uzbek and Russian are translated.
+
+| Site | Prices and scope | Identifiers on the page | robots.txt (catalogue paths) | Terms | Verdict |
+|---|---|---|---|---|---|
+| [korzinka.uz](https://korzinka.uz/) | Catalogue in so‘m with a region selector ("Toshkent shahri va Toshkent viloyati"), not a store. Prices are not in the server HTML. | Not readable | `Disallow: /*.php/` only | No terms page found | Public pages; not prohibited. Needs the owner's permission. |
+| [makromarket.uz](https://makromarket.uz/) (MCHJ «DARVOZA SAVDO») | Region filter ("Toshkent va viloyat / Butun tarmoq"); the catalogue is a JavaScript shell | Not readable | `Allow: /` | No terms page found | Public pages; not prohibited. Needs the owner's permission. |
+| [havasfood.uz](https://havasfood.uz/) | Weekly offers in server HTML, with a validity date ("Narx 02.12.2026 dan amal qiladi"); some offers are for one store; mostly non-food | Pack in the name only | `Disallow: /wp-admin/` only | No terms page found | Public pages; not prohibited. Needs the owner's permission. |
+| [lavka.yandex.uz](https://lavka.yandex.uz/) (ИП ООО "Y UB LAVKA") | Category prices in server HTML; asks for a delivery address (address dependence not verified) | Pack in the name only; no barcode, brand field, old price or stock | Catalogue paths not disallowed; `/api/` disallowed | [Terms](https://yandex.uz/legal/termsofuse_lavka): no clause on automated access | Public pages; not prohibited. Needs the owner's permission. |
+| [uzum.uz](https://uzum.uz/) (marketplace; sellers set prices, clause 6.2.5) | Prices without login; assortment by city | Old price and discount shown; marketplace SKU (no EAN); pack in the name | `Disallow: /product/`, `/category/`, `/uz/api`, `/uz/search` | [User agreement](https://legal.uzum.uz/user-agreement-uz.html): no scraping clause found in the part read | **Not used.** Robots states the intent to disallow product pages. |
+| eda.yandex.uz | Empty homepage (HTTP 200, no body) | — | `/api`, `*/web-api/*` disallowed | Not reached | Unreadable |
+| carrefouruzbekistan.uz, baraka.uz, barakamarket.uz, narx.uz, price.uz | DNS failure, HTTP 522, an expired certificate or a reset connection | — | — | — | Unreadable |
+
+No site documents a public API, data feed or open-data offer.
+
+**Decision (decision 40).**
+- No collector adapter is written. "Not prohibited" is not permission, and none of these sources gives an owner's
+  permission.
+- Retail observations come from two places until then:
+  - authorized retailer exports, uploaded by an analyst as `observed_authorized` (`retail_export v1`,
+    `docs/data/RETAIL.md`);
+  - the labelled synthetic demo (`demo_retail`, decision 53), never presented as real.
+- A recurring collector for any site above needs two things first: the owner's permission (or a documented feed) and
+  the user's confirmation of the source, the frequency and the evidence, through the supervisor.
