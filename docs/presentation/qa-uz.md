@@ -183,24 +183,39 @@ kalibrlash, 04.2021–10.2026 tekshirish). Kalibrlash joriy snapshotda «yaroqli
 - Sintetik namunada (belgilangan): 109 ta haftalik hodisadan 2 tasi «guruhga xos», 1 tasi «umumiy zarba», 98 tasida
   nazorat guruhi yetarli emas.
 - `evidence/screening.md` §5.
+- Detektor baholashida (sintetik, 10-savol): umumiy zarba paytida `retail_daily_sync` 0 ta soxta signal berdi;
+  `exchange_weekly_sync` 33 tadan 6 ta (18 %), oddiy detektor 22 tadan 5 ta (23 %).
 
 **Cheklov.** Haqiqiy ma’lumotda buni hali ko‘rsatib bo‘lmaydi: ochiq uzex.uz oynasida har bir spetsifikatsiya bo‘yicha
 bittadan sotuvchi bor.
 
 ## 10. Qaysi baholash metrikalari haqiqatan o‘lchangan?
 
-**Javob.** Baholash tizimi qurilgan va testlangan:
-- yashirin «haqiqat»li sintetik stsenariylar;
-- rivojlantirish va test uchun alohida seed'lar;
-- precision@5, recall@20, hodisa darajasidagi precision va recall, kechikish, umumiy zarba paytidagi soxta signallar;
-- oddiy taqqoslash detektori.
+**Javob.** Deployed serverda bitta test baholash saqlangan.
+- **Sinov maydoni:** kalibrlangan virtual shakar bozori: 40 ta ega (89 ta virtual do‘kon), 11 ta virtual tuman, 180 kun.
+- **Ichiga qo‘yilganlar:** umumiy ulgurji narx zarbasi (+10 %, 30-kundan) va yashirin kelishuv: 4 ta ega, +8 %,
+  100–113-kunlar.
+- **Hajm:** 5 ta mustaqil ishga tushirish × 3 = 15 namuna. Test bo‘limi alohida seed'lar bilan ajratilgan.
 
-[Deployed serverda baholash saqlangan bo‘lsa, `claims.md` dagi raqamlarni shu yerga qo‘yamiz. Bo‘lmasa javob shu:]
-Deployed serverda hozircha saqlangan baholash yo‘q, shuning uchun raqam aytmaymiz.
+Natijalar (15 ta yashirin epizod):
+- `retail_daily_sync`: 15 tasidan 15 tasi topildi, 15 ta signalning 15 tasi to‘g‘ri, umumiy zarba paytida soxta signal
+  0, kechikish 0 kun.
+- `exchange_weekly_sync` (haftalik): 14/15 topildi, 33 ta signaldan 14 tasi to‘g‘ri (0,42), kechikish 4 kun. Soxta
+  signallarning ko‘pi bir egaga qarashli filiallardan.
+- Oddiy taqqoslash detektori (`naive_comovement`): 15/15 topildi, aniqlik 0,68.
+- `daily_surveillance`: har bir qator bo‘yicha ishlaydi, guruh kelishuvini izlash uchun mo‘ljallanmagan: 0/15.
 
-**Dalil.** `GET /detector-evaluations` (14:15 da 0 ta); kod `simulation/evaluation/scoring.py`; `evidence/twin.md` §15.
+**Dalil.**
+- `GET /detector-evaluations`: 4 ta baholash, ssenariy `01a23b3c-49ac…`.
+- Kod: `simulation/evaluation/scoring.py`.
+- `evidence/twin.md` §15.
 
-**Cheklov.** Sintetik stsenariydagi natija detektor xulqini o‘lchaydi; bu O‘zbekiston bozoridagi aniqlik emas.
+**Cheklov.**
+- Bitta ssenariy dizayni va 15 ta namuna. Test bo‘limi faqat seed'lar bilan ajratilgan; bozor tuzilishi bir xil.
+- Natija detektor xulqini o‘lchaydi; bu O‘zbekiston bozoridagi aniqlik emas.
+- precision@5 bu yerda 0,2 dan oshmaydi, chunki har bir namunada bitta maqsad bor; shuning uchun uni alohida
+  ko‘rsatmaymiz.
+- Oddiy detektor haftalik sinxron detektordan aniqroq chiqdi; buni yashirmaymiz.
 
 ## 11. Sotuvchi darajasidagi chakana ma’lumot bo‘lmasa-chi?
 
@@ -295,7 +310,7 @@ chakana tarmoqlar va birja bilan ma’lumot almashish kelishuvi.
   shuning uchun omillarga bo‘lish (atributsiya) berilmaydi; kutilgan yo‘l faqat shu izoh bilan ko‘rsatiladi.
 - **H14 birja bitimlarida ehtiyotkor.** Bir sotuvchining bir kundagi turli narxdagi bitimlarini ziddiyat deb sanaydi va
   6 ta hodisadan 3 tasida H10 va H11 ni to‘xtatgan. Tuzatish (H14 1.1.0) rejalashtirilgan.
-- **Detektor metrikalari.** Deployed serverda saqlanmagan [yoki: faqat sintetik stsenariyda].
+- **Detektor metrikalari.** Faqat bitta sintetik ssenariyda o‘lchangan (15 namuna); real bozordagi aniqlik emas.
 - **Shakar.** Ochiq birja oynasida shakar savdosi yo‘q; simulyatsiyadagi +10 % — faraz.
 - **Xalqaro taqqoslash** qurilgan va testlangan, lekin jonli snapshotda yo‘q.
 - **Signal, isbot emas.** Natija — tekshiruv signali, huquqiy isbot emas.

@@ -142,6 +142,55 @@ SIAT, MB kursi va narx.stat.uz»).
 - So «tekshirilgan» overstates it. Suggest «qidiruv ko‘chirmasi orqali o‘qilgan» or drop the OECD reference; epant.gr
   was read directly [V].
 
+## Detector evaluation, now stored live (read about 15:05)
+
+Source: `GET /detector-evaluations` lists 4 evaluations, all `succeeded`, test split, job `01a23b3c-49b9-7d7b…`.
+- **Scenario** `01a23b3c-49ac…`, «Detektor baholash: shakar — sintetik kelishuv va umumiy zarba (yashirin haqiqat)».
+- **Population:** 40 owners with 1–3 branches (89 virtual stores) in 11 virtual districts; one product, shakar;
+  180 days from 2026-11-02.
+- **Built-in events:** a common wholesale shock of +10 % from day 30, and a hidden coordination of 4 owners, +8 %, on
+  days 100–113.
+- **Size:** 5 independent runs × 3 replicates = 15 samples with 15 targets. Only the seeds are held out: the
+  population and the event design are the same in both splits.
+
+| Detector | Event recall | Event precision | False during common shock | Delay | Cards (scenario / baseline) |
+|---|---|---|---|---|---|
+| `retail_daily_sync` v1 | 15/15 | 15/15 | 0/15 | 0 days | 15 / 0 |
+| `exchange_weekly_sync` v2 | 14/15 (0,93) | 14/33 (0,42) | 6/33 (18 %) | 4 days | 33 / 17 |
+| `naive_comovement` v1 (baseline) | 15/15 | 15/22 (0,68) | 5/22 (23 %) | 0 days | 22 / 3 |
+| `daily_surveillance` v1 (per-series, not a group detector) | 0/15 | 0/5 707 | 2 848/5 707 | — | 5 707 / 3 425 |
+
+**Rules for any slide that uses these numbers:**
+- Say «sintetik ssenariy, 15 namuna, bitta dizayn». It is never real-market accuracy.
+- precision@5 cannot exceed 0,2 here, because every sample has one target and the metric always divides by 5.
+  Do not show 0,2 without that note; better, show event precision.
+- The naive baseline beats `exchange_weekly_sync` on precision. A comparison slide must show that, not hide it.
+- Most of `exchange_weekly_sync`'s false cards come from same-owner branches (10) and independent moves (7).
+
+## Speaker script check (var/directives/12-speaker-script-uz.md, 8 slides)
+
+The full list went to the supervisor at about 15:05, and the user approved every correction («Ha, hammasini kirit»).
+The exchange-rate line stays a question, with no result quoted. Pass 2 checks that each correction is in the PDF.
+
+| # | Script claim | Verdict | Correction to look for |
+|---|---|---|---|
+| S0 | The product named FAIRTECH | ⚠ The Competition Committee has an official «FAIR TECH» system | the product is not presented as a state system: «FairTech tanlovi uchun…», or «davlat tizimi emas» |
+| S2 | «…umumiy iqtisodiy omillar bilan izohlanishini» | ⚠ | «izohlanadimi-yo‘qmi, tekshirishga yordam beradi» |
+| S4a | «ulgurji narxga kechikib javob beradi» | ⚠ not identifiable on any live profile | an observed parameter, or «valyuta kursiga kechikib (namunada baholangan)» |
+| S5a | «sinxronlik, benchmark, chastota va sezgirlikni birgalikda tahlil qilamiz» | ⚠ separate methods; sync and benchmark cannot run on real data (one seller per spec) | «alohida usullar bilan» |
+| S5b | «risk signallari» | ⚠ | «tekshiruv signallari (ustuvorlik tartibi, ehtimollik emas)» |
+| S6a | «10 ta sotuvchi, 3 ta hudud, 3 ta mahsulot va 180 kunlik sinov ma’lumotlari» | ❌ no such dataset | 40 owners (89 virtual stores), 11 virtual districts, 1 product (shakar), 180 days, a common shock and a hidden coordination |
+| S6b | «bir nechta sotuvchining narxi bir vaqtda oshganini ko‘ryapmiz» | ⚠ real data cannot show this | «sintetik sinovda» |
+| S6c | «tizim ularni alohida tahlil uchun ajratadi», as a live demo | ⚠ API and evaluation only, no UI screen | shown as the evaluation result or the test table |
+| S7a | «ulgurji narx 10 foizga oshsa…» | ✅ +5,37 % (4,94–5,70) and +541,77 so‘m/kg, from a stored run; 10 % is an assumption | «virtual chakana bozorda» |
+| S7b | «Valyuta kursi o‘zgarsa…» | ⚠ the engine supports `usd_uzs`, but no stored run exists | kept as a question with no result (user's decision) |
+| S8a | «…jarayonini tezlashtirish» | ⚠ not measured | «tezlashtirishga yordam berish maqsadida» |
+| S8b | «Keyingi bosqichda real ma’lumotlar bilan validatsiya» | ⚠ undersells | «ochiq real manbalarda ishlaydi; keyingi bosqich — real holatlarda validatsiya va ruxsatli sotuvchi/chek ma’lumotlari» |
+
+True as written: slides 1 and 3; slide 4's «odatiy xatti-harakatidan farq»; slide 5's principle and «hech kimni
+ayblamaydi»; slide 7's «algoritmlarni sinash mumkin» (now measured) and «AI raqamlarni to‘qib chiqarmaydi»; slide 8's
+integration plan.
+
 ## Pending for pass 2 (deck v1, 17:00)
 
 - Every slide added after slide 7, against `claims_probe.py` (re-run at the time of the pass).
