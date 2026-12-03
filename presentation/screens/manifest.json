@@ -68,5 +68,60 @@
     "found": true,
     "errors": [],
     "failed": []
+  },
+  "monitoring": {
+    "url": "https://xray.86-106-181-114.sslip.io/monitoring",
+    "captured_at": "2026-12-03T09:32:45.853Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Monitoring markazi",
+    "found": true,
+    "masked": 16,
+    "errors": [],
+    "failed": []
+  },
+  "uzex-episode": {
+    "url": "https://xray.86-106-181-114.sslip.io/uzex/MAKSAM%20CHIRCHIK?dataset=uzex_monitoring&product=ammonium_nitrate~78f38dfe&price_type=range_max&episode=3d3b6369a0d36ed5602fcd0c03c83d65",
+    "captured_at": "2026-12-03T09:34:28.107Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Narx izohi",
+    "found": true,
+    "masked": 11,
+    "errors": [],
+    "failed": []
+  },
+  "uzex-matrix": {
+    "url": "https://xray.86-106-181-114.sslip.io/uzex?dataset=uzex_monitoring",
+    "captured_at": "2026-12-03T09:34:15.040Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Kuzatilgan",
+    "found": true,
+    "masked": 26,
+    "errors": [],
+    "failed": []
+  },
+  "dna-sample": {
+    "url": "https://xray.86-106-181-114.sslip.io/korxonalar/S-0561706e?dataset=uzex_registry_sample&product=aluminium_profile~ca4dfbc0&eval=1&price_type=executed",
+    "captured_at": "2026-12-03T09:30:34.661Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Sintetik",
+    "found": true,
+    "masked": 0,
+    "errors": [],
+    "failed": []
+  },
+  "monitoring-map": {
+    "url": "https://xray.86-106-181-114.sslip.io/monitoring",
+    "captured_at": "2026-12-03T09:33:19.055Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Monitoring markazi",
+    "found": true,
+    "masked": 16,
+    "errors": [],
+    "failed": []
   }
 }

@@ -19,6 +19,9 @@ mkdirSync(out, { recursive: true })
 
 // expect: a text that must be on the page before the shot (the evidence files' verified states).
 // open: button texts to press before the shot. settle: extra wait in ms (the market read model is slow on first load).
+// Legal-form prefixes of seller names (Latin and Cyrillic) and the worked example's seller.
+const SELLERS = /maksam|максам|trimard|internet|planeta|oilchem|davr global|(^|[^a-zа-яёўқғҳ])(ao|ooo|oaj|mchj|xk|qk|aj|ип|ао|ооо|оао|зао|чп|мчж|хк|ф\/х)(?=[^a-zа-яёўқғҳ]|$)/i
+
 const STATES = {
   kirish: { path: '/kirish', signedOut: true, expect: 'Hakamlar uchun' },
   'grafik-sugar': {
@@ -34,6 +37,22 @@ const STATES = {
   'tovarlar-sugar': { path: '/tovarlar/01a23a6c-8422-7d34-89dc-236c33a95903', expect: 'Shakar', scrollTo: 'Ulgurji va birja' },
   simulyator: { path: '/simulyator', expect: 'Simulyatsiya natijasi' },
   'ai-analyst-sugar': { path: '/ai-analyst/01a23b1a-720a-79f6-9282-16b6c0d3d7fe', expect: '11 895 000' },
+  // Seller names are masked on every state that shows signals next to them: a signal is a lead, never a finding.
+  monitoring: { path: '/monitoring', expect: 'Monitoring markazi', settle: 12000, mask: SELLERS },
+  'monitoring-map': { path: '/monitoring', expect: 'Monitoring markazi', center: 'canvas', settle: 14000, mask: SELLERS },
+  // The worked example of the screening slide. The seller's name is blurred, never a value (the lead's order 14:20).
+  'uzex-episode': {
+    path: '/uzex/MAKSAM%20CHIRCHIK?dataset=uzex_monitoring&product=ammonium_nitrate~78f38dfe&price_type=range_max&episode=3d3b6369a0d36ed5602fcd0c03c83d65',
+    expect: 'Narx izohi',
+    mask: SELLERS,
+    settle: 8000,
+  },
+  'uzex-matrix': { path: '/uzex?dataset=uzex_monitoring', expect: 'Kuzatilgan', mask: SELLERS, settle: 8000 },
+  'dna-sample': {
+    path: '/korxonalar/S-0561706e?dataset=uzex_registry_sample&product=aluminium_profile~ca4dfbc0&eval=1&price_type=executed',
+    expect: 'Sintetik',
+    settle: 8000,
+  },
 }
 
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(STATES)
@@ -76,9 +95,30 @@ for (const name of wanted) {
     for (let i = 0; i < (await buttons.count()); i += 1) await buttons.nth(i).click().catch(() => {})
     await page.waitForTimeout(800)
   }
+  if (state.center) {
+    await page.locator(state.center).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {})
+    await page.waitForTimeout(state.settle ?? 6000)
+  }
   if (state.scrollTo) {
     await page.getByText(state.scrollTo).first().scrollIntoViewIfNeeded().catch(() => {})
     await page.waitForTimeout(1500)
+  }
+  let masked = 0
+  if (state.mask) {
+    masked = await page.evaluate((source) => {
+      const pattern = new RegExp(source, 'i')
+      const hits = new Set()
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (pattern.test(node.textContent ?? '') && node.parentElement) hits.add(node.parentElement)
+      }
+      for (const el of document.querySelectorAll('[title],[aria-label]')) {
+        if (pattern.test(el.getAttribute('title') ?? '') || pattern.test(el.getAttribute('aria-label') ?? '')) el.removeAttribute('title')
+      }
+      for (const el of hits) el.style.filter = 'blur(7px)'
+      return hits.size
+    }, state.mask.source)
+    await page.waitForTimeout(300)
   }
   const file = join(out, `${name}.png`)
   await page.screenshot({ path: file })
@@ -94,6 +134,7 @@ for (const name of wanted) {
     snapshot,
     expect: state.expect,
     found,
+    masked,
     errors,
     failed,
   }
