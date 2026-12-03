@@ -360,3 +360,21 @@ geometry or scale.
 - /issiqlik: landing's regional tab.
 - /qayta-korish: hypweb's replay. Frame-driven, on the fixed domain.
 - Analyst's `regional_map` block.
+
+### 13.5 Built so far (directive 11 11.HEAT, 11.MAP, 11.SYNC)
+
+- **Registry:** `spatial/layers/registry.ts` lists data's two region layers (`spatial/layers/data.ts`). Both read the republic level's own `/observations/regions` query, so they add no request:
+  - `data.price_level`, «Narx»: sequential;
+  - `data.price_change`, «O‘zgarish»: the service's `change_pct`, diverging, with zero as the middle class and a non-zero value never in it; never extruded.
+  - Regions without a value read «ma’lumot yo‘q». The scale covers the shown period, and the legend says so.
+- **`spatial/RegionLayerMap.tsx` (the republic map of /hududlar):**
+  - the picker «Xarita ko‘rsatkichi» writes `layer` as a selection; the default layer is never written;
+  - a region click writes `region`, and a region set by another view is highlighted;
+  - a layer id the registry doesn't have is said, and the price is shown instead.
+- **`spatial/TerminalMapPanel.tsx`:** web's dock panel, a default export with no props, reading and writing the terminal state only. Without a product, or for a source or product the map's dataset doesn't have, it shows a labelled empty state, never another product's values.
+- **Still open:**
+  - the single 3D instance (§13.1, §13.2) and extrusions;
+  - the district-level layers;
+  - shared hover;
+  - the series-wide domain from data's series facts.
+
