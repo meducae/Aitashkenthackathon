@@ -9,6 +9,7 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
+import duckdb
 from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 from sqlalchemy import Connection
@@ -30,7 +31,7 @@ from xray.modules.market_dna.history import decision_history
 from xray.modules.market_dna.jobs import KIND
 from xray.modules.market_dna.units import units
 from xray.modules.ops import jobs
-from xray.warehouse.access import AnalyticsContextImpl, analytics_context
+from xray.warehouse.access import AnalyticsContextImpl, analytics_context, context_for
 
 router = APIRouter(prefix="/market-dna", tags=["market_dna"])
 
@@ -98,19 +99,27 @@ def get_profile(
 )
 def get_parameters(
     q: Annotated[ParametersQuery, Query()],
-    _: Principal = Depends(require("market.read")),
+    principal: Principal = Depends(require("market.read")),
     conn: Connection = DB,
-    ctx: AnalyticsContextImpl = Depends(analytics_context),
 ) -> DnaProfileOut:
-    return service.parameter_set(
-        conn,
-        ctx.duck(),
-        dataset_id=q.dataset_id,
-        entity_id=q.entity_id,
-        product_key=q.product_key,
-        price_type=q.price_type,
-        as_of=q.as_of,
-    )
+    def read(con: duckdb.DuckDBPyConnection | None) -> DnaProfileOut:
+        return service.parameter_set(
+            conn,
+            con,
+            dataset_id=q.dataset_id,
+            entity_id=q.entity_id,
+            product_key=q.product_key,
+            price_type=q.price_type,
+            as_of=q.as_of,
+        )
+
+    if q.as_of is None:  # stored sets live in PostgreSQL: a plain read needs no snapshot
+        return read(None)
+    ctx = context_for(principal)  # the publication lags of the snapshot decide what was known by as_of
+    try:
+        return read(ctx.duck())
+    finally:
+        ctx.close()
 
 
 @router.get(
