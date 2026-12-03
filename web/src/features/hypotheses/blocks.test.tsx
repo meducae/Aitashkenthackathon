@@ -85,6 +85,21 @@ describe('shared blocks on plain data', () => {
     expect(code.querySelectorAll('wbr')).toHaveLength(1)
   })
 
+  it('shows no contribution at all when the attribution is not defensible, and says why in the waterfall’s place', () => {
+    const note = 'Omillar modeli namunadan tashqari prognozda faqat drift modelidan bir standart xatodan ortiq aniqroq emas.'
+    const { rerender } = render(<FactorWaterfallBlock explanation={{ ...explanation(true), attribution_defensible: false, attribution_note_uz: note }} />)
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.getByText('Omillar bo‘yicha taqsimot ko‘rsatilmaydi')).toBeTruthy()
+    expect(screen.getByText(note)).toBeTruthy()
+    const table = screen.getByRole('region', { name: 'Omillar taqqoslanishi' })
+    // The evidence state per factor stays; its share of the move does not.
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Omil', 'Dalil holati'])
+    expect(table.textContent).not.toMatch(/%/)
+    // A run stored before the comparison has no flag: its valid decomposition is drawn as before.
+    rerender(<FactorWaterfallBlock explanation={explanation(true)} />)
+    expect(screen.getByRole('img', { name: /omillarga ajratilishi/ })).toBeTruthy()
+  })
+
   it('keeps the factor table to assessed factors and names each unevaluated one once', () => {
     const base = explanation(true)
     const idle = (factor: string, label: string) => ({
