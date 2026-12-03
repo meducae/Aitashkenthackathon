@@ -48,8 +48,8 @@ import { agentShocks, prefillFromSearch, type AgentPrefill } from './priceScenar
 import { ResponseCharts } from './ResponseCharts'
 import { RunList } from './RunList'
 import { PRICE_SCENARIO_READY } from './routes'
-import { ScenarioEditor, type EditorPhase } from './ScenarioEditor'
-import { GuideMascot, SimulationGuide } from './SimulationGuide'
+import { ScenarioEditor } from './ScenarioEditor'
+import { SimulationGuide } from './SimulationGuide'
 import { SensitivityPanel } from './SensitivityPanel'
 import type { Freq, RunList as Run, Scenario, ScenarioSpecIn } from './types'
 import styles from './Simulator.module.css'
@@ -92,7 +92,6 @@ export default function SimulatorPage() {
     if (prefillKey !== null) setEditorOpen(true)
   }
   // A draft survives closing the drawer until its run starts: the editor reports it, the page keeps it on close.
-  const [editorPhase, setEditorPhase] = useState<EditorPhase>('editing')
   const latestDraft = useRef<{ key: string; spec: ScenarioSpecIn } | null>(null)
   const [drafts, setDrafts] = useState<Record<string, ScenarioSpecIn>>({})
   const openEditor = (open: boolean) => {
@@ -110,7 +109,6 @@ export default function SimulatorPage() {
       onDraft={(spec) => {
         latestDraft.current = { key, spec }
       }}
-      onPhase={setEditorPhase}
       onStarted={(id) => {
         latestDraft.current = null
         setDrafts((d) => {
@@ -199,7 +197,6 @@ export default function SimulatorPage() {
             canRun={canRun}
             calibrationList={calibrationList}
             parameters={parameters.data}
-            mezon={!editorOpen}
           />
         ) : (
           <div className={styles.main}>
@@ -217,7 +214,7 @@ export default function SimulatorPage() {
         <Drawer title="Ssenariy muharriri" isOpen={editorOpen} onOpenChange={openEditor} size="lg" icon={<Icon name="flask" />}>
           {editorOpen && (
             <div className={styles.stack}>
-              <SimulationGuide phase={editorPhase} />
+              <SimulationGuide />
               {prefill && prefillKey ? (
                 <>
                   <Notice tone="info" live="off" title="Bir oylik ssenariydan: taxminiy moslik">
@@ -320,11 +317,9 @@ interface RunViewProps {
   canRun: boolean
   calibrationList: NonNullable<ReturnType<typeof useCalibrations>['data']>['items']
   parameters: ReturnType<typeof useParameters>['data']
-  /** Mezon guides one place at a time: the editor drawer's hint while it is open, else a run's wait. */
-  mezon: boolean
 }
 
-function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationList, parameters, mezon }: RunViewProps) {
+function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationList, parameters }: RunViewProps) {
   const run = listed.scenario
   // The matched baseline may be older than the listed page (detector evaluations add many runs): read it by id.
   const missingBaseline = listed.baseline === null && run.paired_run_id ? run.paired_run_id : null
@@ -385,7 +380,7 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
       <CalibrationNotice run={run} />
 
       {!done ? (
-        <RunPending pair={pair} baseline={baseline} mezon={mezon} />
+        <RunPending pair={pair} baseline={baseline} />
       ) : (
         <>
           {baselineId ? (
@@ -602,7 +597,7 @@ function baselineLabel(pair: RunPair): string {
   return b.status === 'succeeded' ? 'Juftlangan (bir xil tasodifiy sonlar)' : `Juftlangan · ${RUN_STATUS_UZ[b.status].toLowerCase()}`
 }
 
-function RunPending({ pair, baseline, mezon }: { pair: RunPair; baseline: BaselineState; mezon: boolean }) {
+function RunPending({ pair, baseline }: { pair: RunPair; baseline: BaselineState }) {
   const run = pair.scenario
   if (run.status === 'failed' || run.status === 'cancelled') {
     return (
@@ -616,10 +611,8 @@ function RunPending({ pair, baseline, mezon }: { pair: RunPair; baseline: Baseli
   // The scenario computes, or it is done and its baseline still computes: report the one still running.
   const scenarioDone = run.status === 'succeeded'
   const fraction = progressOf(scenarioDone && pair.baseline ? pair.baseline : run)
-  // Mezon presents while the run's results arrive (the simulation guide); never beside the charts that follow.
   return (
     <div className={`${styles.pending} ${styles.guide}`} role="status" aria-live="polite">
-      {mezon && <GuideMascot state="presenting" />}
       <div className={styles.guideText}>
         <p>
           {scenarioDone ? 'Ssenariy tayyor; bazaviy hisob hisoblanmoqda.' : 'Hisoblanmoqda: ssenariy va bazaviy hisob bir xil tasodifiy sonlar bilan.'}
