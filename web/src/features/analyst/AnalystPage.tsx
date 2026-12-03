@@ -31,6 +31,7 @@ import { formatDateTime, formatDuration, formatNumber } from '../../lib/format'
 import { analystKeys, useAnalystStatus, useCreateSession, useDeleteSession, useSession, useSessions, useSuggestions } from './api'
 import { BlockActionsProvider } from './blocks'
 import { Canvas } from './Canvas'
+import { AnalystMascot } from './AnalystMascot'
 import { ContextChip } from './ContextChip'
 import { contextFromSearch, withoutContext } from './context'
 import { Inspector } from './Inspector'
@@ -339,7 +340,11 @@ export default function AnalystPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader title="AI tahlilchi" description="Har bir raqam saqlangan natijaga havola qiladi; statistik signal qoidabuzarlik isboti emas." />
+      <PageHeader
+        title="AI tahlilchi"
+        description="Har bir raqam saqlangan natijaga havola qiladi; statistik signal qoidabuzarlik isboti emas."
+        actions={<AnalystMascot configured={status.data?.configured ?? true} run={live} blocks={shown?.blocks ?? []} />}
+      />
       <VisuallyHidden>
         <div role="status" aria-live="polite">
           {announce}
