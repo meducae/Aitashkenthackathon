@@ -23,6 +23,7 @@ import { CalibrationPanel } from './CalibrationPanel'
 import { EvaluationPanel } from './EvaluationPanel'
 import { ImpactPanel } from './ImpactPanel'
 import { Inspector } from './Inspector'
+import { ObservedVsSimulated } from './ObservedVsSimulated'
 import {
   calibrationOf,
   calibrationStanding,
@@ -441,6 +442,21 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
                       )}
                       <Limitations notes={sRes.data?.quality?.limitations ?? []} />
                     </div>
+                  ),
+                },
+                {
+                  id: 'observed',
+                  label: 'Kuzatilgan va hisoblangan',
+                  content: (
+                    <ObservedVsSimulated
+                      run={run}
+                      calibration={calibration}
+                      standing={standing}
+                      scenario={sRes.data}
+                      baseline={baselineId ? (bRes.data ?? null) : null}
+                      product={product}
+                      freq={freq}
+                    />
                   ),
                 },
                 { id: 'impact', label: 'Iste’molchiga ta’sir', content: <ImpactPanel scenarioRunId={run.id} hasBaseline={baselineId !== null} /> },

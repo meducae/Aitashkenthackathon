@@ -15,6 +15,15 @@ vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permiss
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: ({ title, series, unit }: { title: string; series: { id: string; label: string; points: unknown[] }[]; unit: string | null }) => (
+    <figure aria-label={title}>
+      {series.map((s) => (
+        <span key={s.id}>{`${s.label}: ${s.points.length} · ${unit ?? ''}`}</span>
+      ))}
+    </figure>
+  ),
+}))
 
 beforeAll(() => installLayoutStubs())
 beforeEach(() => {
@@ -415,6 +424,59 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Simulyatsiyani tanlash' }))
     await waitFor(() => expect(where()).toContain('origin=simulated'))
     expect(title.isConnected).toBe(false)
+  })
+
+  it('shows observed against simulated as two charts under the calibration verdict, and says when no observed series is named', async () => {
+    stubApi()
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Kuzatilgan va hisoblangan' }))
+    const panel = screen.getByRole('tabpanel')
+    expect(within(panel).getByText(/Kalibrlash manbalari joriy snapshotda o‘zgarmagan/)).toBeTruthy()
+    expect(within(panel).getByText('Kuzatilgan narx qatori yo‘q')).toBeTruthy()
+    const sim = await within(panel).findByRole('figure', { name: 'Simulyatsiya: shakar · bazaviy va ssenariy' })
+    expect(sim.textContent).toContain(`Ssenariy (o‘rtacha): ${weeks.length}`)
+    expect(sim.textContent).toContain('Bazaviy (o‘rtacha)')
+    expect(sim.textContent).toContain('Ssenariy oralig‘i: 97,5%')
+  })
+
+  it('draws the observed monthly series its calibration read, on its own chart', async () => {
+    const level = { name: 'price_level:sugar~62e875a1', dataset_ids: ['siat_3780'] }
+    const series = {
+      kind: 'observations.series',
+      context: { dataset_id: 'siat_3780', dataset_label: 'stat.uz SIAT' },
+      tables: [
+        {
+          name: 'series',
+          title_uz: '',
+          columns: [
+            { name: 'period', type: 'date', role: 'dimension', label_uz: 'Davr', unit: null },
+            { name: 'value', type: 'decimal', role: 'measure', label_uz: 'O‘rtacha bozor narxi', unit: 'so‘m/t' },
+          ],
+          rows: [
+            ['2026-09-01', '12909000'],
+            ['2026-10-01', '12211000'],
+          ],
+          row_count: 2,
+          truncated: false,
+        },
+      ],
+      facts: [],
+    }
+    const calls = stubApi((call) => {
+      if (call.url.pathname.endsWith('/observations/series')) return { body: series }
+      const answer = recorded(call)
+      if (!answer || !call.url.pathname.endsWith('/calibration/runs')) return answer
+      const page = answer.body as typeof REC.calibrations
+      // The server keeps price-level targets under targets.levels (calibration/service.py).
+      const items = page.items.map((c, i) => (i === 0 ? { ...c, targets: { ...c.targets, levels: [level] } } : c))
+      return { body: { ...page, items } }
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Kuzatilgan va hisoblangan' }))
+    const observed = await screen.findByRole('figure', { name: 'Kuzatilgan: sugar~62e875a1 · oylik o‘rtacha bozor narxi' })
+    expect(observed.textContent).toContain('Kuzatilgan narx: 2 · so‘m/t')
+    const q = calls.find((c) => c.url.pathname.endsWith('/observations/series'))!.url.searchParams
+    expect([q.get('dataset_id'), q.get('product_key'), q.get('price_type'), q.get('freq')]).toEqual(['siat_3780', 'sugar~62e875a1', 'average_market', 'month'])
   })
 
   it('says so when the run in the link is not listed', async () => {
