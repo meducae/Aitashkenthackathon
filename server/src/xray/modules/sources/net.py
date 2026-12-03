@@ -106,6 +106,21 @@ class FetchFailed(RuntimeError):
         self.status = status
 
 
+# Uzbek wording for transport failures (the run's error is shown on /manbalar); the exception type stays in brackets.
+TRANSPORT_REASONS_UZ: dict[type[httpx.TransportError], str] = {
+    httpx.ConnectTimeout: "serverga ulanib bo‘lmadi: javob kutish vaqti tugadi",
+    httpx.ConnectError: "serverga ulanib bo‘lmadi",
+    httpx.ReadTimeout: "server javobi kutilgan vaqtda kelmadi",
+}
+# Connection-level failures: the host is unreachable from here, not slow on one page.
+UNREACHABLE = (httpx.ConnectTimeout, httpx.ConnectError)
+
+
+def transport_reason(exc: httpx.TransportError) -> str:
+    text = next((t for kind, t in TRANSPORT_REASONS_UZ.items() if isinstance(exc, kind)), "tarmoq xatosi")
+    return f"{text} ({type(exc).__name__})"
+
+
 @dataclass(frozen=True)
 class FetchResult:
     url: str
@@ -129,6 +144,9 @@ class PoliteClient:
     transport: httpx.BaseTransport | None = None  # tests inject httpx.MockTransport
     sleep: object = time.sleep  # tests replace it to keep runs fast
     _robots: dict[str, RobotsRules | None] = field(default_factory=dict)
+    # Hosts that refused every connection attempt in this client's life (a daily pass shares one client): their later
+    # requests fail at once instead of waiting out timeouts and retries again for every URL.
+    _down: dict[str, FetchFailed] = field(default_factory=dict)
 
     def _client(self, on_request: Callable[[httpx.Request], None] | None = None) -> httpx.Client:
         if self.transport is None and not self.settings.allow_network_sources:
@@ -175,8 +193,14 @@ class PoliteClient:
         if check_robots and not self.allowed(url):
             raise RobotsDisallowed(f"robots.txt disallows {url}")
         host = urlsplit(url).netloc
+        if host in self._down:
+            raise FetchFailed(
+                url,
+                f"{host} bilan bu yurishda ulanib bo‘lmadi, so‘rov yuborilmadi ({self._down[host].reason})",
+            )
         last_error = "unknown"
         last_status: int | None = None
+        unreachable = True
         first = httpx.URL(url)
 
         def on_redirect(request: httpx.Request) -> None:
@@ -194,6 +218,7 @@ class PoliteClient:
                 try:
                     with client.stream("GET", url) as response:
                         if response.status_code == 429 or response.status_code >= 500:
+                            unreachable = False
                             last_status = response.status_code
                             last_error = f"HTTP {response.status_code}"
                             header = response.headers.get("retry-after")
@@ -220,8 +245,12 @@ class PoliteClient:
                                 attempts=attempt,
                             )
                 except httpx.TransportError as exc:
-                    last_error = f"{type(exc).__name__}: {exc}"
+                    last_error = transport_reason(exc)
+                    unreachable = unreachable and isinstance(exc, UNREACHABLE)
                 if attempt <= self.retries:
                     delay = retry_after if retry_after is not None else min(30.0, 2.0 ** (attempt - 1))
                     self.sleep(delay)  # type: ignore[operator]
-        raise FetchFailed(url, last_error, last_status)
+        failed = FetchFailed(url, last_error, last_status)
+        if unreachable:
+            self._down[host] = failed
+        raise failed

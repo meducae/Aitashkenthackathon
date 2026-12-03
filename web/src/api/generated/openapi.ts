@@ -5049,6 +5049,11 @@ export interface components {
             /** Label */
             label: string;
             data_class: components["schemas"]["Provenance"];
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
             /** Rows */
             rows: number;
             /** Freq */

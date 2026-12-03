@@ -36,7 +36,6 @@ from xray.modules.sources.catalog import (
 from xray.warehouse.aggregates import build_aggregates
 
 DATASET = "uzex_registry_sample"
-CLASS = "synthetic_evaluation"
 SOURCE = "uzex_registry_sample"
 
 RAW_TABLES = {

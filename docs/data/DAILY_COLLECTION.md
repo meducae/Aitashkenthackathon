@@ -385,3 +385,42 @@ its log is `var/log/sources-daily-manual-2026-12-03.log`.
   - They are held back as record errors; the rest of each file is ingested.
 
 Snapshots are not built or promoted by the collector; the lead's build makes the new data visible.
+
+## The live server: uzex.uz is collected on the Mac (2026-12-03)
+
+**Finding.** The server's first collector run (13:28–17:12 UTC) succeeded for `cbu_rates` and failed for the three
+uzex.uz sources with `ConnectTimeout` on `https://uzex.uz/robots.txt`.
+- From the dev Mac (an Uzbek address) the same robots.txt answered HTTP 200 in 0.16 s at 22:38 Tashkent, and the Mac's
+  runs have no timeouts.
+- uzex.uz, or its upstream, drops connections from the server's address. Nothing in the client causes it, and nothing
+  is done to work around it from the server.
+
+**Route since 2026-12-03 (the supervisor's Fix A).**
+1. The Mac collects uzex.uz as before: the LaunchAgent at 06:30, or by hand with
+   `XRAY_ALLOW_NETWORK_SOURCES=true uv run xray sources daily --wait` from the main checkout's `server/`.
+2. `var/uzex-stage/stage_uzex.py OUT_DIR --since <newest received of the previous batch>` copies the new raw files:
+   - only files the collector fetched (never uploads), for `uzex_contracts`, `uzex_monitoring` and
+     `uzex_weekly_quotes`, received within the open 28-day window (decision 13);
+   - it checks each object against its sha256 and writes `files/`, `manifest.tsv` (source, sha256, path) and
+     `ingest_stage.py`.
+3. On the server, inside the container, from the batch folder: `python ingest_stage.py manifest.tsv`. It verifies every
+   sha256 before ingesting anything; a file already stored is recorded as a duplicate. Then `xray snapshot build
+   --wait` and the surveillance run.
+4. The server's own timer (06:45 Tashkent) runs `xray sources refresh cbu_rates --wait`, the snapshot build and the
+   surveillance run. It sends no request to uzex.uz.
+
+The first batch under this route was `var/uzex-stage/batch-20261203-2253`: 246 files, from a Mac collection at
+22:49–22:53. On the server: monitoring 153 succeeded, contracts 31 succeeded and 49 partially succeeded, weekly quotes
+13 succeeded. The partial contract files are rows in grams (`unknown_unit`), as on the Mac.
+
+**Proxy option.** Routing the server's outbound HTTPS through an Uzbek address the user controls (httpx honours
+`HTTPS_PROXY`) is the user's decision. It is not configured.
+
+**What the client does now.**
+- **An unreachable host fails fast.** When every connection attempt to a host fails (connect timeout or connect
+  error, after the retries), that host's later requests in the same pass fail at once, without a request. The daily
+  pass shares one client, so all uzex.uz sources stop within seconds instead of 3h44m.
+- **Errors in Uzbek.** A transport failure is stored in Uzbek with the exception type in brackets, e.g. «serverga ulanib
+  bo‘lmadi: javob kutish vaqti tugadi (ConnectTimeout)».
+- **Orphaned runs are closed.** A refresh that holds a source's lock closes that source's runs still marked `running`
+  (left by a process stopped mid-run) as failed, with a note.

@@ -110,7 +110,7 @@ export function SourcesPanel() {
         rows={sources}
         getRowId={(s) => s.id}
         isRowHighlighted={(s) => s.integration_state === 'awaiting_authorization' || s.integration_state === 'error'}
-        emptyMessage="Manbalar ro‘yxati bo‘sh: `xray sources seed` hali bajarilmagan."
+        emptyMessage="Manbalar ro‘yxati hali to‘ldirilmagan."
       />
     </div>
   )

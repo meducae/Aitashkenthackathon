@@ -184,6 +184,25 @@ def test_cbu_stops_at_the_first_failed_day(live: Any) -> None:
     assert len(client.requested) == 2 and _checkpoint(live, "cbu_rates")["last_date"] == "2026-11-25"
 
 
+def test_a_run_left_running_by_a_stopped_process_is_closed_by_the_next_refresh(live: Any) -> None:
+    """2026-12-03 on the VPS: a restart mid-run left an uzex_contracts run "running" for hours. The next refresh holds
+    the source's lock, so nothing else of that source is alive: it closes the old run as failed, in Uzbek."""
+    _configure(live, "cbu_rates", backfill_from="2026-11-25", max_days_per_run=1)
+    with live.begin() as conn:
+        stale = ingest.start_run(conn, "cbu_rates", mode="incremental")
+    run = fetch.refresh(live, "cbu_rates", client=FakeClient({}), today=TODAY)
+    with live.connect() as conn:
+        row = conn.execute(select(src.ingestion_runs).where(src.ingestion_runs.c.id == stale)).one()
+        running = conn.execute(
+            select(src.ingestion_runs.c.id).where(
+                src.ingestion_runs.c.source_id == "cbu_rates", src.ingestion_runs.c.status == "running"
+            )
+        ).all()
+    assert (row.status, row.error["type"]) == ("failed", "orphaned") and row.finished_at is not None
+    assert "jarayon to‘xtab qolgan" in row.error["message"]
+    assert running == [] and run["run_id"] != str(stale)
+
+
 def test_monitoring_fetches_configured_contracts_from_their_checkpoints(live: Any) -> None:
     _configure(live, "uzex_monitoring", contract_ids=["17065", "../17066", "abc"])
     first_url = fetch.UZEX_MONITORING.format(cid="17065", start="2026-11-01", end="2026-11-30")

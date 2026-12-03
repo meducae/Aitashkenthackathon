@@ -59,6 +59,7 @@ from xray.modules.observations.service import (
     PRICE_TYPE_LABELS,
     STALE_AFTER_DAYS,
     Geography,
+    _members,
     _price_types,
     _primary,
     _product_label,
@@ -76,7 +77,6 @@ INTERVALS: dict[str, tuple[MarketWatchInterval, ...]] = {
     "week": ("previous", "1M"),
     "month": ("previous",),
 }
-EVENT_KEYS_MAX = 10
 GROUP_LABELS: dict[str, str] = {
     "observed": "Kuzatilgan narxlar",
     "synthetic": "Sintetik baholash — tashkilotchi namunasi (bozor narxi emas)",
@@ -162,6 +162,8 @@ class _Series:
     values: dict[str, dict[date, Any]] = field(default_factory=lambda: defaultdict(dict))
     ids: dict[tuple[str, date], list[str]] = field(default_factory=lambda: defaultdict(list))
     last_day: date | None = None
+    # observation ids with an open (undecided) scale-step finding in the review queue (decision 69)
+    suspect: frozenset[str] = frozenset()
 
 
 def _trunc(day: date, freq: str) -> date:
@@ -218,22 +220,33 @@ def _load(
         where.append("o.market_type IN ('exchange', 'wholesale')")
     elif req.market == "retail":
         where.append("o.market_type = 'retail'")
+    # the primary price type of each (dataset, product_key): the series' own types, as GET /observations/datasets
+    types: dict[tuple[str, str], set[str]] = {
+        (r[0], r[1]): set(r[2])
+        for r in con.execute(
+            f"SELECT o.dataset_id, o.product_key, list(DISTINCT o.price_type) FROM obs.price_observations o "
+            f"WHERE {' AND '.join(where)} GROUP BY 1, 2",
+            params,
+        ).fetchall()
+    }
+    primary = {k: _primary(_price_types(v)) for k, v in types.items()}
+    shown = sorted({t for main in primary.values() for t in _members(main)})
+    if not shown:
+        return {}
+    # Only the shown price types are read, one row per entity, day and place with its prices and ids (the organizer's
+    # sample has ~470k deals in ~190k such groups): the same values as row by row, a fraction of the Python work.
     rows = con.execute(
         f"""SELECT o.dataset_id, o.product_key, o.product_id, o.price_type, o.market_type, o.freq, o.unit,
-                   o.price_unit_label, o.entity_id, coalesce(n.entity_type, ''), o.region_id, e.soato, o.obs_date,
-                   o.price, o.observation_id
+                   o.price_unit_label, o.entity_id, coalesce(n.entity_type, '') AS etype, o.region_id, e.soato,
+                   o.obs_date, list(o.price ORDER BY o.observation_id), list(o.observation_id ORDER BY o.observation_id)
             FROM obs.price_observations o
             LEFT JOIN obs.entities n ON n.dataset_id = o.dataset_id AND n.entity_id = o.entity_id
             LEFT JOIN obs.observation_evidence e ON e.dataset_id = o.dataset_id AND e.observation_id = o.observation_id
-            WHERE {" AND ".join(where)}
-            ORDER BY o.dataset_id, o.product_key, o.price_type, o.entity_id, o.obs_date, o.observation_id""",
-        params,
+            WHERE {" AND ".join(where)} AND o.price_type IN ({", ".join("?" * len(shown))})
+            GROUP BY ALL
+            ORDER BY o.dataset_id, o.product_key, o.price_type, o.entity_id, o.obs_date, min(o.observation_id)""",
+        [*params, *shown],
     ).fetchall()
-    # the primary price type of each (dataset, product_key): the series' own types, as GET /observations/datasets
-    types: dict[tuple[str, str], set[str]] = defaultdict(set)
-    for r in rows:
-        types[(r[0], r[1])].add(r[3])
-    primary = {k: _primary(_price_types(v)) for k, v in types.items()}
     raw: dict[tuple[str, ...], dict[tuple[str, date], dict[str, list[tuple[Decimal, str]]]]] = defaultdict(
         lambda: defaultdict(lambda: defaultdict(list))
     )
@@ -253,8 +266,8 @@ def _load(
         rid,
         soato,
         day,
-        price,
-        oid,
+        prices,
+        oids,
     ) in rows:
         main = primary[(ds, key)]
         if ptype not in (("range_min", "range_max") if main == RANGE_PAIR else (main,)):
@@ -280,7 +293,7 @@ def _load(
         s = series.get(sk)
         if s is None:
             s = series[sk] = _Series(ds, key, pid, main, market, freq, unit, unit_label, level, *unit_id)
-        raw[sk][(entity, day)][ptype].append((price, oid))
+        raw[sk][(entity, day)][ptype].extend(zip(prices, oids, strict=True))
     for sk, cells in raw.items():
         s = series[sk]
         for (entity, day), by_type in cells.items():
@@ -306,7 +319,37 @@ def _load(
         notes.append(
             f"{len(unplaced)} ta qatorning manbasi hududni ko‘rsatmaydi: tanlangan hudud uchun ular ko‘rsatilmadi."
         )
+    suspect = _open_scale_steps(con, wanted)
+    for s in series.values():
+        s.suspect = frozenset(suspect.get(s.dataset_id, ()))
     return {k: v for k, v in series.items() if any(v.values.values())}
+
+
+# Findings of a 10/100/1000-fold step between consecutive observations (audit20 at build, the surveillance guard):
+# until a reviewer decides the record (decision 69), a change that large through it is not compared or ranked.
+SCALE_STEP_RULES = ("audit20.power_of_ten", "price_data_guard.scale_break")
+SCALE_STEP_MIN_RATIO = Decimal(5)
+SCALE_STEP_REASON = (
+    "Manba qiymatida 10–1000 barobar sakrash (birlik yoki kasr xatosi ehtimoli): sifat navbatida ko‘rib "
+    "chiqilmaguncha solishtirilmaydi."
+)
+
+
+def _open_scale_steps(con: duckdb.DuckDBPyConnection, datasets: list[str]) -> dict[str, set[str]]:
+    has = con.execute(
+        "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'meta' AND table_name = 'quality_findings'"
+    ).fetchone()
+    if not (has and has[0]) or not datasets:
+        return {}
+    out: dict[str, set[str]] = defaultdict(set)
+    for dataset_id, record_id in con.execute(
+        f"SELECT dataset_id, record_id FROM meta.quality_findings WHERE decision IS NULL "
+        f"AND rule_id IN ({', '.join('?' * len(SCALE_STEP_RULES))}) "
+        f"AND dataset_id IN ({', '.join('?' * len(datasets))})",
+        [*SCALE_STEP_RULES, *datasets],
+    ).fetchall():
+        out[dataset_id].add(record_id)
+    return out
 
 
 # --------------------------------------------------------------------------------------------------- one row
@@ -345,6 +388,14 @@ def _change(
     if a == 0:
         return MarketWatchChange(interval=interval, basis=basis, to_period=to_p, from_period=from_p,
                                  comparable=False, entities=len(panel), reason="Boshlang‘ich qiymat nol.")  # fmt: skip
+    if (
+        s.suspect
+        and (b == 0 or max(b / a, a / b) >= SCALE_STEP_MIN_RATIO)
+        and any(i in s.suspect for e in panel for p in (from_p, to_p) for i in s.ids[(e, p)])
+    ):
+        return MarketWatchChange(interval=interval, basis=basis, to_period=to_p, from_period=from_p,
+                                 comparable=False, from_value=a, to_value=b, entities=len(panel),
+                                 reason=SCALE_STEP_REASON)  # fmt: skip
     return MarketWatchChange(
         interval=interval,
         basis=basis,

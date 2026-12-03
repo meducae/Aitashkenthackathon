@@ -11,7 +11,8 @@ from xray.warehouse.build import demo
 
 def test_the_registry_is_valid() -> None:
     demo.validate(DEMO_GENERATORS)
-    assert {g.id for g in DEMO_GENERATORS} >= {"fiscal.retail_demo", "intl.benchmark_demo"}
+    # the final keeps only the retail sample (/chakana by URL); intl.benchmark_demo was removed (PRODUCT.md)
+    assert {g.id for g in DEMO_GENERATORS} == {"fiscal.retail_demo"}
 
 
 @pytest.mark.parametrize("generator", DEMO_GENERATORS, ids=lambda g: g.id)

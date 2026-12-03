@@ -80,7 +80,8 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
     assert uzex["freshness"]["expected_cadence"] == "P1D"
     assert (
         uzex["integration_state"] == "manual_upload"
-        and "XRAY_ALLOW_NETWORK_SOURCES" in uzex["integration_note"]
+        and "jonli yangilash o‘chirilgan" in uzex["integration_note"]
+        and "XRAY_" not in uzex["integration_note"]  # plain Uzbek on /manbalar, no setting names
     )
     assert client.get(f"{BASE}/uzex_monitoring").json()["id"] == "uzex_monitoring"
     assert client.get(f"{BASE}/no_such_source").status_code == 404
@@ -93,7 +94,8 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
     assert {f["source_id"]: f["status"] for f in fresh}["price_observation_csv"] == "static"
     fiscal = sources["soliq_fiscal"]  # a documented prerequisite, not an integration
     assert fiscal["integration_state"] == "awaiting_authorization" and fiscal["files_ingested"] == 0
-    assert "01.F7" in fiscal["integration_note"] and fiscal["freshness"]["status"] == "never"
+    note = fiscal["integration_note"]  # the prerequisite in plain Uzbek, no internal GAPS references on screen
+    assert "kirish huquqi" in note and "GAPS" not in note and fiscal["freshness"]["status"] == "never"
 
 
 def test_upload_permissions_and_guards(

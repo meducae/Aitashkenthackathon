@@ -10,7 +10,6 @@ from dataclasses import dataclass, field
 from typing import BinaryIO
 
 from xray.core.errors import UnprocessableData
-from xray.modules.sources.catalog import FileKind
 
 ZIP_MAGIC = b"PK\x03\x04"
 MAX_ZIP_ENTRIES = 2000
@@ -157,7 +156,3 @@ def drift(
         reordered=present != [c for c in expected if c in present],
         admitted_by_pattern=len(by_pattern),
     )
-
-
-def kind_drift(columns: list[str], kind: FileKind) -> Drift:
-    return drift(columns, kind.expected_columns, kind.column_patterns)

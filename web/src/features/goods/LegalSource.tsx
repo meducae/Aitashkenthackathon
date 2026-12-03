@@ -9,6 +9,13 @@ import { currentVersion, rateOn, REQUIREMENT_STATUS, type DocumentOut, type Refe
 import styles from './GoodsPage.module.css'
 
 const AMENDMENT_KEYS: Record<string, string> = { published_on: 'Nashr sanasi', registry_ref: 'Rasmiy manba' }
+// The act's kind as the API stores it (reg.documents.doc_type), in words; an unknown kind is shown as stored.
+const DOC_TYPES: Record<string, string> = {
+  presidential_resolution: 'qaror',
+  cabinet_resolution: 'qaror',
+  presidential_decree: 'farmon',
+  law: 'qonun',
+}
 
 function amendmentText(a: Record<string, string>): string {
   return Object.entries(a)
@@ -25,7 +32,7 @@ export function DocumentCard({ doc }: { doc: DocumentOut }) {
         {doc.title}
       </h3>
       <p className={styles.muted}>
-        {doc.issuer} · {doc.doc_type} № {doc.number} · {formatDate(doc.adopted_on)}
+        {doc.issuer} · {DOC_TYPES[doc.doc_type] ?? doc.doc_type} № {doc.number} · {formatDate(doc.adopted_on)}
       </p>
       <dl className={styles.facts}>
         <div>
