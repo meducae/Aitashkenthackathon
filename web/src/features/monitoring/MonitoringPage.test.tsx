@@ -220,7 +220,7 @@ describe('MonitoringPage', () => {
     expect(within(leads).getByText('Mahsulot bo‘yicha o‘sish').closest('a')).toBeNull()
     expect(within(leads).getByRole('link', { name: 'Barchasi (40)' }).getAttribute('href')).toMatch(/^\/uzex/)
     const leadsCall = calls.find((u) => u.pathname.endsWith('/surveillance/signals') && !u.searchParams.has('tier'))!
-    expect(leadsCall.searchParams.get('limit')).toBe('8')
+    expect(leadsCall.searchParams.get('limit')).toBe('5')
     expect((await within(leads).findByRole('link', { name: 'Ochiq tekshiruv' })).getAttribute('href')).toBe('/tekshiruvlar/c-open')
     expect(within(leads).getByText(/tartib, ehtimollik emas/)).toBeTruthy()
 

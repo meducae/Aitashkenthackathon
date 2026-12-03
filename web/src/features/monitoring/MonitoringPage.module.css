@@ -1,7 +1,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--tz-space-4);
+  gap: var(--tz-space-3);
   min-width: 0;
 }
 
@@ -256,4 +256,15 @@
 
 .focusR[data-direction='down'] {
   color: var(--tz-color-down-text);
+}
+
+/* Compaction (the user's order: the key figures above the fold): the focus cards as compact rows. */
+.focusCard {
+  gap: 0;
+  padding: var(--tz-space-1) var(--tz-space-2);
+}
+
+.focusKind,
+.focusMeta {
+  font-size: var(--tz-text-xs);
 }
