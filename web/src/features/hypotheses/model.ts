@@ -74,7 +74,45 @@ export function methodLabel(method: string): string {
   return METHOD_UZ[method.split('@')[0]] ?? 'Tahliliy usul'
 }
 
-const MODEL_UZ: Record<string, string> = { price_explanation: 'Narx izohi modeli', market_dna: 'Bozor DNKsi modeli' }
+const MODEL_UZ: Record<string, string> = {
+  price_explanation: 'Narx izohi modeli',
+  market_dna: 'Bozor DNKsi modeli',
+  // The other kinds of the hypotheses contract's ModelReference.
+  lag_model: 'Kechikish modeli',
+  seasonal_profile: 'Mavsumiylik profili',
+  residual_correlation: 'Qoldiqlar korrelyatsiyasi',
+  rule: 'Qoida',
+}
+
+/** A ModelReference (kind and version) by its Uzbek name and version, never the raw "kind/version" string. */
+export function modelRefLabel(kind: string, version: string | null | undefined): string {
+  if (!version) return modelLabel(kind)
+  return modelLabel(version.startsWith(`${kind}/`) || version.startsWith(kind) ? version : `${kind}/${version}`)
+}
+
+/** A regulatory registry entry's status (reg.entries.status). */
+export const ENTRY_STATUS_UZ: Record<string, string> = {
+  verified_from_source: 'manbadan tasdiqlangan',
+  team_list_unverified: 'jamoa ro‘yxati, manbadan tasdiqlanmagan',
+  expired: 'muddati o‘tgan',
+  superseded: 'yangisi bilan almashtirilgan',
+}
+
+const CALENDAR_BASIS_UZ: Record<string, string> = {
+  official_schedule: 'rasmiy savdo jadvali',
+  weekday_rule: 'ish kunlari qoidasi',
+  observed_activity: 'kuzatilgan savdo kunlari',
+  observed: 'kuzatilgan savdo kunlari',
+}
+
+/**
+ * The observation calendar in words: a basis (official_schedule, weekday_rule, observed_activity) or a calendar id
+ * ("trading_calendar:<dataset>:observed") read by its last part. The raw value stays available as a tooltip.
+ */
+export function calendarLabel(value: string): string {
+  const basis = CALENDAR_BASIS_UZ[value] ?? CALENDAR_BASIS_UZ[value.split(':').pop() ?? '']
+  return basis ? `savdo kalendari, ${basis}` : 'savdo kalendari'
+}
 
 /** A model version's Uzbek name with its version number ("price_explanation/1.1.0" → "Narx izohi modeli 1.1.0"). */
 export function modelLabel(model: string): string {

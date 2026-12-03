@@ -234,9 +234,10 @@ describe('shared blocks on plain data', () => {
 
   it('names the model once and states the residual in one line, never as a probability', () => {
     const props = observedExpectedProps(oe(true))
-    expect(props.expected?.model).toBe('price_explanation expl 1.1.0')
+    expect(props.expected?.model).toBe('Narx izohi modeli expl 1.1.0')
     const named = observedExpectedProps({ ...oe(true), expected: { ...oe(true).expected!, model: { kind: 'price_explanation', id: 'e', model_version: 'price_explanation/1.1.0' } } })
-    expect(named.expected?.model).toBe('price_explanation/1.1.0')
+    expect(named.expected?.model).toBe('Narx izohi modeli 1.1.0')
+    expect(named.expected?.modelRef).toBe('price_explanation/1.1.0')
     const { container } = render(<ObservedExpectedBlock {...props} />)
     expect(screen.getByText(/omillar izohlamagan qism, kelishuv yoki qonunbuzarlik isboti emas/)).toBeTruthy()
     // The interval is named as a prediction interval and explicitly not an event probability; no probability is stated.
