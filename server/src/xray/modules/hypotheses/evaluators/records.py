@@ -239,9 +239,7 @@ def local_competition(ctx: EvalContext, version: HypothesisVersionOut) -> Outcom
             f"{len(covered)}/{len(others)} (kerak: {coverage_needed:.0%})"
         )
         return insufficient(
-            "Raqobatchilar joylashuvi yetarli emas: "
-            + detail
-            + ". Tuman chegarasi bozor emas (README qarori 22).",
+            "Raqobatchilar joylashuvi yetarli emas: " + detail + ". Tuman chegarasi bozor emas.",
             [
                 requirement(version, "H09.R1", False, detail),
                 requirement(version, "H09.R2", False, "radius tahlili yo‘q"),

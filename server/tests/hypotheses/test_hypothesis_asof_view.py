@@ -11,13 +11,13 @@ from typing import Any
 
 import duckdb
 import pytest
+from hypothesis_world import EVENTS, location_rows
 
 from xray.contracts.hypotheses import LocationRecord
 from xray.core.schemas import Provenance
 from xray.modules.hypotheses import asof, engine
 from xray.modules.hypotheses.context import linked_units
 from xray.modules.hypotheses.evaluators.base import Draft, Link, Outcome, RecordIn, estimate_class, evaluated
-from xray.modules.hypotheses.testing import EVENTS, location_rows
 from xray.modules.screening.signals.ownership import fetch_links
 from xray.modules.screening.stats.obs_series import EntityInfo, output_context, require_dataset
 

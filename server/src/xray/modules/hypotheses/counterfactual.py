@@ -27,7 +27,7 @@ import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy import Connection, RowMapping, select
@@ -41,7 +41,7 @@ from xray.contracts.hypotheses import (
     MechanismFit,
     SimulatedPath,
 )
-from xray.contracts.simulation import PopulationSpec, ScenarioSpecV1, ShockSpec
+from xray.contracts.simulation import PopulationSpec, ScenarioSpecV1, ShockSpec, ShockUnit
 from xray.core.errors import ApiError, Forbidden, NotFound, UnprocessableData
 from xray.core.ids import uuid7
 from xray.core.timeutil import utcnow
@@ -352,12 +352,12 @@ def issue_spec(conn: Connection, actor: Actor, evaluation_id: str) -> Counterfac
         shocks=[
             ShockSpec(
                 target=mechanism,
-                unit=unit,  # type: ignore[arg-type]
+                unit=cast(ShockUnit, unit),
                 value=value,
                 start_day=start_day,
                 end_day=end_day,
                 product_keys=[event.product_key],
-                channel=channel,  # type: ignore[arg-type]
+                channel=channel,  # type: ignore[arg-type]  # simulation's inline Literal has no alias
                 note=note[:400],
             )
         ],

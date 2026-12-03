@@ -141,14 +141,35 @@ def selection(registry: Registry, requested: list[str]) -> list[str]:
     return [h for h in EVALUATION_ORDER if h in wanted]
 
 
+# The workspace's labels (web/src/features/hypotheses/model.ts), with surveillance's canonical names, so a reason
+# reads as the screen does and never shows a code.
+EVENT_TYPE_UZ = {
+    "sudden_price_increase": "Keskin narx o‘sishi",
+    "persistent_price_increase": "Barqaror narx o‘sishi",
+    "structural_change_point": "Tuzilmaviy o‘zgarish nuqtasi",
+    "repeated_parallel_movement": "Takroriy parallel harakat",
+    "sharp_price_swing": "Keskin narx tebranishi",
+    "abnormal_benchmark_deviation": "Benchmarkdan g‘ayrioddiy chetlanish",
+    "offered_supply_reduction": "Taklif hajmining qisqarishi",
+    "unusual_auction_premium": "G‘ayrioddiy auksion ustamasi",
+    "regional_price_divergence": "Hududiy narx tafovuti",
+    "wholesale_retail_divergence": "Ulgurji va chakana tafovuti",
+    "unusual_price_decrease": "G‘ayrioddiy narx pasayishi",
+    "data_integrity_anomaly": "Ma’lumot yaxlitligi anomaliyasi",
+    "analyst_interval": "Tahlilchi tanlagan oraliq",
+    "simulated_scenario": "Simulyatsiya stsenariysi",
+}
+MARKET_TYPE_UZ = {"exchange": "birja", "wholesale": "ulgurji", "retail": "chakana"}
+
+
 def _applicability(version: HypothesisVersionOut, ctx: EvalContext) -> str | None:
     e = ctx.event
     if e.event_type not in version.applicable_event_types:
-        return f"«{e.event_type}» hodisa turi uchun qo‘llanmaydi."
+        return f"«{EVENT_TYPE_UZ.get(e.event_type, e.event_type)}» hodisasi uchun qo‘llanmaydi."
     if e.market_type not in version.applicable_market_types:
-        return (
-            f"«{e.market_type}» bozor turi uchun qo‘llanmaydi ({', '.join(version.applicable_market_types)})."
-        )
+        market = MARKET_TYPE_UZ.get(e.market_type, e.market_type)
+        only = ", ".join(MARKET_TYPE_UZ.get(m, m) for m in version.applicable_market_types)
+        return f"{market.capitalize()} bozori uchun qo‘llanmaydi (faqat {only})."
     return None
 
 

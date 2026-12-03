@@ -16,6 +16,7 @@ from uuid import UUID
 
 import duckdb
 import pytest
+from hypothesis_world import EVENTS, build_hypothesis_world
 from sqlalchemy import insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -35,7 +36,6 @@ from xray.modules.hypotheses import demo, events, observed, service, sources
 from xray.modules.hypotheses.events import ResolvedSource
 from xray.modules.hypotheses.observed import NO_FACTORS_UZ, NOT_EVALUATED_AT_FRAME_UZ
 from xray.modules.hypotheses.service import JOB_KIND, MAX_ACTIVE_JOBS
-from xray.modules.hypotheses.testing import EVENTS, build_hypothesis_world
 from xray.modules.iam.permissions import permissions_for
 from xray.modules.investigations import api as inv_api
 from xray.modules.investigations.api import Actor
@@ -1225,7 +1225,10 @@ def test_a_run_records_the_dna_parameter_set_known_by_the_event_start_by_id(
     absent = recorded(first["run_id"])
     assert absent["kind"] == "analytic_result" and absent["values"]["parameter_set_id"] is None
     assert absent["open_ref"]["kind"] == "none" and absent["observation_period"] is None
-    assert "DNK" in absent["limitations_uz"][0] and absent["used_by"] == []  # DNA's own 404 detail
+    assert absent["used_by"] == []
+    assert absent["limitations_uz"] == [  # a plain sentence, not DNA's API path
+        f"Bu birlik va mahsulot uchun {SPEC.start:%d.%m.%Y} holatiga saqlangan DNK parametrlari yo‘q."
+    ]
 
     before_event = SPEC.start - timedelta(days=14)
     p1 = estimated(before_event)

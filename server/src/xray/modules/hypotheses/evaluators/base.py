@@ -9,7 +9,7 @@ import statistics
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
 
@@ -17,6 +17,7 @@ from xray.contracts.dna import DnaProfileOut, Uncertainty
 from xray.contracts.hypotheses import (
     AnalystRecord,
     AnalyticalAction,
+    Availability,
     BenchmarkDefinition,
     DataRequirementState,
     DateRange,
@@ -247,7 +248,7 @@ def requirement(
         label_uz=spec.label_uz,
         met=met,
         detail_uz=detail_uz,
-        availability=availability,  # type: ignore[arg-type]
+        availability=cast(Availability, availability),
     )
 
 

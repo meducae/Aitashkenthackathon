@@ -1142,11 +1142,14 @@ class SeriesPoint(ApiModel):
     observation_id: str | None  # opens /sources/lineage; None for a computed point
 
 
+FactorClass = Literal["external", "internal", "competition"]
+
+
 class FactorPoint(ApiModel):
     date: date
     factor: str  # usd_uzs | wholesale_price | ...
     label_uz: str  # the explanation engine's label
-    factor_class: Literal["external", "internal", "competition"]
+    factor_class: FactorClass
     value: float
     unit: str
     dataset_id: str
