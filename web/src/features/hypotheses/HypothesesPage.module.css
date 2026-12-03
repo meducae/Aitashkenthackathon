@@ -478,6 +478,51 @@ a.flowLink:focus-visible {
   border-radius: var(--tz-radius-xs);
 }
 
+/* Replay annotations: one chip per event, its mark coloured as its line on the timeline. */
+.annotationList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2);
+  margin: var(--tz-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.annotationList .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  max-inline-size: 100%;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+
+.annotationList .chip[aria-current='true'] {
+  border-color: var(--tz-color-primary);
+  box-shadow: inset 0 0 0 1px var(--tz-color-primary);
+}
+
+.annotationMark {
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--tz-color-ink-3);
+}
+
+.chip[data-kind='signal'] .annotationMark {
+  background: var(--tz-color-warning-fill);
+}
+
+.chip[data-kind='episode'] .annotationMark {
+  background: var(--tz-chart-role-benchmark);
+}
+
+.chip[data-kind='data_issue'] .annotationMark {
+  border: 1px dashed var(--tz-color-ink-3);
+  background: transparent;
+}
+
 /* Shared blocks. */
 .block {
   display: grid;

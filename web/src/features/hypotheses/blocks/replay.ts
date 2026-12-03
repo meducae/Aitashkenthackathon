@@ -10,8 +10,71 @@ import type { ReplayFrameLike, ReplayLike, ReplaySeriesLike, ReplayValueLike } f
 
 export const REPLAY_LABEL = 'Tarixiy takrorlash — saqlangan kuzatuvlar'
 export const FOCUS_LIMIT = 8
-/** One day per step while playing. */
+/** One recorded date per step while playing, at 1× speed. */
 export const REPLAY_STEP_MS = 800
+/**
+ * Playback speeds; the step time is REPLAY_STEP_MS divided by the speed. Each step replaces the URL's `frame`, and
+ * browsers cap history writes (WebKit: 100 per 30 s), so the fastest step stays at 400 ms.
+ */
+export const REPLAY_SPEEDS = [0.5, 1, 2] as const
+export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number]
+
+/** xray-surveillance's kind for a data issue on a day (a scale break, or two prices for one series): never a rise. */
+export const DATA_ISSUE_KIND = 'insufficient_data'
+export const isDataIssue = (s: { kind: string }) => s.kind === DATA_ISSUE_KIND
+
+/**
+ * The dates a replay frame may stand on (the terminal state's `frame`): those with at least one stored observation.
+ * The server's list when it gives one, else the frames that hold a value; never a day without a recorded price.
+ */
+export function recordedDates(replay: ReplayLike): string[] {
+  if (replay.observation_dates) {
+    const inFrames = new Set(replay.frames.map((f) => f.date))
+    return replay.observation_dates.filter((d) => inFrames.has(d))
+  }
+  return replay.frames.filter((f) => f.values.length > 0).map((f) => f.date)
+}
+
+/** The recorded date a requested date lands on: the first at or after it (when what it marks is known), else the last before. */
+export function snapToRecorded(recorded: readonly string[], date: string): string | null {
+  if (recorded.length === 0) return null
+  return recorded.find((d) => d >= date) ?? recorded[recorded.length - 1]
+}
+
+export interface ReplayAnnotation {
+  key: string
+  date: string
+  kind: 'signal' | 'episode' | 'data_issue'
+  label: string
+}
+
+/**
+ * The replay's annotations, in date order: each signal and data issue on the day it is first known, each episode on its
+ * start day; only those inside the replay's window.
+ */
+export function annotationsOf(replay: ReplayLike, labels: ReadonlyMap<string, string>): ReplayAnnotation[] {
+  const first = replay.frames[0]?.date
+  const last = replay.frames[replay.frames.length - 1]?.date
+  if (!first || !last) return []
+  const seen = new Set<string>()
+  const out: ReplayAnnotation[] = []
+  for (const f of replay.frames) {
+    for (const s of f.signals) {
+      const key = `signal:${s.signal_key}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push({ key, date: f.date, kind: isDataIssue(s) ? 'data_issue' : 'signal', label: `${s.title} · ${labels.get(s.series_key) ?? s.series_key}` })
+    }
+    for (const e of f.episodes) {
+      const key = `episode:${e.episode_key}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      if (e.start_date < first || e.start_date > last) continue
+      out.push({ key, date: e.start_date, kind: 'episode', label: `Epizod boshlandi · ${labels.get(e.series_key) ?? e.series_key}` })
+    }
+  }
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+}
 
 export interface ReplayView {
   /** The unit the charts are drawn in: the one most series carry (series in another unit stay in the table only). */
@@ -77,9 +140,14 @@ export function focusOf(view: ReplayView, focus?: readonly string[]): string[] {
   return [...new Set(chosen)].slice(0, FOCUS_LIMIT)
 }
 
-/** The series a frame marks: a signal raised or an episode open as known that day. */
+/** The series a frame marks: a rise signal raised or an episode open as known that day (data issues are not rises). */
 export function markedOn(frame: ReplayFrameLike): Set<string> {
-  return new Set([...frame.signals.map((s) => s.series_key), ...frame.episodes.filter((e) => e.status === 'ongoing').map((e) => e.series_key)])
+  return new Set([...frame.signals.filter((s) => !isDataIssue(s)).map((s) => s.series_key), ...frame.episodes.filter((e) => e.status === 'ongoing').map((e) => e.series_key)])
+}
+
+/** The series with a data issue known that day (drawn apart from rises). */
+export function issuesOn(frame: ReplayFrameLike): Set<string> {
+  return new Set(frame.signals.filter(isDataIssue).map((s) => s.series_key))
 }
 
 /** The fixed price axis: the stored range with a margin, so the extreme values sit inside and one price is not a flat axis. */
@@ -107,11 +175,22 @@ const yAxisOf = (view: ReplayView, theme: ChartTheme, show = true) => ({
  * days without a session are left out unless a price is stored for them (a file may date an observation to such a
  * day), so a line spans a weekend but never a missing observation. The tooltip shows the stored strings, unrounded.
  */
-export function buildReplayTimeline(replay: ReplayLike, view: ReplayView, focus: readonly string[], index: number, theme: ChartTheme, base: object): object {
+export function buildReplayTimeline(
+  replay: ReplayLike,
+  view: ReplayView,
+  focus: readonly string[],
+  index: number,
+  theme: ChartTheme,
+  base: object,
+  annotations: readonly ReplayAnnotation[] = [],
+): object {
   const frames = replay.frames.slice(0, index + 1)
   const frameAt = new Map(replay.frames.map((f, j) => [f.date, j]))
   const palette = theme.categorical.length > 0 ? theme.categorical : [theme.roles.primary]
   const current = replay.frames[index]
+  // Only what was known by the current frame is annotated: a later signal never shows early.
+  const known = current ? annotations.filter((a) => a.date <= current.date) : []
+  const annotationColour = { signal: theme.warning, episode: theme.roles.benchmark, data_issue: theme.textMuted }
   return {
     ...base,
     animation: false,
@@ -152,7 +231,18 @@ export function buildReplayTimeline(replay: ReplayLike, view: ReplayView, focus:
       itemStyle: { color: palette[i % palette.length] },
       data: frames.flatMap((f, j) => (f.trading_day || view.values[j].has(key) ? [[f.date, priceOf(view.values[j].get(key))]] : [])),
       ...(i === 0 && current
-        ? { markLine: { silent: true, symbol: 'none', lineStyle: { color: theme.textMuted, type: 'dotted' }, label: { show: false }, data: [{ xAxis: current.date }] } }
+        ? {
+            markLine: {
+              silent: true,
+              symbol: 'none',
+              lineStyle: { color: theme.textMuted, type: 'dotted' },
+              label: { show: false },
+              data: [
+                ...known.map((a) => ({ xAxis: a.date, lineStyle: { color: annotationColour[a.kind], type: a.kind === 'data_issue' ? 'dashed' : 'solid', width: 1, opacity: 0.8 } })),
+                { xAxis: current.date },
+              ],
+            },
+          }
         : {}),
     })),
   }
@@ -162,16 +252,25 @@ export function buildReplayTimeline(replay: ReplayLike, view: ReplayView, focus:
 export function buildReplayCrossSection(replay: ReplayLike, view: ReplayView, index: number, theme: ChartTheme, base: object): object {
   const frame = replay.frames[index]
   const marked = frame ? markedOn(frame) : new Set<string>()
+  const issues = frame ? issuesOn(frame) : new Set<string>()
+  // A data issue comes first: a value under a scale break is a data question before it is a price movement.
+  const kindOf = (key: string): 'plain' | 'marked' | 'issue' => (issues.has(key) ? 'issue' : marked.has(key) ? 'marked' : 'plain')
   const points = view.drawn.flatMap((s, row) => {
     const p = frame ? priceOf(view.values[index].get(s.series_key)) : null
     return p === null ? [] : [{ key: s.series_key, row, price: p, raw: view.values[index].get(s.series_key)?.price ?? '' }]
   })
-  const dot = (marked_: boolean) => ({
+  const look = {
+    plain: { name: 'Saqlangan narx', symbol: 'circle', size: 7, color: theme.roles.primary, opacity: 0.7 },
+    marked: { name: 'Signal yoki ochiq epizod', symbol: 'circle', size: 10, color: theme.warning, opacity: 1 },
+    issue: { name: 'Ma’lumot muammosi', symbol: 'emptyCircle', size: 10, color: theme.textMuted, opacity: 1 },
+  } as const
+  const dot = (kind: 'plain' | 'marked' | 'issue') => ({
     type: 'scatter',
-    name: marked_ ? 'Signal yoki ochiq epizod' : 'Saqlangan narx',
-    symbolSize: marked_ ? 10 : 7,
-    itemStyle: { color: marked_ ? theme.warning : theme.roles.primary, opacity: marked_ ? 1 : 0.7 },
-    data: points.filter((p) => marked.has(p.key) === marked_).map((p) => ({ value: [p.price, p.row], name: view.labels.get(p.key) ?? p.key, raw: p.raw })),
+    name: look[kind].name,
+    symbol: look[kind].symbol,
+    symbolSize: look[kind].size,
+    itemStyle: { color: look[kind].color, opacity: look[kind].opacity },
+    data: points.filter((p) => kindOf(p.key) === kind).map((p) => ({ value: [p.price, p.row], name: view.labels.get(p.key) ?? p.key, raw: p.raw })),
   })
   return {
     ...base,
@@ -185,6 +284,6 @@ export function buildReplayCrossSection(replay: ReplayLike, view: ReplayView, in
     },
     xAxis: { ...yAxisOf(view, theme), name: view.unit, nameLocation: 'end' },
     yAxis: { type: 'value', show: false, min: -1, max: Math.max(view.drawn.length, 1) },
-    series: [dot(false), dot(true)],
+    series: [dot('plain'), dot('marked'), dot('issue')],
   }
 }
