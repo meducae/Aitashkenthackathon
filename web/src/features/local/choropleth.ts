@@ -13,6 +13,7 @@ import { BOUNDARIES_ATTRIBUTION, BOUNDARIES_LICENCE_URL } from './districts'
 import { bounds, type AreaGeometry } from './geometry'
 import { LEVEL_CLASSES } from './model'
 import { paintColor, RAMP_TOKENS, SELECTION_TOKEN, type PaintToken } from './spatial/ramps'
+import { CHANGE_STEPS } from './spatial/scales'
 
 setWorkerUrl(workerUrl)
 
@@ -79,12 +80,16 @@ export type FillScale = 'sequential' | 'diverging'
 function fillColor(el: HTMLElement, scale: FillScale): unknown {
   const paper = paintColor(el, '--tz-color-canvas')
   const color = (name: PaintToken) => paintColor(el, name)
-  const middle = Math.floor(LEVEL_CLASSES / 2)
-  const [neg, mid, pos] = RAMP_TOKENS.diverging.map(color)
+  // Diverging (scales.ts): the strongest fall first (class 0), zero alone in the middle, the strongest rise last.
   const levels =
     scale === 'diverging'
-      ? [...steps(neg, mid, middle + 1), ...steps(mid, pos, middle + 1).slice(1)]
+      ? [
+          ...steps(color(RAMP_TOKENS.fall[0]), color(RAMP_TOKENS.fall[1]), CHANGE_STEPS).reverse(),
+          color(RAMP_TOKENS.zero),
+          ...steps(color(RAMP_TOKENS.rise[0]), color(RAMP_TOKENS.rise[1]), CHANGE_STEPS),
+        ]
       : steps(color(RAMP_TOKENS.sequential[0]), color(RAMP_TOKENS.sequential[1]), LEVEL_CLASSES)
+  const middle = scale === 'diverging' ? CHANGE_STEPS : Math.floor(LEVEL_CLASSES / 2)
   const match: unknown[] = ['match', ['coalesce', ['feature-state', 'level'], middle]]
   levels.forEach((c, i) => match.push(i, c))
   match.push(levels[middle])

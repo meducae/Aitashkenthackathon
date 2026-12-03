@@ -1,0 +1,55 @@
+/* The observed weeks under the Monitoring map: one stop per week, the chosen one marked. */
+.strip {
+  display: grid;
+  gap: var(--tz-space-1);
+  min-width: 0;
+}
+
+.track {
+  display: flex;
+  gap: var(--tz-space-1);
+  overflow-x: auto;
+  padding-bottom: var(--tz-space-1);
+}
+
+.stop {
+  display: grid;
+  flex: 0 0 auto;
+  justify-items: start;
+  gap: 2px;
+  min-width: 6.5rem;
+  padding: var(--tz-space-1) var(--tz-space-2);
+  border: 1px solid var(--tz-color-border);
+  background: var(--tz-color-surface);
+  color: var(--tz-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stop[data-selected] {
+  border-color: var(--tz-color-focus);
+  background: var(--tz-color-surface-sunken);
+}
+
+.stop:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.day {
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-semibold, 600);
+}
+
+.value {
+  font-size: var(--tz-text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--tz-text-secondary);
+}
+
+.note {
+  margin: 0;
+  color: var(--tz-text-secondary);
+  font-size: var(--tz-text-xs);
+}

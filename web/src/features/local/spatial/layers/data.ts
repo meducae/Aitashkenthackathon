@@ -9,7 +9,7 @@ import { formatPercent } from '../../../../lib/format'
 import { useRegionObservations } from '../../api'
 import { decimalToNumber } from '../../decimal'
 import { DIRECTION_WORD, formatDayUz, formatPrice, formatWeekUz } from '../../format'
-import { displayValue, publishedBasis, type RegionObservation } from '../../model'
+import { displayValue, publishedBasis, seriesChangeBound, type RegionObservation } from '../../model'
 import type { LayerQuery, LayerValue, LayerValues, MapLayerDefinition } from './types'
 
 /** The week's name: the source's own day when every region row agrees on one, else the week itself. */
@@ -58,11 +58,16 @@ function useRegionLayer(query: LayerQuery, kind: 'level' | 'change'): LayerValue
     }
     const numbers = [...values.values()].map((v) => v.value)
     const bound = Math.max(0, ...numbers.map(Math.abs))
+    // A change is coloured on the series' largest weekly |change| when the service states it, so its colours compare
+    // from week to week (decision 65); otherwise on the shown period's, and the legend says so.
+    const series = kind === 'change' ? seriesChangeBound(data.result) : null
     const domain =
       numbers.length === 0
         ? null
         : kind === 'change'
-          ? { min: -bound, max: bound, scope: 'period' as const }
+          ? series
+            ? { min: -series, max: series, scope: 'series' as const }
+            : { min: -bound, max: bound, scope: 'period' as const }
           : { min: Math.min(...numbers), max: Math.max(...numbers), scope: 'period' as const }
     const context = data.result.context
     return {

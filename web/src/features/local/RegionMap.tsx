@@ -16,7 +16,7 @@ import { BoundaryAttribution, MapBoundary } from './mapSupport'
 import { webglAvailable } from './webgl'
 import { LEVEL_CLASSES, levelClasses } from './model'
 import { swatchBackground } from './spatial/ramps'
-import { divergingClasses } from './spatial/scales'
+import { DIVERGING_CLASSES, divergingClasses } from './spatial/scales'
 import type { CanvasRegion } from './RegionMapCanvas'
 import { UZBEKISTAN_REGIONS, regionBySoato, type RegionKey } from './regions'
 import styles from './Local.module.css'
@@ -52,9 +52,12 @@ export interface RegionMapProps {
   /** Every region can be chosen, with or without a value (a host that opens a region's districts). Default: only a
    * region with a value. */
   selectWithoutValue?: boolean
-  /** `sequential` (default): levels, equal steps between the shown minimum and maximum. `diverging`: signed values,
-   * zero in the middle, ± the largest absolute value at the ends. */
+  /** `sequential` (default): levels, equal steps between the shown minimum and maximum. `diverging`: signed values in
+   * graded steps a side (spatial/scales.ts), zero alone in the middle, ± `bound` at the ends. */
   scale?: 'sequential' | 'diverging'
+  /** Diverging only: a fixed bound for the steps (a series-wide domain, so colours compare across periods); default the
+   * shown values' largest absolute value. */
+  bound?: number | null
   /** The words for a region without a value, in the legend, the tooltip and the table (default «kuzatuv yo‘q»). */
   missingLabel?: string
   /** Lines under the legend: the method and the scale's scope. */
@@ -91,6 +94,7 @@ export function RegionMap({
   tableLayout = 'below',
   selectWithoutValue = false,
   scale = 'sequential',
+  bound = null,
   missingLabel = 'kuzatuv yo‘q',
   notes = [],
   changeColumn = true,
@@ -115,7 +119,7 @@ export function RegionMap({
   const { regions, ranked, extremes, unmatched, selectable } = useMemo(() => {
     const usable = new Map([...values].filter(([soato, v]) => regionBySoato(soato) && Number.isFinite(v.value)))
     const numbers = new Map([...usable].map(([soato, v]) => [soato, v.value]))
-    const { classes } = scale === 'diverging' ? divergingClasses(numbers) : levelClasses(numbers)
+    const { classes } = scale === 'diverging' ? divergingClasses(numbers, bound) : levelClasses(numbers)
     const regions: CanvasRegion[] = UZBEKISTAN_REGIONS.map((r) => ({
       soato: r.soato,
       relation: r.osmRelation,
@@ -133,7 +137,7 @@ export function RegionMap({
     const unmatched = [...values.keys()].filter((soato) => !regionBySoato(soato)).length
     const selectable = new Set(selectWithoutValue ? UZBEKISTAN_REGIONS.map((r) => r.soato) : usable.keys())
     return { regions, ranked, extremes, unmatched, selectable }
-  }, [values, selectWithoutValue, scale])
+  }, [values, selectWithoutValue, scale, bound])
 
   const hovered = hover ? ranked.find((r) => r.key.soato === hover.soato) : undefined
   const unselectRow = (setter: typeof setHoverRow, soato: string) => setter((current) => (current === soato ? null : current))
@@ -193,7 +197,7 @@ export function RegionMap({
               {legend.unit ? `, ${legend.unit}` : ''}
             </span>
             <span className={styles.legendScale} aria-hidden="true">
-              {Array.from({ length: LEVEL_CLASSES }, (_, i) => (
+              {Array.from({ length: scale === 'diverging' ? DIVERGING_CLASSES : LEVEL_CLASSES }, (_, i) => (
                 <span key={i} className={styles.legendSwatch} style={{ background: swatchBackground(scale, i) }} />
               ))}
             </span>

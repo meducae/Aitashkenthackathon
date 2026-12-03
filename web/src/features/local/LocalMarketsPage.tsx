@@ -13,7 +13,7 @@ import { DATA_CLASS_LABELS_UZ } from '../shared/dataClass'
 import { AsOf, StaleNotice } from '../shared/AsOf'
 import { freshnessOf, useFreshness } from '../shared/sourcesApi'
 import { DemoPath } from './DemoPath'
-import { DEFAULT_PRODUCT_ID, mapDataset, regionPriceType, useAllDatasets, useDistrictObservations, useProductDatasets, useRegionObservations } from './api'
+import { DEFAULT_PRODUCT_ID, mapDataset, useAllDatasets, useDistrictObservations, useProductDatasets, useRegionObservations, useRegionPriceType } from './api'
 import { terminalHref, useTerminalState } from '../../workspace/terminal'
 import { linkText } from './format'
 import { placeLines, resolveLevel } from './levels'
@@ -77,7 +77,8 @@ export default function LocalMarketsPage() {
   const freshness = freshnessOf(useFreshness().data, dataset?.dataset_id)
   // The header's day: the newest observed day of what the level shows (the levels' own queries, read from the cache).
   const districtRows = useDistrictObservations(dataset?.dataset_id ?? null, productKey, view.region?.regionId ?? null)
-  const newestRegions = useRegionObservations(dataset?.dataset_id ?? null, productKey, view.region ? null : regionPriceType(dataset), null)
+  const { priceType: regionType } = useRegionPriceType(dataset, productKey)
+  const newestRegions = useRegionObservations(dataset?.dataset_id ?? null, productKey, view.region ? null : regionType, null)
   const asOf = view.region
     ? latestDay((districtRows.data?.rows ?? []).map((r) => ({ period: r.period, day: r.sourceDate })))
     : latestDay((newestRegions.data?.rows ?? []).map((r) => ({ period: newestRegions.data?.period ?? '', day: r.sourceDay })))
