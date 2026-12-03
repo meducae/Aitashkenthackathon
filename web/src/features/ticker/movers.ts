@@ -12,6 +12,7 @@ export interface Mover {
 export function rankMovers(rows: readonly MarketWatchRow[], count = 3): { rises: Mover[]; falls: Mover[] } {
   const movers: Mover[] = []
   for (const row of rows) {
+    if (row.coverage.stale) continue // a product no longer quoted is not a current mover (data's live check)
     const change = latestChange(row)
     if (!change || !change.comparable || change.pct_change == null) continue
     movers.push({ row, change, pct: change.pct_change })

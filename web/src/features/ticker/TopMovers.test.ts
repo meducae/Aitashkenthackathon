@@ -6,6 +6,7 @@ function row(id: string, pct: number | null, comparable = true): MarketWatchRow 
   return {
     row_id: id,
     product_label: id,
+    coverage: { stale: id.startsWith('stale') },
     changes: [
       { interval: 'previous', basis: 'week', to_period: '2026-11-25', from_period: '2026-11-18', comparable, pct_change: pct, entities: 1 },
     ],
@@ -18,6 +19,10 @@ describe('rankMovers', () => {
     const { rises, falls } = rankMovers(rows)
     expect(rises.map((m) => m.row.row_id)).toEqual(['c', 'a', 'g'])
     expect(falls.map((m) => m.row.row_id)).toEqual(['d', 'b'])
+  })
+
+  it('never ranks a stale row (a product no longer quoted)', () => {
+    expect(rankMovers([row('stale-a', 40), row('b', 2)]).rises.map((m) => m.row.row_id)).toEqual(['b'])
   })
 
   it('leaves out rows whose change is not comparable or has no percentage', () => {
