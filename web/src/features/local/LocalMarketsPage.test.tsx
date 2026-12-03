@@ -371,6 +371,70 @@ describe('LocalMarketsPage', () => {
   })
 })
 
+describe('LocalMarketsPage: the demo path (frames 4–6)', () => {
+  const EXCHANGE = [
+    {
+      dataset_id: 'uzex_registry_sample',
+      label: 'Tashkilotchi namunasi',
+      data_class: 'synthetic_evaluation',
+      products: [{ product_key: 'sugar', label: 'Shakar', registry_ids: [] }],
+    },
+    {
+      dataset_id: 'uzex_sugar',
+      label: 'uzex.uz ochiq oyna',
+      data_class: 'observed_public',
+      products: [{ product_key: 'sugar', label: 'Shakar', registry_ids: [] }],
+    },
+  ]
+  const EPISODE = { dataset_id: 'uzex_sugar', product_key: 'sugar', price_type: 'min_price', start_date: '2026-11-09', end_date: '2026-11-11' }
+
+  function withExchange(episodes: unknown[] | Reply): Handler {
+    const base = api()
+    return (url) => {
+      if (url.pathname.endsWith('/surveillance/datasets')) return { body: EXCHANGE }
+      if (url.pathname.endsWith('/surveillance/price-episodes')) {
+        return Array.isArray(episodes) ? { body: { items: episodes, total: episodes.length, limit: 1, offset: 0 } } : episodes
+      }
+      return base(url)
+    }
+  }
+
+  it('jumps from the evidence sheet to the same product’s newest exchange episode, observed data only', async () => {
+    const calls = stubApi(withExchange([EPISODE]))
+    renderAt('/hududlar?tuman=1726290')
+    const next = await screen.findByRole('navigation', { name: 'Keyingi tekshiruv' })
+    const jump = await within(next).findByRole('link', { name: /^Birjada shakar · / })
+    const href = new URL(jump.getAttribute('href')!, 'http://localhost')
+    expect(href.pathname).toBe('/uzex/davr')
+    expect(Object.fromEntries(href.searchParams)).toEqual({ dataset: 'uzex_sugar', product: 'sugar', price_type: 'min_price', from: '2026-11-09', to: '2026-11-11' })
+    expect(within(next).getByText(/chakana narx emas/)).toBeTruthy()
+    // The newest episode of the observed dataset only: the synthetic registry sample is never asked for.
+    const asked = calls.filter((u) => u.pathname.endsWith('/surveillance/price-episodes'))
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.every((u) => u.searchParams.get('dataset_id') === 'uzex_sugar' && u.searchParams.get('limit') === '1')).toBe(true)
+    // Frames 5 and 6: the store decision histories and the one-month scenario, one action each.
+    expect(within(next).getByRole('link', { name: /Do‘kon DNKsi/ }).getAttribute('href')).toBe('/korxonalar')
+    expect(within(next).getByRole('link', { name: /Bir oylik narx ssenariysi/ }).getAttribute('href')).toBe('/simulyator/bir-oylik')
+  })
+
+  it('says the open window has no episode, and claims nothing when the episodes are refused', async () => {
+    stubApi(withExchange([]))
+    const first = renderAt('/hududlar?tuman=1726290')
+    const next = await screen.findByRole('navigation', { name: 'Keyingi tekshiruv' })
+    expect(await within(next).findByText(/ochiq oynada bu tovar bo‘yicha o‘sish epizodi yo‘q/)).toBeTruthy()
+    expect(within(next).getByRole('link', { name: /Birja kuzatuvi/ }).getAttribute('href')).toBe('/uzex?dataset=uzex_sugar')
+    first.unmount()
+    vi.unstubAllGlobals()
+
+    stubApi(withExchange({ status: 403, body: { title: 'Forbidden', status: 403, detail: 'Forbidden', code: 'forbidden' } }))
+    renderAt('/hududlar?tuman=1726290')
+    const again = await screen.findByRole('navigation', { name: 'Keyingi tekshiruv' })
+    await screen.findByRole('article', { name: 'Shakar, Yashnobod' })
+    expect(within(again).queryByText(/epizodi yo‘q/)).toBeNull()
+    expect(within(again).queryByRole('link', { name: /Birja/ })).toBeNull()
+  })
+})
+
 describe('LocalMarketsPage: republic, region, district (directive 09 §11)', () => {
   const unknownSeries: Reply = {
     status: 422,
