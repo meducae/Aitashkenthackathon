@@ -278,19 +278,6 @@ def validate_block(raw: Any, scope: BlockScope) -> Any:
     return block.model_copy(update=updates) if updates else block
 
 
-def block_provenance(block: Any, scope: BlockScope) -> str | None:
-    ids = _result_ids(block)
-    if not ids:
-        return None
-    found = scope.get(ids)
-    classes = {found[r].provenance for r in ids if r in found}
-    return classes.pop() if len(classes) == 1 else None
-
-
-def block_result_ids(block: Any) -> list[str]:
-    return list(dict.fromkeys(_result_ids(block)))
-
-
 def _key_metric(block: KeyMetricBlock, found: dict[str, Stored], problems: list[str]) -> dict[str, Any]:
     updates: dict[str, Any] = {"value": None, "comparison_value": None}
     if block.ref.path is None:

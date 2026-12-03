@@ -13,12 +13,10 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
-from pydantic import Field
-
 from xray.contracts.analyst import ChartSelection, SessionState
-from xray.contracts.blocks import Block, BlockEnvelope
+from xray.contracts.blocks import BlockEnvelope
 from xray.contracts.tools import DEEP_STAGES
-from xray.core.schemas import DATA_CLASS_LABELS_UZ, ApiModel
+from xray.core.schemas import DATA_CLASS_LABELS_UZ
 from xray.modules.analyst.results import AGGREGATES, NUMERIC_TYPES, Stored, aggregate
 from xray.modules.analyst.tool_schema import ToolDefinition, api_schema
 
@@ -132,10 +130,6 @@ _SERVER_FIELDS = {
     "KeyMetricBlock": ("value", "comparison_value"),
     "EvidenceBlock": ("sources",),
 }
-
-
-class EmitBlockInput(ApiModel):
-    block: Block = Field(description="One block of the answer (blocks.v1).")
 
 
 def emit_block_definition() -> ToolDefinition:

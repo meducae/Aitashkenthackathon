@@ -15,25 +15,6 @@ export type BlockType = NonNullable<Block['type']>
 export type BlockOf<K extends BlockType> = Extract<Block, { type?: K }>
 export type Mode = 'standard' | 'deep'
 
-export const BLOCK_TYPES: readonly BlockType[] = [
-  'summary',
-  'narrative',
-  'key_metric',
-  'finding',
-  'chart',
-  'data_table',
-  'evidence',
-  'methodology',
-  'limitation',
-  'economic_context',
-  'alternative_explanation',
-  'follow_up',
-]
-
-export function isBlockType(value: unknown): value is BlockType {
-  return typeof value === 'string' && (BLOCK_TYPES as readonly string[]).includes(value)
-}
-
 /** Every stored result a block cites (refs, the key metric and its comparison, a chart's result, a table's result). */
 export function blockResultIds(block: Block): string[] {
   const ids: (string | null | undefined)[] = []

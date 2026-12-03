@@ -19,7 +19,7 @@ import styles from './Analyst.module.css'
 
 // ------------------------------------------------------------------------------------------------ context
 
-export interface BlockActions {
+interface BlockActions {
   /** Ask a follow-up in the same session; `selection` names a chart point or range. */
   ask: (question: string, selection?: ChartSelection) => void
   /** False while a run streams or the analyst is not configured. */
@@ -30,7 +30,7 @@ const ActionsContext = createContext<BlockActions>({ ask: () => {}, canAsk: fals
 export const BlockActionsProvider = ActionsContext.Provider
 
 /** Set by the canvas for one block: whether the inspector shows it, and how to toggle that. */
-export interface BlockInspect {
+interface BlockInspect {
   selected: boolean
   toggle: () => void
 }

@@ -14,7 +14,7 @@ from xray.core.schemas import Eligibility, Provenance
 from xray.modules.analyst.numbers import NumberPool, supported, written_numbers
 from xray.modules.analyst.prompt import MAX_SUMMARY_CHARS, tool_result_text
 from xray.modules.analyst.results import RefError, Stored, aggregate, resolve_path
-from xray.modules.analyst.validation import BlockRejected, BlockScope, block_provenance, validate_block
+from xray.modules.analyst.validation import BlockRejected, BlockScope, validate_block
 
 D, N, S = ColumnType.date, ColumnType.decimal, ColumnType.string
 
@@ -204,7 +204,7 @@ def test_the_change_between_extremes_keeps_its_direction() -> None:
 # ------------------------------------------------------------------------------------------------ one class per block
 
 
-def test_numbers_need_refs_and_one_class_with_a_badge() -> None:
+def test_numbers_need_refs_and_one_class() -> None:
     observed = stored("res-obs", rows=[["2025-01-06", "9200000", "E1"]], facts={})
     synthetic = stored(
         "res-syn", provenance="synthetic_evaluation", rows=[["2025-01-06", "956792", "S-1"]], facts={}
@@ -221,13 +221,11 @@ def test_numbers_need_refs_and_one_class_with_a_badge() -> None:
         observed,
         synthetic,
     )
-    block = validate_block(
+    assert validate_block(
         {"type": "summary", "text": "Kuzatilgan narx 9 200 000 so‘m/t.", "refs": [{"result_id": "res-obs"}]},
         scope(observed, synthetic),
     )
-    assert block_provenance(block, scope(observed, synthetic)) == "observed_public"
-    plain = validate_block({"type": "summary", "text": "Narx barqaror."}, scope(observed, synthetic))
-    assert block_provenance(plain, scope(observed, synthetic)) is None  # states no data, so no badge
+    assert validate_block({"type": "summary", "text": "Narx barqaror."}, scope(observed, synthetic))
 
 
 def test_tool_results_are_trimmed_by_whole_results_into_valid_json() -> None:

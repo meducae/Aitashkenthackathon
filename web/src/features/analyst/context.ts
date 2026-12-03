@@ -5,9 +5,9 @@
 
 import type { AnalystContext } from '../../api/generated/openapi'
 
-export type ContextKind = AnalystContext['kind']
+type ContextKind = AnalystContext['kind']
 
-export const CONTEXT_KINDS: readonly ContextKind[] = [
+const CONTEXT_KINDS: readonly ContextKind[] = [
   'price_movement',
   'product',
   'region',
