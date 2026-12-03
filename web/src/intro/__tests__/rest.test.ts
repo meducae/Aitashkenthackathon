@@ -1,6 +1,16 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { DURATION, REST_PERIOD, REST_SWEEP, sampleRest, sampleTimeline, type IntroFrame } from '../timeline'
+import {
+  DURATION,
+  FIELD_LEVEL,
+  REST_FIELD,
+  REST_PERIOD,
+  REST_SWAY,
+  REST_SWEEP,
+  sampleRest,
+  sampleTimeline,
+  type IntroFrame,
+} from '../timeline'
 
 /** Every frame of `/`'s sequence at 20 ms steps, with and without the illustrative sample, as one digest. */
 function sequenceDigest(omit: readonly string[] = []) {
@@ -29,14 +39,14 @@ describe('the sequence on `/`', () => {
 
 describe('sampleRest', () => {
   const end = sampleTimeline(DURATION)
-  const moving = ['keyAzimuth', 'envRotation', 'keyIntensity'] as const
+  const moving = ['keyAzimuth', 'envRotation', 'keyIntensity', 'yaw', 'pitch', 'field', 'fieldTime'] as const
+  const deg = (rad: number) => (rad * 180) / Math.PI
 
   it('starts at the final frame exactly, so the rest continues from the sequence without a jump', () => {
     expect(sampleRest(0)).toEqual(end)
-    expect(sampleRest(REST_PERIOD)).toEqual(sampleRest(0))
   })
 
-  it('moves only the light: pose, size, place and every overlay stay as the sequence ends', () => {
+  it('moves only the light, the sway and the field: size, place and every overlay stay as the sequence ends', () => {
     for (const s of [1, 4, REST_PERIOD / 2, 11.3, 100]) {
       const f = sampleRest(s)
       for (const key of Object.keys(end) as (keyof IntroFrame)[]) {
@@ -44,6 +54,44 @@ describe('sampleRest', () => {
         expect(f[key], `${key} at ${s}`).toEqual(end[key])
       }
     }
+  })
+
+  it('repeats the light and the sway every period once eased in', () => {
+    for (const s of [REST_SWAY.easeIn, REST_SWAY.easeIn + 2.5, REST_SWAY.easeIn + 7]) {
+      const a = sampleRest(s)
+      const b = sampleRest(s + REST_PERIOD)
+      for (const key of ['keyAzimuth', 'envRotation', 'keyIntensity', 'yaw', 'pitch'] as const) {
+        expect(b[key], `${key} at ${s}`).toBeCloseTo(a[key], 10)
+      }
+    }
+  })
+
+  it('sways the emblem a few degrees, slowly, eased in from stillness', () => {
+    let worstYaw = 0
+    let worstPitch = 0
+    let fastest = 0
+    for (let i = 1; i <= REST_PERIOD * 2 * 30; i++) {
+      const f = sampleRest(i / 30)
+      const prev = sampleRest((i - 1) / 30)
+      worstYaw = Math.max(worstYaw, Math.abs(deg(f.yaw - end.yaw)))
+      worstPitch = Math.max(worstPitch, Math.abs(deg(f.pitch - end.pitch)))
+      fastest = Math.max(fastest, Math.abs(deg(f.yaw - prev.yaw)) * 30)
+    }
+    expect(worstYaw).toBeLessThanOrEqual(REST_SWAY.yawDeg + 1e-9)
+    expect(worstYaw).toBeGreaterThan(REST_SWAY.yawDeg * 0.95)
+    expect(worstPitch).toBeLessThanOrEqual(REST_SWAY.pitchDeg + 1e-9)
+    expect(fastest).toBeLessThan(3) // degrees a second
+    expect(Math.abs(deg(sampleRest(0.2).yaw - end.yaw))).toBeLessThan(0.05) // still almost at rest
+  })
+
+  it('fades the ASCII field in from nothing and keeps the intro’s clock running at its quiet pace', () => {
+    expect(sampleRest(0).field).toBe(0)
+    expect(sampleRest(REST_FIELD.fadeIn / 2).field).toBeGreaterThan(0)
+    expect(sampleRest(REST_FIELD.fadeIn).field).toBeCloseTo(REST_FIELD.level, 10)
+    for (const s of [3, 20, 200]) expect(sampleRest(s).field).toBeCloseTo(REST_FIELD.level, 10)
+    expect(REST_FIELD.level).toBeLessThan(FIELD_LEVEL.computational) // calmer than the intro's peak
+    expect(sampleRest(0).fieldTime).toBe(end.fieldTime)
+    expect(sampleRest(10).fieldTime - sampleRest(0).fieldTime).toBeCloseTo(10 * REST_FIELD.pace, 10)
   })
 
   it('carries the light out to the full sweep at half a period and back, smoothly', () => {
