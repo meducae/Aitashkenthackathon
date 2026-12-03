@@ -593,6 +593,26 @@ describe('LocalMarketsPage: republic, region, district (directive 09 §11)', () 
     expect(screen.queryByText(/yuklanmadi/)).toBeNull()
   })
 
+  it('asks no region rows for a product published by district only: its regions read «faqat tuman darajasida» (directive 14 §10)', async () => {
+    // The product's own listing names only district_average, as the real one for the narx.stat.uz fuels does; asking for
+    // region rows would answer 422 and log a console error.
+    const districtOnly: ObservationDatasetOut = { ...NARXSTAT, price_types: NARXSTAT.price_types.filter((p) => p.geography === 'district') }
+    const base = api()
+    const calls = stubApi((url) =>
+      url.pathname.endsWith('/observations/datasets') && url.searchParams.has('product_id') ? { body: [districtOnly] } : base(url),
+    )
+    renderAt('/hududlar')
+    expect(await screen.findByText('Manba bu mahsulotni hududlar bo‘yicha emas, faqat tumanlar bo‘yicha e’lon qiladi: hududni tanlang.')).toBeTruthy()
+    const table = screen.getByRole('table', { name: 'Shakar · hududni tanlang' })
+    expect(within(table).getAllByText('faqat tuman darajasida')).toHaveLength(14)
+    expect(within(table).queryByText('kuzatuv yo‘q')).toBeNull()
+    fireEvent.click(within(table).getByRole('button', { name: 'Andijon' }))
+    expect(await districtTable('Andijon viloyati')).toBeTruthy()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    // Neither the republic, the header nor the region level asked for region rows.
+    expect(calls.filter((u) => u.pathname.endsWith('/observations/regions'))).toHaveLength(0)
+  })
+
   it('puts the region’s own row above its districts only when it shares their published unit', async () => {
     stubApi(api({ regions: (url) => ({ body: regionsResult({ period: url.searchParams.get('period'), published: true }) }) }))
     renderAt('/hududlar?viloyat=1726')

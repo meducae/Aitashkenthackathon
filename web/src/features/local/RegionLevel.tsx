@@ -9,7 +9,7 @@ import { ApiProblem, problemMessage } from '../../api/client'
 import type { ObservationDatasetOut } from '../../api/generated/contracts'
 import { EmptyState, ErrorState, Notice, Skeleton } from '../../design-system/components'
 import { ResultLimitations } from '../shared/ResultLimitations'
-import { regionPriceType, useDistrictObservations, useRegionObservations } from './api'
+import { useDistrictObservations, useRegionObservations, useRegionPriceType } from './api'
 import { CityContext } from './CityContext'
 import { DateStrip } from './DateStrip'
 import { DemoPath } from './DemoPath'
@@ -91,7 +91,8 @@ export function RegionLevel({
   const shownDay = period ? (sourceDates.get(period) ?? period) : null
 
   // The stat agency's own row of the region for the same period (no request before the period is known).
-  const regionValues = useRegionObservations(dataset.dataset_id, productKey, period ? regionPriceType(dataset) : null, period)
+  const { priceType: regionType } = useRegionPriceType(dataset, productKey)
+  const regionValues = useRegionObservations(dataset.dataset_id, productKey, period ? regionType : null, period)
   const benchmark = useMemo<TableBenchmark | null>(() => {
     const own = regionValues.data?.rows.find((r) => r.soato === region.soato)
     const shown = benchmarkOf(own, atRows, published)

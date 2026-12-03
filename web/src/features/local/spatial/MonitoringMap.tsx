@@ -18,7 +18,7 @@ import { EmptyState, IconButton, Notice, Skeleton } from '../../../design-system
 import { formatPercent } from '../../../lib/format'
 import { setTerminalHover, useTerminalState } from '../../../workspace/terminal'
 import { DataClassBadge } from '../../shared/DataClassBadge'
-import { DEFAULT_PRODUCT_ID, mapDataset, regionPriceType, useAllDatasets, useProductDatasets, useRegionObservations } from '../api'
+import { DEFAULT_PRODUCT_ID, mapDataset, useAllDatasets, useProductDatasets, useRegionObservations, useRegionPriceType } from '../api'
 import { seriesChangeBound } from '../model'
 import { DIRECTION_MARK } from '../format'
 import { MapBoundary } from '../mapSupport'
@@ -87,9 +87,9 @@ interface Hover {
 
 function MonitoringMapView({ dataset, productKey, frame, selected, height }: ViewProps) {
   const [, update] = useTerminalState()
-  const priceType = regionPriceType(dataset)
+  const { priceType, pending } = useRegionPriceType(dataset, productKey)
   const result = useRegionObservations(dataset.dataset_id, productKey, priceType, frame)
-  const loading = result.isPending && Boolean(priceType)
+  const loading = pending || (result.isPending && Boolean(priceType))
   const rows = useMemo(() => result.data?.rows ?? [], [result.data])
   const bound = seriesChangeBound(result.data?.result)
   const shown = useMemo(() => regions3D(rows, bound), [rows, bound])
@@ -110,7 +110,9 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
   const short = product?.label.split(' · ')[0] ?? productKey
   const week = result.data ? weekName(rows, result.data.period) : null
   const coverage = result.data?.result.quality?.coverage as { units_with_data?: number; units?: number } | undefined
-  const districtOnly = !priceType || (result.error instanceof ApiProblem && result.error.code === 'unknown_series')
+  const districtOnly = !pending && (!priceType || (result.error instanceof ApiProblem && result.error.code === 'unknown_series'))
+  // A product the source publishes by district only has no region value: never «kuzatuv yo‘q» for it.
+  const missing = districtOnly ? 'faqat tuman darajasida' : 'kuzatuv yo‘q'
   const selectedKey = selected ? regionBySoato(selected) : null
   const choose = (soato: string) => update({ region: soato, district: null })
   const hoverRegion = (soato: string | null) => setTerminalHover(soato ? { source: 'map', region: soato } : null)
@@ -178,7 +180,7 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
   return (
     <section className={styles.panel} aria-label={`${short}: hududlar bo‘yicha narx o‘zgarishi, 3D xarita`}>
       {card}
-      {result.isError ? (
+      {districtOnly || result.isError ? (
         <Notice tone="info" live="off" title={districtOnly ? 'Hudud qatorlari yo‘q' : 'Hudud qatorlari yuklanmadi'}>
           {districtOnly ? 'Manba bu mahsulotni faqat tumanlar bo‘yicha e’lon qiladi: xaritada balandlik yo‘q.' : problemMessage(result.error)}
         </Notice>
@@ -232,7 +234,7 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
           {hover && hoveredKey ? (
             <div className={styles.tooltip} style={tooltipAt(hover)} aria-hidden="true">
               <strong>{hoveredKey.statName}</strong>
-              <span>{hovered ? hovered.valueText : 'kuzatuv yo‘q'}</span>
+              <span>{hovered ? hovered.valueText : missing}</span>
               {hovered?.changeText && hovered.sign !== 'none' ? (
                 <span className={styles.change} data-direction={hovered.sign}>
                   {DIRECTION_MARK[hovered.sign]} {hovered.changeText}
@@ -266,7 +268,7 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
                   {key.statName}
                   <span className={styles.change} data-direction={region?.sign}>
                     {/* While a week loads nothing is claimed: «kuzatuv yo‘q» only once the week has answered. */}
-                    {loading ? '…' : region?.changeText && region.sign !== 'none' ? `${DIRECTION_MARK[region.sign]} ${region.changeText}` : 'kuzatuv yo‘q'}
+                    {loading ? '…' : region?.changeText && region.sign !== 'none' ? `${DIRECTION_MARK[region.sign]} ${region.changeText}` : missing}
                   </span>
                 </button>
               </li>
