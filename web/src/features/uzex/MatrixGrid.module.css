@@ -1,5 +1,6 @@
 /* The surveillance matrix: a spreadsheet-dense grid on flat white, hairline dividers, tabular figures. Colour follows
-   the API's flags only: amber bands group an increase episode, red marks a documented condition with its glyph. */
+   the API's flags only: green and blue give a change's direction, amber bands group an increase episode, and red marks
+   only a documented condition, with its glyph. */
 .frame {
   position: relative;
   border: var(--tz-border-width) solid var(--tz-color-border);
@@ -197,7 +198,16 @@
   white-space: nowrap;
 }
 
-.change[data-direction='down'],
+/* Market feel: a rise reads green, a fall blue (direction only, never a finding); red stays reserved for a documented
+   condition (the critical rule below is more specific and wins). Moves under the threshold and flat days stay muted. */
+.change[data-direction='up'] {
+  color: var(--tz-color-up-text);
+}
+
+.change[data-direction='down'] {
+  color: var(--tz-color-info);
+}
+
 .change[data-direction='flat'],
 .change[data-direction='small'] {
   color: var(--tz-color-ink-3);
