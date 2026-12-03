@@ -25,7 +25,7 @@ from xray.core.errors import NotFound
 from xray.core.schemas import OBSERVED_FAMILY
 from xray.modules.surveillance import service
 from xray.modules.surveillance.engine import RateTable
-from xray.modules.surveillance.rules import RuleSet
+from xray.modules.surveillance.rules import RuleSet, uz_decimal
 
 BENCHMARK_METHOD_UZ = (
     "Shu ma’lumotlar to‘plamidagi taqqoslanadigan qatorlar (bir xil mahsulot kaliti, narx turi, birlik, bozor va "
@@ -130,13 +130,13 @@ def episode_context(
     benchmark = _benchmark(v, span.before_date, span.end_date, episode.cumulative_pct)
     data_class = v.meta.provenance
     median = (
-        f"taqqoslash medianasi {benchmark.median_pct:.2f} % ({benchmark.members} ta qator)"
+        f"taqqoslash medianasi {uz_decimal(benchmark.median_pct)}% ({benchmark.members} ta qator)"
         if benchmark.median_pct is not None
         else f"taqqoslash guruhi yetarli emas ({benchmark.members} ta qator, kamida {benchmark.required} ta kerak)"
     )
     summary = (
         f"Kuzatuv epizodi {episode.episode_key}: {episode.start_date:%d.%m.%Y}–{episode.end_date:%d.%m.%Y}, "
-        f"{episode.increases} marta o‘sish, jami {episode.cumulative_pct:.2f} % "
+        f"{episode.increases} marta o‘sish, jami {uz_decimal(episode.cumulative_pct)}% "
         f"({episode.before_price} → {episode.end_price} {v.series.price_unit_label}); {median}. "
         f"Ma’lumotlar to‘plami {v.meta.dataset_id}, snapshot {snapshot_id}."
     )

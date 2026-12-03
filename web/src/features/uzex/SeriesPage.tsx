@@ -29,6 +29,7 @@ import { EPISODE_MODES } from './filters'
 import { explanationHref, jumpHref } from './jumpModel'
 import { HypothesisEntry } from '../hypotheses/entry'
 import { STATUS_LABEL, formatPrice } from './matrixModel'
+import { flagLabels } from './present'
 import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode, zoomWindow } from './seriesModel'
 import { SignalCard } from './SignalCard'
 import type { EnterpriseSeries, Episode, MonitoringRule, SurveillanceSignal } from './types'
@@ -278,7 +279,7 @@ function EpisodeAnalysis({
                     <td className={styles.num}>{formatPrice(p.price)}</td>
                     <td className={styles.num}>{formatPercent(p.change_pct, 2)}</td>
                     <td className={styles.num}>{p.change_abs ? formatDecimalString(p.change_abs, 0) : '–'}</td>
-                    <td>{(p.flags ?? []).join(', ') || '–'}</td>
+                    <td>{flagLabels(p.flags)}</td>
                     <td>
                       {(p.observation_ids ?? []).map((id) => (
                         <code key={id} className={styles.id}>

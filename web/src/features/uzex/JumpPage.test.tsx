@@ -128,7 +128,7 @@ describe('JumpPage', () => {
 
     // Source and export are one step away; the panels are stated as separate series.
     expect(screen.getAllByRole('link', { name: /www\.uzex\.uz/ }).length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: 'Excel (XLSX)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Excel (.xlsx)' })).toBeTruthy()
     expect(screen.getByText(/tovar oqimi yoki sabab bog‘liqligi ko‘rsatilmaydi/)).toBeTruthy()
     expect(screen.getByText(/ko‘rsatilgan davr 02\.01\.2024 – 08\.01\.2024/)).toBeTruthy()
   })
