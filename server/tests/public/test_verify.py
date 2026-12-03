@@ -17,6 +17,7 @@ import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 
+from xray.core.errors import UnprocessableData
 from xray.core.objectstore import LocalObjectStore
 from xray.core.timeutil import tashkent_today
 from xray.db.schema import ana, reg, src
@@ -251,3 +252,34 @@ def test_the_published_change_allows_the_sources_own_rounding_and_unsigned_perce
     ):
         report = verify(number, _Published({**notes, r[3]: bad}))
         assert not report.ok and any(not c.ok and "manba o‘zgarishi" in c.text for c in report.checks)
+
+
+class _Missing:
+    """A reader whose stored file is gone from its objects directory (e.g. run from a worktree with its own var)."""
+
+    objects_dir = "/work/tree/var/objects"
+
+    def read(self, row: Row, number: Number) -> RawValue:
+        raise UnprocessableData("Fayl topilmadi: haftalik.html", code="object_missing")
+
+
+def test_a_missing_stored_file_names_the_objects_directory() -> None:
+    report = verify(_flour(["100", "101"]), _Missing())
+    assert not report.ok
+    failed = [c.text for c in report.checks if not c.ok]
+    assert failed and all("obyektlar katalogi: /work/tree/var/objects" in t for t in failed)
+    assert all("Fayl topilmadi" in t for t in failed)
+
+
+def test_other_read_errors_do_not_name_the_directory() -> None:
+    class _Other(_Missing):
+        def read(self, row: Row, number: Number) -> RawValue:
+            raise UnprocessableData("sha256 mos emas", code="sha256_mismatch")
+
+    report = verify(_flour(["100", "101"]), _Other())
+    assert all("obyektlar katalogi" not in c.text for c in report.checks)
+
+
+def test_the_real_reader_reports_its_objects_directory(tmp_path: Any) -> None:
+    reader = DataReparse(None, None, LocalObjectStore(tmp_path / "objects"))  # type: ignore[arg-type]
+    assert reader.objects_dir == tmp_path / "objects"

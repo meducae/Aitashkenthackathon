@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -145,6 +146,11 @@ class DataReparse:
         self.files = StoredFiles(conn, store, self.settings)  # the base-rate workbook, published notes
         self._found: dict[tuple[str, str], Any] = {}
 
+    @property
+    def objects_dir(self) -> Path:
+        """Where the stored raw files are read from (named when one is missing: a worktree has its own var)."""
+        return self.store.root
+
     def prepare(self, number: Number) -> None:
         from xray.modules.sources.verify import reparse_factors, reparse_observations
 
@@ -221,6 +227,16 @@ def _published_pct(text: str) -> Decimal | None:
         return None
 
 
+def _unreadable(exc: Exception, reader: RawReader) -> str:
+    """The reason a raw file could not be read; a missing stored file names the objects directory it was looked for in
+    (run from a worktree, `var/objects` is that worktree's own and may hold none of the files)."""
+    text = str(exc)
+    objects_dir = getattr(reader, "objects_dir", None)
+    if isinstance(exc, UnprocessableData) and exc.code == "object_missing" and objects_dir is not None:
+        text += f"; obyektlar katalogi: {objects_dir}"
+    return text
+
+
 def verify(number: Number, reader: RawReader) -> Report:
     checks: list[Check] = []
     raw: dict[Row, RawValue] = {}
@@ -229,13 +245,16 @@ def verify(number: Number, reader: RawReader) -> Report:
         try:
             prepare(number)
         except (UnprocessableData, OSError, ValueError) as exc:
-            checks.append(Check(False, f"xom hujjatlarni qayta o‘qib bo‘lmadi ({exc})"))
+            checks.append(Check(False, f"xom hujjatlarni qayta o‘qib bo‘lmadi ({_unreadable(exc, reader)})"))
     for row in number.rows:
         try:
             r = reader.read(row, number)
         except (UnprocessableData, OSError, ValueError) as exc:
             checks.append(
-                Check(False, f"{row.role} {row.obs_date:%d.%m.%Y}: xom faylni o‘qib bo‘lmadi ({exc})")
+                Check(
+                    False,
+                    f"{row.role} {row.obs_date:%d.%m.%Y}: xom faylni o‘qib bo‘lmadi ({_unreadable(exc, reader)})",
+                )
             )
             continue
         raw[row] = r
