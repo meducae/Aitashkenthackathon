@@ -183,9 +183,15 @@ Notes on the states:
    - Ljung–Box p ≈ 0.02, so the residuals are autocorrelated;
    - the 95 % intervals are very wide (−43 % … +61 %).
    - Do not present the expected path as a market finding.
-3. **The caption "moslash 11.09.2026 – 11.09.2026":** it shows a one-day fit window while training uses 67 rows. The
-   field is `expected.model.fit_window` (start = end). Ask xray-dna what it means before S3 is captured; otherwise a
-   juror reads it as a one-day fit.
+3. **The caption "moslash 11.09.2026 – 11.09.2026" is wrong about its start** (answered by xray-dna, 2026-12-03 ~14:25):
+   - `fit_window.end` is right: it is the run's `model_spec.training_end`, the base period; training stops there.
+   - `fit_window.start` is the event's own baseline (`ctx.event.baseline_period.start`, set by the hypotheses
+     evaluator, `evaluators/explained.py`, `_model_reference`), not where training starts.
+   - The model trains on every observed grid period before the event, from the series' first usable period to the
+     base period: `diagnostics.training_rows` = 67 periods here, not one day. The run stores no training start today.
+   - The honest caption is the end plus the count, e.g. "o‘qitish: bazaviy davr 11.09.2026 gacha, 67 davr"
+     (UI: `ObservedExpectedBlock.tsx:159`). Not fixed: directive 12 phase A allows no product changes; the fix is
+     offered to the lead. Until then, if S3 is captured, the speaker says "trained on 67 daily periods up to 11.09".
 4. **Stale runs:** all 6 runs were computed on snapshot `snp_20261203T072313_4301c8`, older than the current
    `snp_20261203T082107_8e42ed` (xray-hypotheses). A stale badge shows in screenshots of these two cases; fresh runs
    (or the sugar case) avoid it.

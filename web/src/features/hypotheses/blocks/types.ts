@@ -42,8 +42,11 @@ export interface ExpectedEndPoint {
   endDate?: string | null
   /** The model's name and version, as the engine reports it. */
   model?: string | null
-  /** The window the model was fitted on. */
-  fitWindow?: { start: string; end: string } | null
+  /**
+   * The model's training: it ends at the base period (`end`) and covers `periods` grid periods before it. No start is
+   * served: the reference's fit_window.start is the event's own baseline, not where training begins (xray-dna).
+   */
+  training?: { end: string; periods: number | null } | null
 }
 
 export interface FactorSeries {
