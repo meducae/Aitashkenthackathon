@@ -176,6 +176,30 @@ the boundaries and the stored observations all come from the local server.
 | Offline | Disable the network after the first load: the main observation opens from the local server with no external request (DevTools network log). |
 | Keyboard and reduced motion | Reach Yashnobod and its source line with Tab, arrows and Enter only, with the OS reduced-motion setting on. |
 
+### 9.1 Result: session accept06, 2026-12-03 12:15–12:30
+
+The stack was the session's own: database `xray_accept06`, built with `xray migrate`, `xray sources seed`, `xray sources
+ingest` of the nine `narxtahlil-2026-*.csv` downloads (`--source narxstat_weekly`), `xray regulatory load` and `xray
+snapshot build --wait` (snapshot `snp_20261203T071712_dfc679`: `narxstat_weekly` 62,094 rows, `siat_3780` 5,481). The
+code was `platform/v1` at `3518f43`, with API port 8770 and web port 5190. The browser was headless Chrome 1440×1000
+driven by Playwright, with `reducedMotion: 'reduce'` (`matchMedia('(prefers-reduced-motion: reduce)')` was true) and
+no pointer input in the keyboard checks. Screenshots are in `var/design/accept06/` (not in git).
+
+| Check | Result | Evidence |
+|---|---|---|
+| −83 recomputed from the source rows | **pass** | `?region=1726&district=1726290`: 12 917 so‘m/kg, «▼ −83 so‘m», «Aniq farq: −83.333333333334 so‘m/kg (manba qatorlaridan qayta hisoblangan); butun so‘mgacha yaxlitlangan, yarmi juft songa». The sheet shows both files (`narxtahlil-2026-11-25.csv` line 4515, sha256 6da1e8441ca08dd5…; `narxtahlil-2026-11-18.csv` line 4522, 943c22bc6791072d…). Both «Manbadagi satr (o‘zgartirilmagan)» blocks open to the verbatim fields (`narx_som` 12916.666666666666 and 13000), and the sheet states «Farq shu ikki manba satridan olingan: 4515-satr 12916.666666666666 − 4522-satr 13000 = −83.333333333334 so‘m/kg». The lines and hashes match `sed -n 4515p` / `sed -n 4522p` and `shasum -a 256` on the files. `y1.png`, `y2.png` |
+| Another district updates value and source | **pass** | Keyboard path: from Yashnobod (25 Nov), ← on the date strip gave `frame=2026-11-16`; Shift+Tab to Chilonzor, then Enter, gave `?region=1726&district=1726294&frame=2026-11-16`. The sheet then read 12 400 so‘m/kg, ▼ −200 against 11 Nov, `narxtahlil-2026-11-18.csv` line 4523, sha256 943c22bc6791072d…. Value, file, line and hash changed together. Chilonzor on 25 Nov reads 12 400 at line 4516 of the 25 Nov file, and its raw row matches `sed -n 4516p`. `k2-chilonzor18.png`, `c1.png` |
+| Mismatched periods shown openly | **pass** | SIAT panel: «Davrlar mos emas: bu manba oylik (oxirgi oy okt 2026), tuman narxlari haftalik (tanlangan kuzatuv: 25-noyabr 2026). Ular bitta songa birlashtirilmaydi va bir-biridan hisoblanmaydi.» The sheet's «Davr» reads «manba sanasi 25.11.2026; tahlilda 23.11.2026 dan boshlanadigan hafta». `y1.png` |
+| Synthetic label on every view | **pass** | `?eval=1` is rewritten to `origin=synthetic`. «Diqqat: Sintetik baholash rejimi» with «Sintetik do‘konlar va ularning narxlari bu sahifada yo‘q…» stands above the product picker in five states: data (district), republic, empty (unknown product: «So‘ralgan mahsulot topilmadi»), error (observations answered 500: alert «Tuman kuzatuvlari yuklanmadi», «Qayta urinish») and loading (observations held). District data stays `aggregated_observations`. `ev-*.png` |
+| Offline | **pass (no external request)** | Twelve page loads requested nothing outside `localhost:5190`: page, boundary files, API and fonts are all local. The API calls were `auth/session`, `observations/datasets`, `geographic-markets/observations`, `observations/regions`, `observations/series` (SIAT), `sources/freshness` and `sources/lineage` ×2. A DevTools run with the network disabled was not repeated: the shared DevTools browser was in use by another session. |
+| Keyboard and reduced motion | **pass** | From `/hududlar`: 26 × Tab to «Toshkent shahri», then Enter; focus moved to the section «Toshkent shahri». Then 3 × Tab to the map label «Yashnobod: 12 917 so‘m/kg, pasayish, −83 so‘m/kg», then Enter, gave `district=1726290`, with focus kept on the label. Then 18 × Tab to «Manbadagi satr (o‘zgartirilmagan)», then Enter, opened the source row. Arrows: ← on the date strip moved one observed week (above). `k1-after-source.png` |
+
+Findings (none blocks a check):
+- With 9 weeks, the date strip overflowed at 1440 px. On load the checked week (the newest) was outside the visible
+  track, so a pointer user did not see which week was shown. Fixed in `DateStrip.tsx` (`stripScroll.ts`): the track
+  alone scrolls the checked week into view, instantly, never the page. Re-checked in the browser: scrollLeft 341, with
+  «25-noyabr» at the track's right edge. Tested in `DateStrip.test.tsx`.
+
 ## 10. 48-hour order (riskiest dependency first)
 
 1. District geometry: done. OSM accepted; COD-AB and geoBoundaries rejected for misfit.
