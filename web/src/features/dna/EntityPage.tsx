@@ -52,6 +52,8 @@ import {
   profileFor,
   resolveMode,
   scopeHref,
+  chartDecisions,
+  markerNote,
   seriesPoints,
   seriesSource,
   tableRecords,
@@ -127,7 +129,7 @@ function SeriesChart({ h, at, onSelect }: { h: DecisionHistoryOut; at: string | 
   const periods = useMemo(() => h.periods ?? [], [h.periods])
   const observed = useMemo(() => seriesPoints(periods), [periods])
   const markers = useMemo(
-    () => h.decisions.map((d) => ({ date: d.obs_date, label: `${d.direction === 'up' ? '▲' : '▼'} ${pct(d.change_pct)}` })),
+    () => chartDecisions(h.decisions).map((d) => ({ date: d.obs_date, label: `${d.direction === 'up' ? '▲' : '▼'} ${pct(d.change_pct)}` })),
     [h.decisions],
   )
   const selectedRef = periods.find((p) => p.period === at)?.observation_ids[0] ?? null
@@ -698,7 +700,7 @@ export default function EntityPage() {
         <>
           <KeyFigures h={h} />
           <WithInspector inspector={inspector}>
-            <Panel level="primary" title="Narx qatori" meta={`${formatNumber((h.periods ?? []).length)} ta davr · ${formatNumber(h.decisions.length)} ta qaror`}>
+            <Panel level="primary" title="Narx qatori" meta={`${formatNumber((h.periods ?? []).length)} ta davr · ${formatNumber(h.decisions.length)} ta qaror${markerNote(h.decisions.length)}`}>
               <SeriesChart h={h} at={at} onSelect={(date) => set('at', date)} />
             </Panel>
           </WithInspector>

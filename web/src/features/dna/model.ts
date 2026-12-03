@@ -251,3 +251,22 @@ export function seriesSource(dataClass: string, demo: boolean, datasetLabel: str
   if (dataClass !== 'synthetic_evaluation') return datasetLabel
   return demo ? `${datasetLabel} (sintetik)` : 'tashkilotchi namunasi (sintetik)'
 }
+
+/** Past this many decisions the unit's chart marks only the largest moves: a label on every decision of a long history
+ * is unreadable. The decision bars and the table keep all of them. */
+export const CHART_MARKER_LIMIT = 40
+export const CHART_MARKER_LARGEST = 12
+
+/** The decisions the unit's chart marks, in date order: all of them up to the limit, otherwise the largest moves. */
+export function chartDecisions<T extends { obs_date: string; change_pct: number }>(decisions: readonly T[]): T[] {
+  if (decisions.length <= CHART_MARKER_LIMIT) return [...decisions]
+  return [...decisions]
+    .sort((a, b) => Math.abs(b.change_pct) - Math.abs(a.change_pct))
+    .slice(0, CHART_MARKER_LARGEST)
+    .sort((a, b) => a.obs_date.localeCompare(b.obs_date))
+}
+
+/** The chart panel's note when it marks only the largest moves. */
+export function markerNote(decisions: number): string {
+  return decisions > CHART_MARKER_LIMIT ? ` · eng katta ${CHART_MARKER_LARGEST} tasi belgilangan; hammasi jadvalda` : ''
+}

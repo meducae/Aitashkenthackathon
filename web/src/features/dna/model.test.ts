@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { ApiProblem } from '../../api/client'
 import { DATASETS, decision, lineage, unitsResult } from './fixtures.test-helpers'
 import {
+  chartDecisions,
   classAllowed,
+  markerNote,
   datasetsForMode,
   decisionEvidence,
   factValue,
@@ -129,5 +131,18 @@ describe('chooseMode', () => {
     expect(seriesSource('synthetic_evaluation', false, 'Tashkilotchi namunasi')).toBe('tashkilotchi namunasi (sintetik)')
     expect(seriesSource('synthetic_evaluation', true, 'Namuna chakana')).toBe('Namuna chakana (sintetik)')
     expect(seriesSource('observed_public', false, 'uzex.uz narx darajalari')).toBe('uzex.uz narx darajalari')
+  })
+
+  it('marks every decision up to 40, otherwise the 12 largest moves in date order, and says so', () => {
+    const day = (i: number) => `2025-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`
+    const forty = Array.from({ length: 40 }, (_, i) => decision({ obs_date: day(i), change_pct: i % 2 ? 1 : -1 }))
+    expect(chartDecisions(forty)).toHaveLength(40)
+    expect(markerNote(40)).toBe('')
+    // 41 decisions: moves of ±(i+1) %, the 12 largest are the last 12 (30…41 %), signs alternating.
+    const many = Array.from({ length: 41 }, (_, i) => decision({ obs_date: day(i), change_pct: (i % 2 ? -1 : 1) * (i + 1) }))
+    const shown = chartDecisions(many)
+    expect(shown.map((d) => Math.abs(d.change_pct))).toEqual([30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41])
+    expect(shown.map((d) => d.obs_date)).toEqual([...shown.map((d) => d.obs_date)].sort())
+    expect(markerNote(41)).toBe(' · eng katta 12 tasi belgilangan; hammasi jadvalda')
   })
 })

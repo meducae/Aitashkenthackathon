@@ -8,7 +8,7 @@ import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import EnterprisesPage from './EnterprisesPage'
 import EntityPage from './EntityPage'
-import { DATASETS, dataset, history, lineage, unitsResult } from './fixtures.test-helpers'
+import { DATASETS, dataset, decision, history, lineage, unitsResult } from './fixtures.test-helpers'
 
 // ECharts cannot draw in jsdom: the chart is a labelled image here; its values table stays real.
 vi.mock('../../charts/PriceChart', () => ({
@@ -156,6 +156,14 @@ describe('EnterprisesPage', () => {
 
 describe('EntityPage', () => {
   const path = '/korxonalar/E1?dataset=retail_shelf&product=sugar'
+
+  it('marks only the largest moves on a long history and says the table keeps every decision', async () => {
+    const day = (i: number) => `2025-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`
+    const decisions = Array.from({ length: 41 }, (_, i) => decision({ obs_date: day(i), change_pct: i + 1 }))
+    stubApi((url) => (url.pathname.endsWith('/decision-history') ? { body: history({ decisions }) } : routes(url)))
+    renderAt(path)
+    expect(await screen.findByText(/41 ta qaror · eng katta 12 tasi belgilangan; hammasi jadvalda/)).toBeTruthy()
+  })
 
   it('names its source under the series: the organizer sample by name, an observed dataset by its label', async () => {
     const sample = { dataset_id: 'uzex_registry_sample', dataset_label: 'Tashkilotchi namunasi', provenance: 'synthetic_evaluation' as const, demo: false }
