@@ -9,7 +9,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { AREA_SOURCE, createChoropleth, loadBoundaries, setAreaState, type BoundaryFeature } from '../choropleth'
 import { token } from '../colors'
 import { DIRECTION_MARK } from '../format'
-import { bounds, labelPoint } from '../geometry'
+import { bounds, labelPoint, planarArea } from '../geometry'
+import { collapsedLabels } from '../labelLayout'
 import { REGION_BOUNDARIES_SHA256, REGION_BOUNDARIES_URL, regionByRelation, UZBEKISTAN_REGIONS } from '../regions'
 import type { Region3D } from './regions3d'
 import styles from './Map3D.module.css'
@@ -60,10 +61,26 @@ export default function Map3DCanvas({ regions, selected, resetKey, onOpen, onHov
   const features = useRef<BoundaryFeature[]>([])
   const home = useRef<{ center: LngLat; zoom: number } | null>(null)
   const markers = useRef<Marker[]>([])
+  const labels = useRef(new Map<string, HTMLElement>())
+  const areas = useRef(new Map<string, number>())
   const [loaded, setLoaded] = useState(false)
   const open = useEffectEvent((soato: string) => onOpen(soato))
   const hover = useEffectEvent((soato: string | null, point: { x: number; y: number } | null) => onHover(soato, point))
   const fail = useEffectEvent((reason: string) => onFailure(reason))
+  // No two full labels overlap: larger regions keep theirs, smaller ones give way to a dot (labelLayout.ts); the hover
+  // tooltip and the host's list carry every value.
+  const layout = useEffectEvent(() => {
+    const el = container.current
+    if (!el || labels.current.size === 0) return
+    for (const label of labels.current.values()) label.dataset.collapsed = 'false'
+    const frame = el.getBoundingClientRect()
+    const boxes = [...labels.current].map(([soato, label]) => {
+      const box = label.getBoundingClientRect()
+      return { id: soato, left: box.left, top: box.top, right: box.right, bottom: box.bottom, priority: areas.current.get(soato) ?? 0 }
+    })
+    const dots = collapsedLabels(boxes, { left: frame.left, top: frame.top, right: frame.right, bottom: frame.bottom }, selected)
+    for (const [soato, label] of labels.current) label.dataset.collapsed = String(dots.has(soato))
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -119,6 +136,8 @@ export default function Map3DCanvas({ regions, selected, resetKey, onOpen, onHov
             })
             current.jumpTo({ pitch: PITCH_3D })
             home.current = { center: current.getCenter(), zoom: current.getZoom() }
+            current.on('moveend', () => layout())
+            current.on('resize', () => layout())
             setLoaded(true)
           })
           map.current = current
@@ -153,12 +172,16 @@ export default function Map3DCanvas({ regions, selected, resetKey, onOpen, onHov
     const current = map.current
     if (!current || !loaded) return
     for (const marker of markers.current) marker.remove()
+    labels.current = new Map()
     markers.current = features.current.flatMap((feature) => {
       const key = regionByRelation(feature.properties.osm_id)
       if (!key) return []
       const element = labelElement(key.label, regions.get(key.soato))
+      labels.current.set(key.soato, element)
+      areas.current.set(key.soato, planarArea(feature.geometry))
       return [new Marker({ element, anchor: 'center' }).setLngLat(labelPoint(feature.geometry)).addTo(current)]
     })
+    layout()
   }, [regions, loaded])
 
   useEffect(() => {
