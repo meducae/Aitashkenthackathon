@@ -3,20 +3,15 @@ import { Outlet, useLocation } from 'react-router'
 import { PRODUCT_NAME } from './content'
 import { SiteFooter, SiteHeader } from './components/SiteChrome'
 
-/** Public pages (intro home, methodology, design kit) with the intro's dark theme, header and footer. */
+/** Public pages (the design kit) with the intro's dark theme, header and footer. */
 export default function App() {
   const { pathname, hash } = useLocation()
   const route = pathname.replace(/\/$/, '')
-  const isMethod = route === '/metodologiya'
   const isDesign = route === '/dizayn'
 
   useEffect(() => {
-    document.title = isMethod
-      ? `Metodologiya · ${PRODUCT_NAME}`
-      : isDesign
-        ? `Dizayn to‘plami · ${PRODUCT_NAME}`
-        : `${PRODUCT_NAME} · Raqobat tahlili`
-  }, [isMethod, isDesign])
+    document.title = isDesign ? `Dizayn to‘plami · ${PRODUCT_NAME}` : `${PRODUCT_NAME} · Raqobat tahlili`
+  }, [isDesign])
 
   // Deep links (/#jarayon): the section exists only after render, so scroll once the page has rendered.
   useEffect(() => {

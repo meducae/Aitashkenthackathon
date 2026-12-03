@@ -4,7 +4,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cameFromEntry, FROM_INTRO, FROM_SIGN_IN } from '../app/introHandover'
 import { footer, PRODUCT_NAME } from '../content'
-import { LEAVE_FALLBACK_MS, LoginPage, RAIL_COLLAPSED_KEY } from './LoginPage'
+import { RAIL_COLLAPSED_KEY } from '../workspace/railPrefs'
+import { LEAVE_FALLBACK_MS, LoginPage } from './LoginPage'
 
 vi.mock('../intro/introPolicy', () => ({
   readIntroEnvironment: () => ({ search: '', isDev: false, reducedMotion: false, saveData: false, webgl: false }),
