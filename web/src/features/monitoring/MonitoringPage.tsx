@@ -36,6 +36,7 @@ import { freshnessOf, type FreshnessOut, useFreshness } from '../shared/sourcesA
 import { isNoSnapshot, useDatasets, useEpisodes, useOpenCasesForSignals, useSignals } from '../uzex/api'
 import { PRIORITY } from '../uzex/present'
 import type { Episode, EpisodeQuery, SignalQuery, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
+import { LazyMarketWatchPanel } from '../intl'
 import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
 import {
@@ -172,6 +173,9 @@ export default function MonitoringPage() {
       />
       <PageGrid>
         <MarketPanels productKey={filters.product} onProductChange={(product) => update({ product })} />
+        <Region span={12}>
+          <LazyMarketWatchPanel />
+        </Region>
         {surveillancePanels}
         {canSources && (
           <Region span={8}>
