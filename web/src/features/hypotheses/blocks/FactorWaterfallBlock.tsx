@@ -41,6 +41,12 @@ const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : nu
 export function FactorWaterfallBlock({ explanation: ex, title, headingLevel }: FactorWaterfallBlockProps) {
   const d = decompositionOf(ex)
   const sumCheck = ex.diagnostics?.['decomposition_check']
+  // A factor the model left unevaluated, with no contribution, is a name rather than a row of dashes; one the
+  // explanation lists as unavailable is named once, with its reason, under «Hisobga olinmagan omillar».
+  const unavailable = new Set(ex.unavailable_variables.map((u) => u['factor']))
+  const idleFactor = (f: (typeof ex.factors)[number]) => f.evidence_state === 'not_evaluated' && f.contribution_pct == null
+  const assessed = ex.factors.filter((f) => !idleFactor(f))
+  const idle = ex.factors.filter((f) => idleFactor(f) && !unavailable.has(f.factor))
   return (
     <div className={styles.block}>
       {title && <BlockHeading level={headingLevel}>{title}</BlockHeading>}
@@ -68,48 +74,55 @@ export function FactorWaterfallBlock({ explanation: ex, title, headingLevel }: F
           Model to‘g‘ri dekompozitsiya bermadi: sharshara chizilmaydi, omillar alohida taqqoslanadi.
         </Notice>
       )}
-      <div className={styles.frame} role="region" aria-label="Omillar taqqoslanishi" tabIndex={0}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col">Omil</th>
-              <th scope="col">Dalil holati</th>
-              <th scope="col" className={styles.num}>
-                Hissa
-              </th>
-              <th scope="col" className={styles.num}>
-                Oraliq, log-punkt
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {ex.factors.map((f) => {
-              const label = text(f.details['label_uz']) ?? f.factor
-              const state = text(f.details['state_uz']) ?? f.evidence_state
-              const minor = Boolean(f.details['minor_contribution'])
-              return (
-                <tr key={f.factor}>
-                  <th scope="row">
-                    {label} <span className={styles.muted}>· {CLASS_UZ[f.factor_class] ?? f.factor_class}</span>
-                  </th>
-                  <td>
-                    <Badge size="sm" tone={STATE_TONE[f.evidence_state] ?? 'neutral'}>
-                      {state}
-                    </Badge>
-                    {minor && <span className={styles.muted}> · kichik hissa</span>}
-                  </td>
-                  <td className={styles.num}>{f.contribution_pct == null ? '–' : formatPercent(f.contribution_pct, 2)}</td>
-                  <td className={styles.num}>
-                    {f.interval?.ci_low != null && f.interval.ci_high != null
-                      ? `${formatNumber(100 * f.interval.ci_low, 1)} … ${formatNumber(100 * f.interval.ci_high, 1)}${f.interval.level != null ? ` (${formatNumber(f.interval.level * 100)} %)` : ''}`
-                      : '–'}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      {assessed.length > 0 && (
+        <div className={styles.frame} role="region" aria-label="Omillar taqqoslanishi" tabIndex={0}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th scope="col">Omil</th>
+                <th scope="col">Dalil holati</th>
+                <th scope="col" className={styles.num}>
+                  Hissa
+                </th>
+                <th scope="col" className={styles.num}>
+                  Oraliq, log-punkt
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {assessed.map((f) => {
+                const label = text(f.details['label_uz']) ?? f.factor
+                const state = text(f.details['state_uz']) ?? f.evidence_state
+                const minor = Boolean(f.details['minor_contribution'])
+                return (
+                  <tr key={f.factor}>
+                    <th scope="row">
+                      {label} <span className={styles.muted}>· {CLASS_UZ[f.factor_class] ?? f.factor_class}</span>
+                    </th>
+                    <td>
+                      <Badge size="sm" tone={STATE_TONE[f.evidence_state] ?? 'neutral'}>
+                        {state}
+                      </Badge>
+                      {minor && <span className={styles.muted}> · kichik hissa</span>}
+                    </td>
+                    <td className={styles.num}>{f.contribution_pct == null ? '–' : formatPercent(f.contribution_pct, 2)}</td>
+                    <td className={styles.num}>
+                      {f.interval?.ci_low != null && f.interval.ci_high != null
+                        ? `${formatNumber(100 * f.interval.ci_low, 1)} … ${formatNumber(100 * f.interval.ci_high, 1)}${f.interval.level != null ? ` (${formatNumber(f.interval.level * 100)} %)` : ''}`
+                        : '–'}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {idle.length > 0 && (
+        <p className={styles.note}>
+          Baholanmagan omillar ({formatNumber(idle.length)}): {idle.map((f) => text(f.details['label_uz']) ?? f.factor).join(', ')}.
+        </p>
+      )}
       {ex.unavailable_variables.length > 0 && (
         <>
           <p className={styles.note}>Hisobga olinmagan omillar:</p>

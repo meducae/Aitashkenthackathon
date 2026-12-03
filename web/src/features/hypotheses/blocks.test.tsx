@@ -5,6 +5,7 @@ import '../../design-system/testing/render'
 import {
   actionProps,
   EvidenceInspectorBlock,
+  FactorWaterfallBlock,
   HypothesisMatrixBlock,
   inspectorProps,
   InvestigationActionBlock,
@@ -14,6 +15,8 @@ import {
   matrixProps,
   NotesBlock,
   notesFromEvaluation,
+  ObservedExpectedBlock,
+  observedExpectedProps,
   notesFromRecords,
   PERCENT_FROM_BASE,
   runPathsProps,
@@ -23,7 +26,7 @@ import {
 } from './blocks'
 import type { AnalystEvidenceOut, CounterfactualComparison } from '../../api/generated/contracts'
 import { Comparison } from './CounterfactualLab'
-import { ACTIONS, EVALUATION, explanation, GRAPH, MATRIX, request } from './fixtures.test-helpers'
+import { ACTIONS, EVALUATION, explanation, GRAPH, MATRIX, oe, request, row, RUN } from './fixtures.test-helpers'
 
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
@@ -73,6 +76,91 @@ describe('shared blocks on plain data', () => {
     rerender(<InvestigationActionBlock {...actionProps(actions)} onReview={review} />)
     fireEvent.click(within(list.children[0] as HTMLElement).getAllByRole('button', { name: 'So‘ralgan' })[0])
     expect(review).toHaveBeenCalledWith('a', 'requested')
+  })
+
+  it('lets a method id break only after its dots, keeping its text whole', () => {
+    render(<HypothesisMatrixBlock {...matrixProps({ ...MATRIX, rows: [row({ hypothesis_id: 'H01', method_id: 'explanation.exchange_rate_pass_through', method_version: '1.0.0' })] })} filters={false} />)
+    const table = screen.getByRole('region', { name: 'Gipotezalar jadvali' })
+    const code = within(table).getByText((_, el) => el?.tagName === 'CODE' && el.textContent === 'explanation.exchange_rate_pass_through@1.0.0')
+    expect(code.querySelectorAll('wbr')).toHaveLength(1)
+  })
+
+  it('keeps the factor table to assessed factors and names each unevaluated one once', () => {
+    const base = explanation(true)
+    const idle = (factor: string, label: string) => ({
+      factor,
+      factor_class: 'internal' as const,
+      evidence_state: 'not_evaluated' as const,
+      contribution_log: null,
+      contribution_pct: null,
+      interval: null,
+      details: { label_uz: label },
+    })
+    const ex = {
+      ...base,
+      factors: [...base.factors, idle('inflation', 'Inflyatsiya'), idle('inventory', 'Ombor qoldiqlari')],
+      unavailable_variables: [{ factor: 'inventory', label_uz: 'Ombor qoldiqlari', missing_source: 'manba ulanmagan' }],
+    }
+    render(<FactorWaterfallBlock explanation={ex} />)
+    const table = screen.getByRole('region', { name: 'Omillar taqqoslanishi' })
+    expect(within(table).getAllByRole('row')).toHaveLength(2)
+    // Unevaluated and not listed as unavailable: named in one line. Unavailable: named once, with its reason.
+    expect(screen.getByText('Baholanmagan omillar (1): Inflyatsiya.')).toBeTruthy()
+    expect(screen.getAllByText(/Ombor qoldiqlari/)).toHaveLength(1)
+    expect(within(screen.getByRole('list', { name: 'Hisobga olinmagan omillar' })).getByText(/Ombor qoldiqlari/)).toBeTruthy()
+  })
+
+  it('maps the API’s expected path in price units, only beside a model’s end point', () => {
+    const path = [
+      { date: '2026-11-03', observed: 100, expected: 100, expected_low: 100, expected_high: 100, n_obs: 2 },
+      { date: '2026-11-05', observed: null, expected: 101.5, expected_low: 98, expected_high: 105, n_obs: 0 },
+    ]
+    const props = observedExpectedProps({ ...oe(true), expected_path: path })
+    // Kept as the API gives it: a missing period stays missing, nothing is interpolated.
+    expect(props.expectedPath).toEqual([
+      { date: '2026-11-03', value: 100, low: 100, high: 100 },
+      { date: '2026-11-05', value: 101.5, low: 98, high: 105 },
+    ])
+    expect(observedExpectedProps({ ...oe(false), expected_path: path }).expectedPath).toEqual([])
+    expect(observedExpectedProps(oe(true)).expectedPath).toEqual([])
+  })
+
+  it('names the model once and states the residual in one line, never as a probability', () => {
+    const props = observedExpectedProps(oe(true))
+    expect(props.expected?.model).toBe('price_explanation expl 1.1.0')
+    const named = observedExpectedProps({ ...oe(true), expected: { ...oe(true).expected!, model: { kind: 'price_explanation', id: 'e', model_version: 'price_explanation/1.1.0' } } })
+    expect(named.expected?.model).toBe('price_explanation/1.1.0')
+    const { container } = render(<ObservedExpectedBlock {...props} />)
+    expect(screen.getByText(/omillar izohlamagan qism, kelishuv yoki qonunbuzarlik isboti emas/)).toBeTruthy()
+    // The interval is named as a prediction interval and explicitly not an event probability; no probability is stated.
+    expect(screen.getByText(/95 % bashorat oralig‘i, hodisa ehtimoli emas/)).toBeTruthy()
+    expect(container.textContent).not.toMatch(/ehtimol(i|lik)? *[:=]|\d+(,\d+)? *% *ehtimol|\(ehtimol emas\)/)
+  })
+
+  it('badges a retrospective row only when the run-level notice does not already cover every row', () => {
+    const rows = [row({ hypothesis_id: 'H01', retrospective: true }), row({ hypothesis_id: 'H02', retrospective: false })]
+    const retroRun = { ...RUN, retrospective: true, retrospective_reasons_uz: ['kechikkan fayl'] }
+    const { rerender } = render(<HypothesisMatrixBlock {...matrixProps({ ...MATRIX, run: retroRun, rows })} filters={false} />)
+    const table = () => screen.getByRole('region', { name: 'Gipotezalar jadvali' })
+    const badged = () => within(table()).queryAllByText('retrospektiv').map((b) => b.closest('tr')?.querySelector('th')?.textContent ?? '')
+    expect(badged()).toHaveLength(1)
+    expect(badged()[0]).toMatch(/^H01/)
+    rerender(<HypothesisMatrixBlock {...matrixProps({ ...MATRIX, run: retroRun, rows: rows.map((r) => ({ ...r, retrospective: true })) })} filters={false} />)
+    expect(badged()).toHaveLength(0)
+    expect(screen.getByText('Sabablar (1)')).toBeTruthy()
+  })
+
+  it('keeps the history toggle in the request’s action row and opens the history on demand', () => {
+    const history = [{ at: '2026-12-01T09:00:00Z', actor: null, from_status: 'proposed' as const, to_status: 'requested' as const, note: 'Xat yuborildi', evidence_id: null }]
+    const actions = { ...ACTIONS, evidence_requests: [request({ request_id: 'a', priority_rank: 1, history })] }
+    render(<InvestigationActionBlock {...actionProps(actions)} onReview={() => {}} />)
+    const item = screen.getByRole('list', { name: 'Dalil so‘rovlari' }).children[0] as HTMLElement
+    const toggle = within(item).getByRole('button', { name: 'Tarix (1)' })
+    expect(toggle.parentElement).toBe(within(item).getAllByRole('button', { name: 'So‘ralgan' })[0].parentElement)
+    expect(within(item).queryByText(/Xat yuborildi/)).toBeNull()
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(within(item).getByText(/Xat yuborildi/)).toBeTruthy()
   })
 
   const run = (id: string, role: string, freq: 'day' | 'week' = 'week'): RunPathsLike => ({
