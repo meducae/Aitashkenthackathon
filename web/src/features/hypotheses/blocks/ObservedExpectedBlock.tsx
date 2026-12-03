@@ -156,7 +156,9 @@ export function ObservedExpectedBlock(props: ObservedExpectedBlockProps) {
             {expected.baseDate && expected.endDate ? `${formatDate(expected.baseDate)} – ${formatDate(expected.endDate)}` : ''}
             {movement ? ` · ${formatNumber(movement.level * 100)} % bashorat oralig‘i, hodisa ehtimoli emas` : ''}
             {expected.model ? ` · ${expected.model}` : ''}
-            {expected.fitWindow ? ` · moslash ${formatDate(expected.fitWindow.start)} – ${formatDate(expected.fitWindow.end)}` : ''}
+            {expected.training
+              ? ` · o‘qitish: bazaviy davr ${formatDate(expected.training.end)} gacha${expected.training.periods != null ? `, ${formatNumber(expected.training.periods)} davr` : ''}`
+              : ''}
           </p>
         </>
       )}

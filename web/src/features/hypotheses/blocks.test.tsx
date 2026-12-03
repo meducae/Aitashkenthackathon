@@ -200,6 +200,14 @@ describe('shared blocks on plain data', () => {
     expect(p.decimals).toBe(2)
   })
 
+  it('states the training as the base period it ends at and its periods, never the event baseline as a start', () => {
+    const base = oe(true)
+    const model = { kind: 'price_explanation' as const, id: 'e', model_version: 'price_explanation/1.1.0', fit_window: { start: '2026-09-11', end: '2026-09-11' }, diagnostics: { training_rows: 67 } }
+    render(<ObservedExpectedBlock {...observedExpectedProps({ ...base, expected: { ...base.expected!, model } })} />)
+    expect(screen.getByText(/o‘qitish: bazaviy davr 11\.09\.2026 gacha, 67 davr/)).toBeTruthy()
+    expect(screen.queryByText(/moslash/)).toBeNull()
+  })
+
   it('names the model once and states the residual in one line, never as a probability', () => {
     const props = observedExpectedProps(oe(true))
     expect(props.expected?.model).toBe('price_explanation expl 1.1.0')
