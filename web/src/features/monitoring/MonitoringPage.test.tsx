@@ -122,6 +122,7 @@ const routes: Handler = (url) => {
     // The catalogue (no product filter) and a product's datasets (ProductDynamics) come from the same endpoint.
     return { body: url.searchParams.get('product_id') ? [QUOTES, NARXSTAT] : [QUOTES, NARXSTAT] }
   }
+  if (p.endsWith('/surveillance/events')) return { body: { items: [], total: 0, limit: 5, offset: 0 } }
   if (p.endsWith('/observations/regions')) return { body: REGIONS }
   if (p.endsWith('/observations/series')) return { body: seriesResult() }
   if (p.endsWith('/sources/data-freshness')) return { body: DATA_FRESHNESS }
@@ -362,12 +363,14 @@ describe('MonitoringPage', () => {
     expect(calls.some((u) => u.pathname.endsWith('/price-episodes') && u.searchParams.get('dataset_id') === 'uzex_sugar')).toBe(false)
   })
 
-  it('opens map-first: the selection, then the map with the signal queue beside it, and the rest under «Batafsil»', async () => {
+  it('opens map-first: the selection, then the map with the investigation queue beside it, and the rest under «Batafsil»', async () => {
     stubApi(routes)
     renderAt('/monitoring')
     const map = await screen.findByRole('region', { name: 'Hududlar xaritasi' })
-    const queue = await screen.findByRole('region', { name: 'Tekshiruv ustuvorliklari' })
+    const queue = await screen.findByRole('region', { name: 'Tekshiruv navbati' })
     const details = screen.getByRole('region', { name: 'Batafsil' })
+    // The rule signals with their cases stay under «Batafsil».
+    expect(details.contains(await screen.findByRole('region', { name: 'Tekshiruv ustuvorliklari' }))).toBe(true)
     const selection = screen.getByRole('group', { name: 'Tanlov' })
     const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(before(selection, map)).toBe(true)

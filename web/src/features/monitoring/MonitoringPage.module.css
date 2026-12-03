@@ -404,3 +404,94 @@
     animation: none;
   }
 }
+
+/* The investigation queue beside the map: a list, not a stack of cards (directive 15 §4). */
+.queue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  min-width: 0;
+}
+
+.queueHead {
+  display: grid;
+  gap: var(--tz-space-1);
+}
+
+.queueTitle {
+  margin: 0;
+  font: var(--tz-type-panel-title);
+  color: var(--tz-color-ink);
+}
+
+.queueMetaLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2);
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+}
+
+.queueNote {
+  margin: 0;
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-body);
+}
+
+.queueSubhead {
+  margin: var(--tz-space-2) 0 0;
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-label);
+}
+
+.queueList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--tz-border-width) solid var(--tz-color-border-subtle);
+}
+
+.queueItem {
+  display: grid;
+  gap: var(--tz-space-1);
+  padding-block: var(--tz-space-2);
+  border-bottom: var(--tz-border-width) solid var(--tz-color-border-subtle);
+}
+
+.queueItem[data-selected] {
+  border-inline-start: 2px solid var(--tz-color-primary);
+  padding-inline-start: var(--tz-space-2);
+}
+
+.queueRow {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  cursor: pointer;
+  color: var(--tz-color-ink);
+}
+
+.queueRow:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.queueEntity {
+  font-weight: var(--tz-weight-semibold);
+}
+
+.queueMeta,
+.queueFigures {
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.queueEvidence,
+.queueAll {
+  justify-self: start;
+}

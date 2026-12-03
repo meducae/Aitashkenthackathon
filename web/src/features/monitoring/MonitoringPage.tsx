@@ -7,6 +7,7 @@
  * sample through the same services, each marked "Namuna maʼlumot" (README decision 53); no panel mixes the two.
  */
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import type { DataFreshnessOut } from '../../api/generated/openapi'
 import { useAuth } from '../../app/auth'
@@ -41,6 +42,7 @@ import { LazyMonitoringMap3D } from '../local/spatial/LazyMonitoringMap3D'
 import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
 import { Observation } from './Observation'
+import { Queue } from './Queue'
 import { SelectionRow } from './SelectionRow'
 import {
   FRESHNESS_STATUS,
@@ -49,11 +51,13 @@ import {
   freshnessStatus,
   lastObservation,
   monitoringSelection,
+  SCOPE_LABEL,
   sampleCases,
   seriesLabel,
   signalHref,
   surveillancePool,
   type MonitoringParams,
+  type SurveillanceScope,
 } from './model'
 import styles from './MonitoringPage.module.css'
 import { useTerminalState } from '../../workspace/terminal'
@@ -86,6 +90,9 @@ export default function MonitoringPage() {
   // One state for the page and its map (decision 62); legacy keys (`dataset`, `eval`, `product`) are read as theirs.
   const [terminal, updateTerminal] = useTerminalState()
   const filters = monitoringSelection(terminal)
+  // The scope the queue counts (and the KPIs and ranking): page-local, «Barcha birja shartnomalari» by default.
+  const [search] = useSearchParams()
+  const scope: SurveillanceScope = search.get('scope') === 'social_basket' ? 'social_basket' : 'all'
   const update = (change: Partial<MonitoringParams>) =>
     updateTerminal(
       {
@@ -179,7 +186,13 @@ export default function MonitoringPage() {
             <LazyMonitoringMap3D />
           </Suspense>
         </section>
-        <div className={styles.heroQueue}>{surveillance ? <LeadsPanel surveillance={surveillance} /> : surveillanceState}</div>
+        <div className={styles.heroQueue}>
+          {surveillance ? (
+            <Queue dataset={surveillance.dataset} demo={surveillance.demo} scope={scope} scopeLabel={SCOPE_LABEL[scope]} />
+          ) : (
+            surveillanceState
+          )}
+        </div>
       </div>
       <StatusStrip
         surveillance={surveillance}
@@ -203,9 +216,14 @@ export default function MonitoringPage() {
             <LazyMarketWatchPanel />
           </Region>
           {surveillance && (
-            <Region span={12}>
-              <EpisodesPanel surveillance={surveillance} freshness={freshness} />
-            </Region>
+            <>
+              <Region span={7}>
+                <EpisodesPanel surveillance={surveillance} freshness={freshness} />
+              </Region>
+              <Region span={5}>
+                <LeadsPanel surveillance={surveillance} />
+              </Region>
+            </>
           )}
           {canSources && (
             <Region span={8}>
