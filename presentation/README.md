@@ -1,0 +1,106 @@
+# Presentation (directive 12)
+
+The deck for the FairTech AI-11 pitch, owned by xray-landing. The directive is `var/directives/12-presentation.md`, and
+the lead's scope is `var/directives/12-lead-scope.md`.
+- Evidence comes only from `docs/presentation/evidence/<area>.md`. No number appears on a slide without its source.
+- The Uzbek script, speaker notes, demo guide and Q&A live in `docs/presentation/`.
+
+## Formats
+
+| Deliverable | How it is made |
+|---|---|
+| Editable source | `deck/deck.html` + `deck/deck.css`: one `<section class="slide">` per slide at 1920 × 1080, plain HTML and CSS |
+| PDF | `tools/render.mjs`, Chrome through Playwright: vector text, fonts embedded, one 1920 × 1080 page per slide |
+| PNG | The same script: every slide at 2× (3840 × 2160) for review and for the PPTX |
+| PPTX | `tools/pptx.mjs`: each slide is its 2× render, full bleed, plus speaker notes and alt text |
+| Web | `deck/deck.html` opened full screen: arrow keys move between slides; motion is restrained and every slide is complete without it |
+
+The PPTX embeds renders, not live text. This is deliberate:
+- The deck's type, Onest and JetBrains Mono, is not installed on a presentation PC, and PowerPoint would substitute it.
+- Pixel-exact slides keep every number, unit and Uzbek character exactly as verified.
+- The HTML is the editable source, and the PDF is the reliable fallback.
+
+## Art direction
+
+**Idea: the evidence ledger.**
+- The product turns fragmented observations into investigations, so the deck shows the same discipline. Every claim
+  carries its proof line: a monospace citation naming the endpoint, snapshot, run or test it comes from.
+- That line is the one recurring motif, and it is functional, not decorative.
+- Compositions vary slide by slide: full-bleed product screens, oversized statements, one dominant chart, a cinematic
+  Mezon frame, a minimal diagram.
+- No cards everywhere, no bento grids, no glass, no gradients, no glow, no stock imagery.
+
+**Typography.** There are two families, both already in the product, both under the SIL OFL 1.1 licence, with provenance in
+`web/public/fonts/PROVENANCE.md`. Fonts are referenced from `web/public/fonts` and never copied without their licences.
+- **Onest** (variable, 100–900): display and text.
+  - Measured coverage: Uzbek Latin ʻ ʼ (U+02BB, U+02BC), Uzbek Cyrillic, and `tnum` tabular figures for every number.
+  - Display sizes are set heavy and tight (800, −0.04 em).
+  - Text is set at 400–500, never below 24 px on a 1920 slide.
+- **JetBrains Mono**: the proof lines, provenance labels, endpoints, run ids and units in tables. Set in small caps
+  style, with wide tracking.
+
+**Colour.** Taken from the product tokens (`web/src/design-system/tokens.css`) and the FairTech site, which was inspected
+on 3 Dec 2026: night #05152b and #040e2e, ice #74d8ff, cobalt #0755c9, peach #a9541f, gold #ffd479.
+- Night `#06142B` dominates the opening, the terminal, the twin and the close.
+- Paper `#F3F6FB` carries the analytical slides.
+
+| Role | Light slide | Dark slide |
+|---|---|---|
+| Ink | `#0E1A2E` | `#F5F9FF` |
+| Secondary ink | `#3A4A63` | `#A9B8CF` |
+| Metadata | `#6B7C96` | `#7D8FAA` |
+| Rules | `#C9D5E6` | `#22395E` |
+| Ours, interaction (product cobalt) | `#1F4FD0` | `#74D8FF` (ice) |
+| Attention, synthetic data | `#A9541F` (copper) | `#FFD479` (gold) |
+| Price up / down (charts only) | `#00874F` / `#D12C3A` | `#3DD68C` / `#FF6B76` |
+
+**Provenance encoding** (directive §9). The same in every chart and diagram, and never colour alone: the pattern and
+the label also carry the class. The labels are the product's own (`DATA_CLASS_LABELS_UZ`).
+
+| Class | Label | Mark |
+|---|---|---|
+| observed (public, authorized) | Kuzatilgan | solid fill |
+| aggregated observations | Agregat kuzatuv | solid, lighter tint |
+| estimated parameters | Baholangan | outline only |
+| synthetic evaluation | Sintetik baholash | copper or gold diagonal hatching |
+| simulation output | Simulyatsiya | dashed outline |
+
+**State Emblem.** It is shown only as national context, never as a mark of a state service or of UZEX.
+- It always carries its credit line: "Davlat gerbi tasviri: Wikimedia Commons, jamoat mulki."
+- Permission is confirmed before any public deployment (`web/assets-src/emblem/SOURCE.md`).
+- The product is never presented as a state or UZEX service.
+
+**Mezon.** The actual model is rendered from the product (`web/src/features/mascot`), with a transparent background, at
+2048 px or more. Mezon appears on three slides at most: the AI analyst, the transition into the investigation, and the
+demo invitation.
+
+## Working outline (v0, before the evidence files)
+
+The investigation thread runs through every slide. The lead picks the example after the evidence lands; sugar is the
+candidate.
+
+| # | Purpose | Composition |
+|---|---|---|
+| 01 | Opening: competition intelligence for consumer prices | night, oversized title, emblem relief as context |
+| 02 | The analyst's manual UZEX workflow (stakeholder context, no invented figures) | typographic chain on paper |
+| 03 | Beyond monitoring: OBSERVE → UNDERSTAND → INVESTIGATE → SIMULATE → ACT | one line across the slide |
+| 04 | Market intelligence terminal | full-bleed screenshot with callouts |
+| 05 | Data foundation and provenance (real counts per class) | provenance bars |
+| 06 | Cartel screening: rules, the guard, a common shock against a subset | one dominant worked-example chart |
+| 07 | Market DNA (observed against estimated) | profile close-up |
+| 08 | Investigation hypothesis engine (the major section) | evidence ledger: supports, contradicts, missing, next action |
+| 09 | Market digital twin: structure and baseline against scenario | trajectories on night |
+| 10 | Scientific validation: the metrics actually computed | large numbers with their method |
+| 11 | AI analyst and Mezon | cinematic split |
+| 12 | Differentiation and architecture | restrained matrix, minimal diagram |
+| 13 | Live demo: QR code and URL | night, Mezon, QR code |
+
+## Build
+
+```sh
+node presentation/tools/render.mjs   # deck/deck.html → exports/png/slide-NN.png (2×) and exports/deck.pdf
+```
+
+`render.mjs` uses the Playwright already installed in `web/node_modules`, so no new dependency is needed. The PPTX and
+the QR code each need one small tool, which waits for the lead's decision: `pptxgenjs` (the pptx skill's builder) and
+`qrcode` (MIT). Both would live in `presentation/tools`, never in the product.
