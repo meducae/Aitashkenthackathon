@@ -83,7 +83,7 @@ describe('SimulationPanel (recorded calibrated sugar-market run)', () => {
     ).toBeTruthy()
     expect(within(panel).queryByText(/Hajmi kuzatilgan/)).toBeNull()
 
-    expect(within(panel).getByRole('link', { name: /Simulyatorda ochish/ }).getAttribute('href')).toBe(`/simulyator/${SCENARIO_RUN}`)
+    expect(within(panel).getByRole('link', { name: /Simulyatorda ochish/ }).getAttribute('href')).toBe(`/simulyator?origin=simulated&run=${SCENARIO_RUN}`)
   })
 
   it('says there is no current calibrated run, with the reason and next step and no result number, when none exists', async () => {
@@ -107,7 +107,7 @@ describe('SimulationPanel (recorded calibrated sugar-market run)', () => {
     renderPanel()
     expect(await screen.findByText('Joriy kalibrlangan hisob yo‘q')).toBeTruthy()
     expect(screen.getByText(/Faol kalibrlangan to‘plam yo‘q: barcha qiymatlar ssenariy farazlari\./)).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Oxirgi hisob (joriy emas)' }).getAttribute('href')).toBe(`/simulyator/${SCENARIO_RUN}`)
+    expect(screen.getByRole('link', { name: 'Oxirgi hisob (joriy emas)' }).getAttribute('href')).toBe(`/simulyator?origin=simulated&run=${SCENARIO_RUN}`)
     expect(screen.queryByRole('link', { name: 'Simulyatorni ochish' })).toBeNull()
   })
 
