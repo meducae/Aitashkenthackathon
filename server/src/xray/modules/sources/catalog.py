@@ -154,7 +154,8 @@ SOURCES: tuple[SourceSpec, ...] = (
                     "narx",
                     "manba",
                 ),
-                column_patterns=(r"^lot$",),  # optional: the contract's lot as the copy states it (2026-12-03)
+                # optional: the contract's lot as the copy states it (2026-12-03)
+                column_patterns=(r"^lot$",),
                 name_pattern=r"^uzex-.*\.csv$",
                 notes="Monitoring sahifasining CSV nusxasi (yuklanadi); ochiq 28 kunlik oyna qoidasi qo‘llanadi.",
             ),
