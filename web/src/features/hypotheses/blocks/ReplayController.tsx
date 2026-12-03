@@ -107,20 +107,22 @@ export function ReplayController({ dates, current, onStep, annotations = [], sel
         {!reduced && (
           <SegmentedControl<SpeedId> label="Ijro tezligi" size="sm" options={SPEED_OPTIONS} value={String(speed) as SpeedId} onChange={(v) => setSpeed(Number(v) as ReplaySpeed)} />
         )}
-        <label className={styles.replaySliderLabel} htmlFor={sliderId}>
-          Sana
-        </label>
-        <input
-          id={sliderId}
-          className={styles.replaySlider}
-          type="range"
-          min={0}
-          max={Math.max(last, 0)}
-          step={1}
-          value={at}
-          aria-valuetext={formatDate(current)}
-          onChange={(e) => go(Number(e.target.value))}
-        />
+        <span className={styles.replayScrub}>
+          <label className={styles.replaySliderLabel} htmlFor={sliderId}>
+            Sana
+          </label>
+          <input
+            id={sliderId}
+            className={styles.replaySlider}
+            type="range"
+            min={0}
+            max={Math.max(last, 0)}
+            step={1}
+            value={at}
+            aria-valuetext={formatDate(current)}
+            onChange={(e) => go(Number(e.target.value))}
+          />
+        </span>
       </div>
       {reduced && <p className={styles.note}>Harakatni kamaytirish yoqilgan: avtomatik ijro o‘chirilgan, sanalarni qadam-baqadam ko‘ring.</p>}
       <p className={styles.text} aria-live={running ? 'off' : 'polite'}>

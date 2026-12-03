@@ -57,12 +57,12 @@ export function parseIsoDate(value: string | null): string | null {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value ? value : null
 }
 
-const text = (value: string | null) => {
-  const t = value?.trim()
-  return t ? t : null
-}
-
-const EVENT = /^(episode|signal|event):\S+$/
+/** The same patterns as web's terminal state (web/src/workspace/terminal/state.ts), so the swap changes nothing. */
+const ID = /^[\w.:~-]{1,128}$/
+const EVENT = /^(episode|signal|event):[\w.:~-]{1,128}$/
+const id = (value: string | null) => (value !== null && ID.test(value) ? value : null)
+/** Whether a value can travel as a terminal id (a link with one that cannot would open on missing keys). */
+export const isTerminalId = (value: string) => ID.test(value)
 const ORIGINS: ReadonlySet<string> = new Set<Origin>(['observed', 'synthetic', 'simulated'])
 
 export function readReplayKeys(params: URLSearchParams): ReplayKeys {
@@ -73,19 +73,19 @@ export function readReplayKeys(params: URLSearchParams): ReplayKeys {
     from = null
     to = null
   }
-  const event = text(params.get('event'))
-  const origin = text(params.get('origin'))
+  const event = params.get('event')
+  const origin = params.get('origin')
   return {
-    dataset_id: text(params.get('dataset_id')),
-    product_key: text(params.get('product_key')),
-    price_type: text(params.get('price_type')),
+    dataset_id: id(params.get('dataset_id')),
+    product_key: id(params.get('product_key')),
+    price_type: id(params.get('price_type')),
     from,
     to,
     frame: parseIsoDate(params.get('frame')),
-    event: event && EVENT.test(event) ? event : null,
-    entity: text(params.get('entity')),
-    case: text(params.get('case')),
-    origin: origin && ORIGINS.has(origin) ? (origin as Origin) : null,
+    event: event !== null && EVENT.test(event) ? event : null,
+    entity: id(params.get('entity')),
+    case: id(params.get('case')),
+    origin: origin !== null && ORIGINS.has(origin) ? (origin as Origin) : null,
     unapplied: TERMINAL_KEYS.filter((k) => params.has(k) && !APPLIED.has(k) && !(k === 'range' && (from || to))),
   }
 }

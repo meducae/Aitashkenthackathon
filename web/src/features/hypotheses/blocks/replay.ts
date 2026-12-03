@@ -41,6 +41,9 @@ export function snapToRecorded(recorded: readonly string[], date: string): strin
   return recorded.find((d) => d >= date) ?? recorded[recorded.length - 1]
 }
 
+/** A signal's title with its series, once: surveillance's titles usually name the series already. */
+export const titleWithSeries = (title: string, label: string) => (title.includes(label) ? title : `${title} · ${label}`)
+
 export interface ReplayAnnotation {
   key: string
   date: string
@@ -63,7 +66,7 @@ export function annotationsOf(replay: ReplayLike, labels: ReadonlyMap<string, st
       const key = `signal:${s.signal_key}`
       if (seen.has(key)) continue
       seen.add(key)
-      out.push({ key, date: f.date, kind: isDataIssue(s) ? 'data_issue' : 'signal', label: `${s.title} · ${labels.get(s.series_key) ?? s.series_key}` })
+      out.push({ key, date: f.date, kind: isDataIssue(s) ? 'data_issue' : 'signal', label: titleWithSeries(s.title, labels.get(s.series_key) ?? s.series_key) })
     }
     for (const e of f.episodes) {
       const key = `episode:${e.episode_key}`
@@ -166,7 +169,8 @@ const yAxisOf = (view: ReplayView, theme: ChartTheme, show = true) => ({
   show,
   name: show ? view.unit : undefined,
   nameTextStyle: { color: theme.textMuted, fontSize: 12, align: 'left' },
-  axisLabel: { color: theme.textMuted, formatter: (v: number) => formatNumber(v) },
+  // The fixed extremes are not ticks: labelling them crowds the nearest tick.
+  axisLabel: { color: theme.textMuted, formatter: (v: number) => formatNumber(v), showMinLabel: false, showMaxLabel: false },
   splitLine: { lineStyle: { color: theme.grid } },
 })
 
@@ -194,7 +198,8 @@ export function buildReplayTimeline(
   return {
     ...base,
     animation: false,
-    grid: { left: 72, right: 16, top: 32, bottom: 24 },
+    // Room under the legend for the unit above the price axis.
+    grid: { left: 72, right: 16, top: 48, bottom: 24 },
     legend: { top: 0, left: 72, type: 'scroll', textStyle: { color: theme.textMuted, fontSize: 12 } },
     tooltip: {
       ...(base as { tooltip: object }).tooltip,
@@ -215,6 +220,8 @@ export function buildReplayTimeline(
       type: 'time',
       min: view.dates?.[0],
       max: view.dates?.[1],
+      // Dates only: a short replay never repeats one day's label at sub-day ticks.
+      minInterval: 86_400_000,
       axisLine: { lineStyle: { color: theme.axis } },
       axisLabel: { color: theme.textMuted, hideOverlap: true, formatter: timeLabel },
       splitLine: { show: false },

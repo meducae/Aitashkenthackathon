@@ -466,9 +466,18 @@ a.flowLink:focus-visible {
   font-size: var(--tz-text-sm);
 }
 
+/* The date label stays with its slider when the controls wrap. */
+.replayScrub {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: var(--tz-space-2);
+  min-width: 10rem;
+}
+
 .replaySlider {
-  flex: 1 1 12rem;
-  min-width: 8rem;
+  flex: 1 1 auto;
+  min-width: 6rem;
   accent-color: var(--tz-color-primary);
 }
 
