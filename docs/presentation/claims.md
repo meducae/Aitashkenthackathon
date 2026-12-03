@@ -248,6 +248,26 @@ is no overflow, and the PDF holds all 8 pages.
    rounding colours a change that rounds to zero as a fall.
 5. Slide 8: the test counts (see the numbers table).
 
+## Pass 3: the pitch at session/landing 08fdfd5 (final candidate)
+
+- PDF sha256 `7c0c02ac7295825ef5ba65129ebc59734e57998b07dfac8924a2d68e365314f3`, verified.
+- Pages 1, 2 and 5 render byte-identical to 5a9b9d3. Only slides 3, 4, 6, 7 and 8 changed, and each was inspected at
+  1920×1080.
+- **Verdict: PASS. No open item.**
+
+| Pass 2 nit | Now | Verdict |
+|---|---|---|
+| Slide 7: the analyst screenshot was clipped | the whole answer column, ending «…7 haftadan faqat 4 tasida kuzatuv bor.»; nothing cut | ✅ |
+| Slide 8: test counts | «testlar: server 1 500+, veb 1 000+» (1 532 server tests collected on platform/v1) | ✅ |
+| Slides 4 and 6: synthetic figures in green | 49,5 % in copper; 15/15 and 0 in gold, beside the hatched mark | ✅ |
+| Slide 6: a half-cut card | the crop starts below it, without the sidebar | ✅ |
+| Slide 3: callouts over values | the callouts sit beside their elements; the TradingView caption stays legible | ✅ |
+
+**QR:** decoded again from PDF pages 6 and 8, at full and half size: exactly `https://xray.86-106-181-114.sslip.io`. ✅
+
+**Known and non-blocking:** «Paxta yog‘i −0,00 %» in red inside the slide 3 screenshot. This is the product's rounding:
+a change that rounds to zero is coloured as a fall. xray-landing reported it to the lead.
+
 ## Still open
 
 - Re-check only the slides that change after 5a9b9d3, and repeat the QR scan on the final export.
