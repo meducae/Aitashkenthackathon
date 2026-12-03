@@ -8,8 +8,11 @@ decisions and reprocessing. Every write is audited.
 
 from __future__ import annotations
 
+import hashlib
 import re
+import tempfile
 from datetime import date
+from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -34,6 +37,7 @@ from xray.modules.fiscal.link import parse_link
 from xray.modules.fiscal.schemas import (
     FiscalDemoOut,
     FiscalSourceOut,
+    ImportErrorOut,
     ImportOut,
     MxikOut,
     ReceiptCheckIn,
@@ -43,6 +47,7 @@ from xray.modules.fiscal.schemas import (
     ReceiptLinkOut,
 )
 from xray.modules.iam.deps import client_ip, require, require_any
+from xray.modules.iam.judge_mode import DRY_RUN_NOTE
 from xray.modules.iam.service import Principal
 from xray.modules.ops import jobs
 from xray.modules.sources import ingest
@@ -150,6 +155,8 @@ def post_receipt_check(
     principal: Principal = Depends(require("fiscal.submit")),
     conn: Connection = DB,
 ) -> ReceiptCheckOut:
+    if principal.judge:
+        return _receipt_check_dry_run(conn, request, principal, body)
     result = paths.submit_receipt_check(
         conn, LocalObjectStore(get_settings().objects_dir), body, actor_id=principal.user_id
     )
@@ -163,6 +170,33 @@ def post_receipt_check(
         reliability_state=detail.reliability_state,
         signals=detail.signal_count,
         mappings_created=result["mappings_created"],
+    )
+
+
+def _receipt_check_dry_run(
+    conn: Connection, request: Request, principal: Principal, body: ReceiptCheckIn
+) -> ReceiptCheckOut:
+    """A judge persona's submission (decision 51): the real submission and evaluation inside a savepoint that is
+    rolled back, with a throwaway object store, so the outcome is exact and nothing is kept."""
+    with tempfile.TemporaryDirectory(prefix="hakam-sinov-") as tmp:
+        savepoint = conn.begin_nested()
+        try:
+            result = paths.submit_receipt_check(
+                conn, LocalObjectStore(Path(tmp)), body, actor_id=principal.user_id
+            )
+            detail = service.receipt_detail(conn, result["receipt_id"])
+        finally:
+            savepoint.rollback()
+    _audit(conn, request, principal, "fiscal.receipt_check_dry_run", "sinov",
+           {"outcome": result["outcome"], "lines": len(body.lines)})  # fmt: skip
+    return ReceiptCheckOut(
+        receipt_id="sinov",
+        outcome=result["outcome"],
+        reliability_state=detail.reliability_state,
+        signals=detail.signal_count,
+        mappings_created=result["mappings_created"],
+        dry_run=True,
+        note_uz=DRY_RUN_NOTE,
     )
 
 
@@ -190,6 +224,17 @@ def post_import(
     if len(data) > cap:
         raise too_large
     name = _safe_name(file.filename)
+    if principal.judge:  # decision 51: parsed and validated in memory, nothing stored, no job
+        parsed = paths.parse_export(data, mapping_version=mapping_version, settings=settings)
+        sha = hashlib.sha256(data).hexdigest()
+        del data
+        _audit(conn, request, principal, "fiscal.import_dry_run", "sinov",
+               {"name": name, "sha256": sha, "records": parsed.records, "errors": len(parsed.errors)})  # fmt: skip
+        return ImportOut(
+            file_id="sinov", sha256=sha, duplicate=False, job_id=None, run_id=None, dry_run=True,
+            note_uz=DRY_RUN_NOTE, records=parsed.records, receipts=len(parsed.receipts),
+            errors=[ImportErrorOut(line=e.line, code=e.code, message=e.message) for e in parsed.errors[:200]],
+        )  # fmt: skip
     row, created = paths.stage_export(
         conn, LocalObjectStore(settings.objects_dir), data, original_name=name, mapping_version=mapping_version,
         received_by=principal.user_id, settings=settings,

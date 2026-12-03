@@ -243,6 +243,7 @@ def main(argv: list[str] | None = None) -> int:
         "simulation",
         "analyst",
         "fiscal",
+        "iam",  # xray judges reset (decision 51)
         "intl",  # xray intl seed
         "investigations",
         "network",

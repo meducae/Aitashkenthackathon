@@ -55,6 +55,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/judges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hakam hisoblari (to‘qima shaxslar, faqat yoqilgan joylashuvda) */
+        get: operations["list_judges_api_v1_auth_judges_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/judge-sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hakam sifatida bir bosishda kirish (parolsiz, audit va cheklov bilan) */
+        post: operations["judge_sign_in_api_v1_auth_judge_sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -7342,6 +7376,15 @@ export interface components {
              */
             created_at: string;
         };
+        /** ImportErrorOut */
+        ImportErrorOut: {
+            /** Line */
+            line: number | null;
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
         /** ImportOut */
         ImportOut: {
             /** File Id */
@@ -7354,6 +7397,19 @@ export interface components {
             job_id: string | null;
             /** Run Id */
             run_id: string | null;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /** Note Uz */
+            note_uz?: string | null;
+            /** Records */
+            records?: number | null;
+            /** Receipts */
+            receipts?: number | null;
+            /** Errors */
+            errors?: components["schemas"]["ImportErrorOut"][];
         };
         /** IngestionErrorOut */
         IngestionErrorOut: {
@@ -7687,6 +7743,34 @@ export interface components {
             status: string;
             /** Kind */
             kind: string;
+        };
+        /**
+         * JudgePersonaOut
+         * @description A fictional judge persona (decision 51): one per IAM role, one-click sign-in, no password.
+         */
+        JudgePersonaOut: {
+            /** Role */
+            role: string;
+            /** Role Name */
+            role_name: string;
+            /** Username */
+            username: string;
+            /** Display Name */
+            display_name: string;
+            /** Description */
+            description: string;
+            /**
+             * Fictional
+             * @default true
+             */
+            fictional: boolean;
+            /** Note Uz */
+            note_uz: string;
+        };
+        /** JudgeSignInIn */
+        JudgeSignInIn: {
+            /** Role */
+            role: string;
         };
         /** KeyMetricBlock */
         KeyMetricBlock: {
@@ -10524,6 +10608,13 @@ export interface components {
             signals: number;
             /** Mappings Created */
             mappings_created: number;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /** Note Uz */
+            note_uz?: string | null;
         };
         /**
          * ReceiptDetailOut
@@ -11167,6 +11258,13 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /** Note Uz */
+            note_uz?: string | null;
         };
         /** ReviewDecision */
         ReviewDecision: {
@@ -12653,6 +12751,11 @@ export interface components {
             permissions: string[];
             /** Must Change Password */
             must_change_password: boolean;
+            /**
+             * Judge
+             * @default false
+             */
+            judge: boolean;
         };
         /** UserRef */
         UserRef: {
@@ -12935,6 +13038,7 @@ export type HypothesisRunOut = components['schemas']['HypothesisRunOut'];
 export type HypothesisRunSummary = components['schemas']['HypothesisRunSummary'];
 export type HypothesisVersionOut = components['schemas']['HypothesisVersionOut'];
 export type IdentityLinkOut = components['schemas']['IdentityLinkOut'];
+export type ImportErrorOut = components['schemas']['ImportErrorOut'];
 export type ImportOut = components['schemas']['ImportOut'];
 export type IngestionErrorOut = components['schemas']['IngestionErrorOut'];
 export type IngestionRunDetail = components['schemas']['IngestionRunDetail'];
@@ -12946,6 +13050,8 @@ export type IntlSeriesOut = components['schemas']['IntlSeriesOut'];
 export type IntlSourceInfo = components['schemas']['IntlSourceInfo'];
 export type JobOut = components['schemas']['JobOut'];
 export type JobRef = components['schemas']['JobRef'];
+export type JudgePersonaOut = components['schemas']['JudgePersonaOut'];
+export type JudgeSignInIn = components['schemas']['JudgeSignInIn'];
 export type KeyMetricBlock = components['schemas']['KeyMetricBlock'];
 export type LegendItem = components['schemas']['LegendItem'];
 export type LimitationBlock = components['schemas']['LimitationBlock'];
@@ -13244,6 +13350,73 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionInfo"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_judges_api_v1_auth_judges_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgePersonaOut"][];
+                };
+            };
+            /** @description XRAY_JUDGE_SIGNIN is off (the default). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    judge_sign_in_api_v1_auth_judge_sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JudgeSignInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionInfo"];
+                };
+            };
+            /** @description XRAY_JUDGE_SIGNIN is off (the default). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

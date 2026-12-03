@@ -95,6 +95,78 @@
     }
    }
   },
+  "/api/v1/auth/judges": {
+   "get": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Hakam hisoblari (to‘qima shaxslar, faqat yoqilgan joylashuvda)",
+    "operationId": "list_judges_api_v1_auth_judges_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/JudgePersonaOut"
+         },
+         "type": "array",
+         "title": "Response List Judges Api V1 Auth Judges Get"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "XRAY_JUDGE_SIGNIN is off (the default)."
+     }
+    }
+   }
+  },
+  "/api/v1/auth/judge-sign-in": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Hakam sifatida bir bosishda kirish (parolsiz, audit va cheklov bilan)",
+    "operationId": "judge_sign_in_api_v1_auth_judge_sign_in_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JudgeSignInIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionInfo"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "XRAY_JUDGE_SIGNIN is off (the default)."
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/auth/logout": {
    "post": {
     "tags": [
@@ -26127,6 +26199,36 @@
     ],
     "title": "IdentityLinkOut"
    },
+   "ImportErrorOut": {
+    "properties": {
+     "line": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Line"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "line",
+     "code",
+     "message"
+    ],
+    "title": "ImportErrorOut"
+   },
    "ImportOut": {
     "properties": {
      "file_id": {
@@ -26162,6 +26264,51 @@
        }
       ],
       "title": "Run Id"
+     },
+     "dry_run": {
+      "type": "boolean",
+      "title": "Dry Run",
+      "default": false
+     },
+     "note_uz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note Uz"
+     },
+     "records": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Records"
+     },
+     "receipts": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Receipts"
+     },
+     "errors": {
+      "items": {
+       "$ref": "#/components/schemas/ImportErrorOut"
+      },
+      "type": "array",
+      "title": "Errors"
      }
     },
     "type": "object",
@@ -27115,6 +27262,66 @@
      "kind"
     ],
     "title": "JobRef"
+   },
+   "JudgePersonaOut": {
+    "properties": {
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "role_name": {
+      "type": "string",
+      "title": "Role Name"
+     },
+     "username": {
+      "type": "string",
+      "title": "Username"
+     },
+     "display_name": {
+      "type": "string",
+      "title": "Display Name"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "fictional": {
+      "type": "boolean",
+      "title": "Fictional",
+      "default": true
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "role",
+     "role_name",
+     "username",
+     "display_name",
+     "description",
+     "note_uz"
+    ],
+    "title": "JudgePersonaOut",
+    "description": "A fictional judge persona (decision 51): one per IAM role, one-click sign-in, no password."
+   },
+   "JudgeSignInIn": {
+    "properties": {
+     "role": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 3,
+      "pattern": "^[a-z_]+$",
+      "title": "Role"
+     }
+    },
+    "type": "object",
+    "required": [
+     "role"
+    ],
+    "title": "JudgeSignInIn"
    },
    "KeyMetricBlock": {
     "properties": {
@@ -35421,6 +35628,22 @@
      "mappings_created": {
       "type": "integer",
       "title": "Mappings Created"
+     },
+     "dry_run": {
+      "type": "boolean",
+      "title": "Dry Run",
+      "default": false
+     },
+     "note_uz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note Uz"
      }
     },
     "type": "object",
@@ -37215,6 +37438,22 @@
       "type": "string",
       "format": "date-time",
       "title": "Created At"
+     },
+     "dry_run": {
+      "type": "boolean",
+      "title": "Dry Run",
+      "default": false
+     },
+     "note_uz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note Uz"
      }
     },
     "type": "object",
@@ -41746,6 +41985,11 @@
      "must_change_password": {
       "type": "boolean",
       "title": "Must Change Password"
+     },
+     "judge": {
+      "type": "boolean",
+      "title": "Judge",
+      "default": false
      }
     },
     "type": "object",
