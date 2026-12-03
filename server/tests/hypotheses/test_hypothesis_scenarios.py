@@ -257,6 +257,19 @@ def test_texts_an_analyst_reads_name_no_internal_reference(world: Path, evaluate
         assert found is None, (name, found.group(0) if found else None)
 
 
+def test_a_not_applicable_reason_names_labels_not_codes(world: Path, evaluate: Evaluate) -> None:
+    """Final-round copy (P1): «Birja bozori uchun qo‘llanmaydi (faqat chakana).», never «"exchange" bozor turi …»."""
+    reasons = []
+    for name, spec in EVENTS.items():
+        run = evaluate(world, spec, run_id=f"labels-{name}")
+        reasons += [
+            e.status_reason_uz for e in run.result.evaluations if e.evaluation_status == "NOT_APPLICABLE"
+        ]
+    assert any("bozori uchun qo‘llanmaydi (faqat " in r for r in reasons), reasons
+    for reason in reasons:
+        assert not re.search(r"\b[a-z]+_[a-z_]+\b|\b(exchange|wholesale|retail)\b", reason), reason
+
+
 def test_a_request_keeps_its_id_in_every_run_of_the_event(world: Path, evaluate: Evaluate) -> None:
     """The id an evaluation names (and hashes) is the stored hyp.evidence_requests id: one per event and template."""
     first = evaluate(world, EVENTS["idiosyncratic"], run_id="run-a")
