@@ -10,7 +10,7 @@
 import { useMemo, useState } from 'react'
 import { Chart } from '../../../charts/Chart'
 import { Badge, DemoBadge } from '../../../design-system/components'
-import { formatDate, formatNumber } from '../../../lib/format'
+import { formatDate, formatDecimalString, formatNumber } from '../../../lib/format'
 import { DataClassBadge } from '../../shared/DataClassBadge'
 import styles from '../HypothesesPage.module.css'
 import { PRICE_TYPE_UZ } from '../model'
@@ -190,7 +190,8 @@ function Known({ frame, labels, units }: { frame: ReplayFrameLike; labels: Reado
           <ul className={styles.list}>
             {frame.episodes.map((e) => (
               <li key={e.episode_key}>
-                {labels.get(e.series_key) ?? e.series_key} · {formatDate(e.start_date)} dan · {e.before_price} → {e.last_price} {units.get(e.series_key) ?? ''} ·{' '}
+                {labels.get(e.series_key) ?? e.series_key} · {formatDate(e.start_date)} dan · {formatDecimalString(e.before_price, 2)} → {formatDecimalString(e.last_price, 2)}{' '}
+                {units.get(e.series_key) ?? ''} ·{' '}
                 {formatNumber(e.increases)} marta oshgan · jami {formatNumber(e.cumulative_pct, 1)} % · {STATUS_UZ[e.status]}
               </li>
             ))}
