@@ -73,3 +73,8 @@ export function firstChange(row: MarketWatchRow): { pct: number; label: string }
 export function hasBenchmark(rows: readonly MarketWatchRow[]): boolean {
   return rows.some((r) => r.benchmark !== null && r.benchmark !== undefined)
 }
+
+/** The direction of a computed change, for the up and down market colours (the sign is printed too: never colour alone). */
+export function direction(pct: number): 'up' | 'down' | 'flat' {
+  return pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat'
+}
