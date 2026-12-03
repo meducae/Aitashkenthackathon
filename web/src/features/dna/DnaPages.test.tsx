@@ -150,6 +150,25 @@ describe('EnterprisesPage', () => {
     expect(toggle.hasAttribute('disabled') || toggle.getAttribute('aria-disabled') === 'true').toBe(true)
   })
 
+  it('says a product-level dataset gives no Market DNA profile, and switches to nothing else', async () => {
+    const calls = stubApi(routes)
+    renderAt('/korxonalar?dataset=siat_retail&product=sugar')
+    expect(await screen.findByText('Bu tovar uchun Market DNA profili yo‘q')).toBeTruthy()
+    expect(screen.getByText(/«SIAT chakana narxlari» mahsulot darajasida/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Sotuvchi narxlari bo‘yicha birliklar' }).getAttribute('href')).toBe('/korxonalar')
+    expect(calls.some((u) => u.pathname.includes('/market-dna/'))).toBe(false) // no other dataset's units, no redirect
+  })
+
+  it('says a product the dataset does not list has no profile, and an unknown dataset is not found', async () => {
+    stubApi(routes)
+    const first = renderAt('/korxonalar?dataset=retail_shelf&product=nope')
+    expect(await screen.findByText('Bu tovar uchun Market DNA profili yo‘q')).toBeTruthy()
+    expect(screen.getByText('«Do‘kon javon narxlari» to‘plamida bu tovarning narx qatori yo‘q.')).toBeTruthy()
+    first.unmount()
+    renderAt('/korxonalar?dataset=nope')
+    expect(await screen.findByText('Maʼlumotlar to‘plami topilmadi')).toBeTruthy()
+  })
+
   it('offers only the synthetic sample in evaluation mode, and keeps the mode in the links', async () => {
     const calls = stubApi(routes)
     renderAt('/korxonalar?eval=1')

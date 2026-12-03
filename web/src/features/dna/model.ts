@@ -280,3 +280,19 @@ export function openingType(
   if (primary && unitTypes.includes(primary)) return primary
   return datasetTypes.map((t) => t.price_type).find((t) => unitTypes.includes(t)) ?? unitTypes[0]
 }
+
+/** Why a dataset a /korxonalar link names gives no Market DNA profile here, as the page states it (never a silent
+ * switch to another dataset). `named` is the snapshot's dataset of that id, if any. */
+export function noProfileReason(
+  named: Pick<ObservationDatasetOut, 'label' | 'entity_level' | 'demo'> | undefined,
+  asked: string,
+  productLabel: string | null = null,
+): string {
+  const what = productLabel ? `«${productLabel}»: ` : ''
+  if (!named) return `«${asked}» joriy snapshotda yo‘q.`
+  if (named.entity_level !== 'seller') {
+    return `${what}«${named.label}» mahsulot darajasida: sotuvchi narx qatori yo‘q, korxona profili tuzilmaydi.`
+  }
+  if (named.demo) return 'Sintetik demo maʼlumotlar faqat simulyatsiya va baholashda ishlatiladi.'
+  return `${what}«${named.label}» joriy rejimda ko‘rsatilmaydi.`
+}

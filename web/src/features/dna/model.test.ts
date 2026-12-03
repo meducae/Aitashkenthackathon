@@ -5,6 +5,7 @@ import {
   chartDecisions,
   classAllowed,
   markerNote,
+  noProfileReason,
   openingType,
   datasetsForMode,
   decisionEvidence,
@@ -153,5 +154,15 @@ describe('chooseMode', () => {
     expect(openingType(['executed', 'initial_offered'], [{ price_type: 'executed', primary: true }, { price_type: 'initial_offered' }])).toBe('executed')
     expect(openingType(['other'], uzex)).toBe('other')
     expect(openingType([], uzex)).toBeNull()
+  })
+
+  it('says why a named dataset gives no Market DNA profile, by its cause', () => {
+    const seller = { label: 'uzex.uz narx darajalari', entity_level: 'seller' as const, demo: false }
+    expect(noProfileReason(undefined, 'nope')).toBe('«nope» joriy snapshotda yo‘q.')
+    expect(noProfileReason({ ...seller, label: 'uzex.uz haftalik kotirovkalari', entity_level: 'product' }, 'q', 'Shakar')).toBe(
+      '«Shakar»: «uzex.uz haftalik kotirovkalari» mahsulot darajasida: sotuvchi narx qatori yo‘q, korxona profili tuzilmaydi.',
+    )
+    expect(noProfileReason({ ...seller, demo: true }, 'demo_retail')).toBe('Sintetik demo maʼlumotlar faqat simulyatsiya va baholashda ishlatiladi.')
+    expect(noProfileReason(seller, 'uzex_monitoring')).toBe('«uzex.uz narx darajalari» joriy rejimda ko‘rsatilmaydi.')
   })
 })
