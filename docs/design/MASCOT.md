@@ -113,8 +113,9 @@ import { Mezon, type MezonState } from '../mezon'
 | Insufficient information | an answer citing no result (a refusal, an unsupported question), a limitation of severity `blocking`, a run cancelled by a limit, or a cited result that loaded empty | `kutish` |
 | Recoverable error | the run failed, a cited result failed to load, or the analyst is not configured | `kutish` |
 
-- **Warnings:** a limitation of severity `warning` does not hold back `dalil_tayyor`. The answer still has evidence to
-  open, and the warning shows on the canvas.
+- **Material limitations:** the severities are `info`, `material` and `blocking` (contracts/blocks.py). A `material`
+  limitation does not hold back `dalil_tayyor`: the answer still has evidence to open, and the limitation shows on
+  the canvas. Only `blocking` counts as insufficient information.
 - **Inspector:** opening a block shows `tanlash` with the block's key. Returning to the whole answer goes back to the
   computed state.
 - **Never `dalil_tayyor`** on an error, an empty result or a refusal.
