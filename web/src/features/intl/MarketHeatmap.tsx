@@ -9,11 +9,11 @@ import { Link } from 'react-router'
 import { problemMessage } from '../../api/client'
 import { DemoBadge, EmptyState, ErrorState, Skeleton } from '../../design-system/components'
 import { Panel } from '../../design-system/layout'
-import { formatDate, formatPercent } from '../../lib/format'
+import { formatDate } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import type { MarketWatchRow } from '../ticker/types'
 import { useWatch } from './api'
-import { DEFAULT_FILTERS, direction, firstChange, heatStep, oneRowPerProduct, tileHref, watchQuery } from './model'
+import { DEFAULT_FILTERS, direction, firstChange, formatChange, heatStep, oneRowPerProduct, tileHref, watchQuery } from './model'
 import styles from './MarketHeatmap.module.css'
 
 export default function MarketHeatmap() {
@@ -71,10 +71,10 @@ function Tile({ row, maxAbs }: { row: MarketWatchRow; maxAbs: number }) {
         className={styles.tile}
         data-direction={dir}
         data-step={step}
-        aria-label={`${row.product_label}: ${change ? `${formatPercent(change.pct)} ${change.label}` : 'o‘zgarish hisoblanmagan'}, ${formatDate(row.latest.period)}`}
+        aria-label={`${row.product_label}: ${change ? `${formatChange(change.pct)} ${change.label}` : 'o‘zgarish hisoblanmagan'}, ${formatDate(row.latest.period)}`}
       >
         <span className={styles.name}>{row.product_label}</span>
-        <span className={styles.pct}>{change ? formatPercent(change.pct) : '—'}</span>
+        <span className={styles.pct}>{change ? formatChange(change.pct) : '—'}</span>
         <span className={styles.period}>
           {change ? `${change.label} · ` : ''}
           {formatDate(row.latest.period)}
