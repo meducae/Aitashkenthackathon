@@ -280,9 +280,11 @@ describe('CasePage', () => {
   })
 
   it('says a case the user cannot see does not exist', async () => {
-    stubApi({ '/api/v1/cases/c-1': problem(404, 'case_not_found', 'Tekshiruv topilmadi.') })
-    renderPage()
-    expect(await screen.findByRole('heading', { name: 'Tekshiruv topilmadi' })).toBeTruthy()
+    stubApi({ '/api/v1/cases/does-not-exist': problem(404, 'case_not_found', 'Tekshiruv topilmadi.') })
+    renderPage('/tekshiruvlar/does-not-exist')
+    // the 404 is the whole page: its title is the page's one h1 (simweb's directive 14 §8 audit, D3)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tekshiruv topilmadi' })).toBeTruthy()
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect((screen.getByRole('link', { name: 'Tekshiruvlar navbati' })).getAttribute('href')).toBe( '/tekshiruvlar')
   })
 })

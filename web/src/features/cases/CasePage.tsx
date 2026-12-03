@@ -83,6 +83,7 @@ export default function CasePage() {
   if (query.isError) {
     return isNotFound(query.error) ? (
       <NotFoundState
+        headingLevel={1}
         title="Tekshiruv topilmadi"
         description="Bunday tekshiruv yo‘q yoki siz uning a’zosi emassiz."
         backHref="/tekshiruvlar"
