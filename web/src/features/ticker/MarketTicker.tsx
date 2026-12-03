@@ -12,6 +12,7 @@ import {
   FREQ_LABEL,
   FRESHNESS_LABEL,
   intervalText,
+  isStale,
   latestChange,
   MARKET_LABEL,
   priceText,
@@ -22,6 +23,7 @@ import {
   tickerQuery,
   unitText,
   useMarketWatch,
+  type Direction,
   type TickerGroup,
 } from './api'
 import styles from './MarketTicker.module.css'
@@ -272,9 +274,10 @@ function TickerItem({
       </span>
       <span className={styles.meta} aria-hidden="true">
         {MARKET_LABEL[row.market_type]} · {FREQ_LABEL[row.freq]} · {dateText(row)} · {source} ({FRESHNESS_LABEL[row.source.freshness]})
+        {isStale(row) && <span className={styles.staleNote}>eskirgan</span>}
         {row.quality.open_reviews > 0 && <Icon name="warning" size={12} className={styles.review} />}
       </span>
-      <Sparkline points={row.sparkline} />
+      <Sparkline points={row.sparkline} direction={direction} />
       <VisuallyHidden>
         {description}
         {row.quality.open_reviews > 0 ? ` Ko‘rib chiqilayotgan yozuvlar: ${row.quality.open_reviews}.` : ''}
@@ -282,7 +285,7 @@ function TickerItem({
     </>
   )
   return (
-    <li className={styles.item} data-selected={isSelected || undefined}>
+    <li className={styles.item} data-selected={isSelected || undefined} data-stale={isStale(row) || undefined}>
       {onSelect ? (
         <button type="button" className={styles.body} title={description} aria-pressed={isSelected} onClick={() => onSelect(row)}>
           {content}
@@ -299,11 +302,12 @@ function TickerItem({
 const SPARK_W = 56
 const SPARK_H = 20
 
-function Sparkline({ points }: { points: MarketWatchPoint[] }) {
+/** Coloured by the latest comparable change's direction (the arrow and sign beside it carry the meaning). */
+function Sparkline({ points, direction }: { points: MarketWatchPoint[]; direction?: Direction | null }) {
   const shapes = useMemo(() => sparkShapes(points, SPARK_W, SPARK_H), [points])
   if (!shapes) return null
   return (
-    <svg className={styles.spark} data-sparkline="" width={SPARK_W} height={SPARK_H} viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} aria-hidden="true">
+    <svg className={styles.spark} data-sparkline="" data-direction={direction ?? undefined} width={SPARK_W} height={SPARK_H} viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} aria-hidden="true">
       {shapes.band && <path className={styles.band} d={shapes.band} />}
       {shapes.line && <path className={styles.line} d={shapes.line} />}
     </svg>

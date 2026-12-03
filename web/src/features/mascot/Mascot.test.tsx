@@ -71,30 +71,28 @@ describe('Mascot', () => {
     expect(screen.getByRole('img', { name: 'Mezon, AI tahlilchi' })).toBeTruthy()
   })
 
-  it('shows every state without motion in the static picture: visor width per state, the slate only while presenting', () => {
-    const widths = new Set<string | null>()
+  it('shows every state without motion in the static voxel picture: a face per state, the slate only while presenting', () => {
+    const mouths = new Set<string>()
     for (const state of MASCOT_STATES) {
       const { unmount } = render(<Mascot state={state} size="sm" />)
       const box = screen.getByTestId('mascot')
       const still = screen.getByTestId('mascot-static')
       expect(box.dataset.mascotState).toBe(state)
-      expect(box.style.getPropertyValue('--mz-size')).toBe('72px')
+      expect(box.style.getPropertyValue('--mz-size')).toBe('120px')
       expect(still.dataset.state).toBe(state)
       expect(still.querySelector('[data-part="slate"]') !== null).toBe(state === 'presenting')
-      widths.add(still.querySelector('[data-part="visor"]')!.getAttribute('width'))
+      mouths.add([...still.querySelectorAll('[data-part="mouth"]')].map((m) => m.getAttribute('points')).join('|'))
+      expect(still.querySelectorAll('polygon').length).toBeGreaterThan(100) // voxels
       expect(still.querySelector('text')).toBeNull() // never text or numbers
       unmount()
     }
-    expect(widths.size).toBe(MASCOT_STATES.length)
+    expect(mouths.size).toBe(MASCOT_STATES.length)
   })
 
-  it('mounts the 3D scene only for md and lg on a wide screen with WebGL', async () => {
+  it('mounts the 3D scene at every size on a wide screen with WebGL (sm too: the analyst header, 120 px)', async () => {
     gl.supported = true
     screenIs({ wide: true })
     render(<Mascot state="idle" size="sm" />)
-    await idle()
-    expect(chunk.mounted).toBe(0)
-    render(<Mascot state="idle" size="md" />)
     await waitFor(() => expect(chunk.mounted).toBe(1))
   })
 

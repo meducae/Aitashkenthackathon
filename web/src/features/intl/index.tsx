@@ -12,6 +12,7 @@ import type { MarketWatchViewProps } from './MarketWatchPanel'
 const Panel = lazy(() => import('./MarketWatchPanel'))
 const View = lazy(() => import('./MarketWatchPanel').then((m) => ({ default: m.MarketWatchView })))
 const Terminal = lazy(() => import('./TerminalMarketWatch'))
+const Heatmap = lazy(() => import('./MarketHeatmap'))
 
 export function LazyMarketWatchPanel(props: MarketWatchViewProps) {
   return (
@@ -33,6 +34,15 @@ export function LazyTerminalMarketWatch() {
   return (
     <Suspense fallback={<Skeleton shape="block" height="16rem" />}>
       <Terminal />
+    </Suspense>
+  )
+}
+
+/** The product heatmap (equal tiles, change colours), for the top of /monitoring. */
+export function LazyMarketHeatmap() {
+  return (
+    <Suspense fallback={<Skeleton shape="block" height="10rem" />}>
+      <Heatmap />
     </Suspense>
   )
 }

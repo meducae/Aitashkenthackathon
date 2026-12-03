@@ -26,6 +26,8 @@ export interface TerminalSlot {
   subject?: ReactNode
   /** Controls of the panel itself, before its fold and fullscreen buttons. */
   actions?: ReactNode
+  /** Nothing to show yet (no selection it can use): starts folded until the analyst opens it. */
+  idle?: boolean
 }
 
 export interface TerminalLayoutProps {
@@ -89,7 +91,8 @@ export function TerminalLayout({ title, controls, ticker, watch, canvas, dock, i
   const present = slots.filter((s): s is [PanelId, TerminalSlot] => s[1] !== undefined)
   const shownOnPhone = present.some(([p]) => p === phonePanel) ? phonePanel : 'canvas'
 
-  const folded = (p: FoldablePanel): boolean => prefs.folded[p] ?? (p === 'inspector' && !wide)
+  const idle = (p: FoldablePanel): boolean => ({ watch, dock, inspector })[p]?.idle === true
+  const folded = (p: FoldablePanel): boolean => prefs.folded[p] ?? ((p === 'inspector' && !wide) || idle(p))
   const fold = (p: FoldablePanel) => setPrefs((prev) => ({ ...prev, folded: { ...prev.folded, [p]: !folded(p) } }))
   const resize = (p: SizedPanel) => (value: number) => setPrefs((prev) => ({ ...prev, [p]: clampSize(p, value) }))
   // The size shown: the stored one, within the share of this terminal a panel may take.

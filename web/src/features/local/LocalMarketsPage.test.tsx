@@ -417,6 +417,39 @@ describe('LocalMarketsPage: the demo path (frames 4–6)', () => {
     expect(within(next).getByRole('link', { name: /Bir oylik narx ssenariysi/ }).getAttribute('href')).toBe('/simulyator/bir-oylik')
   })
 
+  it('without district rows in the snapshot: says so, links to the sources, and keeps the next steps one action away', async () => {
+    const calls = stubApi(api({ datasets: [SIAT] }))
+    renderAt('/hududlar')
+    expect(await screen.findByText('Tuman darajasidagi kuzatuv yo‘q')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /^Manbalar/ }).getAttribute('href')).toBe('/manbalar')
+    const next = screen.getByRole('navigation', { name: 'Keyingi tekshiruv' })
+    expect(within(next).getByRole('link', { name: /Do‘kon DNKsi/ }).getAttribute('href')).toBe('/korxonalar')
+    expect(within(next).getByRole('link', { name: /Bir oylik narx ssenariysi/ })).toBeTruthy()
+    // No product is known, so no exchange episode is asked for or offered.
+    expect(within(next).queryByRole('link', { name: /Birja/ })).toBeNull()
+    expect(calls.some((u) => u.pathname.endsWith('/surveillance/price-episodes'))).toBe(false)
+  })
+
+  it('says the open exchange window does not trade the product, with the window from the dataset, and never offers the synthetic sample', async () => {
+    const base = api()
+    const calls = stubApi((url) => {
+      if (url.pathname.endsWith('/surveillance/datasets')) {
+        return {
+          body: [
+            { ...EXCHANGE[0] },
+            { ...EXCHANGE[1], dataset_id: 'uzex_monitoring', coverage_start: '2026-11-05', coverage_end: '2026-12-02', products: [{ product_key: 'cement~06d4b4c9', label: 'Sement', registry_ids: [] }] },
+          ],
+        }
+      }
+      return base(url)
+    })
+    renderAt('/hududlar?tuman=1726290')
+    const next = await screen.findByRole('navigation', { name: 'Keyingi tekshiruv' })
+    expect(await within(next).findByText(/Birjada shakar: ochiq uzex.uz oynasida \(05\.11–02\.12\.2026\) bu tovar yo‘q\./)).toBeTruthy()
+    expect(within(next).getByRole('link', { name: /Birja kuzatuvi/ }).getAttribute('href')).toBe('/uzex?dataset=uzex_monitoring')
+    expect(calls.some((u) => u.pathname.endsWith('/surveillance/price-episodes'))).toBe(false)
+  })
+
   it('says the open window has no episode, and claims nothing when the episodes are refused', async () => {
     stubApi(withExchange([]))
     const first = renderAt('/hududlar?tuman=1726290')

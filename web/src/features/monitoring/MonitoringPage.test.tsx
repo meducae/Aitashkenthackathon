@@ -10,6 +10,10 @@ import { DATASETS, episode, signal } from '../uzex/fixtures.test-helpers'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import MonitoringPage from './MonitoringPage'
 
+// The 3D market map has its own tests (features/local/spatial); here its no-WebGL fallback would add a table and
+// requests of its own to the page under test.
+vi.mock('../local/spatial/LazyMonitoringMap3D', () => ({ LazyMonitoringMap3D: () => null }))
+
 const permissions = new Set<string>()
 vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
 vi.mock('../../charts/Chart', () => ({
@@ -220,7 +224,7 @@ describe('MonitoringPage', () => {
     expect(within(leads).getByText('Mahsulot bo‘yicha o‘sish').closest('a')).toBeNull()
     expect(within(leads).getByRole('link', { name: 'Barchasi (40)' }).getAttribute('href')).toMatch(/^\/uzex/)
     const leadsCall = calls.find((u) => u.pathname.endsWith('/surveillance/signals') && !u.searchParams.has('tier'))!
-    expect(leadsCall.searchParams.get('limit')).toBe('8')
+    expect(leadsCall.searchParams.get('limit')).toBe('5')
     expect((await within(leads).findByRole('link', { name: 'Ochiq tekshiruv' })).getAttribute('href')).toBe('/tekshiruvlar/c-open')
     expect(within(leads).getByText(/tartib, ehtimollik emas/)).toBeTruthy()
 

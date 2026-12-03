@@ -18,10 +18,9 @@ import { Panel } from '../../design-system/layout'
 import { formatDate, formatDecimalString, formatPercent } from '../../lib/format'
 import { UZBEKISTAN_REGIONS, regionBySoato } from '../local/regions'
 import { DataClassBadge } from '../shared/DataClassBadge'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { getJson, problemMessage } from '../../api/client'
-import { MARKET_WATCH_PATH } from '../ticker/api'
-import type { MarketWatchOut, MarketWatchQuery } from '../ticker/types'
+import { problemMessage } from '../../api/client'
+import type { MarketWatchQuery } from '../ticker/types'
+import { useWatch } from './api'
 import type { MarketWatchGroup, MarketWatchRow } from '../ticker/types'
 import {
   DEFAULT_FILTERS,
@@ -31,7 +30,9 @@ import {
   type MarketChoice,
   type RegistryChoice,
   type WatchFilters,
+  direction,
   firstChange,
+  formatChange,
   hasBenchmark,
   matchesSearch,
   watchQuery,
@@ -123,19 +124,6 @@ export function MarketWatchBody({ filters, onFilters, extraQuery, ...rowProps }:
   )
 }
 
-/**
- * The read model under the ticker's cache key (one request per view), keeping the previous rows on screen while a new
- * filter or selection is fetched, so the list never flashes empty.
- */
-function useWatch(query: MarketWatchQuery) {
-  return useQuery({
-    queryKey: ['observations', 'market-watch', query],
-    queryFn: () => getJson<MarketWatchOut>(MARKET_WATCH_PATH, { ...query }),
-    staleTime: 60_000,
-    placeholderData: keepPreviousData,
-  })
-}
-
 /** The body with its own filters (a page outside the terminal): a row's product goes to `onSelectProduct`. */
 export function MarketWatchView({ onSelectProduct }: MarketWatchViewProps) {
   const [filters, setFilters] = useState<WatchFilters>(DEFAULT_FILTERS)
@@ -176,7 +164,7 @@ function Groups({ groups, search, ...rowProps }: { groups: MarketWatchGroup[]; s
     <>
       {shown.map(({ group, rows }) => (
         <section key={group.group} className={styles.group} aria-label={group.label}>
-          <div className={styles.groupHead}>
+          <div className={styles.groupHead} data-group={group.group}>
             <h3 className={styles.groupTitle}>{group.label}</h3>
             {group.data_classes.map((c) => (
               <DataClassBadge key={c} value={c} size="sm" />
@@ -272,7 +260,13 @@ function Row({
         </span>
       </td>
       <td className={styles.num}>
-        {change ? formatPercent(change.pct) : '—'}
+        {change ? (
+          <span className={styles.change} data-direction={direction(change.pct)}>
+            {formatChange(change.pct)}
+          </span>
+        ) : (
+          '—'
+        )}
         {change && <span className={styles.sub}>{change.label}</span>}
       </td>
       {benchmark && (

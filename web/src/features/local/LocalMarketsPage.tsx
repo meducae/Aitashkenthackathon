@@ -7,11 +7,12 @@
  */
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { problemMessage } from '../../api/client'
-import { Breadcrumbs, Button, EmptyState, ErrorState, Notice, PageHeader, Select, Skeleton } from '../../design-system/components'
+import { Breadcrumbs, Button, EmptyState, ErrorState, Link, Notice, PageHeader, Select, Skeleton } from '../../design-system/components'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
 import { DATA_CLASS_LABELS_UZ } from '../shared/dataClass'
 import { AsOf, StaleNotice } from '../shared/AsOf'
 import { freshnessOf, useFreshness } from '../shared/sourcesApi'
+import { DemoPath } from './DemoPath'
 import { DEFAULT_PRODUCT_ID, mapDataset, regionPriceType, useAllDatasets, useDistrictObservations, useProductDatasets, useRegionObservations } from './api'
 import { terminalHref, useTerminalState } from '../../workspace/terminal'
 import { linkText } from './format'
@@ -145,12 +146,22 @@ export default function LocalMarketsPage() {
   } else if (all.isError) {
     body = <ErrorState title="Ma’lumotlar to‘plamlari yuklanmadi" description={problemMessage(all.error)} onRetry={() => all.refetch()} isRetrying={all.isFetching} />
   } else if (!dataset) {
+    // No district rows in the snapshot: say so, point to where they are loaded, and keep the demo's next steps one
+    // action away (the store decision histories and the simulator do not depend on district rows).
     body = (
-      <EmptyState
-        icon="location"
-        title="Tuman darajasidagi kuzatuv yo‘q"
-        description="Joriy snapshotda narx.stat.uz haftalik tuman narxlari yo‘q. Ular «Manbalar» bo‘limida yuklanib, snapshot qayta qurilgach, shu yerda ko‘rinadi."
-      />
+      <>
+        <EmptyState
+          icon="location"
+          title="Tuman darajasidagi kuzatuv yo‘q"
+          description="Joriy snapshotda narx.stat.uz haftalik tuman narxlari yo‘q. Ular «Manbalar» bo‘limida yuklanib, snapshot qayta qurilgach, shu yerda ko‘rinadi."
+          action={
+            <Link href="/manbalar" variant="standalone">
+              Manbalar
+            </Link>
+          }
+        />
+        <DemoPath productKey={null} productLabel="" />
+      </>
     )
   } else if (otherDataset) {
     body = (

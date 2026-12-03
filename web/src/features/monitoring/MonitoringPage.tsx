@@ -37,7 +37,8 @@ import { freshnessOf, type FreshnessOut, useFreshness } from '../shared/sourcesA
 import { isNoSnapshot, useDatasets, useEpisodes, useOpenCasesForSignals, useSignals } from '../uzex/api'
 import { PRIORITY } from '../uzex/present'
 import type { Episode, EpisodeQuery, SignalQuery, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
-import { LazyMarketWatchPanel } from '../intl'
+import { LazyMarketHeatmap, LazyMarketWatchPanel } from '../intl'
+import { LazyMonitoringMap3D } from '../local/spatial/LazyMonitoringMap3D'
 import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
 import {
@@ -57,9 +58,11 @@ import styles from './MonitoringPage.module.css'
 
 // The market ticker (directive 11 §8), loaded on its own so the page's chunk does not carry it; read only here.
 const MarketTicker = lazy(() => import('../ticker/MarketTicker').then((m) => ({ default: m.MarketTickerStandalone })))
+const TopMovers = lazy(() => import('../ticker/TopMovers').then((m) => ({ default: m.MonitoringTopMovers })))
 
-const EPISODES = 8
-const LEADS = 8
+// A few rows each (the full lists are one link away on /uzex), so the key figures stay above the fold.
+const EPISODES = 5
+const LEADS = 5
 const FACTOR_DAYS = 180
 
 /**
@@ -153,7 +156,7 @@ export default function MonitoringPage() {
 
   const built = dataFreshnessQ.data?.built_at
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-density="compact">
       <div className={styles.ticker}>
         <Suspense fallback={null}>
           <MarketTicker />
@@ -180,8 +183,20 @@ export default function MonitoringPage() {
         surveillancePending={datasetsQ.isPending}
         dataFreshness={canSources ? dataFreshnessQ : null}
       />
+      <Suspense fallback={null}>
+        <TopMovers />
+      </Suspense>
       {surveillance && <FocusCards surveillance={surveillance} />}
       <PageGrid>
+        {/* The dominant canvas (the user's 13:12 order): the 3D market map of Uzbekistan, the product heatmap beside it. */}
+        <Region span={8}>
+          <Suspense fallback={<Skeleton shape="block" height="22rem" />}>
+            <LazyMonitoringMap3D />
+          </Suspense>
+        </Region>
+        <Region span={4}>
+          <LazyMarketHeatmap />
+        </Region>
         <MarketPanels productKey={filters.product} onProductChange={(product) => update({ product })} />
         <Region span={12}>
           <LazyMarketWatchPanel />
@@ -239,7 +254,7 @@ function StatusStrip({
   const source = dataset ? <KpiSource surveillance={surveillance} /> : undefined
 
   return (
-    <KpiStrip label="Monitoring holati">
+    <KpiStrip label="Monitoring holati" className={styles.strip}>
       {canSignals && (
         <Kpi
           label="Yuqori ustuvorlikdagi signallar"
@@ -314,7 +329,7 @@ function FocusCards({ surveillance }: { surveillance: Surveillance }) {
       <ul className={styles.focusList}>
         {!episodesReady && <li className={styles.focusCard} aria-busy="true"><Skeleton shape="block" height="4.5rem" /></li>}
         {episodes.map((e) => (
-          <li key={`e-${e.id}`} className={styles.focusCard}>
+          <li key={`e-${e.id}`} className={styles.focusCard} data-kind="episode">
             <span className={styles.focusKind}>
               O‘sish epizodi
               {demo ? <DemoBadge /> : <DataClassBadge value={dataset.data_class} size="sm" />}
@@ -326,7 +341,9 @@ function FocusCards({ surveillance }: { surveillance: Surveillance }) {
               {seriesLabel(dataset, e.product_key, e.price_type)}
             </span>
             <span className={styles.focusMeta}>
-              <span>Jami R {formatPercent(e.cumulative_pct, 2)}</span>
+              <span className={styles.focusR} data-direction={e.cumulative_pct > 0 ? 'up' : e.cumulative_pct < 0 ? 'down' : undefined}>
+                Jami R {formatPercent(e.cumulative_pct, 2)}
+              </span>
               <span>Boshlangan: {formatDate(e.start_date)}</span>
             </span>
           </li>
@@ -335,7 +352,7 @@ function FocusCards({ surveillance }: { surveillance: Surveillance }) {
         {leads.map((s) => {
           const href = signalHref(s, dataset.dataset_id, demo)
           return (
-            <li key={`s-${s.id}`} className={styles.focusCard}>
+            <li key={`s-${s.id}`} className={styles.focusCard} data-kind="signal">
               <span className={styles.focusKind}>
                 Signal
                 <PriorityBadge tier={s.priority_tier} />

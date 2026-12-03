@@ -21,6 +21,68 @@ table on 2026-12-02 (read-only) and checked the evidence it cites. Update a row 
 - web: `npm run typecheck` ok; `vitest` 24 files, 170 tests passed.
 - server: `pytest` result in the last section.
 
+## Final status (2026-12-03, 13:35), from each owner's code-based report
+
+Collected by the lead after the final integration (platform/v1 49c96fd and the docs commit that adds this section).
+Each line is the owner's own reading of its code; rows not listed keep their status below. Live means the public demo
+(xray.86-106-181-114.sslip.io) on the server's snapshot snp_20261203T082107_8e42ed.
+
+| Area | Status | Built, and what is missing | Owner |
+|---|---|---|---|
+| 01.F4 | done | Superseded by 04.4: the market_dna module and screens. | dna |
+| 01.F5 | done (code) | Signal lists and cards, cases queue with the demo badge, seed-demo. Live needs a surveillance run and seed-demo on the current snapshot (done on the server at 13:26). | surveillance |
+| 01.F6 | partial | Cases, members, evidence, notes, reports, case page, demo cases. Missing: the case canvas on PriceChart with hypweb's blocks. | surveillance |
+| 01.F7 | done (code) | Receipt checks and the authorized-export format. Real authorized data awaits access. | fiscal |
+| 01.F9 | partial | AnalystContext resolved server-side, the chip, openAnalyst() and OpenAnalystLink. Missing: no view mounts the link yet. | analyst |
+| 01.D1-D4 | done | Receipt rules FV01-FV12, duplicates FC01/FC02, three signal classes, eight reliability states with review UI. | fiscal |
+| 01.D5 | partial | Fiscal analysis uses eligible receipts; other engines have no eligible-versus-all comparison. | fiscal, others |
+| 01.D6 | done (as decided) | No cashback data stored; sampling bias stated per path. | fiscal |
+| 01.MG | partial | Ranking by tier and magnitude, case priority with contributors. Missing: one combined queue across engines. | surveillance |
+| 01.ME | not done | No ML model in server/src; the evaluation harness exists to measure one. | simulation |
+| 01.MF | not done | No network module (contracts/network.py only). | dna |
+| 02.4 | done | /ai-analyst with the typed block registry, evidence panel, exports, sessions; live run confirmed on the public demo. | analyst |
+| 03.DoD | partial | Real tools, charts, evidence, sessions, modes, limits, audit; live run done. The public snapshot now has the uzex.uz datasets (13:23); a price question on them was not re-run. | analyst |
+| 04.SRC | partial | Adapters, idempotent ingestion, drift, robots, the 28-day rule, daily collection on the dev machine. Missing: no collector on the server; its uzex.uz files were uploaded by hand (13:23). | data |
+| 04.RET | partial | SIAT monthly and narx.stat.uz weekly (37 products, 14 regions, districts), live on the server. Missing: a store-level census. | data |
+| 04.2 | done (code) | Matrix, filters, episodes, red only for documented conditions, source inspection, Excel export, cases from signals. | surveillance |
+| 04.4 | done | /korxonalar master-detail, decision history, profiles and intervals. Promotion and availability parameters stay not identifiable until the retail contract feeds them. | dna |
+| 04.5 | partial | Explanation backend and /narx-izohi request and run pages. Missing: a link from surveillance alerts and episodes. | dna |
+| 04.CAL | done | Observed targets in independent windows, the admissibility gate, location_dispersion_sd. Markup and procurement dispersion stay labelled assumptions; the demo calibration is not built. | simulation |
+| 04.DET | done | Production detectors run truth-blind with metrics. Missing: the per-period detector-response time axis. | simulation |
+| 04.CI | done | Consumer impact with paired intervals. Consumer surplus is null under logit demand (stated); no weekly grouping. | simulation |
+| 04.AUC | not done | No /auksion module. | surveillance |
+| 05.1 | done | /simulyator runs the real engine and opens on the calibrated showcase. | simweb |
+| 05.8 | partial | Fiscal connector, rules, states, receipt checks, export format. Missing: real authorized data; the builder does not call the fiscal snapshot hook. | fiscal, data |
+| 06.1, 06.2 | done | District maps of all regions with lineage; the -83 evidence sheet; NARX-NAZORATI section 9 passes on the live demo (accept06, f9f5936). | atlas, narx06, accept06 |
+| 06.4 | done | Change days, frequencies, typical step, observed period, documented events, the district entry. | dna |
+| 06.5 | partial | One-month price scenario page and API are development-only (PRICE_SCENARIO_READY=false). | simweb |
+| 06.6 | partial | Tabular numbers and sign arrows. Deviation by the user's 12:58 order: red marks falls on the change layer and the 3D map; levels stay neutral. | atlas, narx06 |
+| 06.7 | partial | MapLibre adopted and lazy, OSM boundaries. Rive and SHARP not evaluated. | atlas |
+| 06.9 | partial | Keyboard and reduced-motion drill-down verified. Missing: an offline local copy; a store layer. | atlas |
+| 06.10 | partial | See its row below: four parity rows re-checked; collectors not equivalent. | accept06, data |
+| 07.R1-R7 | done except R6 | Event summary, observed against expected on PriceChart, hypothesis matrix, evidence inspector, factor explanation, action queue. R6 (counterfactual laboratory) is a drawer, not its own region. | hypweb |
+| 07.VIS | partial | Tokens, density, colours, PriceChart. /gipotezalar is still about 8.7 screens tall. | hypweb |
+| 07.NXS | done | narx.stat.uz file import; the files are on the server. | data |
+| 08.S1-S10 | mostly done | Monitoring centre with ticker, KPIs, top movers, heatmap, 3D map; uzex density; goods on PriceChart; DNA screens; /narx-izohi; /hududlar map-led; lab layout; analyst canvas; sources with the freshness board. Missing: the /tovarlar list redesign (08.S3) and the lineage workbench (08.S10). | web, landing, surveillance, dna, hypweb, atlas, simweb, analyst, data |
+| 08.GEN | partial | 12 validated block types. Missing: regional_map, price_episode, simulation_comparison, dna_profile, investigation_action blocks; chart band and price levels. | analyst |
+| 09.DATA | partial | Registry, immutable raw store, validation, quality queue, quarantine, deterministic snapshots. Missing: the canonical reader; farm-form seller resolution (B-3). | data |
+| 09.DNA, 09.EXP | partial | Shared parameters with as-of, model comparison and the one-SE rule. Missing: chain and virtual-agent profiles; VIF-combined reporting. | dna |
+| 09.R1-R6 | done except R1, R6 | Retail export, identity review, availability, promotions. R1: no automated collector without the user's confirmation. R6: the twin does not read retail substitutes. The builder does not write retail rows yet. | fiscal, data |
+| 09.TWIN | partial | Twelve shock targets, replicates, consumer impact, virtual districts. Missing: promotion, availability and substitution shocks; per-district paths. | simulation |
+| 09.UZEX, 09.CANVAS | partial / not done | Engine, matrix, episode page and context exist. Missing: the matrix cell opening the inspector; one unified investigation canvas. | surveillance, hypweb |
+| 09.AI, 09.WF-E, 09.WF-F | done | Typed blocks, adaptive canvas, optimised tool use (-16 % time, -19 % cost); workflow E on the UI side; live runs. | analyst, simweb |
+| 09.LOC | partial | Districts of all 14 regions on real OSM boundaries. Missing: mahalla aggregation; store catchments. | atlas |
+| 10.NAV | done | The rail with spines, marker, groups, collapse, tooltips, focus trap; the lead's group rules and highlighted main screens. | web, lead |
+| 10.SIM | partial | SimulationNavContext reads the real run. Missing: mounted in the workspace navigation. | simweb, web |
+| 11.SHELL, 11.SYNC | partial | TerminalLayout with one URL state drives watch, chart, map and DNA on /grafik. Missing: /monitoring and other modes on the shell; /issiqlik as a mode; browser sync tests. | web |
+| 11.LWC | partial | PriceChart with band, intervals, crosshair, PNG, primitives; on /grafik and /tovarlar/:product. Missing: episodes and bands fed by pages; /uzex series still on ECharts. | web |
+| 11.MAP, 11.HEAT | partial | 3D market map of Uzbekistan on /monitoring (extrusion by change, labels, fly-to, 2D fallback); regional layers on /hududlar; intl's product heatmap. Missing: /hududlar as the single full-viewport 3D view; district and intl/fiscal layers; enterprise cells. | atlas, intl, surveillance |
+| 11.TICK, 11.WATCH | done / partial | Market-watch read model, the ticker (stale rows dimmed), the watch panel, top movers. Missing: watchlists and export. | data, landing, intl, lead |
+| 11.DNA, 11.SIM, 11.AI, 11.REPLAY | partial | DNA panel in the terminal; observed against simulated in the lab; analyst context; /qayta-korish. Missing: lag and asymmetry charts; the V-1..V-11 schematic and shared time axis; view links to the analyst; map frames in the replay. | dna, simweb, analyst, hypweb |
+| 11.DQ | partial | Section 20 audit, one review queue fed by the build checks and surveillance's guard. Missing: the intl builder hook; a web review-queue screen. | data |
+| 11.EVID, 11.BENCH | not done / partial | The generic evidence inspector is not built. Intl benchmark overview, series, quality flags and heatmap are built; the Tashkent map layer and the inspector block are not. | landing, intl |
+| D51 | done | Judge personas with one-click sign-in, live on the demo; shared-state writes refused with the judge note. | fiscal, landing |
+
 ## 05: UI critique and market simulation in the dashboard
 
 | # | Requirement | Status | Owner | Evidence |

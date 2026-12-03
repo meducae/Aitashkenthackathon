@@ -209,6 +209,12 @@ describe('EntityPage', () => {
     expect((await screen.findByRole('link', { name: 'www.uzex.uz' })).getAttribute('href')).toBe('https://www.uzex.uz/Trade/OffersMonitoring')
   })
 
+  it('draws the decision days as bars coloured by direction', async () => {
+    stubApi(routes)
+    renderAt(path)
+    expect(await screen.findByRole('img', { name: 'Narx qarorlari: 2 ta (oshish 2, pasayish 0), o‘zgarish foizda' })).toBeTruthy()
+  })
+
   it('traces a decision to its original rows through lineage', async () => {
     const calls = stubApi(routes)
     renderAt(path)

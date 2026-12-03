@@ -102,6 +102,17 @@
   font-weight: var(--tz-weight-semibold);
 }
 
+/* The event's price change in the market's up/down colours, as in the ticker. */
+.stripFigure[data-direction='up'],
+.figure[data-direction='up'] {
+  color: var(--tz-color-up-text);
+}
+
+.stripFigure[data-direction='down'],
+.figure[data-direction='down'] {
+  color: var(--tz-color-down-text);
+}
+
 .stripDetails {
   display: grid;
   gap: var(--tz-space-3);

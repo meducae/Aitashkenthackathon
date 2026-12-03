@@ -70,6 +70,19 @@
   fill: var(--mz-lit);
 }
 
+.eye {
+  fill: var(--tz-color-surface);
+}
+
+/* Each voxel face lit as in 3D: the top lighter, the side the camera sees darker. */
+.still [data-f='top'] {
+  filter: brightness(1.18);
+}
+
+.still [data-f='side'] {
+  filter: brightness(0.7);
+}
+
 .coreRing {
   fill: none;
   stroke: var(--mz-lit);

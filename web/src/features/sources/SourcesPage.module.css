@@ -79,3 +79,89 @@
   opacity: 0.55;
   transition: opacity var(--tz-duration-2) var(--tz-ease-standard);
 }
+
+/* The freshness board (08.S10): compact rows, the status in colour (status tokens) and in words. */
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  min-width: 0;
+}
+
+.boardSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-4);
+  margin: 0;
+  font-size: var(--tz-text-sm);
+  color: var(--tz-color-ink-2);
+}
+
+.boardCount {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+}
+
+.boardRows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: 0 var(--tz-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--tz-border-width) solid var(--tz-color-border-subtle);
+}
+
+.boardRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+  align-items: center;
+  gap: var(--tz-space-2);
+  padding: var(--tz-space-1) 0;
+  border-bottom: var(--tz-border-width) solid var(--tz-color-border-subtle);
+  font-size: var(--tz-text-sm);
+}
+
+.boardName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tz-color-ink);
+}
+
+.boardDate {
+  font-family: var(--tz-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--tz-color-ink);
+}
+
+.boardMeta {
+  font-variant-numeric: tabular-nums;
+  color: var(--tz-color-ink-3);
+}
+
+.boardStatus {
+  font-weight: 600;
+  color: var(--status-colour, var(--tz-status-neutral));
+}
+
+.dot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: var(--tz-radius-round);
+  background: var(--status-colour, var(--tz-status-neutral));
+}
+
+[data-status='fresh'] {
+  --status-colour: var(--tz-status-positive);
+}
+
+[data-status='stale'] {
+  --status-colour: var(--tz-status-warning);
+}
+
+[data-status='static'],
+[data-status='never'] {
+  --status-colour: var(--tz-status-neutral);
+}

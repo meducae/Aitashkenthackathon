@@ -159,7 +159,7 @@ export default function UzexPage() {
     <PageHeader
       title="UZEX kuzatuvi"
       description="Korxona × sana matritsasi: kunlik narx, o‘zgarish va o‘sish epizodlari."
-      details={<p>Rang faqat hujjatlashtirilgan shartni bildiradi: ketma-ket o‘sish, keskin o‘sish yoki Nizom mezoni.</p>}
+      details={<p>Yashil — o‘sish, ko‘k — pasayish (faqat yo‘nalish). Qizil faqat hujjatlashtirilgan shartni bildiradi: ketma-ket o‘sish, keskin o‘sish yoki Nizom mezoni.</p>}
       meta={
         dataset ? (
           <span className={styles.headerMeta}>

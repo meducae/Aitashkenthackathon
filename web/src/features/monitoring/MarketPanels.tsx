@@ -107,7 +107,7 @@ export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps)
 
   return (
     <>
-      <Region span={12}>
+      <Region span={productId ? 5 : 12}>
         <Panel
           title={`Hududlar bo‘yicha narx: ${key.label}`}
           meta={
@@ -152,7 +152,7 @@ export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps)
         </Panel>
       </Region>
       {productId && (
-        <Region span={12}>
+        <Region span={7}>
           <Panel
             level="secondary"
             title={`Narx dinamikasi: ${key.label}`}

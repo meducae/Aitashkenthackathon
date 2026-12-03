@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MarketWatchRow } from '../ticker/types'
-import { DEFAULT_FILTERS, firstChange, hasBenchmark, matchesSearch, watchQuery } from './model'
+import { DEFAULT_FILTERS, direction, firstChange, formatChange, hasBenchmark, heatStep, matchesSearch, watchQuery } from './model'
 
 const row = (over: Partial<MarketWatchRow> = {}) =>
   ({
@@ -43,5 +43,17 @@ describe('market-watch panel model', () => {
     expect(hasBenchmark([row()])).toBe(false)
     const benchmark = { benchmark_id: 'intl.benchmark_deviation:KZ:kz-astana', label: 'Astana', deviation_pct: 33.88 }
     expect(hasBenchmark([row(), row({ benchmark } as Partial<MarketWatchRow>)])).toBe(true)
+  })
+
+  it('gives a computed change its market direction', () => {
+    expect([direction(2.5), direction(-0.1), direction(0)]).toEqual(['up', 'down', 'flat'])
+  })
+
+  it('treats a change that rounds to 0,0 % as flat: neutral, with no sign', () => {
+    expect([direction(-0.04), direction(0.049), direction(-0.05), direction(0.06)]).toEqual(['flat', 'flat', 'down', 'up'])
+    expect(heatStep(-0.04, 5)).toBe(0)
+    expect(formatChange(-0.04)).toBe(formatChange(0))
+    expect(formatChange(-0.04)).not.toMatch(/[-−+]/)
+    expect(formatChange(-1.25)).toMatch(/^[-−]/)
   })
 })
