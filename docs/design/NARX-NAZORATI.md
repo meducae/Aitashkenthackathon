@@ -207,6 +207,28 @@ Findings (none blocks a check):
   alone scrolls the checked week into view, instantly, never the page. Re-checked in the browser: scrollLeft 341, with
   «25-noyabr» at the track's right edge. Tested in `DateStrip.test.tsx`.
 
+### 9.2 Live run: the public demo, 2026-12-03 13:08–13:14
+
+The demo was https://xray.86-106-181-114.sslip.io/hududlar, signed in with one tap as «Tahlilchi (hakam)» from
+/kirish. The browser was headless Chrome with reduced motion, at 1440×1000 and 390×900. Screenshots are
+`var/design/accept06/L1.png` and `live-*.png`.
+
+| Check | Live result | Evidence |
+|---|---|---|
+| −83 recomputed from the source rows | **fail: no data** | `?region=1726&district=1726290` shows «Tuman darajasidagi kuzatuv yo‘q» and «Joriy snapshotda narx.stat.uz haftalik tuman narxlari yo‘q…». `GET /api/v1/observations/datasets` lists only `siat_3780` and `uzex_registry_sample`. `GET /api/v1/sources/freshness` gives `narxstat_weekly` status `never`. `GET /api/v1/geographic-markets/observations?dataset_id=narxstat_weekly…` answers 422 `unknown_dataset` (request_id ed2ac1597ebe4ec99a4da2af9e86b3d0). |
+| Another district (Chilonzor) | **fail: no data** | Same cause: no district rows, so there is no map, table or evidence sheet. |
+| Mismatched periods shown openly | **not reachable** | The SIAT panel belongs to the region level, which needs the district rows. |
+| Keyboard only | **not reachable** | The empty state has no product picker, map, strip or table. Tab goes from the navigation to nothing on the page. |
+| Width 390 and 1440 | **pass (empty state only)** | No horizontal page overflow: scrollWidth equals innerWidth (390, 1440). |
+| Data classes | **pass** | The synthetic `uzex_registry_sample` is not shown on /hududlar. |
+
+What fails on live but passes on the session's own stack: every district check. The code is the same (`platform/v1`). The
+live snapshot never received `narxstat_weekly`. The nine narx.stat.uz downloads (§1, `docs/data/NARXSTAT.md`) are not
+in git, and they were never ingested on the server. The fix is a data step on the live stack, which needs the user's
+approval for the live demo: ingest each file with `xray sources ingest <file> --source narxstat_weekly`, then run
+`xray snapshot build --wait`. The page itself behaves as designed without the data: it states what is missing and
+where it comes from.
+
 ## 10. 48-hour order (riskiest dependency first)
 
 1. District geometry: done. OSM accepted; COD-AB and geoBoundaries rejected for misfit.
