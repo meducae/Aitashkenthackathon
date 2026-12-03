@@ -99,6 +99,10 @@ describe('SimulatorPage (recorded calibrated run)', () => {
 
     // Mezon guides the editor and a run's wait, never the charts of a finished run.
     expect(mascotIn(document)).toBeNull()
+    // The signed difference takes the market's up or down colour by its sign.
+    const natija = screen.getByRole('region', { name: 'Natija' })
+    const signedValue = within(natija).getAllByText(/^[+−-]?\d/).find((el) => el.hasAttribute('data-direction'))
+    expect(signedValue?.getAttribute('data-direction')).toMatch(/^(up|down)$/)
     // The workspace shell owns <main>: the run is a region named by its title.
     expect(screen.queryByRole('main')).toBeNull()
     expect(screen.getByRole('region', { name: scenarioName })).toBeTruthy()
