@@ -20,7 +20,7 @@ import { useTerminalState } from '../../workspace/terminal/useTerminalState'
 import { NonObservedNotice } from '../shared/DataClassBadge'
 import { useCalibrations, useCancelRun, useCompare, useConsumerImpact, useParameters, useRun, useRunResults, useRuns, useScenarios } from './api'
 import { CalibrationPanel } from './CalibrationPanel'
-import { EvaluationPanel } from './EvaluationPanel'
+import { EVALUATION_TAB, EvaluationPanel } from './EvaluationPanel'
 import { ImpactPanel } from './ImpactPanel'
 import { Inspector } from './Inspector'
 import { ObservedVsSimulated } from './ObservedVsSimulated'
@@ -331,8 +331,10 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
   const products = runProducts(run)
   const [product, setProduct] = useState<string | null>(products[0] ?? null)
   const [freq, setFreq] = useState<Freq>('week')
-  // Observed against baseline and scenario first: the run's result in context.
-  const [tab, setTab] = useState('observed')
+  // Observed against baseline and scenario first: the run's result in context. A link may open another tab (page-local
+  // key `tab`): the detector evaluations' link does.
+  const [search] = useSearchParams()
+  const [tab, setTab] = useState(() => (search.get('tab') === EVALUATION_TAB ? EVALUATION_TAB : 'observed'))
   const [inspecting, setInspecting] = useState(false)
   const baselineId = baseline === 'ready' && pair.baseline ? pair.baseline.id : null
   const runId = done ? run.id : null
@@ -473,7 +475,7 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
                   label: 'Kalibrlash',
                   content: <CalibrationPanel calibration={calibration} parameters={parameters} runParameterSetId={parameterSetOf(run)} />,
                 },
-                { id: 'detectors', label: 'Detektor baholash', content: <EvaluationPanel scenarioId={run.scenario_id} canRun={canRun} /> },
+                { id: EVALUATION_TAB, label: 'Detektor baholash', content: <EvaluationPanel scenarioId={run.scenario_id} canRun={canRun} /> },
                 {
                   id: 'sensitivity',
                   label: 'Sezgirlik',

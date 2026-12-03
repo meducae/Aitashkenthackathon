@@ -5,8 +5,9 @@
  */
 import { useState } from 'react'
 import { problemMessage } from '../../api/client'
-import { Badge, Button, ErrorState, Notice, NumberField, SegmentedControl, Skeleton, Table, type TableColumn } from '../../design-system/components'
+import { Badge, Button, ErrorState, Link, Notice, NumberField, SegmentedControl, Skeleton, Table, type TableColumn } from '../../design-system/components'
 import { formatDateTime, formatNumber, formatPercent } from '../../lib/format'
+import { useTerminalHref } from '../../workspace/terminal/useTerminalState'
 import { useEvaluations, useStartEvaluation } from './api'
 import { DETECTOR_UZ, evaluationMetrics, evaluationsFor, type PooledMetrics, type Ratio } from './model'
 import { RunStatusBadge } from './parts'
@@ -15,7 +16,11 @@ import styles from './Simulator.module.css'
 
 type Split = 'development' | 'test'
 
+/** The bench tab that shows detector evaluations (SimulatorPage reads it from the page-local key `tab`). */
+export const EVALUATION_TAB = 'detectors'
+
 export function EvaluationPanel({ scenarioId, canRun }: { scenarioId: string; canRun: boolean }) {
+  const href = useTerminalHref()
   const evaluations = useEvaluations()
   const start = useStartEvaluation()
   const [split, setSplit] = useState<Split>('development')
@@ -25,6 +30,12 @@ export function EvaluationPanel({ scenarioId, canRun }: { scenarioId: string; ca
   if (!evaluations.data) return <Skeleton shape="block" height="10rem" />
   const rows = evaluationsFor(evaluations.data.items, scenarioId)
   const label = rows[0]?.label_uz
+  // Without one here: the newest stored evaluation elsewhere, opened on one of its runs (every run of its scenario shows it).
+  const latest = rows.length
+    ? null
+    : ([...evaluations.data.items]
+        .filter((e) => e.status === 'succeeded' && (e.run_ids ?? []).length > 0)
+        .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] ?? null)
 
   return (
     <div className={styles.stackLg}>
@@ -58,7 +69,14 @@ export function EvaluationPanel({ scenarioId, canRun }: { scenarioId: string; ca
         </form>
       )}
       {rows.length === 0 ? (
-        <p className={styles.muted}>Bu ssenariy uchun detektor baholashi hali yo‘q.</p>
+        <div className={styles.stack}>
+          <p className={styles.muted}>Bu ssenariy uchun detektor baholashi hali yo‘q.</p>
+          {latest && (
+            <Link href={`${href('/simulyator', { run: String(latest.run_ids[0]), origin: 'simulated' })}&tab=${EVALUATION_TAB}`} variant="standalone">
+              {`Oxirgi saqlangan detektor baholashini ochish (sintetik, ${formatDateTime(String(latest.created_at))})`}
+            </Link>
+          )}
+        </div>
       ) : (
         <EvaluationTable rows={rows} />
       )}

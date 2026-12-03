@@ -528,6 +528,14 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     expect(within(list).queryByText('Baholash')).toBeNull()
   })
 
+  it('opens on the detector evaluations when the link asks for that tab', async () => {
+    stubApi()
+    renderPage('/simulyator?run=01a236c9-2cc7-710f-a50c-73e5ff7d8943&tab=detectors')
+    const tab = await screen.findByRole('tab', { name: 'Detektor baholash' })
+    expect(tab.getAttribute('aria-selected')).toBe('true')
+    expect(await within(screen.getByRole('tabpanel')).findByRole('table')).toBeTruthy()
+  })
+
   it('says so when the run in the link is not listed', async () => {
     stubApi()
     renderPage('/simulyator/01a00000-0000-7000-8000-000000000000')
