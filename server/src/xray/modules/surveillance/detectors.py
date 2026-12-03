@@ -11,7 +11,7 @@ from __future__ import annotations
 import bisect
 import statistics
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -137,10 +137,27 @@ class Benchmark:
     national market whose region field is the seller's location). The subject entity is excluded, and so is every
     series of the same owner when both owners are verified."""
 
-    def __init__(self, series: list[Series], calendar: TradingCalendar, max_gap: int, required: int) -> None:
+    def __init__(
+        self,
+        series: list[Series],
+        calendar: TradingCalendar,
+        max_gap: int,
+        required: int,
+        max_ratio: float | None = None,
+    ) -> None:
         self.calendar = calendar
         self.max_gap = max_gap
         self.required = required
+        # price_data_guard: the dates on which a peer's price broke scale; a peer is no benchmark across one
+        limit = Decimal(str(max_ratio)) if max_ratio else None
+        self.breaks: dict[str, list[date]] = {
+            s.key.key: [
+                b.obs_date
+                for a, b in zip(s.points, s.points[1:], strict=False)
+                if limit is not None and (b.price >= a.price * limit or b.price * limit <= a.price)
+            ]
+            for s in series
+        }
         self.groups: dict[tuple[str, str, str, str, str | None, str | None], list[Series]] = defaultdict(list)
         for s in series:
             k = s.key
@@ -167,7 +184,7 @@ class Benchmark:
             if subject.owner_verified and s.owner_verified and s.owner_id and s.owner_id == subject.owner_id:
                 continue
             a, b = self._price_at(s, start), self._price_at(s, end)
-            if a is None or b is None:
+            if a is None or b is None or any(start < d <= end for d in self.breaks.get(s.key.key, ())):
                 continue
             values.append(pct_change(b, a))
             keys.append(s.key.key)
@@ -297,9 +314,10 @@ def sudden_signals(
     max_gap = rules.i(rid, "max_gap_trading_days")
     out: list[SignalDraft] = []
     for n, c in enumerate(changes):
-        if not (c.pct > 0 and c.pct >= threshold and c.missing_between <= max_gap):
+        if c.kind == "scale_break" or not (c.pct > 0 and c.pct >= threshold and c.missing_between <= max_gap):
             continue
-        prior = [abs(x.pct) for x in changes[max(0, n - 20) : n]]
+        # a scale break (price_data_guard) is a data issue, never part of the series' typical move
+        prior = [abs(x.pct) for x in changes[max(0, n - 20) : n] if x.kind != "scale_break"]
         typical = statistics.median(prior) if prior else None
         bench = benchmark.change(series, c.prev_date, c.obs_date) if benchmark else None
         out.append(
@@ -413,15 +431,16 @@ def persistent_signals(
                     "benchmark_series": bench.members if bench else 0,
                 },
                 method="Epizod: oxirgi o‘smagan kundan keyingi birinchi o‘sishdan oxirgi o‘sishgacha "
-                f"(rejim {mode}); R = 100 × (P_oxirgi / P_oldin − 1), kunlik foizlar yig‘indisi emas. Ma’lum cheklov: "
-                "uzun bo‘shliqdan keyingi o‘sish yangi epizodni boshlashi mumkin; bo‘shliq missing_trading_days da "
-                "ko‘rsatiladi.",
+                f"(rejim {mode}); R = 100 × (P_oxirgi / P_oldin − 1), kunlik foizlar yig‘indisi emas. Uzun "
+                "bo‘shliqdan o‘tgan o‘zgarish epizodga kirmaydi: epizod bo‘shliqdan keyingi birinchi kuzatuvdan "
+                "boshlanadi.",
                 data_quality=_quality(
                     series,
                     calendar,
                     e.before_date,
                     e.end_date,
                     missing_trading_days_in_episode=e.missing_trading_days,
+                    largest_gap_in_episode=e.largest_gap_trading_days,
                 ),
                 alternatives=_price_alternatives(series, bench, e.cumulative_pct, dev_pp),
                 recommendation_uz="Epizoddagi har bir o‘sishni manba qatorlari bilan solishtiring, shu davrda boshqa "
@@ -665,6 +684,125 @@ def structural_signals(
 # ------------------------------------------------------------------------------------------- dataset level
 
 
+def guard_signals(
+    series: Series, changes: list[Change], calendar: TradingCalendar, rules: RuleSet
+) -> list[SignalDraft]:
+    """price_data_guard: each scale break and the series' same-day conflicts, as data issues for review (tier info),
+    never as price moves. Kind insufficient_data (a data-quality signal); the subject key keeps the two apart."""
+    rid = "price_data_guard"
+    k = rules.f(rid, "max_ratio")
+    out: list[SignalDraft] = []
+    for c in changes:
+        if c.kind != "scale_break":
+            continue
+        ratio = float(c.price / c.prev_price)
+        out.append(
+            SignalDraft(
+                kind="insufficient_data",
+                rule_id=rid,
+                rule_version=rules.version(rid),
+                **_subject(series),
+                subject_key=f"{series.key.key}|scale_break",
+                title=f"Ma’lumot muammosi: narx miqyosi uzilishi (×{ratio:.4g}) — {_title_suffix(series)}",
+                start_date=c.prev_date,
+                end_date=c.obs_date,
+                observed={
+                    "ratio": _r(ratio),
+                    "prev_price": _money(c.prev_price),
+                    "price": _money(c.price),
+                    "prev_date": c.prev_date.isoformat(),
+                    "price_unit": series.price_unit_label,
+                },
+                threshold={"max_ratio": k, "rule": rules.tag(rid)},
+                baseline={},
+                method=f"Ketma-ket ikki kuzatuv narxlari nisbati ≥ {k:g} yoki ≤ 1/{k:g}: bu narx harakati emas, "
+                "ma’lumot miqyosi uzilishi. O‘zgarish epizodga, keskin o‘sishga va 30 kunlik mezonga kirmaydi; "
+                "taqqoslashda bu qator uzilish oralig‘ida ishlatilmaydi; tarkibiy o‘zgarish mezoni bu qatorda "
+                "baholanmadi.",
+                data_quality=_quality(series, calendar, c.prev_date, c.obs_date),
+                alternatives=[],
+                recommendation_uz="Ikki kuzatuvning manba qatorlarini solishtiring: birlik (kg yoki t), shartnoma "
+                "yoki tovar xususiyati aralashgan bo‘lishi mumkin.",
+                evidence_ids=_ids(series.points, c.index - 1, c.index),
+                priority_tier="info",
+                magnitude=ratio,
+            )
+        )
+    if series.conflict_days:
+        days = series.conflict_days
+        out.append(
+            SignalDraft(
+                kind="insufficient_data",
+                rule_id=rid,
+                rule_version=rules.version(rid),
+                **_subject(series),
+                subject_key=f"{series.key.key}|data_conflict",
+                title=f"Ma’lumot ziddiyati: {len(days)} kunda bir nechta narx — {_title_suffix(series)}",
+                start_date=days[0][0],
+                end_date=days[-1][0],
+                observed={
+                    "conflict_days": len(days),
+                    "dates": ";".join(d.isoformat() for d, _, _ in days[:50]),
+                    "first_day_prices": ";".join(_money(p) for p in days[0][1]),
+                    "price_unit": series.price_unit_label,
+                },
+                threshold={"rule": rules.tag(rid)},
+                baseline={},
+                method="Kuniga bitta narx e’lon qilinadigan manbada shu qator uchun bir kunda bir nechta har xil narx: "
+                "kun narxi olinmaydi (o‘rtachasi ham, eng kichigi ham tanlanmaydi), epizod va signal hisoblanmaydi.",
+                data_quality={"calendar_basis": calendar.basis, "conflict_days": len(days)},
+                alternatives=[],
+                recommendation_uz="Manba qatorlarini solishtiring: shartnoma, birlik yoki tovar xususiyati aralashgan "
+                "bo‘lishi mumkin.",
+                evidence_ids=[i for _, _, ids in days for i in ids][:MAX_EVIDENCE],
+                priority_tier="info",
+                magnitude=float(len(days)),
+            )
+        )
+    return out
+
+
+def series_insufficiency(s: Series, calendar: TradingCalendar, rules: RuleSet) -> tuple[int, float] | None:
+    """(observed days, share of missing trading days between the first and last point) when the series fails the
+    insufficient_data rule, else None. The one test both the dataset signal and the tier cap use."""
+    rid = "insufficient_data"
+    if not s.points:
+        return None
+    first, last = s.points[0].obs_date, s.points[-1].obs_date
+    trading = len(calendar.trading_in(first, last))
+    observed_trading = sum(1 for p in s.points if calendar.is_trading(p.obs_date))
+    share = (trading - observed_trading) / trading if trading else 0.0
+    if len(s.points) < rules.i(rid, "min_observations") or share > rules.f(rid, "max_missing_share"):
+        return len(s.points), share
+    return None
+
+
+CAPPED_TIER = "low"
+
+
+def cap_tier(d: SignalDraft, weak: tuple[int, float]) -> SignalDraft:
+    """Review B-1: a signal on a series that fails insufficient_data (v2) ranks at most low; its data quality says
+    why and keeps the tier it would have had. A rank, so the cap never hides the signal."""
+    observed, share = weak
+    quality: dict[str, Any] = {
+        **d.data_quality,
+        "series_status": "insufficient_data",
+        "series_observed_days": observed,
+        "series_missing_share": _r(share),
+    }
+    if TIER_ORDER[d.priority_tier] >= TIER_ORDER[CAPPED_TIER]:
+        return replace(d, data_quality=quality)
+    quality["tier_before_cap"] = d.priority_tier
+    return replace(
+        d,
+        priority_tier=CAPPED_TIER,
+        data_quality=quality,
+        recommendation_uz=f"Qatorda ma’lumot yetarli emas ({observed} ta kuzatuv kuni, kuzatilmagan savdo kunlari "
+        f"{share:.0%}): ustuvorlik «past» bilan cheklandi. Avval manba qatorlarini tekshiring. "
+        + d.recommendation_uz,
+    )
+
+
 def insufficient_series_signals(
     series_list: list[Series], calendar: TradingCalendar, rules: RuleSet, as_of: date | None
 ) -> list[SignalDraft]:
@@ -679,12 +817,9 @@ def insufficient_series_signals(
             continue
         k = (s.key.product_key, s.key.price_type)
         totals[k] += 1
-        first, last = s.points[0].obs_date, s.points[-1].obs_date
-        trading = len(calendar.trading_in(first, last))
-        observed_trading = sum(1 for p in s.points if calendar.is_trading(p.obs_date))
-        share = (trading - observed_trading) / trading if trading else 0.0
-        if len(s.points) < min_obs or share > max_share:
-            groups[k].append((s, len(s.points), share))
+        weak = series_insufficiency(s, calendar, rules)
+        if weak is not None:
+            groups[k].append((s, *weak))
     out: list[SignalDraft] = []
     for (product_key, price_type), items in sorted(groups.items()):
         sample = items[0][0]

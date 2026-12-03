@@ -615,6 +615,8 @@ export interface MatrixCell {
     | "sudden_increase"
     | "sharp_price_swing"
     | "below_min_move"
+    | "scale_break"
+    | "data_conflict"
   )[];
   observation_ids?: string[];
 }
@@ -648,7 +650,9 @@ export interface LegendItem {
     | "episode"
     | "sudden_increase"
     | "sharp_price_swing"
-    | "below_min_move";
+    | "below_min_move"
+    | "scale_break"
+    | "data_conflict";
   tone: "neutral" | "flag";
   meaning_uz: string;
   condition: string;

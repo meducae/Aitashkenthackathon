@@ -146,7 +146,9 @@
       "episode",
       "sudden_increase",
       "sharp_price_swing",
-      "below_min_move"
+      "below_min_move",
+      "scale_break",
+      "data_conflict"
      ],
      "title": "Flag",
      "type": "string"
@@ -252,7 +254,9 @@
        "episode",
        "sudden_increase",
        "sharp_price_swing",
-       "below_min_move"
+       "below_min_move",
+       "scale_break",
+       "data_conflict"
       ],
       "type": "string"
      },

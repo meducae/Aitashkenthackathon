@@ -22,6 +22,8 @@ from xray.contracts.surveillance import (
     MatrixRequest,
     MatrixResponse,
     MonitoringRule,
+    ReplayOut,
+    ReplayQuery,
     SignalQuery,
     SurveillanceDataset,
     SurveillanceOverview,
@@ -40,7 +42,7 @@ from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
 from xray.modules.investigations import api as cases_api
 from xray.modules.regulatory.service import monitored_products
-from xray.modules.surveillance import context, data, export, runner, service, store, template, upload
+from xray.modules.surveillance import context, data, export, replay, runner, service, store, template, upload
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import (
     RuleSet,
@@ -181,6 +183,21 @@ def get_enterprise(
         rates,
         resolve_ids=lambda eps, sigs: store.resolve_ids(conn, run_id, eps, sigs),
     )
+
+
+@router.get(
+    "/replay",
+    response_model=ReplayOut,
+    summary="Bozor takrorlanishi: saqlangan kuzatuvlar kunma-kun, epizod va signallar o‘sha kuni ma’lum bo‘lganidek",
+)
+def get_replay(
+    q: Annotated[ReplayQuery, Query()],
+    _: Principal = Depends(require("signals.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+    conn: Connection = DB,
+) -> ReplayOut:
+    rules, _rates = _rules_and_rates(conn)
+    return replay.replay(ctx.duck(), ctx.snapshot_id, q, rules)
 
 
 @router.get(

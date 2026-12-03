@@ -2777,6 +2777,113 @@
     }
    }
   },
+  "/api/v1/surveillance/replay": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Bozor takrorlanishi: saqlangan kuzatuvlar kunma-kun, epizod va signallar o‘sha kuni ma’lum bo‘lganidek",
+    "operationId": "get_replay_api_v1_surveillance_replay_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Price Type"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     },
+     {
+      "name": "series_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 200,
+       "title": "Series Key"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReplayOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/surveillance/episode-context": {
    "get": {
     "tags": [
@@ -17540,7 +17647,9 @@
        "episode",
        "sudden_increase",
        "sharp_price_swing",
-       "below_min_move"
+       "below_min_move",
+       "scale_break",
+       "data_conflict"
       ],
       "title": "Flag"
      },
@@ -18288,7 +18397,9 @@
         "episode",
         "sudden_increase",
         "sharp_price_swing",
-        "below_min_move"
+        "below_min_move",
+        "scale_break",
+        "data_conflict"
        ]
       },
       "type": "array",
@@ -22834,6 +22945,282 @@
      "all"
     ],
     "title": "Reliability"
+   },
+   "ReplayEpisode": {
+    "properties": {
+     "episode_key": {
+      "type": "string",
+      "title": "Episode Key"
+     },
+     "series_key": {
+      "type": "string",
+      "title": "Series Key"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+     },
+     "before_price": {
+      "type": "string",
+      "title": "Before Price"
+     },
+     "last_price": {
+      "type": "string",
+      "title": "Last Price"
+     },
+     "increases": {
+      "type": "integer",
+      "title": "Increases"
+     },
+     "cumulative_pct": {
+      "type": "number",
+      "title": "Cumulative Pct"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "ongoing",
+       "closed"
+      ],
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "episode_key",
+     "series_key",
+     "start_date",
+     "before_price",
+     "last_price",
+     "increases",
+     "cumulative_pct",
+     "status"
+    ],
+    "title": "ReplayEpisode",
+    "description": "An upward episode as known on the frame's day: recomputed on the points up to that day."
+   },
+   "ReplayFrame": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "trading_day": {
+      "type": "boolean",
+      "title": "Trading Day"
+     },
+     "values": {
+      "items": {
+       "$ref": "#/components/schemas/ReplayValue"
+      },
+      "type": "array",
+      "title": "Values"
+     },
+     "episodes": {
+      "items": {
+       "$ref": "#/components/schemas/ReplayEpisode"
+      },
+      "type": "array",
+      "title": "Episodes"
+     },
+     "signals": {
+      "items": {
+       "$ref": "#/components/schemas/ReplaySignal"
+      },
+      "type": "array",
+      "title": "Signals"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "trading_day",
+     "values",
+     "episodes",
+     "signals"
+    ],
+    "title": "ReplayFrame"
+   },
+   "ReplayOut": {
+    "properties": {
+     "context": {
+      "$ref": "#/components/schemas/DataContext"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "date_from": {
+      "type": "string",
+      "format": "date",
+      "title": "Date From"
+     },
+     "date_to": {
+      "type": "string",
+      "format": "date",
+      "title": "Date To"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/ReplaySeries"
+      },
+      "type": "array",
+      "title": "Series"
+     },
+     "series_total": {
+      "type": "integer",
+      "title": "Series Total"
+     },
+     "frames": {
+      "items": {
+       "$ref": "#/components/schemas/ReplayFrame"
+      },
+      "type": "array",
+      "title": "Frames"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "context",
+     "data_class",
+     "product_key",
+     "price_type",
+     "date_from",
+     "date_to",
+     "series",
+     "series_total",
+     "frames",
+     "limitations"
+    ],
+    "title": "ReplayOut",
+    "description": "Market Replay of stored price observations (never an order book): one frame per calendar day, each holding\nonly what the data showed by that day. Missing days stay missing; nothing is filled in."
+   },
+   "ReplaySeries": {
+    "properties": {
+     "series_key": {
+      "type": "string",
+      "title": "Series Key"
+     },
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     },
+     "spec_label": {
+      "type": "string",
+      "title": "Spec Label"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "price_unit_label": {
+      "type": "string",
+      "title": "Price Unit Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "series_key",
+     "entity_id",
+     "entity_label",
+     "spec_label",
+     "region_id",
+     "price_unit_label"
+    ],
+    "title": "ReplaySeries"
+   },
+   "ReplaySignal": {
+    "properties": {
+     "signal_key": {
+      "type": "string",
+      "title": "Signal Key"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "series_key": {
+      "type": "string",
+      "title": "Series Key"
+     },
+     "priority_tier": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low",
+       "info"
+      ],
+      "title": "Priority Tier"
+     }
+    },
+    "type": "object",
+    "required": [
+     "signal_key",
+     "kind",
+     "title",
+     "series_key",
+     "priority_tier"
+    ],
+    "title": "ReplaySignal",
+    "description": "A signal whose condition held on that day's data (sudden and persistent rise only)."
+   },
+   "ReplayValue": {
+    "properties": {
+     "series_key": {
+      "type": "string",
+      "title": "Series Key"
+     },
+     "price": {
+      "type": "string",
+      "title": "Price"
+     },
+     "observation_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Observation Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "series_key",
+     "price",
+     "observation_ids"
+    ],
+    "title": "ReplayValue"
    },
    "ReportOut": {
     "properties": {
