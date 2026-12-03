@@ -27,10 +27,11 @@ Size: 300 agents × 30 products × 730 days = 6,570,000 agent-product-days per r
 All 3 replicates are observation replicates: every agent's daily state is written, as the job does for them.
 
 Machine: Apple M3 Pro, 11 cores, 18 GB RAM, macOS 27.2.1, Python 3.12.14, NumPy 2.5.5, DuckDB 2.0.1, engine
-`sim-engine.2`. Other team sessions were running tests on the same machine during both runs. The shared gate lock did
-not exist yet.
+`sim-engine.2` for every measurement here except the last section, which reads the current engine
+(`sim-engine.3`) from a stored run. Other team sessions were running tests on the same machine during both runs.
+The shared gate lock did not exist yet.
 
-## Measured: engine and persistence (two runs)
+## Measured: engine and persistence (two runs, `sim-engine.2`)
 
 | Stage | Run 1 | Run 2 |
 |---|---|---|
@@ -74,7 +75,7 @@ So no detector time or memory at 300 × 30 × 730 is known, and none is claimed.
 quiet machine under the gate lock. The detector path's memory use is the thing to fix before that number means
 anything.
 
-## Measured: the detector stage at 30 agents × 30 products × 730 days
+## Measured: the detector stage at 30 agents × 30 products × 730 days (`sim-engine.2`)
 
 The same command with `--agents 30`: 657,000 agent-product-days per replicate and variant, which is one tenth of the
 full size with the full horizon. 3 replicates, all four detectors, both variants. It ran under the shared gate lock,
@@ -121,3 +122,20 @@ Per observation replicate (657,000 rows), seconds, as the range over the 6 varia
 
 The measured JSON is written by `--out`. This run's sha256 values for the two artefacts are `8a3f836a…` (baseline) and
 `dd99632e…` (scenario).
+
+## Recorded by a run: the showcase on `sim-engine.3`
+
+No benchmark was re-run for the current engine. Every run records its own timings in its `metrics`
+(`execute_runs` in `server/src/xray/modules/simulation/runs.py`). The showcase run
+`01a23b03-556b-7a52-8ea0-10918d8c91d6` (2026-12-03 08:26 UTC, stored on the demo server;
+[`twin.md`](../presentation/evidence/twin.md)):
+
+| Item | Value |
+|---|---|
+| Size | 89 agents × 1 product × 365 days, 20 replicates (3 of them observation replicates), scenario and baseline |
+| `wall_seconds_engine`: the engine, 20 replicates, both variants | 7.916 s |
+| `wall_seconds_total`: the engine, writing both artefacts, the detectors on the observation replicates, storing | 44.946 s |
+| `process_maxrss_mb`: the process's high-water mark | 487.7 MB |
+
+One run at one size, on a machine whose hardware the record does not name: it is not comparable with the tables
+above.
