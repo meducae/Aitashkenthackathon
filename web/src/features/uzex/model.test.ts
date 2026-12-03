@@ -22,7 +22,17 @@ import {
   sparkSegments,
 } from './matrixModel'
 import { flagLabels, formatLines, formatValue } from './present'
-import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode, zoomWindow } from './seriesModel'
+import {
+  boundOrder,
+  evidencePoints,
+  focusDay,
+  moveOn,
+  pairedPriceType,
+  pickEpisode,
+  rulesForEpisode,
+  signalsForEpisode,
+  zoomWindow,
+} from './seriesModel'
 import type { MatrixCell } from './types'
 
 /** Uzbek number formatting groups digits with a narrow no-break space; compare with plain spaces. */
@@ -255,3 +265,40 @@ describe('signal values', () => {
   })
 })
 
+describe('the signal page’s day and bounds (directive 12 §3)', () => {
+  const at = (date: string, price: string | null, change_pct: number | null = null): MatrixCell => ({
+    date,
+    status: price === null ? 'non_trading' : 'observed',
+    price,
+    change_pct,
+    change_abs: null,
+    flags: [],
+    observation_ids: [],
+  })
+  const points = [at('2026-11-13', '11515999'), at('2026-11-14', null), at('2026-11-16', '11525000', 0.078161), at('2026-11-17', '15550999', 34.932746)]
+
+  it('pairs the minimum with the maximum only where the dataset offers both', () => {
+    expect(pairedPriceType('range_max', ['range_min', 'range_max'])).toBe('range_min')
+    expect(pairedPriceType('range_min', ['range_min', 'range_max'])).toBe('range_max')
+    expect(pairedPriceType('range_min', ['range_min'])).toBeNull()
+    expect(pairedPriceType('executed', ['executed', 'range_min', 'range_max'])).toBeNull()
+    expect(pairedPriceType(null, ['range_min'])).toBeNull()
+    expect(['range_min', 'executed', 'range_max'].sort(boundOrder)).toEqual(['range_max', 'range_min', 'executed'])
+  })
+
+  it('reads the link’s day when it is a valid date, else the episode’s last day, else the last observation', () => {
+    const ep = episode({ end_date: '2026-11-16' })
+    expect(focusDay('2026-11-17', ep, points)).toBe('2026-11-17')
+    expect(focusDay('17.11.2026', ep, points)).toBe('2026-11-16')
+    expect(focusDay(null, undefined, points)).toBe('2026-11-17')
+    expect(focusDay(null, undefined, [])).toBeUndefined()
+  })
+
+  it('compares a day with the observation before it, across days without one', () => {
+    expect(moveOn(points, '2026-11-17')).toMatchObject({ point: { price: '15550999', change_pct: 34.932746 }, previous: { date: '2026-11-16' } })
+    expect(moveOn(points, '2026-11-16').previous?.date).toBe('2026-11-13')
+    expect(moveOn(points, '2026-11-13')).toEqual({ point: points[0], previous: undefined })
+    // A day without an observation has no move; the last observation before it is still named.
+    expect(moveOn(points, '2026-11-15')).toEqual({ previous: points[0] })
+  })
+})

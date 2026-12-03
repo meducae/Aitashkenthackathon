@@ -29,16 +29,19 @@ import { EPISODE_MODES } from './filters'
 import { explanationHref, jumpHref } from './jumpModel'
 import { HypothesisEntry } from '../hypotheses/entry'
 import { STATUS_LABEL, formatPrice } from './matrixModel'
-import { flagLabels } from './present'
-import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode, zoomWindow } from './seriesModel'
+import { flagLabels, formatSignalValue, signalFieldLabel, signalKindLabel } from './present'
+import { boundOrder, evidencePoints, focusDay, pairedPriceType, pickEpisode, rulesForEpisode, signalsForEpisode, zoomWindow } from './seriesModel'
+import { type BoundRow, SignalSummary } from './SignalSummary'
 import { SignalCard } from './SignalCard'
-import type { EnterpriseSeries, Episode, MonitoringRule, SurveillanceSignal } from './types'
+import type { EnterpriseSeries, Episode, MonitoringRule, SourcePage, SurveillanceSignal } from './types'
 import { AsOf } from '../shared/AsOf'
 import { EvidencePanel } from '../shared/EvidencePanel'
 import { episodeEvidence } from '../shared/evidence'
 import { freshnessOf, type FreshnessOut, useFreshness, useLineages } from '../shared/sourcesApi'
 import styles from './SeriesPage.module.css'
 import { OpenAnalystLink } from '../analyst/OpenAnalyst'
+import { useObservationDatasets, useUnits } from '../dna/api'
+import { datasetsForMode, tableRecords, unitHref } from '../dna/model'
 
 const FREQUENCY: Record<string, string> = { day: 'kunlik', week: 'haftalik', month: 'oylik' }
 
@@ -48,33 +51,40 @@ const FREQUENCY: Record<string, string> = { day: 'kunlik', week: 'haftalik', mon
  * one stronger, the selected episode's previous price as a level, and its signals as markers. A drill-down to an
  * episode opens on its window; both ends are always stated in the caption.
  */
+/** Observed trading days as chart points; a trading day without an observation is a gap (null), never filled. */
+const chartPoints = (points: EnterpriseSeries['points']) =>
+  points
+    .filter((p) => p.status !== 'non_trading')
+    .map((p) => ({ time: p.date, value: p.status === 'observed' && p.price != null ? Number(p.price) : null }))
+
 function SeriesChart({
   series,
   seriesName,
+  paired,
   selected,
   focus,
 }: {
   series: EnterpriseSeries
   /** The price type's label (e.g. "Minimal narx"), not its code. */
   seriesName: string
+  /** The other bound of the same contract (maximum beside minimum), drawn as a second labelled line. */
+  paired?: { label: string; series: EnterpriseSeries }
   selected: Episode | undefined
   focus: boolean
 }) {
   const [kind, setKind] = useState<ChartKind | null>(null)
   const [interval, setInterval] = useState<Range | null>(null)
-  const points = useMemo(
-    () =>
-      series.points
-        .filter((p) => p.status !== 'non_trading')
-        .map((p) => ({ time: p.date, value: p.status === 'observed' && p.price != null ? Number(p.price) : null })),
-    [series.points],
-  )
+  const points = useMemo(() => chartPoints(series.points), [series.points])
+  const pairedPoints = useMemo(() => (paired ? chartPoints(paired.series.points) : null), [paired])
   const zoom = focus && selected && !interval ? zoomWindow(points.map((p) => p.time), selected) : undefined
   return (
     <PriceChart
-      title={`${series.entity_label} · ${seriesName}`}
+      title={`${series.entity_label} · ${seriesName}${paired ? ` va ${paired.label}` : ''}`}
       showTitle={false}
-      series={[{ id: 'price', label: seriesName, role: 'primary', points }]}
+      series={[
+        { id: 'price', label: seriesName, role: 'primary', points },
+        ...(paired && pairedPoints ? [{ id: paired.series.price_type, label: paired.label, role: 'comparison' as const, points: pairedPoints }] : []),
+      ]}
       unit={series.price_unit_label || null}
       disclosure={{ source: series.context.dataset_label, frequency: (series.frequency && FREQUENCY[series.frequency]) || 'davriylik ko‘rsatilmagan' }}
       episodes={series.episodes.map((ep) => ({
@@ -102,7 +112,7 @@ function RuleBlock({ rules, episode }: { rules: readonly MonitoringRule[]; episo
   if (!matched.length) {
     return (
       <p className={styles.muted}>
-        Qoida versiyasi: <code>{episode.rule_version}</code> (qoida tavsifi ro‘yxatda topilmadi).
+        Qoida versiyasi: {episode.rule_version} (qoida tavsifi ro‘yxatda topilmadi).
       </p>
     )
   }
@@ -111,12 +121,12 @@ function RuleBlock({ rules, episode }: { rules: readonly MonitoringRule[]; episo
       {matched.map((rule) => (
         <li key={`${rule.rule_id}@${rule.version}`}>
           <p className={styles.ruleTitle}>
-            {rule.description_uz} <code>{rule.rule_id}@{rule.version}</code>
+            {rule.description_uz} <span className={styles.muted} title={`${rule.rule_id}@${rule.version}`}>· {signalKindLabel(rule.rule_id) === rule.rule_id ? 'qoida' : signalKindLabel(rule.rule_id)}, versiya {rule.version}</span>
           </p>
           <p className={styles.params}>
             {Object.entries(rule.params).map(([k, v]) => (
-              <span key={k}>
-                <code>{k}</code> = {String(v)}
+              <span key={k} title={k}>
+                {signalFieldLabel(k)}: {typeof v === 'boolean' ? (v ? 'ha' : 'yo‘q') : formatSignalValue(k, v)}
               </span>
             ))}
           </p>
@@ -132,14 +142,12 @@ function EpisodeAnalysis({
   episode,
   rules,
   unit,
-  sourceUrl,
   freshness,
 }: {
   series: EnterpriseSeries
   episode: Episode
   rules: readonly MonitoringRule[]
   unit: string
-  sourceUrl: string | null
   freshness: FreshnessOut | undefined
 }) {
   const evidence = evidencePoints(series.points, episode)
@@ -168,7 +176,8 @@ function EpisodeAnalysis({
         </div>
       </div>
       <p className={styles.formula}>
-        R = 100 × (P<sub>oxirgi</sub> / P<sub>oldingi</sub> − 1) = 100 × ({formatDecimalString(episode.end_price, 0)} /{' '}
+        Epizod jami R, {formatDate(episode.before_date)} → {formatDate(episode.end_date)}: R = 100 × (P<sub>oxirgi</sub> /
+        P<sub>oldingi</sub> − 1) = 100 × ({formatDecimalString(episode.end_price, 0)} /{' '}
         {formatDecimalString(episode.before_price, 0)} − 1) = <strong>{formatPercent(episode.cumulative_pct, 2)}</strong>. Kunlik
         foizlar yig‘indisi emas.
       </p>
@@ -280,13 +289,8 @@ function EpisodeAnalysis({
                     <td className={styles.num}>{formatPercent(p.change_pct, 2)}</td>
                     <td className={styles.num}>{p.change_abs ? formatDecimalString(p.change_abs, 0) : '–'}</td>
                     <td>{flagLabels(p.flags)}</td>
-                    <td>
-                      {(p.observation_ids ?? []).map((id) => (
-                        <code key={id} className={styles.id}>
-                          {id}
-                        </code>
-                      ))}
-                    </td>
+                    {/* The stored observations by count; their file, line and raw row are in «Manba dalillari» below. */}
+                    <td>{p.observation_ids?.length ? <span title={p.observation_ids.join(', ')}>{formatNumber(p.observation_ids.length)} ta</span> : '–'}</td>
                   </tr>
                 )
               })}
@@ -294,13 +298,13 @@ function EpisodeAnalysis({
           </table>
         </div>
       </section>
-      <EpisodeLineage episode={episode} observationIds={evidence.flatMap((p) => p.observation_ids ?? [])} sourceUrl={sourceUrl} />
     </div>
   )
 }
 
 /** The episode's rows traced to their stored file, line and raw row (GET /sources/lineage), with the formula. */
-function EpisodeLineage({ episode, observationIds, sourceUrl }: { episode: Episode; observationIds: string[]; sourceUrl: string | null }) {
+function EpisodeLineage({ episode, points, sourceUrl }: { episode: Episode; points: EnterpriseSeries['points']; sourceUrl: string | null }) {
+  const observationIds = evidencePoints(points, episode).flatMap((p) => p.observation_ids ?? [])
   const lineagesQ = useLineages(episode.dataset_id, observationIds)
   const failed = lineagesQ.find((q) => q.isError)
   const lineages = lineagesQ.flatMap((q) => (q.data ? [q.data] : []))
@@ -320,6 +324,59 @@ function EpisodeLineage({ episode, observationIds, sourceUrl }: { episode: Episo
       error={failed?.error}
       onRetry={() => lineagesQ.forEach((q) => q.isError && q.refetch())}
     />
+  )
+}
+
+/**
+ * The enterprise's Market DNA profile, only where dna can show one (directive 14 §9): a seller-level dataset of an
+ * allowed class (observed, or the synthetic sample in evaluation mode only) in which dna lists this enterprise as a
+ * unit. Otherwise the reason, in plain words.
+ */
+function MarketDnaLink({
+  entityId,
+  datasetId,
+  productKey,
+  priceType,
+  synthetic,
+}: {
+  entityId: string
+  datasetId: string
+  productKey: string
+  priceType: string
+  synthetic: boolean
+}) {
+  const datasetsQ = useObservationDatasets()
+  const dataset = datasetsQ.data?.find((d) => d.dataset_id === datasetId)
+  const eligible = dataset ? datasetsForMode([dataset], synthetic).length > 0 : false
+  const unitsQ = useUnits(eligible ? datasetId : null, productKey)
+  if (datasetsQ.isPending || (eligible && unitsQ.isPending)) return <Skeleton shape="text" width="12rem" />
+  const failed = datasetsQ.isError ? datasetsQ.error : eligible && unitsQ.isError ? unitsQ.error : null
+  if (failed) return <p className={styles.muted}>Bozor DNKsi profili tekshirilmadi: {problemMessage(failed)}</p>
+  const listed = eligible && tableRecords(unitsQ.data, 'units').some((u) => String(u.entity_id) === entityId)
+  if (!listed) {
+    return <p className={styles.muted}>Bozor DNKsi profili yo‘q: ochiq birja ma’lumotida bu korxonaning o‘z narx qatori yo‘q.</p>
+  }
+  return (
+    <Link variant="standalone" href={`${unitHref(entityId, datasetId, productKey, synthetic)}&price_type=${encodeURIComponent(priceType)}`}>
+      Bozor DNKsi profili
+    </Link>
+  )
+}
+
+/** The source's own pages for the episode's contract and days, as the server returns them (never built here). */
+function SourcePages({ pages }: { pages: readonly SourcePage[] }) {
+  if (!pages.length) return <p className={styles.muted}>Manba sahifasi saqlanmagan.</p>
+  return (
+    <ul className={styles.sourcePages}>
+      {pages.map((p) => (
+        <li key={p.url}>
+          <a href={p.url} target="_blank" rel="noreferrer noopener">
+            Shartnoma {p.contract_id}: manba sahifasida ochish
+          </a>
+          <span className={styles.muted}> {p.url}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -343,7 +400,15 @@ export default function SeriesPage() {
   const unit = series?.price_unit_label ?? ''
   // The product's name for titles: the dataset's label for its key, else the series' specification (never the raw key).
   const productLabel = datasetMeta?.products.find((p) => p.product_key === product)?.label ?? series?.spec_label ?? ''
-  const priceTypeLabel = datasetMeta?.price_types.find((p) => p.price_type === series?.price_type)?.label_uz ?? series?.price_type ?? ''
+  // The dataset's label for a price type, as a heading starts ("maksimal narx" → "Maksimal narx"); never the code.
+  const typeLabel = (type: string) => {
+    const label = datasetMeta?.price_types.find((p) => p.price_type === type)?.label_uz
+    return label ? label.charAt(0).toUpperCase() + label.slice(1) : type
+  }
+  const priceTypeLabel = series ? typeLabel(series.price_type) : ''
+  // The other bound of the same contract (directive 12 §3), only where the dataset offers it.
+  const pairedType = pairedPriceType(priceType, datasetMeta?.price_types.map((p) => p.price_type) ?? [])
+  const pairedQ = useEnterpriseSeries(entityId, query && pairedType ? { ...query, price_type: pairedType } : null)
   const back = (location.state as { back?: string } | null)?.back ?? `/uzex${dataset ? `?dataset=${encodeURIComponent(dataset)}` : ''}`
 
   useEffect(() => {
@@ -407,6 +472,18 @@ export default function SeriesPage() {
     )
   }
 
+  const synthetic = params.get('eval') === '1'
+  const day = focusDay(params.get('date'), selected, series.points)
+  const paired = pairedType && pairedQ.data ? { label: typeLabel(pairedType), series: pairedQ.data } : undefined
+  const bounds: BoundRow[] = [
+    { priceType: series.price_type, label: priceTypeLabel, points: series.points, isPending: false, error: null },
+    ...(pairedType
+      ? [{ priceType: pairedType, label: typeLabel(pairedType), points: pairedQ.data?.points, isPending: pairedQ.isPending, error: pairedQ.error }]
+      : []),
+  ].sort((a, b) => boundOrder(a.priceType, b.priceType))
+  // The selected episode's pages on the source, as the server returns them ([]: no page URL is stored).
+  const sourcePages = selected ? (selected.source_pages ?? []) : undefined
+
   return (
     <div className={styles.page}>
       {crumbs}
@@ -441,80 +518,49 @@ export default function SeriesPage() {
       />
       <NonObservedNotice value={series.context.provenance} datasetLabel={series.context.dataset_label} />
 
-      <Section title="Narx qatori" description="Bo‘yalgan oraliqlar: o‘sish epizodlari (oldingi kundan oxirigacha). Uzilishlar: kuzatuvsiz savdo kunlari, to‘ldirilmaydi.">
+      <SignalSummary
+        entityLabel={series.entity_label}
+        productLabel={productLabel}
+        unit={unit}
+        day={day}
+        ownType={series.price_type}
+        rows={bounds}
+        sourcePages={sourcePages}
+      />
+
+      <Section
+        title={paired ? 'Minimal va maksimal narx' : 'Narx qatori'}
+        description="Bo‘yalgan oraliqlar: o‘sish epizodlari (oldingi kundan oxirigacha). Uzilishlar: kuzatuvsiz savdo kunlari, to‘ldirilmaydi."
+      >
         <div className={styles.panel}>
           {series.points.length ? (
-            <SeriesChart series={series} seriesName={priceTypeLabel} selected={selected} focus={Boolean(params.get('episode') || params.get('date'))} />
+            <SeriesChart
+              series={series}
+              seriesName={priceTypeLabel}
+              paired={paired}
+              selected={selected}
+              focus={Boolean(params.get('episode') || params.get('date'))}
+            />
           ) : (
             <p className={styles.muted}>Bu qatorda kuzatuv yo‘q.</p>
           )}
         </div>
-      </Section>
-
-      <Section title={`Epizodlar (${series.episodes.length})`}>
-        {series.episodes.length === 0 ? (
-          <p className={styles.muted}>Bu qatorda qoidalar bo‘yicha o‘sish epizodi topilmadi.</p>
-        ) : (
-          <div className={styles.tableScroll}>
-            <table className={styles.table}>
-              <caption className={styles.srOnly}>O‘sish epizodlari</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Davr</th>
-                  <th scope="col" className={styles.num}>Oldingi → oxirgi narx</th>
-                  <th scope="col" className={styles.num}>R</th>
-                  <th scope="col" className={styles.num}>O‘sishlar</th>
-                  <th scope="col" className={styles.num}>Kuzatuvsiz savdo kunlari</th>
-                  <th scope="col">Holat</th>
-                  <th scope="col">
-                    <span className={styles.srOnly}>Tanlash</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {series.episodes.map((ep) => {
-                  const isSelected = ep.episode_key === selected?.episode_key
-                  return (
-                    <tr key={ep.episode_key} data-selected={isSelected || undefined} aria-current={isSelected ? 'true' : undefined}>
-                      <th scope="row">
-                        {formatDate(ep.start_date)} – {formatDate(ep.end_date)}
-                      </th>
-                      <td className={styles.num}>
-                        {formatPrice(ep.before_price)} → {formatPrice(ep.end_price, unit)}
-                      </td>
-                      <td className={styles.num}>{formatPercent(ep.cumulative_pct, 2)}</td>
-                      <td className={styles.num}>{ep.increases}</td>
-                      <td className={styles.num}>{ep.missing_trading_days}</td>
-                      <td>{ep.status === 'ongoing' ? 'Davom etmoqda' : 'Yopilgan'}</td>
-                      <td>
-                        {isSelected ? (
-                          <span className={styles.muted}>Tanlangan</span>
-                        ) : (
-                          <Button size="sm" variant="tertiary" onPress={() => select(ep)}>
-                            Tahlil
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+        {pairedType && pairedQ.isError && (
+          <p className={styles.muted}>
+            {typeLabel(pairedType)} qatori yuklanmadi: {problemMessage(pairedQ.error)}
+          </p>
         )}
       </Section>
 
-      {selected && (
-        <Section
-          title={`Epizod tahlili: ${formatDate(selected.start_date)} – ${formatDate(selected.end_date)}`}
-          actions={
+      <Section
+        title="Kuzatilgan harakat"
+        description="Qoida bo‘yicha aniqlangan o‘sish epizodlari, ularning hisobi va signallari."
+        actions={
+          selected && (
             <span className={styles.sectionActions}>
               {/* The same days for every seller of this product and price type, side by side (the episode jump). */}
-              <Link variant="standalone" href={jumpHref(selected, params.get('eval') === '1')}>
+              <Link variant="standalone" href={jumpHref(selected, synthetic)}>
                 Shu kunlarda barcha sotuvchilar
-              </Link>
-              <Link variant="standalone" href={explanationHref(selected)}>
-                Narx izohi
               </Link>
               <HypothesisEntry
                 scope={{
@@ -528,47 +574,130 @@ export default function SeriesPage() {
                 }}
               />
             </span>
-          }
-        >
-          <EpisodeAnalysis
-            series={series}
-            episode={selected}
-            rules={rulesQ.data ?? []}
-            unit={unit}
-            sourceUrl={datasetMeta?.source_url ?? null}
-            freshness={freshness}
-          />
-          {rulesQ.isError && <p className={styles.muted}>Qoidalar ro‘yxati yuklanmadi: {problemMessage(rulesQ.error)}</p>}
-        </Section>
-      )}
-
-      {series.signals.length > 0 && (
-        <Section title={`Qatorning barcha signallari (${series.signals.length})`}>
-          <div className={styles.signals}>
-            {series.signals.map((s) => (
-              <SignalCard
-                key={s.signal_key}
-                signal={s}
-                headingLevel={3}
-                showEvidence
-                actions={
-                  <>
-                    <SignalCase signal={s} datasetId={series.context.dataset_id} seriesSignals={series.signals} />
-                    {s.product_key && (
-                      <Link
-                        variant="standalone"
-                        href={explanationHref({ ...s, product_key: s.product_key, dataset_id: series.context.dataset_id })}
-                      >
-                        Narx izohi
-                      </Link>
-                    )}
-                  </>
-                }
-              />
-            ))}
+          )
+        }
+      >
+        <div className={styles.part}>
+          <h3 className={styles.subTitle}>Epizodlar ({series.episodes.length})</h3>
+          {series.episodes.length === 0 ? (
+            <p className={styles.muted}>Bu qatorda qoidalar bo‘yicha o‘sish epizodi topilmadi.</p>
+          ) : (
+            <div className={styles.tableScroll}>
+              <table className={styles.table}>
+                <caption className={styles.srOnly}>O‘sish epizodlari</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Davr</th>
+                    <th scope="col" className={styles.num}>Oldingi → oxirgi narx</th>
+                    <th scope="col" className={styles.num}>R</th>
+                    <th scope="col" className={styles.num}>O‘sishlar</th>
+                    <th scope="col" className={styles.num}>Kuzatuvsiz savdo kunlari</th>
+                    <th scope="col">Holat</th>
+                    <th scope="col">
+                      <span className={styles.srOnly}>Tanlash</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {series.episodes.map((ep) => {
+                    const isSelected = ep.episode_key === selected?.episode_key
+                    return (
+                      <tr key={ep.episode_key} data-selected={isSelected || undefined} aria-current={isSelected ? 'true' : undefined}>
+                        <th scope="row">
+                          {formatDate(ep.start_date)} – {formatDate(ep.end_date)}
+                        </th>
+                        <td className={styles.num}>
+                          {formatPrice(ep.before_price)} → {formatPrice(ep.end_price, unit)}
+                        </td>
+                        <td className={styles.num}>{formatPercent(ep.cumulative_pct, 2)}</td>
+                        <td className={styles.num}>{ep.increases}</td>
+                        <td className={styles.num}>{ep.missing_trading_days}</td>
+                        <td>{ep.status === 'ongoing' ? 'Davom etmoqda' : 'Yopilgan'}</td>
+                        <td>
+                          {isSelected ? (
+                            <span className={styles.muted}>Tanlangan</span>
+                          ) : (
+                            <Button size="sm" variant="tertiary" onPress={() => select(ep)}>
+                              Tahlil
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+        {selected && (
+          <div className={styles.part}>
+            <h3 className={styles.subTitle}>
+              Epizod tahlili: {formatDate(selected.start_date)} – {formatDate(selected.end_date)}
+            </h3>
+            <EpisodeAnalysis series={series} episode={selected} rules={rulesQ.data ?? []} unit={unit} freshness={freshness} />
+            {rulesQ.isError && <p className={styles.muted}>Qoidalar ro‘yxati yuklanmadi: {problemMessage(rulesQ.error)}</p>}
           </div>
-        </Section>
-      )}
+        )}
+        {series.signals.length > 0 && (
+          <div className={styles.part}>
+            <h3 className={styles.subTitle}>Qatorning barcha signallari ({series.signals.length})</h3>
+            <div className={styles.signals}>
+              {series.signals.map((s) => (
+                <SignalCard
+                  key={s.signal_key}
+                  signal={s}
+                  headingLevel={4}
+                  showEvidence
+                  actions={
+                    <>
+                      <SignalCase signal={s} datasetId={series.context.dataset_id} seriesSignals={series.signals} />
+                      {s.product_key && (
+                        <Link
+                          variant="standalone"
+                          href={explanationHref({ ...s, product_key: s.product_key, dataset_id: series.context.dataset_id })}
+                        >
+                          Narx izohi
+                        </Link>
+                      )}
+                    </>
+                  }
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </Section>
+
+      <Section title="Ehtimoliy izoh" description="Mumkin bo‘lgan sabablar: tekshirish uchun yo‘nalish, isbotlangan xulosa emas.">
+        <div className={styles.analysis}>
+          {selected ? (
+            <p>
+              <Link variant="standalone" href={explanationHref(selected)}>
+                Narx izohi
+              </Link>{' '}
+              <span className={styles.muted}>— shu epizod oynasida narxni tushuntiruvchi omillar va ularning hissasi.</span>
+            </p>
+          ) : (
+            <p className={styles.muted}>Narx izohi epizod tanlanganda ochiladi.</p>
+          )}
+          {entityId && product && priceType && (
+            <MarketDnaLink entityId={entityId} datasetId={series.context.dataset_id} productKey={product} priceType={priceType} synthetic={synthetic} />
+          )}
+        </div>
+      </Section>
+
+      <Section title="Tasdiqlovchi hujjat holati" description="Epizod qatorlari saqlangan manba fayli, satri va xom yozuvi bilan solishtiriladi.">
+        {selected ? (
+          <EpisodeLineage episode={selected} points={series.points} sourceUrl={datasetMeta?.source_url ?? null} />
+        ) : (
+          <p className={styles.muted}>Epizod tanlanmagan: tasdiqlanadigan qatorlar yo‘q.</p>
+        )}
+      </Section>
+
+      <Section title="Asl satrlarni ochish" description="Manbaning o‘z sahifasi: shu shartnoma va epizod kunlari.">
+        {sourcePages ? <SourcePages pages={sourcePages} /> : <p className={styles.muted}>Epizod tanlanmagan.</p>}
+      </Section>
     </div>
   )
 }

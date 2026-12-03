@@ -50,3 +50,41 @@ export function zoomWindow(dates: readonly string[], episode: Pick<Episode, 'bef
   const pad = Math.max(5, Math.ceil((b - a) / 2))
   return { startValue: dates[Math.max(0, a - pad)], endValue: dates[Math.min(dates.length - 1, b + pad)] }
 }
+
+/** The other bound of the reported range (directive 12 §3): minimum ↔ maximum. */
+const PAIRED_BOUND: Record<string, string> = { range_max: 'range_min', range_min: 'range_max' }
+
+/** The other bound of a price type, only when the dataset offers it; any other type has no pair. */
+export function pairedPriceType(priceType: string | null, offered: readonly string[]): string | null {
+  const other = priceType ? PAIRED_BOUND[priceType] : undefined
+  return other && offered.includes(other) ? other : null
+}
+
+/** Bounds in reading order: the maximum first, then the minimum; any other type keeps its place after them. */
+export function boundOrder(a: string, b: string): number {
+  const rank = (t: string) => (t === 'range_max' ? 0 : t === 'range_min' ? 1 : 2)
+  return rank(a) - rank(b)
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * The day the page is about: the link's date when it is a valid day, else the selected episode's last day, else the
+ * series' last observation. A malformed date in the URL is ignored, never carried into the figures.
+ */
+export function focusDay(date: string | null, episode: Episode | undefined, points: readonly MatrixCell[]): string | undefined {
+  if (date && ISO_DAY.test(date) && !Number.isNaN(Date.parse(date))) return date
+  if (episode) return episode.end_date
+  return points.findLast((p) => p.status === 'observed' && p.price != null)?.date
+}
+
+/**
+ * A series' move on one day: its observation that day and the observation before it, which is the reference of the
+ * server's `change_pct` for that point. Nothing is computed here; a day without an observation has no point.
+ */
+export function moveOn(points: readonly MatrixCell[], day: string): { point?: MatrixCell; previous?: MatrixCell } {
+  const observed = points.filter((p) => p.status === 'observed' && p.price != null)
+  const i = observed.findIndex((p) => p.date === day)
+  if (i < 0) return { previous: observed.filter((p) => p.date < day).at(-1) }
+  return { point: observed[i], previous: i > 0 ? observed[i - 1] : undefined }
+}

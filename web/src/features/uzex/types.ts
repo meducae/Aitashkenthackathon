@@ -15,6 +15,7 @@ export type {
   MonitoringRule,
   RejectedRow,
   SignalQuery,
+  SourcePage,
   SurveillanceDataset,
   SurveillanceRunOut,
   SurveillanceSignal,

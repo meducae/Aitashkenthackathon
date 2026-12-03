@@ -19,25 +19,27 @@ const ALTERNATIVE_STATUS: Record<string, string> = {
   unavailable: 'tekshirish uchun ma’lumot yo‘q',
 }
 const SHOWN_KEYS = new Set(['explanation', 'status', 'detail'])
-/** Evidence ids shown before "show all": a stored signal can cite every observation of its segment (100+). */
-const EVIDENCE_SHOWN = 6
 
-/** The observations a signal rests on: their number, the first few ids and, on request, all of them. */
+/** The observations a signal rests on: their number, and their ids on request (a stored signal can cite 100+). */
 function Evidence({ ids }: { ids: readonly string[] }) {
   const [all, setAll] = useState(false)
   if (!ids.length) {
     return <p className={styles.muted}>Dalil qatorlari: –</p>
   }
-  const shown = all ? ids : ids.slice(0, EVIDENCE_SHOWN)
   return (
     <div className={styles.evidence}>
       <p className={styles.muted}>
-        Dalil qatorlari ({formatNumber(ids.length)}): <code>{shown.join(', ')}</code>
-        {!all && ids.length > EVIDENCE_SHOWN && ' …'}
+        Dalil qatorlari: {formatNumber(ids.length)} ta kuzatuv
+        {all && (
+          <>
+            {' '}
+            <code>{ids.join(', ')}</code>
+          </>
+        )}
       </p>
-      {ids.length > EVIDENCE_SHOWN && (
+      {ids.length > 0 && (
         <Button size="sm" variant="tertiary" onPress={() => setAll(!all)}>
-          {all ? 'Qisqartirish' : `Barchasini ko‘rsatish (${formatNumber(ids.length)})`}
+          {all ? 'Identifikatorlarni yashirish' : 'Kuzatuv identifikatorlari'}
         </Button>
       )}
     </div>
@@ -118,7 +120,7 @@ export function SignalCard({
                   .filter(([k]) => !SHOWN_KEYS.has(k))
                   .map(([k, v]) => (
                     <span key={k} className={styles.muted}>
-                      <code>{k}</code>: {v}
+                      {signalFieldLabel(k)}: {formatSignalValue(k, v)}
                     </span>
                   ))}
               </li>
