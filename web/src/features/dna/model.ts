@@ -296,3 +296,21 @@ export function noProfileReason(
   if (named.demo) return 'Sintetik demo maʼlumotlar faqat simulyatsiya va baholashda ishlatiladi.'
   return `${what}«${named.label}» joriy rejimda ko‘rsatilmaydi.`
 }
+
+/** Directive 14 §11: descriptive statistics (observed) apart from econometric estimates, and both apart from
+ * simulation assumptions and from what could not be identified, in this order. */
+export const PARAMETER_GROUPS: readonly { status: DnaParameterOut['status']; title: string }[] = [
+  { status: 'observed', title: 'Tavsifiy statistika (kuzatilgan)' },
+  { status: 'estimated', title: 'Ekonometrik baholar' },
+  { status: 'assumed_for_simulation', title: 'Simulyatsiya uchun faraz' },
+  { status: 'not_identifiable', title: 'Aniqlab bo‘lmaydi' },
+]
+
+/** A profile's parameters in their groups, each group in the server's order; empty groups left out. */
+export function groupParameters<T extends { status: DnaParameterOut['status'] }>(
+  parameters: readonly T[],
+): { status: DnaParameterOut['status']; title: string; rows: T[] }[] {
+  return PARAMETER_GROUPS.map((g) => ({ ...g, rows: parameters.filter((p) => p.status === g.status) })).filter(
+    (g) => g.rows.length > 0,
+  )
+}

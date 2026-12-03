@@ -47,6 +47,7 @@ import {
   EVENT_KIND_LABEL,
   PARAMETER_STATUS_LABEL,
   decisionEvidence,
+  groupParameters,
   offeredPriceTypes,
   periodEvidence,
   profileFor,
@@ -393,8 +394,14 @@ function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: Decisi
               <th scope="col">Izoh</th>
             </tr>
           </thead>
-          <tbody>
-            {profile.parameters.map((p) => (
+          {groupParameters(profile.parameters).map((g) => (
+            <tbody key={g.status}>
+              <tr>
+                <th scope="colgroup" colSpan={6} className={styles.group}>
+                  {g.title}
+                </th>
+              </tr>
+              {g.rows.map((p) => (
               <tr key={p.parameter_id}>
                 <th scope="row">
                   {p.label_uz} <span className={styles.muted}>· {COMPONENT_LABEL[p.component]}</span>
@@ -418,8 +425,9 @@ function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: Decisi
                 </td>
                 <td className={styles.wrap}>{p.note_uz ?? ''}</td>
               </tr>
-            ))}
-          </tbody>
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
     </>

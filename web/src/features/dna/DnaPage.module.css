@@ -123,6 +123,13 @@
   text-align: right;
 }
 
+/* A group of rows of one kind (directive 14 §11: descriptive statistics apart from estimates). */
+.table .group {
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-3);
+  font-weight: var(--tz-weight-semibold);
+}
+
 .table .wrap {
   min-width: 16rem;
   white-space: normal;

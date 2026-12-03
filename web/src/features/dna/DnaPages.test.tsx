@@ -505,6 +505,29 @@ describe('EntityPage', () => {
     expect(await screen.findByText('kamida 10 ta yaroqli ketma-ket interval')).toBeTruthy()
   })
 
+  it('keeps descriptive statistics apart from estimates and from what could not be identified', async () => {
+    const parameter = (id: string, label: string, status: string) => ({
+      parameter_id: id, component: 'price_behavior', label_uz: label, value: status === 'not_identifiable' ? null : 1,
+      unit: '%', method: 'm', source_dataset: 'retail_shelf', period_start: '2025-01-02', period_end: '2025-06-24',
+      n_obs: 100, coverage: 1, uncertainty: null, validation: {}, model_version: 'market_dna/1.1.0', status, note_uz: null,
+    })
+    const profile = {
+      entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
+      window_start: '2025-01-02', window_end: '2025-06-24',
+      parameters: [
+        parameter('fx_long_run', 'Kurs ta’siri', 'not_identifiable'),
+        parameter('wholesale_long_run', 'Ulgurji ta’sir', 'estimated'),
+        parameter('volatility', 'O‘zgaruvchanlik', 'observed'),
+      ],
+    }
+    stubApi((url) => (url.pathname.endsWith('/market-dna/E1') ? { body: [profile] } : routes(url)))
+    renderAt(path)
+    const text = (await screen.findByRole('table', { name: 'DNK parametrlari' })).textContent ?? ''
+    const at = ['Tavsifiy statistika (kuzatilgan)', 'O‘zgaruvchanlik', 'Ekonometrik baholar', 'Ulgurji ta’sir', 'Aniqlab bo‘lmaydi', 'Kurs ta’siri'].map((t) => text.indexOf(t))
+    expect(at.every((i) => i >= 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at) // each group's header before its own rows, in the groups' order
+  })
+
   it('marks the profile with the history’s stale flag and says when its window is older', async () => {
     const profile = {
       entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
