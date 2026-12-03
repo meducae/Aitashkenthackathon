@@ -503,9 +503,23 @@ type FreshnessRow = DataFreshnessOut['datasets'][number]
 
 function FreshnessPanel({ query }: { query: { isPending: boolean; isError: boolean; error: unknown; data?: DataFreshnessOut; refetch: () => unknown; isFetching: boolean } }) {
   const columns: TableColumn<FreshnessRow>[] = [
-    { id: 'dataset', header: 'Maʼlumotlar to‘plami', isRowHeader: true, cell: (d) => d.label, width: '40%' },
-    { id: 'class', header: 'Maʼlumot sinfi', cell: (d) => <DataClassBadge value={d.data_class} size="sm" /> },
-    { id: 'newest', header: 'Eng yangi kuzatuv', cell: (d) => (d.newest_obs_date ? formatDate(d.newest_obs_date) : '—') },
+    {
+      id: 'dataset',
+      header: 'Maʼlumotlar to‘plami va sinfi',
+      isRowHeader: true,
+      // The class sits under the name: one column fewer, so names do not break into a column of words.
+      cell: (d) => (
+        <span className={styles.stack}>
+          {d.label}
+          <DataClassBadge value={d.data_class} size="sm" />
+        </span>
+      ),
+    },
+    {
+      id: 'newest',
+      header: 'Eng yangi kuzatuv',
+      cell: (d) => <span className={styles.nowrap}>{d.newest_obs_date ? formatDate(d.newest_obs_date) : '—'}</span>,
+    },
     {
       id: 'status',
       header: 'Holat',
@@ -521,7 +535,7 @@ function FreshnessPanel({ query }: { query: { isPending: boolean; isError: boole
     {
       id: 'next',
       header: 'Keyingi davr',
-      cell: (d) => (d.next_period_available_from ? `${formatDate(d.next_period_available_from)} dan` : '—'),
+      cell: (d) => <span className={styles.nowrap}>{d.next_period_available_from ? `${formatDate(d.next_period_available_from)} dan` : '—'}</span>,
     },
   ]
   return (

@@ -28,6 +28,10 @@
   transition: opacity var(--tz-motion-hover) var(--tz-ease-standard);
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 .caseLink {
   font-size: var(--tz-text-sm);
   font-weight: var(--tz-weight-medium);
