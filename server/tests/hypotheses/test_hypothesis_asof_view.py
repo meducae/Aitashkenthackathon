@@ -194,3 +194,32 @@ def test_links_of_one_hypothesis_through_a_common_source_are_dependent(
     assert all(link.shared_with == [] for link in dependent)  # dependence inside one hypothesis
     independent = [link for link in by_title.values() if link.independent]
     assert len(independent) == 1 and independent[0].dependent_via == []
+
+
+def test_a_failed_view_build_closes_its_in_memory_connection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A missing file fails at ATTACH, an empty one in the copy; both close the in-memory database."""
+    real_connect = duckdb.connect
+    empty = tmp_path / "empty.duckdb"
+    real_connect(str(empty)).close()
+    opened: list[Any] = []
+
+    class Spy:
+        def __init__(self) -> None:
+            self.con = real_connect()
+            self.closed = False
+            opened.append(self)
+
+        def close(self) -> None:
+            self.closed = True
+            self.con.close()
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self.con, name)
+
+    monkeypatch.setattr(asof.duckdb, "connect", lambda *_, **__: Spy())
+    for path in (tmp_path / "missing.duckdb", empty):
+        with pytest.raises(duckdb.Error):
+            asof.build_view(str(path), "snp", date(2025, 1, 1), "p")
+    assert len(opened) == 2 and all(spy.closed for spy in opened)

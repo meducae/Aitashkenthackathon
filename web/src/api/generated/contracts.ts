@@ -1386,6 +1386,7 @@ export interface MarketEvent {
   source_observation_count: number;
   source_observation_set_sha256: string;
   data_origin: Provenance;
+  demo?: boolean;
   data_quality_status: "passed" | "passed_with_limitations" | "failed" | "not_checked";
   data_quality_notes: string[];
   observation_coverage: ObservationCoverage;
@@ -1494,6 +1495,7 @@ export interface HypothesisRunSummary {
   parent_run_id: string | null;
   trigger: "initial" | "recalculate" | "evidence_update" | "snapshot_update" | "registry_update";
   mode: "observed" | "synthetic_evaluation" | "simulation";
+  demo?: boolean;
   snapshot_id: string;
   as_of: string;
   retrospective: boolean;
@@ -1545,6 +1547,7 @@ export interface HypothesisMatrixRow {
   gated_by: string[];
   next_request_id: string | null;
   data_origin: Provenance;
+  demo?: boolean;
   retrospective: boolean;
 }
 export interface DataRequirementState {
@@ -1619,6 +1622,7 @@ export interface HypothesisEvaluation {
   source_observation_count: number;
   source_dataset_versions: DatasetVersion[];
   data_origin: Provenance;
+  demo?: boolean;
   mode: "observed" | "synthetic_evaluation" | "simulation";
   as_of: string;
   snapshot_id: string;
@@ -1920,6 +1924,7 @@ export interface ObservedExpected {
   event_markers: EventMarker[];
   expected: ExpectedMovement | null;
   expected_unavailable_reason_uz: string | null;
+  expected_path?: ExpectedPathPoint[];
   factor_timeline: FactorPoint[];
 }
 export interface SeriesPoint {
@@ -1933,8 +1938,7 @@ export interface EventMarker {
   label_uz: string;
 }
 /**
- * Event-level expected change from the base to the end date (the explanation run's model). A per-date
- * expected path is not published by the explanation engine yet; the workspace never draws one it was not given.
+ * Event-level expected change from the base to the end date (the explanation run's model).
  */
 export interface ExpectedMovement {
   base_date: string;
@@ -1945,6 +1949,20 @@ export interface ExpectedMovement {
   residual_change_pct: number;
   residual_z: number | null;
   model: ModelReference;
+}
+/**
+ * One grid period of the explanation run's own path (ExplanationOut.path), cumulative from the base period and
+ * converted to price with the run's base_price: price = base_price * exp(log). The last point reproduces the
+ * event-level decomposition. Only periods the engine published are returned; nothing is interpolated. A period
+ * whose expected values are null (no valid decomposition) is left out.
+ */
+export interface ExpectedPathPoint {
+  date: string;
+  observed: number | null;
+  expected: number;
+  expected_low: number;
+  expected_high: number;
+  n_obs: number;
 }
 export interface FactorPoint {
   date: string;
@@ -1995,6 +2013,8 @@ export interface CounterfactualComparison {
   comparison_id: string;
   evaluation_id: string;
   observed_event_id: string;
+  base_date: string;
+  observed: [unknown, unknown, ...unknown[]][];
   spec_ids: string[];
   paths: SimulatedPath[];
   fits: MechanismFit[];
@@ -2040,6 +2060,7 @@ export interface HypothesisRunOut {
   parent_run_id: string | null;
   trigger: "initial" | "recalculate" | "evidence_update" | "snapshot_update" | "registry_update";
   mode: "observed" | "synthetic_evaluation" | "simulation";
+  demo?: boolean;
   snapshot_id: string;
   as_of: string;
   retrospective: boolean;
@@ -2327,6 +2348,7 @@ export interface RecalculateRequest {
    */
   hypothesis_ids?: string[];
   snapshot?: "parent" | "current";
+  registry?: "parent" | "current";
   reason: string;
 }
 

@@ -677,6 +677,11 @@
   "data_origin": {
    "$ref": "#/$defs/Provenance"
   },
+  "demo": {
+   "default": false,
+   "title": "Demo",
+   "type": "boolean"
+  },
   "data_quality_status": {
    "enum": [
     "passed",
