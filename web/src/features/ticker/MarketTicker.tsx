@@ -17,6 +17,7 @@ import {
   priceText,
   sparkShapes,
   specOf,
+  TICKER_REGISTRY,
   tickerGroups,
   tickerQuery,
   unitText,
@@ -24,7 +25,7 @@ import {
   type TickerGroup,
 } from './api'
 import styles from './MarketTicker.module.css'
-import type { MarketWatchOut, MarketWatchPoint, MarketWatchRow } from './types'
+import type { MarketWatchOut, MarketWatchPoint, MarketWatchQuery, MarketWatchRow } from './types'
 
 /** The terminal state's product selection (decision 62), as far as the ticker reads it. */
 export interface TickerSelection {
@@ -44,6 +45,27 @@ const LABEL = 'Bozor tikeri'
 export function MarketTicker() {
   const [state, update] = useTerminalState()
   const query = useMemo(() => tickerQuery(state), [state])
+  return (
+    <TickerOver
+      query={query}
+      selected={state}
+      // Selecting an item selects its product everywhere: the chart, the map and the watch follow (decision 62).
+      onSelect={(row) => update({ product_id: row.product_id, product_key: row.product_key })}
+    />
+  )
+}
+
+const DEFAULT_QUERY: MarketWatchQuery = { registry: TICKER_REGISTRY }
+
+/**
+ * The ticker outside the terminal (the monitoring page): the curated default, read only. It neither reads nor writes
+ * the terminal state, so the page's own query keys (product, dataset, eval) are never rewritten as legacy keys.
+ */
+export function MarketTickerStandalone() {
+  return <TickerOver query={DEFAULT_QUERY} />
+}
+
+function TickerOver({ query, selected, onSelect }: { query: MarketWatchQuery; selected?: TickerSelection; onSelect?: (row: MarketWatchRow) => void }) {
   const q = useMarketWatch(query)
   if (q.isPending) {
     return (
@@ -73,9 +95,8 @@ export function MarketTicker() {
     <MarketTickerView
       data={q.data}
       datasetId={query.dataset_id}
-      selected={state}
-      // Selecting an item selects its product everywhere: the chart, the map and the watch follow (decision 62).
-      onSelect={(row) => update({ product_id: row.product_id, product_key: row.product_key })}
+      selected={selected}
+      onSelect={onSelect}
     />
   )
 }

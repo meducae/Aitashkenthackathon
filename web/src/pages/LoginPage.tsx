@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type TransitionEvent } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { problemMessage } from '../api/client'
+import { getJson, problemMessage } from '../api/client'
 import { useAuth } from '../app/auth'
 import { cameFromIntro, FROM_INTRO, FROM_SIGN_IN } from '../app/introHandover'
 import { preloadWorkspace } from '../app/workspaceLoader'
@@ -12,6 +12,19 @@ import { EmblemRest } from './EmblemRest'
 import styles from './LoginPage.module.css'
 
 const EMBLEM_SOURCE = 'https://commons.wikimedia.org/wiki/File:Emblem_of_Uzbekistan.svg'
+
+/** Decision 51: the fictional judge personas, one per IAM role; the endpoint answers 404 unless the deployment allows it. */
+export const JUDGES_PATH = '/api/v1/auth/judges'
+
+export interface JudgePersona {
+  role: string
+  role_name: string
+  username: string
+  display_name: string
+  description: string
+  fictional: boolean
+  note_uz: string
+}
 
 /** If no transition ends (a hidden tab, a browser without them), the page goes on after this anyway. */
 export const LEAVE_FALLBACK_MS = 1200
@@ -42,7 +55,7 @@ function safeNext(raw: string | null): string | null {
 }
 
 export function LoginPage() {
-  const { user, signIn, can } = useAuth()
+  const { user, signIn, signInAsJudge, can } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   // Came here from the intro: carry the hand-over on to the workspace (decision 60).
@@ -55,6 +68,20 @@ export function LoginPage() {
   const [leaving, setLeaving] = useState<{ to: string; folded: boolean } | null>(null)
   const left = useRef(false)
   const errorId = useId()
+  // The judge personas when the deployment offers them; nothing at all otherwise (404, or no answer).
+  const [judges, setJudges] = useState<JudgePersona[]>([])
+  useEffect(() => {
+    let live = true
+    getJson<JudgePersona[]>(JUDGES_PATH).then(
+      (list) => {
+        if (live && Array.isArray(list)) setJudges(list.filter((j) => j.fictional))
+      },
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [])
   // The entry into the workspace (decision 60): from the intro when the visitor came that way, else from this sign-in.
   const entry = handover ?? FROM_SIGN_IN
 
@@ -92,11 +119,16 @@ export function LoginPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    await enterWith(() => signIn(username.trim(), password))
+  }
+
+  // A sign-in, by password or as a judge persona, then the same entry into the workspace (decision 60).
+  async function enterWith(signInNow: () => Promise<{ permissions: string[] }>) {
     setPending(true)
     setError(null)
     void preloadWorkspace() // alongside the sign-in, so the workspace is ready when the exit ends
     try {
-      const signedIn = await signIn(username.trim(), password)
+      const signedIn = await signInNow()
       const perms = new Set(signedIn.permissions)
       const to = safeNext(params.get('next')) ?? homeFor((p) => perms.has(p))
       if (isSignIn(to)) setError('Bu hisobga ish maydonida ochiq bo‘lim yo‘q.')
@@ -173,6 +205,31 @@ export function LoginPage() {
             {pending ? 'Tekshirilmoqda…' : 'Kirish'}
           </button>
         </form>
+        {judges.length > 0 && (
+          <section className={styles.judges} aria-labelledby="judges-title">
+            <h2 id="judges-title" className={styles.judgesTitle}>
+              Hakamlar uchun
+            </h2>
+            <p className={styles.judgesNote}>{judges[0].note_uz}</p>
+            <ul className={styles.judgeList}>
+              {judges.map((j) => (
+                <li key={j.role}>
+                  <button
+                    type="button"
+                    className={styles.judge}
+                    disabled={pending || !!leaving}
+                    title={j.description}
+                    onClick={() => void enterWith(() => signInAsJudge(j.role))}
+                  >
+                    <span className={styles.judgeRole}>{j.role_name}</span>
+                    <span className={styles.fictional}>To‘qima</span>
+                    <span className={styles.judgeName}>{j.display_name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <p className={styles.note}>{footer.disclaimer}</p>
       </main>
     </div>

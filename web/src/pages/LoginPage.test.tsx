@@ -1,17 +1,26 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cameFromEntry, FROM_INTRO, FROM_SIGN_IN } from '../app/introHandover'
 import { footer, PRODUCT_NAME } from '../content'
 import { RAIL_COLLAPSED_KEY } from '../workspace/railPrefs'
-import { LEAVE_FALLBACK_MS, LoginPage } from './LoginPage'
+import { JUDGES_PATH, LEAVE_FALLBACK_MS, LoginPage, type JudgePersona } from './LoginPage'
 
 vi.mock('../intro/introPolicy', () => ({
   readIntroEnvironment: () => ({ search: '', isDev: false, reducedMotion: false, saveData: false, webgl: false }),
 }))
-const auth = vi.hoisted(() => ({ user: null as object | null, signIn: (() => undefined) as (...args: unknown[]) => unknown }))
-vi.mock('../app/auth', () => ({ useAuth: () => ({ user: auth.user, can: () => true, signIn: auth.signIn }) }))
+const auth = vi.hoisted(() => ({
+  user: null as object | null,
+  signIn: (() => undefined) as (...args: unknown[]) => unknown,
+  signInAsJudge: (() => undefined) as (...args: unknown[]) => unknown,
+}))
+vi.mock('../app/auth', () => ({
+  useAuth: () => ({ user: auth.user, can: () => true, signIn: auth.signIn, signInAsJudge: auth.signInAsJudge }),
+}))
+// The judge personas endpoint: 404 (off) unless a test offers personas.
+const judgesApi = vi.hoisted(() => ({ getJson: vi.fn() }))
+vi.mock('../api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('../api/client')>()), getJson: judgesApi.getJson }))
 const loader = vi.hoisted(() => ({ preloadWorkspace: vi.fn(async () => undefined) }))
 vi.mock('../app/workspaceLoader', () => loader)
 
@@ -27,10 +36,16 @@ function open(state?: unknown) {
   return router
 }
 
+beforeEach(() => {
+  judgesApi.getJson.mockRejectedValue(new Error('404'))
+})
+
 afterEach(() => {
   cleanup()
   auth.user = null
   auth.signIn = () => undefined
+  auth.signInAsJudge = () => undefined
+  judgesApi.getJson.mockReset()
   delete document.documentElement.dataset.reducedMotion
   localStorage.removeItem(RAIL_COLLAPSED_KEY)
   loader.preloadWorkspace.mockClear()
@@ -142,6 +157,38 @@ describe('LoginPage', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Bu hisobga ish maydonida ochiq bo‘lim yo‘q.')
     expect(router.state.location.pathname).toBe('/kirish')
     expect((screen.getByRole('main').parentElement as HTMLElement).dataset.leaving).toBeUndefined()
+  })
+
+  it('shows no judge panel where the deployment does not offer it (404, decision 51)', async () => {
+    open()
+    await waitFor(() => expect(judgesApi.getJson).toHaveBeenCalledWith(JUDGES_PATH))
+    expect(screen.queryByRole('heading', { name: 'Hakamlar uchun' })).toBeNull()
+  })
+
+  it('offers each fictional judge persona as one button and enters the workspace like a sign-in (decisions 51, 60)', async () => {
+    const persona = (role: string, role_name: string): JudgePersona => ({
+      role,
+      role_name,
+      username: `hakam_${role}`,
+      display_name: `Hakam (${role_name})`,
+      description: `${role_name} rolining barcha imkoniyatlari`,
+      fictional: true,
+      note_uz: 'To‘qima shaxs: hakamlar uchun namoyish hisobi, haqiqiy xodim emas.',
+    })
+    judgesApi.getJson.mockResolvedValue([persona('analyst', 'Tahlilchi'), persona('admin', 'Administrator')])
+    const signInAsJudge = vi.fn(async () => ({ permissions: ['market.read'] }))
+    auth.signInAsJudge = signInAsJudge
+    document.documentElement.dataset.reducedMotion = 'true'
+    const router = open()
+    const panel = (await screen.findByRole('heading', { name: 'Hakamlar uchun' })).closest('section') as HTMLElement
+    expect(panel.textContent).toContain('To‘qima shaxs: hakamlar uchun namoyish hisobi, haqiqiy xodim emas.')
+    const buttons = within(panel).getAllByRole('button')
+    expect(buttons.map((b) => b.textContent)).toEqual(['TahlilchiTo‘qimaHakam (Tahlilchi)', 'AdministratorTo‘qimaHakam (Administrator)'])
+    expect(panel.textContent).not.toMatch(/parol/i) // no password, ever
+    fireEvent.click(within(panel).getByRole('button', { name: /^Tahlilchi/ }))
+    await waitFor(() => expect(router.state.location.pathname).not.toBe('/kirish'))
+    expect(signInAsJudge).toHaveBeenCalledWith('analyst')
+    expect(router.state.location.state).toEqual(FROM_SIGN_IN)
   })
 
   it('sends a failed sign-in nowhere and starts no exit', async () => {

@@ -5,6 +5,12 @@
   min-width: 0;
 }
 
+/* The ticker's strip keeps its height while it loads, so nothing under it moves. */
+.ticker {
+  min-height: 4.5rem;
+  min-width: 0;
+}
+
 .meta {
   display: inline-flex;
   flex-wrap: wrap;
