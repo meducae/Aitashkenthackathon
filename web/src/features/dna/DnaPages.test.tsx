@@ -219,6 +219,25 @@ describe('EntityPage', () => {
     expect(screen.getByRole('link', { name: 'Birliklar ro‘yxati' }).getAttribute('href')).toBe('/korxonalar?dataset=retail_shelf&product=sugar')
   })
 
+  it('names the profile’s model, with the raw id only as its tooltip', async () => {
+    const profile = {
+      entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
+      window_start: '2025-01-02', window_end: '2025-06-24',
+      parameters: [
+        {
+          parameter_id: 'volatility', component: 'price_behavior', label_uz: 'O‘zgaruvchanlik', value: 1, unit: '%',
+          method: 'm', source_dataset: 'retail_shelf', period_start: '2025-01-02', period_end: '2025-06-24', n_obs: 100,
+          coverage: 1, uncertainty: null, validation: {}, model_version: 'market_dna/1.1.0', status: 'observed', note_uz: null,
+        },
+      ],
+    }
+    stubApi((url) => (url.pathname.endsWith('/market-dna/E1') ? { body: [profile] } : routes(url)))
+    renderAt(path)
+    const region = await screen.findByRole('region', { name: 'DNK profili' })
+    expect((await within(region).findByText('Bozor DNKsi modeli 1.1.0')).getAttribute('title')).toBe('market_dna/1.1.0')
+    expect(within(region).queryByText(/market_dna\/1\.1\.0/)).toBeNull()
+  })
+
   it('names the unit as the list does, with the dataset’s class, before its history loads', async () => {
     stubApi((url) => (url.pathname.endsWith('/decision-history') ? { status: 500, body: { title: 'x', status: 500 } } : routes(url)))
     renderAt(path)

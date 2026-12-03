@@ -5,6 +5,7 @@
  * the answer: the sample registry only in synthetic evaluation mode, simulation outputs never. The residual is what
  * the available data do not explain, never an overcharge or a probability of collusion.
  */
+import { modelLabel } from '../hypotheses/model'
 import { useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { ApiProblem, problemMessage } from '../../api/client'
@@ -257,7 +258,7 @@ function ModelCheckSection({ ex }: { ex: ExplanationOut }) {
   const rec = reconciliation(ex)
   const compared = comparisonRows(ex)
   return (
-    <Panel level="secondary" title="Model tekshiruvi" meta={ex.model_version}>
+    <Panel level="secondary" title="Model tekshiruvi" meta={<span title={ex.model_version}>{modelLabel(ex.model_version)}</span>}>
       {compared.length > 0 ? <Comparison ex={ex} rows={compared} /> : (
       <p>
         {check.kind === 'beats'

@@ -4,6 +4,7 @@
  * period or decision (GET /sources/lineage), documented events, parallel moves as checkable questions, and the stored
  * DNA profile. The data class is checked before any request and again on the answer.
  */
+import { modelLabel } from '../hypotheses/model'
 import { type ReactNode, useEffect, useMemo } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiProblem, problemMessage } from '../../api/client'
@@ -380,7 +381,9 @@ function Profile({
           <span>Qamrov: {formatPercent(profile.parameters[0].coverage * 100, 1, false)}</span>
         )}
         <AsOf date={profile.window_end} stale={h.stale} />
-        <span>Model: {profile.parameters[0]?.model_version ?? '—'}</span>
+        <span title={profile.parameters[0]?.model_version ?? undefined}>
+          {profile.parameters[0]?.model_version ? modelLabel(profile.parameters[0].model_version) : 'Model: —'}
+        </span>
         {h.as_of && profile.window_end < h.as_of && (
           <span className={styles.muted}>qarorlar tarixi {formatDate(h.as_of)} gacha</span>
         )}

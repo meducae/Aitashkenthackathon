@@ -328,6 +328,14 @@ describe('ExplanationPage', () => {
     expect(screen.getByText(/mos emas/)).toBeTruthy()
   })
 
+  it('names the model in the model check, with the raw id only as its tooltip', async () => {
+    stubApi(api(explanationRun({ model_version: 'price_explanation/1.1.0' })))
+    renderAt('/narx-izohi/run-1')
+    const check = await screen.findByRole('region', { name: 'Model tekshiruvi' })
+    expect(within(check).getByText('Narx izohi modeli 1.1.0').getAttribute('title')).toBe('price_explanation/1.1.0')
+    expect(within(check).queryByText('price_explanation/1.1.0')).toBeNull()
+  })
+
   it('titles a run without a unit as the market series', async () => {
     stubApi(api(explanationRun({ entity_label: null })))
     renderAt('/narx-izohi/run-1')
