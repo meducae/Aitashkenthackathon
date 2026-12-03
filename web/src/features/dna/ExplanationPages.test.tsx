@@ -133,6 +133,13 @@ describe('ExplanationRequestPage', () => {
     ])
   })
 
+  it('says an event key it cannot open, and puts no other event in its place', async () => {
+    stubApi(api())
+    renderAt('/narx-izohi?event=episode:zzz')
+    expect(await screen.findByText('Hodisa havolasi ochilmadi')).toBeTruthy()
+    expect(screen.getByText(/«episode:zzz» bu sahifada ochilmaydi/)).toBeTruthy()
+  })
+
   it('offers the sample registry only in evaluation mode', async () => {
     const calls = stubApi(api())
     const first = renderAt('/narx-izohi')

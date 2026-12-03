@@ -160,6 +160,12 @@ export default function ExplanationRequestPage() {
         <SourceLink url={dataset.source_url} />
       </p>
       <NonObservedNotice value={dataset.data_class} datasetLabel={dataset.label} />
+      {params.get('event') && (
+        // The terminal's event key is not read here: said so, and no other event is put in its place.
+        <Notice tone="info" title="Hodisa havolasi ochilmadi">
+          «{params.get('event')}» bu sahifada ochilmaydi: narx harakatini quyidagi so‘rovda tanlang.
+        </Notice>
+      )}
 
       <Section title="Qaysi narx harakati izohlanadi" description="Model faqat hodisagacha bo‘lgan davrlarda o‘qitiladi.">
         <form
