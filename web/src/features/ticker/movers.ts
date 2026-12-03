@@ -17,7 +17,7 @@ export function rankMovers(rows: readonly MarketWatchRow[], count = 3): { rises:
     movers.push({ row, change, pct: change.pct_change })
   }
   return {
-    rises: movers.filter((m) => m.pct > 0).sort((a, b) => b.pct - a.pct).slice(0, count),
-    falls: movers.filter((m) => m.pct < 0).sort((a, b) => a.pct - b.pct).slice(0, count),
+    rises: movers.filter((m) => m.pct >= 0.005).sort((a, b) => b.pct - a.pct).slice(0, count),
+    falls: movers.filter((m) => m.pct <= -0.005).sort((a, b) => a.pct - b.pct).slice(0, count),
   }
 }
