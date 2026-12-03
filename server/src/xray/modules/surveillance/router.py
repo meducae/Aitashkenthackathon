@@ -42,7 +42,18 @@ from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
 from xray.modules.investigations import api as cases_api
 from xray.modules.regulatory.service import monitored_products
-from xray.modules.surveillance import context, data, export, replay, runner, service, store, template, upload
+from xray.modules.surveillance import (
+    context,
+    data,
+    export,
+    replay,
+    runner,
+    service,
+    sources,
+    store,
+    template,
+    upload,
+)
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import (
     RuleSet,
@@ -172,7 +183,7 @@ def get_enterprise(
 ) -> EnterpriseSeries:
     rules, rates = _rules_and_rates(conn)
     run_id = store.latest_run_id(conn, q.dataset_id, ctx.snapshot_id)
-    return service.enterprise_series(
+    out = service.enterprise_series(
         ctx.duck(),
         ctx.snapshot_id,
         q.dataset_id,
@@ -183,6 +194,7 @@ def get_enterprise(
         rates,
         resolve_ids=lambda eps, sigs: store.resolve_ids(conn, run_id, eps, sigs),
     )
+    return out.model_copy(update={"episodes": sources.with_source_pages(ctx.duck(), out.episodes)})
 
 
 @router.get(
@@ -225,7 +237,7 @@ def get_episode_context(
             else CaseRef(id=found.id, number=found.number, status=found.status, title=found.title)
         )
 
-    return context.episode_context(
+    out = context.episode_context(
         ctx.duck(),
         ctx.snapshot_id,
         q,
@@ -234,6 +246,8 @@ def get_episode_context(
         resolve_ids=lambda eps, sigs: store.resolve_ids(conn, run_id, eps, sigs),
         find_case=find_case,
     )
+    [episode] = sources.with_source_pages(ctx.duck(), [out.episode])
+    return out.model_copy(update={"episode": episode})
 
 
 def _current_run(conn: Connection, ctx: AnalyticsContextImpl, dataset_id: str) -> UUID | None:
@@ -248,7 +262,8 @@ def get_episodes(
     ctx: AnalyticsContextImpl = Depends(analytics_context),
     conn: Connection = DB,
 ) -> Page[Episode]:
-    return store.episodes_page(conn, _current_run(conn, ctx, q.dataset_id), q)
+    page = store.episodes_page(conn, _current_run(conn, ctx, q.dataset_id), q)
+    return page.model_copy(update={"items": sources.with_source_pages(ctx.duck(), page.items)})
 
 
 @router.get("/signals", response_model=Page[SurveillanceSignal], summary="Kuzatuv signallari (oxirgi hisob)")

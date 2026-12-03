@@ -5781,6 +5781,8 @@ export interface components {
             stale: boolean;
             /** Signal Ids */
             signal_ids?: string[];
+            /** Source Pages */
+            source_pages?: components["schemas"]["SourcePage"][];
         };
         /**
          * EpisodeBenchmark
@@ -12183,6 +12185,18 @@ export interface components {
             /** Network Enabled */
             network_enabled: boolean;
         };
+        /**
+         * SourcePage
+         * @description The source's own page for one contract over given days (uzex.uz /home/monitoring?contractid=…&start=…&end=…,
+         *     end exclusive), from the observation's stored page URL (surveillance/sources.py). Absent where no page URL with a
+         *     contract id is stored.
+         */
+        SourcePage: {
+            /** Contract Id */
+            contract_id: string;
+            /** Url */
+            url: string;
+        };
         /** SourceProductOut */
         SourceProductOut: {
             /** Id */
@@ -13254,6 +13268,7 @@ export type SnapshotOut = components['schemas']['SnapshotOut'];
 export type SourceFileOut = components['schemas']['SourceFileOut'];
 export type SourceFileRef = components['schemas']['SourceFileRef'];
 export type SourceOut = components['schemas']['SourceOut'];
+export type SourcePage = components['schemas']['SourcePage'];
 export type SourceProductOut = components['schemas']['SourceProductOut'];
 export type SourceRef = components['schemas']['SourceRef'];
 export type StateChangeOut = components['schemas']['StateChangeOut'];

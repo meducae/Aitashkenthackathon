@@ -21416,6 +21416,13 @@
       },
       "type": "array",
       "title": "Signal Ids"
+     },
+     "source_pages": {
+      "items": {
+       "$ref": "#/components/schemas/SourcePage"
+      },
+      "type": "array",
+      "title": "Source Pages"
      }
     },
     "type": "object",
@@ -40195,6 +40202,25 @@
      "network_enabled"
     ],
     "title": "SourceOut"
+   },
+   "SourcePage": {
+    "properties": {
+     "contract_id": {
+      "type": "string",
+      "title": "Contract Id"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "contract_id",
+     "url"
+    ],
+    "title": "SourcePage",
+    "description": "The source's own page for one contract over given days (uzex.uz /home/monitoring?contractid=…&start=…&end=…,\nend exclusive), from the observation's stored page URL (surveillance/sources.py). Absent where no page URL with a\ncontract id is stored."
    },
    "SourceProductOut": {
     "properties": {
