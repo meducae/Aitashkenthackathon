@@ -420,6 +420,11 @@
   outline: none;
 }
 
+/* A terminal page (directive 11) uses the whole area under the top bar. */
+.main:has([data-terminal]) {
+  padding: 0;
+}
+
 .footer {
   padding: var(--tz-space-4) var(--tz-gutter);
   border-top: 1px solid var(--tz-color-border);

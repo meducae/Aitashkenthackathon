@@ -1,0 +1,428 @@
+/* The terminal composition (directive 11 §6). Desktop is one screen: the grid fills the space under the top bar and
+   each panel scrolls inside itself. Gutters between panels are the splitters' tracks. */
+.terminal {
+  --w-watch: 0px;
+  --w-split-watch: 0px;
+  --w-inspector: 0px;
+  --w-split-inspector: 0px;
+  --h-dock: 0px;
+  --h-split-dock: 0px;
+  --terminal-gutter: 6px;
+  --terminal-head: 2.5rem;
+
+  display: grid;
+  grid-template-columns:
+    var(--w-watch) var(--w-split-watch) minmax(0, 1fr) var(--w-split-inspector)
+    var(--w-inspector);
+  grid-template-rows: auto auto auto minmax(0, 1fr) var(--h-split-dock) min(var(--h-dock), 60%);
+  grid-template-areas:
+    'toolbar toolbar toolbar toolbar toolbar'
+    'ticker ticker ticker ticker ticker'
+    'phone phone phone phone phone'
+    'watch split-watch canvas split-inspector inspector'
+    'watch split-watch split-dock split-inspector inspector'
+    'watch split-watch dock split-inspector inspector';
+  height: calc(100svh - var(--tz-ws-topbar-height));
+  min-height: 32rem;
+  padding: 0 var(--terminal-gutter) var(--terminal-gutter);
+  background: var(--tz-color-canvas);
+  transition:
+    grid-template-columns var(--tz-motion-panel) var(--tz-ease-standard),
+    grid-template-rows var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.terminal[data-resizing] {
+  transition: none;
+  user-select: none;
+}
+
+.terminal[data-watch] {
+  --w-split-watch: var(--terminal-gutter);
+}
+
+.terminal[data-watch='open'] {
+  --w-watch: var(--terminal-watch);
+}
+
+.terminal[data-watch='folded'] {
+  --w-watch: var(--terminal-head);
+}
+
+.terminal[data-inspector] {
+  --w-split-inspector: var(--terminal-gutter);
+}
+
+.terminal[data-inspector='open'] {
+  --w-inspector: var(--terminal-inspector);
+}
+
+.terminal[data-inspector='folded'] {
+  --w-inspector: var(--terminal-head);
+}
+
+.terminal[data-dock] {
+  --h-split-dock: var(--terminal-gutter);
+}
+
+.terminal[data-dock='open'] {
+  --h-dock: var(--terminal-dock);
+}
+
+.terminal[data-dock='folded'] {
+  --h-dock: var(--terminal-head);
+}
+
+/* The toolbar: the mode's title, the mode switch and the mode's own controls on one line where they fit. */
+.toolbar {
+  grid-area: toolbar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-4);
+  min-width: 0;
+  padding: var(--tz-space-2) var(--tz-space-1);
+}
+
+.title {
+  margin: 0;
+  font: var(--tz-type-h3);
+  font-variant-numeric: tabular-nums;
+  color: var(--tz-color-ink);
+  white-space: nowrap;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-3);
+  margin-left: auto;
+}
+
+/* Mode switch: a row of links on a hairline; the current mode is underlined in the brand colour, never a pill. */
+.modes {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.modes ul {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mode {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  height: 2rem;
+  padding: 0 var(--tz-space-2);
+  border-radius: var(--tz-radius-xs);
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-label);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.mode:hover {
+  color: var(--tz-color-ink);
+}
+
+.mode[data-current] {
+  color: var(--tz-color-ink);
+  box-shadow: inset 0 -2px 0 var(--tz-color-primary);
+  border-radius: var(--tz-radius-xs) var(--tz-radius-xs) 0 0;
+}
+
+.mode:focus-visible,
+.splitter:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: -2px;
+}
+
+.ticker {
+  grid-area: ticker;
+  min-width: 0;
+  margin-bottom: var(--terminal-gutter);
+}
+
+.phoneSwitch {
+  grid-area: phone;
+  display: none;
+}
+
+/* Panels: one white surface each, a compact head and a body that scrolls inside. */
+.panel {
+  display: grid;
+  grid-template-rows: var(--terminal-head) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--tz-color-surface);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-sm);
+}
+
+.panel[data-area='watch'] {
+  grid-area: watch;
+}
+
+.panel[data-area='canvas'] {
+  grid-area: canvas;
+}
+
+.panel[data-area='dock'] {
+  grid-area: dock;
+}
+
+.panel[data-area='inspector'] {
+  grid-area: inspector;
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  min-width: 0;
+  padding: 0 var(--tz-space-1) 0 var(--tz-space-3);
+  border-bottom: var(--tz-border-width) solid var(--tz-color-border-subtle);
+}
+
+.panelTitle {
+  margin: 0;
+  flex: none;
+  font: var(--tz-weight-semibold) var(--tz-text-sm) / 1.3 var(--tz-font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--tz-color-ink);
+  white-space: nowrap;
+}
+
+.panelSubject {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.panelActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.panelBody {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Folded side panels keep a strip with their name and the button that opens them. */
+.panel[data-folded] {
+  grid-template-rows: auto;
+}
+
+.panel[data-folded] .panelHead {
+  border-bottom: 0;
+}
+
+.panel[data-folded]:is([data-area='watch'], [data-area='inspector']) .panelHead {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tz-space-2);
+  padding: var(--tz-space-1) 0;
+}
+
+.panel[data-folded]:is([data-area='watch'], [data-area='inspector']) .panelActions {
+  order: -1;
+  margin: 0;
+}
+
+.panel[data-folded]:is([data-area='watch'], [data-area='inspector']) .panelTitle {
+  writing-mode: vertical-rl;
+}
+
+/* Fullscreen: the browser's, or, where it has none, the panel over the page. */
+.panel:fullscreen {
+  border: 0;
+  border-radius: 0;
+}
+
+.panel[data-maximised] {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  border-radius: 0;
+}
+
+/* Splitters: the gutters between panels; a line shows on hover, focus and drag. */
+.splitWatch {
+  grid-area: split-watch;
+}
+
+.splitInspector {
+  grid-area: split-inspector;
+}
+
+.splitDock {
+  grid-area: split-dock;
+}
+
+.splitter {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--tz-radius-xs);
+  touch-action: none;
+}
+
+.splitter[data-orientation='vertical'] {
+  cursor: col-resize;
+}
+
+.splitter[data-orientation='horizontal'] {
+  cursor: row-resize;
+}
+
+.splitter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 1px;
+  background: var(--tz-color-primary);
+  opacity: 0;
+  transition: opacity var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.splitter[data-orientation='vertical']::after {
+  width: 2px;
+}
+
+.splitter[data-orientation='horizontal']::after {
+  height: 2px;
+}
+
+.splitter:hover::after,
+.splitter:focus-visible::after,
+.terminal[data-resizing] .splitter::after {
+  opacity: 1;
+}
+
+/* Tablet: canvas and dock full width, then the watch and inspector side by side; the page scrolls. */
+@media (max-width: 1279.98px) {
+  .terminal {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(22rem, 58svh) auto auto;
+    grid-template-areas:
+      'toolbar toolbar'
+      'ticker ticker'
+      'phone phone'
+      'canvas canvas'
+      'dock dock'
+      'watch inspector';
+    gap: var(--terminal-gutter);
+    height: auto;
+    min-height: 0;
+    transition: none;
+  }
+
+  .terminal:not([data-inspector]) .panel[data-area='watch'],
+  .terminal:not([data-watch]) .panel[data-area='inspector'] {
+    grid-column: 1 / -1;
+  }
+
+  .panel[data-area='dock']:not([data-folded]) {
+    height: 20rem;
+  }
+
+  .panel[data-area='watch']:not([data-folded]),
+  .panel[data-area='inspector']:not([data-folded]) {
+    max-height: 32rem;
+  }
+
+  .panel[data-folded]:is([data-area='watch'], [data-area='inspector']) .panelHead {
+    flex-direction: row;
+    padding: 0 var(--tz-space-1) 0 var(--tz-space-3);
+  }
+
+  .panel[data-folded]:is([data-area='watch'], [data-area='inspector']) .panelActions {
+    order: 0;
+    margin-left: auto;
+  }
+
+  .panel[data-folded]:is([data-area='watch'], [data-area='inspector']) .panelTitle {
+    writing-mode: horizontal-tb;
+  }
+
+  .splitWatch,
+  .splitInspector,
+  .splitDock {
+    display: none;
+  }
+}
+
+/* Phone: one panel at a time, chosen above the panels; folding does not apply. */
+@media (max-width: 767.98px) {
+  .terminal {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    grid-template-areas: none;
+    padding: 0 var(--tz-space-2) var(--tz-space-2);
+  }
+
+  .toolbar,
+  .ticker,
+  .phoneSwitch,
+  .panel[data-area] {
+    grid-area: auto;
+    grid-column: 1 / -1;
+  }
+
+  .phoneSwitch {
+    display: flex;
+  }
+
+  /* One column; no wrapping, or each flex line would size to its widest item and overflow. */
+  .toolbar {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  .controls {
+    margin-left: 0;
+  }
+
+  .panel[data-area] {
+    display: none;
+  }
+
+  .terminal[data-phone-panel='canvas'] .panel[data-area='canvas'],
+  .terminal[data-phone-panel='dock'] .panel[data-area='dock'],
+  .terminal[data-phone-panel='watch'] .panel[data-area='watch'],
+  .terminal[data-phone-panel='inspector'] .panel[data-area='inspector'] {
+    display: grid;
+    grid-template-rows: var(--terminal-head) auto;
+    height: auto;
+    min-height: 60svh;
+    max-height: none;
+  }
+
+  .panelBody[hidden] {
+    display: block;
+  }
+
+  .panelActions :global([aria-expanded]) {
+    display: none;
+  }
+}

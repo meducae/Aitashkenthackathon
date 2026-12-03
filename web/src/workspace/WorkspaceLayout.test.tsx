@@ -131,7 +131,8 @@ describe('WorkspaceLayout rail', () => {
     }
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(document.activeElement).toBe(menu)
+    // React Aria restores focus on the next frame after the drawer unmounts.
+    await waitFor(() => expect(document.activeElement).toBe(menu))
   })
 
   it('closes the phone drawer when a destination is chosen', async () => {
