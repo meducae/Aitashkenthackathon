@@ -251,6 +251,37 @@ describe('LocalMarketsPage', () => {
     expect(screen.getByText('Sintetik baholash rejimi')).toBeTruthy()
   })
 
+  it('says so when the link names a product this dataset does not have, and never shows another product instead', async () => {
+    const calls = stubApi(api())
+    renderAt('/hududlar?eval=1&mahsulot=sugar~00000000')
+    expect(await screen.findByText('So‘ralgan mahsulot topilmadi')).toBeTruthy()
+    expect(screen.getByText(/Havoladagi «sugar~00000000» mahsuloti .* to‘plamida yo‘q\. Uning o‘rniga boshqa mahsulot ko‘rsatilmadi/)).toBeTruthy()
+    expect(screen.getByText('Sintetik baholash rejimi')).toBeTruthy()
+    expect(screen.queryByRole('table', { name: /^Tumanlar/ })).toBeNull()
+    expect(calls.some((u) => u.pathname.endsWith('/geographic-markets/observations'))).toBe(false)
+    expect(where().get('mahsulot')).toBe('sugar~00000000')
+    fireEvent.click(screen.getByRole('button', { name: 'Asosiy mahsulotni ko‘rsatish' }))
+    expect(await districtTable()).toBeTruthy()
+    expect(where().get('mahsulot')).toBeNull()
+    expect(where().get('eval')).toBe('1')
+  })
+
+  it('says which week it shows when the link names a week without observations, and when it names an unknown district', async () => {
+    stubApi(api())
+    renderAt('/hududlar?davr=2020-01-06&tuman=1726999')
+    await districtTable()
+    const notice = screen.getByText('Havoladagi tanlov topilmadi').closest('[role]') ?? document.body
+    expect(plain(notice.textContent)).toMatch(/6-yanvar 2020 haftasida bu mahsulot kuzatilmagan: 25-noyabr 2026 kuzatuvi ko‘rsatilmoqda\./)
+    expect(plain(notice.textContent)).toContain('«1726999» kodi Toshkent tumanlari ro‘yxatida yo‘q: hech qaysi tuman tanlanmagan.')
+  })
+
+  it('shows no such notice for a link whose week and district exist', async () => {
+    stubApi(api())
+    renderAt('/hududlar?davr=2026-11-23&tuman=1726290')
+    await districtTable()
+    expect(screen.queryByText('Havoladagi tanlov topilmadi')).toBeNull()
+  })
+
   it('shows a service refusal as an error, not as an empty map', async () => {
     stubApi(
       api({

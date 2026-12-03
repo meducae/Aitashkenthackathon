@@ -30,12 +30,13 @@ is `missing`, never `unchanged`; non-trading days are not stable-price days; no 
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import Field
 
 from xray.contracts.analytics import StrictModel
+from xray.contracts.investigations import CaseCreate
 from xray.core.schemas import ApiModel, DataContext, DecimalStr, Provenance
 
 EpisodeMode = Literal["strict", "non_decreasing", "flat_interrupted"]
@@ -309,6 +310,9 @@ class UploadVerification(ApiModel):
     rows_accepted: int
     rejected: list[RejectedRow]  # capped; rejected_total counts all
     rejected_total: int
+    conflicts_total: int = (
+        0  # rejected rows that share a key with a different price ("Zid narx"), every such row
+    )
     series: int
     episodes: list[Episode]  # capped; episodes_total counts all
     episodes_total: int
@@ -316,3 +320,94 @@ class UploadVerification(ApiModel):
     signals_total: int
     rules: list[MonitoringRule]
     limitations: list[str]  # calendar basis, what a range bound is, leads are not violations, class notes
+
+
+class SignalClassCounts(ApiModel):
+    """One data class's surveillance signals in the current snapshot: the latest succeeded run of each daily dataset of
+    that class. Counts by priority tier and by analyst state; never summed with another class (directive 04)."""
+
+    data_class: Provenance
+    data_class_label: str
+    dataset_ids: list[str]
+    computed_at: datetime | None  # the newest of those runs' finish times
+    high: int
+    medium: int
+    low: int
+    info: int
+    untriaged: int  # no analyst decision yet (state new, or no state)
+    reviewing: int  # being reviewed, alone or under an investigation case
+    escalated: int
+    dismissed: int
+    total: int
+
+
+class SurveillanceOverview(ApiModel):
+    """GET /surveillance/overview: the command center's signal counts (directive 08)."""
+
+    snapshot_id: str
+    classes: list[SignalClassCounts]  # one entry per data class with a daily dataset; ordered observed first
+    datasets_without_run: list[str]  # daily datasets of the snapshot with no succeeded surveillance run yet
+
+
+class EpisodeContextQuery(StrictModel):
+    """GET /surveillance/episode-context: one episode of one seller's series, as the matrix or a stored Episode names
+    it (dataset_id, entity_id, product_key, price_type and episode_key are fields of both)."""
+
+    dataset_id: str = Field(min_length=1, max_length=200)
+    entity_id: str = Field(min_length=1, max_length=200)
+    episode_key: str = Field(min_length=1, max_length=300)
+    product_key: str | None = Field(default=None, max_length=200)
+    price_type: str | None = Field(default=None, max_length=40)
+    series_key: str | None = Field(default=None, max_length=500)  # needed when the seller has several series
+
+
+class EpisodeBenchmark(ApiModel):
+    """The comparison the engine made for this episode (detectors.Benchmark.change): the median change of comparable
+    series of the same dataset from before_date to end_date, the subject and its verified owner's series excluded."""
+
+    members: int  # comparable series with a price at both dates
+    required: int  # the rule's minimum (abnormal_market_deviation.min_benchmark_series)
+    median_pct: float | None  # None: fewer than `required` comparable series
+    subject_pct: float  # the episode's own change over the same dates
+    deviation_pp: float | None  # subject_pct - median_pct
+    series_keys: list[str]
+    method_uz: str
+
+
+class ObservationSource(ApiModel):
+    """Where an observation of the episode comes from: the stored source file and its line (meta.source_files)."""
+
+    observation_id: str
+    file_name: str | None
+    file_sha256: str | None
+    line: int | None
+
+
+class CaseRef(ApiModel):
+    id: str
+    number: str
+    status: str
+    title: str
+
+
+class EpisodeContext(ApiModel):
+    """An episode's investigation context resolved in one call (directive 09 §7): the seller, product, dates, the
+    benchmark the engine used, every matrix cell of the period with its observations and their source lines, the
+    episode's signals, the open case that already holds one of them (only if the user may see it), and a case draft
+    that POST /cases accepts as it is."""
+
+    context: DataContext
+    episode: Episode
+    entity_label: str  # synthetic sellers are codes, never names
+    owner_id: str | None
+    owner_verified: bool
+    spec_label: str
+    price_unit_label: str
+    region_id: str | None
+    benchmark: EpisodeBenchmark  # members 0: the dataset has no comparable series for this one
+    cells: list[MatrixCell]  # before_date to end_date as the matrix shows them; missing days stay missing
+    sources: list[ObservationSource]
+    signals: list[SurveillanceSignal]  # on this series inside the episode's period, ranked
+    open_case: CaseRef | None
+    case_draft: CaseCreate
+    limitations: list[str]

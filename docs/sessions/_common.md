@@ -60,12 +60,13 @@ migrations and `docs/architecture/CONTRACTS.md`, and reviews and merges your bra
   worktree root:
   `set -o pipefail && (cd server && uv run ruff format --check src tests && uv run ruff check src tests && uv run mypy && uv run pytest) && (cd web && npm run typecheck && npm run lint && npm test && npm run build) && git add <paths> && git commit -m "<message>"`
 - Iterate with the checks your change touches; run the full set before every commit.
-- **One session gate at a time on this machine.** Every session shares it, and parallel full gates push it into swap,
-  where tests time out at random. Run the full set (the chain that ends in your commit) under the shared lock, so
-  gates queue: `/usr/bin/lockf -k -t 7200 /Users/mac/Desktop/COMPETITION-XRAYAI/var/gate.lock sh -c '<checks && git add … && git commit …>'`.
-  Targeted test runs while iterating do not need the lock. If your gate has waited about 20 minutes, stop it, run the
-  targeted tests of what you changed, commit, and tell the lead: the lead's integration gate has its own lane and runs
-  the full set on the combined result before anything reaches `platform/v1`.
+- **Commit on targeted checks; the full suite runs at integration.** With a dozen sessions on one machine, a queue of
+  full gates became the bottleneck (2026-12-03). Before each commit run, with `set -o pipefail`: ruff format --check,
+  ruff check and mypy on the server; typecheck and lint on the web; the test directories of every module you touched
+  (server and web), plus any test file that imports your changed modules; and the build if you touched the web. The
+  lead's integration gate runs the whole suite on the combined result before anything reaches `platform/v1`, and a
+  failure there comes back to the owner. Run a full suite yourself (under `var/gate.lock`) only for cross-cutting
+  changes, such as contracts, migrations or shared helpers. Your report names the checks you ran.
 - **Slow tests are defects.** Web tests may take up to 20 s before they time out, because the machine is loaded; the
   gate lists every test that took 5 s or more. A test that takes over 5 s when run alone must be made faster.
 - The lead merges a branch only through a gate that runs every server and web check on the merge result.
@@ -77,8 +78,7 @@ The user asked that every code-writing session work at maximum effort and qualit
 yozadigan sessionlarni max ultra code da qilsin"). The effort level is set by the user in each terminal; the standard is:
 1. Think through design and correctness before editing.
 2. Every behaviour change comes with a test.
-3. Run the full gate under the gate lock before reporting done (or, after about 20 minutes in the queue, the targeted
-   tests, saying so; the lead's integration gate runs the full set).
+3. Run the checks above before reporting done, and say which ran; the lead's integration gate runs the full suite.
 4. Non-trivial or risky changes get an independent code-reviewer or security-reviewer pass before they are reported done.
 5. No placeholders, mock numbers or shortcuts presented as finished.
 6. The report shows the commands run and their results, and names anything not verified.

@@ -198,7 +198,7 @@ export function IntroExperience({ host, slot }: Props) {
       skip()
     }
     // Scroll gestures skip too, except in the first moments: trackpad inertia from the previous page
-    // can still be arriving and would otherwise consume the intro for 24 h.
+    // can still be arriving and would otherwise skip the intro at once.
     const armedAt = performance.now() + SCROLL_GRACE_MS
     const onScrollIntent = () => {
       if (performance.now() >= armedAt) skip()

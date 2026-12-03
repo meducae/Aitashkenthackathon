@@ -2373,6 +2373,28 @@
     }
    }
   },
+  "/api/v1/surveillance/overview": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Signallar soni: ma’lumot sinfi bo‘yicha, daraja va holat kesimida",
+    "description": "The command center's counts (directive 08): the latest run of each daily dataset, one entry per data class.",
+    "operationId": "get_overview_api_v1_surveillance_overview_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SurveillanceOverview"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/surveillance/uzex/matrix": {
    "get": {
     "tags": [
@@ -2857,6 +2879,123 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/EnterpriseSeries"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/episode-context": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Epizodning tekshiruv konteksti: korxona, mahsulot, sanalar, taqqoslash, kuzatuvlar, tekshiruv",
+    "operationId": "get_episode_context_api_v1_surveillance_episode_context_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200,
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200,
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "episode_key",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "title": "Episode Key"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 40
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Price Type"
+      }
+     },
+     {
+      "name": "series_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 500
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Series Key"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EpisodeContext"
         }
        }
       }
@@ -3406,6 +3545,34 @@
         "schema": {}
        }
       }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/upload-template.csv": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "CSV v1 shabloni (bitta SINOV qatori bilan)",
+    "operationId": "get_upload_template_csv_api_v1_surveillance_upload_template_csv_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/upload-template.xlsx": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "CSV v1 shabloni Excel faylida (ustunlar qoidasi bilan)",
+    "operationId": "get_upload_template_xlsx_api_v1_surveillance_upload_template_xlsx_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response"
      }
     }
    }
@@ -6084,6 +6251,23 @@
        ],
        "title": "Price Type"
       }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
      }
     ],
     "responses": {
@@ -8709,6 +8893,28 @@
     }
    }
   },
+  "/api/v1/cases/overview": {
+   "get": {
+    "tags": [
+     "investigations"
+    ],
+    "summary": "Tekshiruvlar soni: sinf va holat bo‘yicha",
+    "description": "The command center's case counts (directive 08), over the cases the user may see.",
+    "operationId": "get_cases_overview_api_v1_cases_overview_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseOverview"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/cases/assignable-users": {
    "get": {
     "tags": [
@@ -10447,51 +10653,6 @@
      }
     }
    }
-  },
-  "/api/v1/public/registry-coverage": {
-   "get": {
-    "tags": [
-     "public"
-    ],
-    "summary": "Ijtimoiy ahamiyatga ega mahsulotlar (VMQ-716, 1-ilova) va ularning kuzatuv qamrovi",
-    "operationId": "get_registry_coverage_api_v1_public_registry_coverage_get",
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/PublicRegistryCoverage"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/public/simulation-teaser": {
-   "get": {
-    "tags": [
-     "public"
-    ],
-    "summary": "Simulyatsiya natijasi (kuzatuv emas): oxirgi kalibrlangan hisob",
-    "operationId": "get_simulation_teaser_api_v1_public_simulation_teaser_get",
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/PublicSimulationTeaser"
-        }
-       }
-      }
-     },
-     "204": {
-      "description": "Kalibrlangan simulyatsiya hisobi hali yo‘q"
-     }
-    }
-   }
   }
  },
  "components": {
@@ -11712,6 +11873,49 @@
     ],
     "title": "CalibrationRunOut"
    },
+   "CaseClassCounts": {
+    "properties": {
+     "data_class": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Provenance"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "data_class_label": {
+      "type": "string",
+      "title": "Data Class Label"
+     },
+     "by_status": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "By Status"
+     },
+     "open": {
+      "type": "integer",
+      "title": "Open"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "data_class",
+     "data_class_label",
+     "by_status",
+     "open",
+     "total"
+    ],
+    "title": "CaseClassCounts",
+    "description": "The cases of one data class by status. A case's class is the one kept on it (fixed at creation or taken from its\nfirst linked signal or evidence); a case with no data yet has data_class None. Never summed across classes."
+   },
    "CaseCreate": {
     "properties": {
      "title": {
@@ -12153,6 +12357,32 @@
     ],
     "title": "CaseEventOut"
    },
+   "CaseOverview": {
+    "properties": {
+     "scope": {
+      "type": "string",
+      "enum": [
+       "all",
+       "member"
+      ],
+      "title": "Scope"
+     },
+     "classes": {
+      "items": {
+       "$ref": "#/components/schemas/CaseClassCounts"
+      },
+      "type": "array",
+      "title": "Classes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scope",
+     "classes"
+    ],
+    "title": "CaseOverview",
+    "description": "GET /cases/overview: the command center's case counts (directive 08), over the cases the user may see."
+   },
    "CasePatch": {
     "properties": {
      "title": {
@@ -12200,6 +12430,34 @@
     },
     "type": "object",
     "title": "CasePatch"
+   },
+   "CaseRef": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "number": {
+      "type": "string",
+      "title": "Number"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "status",
+     "title"
+    ],
+    "title": "CaseRef"
    },
    "CaseSignalOut": {
     "properties": {
@@ -13106,6 +13364,11 @@
       },
       "type": "array",
       "title": "Notes"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
      }
     },
     "type": "object",
@@ -13998,6 +14261,30 @@
       },
       "type": "array",
       "title": "Limitations"
+     },
+     "requested_as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Requested As Of"
+     },
+     "retrospective": {
+      "type": "boolean",
+      "title": "Retrospective",
+      "default": false
+     },
+     "retrospective_reasons_uz": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Retrospective Reasons Uz"
      }
     },
     "type": "object",
@@ -15348,6 +15635,179 @@
      "observation_ids"
     ],
     "title": "Episode"
+   },
+   "EpisodeBenchmark": {
+    "properties": {
+     "members": {
+      "type": "integer",
+      "title": "Members"
+     },
+     "required": {
+      "type": "integer",
+      "title": "Required"
+     },
+     "median_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Median Pct"
+     },
+     "subject_pct": {
+      "type": "number",
+      "title": "Subject Pct"
+     },
+     "deviation_pp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deviation Pp"
+     },
+     "series_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Series Keys"
+     },
+     "method_uz": {
+      "type": "string",
+      "title": "Method Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "members",
+     "required",
+     "median_pct",
+     "subject_pct",
+     "deviation_pp",
+     "series_keys",
+     "method_uz"
+    ],
+    "title": "EpisodeBenchmark",
+    "description": "The comparison the engine made for this episode (detectors.Benchmark.change): the median change of comparable\nseries of the same dataset from before_date to end_date, the subject and its verified owner's series excluded."
+   },
+   "EpisodeContext": {
+    "properties": {
+     "context": {
+      "$ref": "#/components/schemas/DataContext"
+     },
+     "episode": {
+      "$ref": "#/components/schemas/Episode"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     },
+     "owner_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Id"
+     },
+     "owner_verified": {
+      "type": "boolean",
+      "title": "Owner Verified"
+     },
+     "spec_label": {
+      "type": "string",
+      "title": "Spec Label"
+     },
+     "price_unit_label": {
+      "type": "string",
+      "title": "Price Unit Label"
+     },
+     "region_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region Id"
+     },
+     "benchmark": {
+      "$ref": "#/components/schemas/EpisodeBenchmark"
+     },
+     "cells": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixCell"
+      },
+      "type": "array",
+      "title": "Cells"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/ObservationSource"
+      },
+      "type": "array",
+      "title": "Sources"
+     },
+     "signals": {
+      "items": {
+       "$ref": "#/components/schemas/SurveillanceSignal"
+      },
+      "type": "array",
+      "title": "Signals"
+     },
+     "open_case": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CaseRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "case_draft": {
+      "$ref": "#/components/schemas/CaseCreate"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "context",
+     "episode",
+     "entity_label",
+     "owner_id",
+     "owner_verified",
+     "spec_label",
+     "price_unit_label",
+     "region_id",
+     "benchmark",
+     "cells",
+     "sources",
+     "signals",
+     "open_case",
+     "case_draft",
+     "limitations"
+    ],
+    "title": "EpisodeContext",
+    "description": "An episode's investigation context resolved in one call (directive 09 §7): the seller, product, dates, the\nbenchmark the engine used, every matrix cell of the period with its observations and their source lines, the\nepisode's signals, the open case that already holds one of them (only if the user may see it), and a case draft\nthat POST /cases accepts as it is."
    },
    "EpisodeSummary": {
     "properties": {
@@ -19472,6 +19932,11 @@
      "data_class": {
       "$ref": "#/components/schemas/Provenance"
      },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
+     },
      "market_type": {
       "type": "string",
       "enum": [
@@ -19737,6 +20202,56 @@
      "label"
     ],
     "title": "ObservationProductKey"
+   },
+   "ObservationSource": {
+    "properties": {
+     "observation_id": {
+      "type": "string",
+      "title": "Observation Id"
+     },
+     "file_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File Name"
+     },
+     "file_sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File Sha256"
+     },
+     "line": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Line"
+     }
+    },
+    "type": "object",
+    "required": [
+     "observation_id",
+     "file_name",
+     "file_sha256",
+     "line"
+    ],
+    "title": "ObservationSource",
+    "description": "Where an observation of the episode comes from: the stored source file and its line (meta.source_files)."
    },
    "Page_AdminUserOut_": {
     "properties": {
@@ -21974,141 +22489,6 @@
      "items"
     ],
     "title": "PublicHighlights"
-   },
-   "PublicRegistryCoverage": {
-    "properties": {
-     "registry_id": {
-      "type": "string",
-      "title": "Registry Id"
-     },
-     "title_uz": {
-      "type": "string",
-      "title": "Title Uz"
-     },
-     "legal_basis": {
-      "type": "string",
-      "title": "Legal Basis"
-     },
-     "source_url": {
-      "type": "string",
-      "title": "Source Url"
-     },
-     "snapshot_id": {
-      "type": "string",
-      "title": "Snapshot Id"
-     },
-     "items": {
-      "items": {
-       "$ref": "#/components/schemas/PublicRegistryItem"
-      },
-      "type": "array",
-      "title": "Items"
-     }
-    },
-    "type": "object",
-    "required": [
-     "registry_id",
-     "title_uz",
-     "legal_basis",
-     "source_url",
-     "snapshot_id",
-     "items"
-    ],
-    "title": "PublicRegistryCoverage"
-   },
-   "PublicRegistryItem": {
-    "properties": {
-     "entry_id": {
-      "type": "string",
-      "title": "Entry Id"
-     },
-     "position": {
-      "type": "integer",
-      "title": "Position"
-     },
-     "name_uz": {
-      "type": "string",
-      "title": "Name Uz"
-     },
-     "coverage": {
-      "type": "string",
-      "enum": [
-       "observed",
-       "not_observed"
-      ],
-      "title": "Coverage"
-     },
-     "datasets": {
-      "items": {
-       "type": "string"
-      },
-      "type": "array",
-      "title": "Datasets"
-     },
-     "latest_observation": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Latest Observation"
-     }
-    },
-    "type": "object",
-    "required": [
-     "entry_id",
-     "position",
-     "name_uz",
-     "coverage",
-     "datasets",
-     "latest_observation"
-    ],
-    "title": "PublicRegistryItem"
-   },
-   "PublicSimulationTeaser": {
-    "properties": {
-     "data_class": {
-      "type": "string",
-      "const": "simulation_output",
-      "title": "Data Class"
-     },
-     "label_uz": {
-      "type": "string",
-      "title": "Label Uz"
-     },
-     "run_id": {
-      "type": "string",
-      "title": "Run Id"
-     },
-     "scenario_label": {
-      "type": "string",
-      "title": "Scenario Label"
-     },
-     "calibration_targets": {
-      "items": {
-       "type": "string"
-      },
-      "type": "array",
-      "title": "Calibration Targets"
-     },
-     "result": {
-      "$ref": "#/components/schemas/AnalyticResult"
-     }
-    },
-    "type": "object",
-    "required": [
-     "data_class",
-     "label_uz",
-     "run_id",
-     "scenario_label",
-     "calibration_targets",
-     "result"
-    ],
-    "title": "PublicSimulationTeaser"
    },
    "QualityReport": {
     "properties": {
@@ -25145,6 +25525,90 @@
     ],
     "title": "ShockSpec"
    },
+   "SignalClassCounts": {
+    "properties": {
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "data_class_label": {
+      "type": "string",
+      "title": "Data Class Label"
+     },
+     "dataset_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Dataset Ids"
+     },
+     "computed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Computed At"
+     },
+     "high": {
+      "type": "integer",
+      "title": "High"
+     },
+     "medium": {
+      "type": "integer",
+      "title": "Medium"
+     },
+     "low": {
+      "type": "integer",
+      "title": "Low"
+     },
+     "info": {
+      "type": "integer",
+      "title": "Info"
+     },
+     "untriaged": {
+      "type": "integer",
+      "title": "Untriaged"
+     },
+     "reviewing": {
+      "type": "integer",
+      "title": "Reviewing"
+     },
+     "escalated": {
+      "type": "integer",
+      "title": "Escalated"
+     },
+     "dismissed": {
+      "type": "integer",
+      "title": "Dismissed"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "data_class",
+     "data_class_label",
+     "dataset_ids",
+     "computed_at",
+     "high",
+     "medium",
+     "low",
+     "info",
+     "untriaged",
+     "reviewing",
+     "escalated",
+     "dismissed",
+     "total"
+    ],
+    "title": "SignalClassCounts",
+    "description": "One data class's surveillance signals in the current snapshot: the latest succeeded run of each daily dataset of\nthat class. Counts by priority tier and by analyst state; never summed with another class (directive 04)."
+   },
    "SignalLink": {
     "properties": {
      "signal_id": {
@@ -25732,6 +26196,17 @@
        }
       ],
       "title": "Columns"
+     },
+     "received_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Received By"
      }
     },
     "type": "object",
@@ -26412,6 +26887,36 @@
      "source_url"
     ],
     "title": "SurveillanceDataset"
+   },
+   "SurveillanceOverview": {
+    "properties": {
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "classes": {
+      "items": {
+       "$ref": "#/components/schemas/SignalClassCounts"
+      },
+      "type": "array",
+      "title": "Classes"
+     },
+     "datasets_without_run": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Datasets Without Run"
+     }
+    },
+    "type": "object",
+    "required": [
+     "snapshot_id",
+     "classes",
+     "datasets_without_run"
+    ],
+    "title": "SurveillanceOverview",
+    "description": "GET /surveillance/overview: the command center's signal counts (directive 08)."
    },
    "SurveillanceRunOut": {
     "properties": {
@@ -27196,6 +27701,11 @@
      "rejected_total": {
       "type": "integer",
       "title": "Rejected Total"
+     },
+     "conflicts_total": {
+      "type": "integer",
+      "title": "Conflicts Total",
+      "default": 0
      },
      "series": {
       "type": "integer",

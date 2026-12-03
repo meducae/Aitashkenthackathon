@@ -12,7 +12,7 @@ const WorkspaceHome = lazy(() => import('../workspace/WorkspaceHome').then((m) =
 
 export function WorkspaceRootLazy() {
   return (
-    <Boot>
+    <Boot splash>
       <WorkspaceRoot />
     </Boot>
   )

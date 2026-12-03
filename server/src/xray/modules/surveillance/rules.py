@@ -59,8 +59,9 @@ DEFAULTS: tuple[RuleDefault, ...] = (
     RuleDefault(
         "price_episode",
         "2",  # v2: in tolerant modes a drift of min_move_pct below the episode's high ends it (review M1)
-        # 0.01 %: uzex.uz range_max carries 1-so‘m rounding jitter (13 601 999 -> 13 602 000); smaller changes show as
-        # below_min_move with their exact value, and min_move_pct = 0 reproduces the raw spreadsheet.
+        # 0.01 %: a published price rounded to whole so‘m can move by 1 so‘m with no real change, and on a tonne price
+        # of millions of so‘m that is far below 0.01 %; smaller changes show as below_min_move with their exact
+        # value, and min_move_pct = 0 reproduces the raw spreadsheet.
         {"mode": "strict", "min_move_pct": 0.01, "max_gap_trading_days": 2, "max_flat_run": 2},
         "Narx o‘sish epizodi: oxirgi o‘smagan kundan keyingi birinchi o‘sishdan boshlanadi. strict — faqat "
         "ketma-ket o‘sishlar; non_decreasing — o‘zgarmagan kunlar epizodni uzmaydi; flat_interrupted — ko‘pi bilan "
@@ -255,8 +256,9 @@ def seed_default_rules(conn: Connection) -> int:
                 active=False,
             )
             .on_conflict_do_nothing(index_elements=["rule_id", "version"])
+            .returning(ana.monitoring_rules.c.rule_id)
         )
-        inserted += result.rowcount or 0
+        inserted += len(result.all())  # rowcount is -1 when the driver cannot tell; RETURNING counts exactly
         active = conn.execute(
             select(ana.monitoring_rules.c.version, ana.monitoring_rules.c.created_by).where(
                 ana.monitoring_rules.c.rule_id == d.rule_id, ana.monitoring_rules.c.active

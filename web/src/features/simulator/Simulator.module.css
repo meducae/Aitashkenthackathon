@@ -825,3 +825,41 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Command-center summary (SimulationSummaryPanel), inside the design system's simulated Panel. */
+.summaryMeta {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryFigures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--tz-space-2);
+  margin: 0;
+}
+
+.summaryFigures .fact {
+  padding: var(--tz-space-2) var(--tz-space-3);
+}
+
+.summaryFigures .fact strong {
+  font-size: var(--tz-text-base);
+}
+
+.summaryEmpty {
+  padding-block: var(--tz-space-4);
+}
+
+.actionsRow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-4);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}

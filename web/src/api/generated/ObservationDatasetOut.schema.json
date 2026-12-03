@@ -138,6 +138,11 @@
   "data_class": {
    "$ref": "#/$defs/Provenance"
   },
+  "demo": {
+   "default": false,
+   "title": "Demo",
+   "type": "boolean"
+  },
   "market_type": {
    "enum": [
     "exchange",
