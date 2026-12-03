@@ -282,3 +282,32 @@ def test_every_row_names_its_own_place(client: Any, users: Any, snapshot: str) -
         "Toshkent shahri"
     }
     assert not any(r["place"] and "_" in r["place"] for r in tashkent)  # never a raw id
+
+
+def test_each_row_reads_in_its_own_unit(client: Any, users: Any, snapshot: str) -> None:
+    """Directive 14 §4: one series shows one unit everywhere, the published one. SIAT publishes sugar per kg and eggs
+    per 10 pieces (siat-3780-2026-11-16.csv: «Shakar» 2026-M10 = 12211.0); the snapshot stores them per t and per
+    piece. Retail keys read in the published unit, exchange keys keep theirs, in the same response."""
+    users.login(client, ["analyst"])
+    rows = _rows(client.get(f"{BASE}/market-watch", params={"origin": "observed"}).json())
+    siat = {r["product_id"]: r for r in rows if r["dataset_id"] == "siat_3780"}
+    sugar, eggs = siat["sugar"], siat["eggs"]
+    assert (sugar["unit"], sugar["price_unit_label"]) == ("kg", "so‘m/kg")
+    assert sugar["latest"]["period"] == "2026-10-01" and Decimal(sugar["latest"]["value"]) == Decimal("12211")
+    assert (eggs["unit"], eggs["price_unit_label"]) == ("10pcs", "so‘m/10 dona")
+    exchange = [r for r in rows if r["dataset_id"] == "uzex_monitoring" and r["unit"] == "t"]
+    assert exchange and all(
+        r["price_unit_label"] == "so‘m/t" for r in exchange
+    )  # exchange keys stay per tonne
+    # the series behind /tovarlar and /grafik says the same
+    key = sugar["product_key"]
+    series = client.get(
+        "/api/v1/observations/series",
+        params={"dataset_id": "siat_3780", "product_key": key, "price_type": "average_market"},
+    ).json()
+    table = series["tables"][0]
+    value = next(c for c in table["columns"] if c["name"] == "value")
+    assert value["unit"] == "so‘m/kg"
+    names = [c["name"] for c in table["columns"]]
+    last = next(r for r in reversed(table["rows"]) if r[names.index("value")] is not None)
+    assert last[0] == "2026-10-01" and Decimal(last[names.index("value")]) == Decimal("12211")

@@ -64,6 +64,7 @@ from xray.modules.observations.service import (
     _primary,
     _product_label,
 )
+from xray.modules.observations.units import published_units
 from xray.modules.sources import catalog, products, regions
 from xray.modules.sources.adapters.common import UNKNOWN_UNIT
 
@@ -253,6 +254,7 @@ def _load(
     )
     series: dict[tuple[str, ...], _Series] = {}
     unplaced: set[tuple[str, str]] = set()
+    pub = published_units(con, wanted)  # retail keys are shown in their source's own unit (directive 14 §4)
     for (
         ds,
         key,
@@ -293,10 +295,17 @@ def _load(
         sk = (ds, key, main, *(u or "" for u in unit_id))
         s = series.get(sk)
         if s is None:
-            s = series[sk] = _Series(ds, key, pid, main, market, freq, unit, unit_label, level, *unit_id)
+            display = pub.get((ds, key))
+            s = series[sk] = _Series(
+                ds, key, pid, main, market, freq, display.unit if display else unit, display.label if display else unit_label,
+                level, *unit_id,
+            )  # fmt: skip
         if rid:
             s.regions.add(rid)
-        raw[sk][(entity, day)][ptype].extend(zip(prices, oids, strict=True))
+        factor = pub[(ds, key)].factor if (ds, key) in pub else None
+        raw[sk][(entity, day)][ptype].extend(
+            zip((p * factor for p in prices) if factor else prices, oids, strict=True)
+        )
     for sk, cells in raw.items():
         s = series[sk]
         for (entity, day), by_type in cells.items():
