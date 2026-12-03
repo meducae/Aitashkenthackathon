@@ -191,8 +191,63 @@ True as written: slides 1 and 3; slide 4's «odatiy xatti-harakatidan farq»; sl
 ayblamaydi»; slide 7's «algoritmlarni sinash mumkin» (now measured) and «AI raqamlarni to‘qib chiqarmaydi»; slide 8's
 integration plan.
 
-## Pending for pass 2 (deck v1, 17:00)
+## Pass 2: the 8-slide pitch, session/landing 5a9b9d3
 
-- Every slide added after slide 7, against `claims_probe.py` (re-run at the time of the pass).
-- The QR scanned from the rendered PDF page.
-- The visual pass (§33) on the rendered pages.
+- PDF: `presentation/exports/pitch/pitch.pdf`, sha256 `159d9bb870e6fb4302377b6457b6260158571b3e70072c24226e17813dfb449e` (verified).
+- Script: `docs/presentation/script-uz.md`.
+- **Verdict: PASS**, with 5 visual or wording nits (below).
+
+### The approved corrections (S0–S8b): 12/12 applied
+
+| # | On the slides | In the spoken script |
+|---|---|---|
+| S0 | «Narxlar skriningi»; FairTech only as the challenge name; «mahsulot davlat yoki UZEX xizmati emas» on slides 1 and 8 | «Narxlar skriningi» throughout |
+| S2 | «Umumiy iqtisodiy omillar bilan izohlanadimi-yo‘qmi» | ✅ |
+| S4a | not on the slides | removed: «tez-tez o‘zgartiradi … bozor o‘rtachasidan farq qiladi» |
+| S5a, S5b | «Tekshiruv signallari: ustuvorlik tartibi, ehtimollik emas» | «alohida usullar bilan», «tekshiruv signallarini (ustuvorlik tartibi, ehtimollik emas)» |
+| S6a | «40 ta ega (89 ta virtual do‘kon), 11 ta virtual tuman, 1 mahsulot (shakar), 180 kun», labelled «Sintetik sinov ma’lumoti» | the same |
+| S6b, S6c | the result on the slide; no live click | «sintetik sinovda»; «Slaydda (jonli bosish o‘rniga)» |
+| S7a | «virtual chakana bozorda» | the same |
+| S7b | «Valyuta kursi o‘zgarsa…? — keyingi ssenariy savoli», no result | a question only |
+| S8a, S8b | «tezlashtirishga yordam berish»; «Bugun platforma ochiq real manbalarda ishlaydi…» | the same |
+
+The three flags from pass 1b are resolved: the H14 «ma’lumot muammosi» wording is gone, «retrospektiv tahlil» is on
+slide 5, and the OECD line is gone.
+
+### Numbers
+
+| Slide | Figures | Verdict |
+|---|---|---|
+| 3 | 12 655 261 → 12 222 712; 2 035; 729; 67 575; 500 000 (synthetic, apart) | ✅ live |
+| 4 | 49,5 % [44,7–54,4], 406 changes (synthetic); 554 profiles; 1 392 / 44 / 14 076 of 15 512 | ✅ live and ✅ ev |
+| 5 | the test table; LPG +6,07 % against +7,41 % (synthetic); Sotuvchi A +4,15 %, 3 701 234 → 3 855 000, 24.11–02.12, 7 rises; TK-2026-0003 +22,82 %, H13 17,67 %, 8 requests, retrospective | ✅ live and ✅ ev |
+| 6 | 15/15 events, 0 days delay, 0 false during the common shock (`retail_daily_sync`, scenario 01a23b3c-49ac…) | ✅ live (`/detector-evaluations`, read 15:05) |
+| 7 | +5,37 % [4,94–5,70]; +541,77 so‘m/kg [497,67–598,15]; +197 746 so‘m; 89 agents, 11 districts, 365 days, seed 20261202; analyst 11 895 000 → 11 920 000, about +0,2 % | ✅ live and ✅ ev |
+| 8 | «testlar: server 1 525, veb 1 144» | ⚠ `pytest --collect-only` on platform/v1 (my branch base) collects 1 532; the web count is not confirmed. Suggest «1 500+ server, 1 000+ veb», or name the commit and the command |
+
+### QR (§29)
+
+Decoded from the PDF pages themselves with Core Image:
+- page 6: 199 px at 1440×810, and 100 px at half size;
+- page 8: 146 px, and 72 px at half size.
+
+Both decode to exactly `https://xray.86-106-181-114.sslip.io`; the readable URL is printed under each code. The site
+answers 200 over valid TLS with no session embedded. **PASS.**
+
+### Visual pass (§33), PASS with nits
+
+Pages were rendered at 1920×1080 from the PDF and inspected one by one. The composition varies from slide to slide:
+dark, light and split grounds, with no repeated card grid. Type is readable; the Uzbek ‘ and ’ render correctly; there
+is no overflow, and the PDF holds all 8 pages.
+
+1. Slide 7: the AI-analyst screenshot is clipped mid-sentence at the right edge.
+2. Slides 4 and 6: the synthetic headline figures (49,5 %, 15/15, 0) are in green, while the deck's own README reserves
+   copper or gold with hatching for synthetic data. The labels are present.
+3. Slide 6: the monitoring screenshot begins with a half-cut signal card at the top left.
+4. Slide 3: callouts 1, 3 and 4 cover values. The screenshot's watch shows «Paxta yog‘i −0,00 %» in red: the product's
+   rounding colours a change that rounds to zero as a fall.
+5. Slide 8: the test counts (see the numbers table).
+
+## Still open
+
+- Re-check only the slides that change after 5a9b9d3, and repeat the QR scan on the final export.
