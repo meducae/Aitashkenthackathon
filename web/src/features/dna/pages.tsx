@@ -1,6 +1,6 @@
 /** Lazily loaded pages of Korxonalar va Market DNA, each inside its Suspense boundary. */
 import { lazy, Suspense } from 'react'
-import { Skeleton } from '../../design-system/components'
+import { Skeleton } from '../../design-system/components/Skeleton'  // not the barrel: this module is eager
 import { LazyPage } from '../shared/PageFallback'
 
 const EnterprisesPage = lazy(() => import('./EnterprisesPage'))
