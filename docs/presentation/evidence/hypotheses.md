@@ -70,7 +70,7 @@ Source for every number in this section:
   `hypotheses?event_id=&run_id=` (the matrix), `evidence-graph`, `missing-evidence`, `recommended-actions`,
   `hypotheses/report` and `market-events/{event_id}/observed-expected`, each with the event and run ids below.
 
-Both cases are demo cases on the organizer's synthetic registry sample (`uzex_registry_sample`), class
+TK-2026-0001 and TK-2026-0002 are demo cases on the organizer's synthetic registry sample (`uzex_registry_sample`), class
 synthetic_evaluation, labelled «Namuna ma’lumot». Prices are executed exchange deal prices in so‘m/t, never retail
 prices. All six runs are engine `hypotheses-engine/1.0.0`, registry 1.0.0 for all 14 hypotheses, snapshot
 `snp_20261203T072313_4301c8`.
@@ -125,7 +125,7 @@ Observed against expected (the chart and diagnostics are in hypweb's file):
 - The model is `price_explanation/1.1.0` with out-of-sample skill −0.030: it does not beat the naive forecast, so this
   is not a defensibly fitted model (§13). Show it only with that caveat, or not at all.
 
-### Totals over the 6 events (84 evaluations)
+### Totals for TK-2026-0001 and TK-2026-0002 (6 events, 84 evaluations)
 
 - Evaluation status: EVALUATED 22, NOT_APPLICABLE 28, INSUFFICIENT_DATA 28, NOT_EVALUATED (gated) 6.
 - Evidence assessment of the 22 evaluated: SUPPORTING_EVIDENCE 5, CONTRADICTING_EVIDENCE 7, INCONCLUSIVE 8,
@@ -148,11 +148,78 @@ Observed against expected (the chart and diagnostics are in hypweb's file):
   - retrospective: the sample's publication date is unknown (period-end fallback), and a file was received after the
     as-of date.
 
-### The sugar case (the deck's thread)
+### The sugar case TK-2026-0003 (the deck's thread)
 
-To be added once the supervisor runs the verified command
-(`var/presentation/commands/hypotheses_sugar_demo_case.py`, seller S-39b7d036, `sugar~d73afc36`). Its runs will be
-on the current snapshot, so it will not carry the stale mark.
+How it was made:
+- The supervisor ran `var/presentation/commands/hypotheses_sugar_demo_case.py` on the live server at 14:28 local
+  time. The script was verified on a throwaway database first.
+- It linked seller S-39b7d036's five highest-priority sugar signals from the latest surveillance run on the sample,
+  and created the case through the investigations module's own `create_case(..., demo=True)`.
+- The case: TK-2026-0003, id `01a23b3c-031d-778e-904a-95dc3690275e`, lead hakam-investigator, member hakam-analyst,
+  labelled «Namuna ma’lumot», class synthetic_evaluation. Title: «Namuna: Barqaror narx o‘sishi: 3 marta, jami
+  25.62 % — S-39b7d036 · Shakar · ingliz auksioni · bitim narxi».
+
+Source:
+- read live on 2026-12-03 at 09:42:47 UTC as the judge persona Tahlilchi, read-only, with the endpoints listed above;
+- raw responses in `var/presentation/raw/hypotheses-sugar-live-2026-12-03T0942Z.json` (git-ignored).
+
+The runs are on the current snapshot `snp_20261203T092100_4b0329` and not stale. Product: Shakar · ingliz auksioni
+(`sugar~d73afc36`), executed exchange deal prices in so‘m/t, never retail prices.
+
+| Event (id ends) | Type | Window | Change | Run id | As of | Evaluated / not applicable / insufficient data / not evaluated |
+|---|---|---|---|---|---|---|
+| …cdd2644 | persistent_price_increase | 2026-05-28 – 06-01 | +25.62 % (14 509 704 → 18 227 765) | `01a23b3c-04f5-7d7c-9bcd-2e75c5293a56` | 2026-06-02 | 6 / 4 / 2 / 2 |
+| …b0bb7 | sudden_price_increase | 2026-06-26 | +22.82 % (14 948 480 → 18 360 259) | `01a23b3c-1253-7095-90d7-7d596af7c866` | 2026-06-27 | 6 / 4 / 2 / 2 |
+| …6fb7060 | abnormal_benchmark_deviation | 2026-06-26 | +22.82 % | `01a23b3c-1ce7-71a7-a444-ecbc830709b7` | 2026-06-27 | 4 / 8 / 2 / 0 |
+
+Full event ids: `01a23b3c-0404-7887-aafe-d23cfcdd2644`, `01a23b3c-1202-70c8-b9cd-3dd954590bb7` and
+`01a23b3c-1c88-7153-ade4-124ed6fb7060`.
+
+The example to show, the one-day jump of 26.06.2026 (event …b0bb7, run `01a23b3c-1253-…`):
+- **H13, auction mechanism: SUPPORTING_EVIDENCE**, «Hodisa ustamasi 17.67 % bazaviy mediana + 3 MAD (5.36 %) dan
+  yuqori». The premium of the executed over the starting price is far above its own baseline.
+- **H07, product change: CONTRADICTING_EVIDENCE**, «Taqqoslash tekshiruvlari o‘tdi: bir xil mahsulot taqqoslangan».
+- **H02, exchange rate: CONSISTENT_WITH_AVAILABLE_DATA**, «USD/UZS rasmiy kursi: Mavjud ma’lumotga zid emas». Not
+  contradicted, not supported.
+- **H04 supply and H05 seasonality: INCONCLUSIVE.** H04: «Miqdor bazaviy taqsimot ichida yoki narx sezilarli
+  o‘smagan». H05: «Mavsumiylik: Dalil yetarli emas».
+- **H03 inflation and H12 seller's costs: INSUFFICIENT_DATA.** The official CPI is not loaded, and there is no
+  documented cost record.
+- **H10 price leadership and H11 residual synchronization: NOT_EVALUATED**, gated by H14 (section 7: two deals of the
+  seller on one day at different prices).
+- **H01, H06, H08 and H09: NOT_APPLICABLE** to an exchange market.
+- **What evidence next: 8 requests.** The highest-ranked: the official monthly CPI (tells H03 from H12); the seller's
+  stocks and supply plan (H04 from H12); the offered, not just sold, volumes per product and period (H04 from H13);
+  the seller's purchase invoices (H12 from H01).
+- **Analytical actions:** «Narx izohini ochish», and «Simulyatorda tekshirish» for four mechanisms: H13 local demand,
+  H02 USD/UZS, H04 offered supply and H05 seasonal demand.
+- **Observed against expected:** observed +22.82 %, expected −0.12 %, 95 % interval −7.23 % to +7.53 %, residual
+  +22.97 points (z 5.49).
+  - The model is `price_explanation/1.1.0`, trained on 554 daily periods.
+  - Its out-of-sample skill is −0.0056, and the residuals are autocorrelated (Ljung–Box p < 0.001).
+  - So the explanation `01a23b3c-1b86-7cb8-afa1-89eb760b5012` has `attribution_defensible: false` and withholds the
+    driver attribution with its reason: «Model izohlay olmasa, izoh bermaydi». The residual is not a finding.
+- **Market DNA by id:** «Bozor DNKsi parametrlari: S-39b7d036 (yo‘q)», «Bu birlik va mahsulot uchun 26.06.2026
+  holatiga saqlangan DNK parametrlari yo‘q». The run records that no parameter set was known by the event start.
+
+The contrast within the same case is event …cdd2644, the persistent +25.62 % rise over 28.05 – 01.06.2026:
+- H13 is CONTRADICTING_EVIDENCE, «Ustama bazaviy taqsimot ichida; narx o‘sishi boshlang‘ich narxda (4.51 %)». The
+  rise is in the starting prices, not in the auction premium.
+- H04 is INCONCLUSIVE, «Miqdor bazaviy medianadan kam emas, narx esa o‘sgan. Faqat sotilgan miqdor bo‘lgani uchun
+  natija noaniq».
+- The observed-against-expected model has the same caveat: expected −0.64 %, interval −11.94 % to +12.12 %, skill
+  −0.0062, `attribution_defensible: false` (explanation `01a23b3c-10cd-7dbd-b9ee-bb40f5ca332b`).
+
+Totals for TK-2026-0003 (3 events, 42 evaluations):
+- evaluation status: EVALUATED 16, NOT_APPLICABLE 16, INSUFFICIENT_DATA 6, NOT_EVALUATED 4;
+- assessments: SUPPORTING_EVIDENCE 4 (H14 three times, H13 once), CONTRADICTING_EVIDENCE 4 (H07 three times, H13
+  once), CONSISTENT_WITH_AVAILABLE_DATA 2 (H02), INCONCLUSIVE 6;
+- 22 evidence requests: 11 from public sources not yet ingested, 11 that need authorization.
+
+The message for §13 in one line: the engine separates an auction-premium jump (H13 supported) from a rise in
+starting prices (H13 contradicted) on the same product. It refuses to attribute what its model cannot explain, holds
+back the coordination readings until the data question is settled, and names the evidence that would decide between
+the remaining explanations.
 
 ## 4. Methodology, uncertainty and versions
 
@@ -254,9 +321,14 @@ Not done:
   - On TK-2026-0002 the model's out-of-sample skill is −0.030: it does not beat the naive forecast. TK-2026-0001 has
     no decomposition at all. Show the observed-against-expected comparison only with that caveat.
   - Verified live at 14:22 (`GET /api/v1/price-explanations/{id}`, judge persona Tahlilchi):
-    - TK-2026-0002's explanations `01a23ad3-f919-73d0-ae16-5bc1322ef4a9` and `01a23ad3-f4e0-786e-9dfa-d9269ef2a123`
-      have `attribution_defensible: false`, with the limitation «Omillar modeli namunadan tashqari prognozda faqat
-      drift modelidan bir standart xatodan ortiq aniqroq emas …». Drivers in the model: trend and USD/UZS.
+    - TK-2026-0002's three explanations have `attribution_defensible: false`, with the limitation «Omillar modeli
+      namunadan tashqari prognozda faqat drift modelidan bir standart xatodan ortiq aniqroq emas …». Drivers in the
+      model: trend and USD/UZS. The explanations:
+      - `01a23ad3-f919-73d0-ae16-5bc1322ef4a9` and `01a23ad3-f4e0-786e-9dfa-d9269ef2a123`, read by me;
+      - `01a23ad3-f0d1-744c-95b6-015fb951c602`, from xray-hypweb's re-pull at 09:22:19 UTC
+        (`var/presentation/raw/price-explanations-live-tk2.json`).
+    - The withholding is visible in the product: the workspace and `/narx-izohi` show «Omillar bo‘yicha taqsimot
+      ko‘rsatilmaydi — …» with the reason (states S2 and S7 in hypweb's file).
     - TK-2026-0001's explanation `01a23ad3-eb83-7254-9e6a-d0ae64453a96` is not decomposed at all: «Narx o‘zgarishi
       tarkibiy qismlarga ajratilmadi: hodisagacha 3 ta yaroqli o‘zgarish; model uchun kamida 24 ta kerak».
     - Every explanation also carries «Qoldiq — mavjud ma’lumot izohlamagan qism. U kartel faoliyati yoki kelishuv
@@ -269,5 +341,6 @@ Not done:
   `training_rows` instead («o‘qitish: bazaviy davr … gacha, 67 davr»). The training figures are 68 daily periods up to
   24.09.2026 for …db706d and 67 up to 11.09.2026 for …9191c5 and …9d42c1 (`diagnostics.training_rows`). Do not quote
   an older «moslash 11.09 – 11.09» caption.
-- **The current cases' runs are stale.** A newer snapshot was built after they were seeded, and the workspace says
-  so. Screenshots should use the sugar case, whose runs will be on the current snapshot.
+- **TK-2026-0001 and TK-2026-0002 are stale.** A newer snapshot was built after they were seeded, and the
+  workspace says so. The deck uses TK-2026-0003, whose runs are on the current snapshot `snp_20261203T092100_4b0329`.
+  A later snapshot build would mark them stale too. Re-read before quoting.
