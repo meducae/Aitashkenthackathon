@@ -20,6 +20,7 @@ const localKeys = {
   observations: (datasetId: string, productKey: string, regionId: string) => ['local', 'observations', datasetId, productKey, regionId] as const,
   regions: (datasetId: string, productKey: string, priceType: string, period: string | null) => ['local', 'regions', datasetId, productKey, priceType, period] as const,
   series: (datasetId: string, productKey: string, priceType: string, from: string | null) => ['local', 'series', datasetId, productKey, priceType, from] as const,
+  regionSeries: (datasetId: string, productKey: string, priceType: string, soato: string) => ['local', 'region-series', datasetId, productKey, priceType, soato] as const,
 }
 
 /**
@@ -149,5 +150,20 @@ export function useSeries(datasetId: string | null, productKey: string | null, p
       getJson<AnalyticResult>(`${OBSERVATIONS}/series`, { dataset_id: datasetId, product_key: productKey, price_type: priceType, date_from: from }),
     enabled: Boolean(datasetId && productKey && priceType),
     staleTime: 10 * 60_000,
+  })
+}
+
+/**
+ * One region's own weekly series (the stat agency's region row, every observed period) for the week strip: GET
+ * /observations/series with the region's entity, `narxstat:<SOATO>` (the source adapter's id for its region and district
+ * rows). The values come in the unit the service states.
+ */
+export function useRegionSeries(datasetId: string | null, productKey: string | null, priceType: string | null, soato: string | null) {
+  return useQuery({
+    queryKey: localKeys.regionSeries(datasetId ?? '', productKey ?? '', priceType ?? '', soato ?? ''),
+    queryFn: () =>
+      getJson<AnalyticResult>(`${OBSERVATIONS}/series`, { dataset_id: datasetId, product_key: productKey, price_type: priceType, entity_id: `narxstat:${soato}` }),
+    enabled: Boolean(datasetId && productKey && priceType && soato),
+    staleTime: 5 * 60_000,
   })
 }

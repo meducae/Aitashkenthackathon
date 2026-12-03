@@ -18,7 +18,7 @@ import { EmptyState, IconButton, Notice, Skeleton } from '../../../design-system
 import { formatPercent } from '../../../lib/format'
 import { setTerminalHover, useTerminalState } from '../../../workspace/terminal'
 import { DataClassBadge } from '../../shared/DataClassBadge'
-import { DEFAULT_PRODUCT_ID, mapDataset, useAllDatasets, useProductDatasets, useRegionObservations, useRegionPriceType } from '../api'
+import { useRegionObservations, useRegionPriceType } from '../api'
 import { seriesChangeBound } from '../model'
 import { DIRECTION_MARK } from '../format'
 import { MapBoundary } from '../mapSupport'
@@ -27,6 +27,7 @@ import { regionBySoato, UZBEKISTAN_REGIONS } from '../regions'
 import { webglAvailable } from '../webgl'
 import { weekName } from './layers/data'
 import { hududlarHref } from './links'
+import { useMapProduct } from './mapProduct'
 import { changeSwatch } from './ramps'
 import { regions3D, type Region3D } from './regions3d'
 import { CHANGE_STEPS, stepBounds } from './scales'
@@ -41,31 +42,23 @@ export interface MonitoringMapProps {
 
 export default function MonitoringMap({ height }: MonitoringMapProps) {
   const [state] = useTerminalState()
-  const all = useAllDatasets()
-  const defaults = useProductDatasets(DEFAULT_PRODUCT_ID)
-  const dataset = mapDataset(all.data)
-  if (all.isPending || defaults.isPending) return <Skeleton shape="block" height={height ?? '28rem'} />
-  if (!dataset) {
+  const chosen = useMapProduct()
+  if (chosen.status === 'pending') return <Skeleton shape="block" height={height ?? '28rem'} />
+  if (chosen.status === 'no-dataset') {
     return <EmptyState icon="location" title="Hudud narxlari to‘plami yo‘q" description="Xarita uchun kuzatuv to‘plami topilmadi." />
   }
-  const listed = (key: string | null) => Boolean(key && dataset.product_keys.some((k) => k.product_key === key))
-  if (state.product_key && !listed(state.product_key)) {
+  if (chosen.status === 'not-listed') {
     // Another product's values are never shown in its place.
     return (
       <EmptyState
         icon="location"
         title="Bu tovar hududlar bo‘yicha kuzatilmaydi"
-        description={`Tanlangan tovar «${dataset.label}» to‘plamida yo‘q, shuning uchun xaritada qiymat ko‘rsatilmaydi.`}
+        description={`Tanlangan tovar «${chosen.dataset.label}» to‘plamida yo‘q, shuning uchun xaritada qiymat ko‘rsatilmaydi.`}
       />
     )
   }
-  const productKey =
-    state.product_key ??
-    defaults.data?.find((d) => d.dataset_id === dataset.dataset_id)?.product_keys[0]?.product_key ??
-    dataset.product_keys[0]?.product_key ??
-    null
-  if (!productKey) return <EmptyState icon="location" title="Bu to‘plamda mahsulot yo‘q" description="Kuzatuvlar so‘ralmadi." />
-  return <MonitoringMapView dataset={dataset} productKey={productKey} frame={state.frame} selected={state.region} height={height} />
+  if (chosen.status === 'empty') return <EmptyState icon="location" title="Bu to‘plamda mahsulot yo‘q" description="Kuzatuvlar so‘ralmadi." />
+  return <MonitoringMapView dataset={chosen.dataset} productKey={chosen.productKey} frame={state.frame} selected={state.region} height={height} />
 }
 
 interface ViewProps {

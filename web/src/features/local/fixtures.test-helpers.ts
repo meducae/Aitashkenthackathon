@@ -70,7 +70,7 @@ export const SIAT: ObservationDatasetOut = {
   source_url: 'https://siat.stat.uz/data/3780/',
 }
 
-function result(over: Partial<AnalyticResult>): AnalyticResult {
+export function result(over: Partial<AnalyticResult>): AnalyticResult {
   return {
     kind: 'observations.series',
     title_uz: '',
@@ -434,6 +434,21 @@ export function regionsResult({ period = null, published = false }: RegionsOptio
         columns: columns.map(([name, type, role, unit]) => ({ name, type, role, label_uz: name, unit }) as never),
         rows,
         row_count: rows.length,
+      },
+      // Every observed week of the series, whatever period was asked (as the service answers).
+      {
+        name: 'periods',
+        title_uz: 'Kuzatilgan davrlar',
+        columns: [
+          { name: 'period', type: 'date', role: 'dimension', label_uz: 'Davr', unit: null },
+          { name: 'source_day', type: 'date', role: 'attribute', label_uz: 'Manba sanasi', unit: null },
+          { name: 'units_with_data', type: 'integer', role: 'measure', label_uz: 'Hududlar', unit: null },
+        ] as never,
+        rows: [
+          ['2026-11-16', '2026-11-18', 14],
+          ['2026-11-23', '2026-11-25', 14],
+        ],
+        row_count: 2,
       },
     ],
     quality: {
