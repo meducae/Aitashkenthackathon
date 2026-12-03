@@ -103,6 +103,7 @@ describe('CasePage', () => {
     const { unmount } = renderPage()
     await screen.findByRole('heading', { level: 1, name: DETAIL.title })
     expect(screen.getByText('Namuna maʼlumot')).toBeTruthy()
+    expect(screen.getByText(/haqiqiy bozor maʼlumoti emas/)).toBeTruthy() // read by assistive technology
     unmount()
     vi.unstubAllGlobals()
     stubApi(ROUTES)

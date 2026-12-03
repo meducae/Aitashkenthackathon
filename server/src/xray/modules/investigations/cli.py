@@ -22,17 +22,18 @@ def _seed_demo(args: argparse.Namespace) -> int:
     from xray.modules.iam.service import user_roles
     from xray.modules.investigations import api
 
-    with get_engine().begin() as conn:
-        uid = conn.execute(select(iam.users.c.id).where(iam.users.c.username == args.user)).scalar()
-        if uid is None:
-            print(f"no user {args.user!r}", file=sys.stderr)
-            return 2
-        actor = api.Actor(user_id=uid, username=args.user, permissions=permissions_for(user_roles(conn, uid)))
-        try:
+    try:  # outside the transaction: a refusal after the first case rolls every case back (no partial seed)
+        with get_engine().begin() as conn:
+            uid = conn.execute(select(iam.users.c.id).where(iam.users.c.username == args.user)).scalar()
+            if uid is None:
+                print(f"no user {args.user!r}", file=sys.stderr)
+                return 2
+            roles = user_roles(conn, uid)
+            actor = api.Actor(user_id=uid, username=args.user, permissions=permissions_for(roles))
             made = api.seed_demo_cases(conn, actor, count=args.count)
-        except ApiError as e:
-            print(f"{e.code}: {e.detail}", file=sys.stderr)
-            return 2
+    except ApiError as e:
+        print(f"{e.code}: {e.detail}", file=sys.stderr)
+        return 2
     if not made:
         print("demo cases already exist: nothing created")
     for c in made:
