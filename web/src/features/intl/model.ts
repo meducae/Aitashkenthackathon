@@ -2,6 +2,7 @@
  * Display helpers of the market-watch panel (directive 11 §8, 11.WATCH). Every figure comes from data's read model
  * (GET /observations/market-watch) and the intl benchmark provider; these functions only filter and format.
  */
+import { EMPTY_TERMINAL_STATE, terminalHref } from '../../workspace/terminal'
 import type { MarketWatchQuery, MarketWatchRow } from '../ticker/types'
 
 export type RegistryChoice = 'all' | 'essential_goods' | 'exchange_listed'
@@ -77,4 +78,36 @@ export function hasBenchmark(rows: readonly MarketWatchRow[]): boolean {
 /** The direction of a computed change, for the up and down market colours (the sign is printed too: never colour alone). */
 export function direction(pct: number): 'up' | 'down' | 'flat' {
   return pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat'
+}
+
+/** One tile per product in a group: its curated primary row when it has one, else its first row. */
+export function oneRowPerProduct(rows: readonly MarketWatchRow[]): MarketWatchRow[] {
+  const byProduct = new Map<string, MarketWatchRow>()
+  for (const row of rows) {
+    const kept = byProduct.get(row.product_id)
+    if (!kept || (!kept.primary && row.primary)) byProduct.set(row.product_id, row)
+  }
+  return [...byProduct.values()]
+}
+
+export const HEAT_STEPS = 4
+
+/**
+ * The colour step of a change, 1 to HEAT_STEPS, relative to the largest absolute change on screen (the scale comes
+ * from the data shown, not from a fixed threshold); 0 for no change.
+ */
+export function heatStep(pct: number, maxAbs: number): number {
+  if (pct === 0 || maxAbs <= 0) return 0
+  return Math.min(HEAT_STEPS, Math.max(1, Math.ceil((HEAT_STEPS * Math.abs(pct)) / maxAbs)))
+}
+
+/** The /grafik link of a tile: the terminal's keys for its product, dataset and price type. */
+export function tileHref(row: MarketWatchRow): string {
+  return terminalHref('/grafik', EMPTY_TERMINAL_STATE, {
+    product_id: row.product_id,
+    product_key: row.product_key,
+    dataset_id: row.dataset_id,
+    price_type: row.price_type,
+    market: row.market_type === 'retail' ? 'retail' : 'exchange',
+  })
 }
