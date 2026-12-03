@@ -16,6 +16,14 @@ vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: () => true }) }))
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
+// The series chart is PriceChart (tested on its own with the library mocked); here its inputs are recorded.
+const priceCharts = vi.hoisted(() => [] as Record<string, unknown>[])
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: (props: { title: string } & Record<string, unknown>) => {
+    priceCharts.push(props)
+    return <div role="img" aria-label={props.title} />
+  },
+}))
 
 beforeAll(() => installLayoutStubs())
 
@@ -190,6 +198,16 @@ describe('UzexPage', () => {
     expect(await screen.findByText(/· Minimal narx ·/)).toBeTruthy()
     expect(screen.queryByText(/· range_min ·/)).toBeNull()
     expect(screen.getByText(/Egasi/)).toBeTruthy()
+    // The series on PriceChart: its episodes shaded (the selected one stronger), its previous price as a level, its
+    // signals as markers, and the drill-down opening on the episode's window.
+    expect(priceCharts.at(-1)).toMatchObject({
+      unit: 'so‘m/t',
+      episodes: [{ id: 'E1:2024-01-03', from: '2024-01-02', to: '2024-01-05' }],
+      selectedEpisode: 'E1:2024-01-03',
+      levels: [{ id: 'before', value: 1000 }],
+      markers: [{ id: 'signal:s1', kind: 'signal', label: 'Keskin kunlik o‘sish' }],
+    })
+    expect(priceCharts.at(-1)?.from).toBeTruthy()
   })
 
   it('traces the episode rows to their stored file, line and raw row, and states the as-of date', async () => {

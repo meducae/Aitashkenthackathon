@@ -4,11 +4,11 @@
  * formula, the rule and threshold that produced it, overlapping signals and the evidence rows with their source
  * observation ids. A full analytical page, not a modal.
  */
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useParams, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
-import { Chart } from '../../charts/Chart'
-import { DATE_LABEL_HALF, xAxisLabelDensity } from '../../charts/axisLabels'
+import { PriceChart } from '../../charts/PriceChart'
+import type { ChartKind, Range } from '../../workspace/terminal/state'
 import {
   Badge,
   Breadcrumbs,
@@ -38,6 +38,14 @@ import { episodeEvidence } from '../shared/evidence'
 import { freshnessOf, type FreshnessOut, useFreshness, useLineages } from '../shared/sourcesApi'
 import styles from './SeriesPage.module.css'
 
+const FREQUENCY: Record<string, string> = { day: 'kunlik', week: 'haftalik', month: 'oylik' }
+
+/**
+ * The enterprise's price series on PriceChart (directive 11 §10): observed trading days (non-trading days are not on
+ * the axis; a trading day without an observation is a gap), its increase episodes as shaded regions with the selected
+ * one stronger, the selected episode's previous price as a level, and its signals as markers. A drill-down to an
+ * episode opens on its window; both ends are always stated in the caption.
+ */
 function SeriesChart({
   series,
   seriesName,
@@ -50,97 +58,39 @@ function SeriesChart({
   selected: Episode | undefined
   focus: boolean
 }) {
-  const data = useMemo(
+  const [kind, setKind] = useState<ChartKind | null>(null)
+  const [interval, setInterval] = useState<Range | null>(null)
+  const points = useMemo(
     () =>
       series.points
         .filter((p) => p.status !== 'non_trading')
-        .map((p) => [p.date, p.status === 'observed' && p.price != null ? Number(p.price) : null] as const),
+        .map((p) => ({ time: p.date, value: p.status === 'observed' && p.price != null ? Number(p.price) : null })),
     [series.points],
   )
-  const zoom = useMemo(() => zoomWindow(data.map((d) => d[0]), focus ? selected : undefined), [data, focus, selected])
-  const observed = data.filter((d) => d[1] !== null).length
+  const zoom = focus && selected && !interval ? zoomWindow(points.map((p) => p.time), selected) : undefined
   return (
-    <Chart
+    <PriceChart
+      title={`${series.entity_label} · ${seriesName}`}
+      showTitle={false}
+      series={[{ id: 'price', label: seriesName, role: 'primary', points }]}
+      unit={series.price_unit_label || null}
+      disclosure={{ source: series.context.dataset_label, frequency: (series.frequency && FREQUENCY[series.frequency]) || 'davriylik ko‘rsatilmagan' }}
+      episodes={series.episodes.map((ep) => ({
+        id: ep.episode_key,
+        from: ep.before_date,
+        to: ep.end_date,
+        label: `O‘sish epizodi: R ${formatPercent(ep.cumulative_pct, 2)}`,
+      }))}
+      selectedEpisode={selected?.episode_key ?? null}
+      levels={selected ? [{ id: 'before', label: 'Oldingi narx', value: Number(selected.before_price) }] : []}
+      markers={series.signals.map((s) => ({ id: `signal:${s.id}`, time: s.end_date, kind: 'signal' as const, label: s.title }))}
+      kind={kind}
+      onKindChange={setKind}
+      interval={interval}
+      from={zoom?.startValue ?? null}
+      to={zoom?.endValue ?? null}
+      onIntervalChange={setInterval}
       height={320}
-      ariaLabel={`${series.entity_label}: ${observed} ta kuzatilgan narx, ${series.episodes.length} ta o‘sish epizodi. Batafsil qiymatlar quyidagi jadvallarda.`}
-      deps={[data, seriesName, series.episodes, selected?.episode_key, series.signals, zoom?.startValue, zoom?.endValue]}
-      build={(theme, base, size) => ({
-        ...base,
-        grid: { left: 72, right: DATE_LABEL_HALF, top: 28, bottom: 64 },
-        tooltip: {
-          ...(base as { tooltip: object }).tooltip,
-          trigger: 'axis',
-          valueFormatter: (v: unknown) => (typeof v === 'number' ? formatNumber(v) : 'kuzatuv yo‘q'),
-        },
-        xAxis: {
-          id: 'x:date',
-          type: 'time',
-          axisLine: { lineStyle: { color: theme.axis } },
-          // About one date per 88 px of chart width, edge labels kept inside (charts/axisLabels.ts).
-          splitNumber: size.labelSlots,
-          axisLabel: {
-            ...xAxisLabelDensity('time', 0, size.labelSlots).axisLabel,
-            color: theme.textMuted,
-            formatter: (v: number) => formatDate(new Date(v).toISOString().slice(0, 10)),
-          },
-          splitLine: { show: false },
-        },
-        yAxis: {
-          id: 'y:price',
-          type: 'value',
-          scale: true,
-          axisLabel: { color: theme.textMuted, formatter: (v: number) => formatNumber(v) },
-          splitLine: { lineStyle: { color: theme.grid } },
-        },
-        // Drill-down: an episode asked for (from the matrix or the list) zooms the chart to its window; the chart's
-        // own data transition animates it. Without one the whole period shows. Both ends are always stated.
-        dataZoom: [
-          // weakFilter: the price axis fits the visible days (a zoomed episode keeps its scale) and line segments
-          // that cross the window edge stay drawn.
-          { id: 'zoom-inside', type: 'inside', filterMode: 'weakFilter', ...zoom },
-          { id: 'zoom-slider', type: 'slider', height: 18, bottom: 12, borderColor: theme.grid, filterMode: 'weakFilter', ...zoom },
-        ],
-        series: [
-          {
-            id: 'price',
-            type: 'line',
-            name: seriesName,
-            data,
-            connectNulls: false,
-            showSymbol: data.length <= 60,
-            symbolSize: 4,
-            lineStyle: { color: theme.roles.primary, width: 1.5 },
-            itemStyle: { color: theme.roles.primary },
-            markArea: {
-              silent: true,
-              data: series.episodes.map((ep) => [
-                {
-                  name: ep === selected ? 'Tanlangan epizod' : '',
-                  xAxis: ep.before_date,
-                  itemStyle: { color: theme.warning, opacity: ep.episode_key === selected?.episode_key ? 0.28 : 0.1 },
-                  label: { color: theme.textMuted, fontSize: 12 },
-                },
-                { xAxis: ep.end_date },
-              ]),
-            },
-            markLine: selected
-              ? {
-                  silent: true,
-                  symbol: 'none',
-                  lineStyle: { color: theme.textMuted, type: 'dashed' },
-                  label: { color: theme.textMuted, fontSize: 12, formatter: 'oldingi narx' },
-                  data: [
-                    [
-                      { coord: [selected.before_date, Number(selected.before_price)] },
-                      { coord: [selected.end_date, Number(selected.before_price)] },
-                    ],
-                  ],
-                }
-              : // Stated empty: merge mode would keep the previous episode's line after the selection is cleared.
-                { data: [] },
-          },
-        ],
-      })}
     />
   )
 }
