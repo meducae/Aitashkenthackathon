@@ -87,6 +87,14 @@ class ReceiptCheckOut(ApiModel):
     reliability_state: str
     signals: int
     mappings_created: int
+    dry_run: bool = False  # a judge persona's submission (decision 51): evaluated in full, nothing kept
+    note_uz: str | None = None
+
+
+class ImportErrorOut(ApiModel):
+    line: int | None  # None: an error of the whole file
+    code: str
+    message: str
 
 
 class ImportOut(ApiModel):
@@ -95,6 +103,13 @@ class ImportOut(ApiModel):
     duplicate: bool
     job_id: str | None
     run_id: str | None
+    # A judge persona's upload (decision 51) is a dry run: parsed in memory, validated by line, nothing stored and no
+    # duplicate check against stored files (duplicate is then false by definition).
+    dry_run: bool = False
+    note_uz: str | None = None
+    records: int | None = None
+    receipts: int | None = None
+    errors: list[ImportErrorOut] = Field(default_factory=list)
 
 
 class FiscalSourceOut(ApiModel):

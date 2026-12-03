@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     )
     login_max_failures: int = 5
     login_lockout_minutes: int = 15
+    # Decision 51: one-click sign-in as the fictional judge personas (GET /auth/judges, POST /auth/judge-sign-in).
+    # Off by default: both answer 404. Turning it on in the judging deployment is a deployment change the user confirms.
+    judge_signin: bool = False
     # Keyed hashing for pseudonymous identifiers (fiscal claimants, merchant TINs). Required outside dev/test.
     pseudonym_key: SecretStr | None = None
 

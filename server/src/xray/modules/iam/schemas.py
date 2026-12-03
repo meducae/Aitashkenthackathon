@@ -24,12 +24,29 @@ class UserOut(ApiModel):
     roles: list[str]
     permissions: list[str]
     must_change_password: bool
+    judge: bool = False  # a fictional judge persona (decision 51): shared-state writes are refused
 
 
 class SessionInfo(ApiModel):
     user: UserOut
     csrf_token: str
     expires_at: datetime | None = None
+
+
+class JudgePersonaOut(ApiModel):
+    """A fictional judge persona (decision 51): one per IAM role, one-click sign-in, no password."""
+
+    role: str
+    role_name: str
+    username: str
+    display_name: str
+    description: str
+    fictional: bool = True
+    note_uz: str
+
+
+class JudgeSignInIn(ApiModel):
+    role: str = Field(min_length=3, max_length=40, pattern=r"^[a-z_]+$")
 
 
 class PasswordChangeIn(ApiModel):
