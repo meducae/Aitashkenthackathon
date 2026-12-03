@@ -97,6 +97,29 @@ import { Mezon, type MezonState } from '../mezon'
   - analyst: `/ai-analyst`, in the header's actions slot.
   - The simulator has no evidence to open, so it has no Mezon.
 
+**The AI analyst's states (directive 15 §20; agreed with xray-analyst on 2026-12-04).**
+- **Single implementation:** `web/src/features/analyst/mascotState.ts`, owned by analyst. It is the only one; there
+  is no copy in `features/mezon`.
+- **Status:** analyst switches the file from the voxel robot's states to these once Mezon is on platform/v1.
+- **Rule:** the ring turns once per real step and never almost continuously. §20: "must not continuously spin".
+
+| §20 state | When | Mezon |
+|---|---|---|
+| Idle | no run and no answer on the canvas | `kutish` |
+| Data retrieval | a run connecting or started, no tool step yet | `tanlash`, `selectionKey` = the run id |
+| Analytics execution | a tool step is running | `tanlash`, `selectionKey` = that step's call id: one turn per real step |
+| Evidence evaluation | a run active, blocks arriving | `tanlash`, `selectionKey` = `blocks:<run id>`: one turn when the first block arrives, not one per block (eight can land within 2 s) |
+| Result presentation | the shown answer cites at least one stored result, every cited result has loaded with rows, and no limitation is blocking | `dalil_tayyor`, with `onOpenEvidence` |
+| Insufficient information | an answer citing no result (a refusal, an unsupported question), a limitation of severity `blocking`, a run cancelled by a limit, or a cited result that loaded empty | `kutish` |
+| Recoverable error | the run failed, a cited result failed to load, or the analyst is not configured | `kutish` |
+
+- **Material limitations:** the severities are `info`, `material` and `blocking` (contracts/blocks.py). A `material`
+  limitation does not hold back `dalil_tayyor`: the answer still has evidence to open, and the limitation shows on
+  the canvas. Only `blocking` counts as insufficient information.
+- **Inspector:** opening a block shows `tanlash` with the block's key. Returning to the whole answer goes back to the
+  computed state.
+- **Never `dalil_tayyor`** on an error, an empty result or a refusal.
+
 **Loading and fallbacks.**
 - **Loading order.** The wrapper adds about 2 kB to its host's chunk. three.js, `GLTFLoader` and the engine come in a
   lazy chunk, only after the page has loaded and is idle. The GLB is then fetched at low priority, so the prices come

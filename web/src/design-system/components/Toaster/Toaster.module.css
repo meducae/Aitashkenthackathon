@@ -34,7 +34,6 @@
   border-inline-start: 4px solid var(--toast-accent);
   border-radius: var(--tz-radius-lg);
   background: var(--tz-color-surface);
-  box-shadow: var(--tz-shadow-overlay);
   pointer-events: auto;
   animation: tz-toast-in var(--tz-motion-panel) var(--tz-ease-standard);
 }

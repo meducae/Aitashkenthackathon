@@ -29,7 +29,6 @@
   border: 0;
   border-radius: var(--tz-radius-dialog);
   background: var(--tz-color-surface);
-  box-shadow: var(--tz-shadow-overlay);
   outline: none;
   overflow: hidden;
 }
@@ -126,19 +125,20 @@
   padding-block-start: var(--tz-space-1);
 }
 
-/* The emblem: a 64 px circle in the primary action's blue, or the soft red of a destructive decision. */
+/* The emblem: the decision's glyph at 32 px in the primary blue, or red for a destructive one, with no filled circle
+   behind it (directive 15 §4: no icon backgrounds). */
 .emblem {
   display: grid;
   place-items: center;
-  width: 4rem;
-  height: 4rem;
-  border-radius: var(--tz-radius-round);
-  background: var(--tz-color-primary-fill);
-  color: var(--tz-color-on-primary);
+  color: var(--tz-color-primary);
+}
+
+.emblem > svg {
+  width: 2rem;
+  height: 2rem;
 }
 
 .emblem:has([data-tone='danger']) {
-  background: var(--tz-color-critical-soft);
   color: var(--tz-color-critical);
 }
 

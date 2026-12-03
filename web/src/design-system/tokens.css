@@ -62,13 +62,19 @@
 
   --tz-color-canvas: #eff3fa; /* a light cobalt tint instead of grey (market feel, 2026-12-03); ink on it ≥ 4.5:1 */
   --tz-color-surface: var(--tz-surface-primary);
-  --tz-color-surface-sunken: #edf2fd; /* chips, wells, KPI tiles inside a white panel: tinted, not grey */
-  --tz-color-surface-hover: #eef1f5;
+  --tz-color-surface-2: #edf2fd; /* the second surface: chips, wells, tiles inside a white panel; tinted, not grey */
+  --tz-color-surface-sunken: var(--tz-color-surface-2); /* older name */
+  /* Interactive states (directive 15 §11; agreed with simweb on 2026-12-04). */
+  --tz-color-hover: #eef1f5;
+  --tz-color-pressed: #e3e8f0; /* ink-3 on it 4.78:1 */
+  --tz-color-selected: var(--tz-color-primary-soft); /* the current item's fill; the primary on it 5.95:1 */
+  --tz-color-surface-hover: var(--tz-color-hover); /* older name */
   --tz-color-surface-inverse: var(--tz-text-primary);
   --tz-color-on-inverse: #ffffff;
   --tz-color-on-inverse-2: #b4bccb; /* secondary text on an inverse (ink) fill */
   --tz-color-border: var(--tz-border-default);
-  --tz-color-border-subtle: #eef0f3; /* table row dividers */
+  --tz-color-separator: #eef0f3; /* hairlines between rows and items: table row dividers, list separators */
+  --tz-color-border-subtle: var(--tz-color-separator); /* older name */
   --tz-color-border-strong: var(--tz-border-strong);
   --tz-color-border-hover: #5b6577; /* darker than the control edge, so hover reads */
   --tz-color-row-hover: #f7f9fc;
@@ -116,7 +122,6 @@
   --tz-color-ai-text: var(--tz-brand-primary);
   --tz-color-on-ai: #ffffff;
   --tz-color-ai-soft: var(--tz-brand-subtle); /* the primary on it 5.95:1 */
-  --tz-gradient-brand: linear-gradient(to bottom, var(--tz-brand-green) 0 50%, var(--tz-brand-blue) 50% 100%);
 
   /* Status. Always paired with an icon and a word: colour alone never carries meaning. */
   --tz-color-critical: var(--tz-status-negative);
@@ -310,9 +315,17 @@
   --tz-radius-lg: 16px; /* product cards and their images, market widgets */
   --tz-radius-xl: 24px; /* section panels, dialogs, sheets */
   --tz-radius-2xl: var(--tz-radius-xl);
-  --tz-radius-button: var(--tz-radius-md);
-  --tz-radius-input: var(--tz-radius-md);
-  --tz-radius-search: var(--tz-radius-md);
+  /* Roles (directive 15 §11 shape hierarchy, agreed with simweb on 2026-12-04). A component takes its role's corner,
+     not a size, so floating navigation, controls, inspectors, tables and charts read differently. With
+     --tz-radius-tag and --tz-radius-dialog below. The older per-component names are kept; none changed value. */
+  --tz-radius-floating: 20px; /* the floating sidebar and the mobile bottom navigation only (§7, §9) */
+  --tz-radius-control: var(--tz-radius-md); /* buttons, inputs, selects, search */
+  --tz-radius-inspector: var(--tz-radius-lg); /* evidence inspectors and other contextual surfaces */
+  --tz-radius-table: 4px; /* compact structured tables: near square */
+  --tz-radius-chart: 0px; /* open chart canvases: no frame to round */
+  --tz-radius-button: var(--tz-radius-control);
+  --tz-radius-input: var(--tz-radius-control);
+  --tz-radius-search: var(--tz-radius-control);
   --tz-radius-chip: var(--tz-radius-md);
   --tz-radius-tag: var(--tz-radius-sm);
   --tz-radius-popover: var(--tz-radius-md);
@@ -386,8 +399,15 @@
   --tz-color-ink-disabled: #5f667a;
   --tz-color-canvas: #131927;
   --tz-color-surface: #1a2133;
-  --tz-color-surface-sunken: #20283c;
-  --tz-color-surface-hover: #262f45;
+  /* The role colours are declared again here: a custom property inherits its computed value, so an alias declared
+     only on :root would carry the light value into this scope. */
+  --tz-color-surface-2: #20283c;
+  --tz-color-surface-sunken: var(--tz-color-surface-2);
+  --tz-color-hover: #262f45;
+  --tz-color-pressed: #2e3852; /* ink-3 on it 5.07:1 */
+  --tz-color-selected: var(--tz-color-primary-soft);
+  --tz-color-surface-hover: var(--tz-color-hover);
+  --tz-color-separator: var(--tz-color-border);
   --tz-color-border: #2a3248;
   --tz-color-border-strong: #3d4660;
   --tz-color-row-hover: #20283c;
