@@ -163,8 +163,8 @@ def integration(
         return state, note
     if source_id not in LIVE_SOURCES or not network:
         return "manual_upload", (
-            "Jonli yangilash o‘chirilgan (XRAY_ALLOW_NETWORK_SOURCES=false): ma’lumot saqlangan ma’lumotnoma "
-            "fayllaridan, qamrovi to‘plam sanalarida ko‘rsatilgan."
+            "Bu serverda jonli yangilash o‘chirilgan: ma’lumot saqlangan manba fayllaridan, qamrovi to‘plam "
+            "sanalarida ko‘rsatilgan."
             if source_id in LIVE_SOURCES
             else "Jonli yangilash yo‘q: ma’lumot saqlangan ma’lumotnoma fayllaridan."
         )
