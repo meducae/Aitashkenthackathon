@@ -99,6 +99,49 @@ is set per kg. This is consistent; xray-simulation can confirm in one line.
 
 **Pending:** the scan from the exported PDF page (§29), at deck v1.
 
+## Pass 1b: deck b80c895, 13 slides
+
+xray-landing's local render, `exports/deck/deck.pdf` (14:47). Slide numbers follow this render. Live reads were taken
+at about 15:00 on snapshot `4b0329`.
+
+Status of pass 1's three nits: xray-landing accepted all three (slide 2 qualified; «Baholangan va faraz»; «Kalibrlash:
+SIAT, MB kursi va narx.stat.uz»).
+
+| Slide | Claim | Proof | Re-read | Verdict |
+|---|---|---|---|---|
+| 5 terminal | Sugar, narx.stat.uz weekly: 12 655 261 → 12 222 712 so‘m/t | `GET /observations/series?dataset_id=narxstat_weekly&product_key=sugar~25740219&price_type=average_market&freq=week` | 9 rows, first 2026-09-28 12 655 261.43, last 2026-11-23 12 222 711.84 | ✅ live |
+| 6 where | Toshkent shahri +0,68 % | `GET /observations/regions?dataset_id=narxstat_weekly&product_key=sugar~25740219&price_type=average_market` | 12 419,26 vs 12 335,93 so‘m/kg, +0.68 %, +83,33 so‘m | ✅ live |
+| 6 where | Yashnobod −83,33 so‘m/kg; lines 4515 and 4522 | `GET /geographic-markets/observations?…&region_id=toshkent_shahri&price_type=district_average` | 13 000 → 12 916,67 so‘m/kg, −83,333…, −0,64 %, source narx.stat.uz/data; lines from demo.md (`sed -n 4515p`) | ✅ live; lines ✅ ev |
+| 8 DNA | 554 profiles; 15 512 parameters: 1 392 observed, 44 estimated, 14 076 not identifiable | `GET /market-dna/profiles?dataset_id=uzex_monitoring&latest=true` | 554 profiles (total). The per-state counts come from dna.md's paged aggregation and add up: 1 392 + 44 + 14 076 = 15 512 | ✅ live (count), ✅ ev (states) |
+| 8 DNA | Up frequency 49,5 % (Wilson 44,7–54,4 %), 406 changes, on the sample, labelled «Sintetik baholash · tashkilotchi namunasi» | `GET /market-dna/decision-history` (dna.md §2) | — | ✅ ev, labelled ✅ |
+| 9 hypotheses | TK-2026-0003, sugar, English auction, 26.06.2026: 14 948 480 → 18 360 259 so‘m/t, +22,82 %; «Namuna ma’lumot», exchange deal price, not retail | `GET /cases/01a23b3c-031d-…/market-events` (investigator persona) | event `01a23b3c-1202…` sudden_price_increase, before 14 948 480, after 18 360 259 (ratio +22,82 %), baseline 25.06, as of 27.06; run on `4b0329` | ✅ live |
+| 9 hypotheses | The 14 rows: H14 and H13 supporting; H07 contradicting; H02 consistent; H04 and H05 inconclusive; H03 and H12 insufficient data; H10 and H11 not evaluated (H14 gate); H01, H06, H08 and H09 not applicable; 8 requests | `GET /cases/{id}/hypotheses?event_id=…&run_id=01a23b3c-1253…`, `/recommended-actions` | identical, row for row; evidence_requests 8 | ✅ live |
+| 9 hypotheses | H13 premium 17,67 % | evidence graph of the same run | — | ✅ ev |
+| 10 simulator | as slide 6 of pass 1 | — | — | ✅ (the calibration nit is accepted) |
+| 11 AI analyst | 11 895 000 → 11 920 000, about +0,2 %, 4 of 7 weeks, unit not stated; stored session 03.12.2026 13:52, said aloud | analyst.md §2 | — | ✅ ev |
+| 12 differentiation | C, NV and OV marks per capability; the allowed sentence («O‘qigan rasmiy materiallarimizda … tasvirlamaydi») | differentiation.md §2–3 | every cell matches the evidence matrix | ✅ ev |
+| 13 demo | QR on the exported PDF page | Core Image decode of page 13 | 1 code = the exact URL at 1440×810 (QR 314 px, 39 % of the page height) and at half size (157 px) | ✅ live |
+
+**⚠ Slide 9, important: H14 is shown as a real data problem.**
+- The slide headlines «MA’LUMOT MUAMMOSI BIRINCHI», and H14 reads «bir kunda 2 ta zid narx». The engine's own evidence
+  file (hypotheses.md §6–7) says this check is over-cautious on exchange deals: one seller's several deals on one day at
+  different prices are normal there. A fix (H14 1.1.0) is planned.
+- On TK-2026-0003, H14 is «supporting» on all 3 events, and that gate is why H10 and H11 are not evaluated.
+- A juror who asks «what data problem?» gets a known false alarm.
+- Suggest one caption line, e.g. «H14 1.0.0 ehtiyotkor: birjada bir kunda bir nechta bitim odatiy; tuzatish
+  rejalashtirilgan», or keep the gate message without calling it a data problem.
+- Q&A Q16 already carries this limitation.
+
+**⚠ Slide 9: the runs are retrospective.**
+- All three runs are marked retrospective (as of 27.06 and 02.06, created on 03.12).
+- The slide text has no «Retrospektiv»; the product page shows it. Keep the label in any screenshot, and never call it
+  a real-time detection.
+
+**⚠ Slide 12: the source line says «OECD DAF/COMP/WP3 (2022) tekshirilgan: 03.12.2026».**
+- The OECD notes were read only through search-engine extracts: one.oecd.org answered 403 (differentiation.md, mark [X]).
+- So «tekshirilgan» overstates it. Suggest «qidiruv ko‘chirmasi orqali o‘qilgan» or drop the OECD reference; epant.gr
+  was read directly [V].
+
 ## Pending for pass 2 (deck v1, 17:00)
 
 - Every slide added after slide 7, against `claims_probe.py` (re-run at the time of the pass).
