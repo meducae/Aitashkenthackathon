@@ -2,8 +2,7 @@
 import type { TerminalState } from '../../workspace/terminal/state'
 import { primaryPriceType, type ObservationDatasetOut } from '../goods/model'
 import { OBSERVED_FAMILY, type DataClass } from '../shared/dataClass'
-import { formatPercent } from '../../lib/format'
-import { changeText, directionOf, latestChange } from '../ticker/api'
+import { directionOf, latestChange } from '../ticker/api'
 import type { MarketWatchChange, MarketWatchOut, MarketWatchRow } from '../ticker/types'
 
 /** The datasets of the state's origin: observed classes, or the synthetic sample in its own mode; never both. */
@@ -56,11 +55,6 @@ export function topMovers(rows: readonly MarketWatchRow[], n = 3): { rises: Move
     rises: movers.filter((m) => m.direction === 'up').sort((a, b) => pct(b) - pct(a)).slice(0, n),
     falls: movers.filter((m) => m.direction === 'down').sort((a, b) => pct(a) - pct(b)).slice(0, n),
   }
-}
-
-/** A change as shown: one that rounds to 0,00 % (the ticker's flat rule) reads «0,00%», neutral and unsigned, never «−0,00%». */
-export function changeLabel(change: MarketWatchChange): string {
-  return directionOf(change) === 'flat' ? formatPercent(0, 2) : changeText(change)
 }
 
 /** The read model's row of the series on the chart. */

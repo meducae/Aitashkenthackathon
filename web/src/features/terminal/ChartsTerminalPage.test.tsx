@@ -70,13 +70,7 @@ const WATCH = {
       group: 'observed',
       label: 'Kuzatilgan narxlar',
       demo: false,
-      rows: [
-        row('sugar', 'Shakar', 2.5, '9050000'),
-        row('flour', 'Un', -1.2, '4100000'),
-        row('salt', 'Tuz', 0.4, '900000'),
-        // Rounds to 0,00 %: flat, so never a mover and never «−0,00%».
-        row('cottonseed_oil', 'Paxta yog‘i', -0.003, '20232'),
-      ],
+      rows: [row('sugar', 'Shakar', 2.5, '9050000'), row('flour', 'Un', -1.2, '4100000'), row('salt', 'Tuz', 0.4, '900000')],
     },
   ],
 }
@@ -235,11 +229,7 @@ describe('Price terminal (/grafik)', () => {
     // The compact watch: name, price and coloured change per row; the chart's product is current.
     const watch = screen.getByRole('list', { name: 'Kuzatilgan narxlar: narxlar' })
     const rows = within(watch).getAllByRole('button')
-    expect(rows).toHaveLength(4)
-    // A change that rounds to zero reads 0,00% with no sign and no colour (the ticker's rule).
-    const flat = rows.find((r) => r.textContent?.startsWith('Paxta yog‘i'))!.querySelector('[data-direction]')!
-    expect(flat.getAttribute('data-direction')).toBe('flat')
-    expect(flat.textContent).toBe('0,00%')
+    expect(rows).toHaveLength(3)
     expect(rows.find((r) => r.getAttribute('aria-current') === 'true')?.textContent).toContain('Un')
     await user.click(rows.find((r) => r.textContent?.startsWith('Tuz'))!)
     await waitFor(() => expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|salt|range_min|null'))

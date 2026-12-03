@@ -24,7 +24,7 @@ import { changeText, dateText, directionOf, intervalText, latestChange, MARKET_W
 import type { MarketWatchRow } from '../ticker/types'
 import type { MarketWatchOut, MarketWatchQuery } from '../ticker/types'
 import styles from './ChartsTerminal.module.css'
-import { changeLabel, datasetRows, datasetsForOrigin, resolveSelection, rowFor, topMovers, type Mover } from './model'
+import { datasetRows, datasetsForOrigin, resolveSelection, rowFor, topMovers, type Mover } from './model'
 
 // Panels of other areas, each in its own chunk, reading and writing the same terminal state.
 const TerminalMarketWatch = lazy(() => import('../intl/TerminalMarketWatch'))
@@ -341,7 +341,7 @@ function Quote({ row }: { row: NonNullable<ReturnType<typeof rowFor>> }) {
       {change && direction && (
         <span className={styles.change} data-direction={direction}>
           <Icon name={direction === 'up' ? 'arrow-up' : direction === 'down' ? 'arrow-down' : 'minus'} size={12} />
-          {changeLabel(change)}
+          {changeText(change)}
         </span>
       )}
       <span className={styles.quoteMeta}>{change ? intervalText(change) : dateText(row)}</span>
@@ -394,7 +394,7 @@ function WatchRow({ row, current, onSelect }: { row: MarketWatchRow; current: bo
         <span className={styles.watchPrice}>{priceText(row.latest)}</span>
         {change && direction ? (
           <span className={styles.change} data-direction={direction}>
-            {changeLabel(change)}
+            {changeText(change)}
           </span>
         ) : (
           <span className={styles.quoteMeta}>–</span>
