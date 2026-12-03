@@ -3,17 +3,27 @@ import { describe, expect, it } from 'vitest'
 import { DURATION, REST_PERIOD, REST_SWEEP, sampleRest, sampleTimeline, type IntroFrame } from '../timeline'
 
 /** Every frame of `/`'s sequence at 20 ms steps, with and without the illustrative sample, as one digest. */
-function sequenceDigest() {
+function sequenceDigest(omit: readonly string[] = []) {
   const frames = []
   for (let i = 0; i <= Math.round(DURATION * 50); i++) {
-    frames.push(sampleTimeline(i / 50), sampleTimeline(i / 50, 1))
+    for (const f of [sampleTimeline(i / 50), sampleTimeline(i / 50, 1)]) {
+      frames.push(Object.fromEntries(Object.entries(f).filter(([key]) => !omit.includes(key))))
+    }
   }
   return createHash('sha256').update(JSON.stringify(frames)).digest('hex')
 }
 
+/** Frame fields added for the ASCII field behind the emblem (decision 57). */
+const FIELD_KEYS = ['field', 'fieldTime'] as const
+
 describe('the sequence on `/`', () => {
-  it('is byte-identical to the one before the sign-in page rest was added (decision 55)', () => {
-    expect(sequenceDigest()).toBe('94b64f2f59c32814a7c7f97ab15d672b57da73badb80c725ef92ab1facf19add')
+  it('keeps every value it had before the ASCII field: emblem, camera, light, overlays and timing unchanged', () => {
+    // The pin from before decisions 55 and 57; only the new field keys are left out.
+    expect(sequenceDigest(FIELD_KEYS)).toBe('94b64f2f59c32814a7c7f97ab15d672b57da73badb80c725ef92ab1facf19add')
+  })
+
+  it('is pinned whole, field included', () => {
+    expect(sequenceDigest()).toBe('2fba3f14045788c0167883018f1f9fb28dea74ed8f2d45d13f2ab6fec37d66d3')
   })
 })
 

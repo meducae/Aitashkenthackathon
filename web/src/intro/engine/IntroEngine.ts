@@ -321,6 +321,12 @@ export async function createIntroEngine(opts: EngineOptions, signal?: AbortSigna
       const hot = [u.uHotA.value, u.uHotB.value, u.uHotC.value] as THREE.Vector2[]
       CLUSTER.forEach((id, i) => hot[i].set(projected[id].x / width, 1 - projected[id].y / height))
       u.uHotAmount.value = f.hudCluster
+
+      // The ASCII field's eclipse follows the emblem: its centre and half-extent in render pixels, y up.
+      u.uField.value = f.field
+      u.uFieldTime.value = f.fieldTime
+      const halfExtent = 0.5 * Math.max(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0)
+      ;(u.uFieldDisc.value as THREE.Vector3).set(bounds.cx * pixelRatio, (height - bounds.cy) * pixelRatio, halfExtent * pixelRatio)
     }
 
     function render(t: number, finalOnly = false) {
