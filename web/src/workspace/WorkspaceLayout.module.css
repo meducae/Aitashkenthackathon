@@ -420,6 +420,11 @@
   outline: none;
 }
 
+/* A terminal page (directive 11) uses the whole area under the top bar. */
+.main:has([data-terminal]) {
+  padding: 0;
+}
+
 .footer {
   padding: var(--tz-space-4) var(--tz-gutter);
   border-top: 1px solid var(--tz-color-border);
@@ -435,17 +440,51 @@
   background: var(--tz-color-scrim);
 }
 
+.drawerScrim[data-entering] {
+  animation: drawer-fade var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.drawerScrim[data-exiting] {
+  animation: drawer-fade var(--tz-motion-panel) var(--tz-ease-standard) reverse;
+}
+
 .drawer {
   position: absolute;
   inset: 0 auto 0 0;
   width: min(20rem, 86vw);
   overflow-y: auto;
-  padding: var(--tz-space-4) var(--tz-space-3);
   background: var(--tz-shell-bg);
   color: var(--tz-shell-text);
+}
+
+.drawer[data-entering] {
+  animation: drawer-in var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.drawer[data-exiting] {
+  animation: drawer-in var(--tz-motion-panel) var(--tz-ease-standard) reverse;
+}
+
+.drawerDialog {
   display: flex;
   flex-direction: column;
   gap: var(--tz-space-4);
+  min-height: 100%;
+  padding: var(--tz-space-4) var(--tz-space-3);
+  outline: none;
+}
+
+@keyframes drawer-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
 }
 
 .drawerHead {
