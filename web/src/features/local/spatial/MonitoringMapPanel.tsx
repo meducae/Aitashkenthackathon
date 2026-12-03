@@ -1,9 +1,9 @@
 /**
- * The regional market map for /monitoring (directive 09 §15, "actual regional market map"): the observed price change
- * of the newest week by region, from the stat agency's own region rows (the registry's data.price_change: red for a
- * fall, amber for zero, green for a rise), ranked beside the map. A region opens /hududlar on that region with the
- * change layer. The product is the terminal state's when the map's dataset has it, else the dataset's default one; the
- * title names it. Mount it lazily, inside Suspense: `LazyMonitoringMapPanel` (LazyMonitoringMapPanel.ts).
+ * The regional market map in 2D (directive 09 §15, "actual regional market map"): the observed price change of the
+ * newest week by region, from the stat agency's own region rows (the registry's data.price_change: red for a fall,
+ * amber for zero, green for a rise), ranked beside the map. A region opens /hududlar on that region with the change
+ * layer. The product is the terminal state's when the map's dataset has it, else the dataset's default one; the title
+ * names it. The 3D market map on /monitoring (Map3D.tsx, itself lazy) shows it in its place when WebGL is missing.
  */
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router'
