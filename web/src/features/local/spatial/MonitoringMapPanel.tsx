@@ -17,6 +17,7 @@ import type { LayerQuery } from './layers/types'
 import localStyles from '../Local.module.css'
 
 /** /hududlar with the change layer, on the product and (when given) a region. */
+// eslint-disable-next-line react-refresh/only-export-components -- a link builder the test shares
 export function hududlarHref(productKey: string, region: string | null): string {
   const query = new URLSearchParams({ product_key: productKey })
   if (region) query.set('region', region)

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react'
@@ -12,7 +13,10 @@ configure({ asyncUtilTimeout: 5000 })
 const seen = { path: '' }
 function Probe() {
   const location = useLocation()
-  seen.path = `${location.pathname}${location.search}`
+  const path = `${location.pathname}${location.search}`
+  useEffect(() => {
+    seen.path = path
+  })
   return null
 }
 
