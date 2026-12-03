@@ -50,6 +50,8 @@ import {
   type ObservationDataset,
   type PriceScenarioRequest,
   type PriceType,
+  NO_UNIT_UZ,
+  unitOf,
 } from './priceScenario'
 import styles from './Simulator.module.css'
 
@@ -223,7 +225,7 @@ export default function PriceScenarioPage() {
   const total = factOf(result, 'entities')
   const meanBase = factOf(result, 'mean_base')
   const meanScenario = factOf(result, 'mean_scenario')
-  const unit = rows.find((r) => r.unit)?.unit ?? product?.price_unit_label ?? dataset.price_unit_label ?? ''
+  const unit = rows.find((r) => r.unit)?.unit ?? unitOf(product?.price_unit_label) ?? unitOf(dataset.price_unit_label) ?? NO_UNIT_UZ
   const notes = result?.context?.notes ?? []
   const reasons = result?.eligibility?.reasons ?? []
   const assumptions = result?.tables?.find((t) => t.name === 'assumptions')
