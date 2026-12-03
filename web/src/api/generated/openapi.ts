@@ -955,6 +955,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/surveillance/movers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eng ko‘p oshgan va pasaygan qatorlar: bitta taqqoslanadigan davr */
+        get: operations["get_movers_api_v1_surveillance_movers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveillance/price-episodes": {
         parameters: {
             query?: never;
@@ -9094,6 +9111,52 @@ export interface components {
             /** Active */
             active: boolean;
         };
+        /** MoverRow */
+        MoverRow: {
+            /** Series Key */
+            series_key: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Entity Label */
+            entity_label: string;
+            /** Product Key */
+            product_key: string;
+            /** Product Label */
+            product_label: string;
+            /** Price Type */
+            price_type: string;
+            /** Price Type Label */
+            price_type_label: string;
+            /** Unit Label */
+            unit_label: string;
+            /** Contract Ids */
+            contract_ids: string[];
+            /**
+             * From Date
+             * Format: date
+             */
+            from_date: string;
+            /**
+             * To Date
+             * Format: date
+             */
+            to_date: string;
+            /** From Price */
+            from_price: string;
+            /** To Price */
+            to_price: string;
+            /** Pct */
+            pct: number;
+        };
+        /** MoversWindow */
+        MoversWindow: {
+            /** From Date */
+            from_date: string | null;
+            /** To Date */
+            to_date: string | null;
+            /** Basis */
+            basis: string;
+        };
         /** MxikMappingOut */
         MxikMappingOut: {
             /** Code */
@@ -12619,6 +12682,38 @@ export interface components {
             source_pages: components["schemas"]["SourcePage"][];
         };
         /**
+         * SurveillanceMovers
+         * @description GET /surveillance/movers: rises and falls on one comparable window (movers.py).
+         */
+        SurveillanceMovers: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Data Class */
+            data_class: string;
+            /** As Of */
+            as_of: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "all" | "social_basket";
+            /** Scope Label */
+            scope_label: string;
+            /** Scope Basis */
+            scope_basis: string;
+            window: components["schemas"]["MoversWindow"];
+            /** Ranked */
+            ranked: number;
+            /** Left Out */
+            left_out: number;
+            /** Guarded */
+            guarded: number;
+            /** Rises */
+            rises: components["schemas"]["MoverRow"][];
+            /** Falls */
+            falls: components["schemas"]["MoverRow"][];
+        };
+        /**
          * SurveillanceOverview
          * @description GET /surveillance/overview: the command center's signal counts (directive 08).
          */
@@ -13350,6 +13445,8 @@ export type MethodologyBlock = components['schemas']['MethodologyBlock'];
 export type ModelReference = components['schemas']['ModelReference'];
 export type ModelScore = components['schemas']['ModelScore'];
 export type MonitoringRule = components['schemas']['MonitoringRule'];
+export type MoverRow = components['schemas']['MoverRow'];
+export type MoversWindow = components['schemas']['MoversWindow'];
 export type MxikMappingOut = components['schemas']['MxikMappingOut'];
 export type MxikOut = components['schemas']['MxikOut'];
 export type NarrativeBlock = components['schemas']['NarrativeBlock'];
@@ -13510,6 +13607,7 @@ export type SummaryBlock = components['schemas']['SummaryBlock'];
 export type SummaryCount = components['schemas']['SummaryCount'];
 export type SurveillanceDataset = components['schemas']['SurveillanceDataset'];
 export type SurveillanceEvent = components['schemas']['SurveillanceEvent'];
+export type SurveillanceMovers = components['schemas']['SurveillanceMovers'];
 export type SurveillanceOverview = components['schemas']['SurveillanceOverview'];
 export type SurveillanceRunOut = components['schemas']['SurveillanceRunOut'];
 export type SurveillanceRunRequest = components['schemas']['SurveillanceRunRequest'];
@@ -15307,6 +15405,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_SurveillanceEvent_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_movers_api_v1_surveillance_movers_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                scope?: "all" | "social_basket";
+                product_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveillanceMovers"];
                 };
             };
             /** @description Validation Error */

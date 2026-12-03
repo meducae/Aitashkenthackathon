@@ -615,3 +615,50 @@ class SurveillanceEvent(ApiModel):
     members: list[EventMember]
     signals: list[EventSignal]
     source_pages: list[SourcePage]
+
+
+class MoversQuery(StrictModel):
+    dataset_id: str
+    scope: SurveillanceScope = "all"
+    product_id: str | None = Field(default=None, min_length=1, max_length=200)
+    limit: int = Field(default=5, ge=1, le=20)
+
+
+class MoversWindow(ApiModel):
+    from_date: date | None
+    to_date: date | None
+    basis: str
+
+
+class MoverRow(ApiModel):
+    series_key: str
+    entity_id: str
+    entity_label: str
+    product_key: str
+    product_label: str
+    price_type: str
+    price_type_label: str
+    unit_label: str
+    contract_ids: list[str]
+    from_date: date
+    to_date: date
+    from_price: DecimalStr
+    to_price: DecimalStr
+    pct: float
+
+
+class SurveillanceMovers(ApiModel):
+    """GET /surveillance/movers: rises and falls on one comparable window (movers.py)."""
+
+    dataset_id: str
+    data_class: str
+    as_of: date | None
+    scope: SurveillanceScope
+    scope_label: str
+    scope_basis: str
+    window: MoversWindow
+    ranked: int  # series observed on both days and compared
+    left_out: int  # series observed on only one of the two days
+    guarded: int  # changes the price data guard marks as a scale break
+    rises: list[MoverRow]
+    falls: list[MoverRow]

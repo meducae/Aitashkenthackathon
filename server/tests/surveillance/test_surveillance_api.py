@@ -885,3 +885,26 @@ def test_signals_and_episodes_take_a_scope(client, users, engine, current_snapsh
         everything = client.get(f"{BASE}/{path}", params={"dataset_id": DS, "limit": 1}).json()["total"]
         basket = client.get(f"{BASE}/{path}", params={"dataset_id": DS, "limit": 1, "scope": "social_basket"})
         assert basket.status_code == 200 and basket.json()["total"] == everything  # sugar is registry B
+
+
+def test_movers_rank_one_comparable_window(client, users, engine, current_snapshot) -> None:  # type: ignore[no-untyped-def]
+    """Directive 12 §5.2: every ranked change spans the dataset's last two observed days, stated once; series observed
+    on one of them only are counted as left out; each row names the seller, contract, price type and unit."""
+    users.login(client, ["analyst"])
+    out = client.get(f"{BASE}/movers", params={"dataset_id": DS, "limit": 3})
+    assert out.status_code == 200, out.text
+    body = out.json()
+    window = body["window"]
+    assert (window["from_date"], window["to_date"]) == (DAYS[-2].isoformat(), DAYS[-1].isoformat())
+    assert window["basis"] and body["scope_label"] == "Barcha birja shartnomalari"
+    assert body["ranked"] + body["left_out"] + body["guarded"] == 8
+    rows = body["rises"] + body["falls"]
+    assert len(body["rises"]) <= 3 and len(body["falls"]) <= 3
+    for r in rows:
+        assert (r["from_date"], r["to_date"]) == (window["from_date"], window["to_date"])
+        assert r["entity_label"] and r["unit_label"] == "so‘m/t" and r["price_type_label"]
+        assert r["pct"] == pytest.approx(100 * (float(r["to_price"]) / float(r["from_price"]) - 1), abs=1e-3)
+    assert [r["pct"] for r in body["rises"]] == sorted((r["pct"] for r in body["rises"]), reverse=True)
+    empty = client.get(f"{BASE}/movers", params={"dataset_id": DS, "product_id": "cement"}).json()
+    assert (empty["rises"], empty["falls"], empty["ranked"]) == ([], [], 0)
+    assert empty["window"]["basis"] and empty["window"]["from_date"] is None  # stated, never computed

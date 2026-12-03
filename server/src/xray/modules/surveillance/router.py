@@ -23,12 +23,14 @@ from xray.contracts.surveillance import (
     MatrixRequest,
     MatrixResponse,
     MonitoringRule,
+    MoversQuery,
     ReplayOut,
     ReplayQuery,
     SignalQuery,
     SummaryQuery,
     SurveillanceDataset,
     SurveillanceEvent,
+    SurveillanceMovers,
     SurveillanceOverview,
     SurveillanceRunOut,
     SurveillanceRunRequest,
@@ -51,6 +53,7 @@ from xray.modules.surveillance import (
     data,
     events,
     export,
+    movers,
     replay,
     runner,
     scope,
@@ -319,6 +322,24 @@ def get_events(
     )
     items = events.with_pages(con, conn, q.dataset_id, found[q.offset : q.offset + q.limit])
     return Page[SurveillanceEvent](items=items, total=len(found), limit=q.limit, offset=q.offset)
+
+
+@router.get(
+    "/movers",
+    response_model=SurveillanceMovers,
+    summary="Eng ko‘p oshgan va pasaygan qatorlar: bitta taqqoslanadigan davr",
+)
+def get_movers(
+    q: Annotated[MoversQuery, Query()],
+    _: Principal = Depends(require("market.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+    conn: Connection = DB,
+) -> SurveillanceMovers:
+    con = ctx.duck()
+    meta = data.require_dataset(con, q.dataset_id)
+    rules, _rates = _rules_and_rates(conn)
+    scoped = scope.resolve(con, q.dataset_id, q.scope, q.product_id)
+    return movers.movers(con, meta, rules, scoped, q.limit)
 
 
 def _current_run(conn: Connection, ctx: AnalyticsContextImpl, dataset_id: str) -> UUID | None:

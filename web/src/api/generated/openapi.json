@@ -3612,6 +3612,92 @@
     }
    }
   },
+  "/api/v1/surveillance/movers": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Eng ko‘p oshgan va pasaygan qatorlar: bitta taqqoslanadigan davr",
+    "operationId": "get_movers_api_v1_surveillance_movers_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "all",
+        "social_basket"
+       ],
+       "type": "string",
+       "default": "all",
+       "title": "Scope"
+      }
+     },
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 20,
+       "minimum": 1,
+       "default": 5,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SurveillanceMovers"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/surveillance/price-episodes": {
    "get": {
     "tags": [
@@ -31495,6 +31581,128 @@
     ],
     "title": "MonitoringRule"
    },
+   "MoverRow": {
+    "properties": {
+     "series_key": {
+      "type": "string",
+      "title": "Series Key"
+     },
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "product_label": {
+      "type": "string",
+      "title": "Product Label"
+     },
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "price_type_label": {
+      "type": "string",
+      "title": "Price Type Label"
+     },
+     "unit_label": {
+      "type": "string",
+      "title": "Unit Label"
+     },
+     "contract_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Contract Ids"
+     },
+     "from_date": {
+      "type": "string",
+      "format": "date",
+      "title": "From Date"
+     },
+     "to_date": {
+      "type": "string",
+      "format": "date",
+      "title": "To Date"
+     },
+     "from_price": {
+      "type": "string",
+      "title": "From Price"
+     },
+     "to_price": {
+      "type": "string",
+      "title": "To Price"
+     },
+     "pct": {
+      "type": "number",
+      "title": "Pct"
+     }
+    },
+    "type": "object",
+    "required": [
+     "series_key",
+     "entity_id",
+     "entity_label",
+     "product_key",
+     "product_label",
+     "price_type",
+     "price_type_label",
+     "unit_label",
+     "contract_ids",
+     "from_date",
+     "to_date",
+     "from_price",
+     "to_price",
+     "pct"
+    ],
+    "title": "MoverRow"
+   },
+   "MoversWindow": {
+    "properties": {
+     "from_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "From Date"
+     },
+     "to_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To Date"
+     },
+     "basis": {
+      "type": "string",
+      "title": "Basis"
+     }
+    },
+    "type": "object",
+    "required": [
+     "from_date",
+     "to_date",
+     "basis"
+    ],
+    "title": "MoversWindow"
+   },
    "MxikMappingOut": {
     "properties": {
      "code": {
@@ -41521,6 +41729,92 @@
     ],
     "title": "SurveillanceEvent",
     "description": "One contract's move over one window: its min and max episodes and every signal on them (events.py)."
+   },
+   "SurveillanceMovers": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "all",
+       "social_basket"
+      ],
+      "title": "Scope"
+     },
+     "scope_label": {
+      "type": "string",
+      "title": "Scope Label"
+     },
+     "scope_basis": {
+      "type": "string",
+      "title": "Scope Basis"
+     },
+     "window": {
+      "$ref": "#/components/schemas/MoversWindow"
+     },
+     "ranked": {
+      "type": "integer",
+      "title": "Ranked"
+     },
+     "left_out": {
+      "type": "integer",
+      "title": "Left Out"
+     },
+     "guarded": {
+      "type": "integer",
+      "title": "Guarded"
+     },
+     "rises": {
+      "items": {
+       "$ref": "#/components/schemas/MoverRow"
+      },
+      "type": "array",
+      "title": "Rises"
+     },
+     "falls": {
+      "items": {
+       "$ref": "#/components/schemas/MoverRow"
+      },
+      "type": "array",
+      "title": "Falls"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "data_class",
+     "as_of",
+     "scope",
+     "scope_label",
+     "scope_basis",
+     "window",
+     "ranked",
+     "left_out",
+     "guarded",
+     "rises",
+     "falls"
+    ],
+    "title": "SurveillanceMovers",
+    "description": "GET /surveillance/movers: rises and falls on one comparable window (movers.py)."
    },
    "SurveillanceOverview": {
     "properties": {
