@@ -160,6 +160,9 @@ describe('market replay, recorded dates and annotations', () => {
       { key: 'signal:sig-1', date: '2026-11-09', kind: 'signal', label: 'Keskin oshish · Do‘kon A · 1 kg' },
       { key: 'signal:dq-1', date: '2026-11-10', kind: 'data_issue', label: 'Ma’lumot muammosi · Do‘kon B · 1 kg' },
     ])
+    // A title that already names its series keeps it once.
+    const named = { ...ISSUE, frames: [{ ...ISSUE.frames[3], signals: [{ ...ISSUE.frames[3].signals[0], title: 'Keskin oshish 5 % — Do‘kon A · 1 kg' }] }] }
+    expect(annotationsOf(named, labels).find((a) => a.kind === 'signal')?.label).toBe('Keskin oshish 5 % — Do‘kon A · 1 kg')
     const issueDay = ISSUE.frames[4]
     expect([...markedOn(issueDay)]).toEqual([])
     expect([...issuesOn(issueDay)]).toEqual(['s2'])
@@ -172,6 +175,8 @@ describe('market replay, recorded dates and annotations', () => {
     const lines = (i: number) => (buildReplayTimeline(ISSUE, view, ['s1', 's2'], i, THEME, { tooltip: {} }, notes) as Marked).series[0].markLine?.data ?? []
     // On the first day only the episode that starts that day is known, then the current date.
     expect(lines(0).map((d) => d.xAxis)).toEqual(['2026-11-06', '2026-11-06'])
+    // Whole days on the time axis, so a short replay never repeats a date label.
+    expect((buildReplayTimeline(ISSUE, view, ['s1'], 0, THEME, { tooltip: {} }) as { xAxis: { minInterval: number } }).xAxis.minInterval).toBe(86_400_000)
     expect(lines(4).map((d) => [d.xAxis, d.lineStyle?.type ?? 'dotted'])).toEqual([
       ['2026-11-06', 'solid'],
       ['2026-11-09', 'solid'],
