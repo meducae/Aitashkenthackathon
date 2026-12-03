@@ -36,7 +36,13 @@ from xray.contracts.hypotheses import (
 from xray.core.errors import ApiError
 from xray.modules.hypotheses.canonical import normalize, sha256_of, short_id
 from xray.modules.hypotheses.evaluators import explained, market, quality, records, structure
-from xray.modules.hypotheses.evaluators.base import EVENT_OBSERVATIONS, Draft, EvalContext, Outcome
+from xray.modules.hypotheses.evaluators.base import (
+    EVENT_OBSERVATIONS,
+    DnaSet,
+    Draft,
+    EvalContext,
+    Outcome,
+)
 from xray.modules.hypotheses.events import event_canonical
 from xray.modules.hypotheses.planner import RequestDraft, plan_requests
 from xray.modules.hypotheses.registry import EVALUATION_ORDER, METHODOLOGY_VERSION, Registry
@@ -44,6 +50,7 @@ from xray.modules.hypotheses.registry import EVALUATION_ORDER, METHODOLOGY_VERSI
 log = logging.getLogger(__name__)
 
 ENGINE_VERSION = "hypotheses-engine/1.0.0"
+DNA_METHOD_ID = "market_dna.parameter_set"
 GATE_OWNERS = ("H14", "H07")
 SHARED_NOTE_UZ = "Bitta manba yoki model: mustaqil tasdiq sifatida qayta sanalmaydi."
 RECORD_LATER_REASON_UZ = "yozuv as-of sanasidan keyin kiritilgan: retrospektiv qayta hisoblash"
@@ -207,6 +214,47 @@ def _event_draft(ctx: EvalContext) -> Draft:
     )
 
 
+def _dna_draft(ctx: EvalContext, s: DnaSet) -> Draft:
+    """Run context (decision 42): an enterprise's market DNA parameter set known by the event start, opened by its
+    id, or its absence with DNA's reason. No evaluator reads it in this engine version: it is stored so that the run
+    keeps the set it saw, and the inspector shows it."""
+    e = ctx.event
+    label = dict(zip(e.enterprise_ids, e.enterprise_labels, strict=False)).get(s.entity_id, s.entity_id)
+    known_by = e.observation_start.isoformat()
+    if s.profile is None:
+        return Draft(
+            key=f"dna:{s.entity_id}",
+            kind="analytic_result",
+            data_class=ctx.data_class,
+            title_uz=f"Bozor DNKsi parametrlari: {label} (yo‘q)",
+            values={"entity_id": s.entity_id, "parameter_set_id": None, "known_by": known_by},
+            dataset_id=e.source_dataset_ids[0],
+            method_id=DNA_METHOD_ID,
+            limitations_uz=[s.reason_uz or "DNK parametrlari topilmadi."],
+        )
+    p = s.profile
+    return Draft(
+        key=f"dna:{s.entity_id}",
+        kind="analytic_result",
+        data_class=ctx.data_class,
+        title_uz=f"Bozor DNKsi parametrlari: {label}",
+        values={
+            "entity_id": s.entity_id,
+            "parameter_set_id": p.id,
+            "known_by": known_by,
+            "parameters": len(p.parameters),
+            "missing_components": len(p.missing_components),
+        },
+        dataset_id=e.source_dataset_ids[0],
+        period=DateRange(start=p.window_start, end=p.window_end),
+        method_id=DNA_METHOD_ID,
+        limitations_uz=[f"Baholanmagan qismlar: {', '.join(p.missing_components)}"]
+        if p.missing_components
+        else [],
+        open_ref=OpenRef(kind="dna_profile", id=p.id),
+    )
+
+
 def _draft_body(d: Draft) -> dict[str, Any]:
     return normalize(
         {
@@ -273,6 +321,11 @@ def evaluate(
 
     # ---- evidence: one item per shared key
     drafts: dict[str, Draft] = {EVENT_OBSERVATIONS: _event_draft(ctx)}
+    context_keys = {EVENT_OBSERVATIONS}  # stored with the run whether or not a hypothesis links them
+    for dna in ctx.dna_sets:
+        d = _dna_draft(ctx, dna)
+        drafts[d.key] = d
+        context_keys.add(d.key)
     for hid in chosen:
         for d in outcomes[hid][0].drafts:
             drafts.setdefault(d.key, d)
@@ -554,7 +607,7 @@ def evaluate(
         )
 
     # ---- evidence items and DERIVED_FROM edges (only items some hypothesis reaches, plus the event set)
-    reached = {EVENT_OBSERVATIONS} | {a for items in linked.values() for _, anc in items for a in anc}
+    reached = context_keys | {a for items in linked.values() for _, anc in items for a in anc}
     reached |= {k for hid in chosen for t in outcomes[hid][0].tests for k in t.keys}
     reached |= {m.key for hid in chosen for m in outcomes[hid][0].metrics}
     evidence: list[EvidenceItem] = []

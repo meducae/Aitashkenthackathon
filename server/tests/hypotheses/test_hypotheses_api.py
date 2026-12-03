@@ -1180,6 +1180,81 @@ def test_observed_expected_keeps_quarantined_spikes_out_and_draws_chart_primitiv
         _make_current(engine, hyp_snapshot)
 
 
+def test_a_run_records_the_dna_parameter_set_known_by_the_event_start_by_id(
+    client: Any, users: Any, engine: Any, hyp_snapshot: str
+) -> None:
+    """Decision 42: a run records each listed enterprise's stored DNA parameter set known by the event start, by id
+    (none: unavailable, with DNA's reason). The newest known set wins; a set estimated from rows after the event start
+    is not used; a run keeps the id it saw when newer sets appear. The set's window is a chart region."""
+    users.login(client, ["analyst", "data_operator"])  # cases and evaluation; DNA estimation is screening.run
+    case_id = _case(client)
+    event = _event(client, case_id)
+    entity = SPEC.entity_ids[0]
+    key = f"dna:{entity}"
+
+    def recorded(run_id: str) -> dict[str, Any]:
+        graph = client.get(f"{BASE}/cases/{case_id}/evidence-graph", params={"run_id": run_id}).json()
+        (item,) = [e for e in graph["evidence"] if e["shared_key"] == key]
+        return dict(item)
+
+    def estimated(window_end: date) -> str:
+        resp = client.post(
+            f"{BASE}/market-dna/estimate",
+            json={
+                "dataset_id": "hyp_world",
+                "entity_id": [entity],
+                "product_key": [SPEC.product_key],
+                "window_end": window_end.isoformat(),
+            },
+        )
+        assert resp.status_code == 202, resp.text
+        row = jobs.claim(engine, [resp.json()["kind"]])
+        assert row is not None and jobs.run_one(engine, row) == "succeeded"
+        page = client.get(
+            f"{BASE}/market-dna/profiles",
+            params={
+                "dataset_id": "hyp_world",
+                "entity_id": entity,
+                "product_key": SPEC.product_key,
+                "price_type": SPEC.price_type,
+            },
+        ).json()
+        return str(page["items"][0]["id"])  # the newest
+
+    first = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H14"]).json()
+    absent = recorded(first["run_id"])
+    assert absent["kind"] == "analytic_result" and absent["values"]["parameter_set_id"] is None
+    assert absent["open_ref"]["kind"] == "none" and absent["observation_period"] is None
+    assert "DNK" in absent["limitations_uz"][0] and absent["used_by"] == []  # DNA's own 404 detail
+
+    before_event = SPEC.start - timedelta(days=14)
+    p1 = estimated(before_event)
+    second = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H14"]).json()
+    found = recorded(second["run_id"])
+    assert found["values"]["parameter_set_id"] == p1 and found["open_ref"] == {
+        "kind": "dna_profile",
+        "id": p1,
+        "dataset_id": None,
+        "observation_ids": [],
+    }
+    assert found["values"]["known_by"] == SPEC.start.isoformat()
+    assert date.fromisoformat(found["observation_period"]["end"]) <= before_event
+
+    p2 = estimated(before_event)  # a newer set, known by the event start
+    p3 = estimated(SPEC.end)  # the newest, but estimated from rows the event start had not seen
+    third = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H14"]).json()
+    assert len({p1, p2, p3}) == 3 and recorded(third["run_id"])["values"]["parameter_set_id"] == p2
+    assert recorded(second["run_id"])["values"]["parameter_set_id"] == p1  # the run keeps the set it saw
+
+    url = f"{BASE}/cases/{case_id}/market-events/{event['event_id']}/observed-expected"
+    regions = client.get(url, params={"run_id": second["run_id"]}).json()["regions"]
+    (region,) = [r for r in regions if found["evidence_id"] in r["evidence_ids"]]
+    assert region["kind"] == "evidence" and (region["start"], region["end"]) == (
+        found["observation_period"]["start"],
+        found["observation_period"]["end"],
+    )
+
+
 # ------------------------------------------------------------------------------------------------ demo data
 
 

@@ -244,6 +244,22 @@ inherited hypothesis's slice from the run that evaluated it (relationships keep 
 recommended actions include its requests and actions (with that run's id and rank), and a matrix row's next request
 is ranked within the run that derived it.
 
+### Market DNA by id (directive 11)
+
+Each run records, for every enterprise the event lists, the market DNA parameter set it saw: DNA's stored set for the
+event's dataset, product and price type that was known by the event start (`market_dna.service.parameter_set` with
+`as_of` = the event's observation start, as the price explanation reads it, decision 42), so it was also known by the
+run's as-of. It is stored as run-context evidence `dna:<entity_id>` (kind `analytic_result`, method
+`market_dna.parameter_set`) whether or not a hypothesis links it, with `values.parameter_set_id`, `known_by`, the
+counts of parameters and missing components, `observation_period` = the set's estimation window (so it is a chart
+region) and `open_ref` `dna_profile` with the set's id (`GET /market-dna/profiles/{id}`). When DNA has no set (404
+`dna_parameters_not_found`, or 422) the item says so with DNA's reason and `parameter_set_id: null`, and the inspector
+shows it as unavailable; a set of another data class is never used. A later estimate never changes a stored run: the
+next run picks up the newest set known by the event start. Runs made before this change carry no `dna:` item. No
+evaluator reads the parameters in this engine version (no status depends on them), so the engine version is
+unchanged; comparing them with the event is open (Cooperation needed, dna). No schema change: the id lives in the
+evidence item.
+
 ## Counterfactual comparison (scenario 12)
 
 `POST /hypothesis-evaluations/{id}/counterfactual` (`modules/hypotheses/counterfactual.py`) issues a prefilled,
@@ -336,8 +352,8 @@ Scenarios 1-11, 13 and 14 run as engine tests on the scenario world (`modules/hy
   a dataset column; the CPI openness check (decision 19); open-window UZEX sources with quantities or start/executed
   prices (H04, H13) if any exist under robots and terms.
 - **dna**: per-step expected path of an explanation run (today only the event-level expected change and its
-  interval are returned; the workspace draws observed points and the end-point interval until then); DNA parameters
-  for the event entity (`entity_profiles`) compared with the event (directive 07 DNA integration).
+  interval are returned; the workspace draws observed points and the end-point interval until then); the run's
+  recorded DNA parameter set (Market DNA by id) compared with the event (directive 07 DNA integration).
 - **simulation**: the prefilled `ScenarioSpecV1` this engine builds per hypothesis (mechanism → `ShockTarget`), runs
   through `/simulation/scenarios` and `/simulation/runs`; the comparison of observed and simulated paths (scenario 12).
 - **fiscal**: receipt corrections and refunds per merchant and day for H14 and discount lines for H06, where present.

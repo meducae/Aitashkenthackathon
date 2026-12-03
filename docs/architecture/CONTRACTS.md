@@ -191,6 +191,12 @@ the module docstring of `contracts/hypotheses.py`; module `server/src/xray/modul
     `invalid_frame`, extra `run_as_of`).
   - Dates: observations carry their obs_date (the period's first day), path and residual dates are the explanation
     grid's period starts, and markers and regions are calendar dates as the event defines them.
+- **Market DNA by id** (directive 11, additive, no schema change): every run stores one run-context evidence item per
+  listed enterprise, `shared_key` `dna:<entity_id>` (kind `analytic_result`, method `market_dna.parameter_set`): DNA's
+  parameter set known by the event start (as the price explanation reads it), with `values.parameter_set_id` and
+  `known_by`, `observation_period` = its estimation window and `open_ref` `{kind: "dna_profile", id}`; or
+  `parameter_set_id: null` with DNA's reason (404 `dna_parameters_not_found`, 422, or a set of another data class) in
+  `limitations_uz`. A later estimate never changes a stored run.
 - **Counterfactual** (scenario 12): `CounterfactualSpec` is a prefilled `ScenarioSpecV1` stored with its sha256, with
   each prefilled value's source in `assumptions`. `CounterfactualComparison` reads simulation runs by id only, under
   `cases.edit` and `market.read`. A run is accepted only when all of these hold:
