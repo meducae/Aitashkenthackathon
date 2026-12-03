@@ -11,12 +11,17 @@ export function datasetsForOrigin(all: readonly ObservationDatasetOut[], origin:
   )
 }
 
-/** The selection shown: the state's when the datasets offer it, else the first exchange dataset, its first product. */
+/** The selection shown: the state's; with none, the first exchange dataset and its first product; null when the state names one these datasets lack. */
 export function resolveSelection(pool: readonly ObservationDatasetOut[], state: TerminalState) {
-  const dataset =
-    pool.find((d) => d.dataset_id === state.dataset_id) ?? pool.find((d) => d.market_type === 'exchange') ?? pool[0]
+  // A dataset or product another panel named is never silently replaced: without it there is no selection to show.
+  const dataset = state.dataset_id
+    ? pool.find((d) => d.dataset_id === state.dataset_id)
+    : (pool.find((d) => d.market_type === 'exchange') ?? pool[0])
   if (!dataset) return null
-  const key = dataset.product_keys.find((k) => k.product_key === state.product_key) ?? dataset.product_keys[0]
+  const key = state.product_key
+    ? dataset.product_keys.find((k) => k.product_key === state.product_key)
+    : dataset.product_keys[0]
+  if (!key) return null
   const priceType =
     dataset.price_types.find((p) => p.price_type === state.price_type)?.price_type ?? primaryPriceType(dataset)
   return { dataset, key, priceType }

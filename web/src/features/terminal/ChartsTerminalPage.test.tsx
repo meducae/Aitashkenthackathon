@@ -164,6 +164,16 @@ describe('Price terminal (/grafik)', () => {
     })
   })
 
+  it('never silently replaces a dataset or product another panel selected', async () => {
+    stubApi()
+    renderAt('/grafik?product_key=salt&dataset_id=uzex_sugar')
+    expect(await screen.findByText('Tanlangan narx qatori bu grafikda yo‘q')).toBeTruthy()
+    // The other panel's selection stays in the address.
+    expect(nav.search).toBe('?product_key=salt&dataset_id=uzex_sugar')
+    await waitFor(() => expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|salt|null|null'))
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
   it('shows the synthetic sample only in its own origin, and no simulation at all', async () => {
     stubApi()
     const { unmount } = renderAt('/grafik?origin=synthetic')

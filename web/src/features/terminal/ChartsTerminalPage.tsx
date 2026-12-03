@@ -87,6 +87,14 @@ export default function ChartsTerminalPage() {
         isRetrying={catalogueQ.isFetching}
       />
     )
+  } else if (!shown && (state.dataset_id || state.product_key) && state.origin !== 'simulated') {
+    canvas = (
+      <EmptyState
+        icon="info"
+        title="Tanlangan narx qatori bu grafikda yo‘q"
+        description="Tanlangan to‘plam yoki tovarning kuzatilgan narx qatori joriy snapshotda topilmadi. Yuqorida boshqa to‘plamni tanlang."
+      />
+    )
   } else if (!dataset || !key) {
     canvas = (
       <EmptyState
