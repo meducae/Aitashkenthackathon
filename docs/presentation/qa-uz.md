@@ -2,8 +2,8 @@
 
 Muallif: xray-review. Direktiva 12, §31. Manba: `docs/presentation/evidence/*.md` fayllari, review'ning o‘z tekshiruvlari
 (matritsa, round 4–13) va deployed demo (https://xray.86-106-181-114.sslip.io, snapshot `snp_20261203T082107_8e42ed`,
-hakam rollari orqali, faqat o‘qish). Holat: 2026-12-03, v2: 10 ta evidence fayli (analyst.md hali kelmagan; 12- va
-13-savollar shunga qadar review tekshiruviga tayanadi). Round 2 deploy'dan keyin raqamlar
+hakam rollari orqali, faqat o‘qish). Holat: 2026-12-03, v3: barcha 12 ta evidence fayli (analyst.md bilan). Round 2
+deploy'dan keyin raqamlar
 `claims.md` da qayta tekshiriladi; farq bo‘lsa, `claims.md` dagi qiymat to‘g‘ri.
 
 **Har bir javobning tuzilishi:**
@@ -216,28 +216,42 @@ Chakana va fiskal import formatlari tayyor: `retail_export v1`, `fiscal_export v
 
 ## 12. Claude nima qo‘shadi?
 
-**Javob.** AI tahlilchi — savolni bizning tahlil xizmatlarimiz chaqiruviga (tool) aylantiradigan va natijani grafik,
-jadval va manbalar bilan beradigan qatlam. Raqamlarni Claude o‘ylab topmaydi: matndagi har bir raqam saqlangan natijaga
-havola qiladi va tekshiriladi. Deployed serverda Claude Sonnet, Opus va Haiku modellari ulangan, kunlik token limiti
-bor.
+**Javob.** Claude platformaning o‘z tahlil xizmatlarini boshqaradi va ularning saqlangan natijalarini tekshirilgan
+bloklarga (xulosa, grafik, dalil, cheklov) joylaydi. Uning o‘zi hech narsa hisoblamaydi. U faqat o‘qish uchun ochilgan
+vositalar (tool) orqali sahifalar chaqiradigan funksiyalarni chaqiradi. Ekrandagi har bir raqam saqlangan natijadan
+olinadi. Matndagi har bir raqamni server keltirilgan natijalar bilan solishtiradi; natijada yo‘q raqamli blok
+ko‘rsatilmaydi.
 
 **Dalil.**
-- Saqlangan sessiya: `/ai-analyst/01a23b1a-720a-79f6-9282-16b6c0d3d7fe` (shakar TS-2: 11 895 000 → 11 920 000, taxminan
-  0,2 %; «Kuzatilgan · ochiq manba», `uzex_weekly_quotes`, 4 ta kuzatuv).
-- `GET /analyst/status`. [`evidence/analyst.md` kelganda to‘ldiriladi.]
+- Saqlangan sessiya: `/ai-analyst/01a23b1a-720a-79f6-9282-16b6c0d3d7fe`.
+  - Savol: shakar (TS-2) narxi qanday o‘zgardi.
+  - 2 ta vosita chaqiruvi: `list_available_datasets` (301 ms) va `get_observed_price_series` (42 ms).
+  - Javob: 11 895 000 → 11 920 000, taxminan 0,2 %; 7 haftadan 4 tasida kuzatuv bor.
+  - Jami 25 soniya, claude-sonnet-5-5, taxminan $0,08.
+- Raqamlar tekshiruvi: 11 895 000 va 11 920 000 natijaning birinchi va oxirgi qiymati, 0,2 % ular nisbati, faqat ishorasiga
+  mos so‘z bilan («oshish») qabul qilinadi (`analyst/validation.py`, `check_text`).
+- `evidence/analyst.md` §2.
 
-**Cheklov.** Saqlangan sessiya oldindan hisoblangan; buni ovoz chiqarib aytamiz. 13:11 dagi rad javobi sessiyasini ochmang.
+**Cheklov.**
+- Raqamlar tekshiruvi — muvofiqlik tekshiruvi, isbot emas: raqam keltirilgan natijada borligini ko‘rsatadi.
+- Jonli savol 25–35 soniya oladi; javob matni har safar biroz farq qiladi, vositalar yo‘li va raqamlar esa farq qilmaydi.
+- Misoldagi ma’lumot kam: 7 haftadan 4 tasi, birlik ko‘rsatilmagan, ulgurji birja kotirovkasi, chakana narx emas.
+- Saqlangan sessiya oldindan hisoblangan; buni ovoz chiqarib ayting («oldingi tahlil, 13:51, saqlangan natija»).
 
 ## 13. Claude'siz ishlay oladimi?
 
 **Javob.** Ha. Skrining, gipotezalar, Market DNA, narx izohi va simulyatsiya Claude'ga bog‘liq bo‘lmagan alohida
 xizmatlar; Claude faqat ularni chaqiradi.
 
-**Dalil.** Review tekshiruvi (round 10–13): review stendlarida API kaliti yo‘q edi, `/ai-analyst` «AI tahlilchi
-sozlanmagan» dedi. Qolgan barcha dvigatel va sahifalar ishladi: har roundda 126–150 ta sahifa ochildi, sahifa xatosi
-0 ta.
+**Dalil.**
+- Kod: Anthropic SDK'ni faqat bitta fayl import qiladi (`analyst/provider.py`). Hech bir tahlil dvigateli AI tahlilchini
+  import qilmaydi (`evidence/analyst.md` §3, tekshirish buyrug‘i bilan).
+- Testlar: tahlilchi testlarida model chaqiruvi to‘sib qo‘yilgan (`_NoNetwork`); dvigatellarning o‘z testlari modelga
+  umuman murojaat qilmaydi.
+- Review tekshiruvi (round 10–13): review stendlarida API kaliti yo‘q edi, `/ai-analyst` «AI tahlilchi sozlanmagan»
+  dedi. Qolgan barcha dvigatel va sahifalar ishladi: har roundda 126–150 ta sahifa ochildi, sahifa xatosi 0 ta.
 
-**Cheklov.** Kalitsiz faqat erkin savol-javob ishlamaydi; tahlil sahifalari to‘liq ishlaydi.
+**Cheklov.** Kalitsiz faqat AI tahlilchi sahifasi ishlamaydi va buni ochiq aytadi; boshqa sahifalar unga bog‘liq emas.
 
 ## 14. Iste’molchiga ta’sir qanday hisoblanadi?
 
