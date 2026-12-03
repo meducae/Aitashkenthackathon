@@ -2,8 +2,8 @@
  * The dashboard's 3D map of Uzbekistan (user order 13:12; directive 11 §7). Every region is extruded by |price change|
  * of the newest week: linear from zero, never negative, with the colour showing the sign. The values are the stat
  * agency's own region rows (`GET /observations/regions`, observed, never filled in).
- * - Each region has its own label (name, value with unit, change).
- * - Hover shows the value, change, period and source.
+ * - Each region has its own label (name and change); overlapping ones give way to a dot.
+ * - Hover shows the value with its unit, the change, the period and the source.
  * - A click flies to the region and opens /hududlar on it.
  * - Pitch 45°, rotation, a camera reset and fullscreen.
  * Without WebGL it shows the 2D choropleth (MonitoringMapPanel). No props: mount it lazily, inside Suspense, as

@@ -42,9 +42,7 @@ function labelElement(name: string, region: Region3D | undefined): HTMLElement {
     el.append(missing)
     return el
   }
-  const value = document.createElement('span')
-  value.textContent = region.valueText
-  el.append(value)
+  // At national zoom a label carries the name and the change; the value with its unit is in the hover tooltip.
   if (region.changeText && region.sign !== 'none') {
     const change = document.createElement('span')
     change.className = styles.change
@@ -134,7 +132,13 @@ export default function Map3DCanvas({ regions, selected, resetKey, onOpen, onHov
                 'fill-extrusion-opacity': 0.9,
               },
             })
-            current.jumpTo({ pitch: PITCH_3D })
+            // The whole country, Qoraqalpog‘iston to Farg‘ona, centred at the 3D pitch, with room above for the columns.
+            current.fitBounds(bounds(data.features.map((f) => f.geometry)), {
+              padding: { top: 72, bottom: 24, left: 24, right: 24 },
+              pitch: PITCH_3D,
+              bearing: 0,
+              animate: false,
+            })
             home.current = { center: current.getCenter(), zoom: current.getZoom() }
             current.on('moveend', () => layout())
             current.on('resize', () => layout())
