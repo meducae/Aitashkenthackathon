@@ -588,6 +588,7 @@ export interface MatrixRow {
   spec_label: string;
   price_type: string;
   price_unit_label: string;
+  frequency?: "day" | "week" | "month";
   region_id: string | null;
   region_label: string | null;
   cells: MatrixCell[];
@@ -823,6 +824,7 @@ export interface EnterpriseSeries {
   spec_label: string;
   price_type: string;
   price_unit_label: string;
+  frequency?: "day" | "week" | "month";
   points: MatrixCell[];
   episodes: Episode[];
   signals: SurveillanceSignal[];

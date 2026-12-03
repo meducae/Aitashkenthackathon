@@ -181,6 +181,7 @@ def data_context(meta: DatasetMeta, snapshot_id: str | None) -> DataContext:
         coverage_end=meta.coverage_end,
         as_of=utcnow(),
         notes=notes,
+        demo=meta.demo,
     )
 
 
@@ -677,6 +678,7 @@ def matrix_row(
         spec_label=s.spec_label,
         price_type=s.key.price_type,
         price_unit_label=s.price_unit_label,
+        frequency=s.frequency,
         region_id=s.key.region_id,
         region_label=s.region_label,
         cells=[],
@@ -1092,6 +1094,7 @@ def enterprise_series(
         spec_label=v.series.spec_label,
         price_type=v.price_type,
         price_unit_label=v.series.price_unit_label,
+        frequency=v.series.frequency,
         points=v.points,
         episodes=v.episodes,
         signals=v.signals,

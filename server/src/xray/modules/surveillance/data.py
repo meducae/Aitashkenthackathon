@@ -15,7 +15,7 @@ from typing import Any
 from xray.core.errors import UnprocessableData
 from xray.core.schemas import Provenance
 from xray.modules.surveillance.detectors import AuctionDeal, SupplyPoint
-from xray.modules.surveillance.engine import DayPoint, Series, SeriesKey, TradingCalendar
+from xray.modules.surveillance.engine import DayPoint, Frequency, Series, SeriesKey, TradingCalendar
 
 REGISTRY_DATASET = "uzex_registry_sample"
 LABEL_ORGANIZER = "Sintetik baholash — tashkilotchi namunasi"
@@ -56,6 +56,9 @@ class DatasetMeta:
     coverage_end: date | None
     calendar_id: str | None
     origin_refs: tuple[str, ...]
+    demo: bool = (
+        False  # README decision 53: listed in the snapshot's meta.dataset_demo (a generated demo dataset)
+    )
 
     @property
     def display_label(self) -> str:
@@ -103,6 +106,9 @@ def dataset_meta(con: Any, dataset_id: str) -> DatasetMeta | None:
         "ORDER BY origin_ref",
         [dataset_id],
     ).fetchall()
+    demo = _has_column(con, "meta", "dataset_demo", "dataset_id") and bool(
+        con.execute("SELECT count(*) FROM meta.dataset_demo WHERE dataset_id = ?", [dataset_id]).fetchone()[0]
+    )
     return DatasetMeta(
         dataset_id=dataset_id,
         source_id=str(row[0]),
@@ -113,6 +119,7 @@ def dataset_meta(con: Any, dataset_id: str) -> DatasetMeta | None:
         coverage_end=row[5],
         calendar_id=row[6],
         origin_refs=tuple(str(r[0]) for r in refs),
+        demo=demo,
     )
 
 
@@ -187,11 +194,14 @@ class SeriesFilter:
     date_from: date | None = (
         None  # a bounded load (the matrix); runs and enterprise views load the whole history
     )
+    # the stored frequency loaded (obs.price_observations.freq); the rules run on daily series, so "day" unless a
+    # view such as the replay asks for another; the loaded series state it (directive 11 §20)
+    freq: Frequency = "day"
 
 
 def _where(dataset_id: str, f: SeriesFilter, alias: str = "o") -> tuple[str, list[Any]]:
-    sql = [f"{alias}.dataset_id = ?", f"{alias}.freq = 'day'"]
-    params: list[Any] = [dataset_id]
+    sql = [f"{alias}.dataset_id = ?", f"{alias}.freq = ?"]
+    params: list[Any] = [dataset_id, f.freq]
     for column, values in (
         ("price_type", f.price_types),
         ("product_key", f.product_keys),
@@ -284,6 +294,7 @@ def load_series(con: Any, meta: DatasetMeta, f: SeriesFilter) -> list[Series]:
                 points=[],
                 excluded_rows=excluded.get(tuple(r[:8]), 0),
                 region_label=(str(r[14]) if r[14] is not None else key.region_id),
+                frequency=f.freq,
             )
             out.append(current)
         if len(r[15]) > 1 and meta.observation_kind not in AGGREGATED_KINDS:

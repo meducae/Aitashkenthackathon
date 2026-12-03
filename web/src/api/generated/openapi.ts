@@ -4067,6 +4067,12 @@ export interface components {
             price_type: string;
             /** Price Unit Label */
             price_unit_label: string;
+            /**
+             * Frequency
+             * @default day
+             * @enum {string}
+             */
+            frequency: "day" | "week" | "month";
             /** Points */
             points: components["schemas"]["MatrixCell"][];
             /** Episodes */
@@ -4264,6 +4270,12 @@ export interface components {
             spec_label: string;
             /** Price Unit Label */
             price_unit_label: string;
+            /**
+             * Frequency
+             * @default day
+             * @enum {string}
+             */
+            frequency: "day" | "week" | "month";
             /** Region Id */
             region_id: string | null;
             benchmark: components["schemas"]["EpisodeBenchmark"];
@@ -5365,6 +5377,12 @@ export interface components {
             price_type: string;
             /** Price Unit Label */
             price_unit_label: string;
+            /**
+             * Frequency
+             * @default day
+             * @enum {string}
+             */
+            frequency: "day" | "week" | "month";
             /** Region Id */
             region_id: string | null;
             /** Region Label */
@@ -7006,6 +7024,12 @@ export interface components {
             region_id: string | null;
             /** Price Unit Label */
             price_unit_label: string;
+            /**
+             * Frequency
+             * @default day
+             * @enum {string}
+             */
+            frequency: "day" | "week" | "month";
         };
         /**
          * ReplaySignal

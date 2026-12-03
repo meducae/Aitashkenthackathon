@@ -621,6 +621,16 @@
    "title": "Price Unit Label",
    "type": "string"
   },
+  "frequency": {
+   "default": "day",
+   "enum": [
+    "day",
+    "week",
+    "month"
+   ],
+   "title": "Frequency",
+   "type": "string"
+  },
   "points": {
    "items": {
     "$ref": "#/$defs/MatrixCell"

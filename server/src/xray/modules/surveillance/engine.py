@@ -37,6 +37,8 @@ from xray.contracts.surveillance import EpisodeMode
 ChangeKind = Literal["up", "down", "unchanged", "below_min", "scale_break"]
 WEEKDAY_RULE = "weekday_rule"  # calendar basis when no official schedule is stored
 EpisodeStatus = Literal["ongoing", "closed"]
+# directive 11 §20: the frequency of a series' stored observations (obs.price_observations.freq); every chart states it
+Frequency = Literal["day", "week", "month"]
 HUNDRED = Decimal(100)
 
 
@@ -91,6 +93,7 @@ class Series:
     # price_data_guard: days with several prices where the source publishes one per day; such a day has no point
     conflict_days: tuple[tuple[date, tuple[Decimal, ...], tuple[str, ...]], ...] = ()
     region_label: str | None = None
+    frequency: Frequency = "day"  # the stored observations' frequency (data.SeriesFilter.freq)
 
 
 class TradingCalendar:

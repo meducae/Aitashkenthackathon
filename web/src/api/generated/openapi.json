@@ -15272,6 +15272,16 @@
       "type": "string",
       "title": "Price Unit Label"
      },
+     "frequency": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ],
+      "title": "Frequency",
+      "default": "day"
+     },
      "points": {
       "items": {
        "$ref": "#/components/schemas/MatrixCell"
@@ -15848,6 +15858,16 @@
      "price_unit_label": {
       "type": "string",
       "title": "Price Unit Label"
+     },
+     "frequency": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ],
+      "title": "Frequency",
+      "default": "day"
      },
      "region_id": {
       "anyOf": [
@@ -19345,6 +19365,16 @@
      "price_unit_label": {
       "type": "string",
       "title": "Price Unit Label"
+     },
+     "frequency": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ],
+      "title": "Frequency",
+      "default": "day"
      },
      "region_id": {
       "anyOf": [
@@ -23982,6 +24012,16 @@
      "price_unit_label": {
       "type": "string",
       "title": "Price Unit Label"
+     },
+     "frequency": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ],
+      "title": "Frequency",
+      "default": "day"
      }
     },
     "type": "object",

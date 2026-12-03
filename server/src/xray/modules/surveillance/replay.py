@@ -268,6 +268,7 @@ def replay(con: Any, snapshot_id: str | None, q: ReplayQuery, rules: RuleSet) ->
                 spec_label=s.spec_label,
                 region_id=s.key.region_id,
                 price_unit_label=s.price_unit_label,
+                frequency=s.frequency,
             )
             for s in chosen
         ],

@@ -57,6 +57,11 @@ CellFlag = Literal[
 ]
 
 
+# The frequency of a series' stored observations (obs.price_observations.freq): every chart states its source,
+# frequency, unit and period (directive 11 §20).
+SeriesFrequency = Literal["day", "week", "month"]
+
+
 class MatrixRequest(StrictModel):
     dataset_id: str
     registry_id: Literal["exchange_listed", "essential_goods"] | None = None
@@ -105,6 +110,9 @@ class MatrixRow(ApiModel):
     spec_label: str
     price_type: str
     price_unit_label: str
+    frequency: SeriesFrequency = (
+        "day"  # directive 11 §20: the stored observations' frequency; every chart states it
+    )
     # Region is part of the series key: one seller's regional rows are separate rows, never a median across regions.
     region_id: str | None
     region_label: str | None
@@ -247,6 +255,7 @@ class EnterpriseSeries(ApiModel):
     spec_label: str
     price_type: str
     price_unit_label: str  # e.g. "so‘m/t"; the same values as MatrixRow
+    frequency: SeriesFrequency = "day"  # directive 11 §20: the stored observations' frequency
     points: list[MatrixCell]
     episodes: list[Episode]
     signals: list[SurveillanceSignal]
@@ -405,6 +414,9 @@ class EpisodeContext(ApiModel):
     owner_verified: bool
     spec_label: str
     price_unit_label: str
+    frequency: SeriesFrequency = (
+        "day"  # directive 11 §20: the stored observations' frequency; every chart states it
+    )
     region_id: str | None
     benchmark: EpisodeBenchmark  # members 0: the dataset has no comparable series for this one
     cells: list[MatrixCell]  # before_date to end_date as the matrix shows them; missing days stay missing
@@ -439,6 +451,9 @@ class ReplaySeries(ApiModel):
     spec_label: str
     region_id: str | None
     price_unit_label: str
+    frequency: SeriesFrequency = (
+        "day"  # directive 11 §20: the stored observations' frequency; every chart states it
+    )
 
 
 class ReplayValue(ApiModel):
