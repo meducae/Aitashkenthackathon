@@ -10,6 +10,9 @@ import ExplanationRequestPage from './ExplanationRequestPage'
 import { DATASETS, explanationRun, unitsResult } from './fixtures.test-helpers'
 
 // ECharts cannot draw in jsdom: the chart is a labelled image here; the blocks' tables stay real.
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: ({ title }: { title: string }) => <div role="img" aria-label={title} />,
+}))
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
