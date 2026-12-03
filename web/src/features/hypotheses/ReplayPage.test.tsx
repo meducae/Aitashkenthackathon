@@ -137,7 +137,8 @@ describe('/qayta-korish', () => {
   it('names the missing keys and asks for nothing', () => {
     const calls = stubReplay()
     renderAt('/qayta-korish?product_key=sugar')
-    expect(screen.getByText(/Manzilda dataset_id, price_type yo‘q/)).toBeTruthy()
+    expect(screen.getByText(/Havolada ma’lumotlar to‘plami, narx turi ko‘rsatilmagan/)).toBeTruthy()
+    expect(screen.queryByText(/dataset_id|price_type/)).toBeNull()
     expect(calls).toHaveLength(0)
   })
 
