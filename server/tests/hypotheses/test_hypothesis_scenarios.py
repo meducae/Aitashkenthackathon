@@ -4,6 +4,8 @@ comparison) and 15 (evidence update with a preserved run) need persistence and l
 from __future__ import annotations
 
 import dataclasses
+import json
+import re
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
@@ -239,6 +241,20 @@ def test_evaluations_serialize_to_json(world: Path, evaluate: Evaluate) -> None:
     for evaluation in run.result.evaluations:
         assert not dataclasses.is_dataclass(evaluation)
         evaluation.model_dump(mode="json")
+
+
+INTERNAL_REFERENCE = re.compile(r"README|qarori \d|POST /|GET /")
+
+
+def test_texts_an_analyst_reads_name_no_internal_reference(world: Path, evaluate: Evaluate) -> None:
+    """Final-round copy (P1): the event and every evaluation's reason and limitations name no README decision or
+    API path. Registry definition texts are versioned and are not checked here."""
+    for name, spec in EVENTS.items():
+        run = evaluate(world, spec, run_id=f"copy-{name}")
+        shown: list[Any] = [run.event.event.model_dump(mode="json")]
+        shown += [[e.status_reason_uz, e.limitations_uz] for e in run.result.evaluations]
+        found = INTERNAL_REFERENCE.search(json.dumps(shown, ensure_ascii=False))
+        assert found is None, (name, found.group(0) if found else None)
 
 
 def test_a_request_keeps_its_id_in_every_run_of_the_event(world: Path, evaluate: Evaluate) -> None:

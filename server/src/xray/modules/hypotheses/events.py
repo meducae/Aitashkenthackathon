@@ -43,7 +43,7 @@ MAX_ENTITY_LIST = 50
 MAX_EVENT_DAYS = 366
 MARKET_ID = re.compile(r"^(exchange:[a-z0-9_]+|district:[a-z_]+:[0-9]{7}|region:[a-z_]+:[0-9]{4})$")
 NOT_A_MARKET_UZ = (
-    "Geografik bozor aniqlanmagan: tuman yoki viloyat bozor deb hisoblanmaydi (README qarori 22); hudud faqat "
+    "Geografik bozor aniqlanmagan: tuman yoki viloyat bozor deb hisoblanmaydi; hudud faqat "
     "o‘rtacha narx qamragan joyni bildiradi."
 )
 

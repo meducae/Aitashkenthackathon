@@ -121,6 +121,7 @@ def _run(conn: Connection, case_id: UUID, run_id: str | UUID) -> RowMapping:
     return row
 
 
+DNA_NONE_UZ = "Bu birlik va mahsulot uchun {day} holatiga saqlangan DNK parametrlari yo‘q."
 DNA_OTHER_CLASS_UZ = "Bu birlikning DNK parametrlari boshqa ma’lumot sinfida: sinflar aralashtirilmaydi."
 
 
@@ -378,7 +379,13 @@ def _dna_sets(conn: Connection, snapshot_id: str, path: str, event: MarketEvent)
                     as_of=event.observation_start,
                 )
             except (NotFound, UnprocessableData) as exc:
-                out.append(DnaSet(entity_id=entity_id, profile=None, reason_uz=exc.detail))
+                # DNA's own text names its API path; the analyst reads a plain sentence instead
+                reason = (
+                    DNA_NONE_UZ.format(day=f"{event.observation_start:%d.%m.%Y}")
+                    if exc.code == "dna_parameters_not_found"
+                    else exc.detail
+                )
+                out.append(DnaSet(entity_id=entity_id, profile=None, reason_uz=reason))
                 continue
             if found.context.provenance != event.data_origin:
                 out.append(DnaSet(entity_id=entity_id, profile=None, reason_uz=DNA_OTHER_CLASS_UZ))
