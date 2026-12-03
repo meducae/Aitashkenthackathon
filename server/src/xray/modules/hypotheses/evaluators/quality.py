@@ -24,7 +24,7 @@ from xray.modules.screening.stats.obs_series import AVERAGE_PRICE_TYPES
 
 COMPOSITION_TOLERANCE_PP = 1.0  # matched-entity change vs the event change
 # Code version of every method this module implements; seeding refuses a registry version whose method_version differs.
-METHODS = {"comparability.product_identity": "1.0.0", "integrity.lineage_checks": "1.0.0"}
+METHODS = {"comparability.product_identity": "1.0.0", "integrity.lineage_checks": "1.1.0"}
 
 
 def _period(ctx: EvalContext) -> DateRange:
@@ -215,22 +215,27 @@ def integrity(ctx: EvalContext, version: HypothesisVersionOut) -> Outcome:
         for r in ctx.con.execute("SELECT file_id, sha256 FROM meta.source_files").fetchall()
     }
     unknown_files = sorted({f for f in rows["file_id"] if len(files.get(f, "")) != 64})
-    grouped = rows.groupby(["entity_id", "obs_date"])["price_value"]
-    conflicts = int((grouped.nunique() > 1).sum())
-    duplicates = int(rows.duplicated(["entity_id", "obs_date", "price_value"]).sum())
+    # Exchange deals (price class transaction): one seller may close several deals a day at different prices, so a
+    # conflict is one deal recorded with two prices, not two deals on one day (1.1.0).
+    per_deal = e.price_class == "transaction"
+    identity = ["observation_id"] if per_deal else ["entity_id", "obs_date"]
+    conflicts = int((rows.groupby(identity)["price_value"].nunique() > 1).sum())
+    duplicates = int(rows.duplicated([*identity, "price_value"]).sum())
     classes = sorted(rows["data_class"].unique().tolist())
     wrong_class = [c for c in classes if c != e.data_origin.value]
     units = len(rows[["unit", "price_unit_label", "currency"]].drop_duplicates())
     not_accepted = int((rows["reliability_state"] != "accepted").sum())
     ids = rows["observation_id"].tolist()
+    # A registry finding names the deal (record_id), its observations are deal:price_type: match both (1.1.0).
+    keys = sorted({*ids, *(i.rsplit(":", 1)[0] for i in ids if ":" in i)})
     findings: list[Any] = []
-    if ids:
-        marks = ", ".join("?" for _ in ids)
+    if keys:
+        marks = ", ".join("?" for _ in keys)
         findings = ctx.con.execute(
             "SELECT f.rule_id, coalesce(r.classification, ''), count(*) FROM meta.quality_findings f"
             " LEFT JOIN meta.quality_rules r ON r.rule_id = f.rule_id AND r.dataset_id = f.dataset_id"
             f" WHERE f.dataset_id = ? AND f.record_id IN ({marks}) GROUP BY 1, 2 ORDER BY 1",
-            [e.source_dataset_ids[0], *ids],
+            [e.source_dataset_ids[0], *keys],
         ).fetchall()
     invalid_findings = sum(
         int(f[2]) for f in findings if "verified_invalid" in str(f[1]) or str(f[1]).startswith("A")
@@ -241,7 +246,7 @@ def integrity(ctx: EvalContext, version: HypothesisVersionOut) -> Outcome:
     if unknown_files:
         critical.append(f"manbasi tekshirilmaydigan fayllar: {len(unknown_files)}")
     if conflicts:
-        critical.append(f"bir kun va birlik uchun zid narxlar: {conflicts}")
+        critical.append(f"{'bir bitim' if per_deal else 'bir kun va birlik'} uchun zid narxlar: {conflicts}")
     if wrong_class:
         critical.append(f"boshqa ma’lumot sinfi: {', '.join(wrong_class)}")
     if units > 1:

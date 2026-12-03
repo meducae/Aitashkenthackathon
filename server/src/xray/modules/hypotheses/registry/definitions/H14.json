@@ -3,6 +3,102 @@
   "family": "data_quality",
   "versions": [
     {
+      "version": "1.1.0",
+      "methodology_version": "hypotheses/1.0.0",
+      "status": "active",
+      "title_uz": "Ma’lumot yaxlitligi yoki kuzatuv xatosi",
+      "title_en": "Data integrity or observation error",
+      "mechanism_uz": "Kuzatilgan harakat ma’lumot xatosi: takror yoki zid yozuv, birlik aralashuvi, tekshirib bo‘lmaydigan manba qatori yoki noto‘g‘ri sinf.",
+      "applicable_event_types": [
+        "sudden_price_increase",
+        "persistent_price_increase",
+        "structural_change_point",
+        "repeated_parallel_movement",
+        "abnormal_benchmark_deviation",
+        "offered_supply_reduction",
+        "unusual_auction_premium",
+        "regional_price_divergence",
+        "wholesale_retail_divergence",
+        "unusual_price_decrease",
+        "data_integrity_anomaly",
+        "analyst_interval"
+      ],
+      "applicable_market_types": [
+        "retail",
+        "wholesale",
+        "exchange"
+      ],
+      "required_observations": [
+        {
+          "requirement_id": "H14.R1",
+          "kind": "observation",
+          "label_uz": "Hodisa kuzatuvlari kelib chiqishi",
+          "rule_uz": "Hodisa qatoridagi har bir kuzatuvning manba fayli (sha256) va qatori.",
+          "parameters": {}
+        }
+      ],
+      "minimum_data_requirements": [
+        {
+          "requirement_id": "H14.R2",
+          "kind": "observation",
+          "label_uz": "Sifat tekshiruvlari",
+          "rule_uz": "meta.quality_findings, takror va zid yozuvlar, kalendar bo‘shliqlari, ma’lumot sinfi.",
+          "parameters": {}
+        }
+      ],
+      "time_granularity": [
+        "day",
+        "week",
+        "month"
+      ],
+      "expected_implications_uz": [
+        "Hodisa kuzatuvlari orasida zid, takror, birligi aralashgan yoki manbasi tekshirilmaydigan qator bor."
+      ],
+      "method_id": "integrity.lineage_checks",
+      "method_version": "1.1.0",
+      "testing_methodology_uz": "Deterministik tekshiruvlar: har bir kuzatuvning manba fayli va qatori; bir kalit bo‘yicha zid qiymatlar; birlik aralashuvi; ma’lumot sinfi; snapshotdagi sifat topilmalari; kutilgan davrlardagi bo‘shliqlar.",
+      "supporting_conditions_uz": [
+        "Kamida bitta jiddiy muammo: zid qiymatlar, birlik aralashuvi, manbasiz qator yoki boshqa sinf."
+      ],
+      "contradicting_conditions_uz": [
+        "Barcha tekshiruvlar o‘tdi."
+      ],
+      "known_confounders_uz": [
+        "Bo‘shliqlar savdo kalendariga bog‘liq."
+      ],
+      "alternative_hypothesis_ids": [
+        "H07"
+      ],
+      "falsification_conditions_uz": [
+        "Barcha kuzatuvlar manbaga qaytariladi va izchil."
+      ],
+      "applicability_restrictions_uz": [
+        "Ma’lumot yetishmasligi uchun baholanmay qolmaydi: hodisaning o‘z kuzatuvlari kirish."
+      ],
+      "evidence_request_templates": [
+        {
+          "template_id": "H14.source_recheck",
+          "requirement_id": "H14.R1",
+          "requested_evidence_uz": "Hodisa kuzatuvlarining asl manba fayllarini qayta tekshirish (fayl, sana, sha256).",
+          "reason_uz": "Manba qatorlari izchil emas: iqtisodiy talqin muammo yopilgandan keyin.",
+          "expected_value_uz": "Ma’lumot xatosini (H14) iqtisodiy gipotezalardan ajratadi.",
+          "distinguishes": [
+            "H14",
+            "H11",
+            "H10"
+          ],
+          "default_availability": "analyst_can_provide",
+          "operational_relevance": 3,
+          "practical_availability": 3
+        }
+      ],
+      "counterfactual_mechanism": null,
+      "gates": [
+        "H10",
+        "H11"
+      ]
+    },
+    {
       "version": "1.0.0",
       "methodology_version": "hypotheses/1.0.0",
       "status": "active",

@@ -50,7 +50,7 @@ LEADER_LOOKBACK_DAYS = 120
 # Code version of every method this module implements; seeding refuses a registry version whose method_version differs.
 METHODS = {
     "ownership.within_between": "1.0.0",
-    "strategic.leader_follower": "1.0.0",
+    "strategic.leader_follower": "1.1.0",
     "screening.residual_synchronization": "1.0.0",
 }
 
@@ -453,7 +453,10 @@ def leadership(ctx: EvalContext, version: HypothesisVersionOut) -> Outcome:
         )
     all_periods = sorted(by_unit["period"].unique())
     pos_of = dict(zip(all_periods, _grid_positions(ctx, all_periods).tolist(), strict=True))
+    start_pos = min((p for d, p in pos_of.items() if d >= e.observation_start), default=None)
+    end_pos = max((p for d, p in pos_of.items() if d <= e.observation_end), default=None)
     changes: dict[str, dict[int, int]] = {}  # unit -> grid position -> direction
+    pairs_in_window = 0  # day-to-day changes ending in the event window; a gap is never a change (1.1.0)
     for unit, group in by_unit.groupby("unit", sort=True):
         part = group.sort_values("period")
         pos = [pos_of[p] for p in part["period"]]
@@ -461,25 +464,52 @@ def leadership(ctx: EvalContext, version: HypothesisVersionOut) -> Outcome:
         moves: dict[int, int] = {}
         for i in range(1, len(part)):
             if pos[i] - pos[i - 1] == 1:
+                if start_pos is not None and end_pos is not None and start_pos <= pos[i] <= end_pos:
+                    pairs_in_window += 1
                 r = 100.0 * (prices[i] / prices[i - 1] - 1.0)
                 if abs(r) >= threshold:
                     moves[pos[i]] = 1 if r > 0 else -1
         changes[str(unit)] = moves
-    start_pos = min((p for d, p in pos_of.items() if d >= e.observation_start), default=None)
-    end_pos = max((p for d, p in pos_of.items() if d <= e.observation_end), default=None)
     firsts: dict[str, int] = {}
     if start_pos is not None and end_pos is not None:
         for u, m in changes.items():
             inside = [p for p in m if start_pos <= p <= end_pos]
             if inside:
                 firsts[u] = min(inside)
-    if not firsts:
+    if not firsts and not pairs_in_window:
+        # Coverage, not behaviour: prices may have moved between non-consecutive deals, but a gap is never filled.
+        detail = f"oynada ketma-ket savdo kunlaridagi kuzatuvli birliklar: 0 (birliklar: {len(units)})"
         return insufficient(
-            "Hodisa oynasida hech bir birlik narxini o‘zgartirmagan.",
+            "Hodisa oynasida birliklarning ketma-ket savdo kunlaridagi kuzatuvlari yo‘q: kunlik o‘zgarish "
+            "hisoblanmaydi, oraliqli kuzatuvlar to‘ldirilmaydi.",
+            [
+                requirement(version, "H10.R1", False, detail),
+                requirement(version, "H10.R2", False, "oynada kunlik o‘zgarish hisoblanmaydi"),
+            ],
+        )
+    if not firsts:
+        key = "test:leadership"
+        draft = Draft(
+            key,
+            "analytic_result",
+            estimate_class(ctx.data_class),
+            "Narx yetakchiligi (hodisa-vaqt tahlili)",
+            {"units": len(units), "day_to_day_changes_in_window": pairs_in_window, "moves_in_window": 0},
+            dataset_id=e.source_dataset_ids[0],
+            method_id=version.method_id,
+            method_version=version.method_version,
+            derived_from=[EVENT_OBSERVATIONS],
+        )
+        return evaluated(
+            "INCONCLUSIVE",
+            f"Hodisa oynasida hech bir birlik bir savdo kunida {threshold:g} % dan ko‘p o‘zgarmagan: yetakchi va "
+            "javob aniqlanmaydi.",
             [
                 requirement(version, "H10.R1", True, f"birliklar: {len(units)}"),
-                requirement(version, "H10.R2", False, "oynada o‘zgarish yo‘q"),
+                requirement(version, "H10.R2", False, "oynada chegaradan katta kunlik o‘zgarish yo‘q"),
             ],
+            drafts=[draft],
+            links=[Link(key, "UNRESOLVED")],
         )
     earliest = min(firsts.values())
     leaders = sorted(u for u, p in firsts.items() if p == earliest)
