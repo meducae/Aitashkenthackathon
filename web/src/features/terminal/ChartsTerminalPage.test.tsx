@@ -35,6 +35,10 @@ vi.mock('../dna/pages', async (importOriginal) => ({
   },
 }))
 
+// The market watch (intl) and the map (atlas) are tested in their areas; here they must mount in their slots.
+vi.mock('../intl/TerminalMarketWatch', () => ({ default: () => <p>Bozor kuzatuvi paneli</p> }))
+vi.mock('../local/spatial/TerminalMapPanel', () => ({ default: () => <p>Hududlar xaritasi paneli</p> }))
+
 beforeAll(() => installLayoutStubs())
 afterEach(() => {
   charts.length = 0
@@ -97,6 +101,8 @@ describe('Price terminal (/grafik)', () => {
     stubApi()
     renderAt('/grafik')
     expect(await screen.findByRole('img', { name: 'sugar · range_min' })).toBeTruthy()
+    expect(await screen.findByText('Bozor kuzatuvi paneli')).toBeTruthy()
+    expect(await screen.findByText('Hududlar xaritasi paneli')).toBeTruthy()
     await waitFor(() => expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|sugar|range_min|null'))
     await waitFor(() => expect(nav.search).toBe('?product_key=sugar&dataset_id=uzex_sugar&price_type=range_min'))
     // The synthetic sample is not offered under the observed origin.
@@ -108,6 +114,7 @@ describe('Price terminal (/grafik)', () => {
     stubApi()
     renderAt('/grafik?dataset_id=uzex_sugar&product_key=sugar&price_type=range_min')
     await screen.findByRole('img', { name: 'sugar · range_min' })
+    await user.click(screen.getByRole('button', { name: /To‘plamdagi tovarlar/ }))
     const watch = screen.getByRole('list', { name: 'To‘plamdagi tovarlar' })
     expect(within(watch).getByRole('button', { name: /Shakar/ }).getAttribute('aria-current')).toBe('true')
     await user.click(within(watch).getByRole('button', { name: /Un/ }))
