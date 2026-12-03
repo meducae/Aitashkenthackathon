@@ -240,13 +240,21 @@ def test_the_cv_check_places_the_observed_cv_against_the_calibrated_model() -> N
     # deviation 0.093. With the stated store-level assumptions and 10 stores per district the model stays far below.
     calibrated = _params(0.032)
     kwargs: dict[str, Any] = {"regions": 12, "agents_per_region": 10, "seed": 20261202, "replicates": 3}
-    check = msm.cv_check(calibrated, 0.0773, 0.0045, category_district_sd=0.093, **kwargs)
+    check = msm.cv_check(calibrated, 0.0773, 0.0045, category_district_sd=0.093, level_sd=0.032, **kwargs)
     model = check["model_cv"]
     assert check["position"] == "above" and model["replicates"] == 3
     assert model["hi"] < 0.0773 - 1.96 * 0.0045
     note = check["note_uz"]
     assert "— yuqori" in note and f"{model['hi']:.4f}" in note and "sd 0.093" in note
     assert "tuman xarajat darajasi sd 0.032" in note and "ssenariy farazi" in note
+    # the reason is stated only where the decomposition shows it: a common district level the model lacks (its
+    # estimate beyond the limit, so the set keeps 0) is named as such, and without a decomposition no reason is given
+    flat = _params(0.0)
+    common = msm.cv_check(flat, 0.0773, 0.0045, category_district_sd=0.01, level_sd=0.2, **kwargs)
+    assert common["position"] == "above" and "toifaga xos" not in common["note_uz"]
+    assert "umumiy narx darajasi farqi (sd 0.200)" in common["note_uz"]
+    unexplained = msm.cv_check(flat, 0.0773, 0.0045, **kwargs)["note_uz"]
+    assert unexplained.endswith("— yuqori.")
     inside = msm.cv_check(calibrated, model["mean"], 0.003, **kwargs)  # the same seeds: the same model range
     assert (inside["position"], inside["note_uz"]) == ("within", None)
     below = msm.cv_check(calibrated, 0.001, 0.0001, **kwargs)

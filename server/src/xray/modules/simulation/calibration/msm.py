@@ -117,10 +117,13 @@ def cv_check(
     replicates: int = CHECK_REPLICATES,
     check: Callable[[], None] | None = None,
     category_district_sd: float | None = None,
+    level_sd: float | None = None,
 ) -> dict[str, Any]:
     """The model's CV across `regions` virtual districts at the calibrated parameters on `replicates` independent
     seeds, and where the observed CV (target +- 1.96 se) lies against the range they give: within, above or below.
-    Outside it, the note says so with the setting and, above it, why (module docstring)."""
+    Outside it, the note says so with the setting. Above it, the note adds the reason only where the observed
+    decomposition shows one (targets.level_components on the same rows): the category-specific district deviations
+    (category_district_sd) when they are the larger part, else a common district level (level_sd) above the model's."""
     moments = []
     for r in range(replicates):
         if check is not None:
@@ -149,17 +152,24 @@ def cv_check(
             f"Modeldagi tumanlar bo‘yicha CV {lo:.4f}–{hi:.4f} ({setting}), kuzatilgan {target:.4f} ± {se:.4f} — "
             f"{'yuqori' if position == 'above' else 'past'}."
         )
-        if position == "above":
-            sd_part = f" (sd {category_district_sd:.3f})" if category_district_sd is not None else ""
+        if position == "below":
             note += (
-                f" Kuzatilgan farqning asosiy qismi tumanlarning toifaga xos doimiy og‘ishlari{sd_part}: ular "
-                "toifalar bo‘yicha birga o‘zgarmaydi, shuning uchun tuman xarajat darajasi emas. Modelda bunday "
-                "og‘ish faqat do‘konlar ustamasi va xarid shartlari tarqoqligining tuman o‘rtachasidagi savdo "
-                "nuqtalari bo‘yicha o‘rtachasidan keladi; bu ikki parametr va savdo nuqtalari soni ssenariy farazi "
-                "bo‘lib qoladi."
+                " Modeldagi do‘kon darajasidagi tarqoqlik farazlari (ustama va xarid shartlari) kuzatilgan farq uchun "
+                "katta bo‘lishi mumkin."
             )
-        else:
-            note += " Modeldagi do‘kon darajasidagi tarqoqlik farazi kuzatuvdagidan katta."
+        elif category_district_sd is not None and level_sd is not None and category_district_sd >= level_sd:
+            note += (
+                f" Kuzatilgan farqning asosiy qismi tumanlarning toifaga xos doimiy og‘ishlari (sd "
+                f"{category_district_sd:.3f}; umumiy tuman darajasi sd {level_sd:.3f}): ular toifalar bo‘yicha birga "
+                "o‘zgarmaydi, shuning uchun tuman xarajat darajasi emas. Modelda bunday og‘ish faqat do‘konlar ustamasi "
+                "va xarid shartlari tarqoqligining tuman o‘rtachasidagi savdo nuqtalari bo‘yicha o‘rtachasidan keladi; "
+                "bu ikki parametr va savdo nuqtalari soni ssenariy farazi bo‘lib qoladi."
+            )
+        elif level_sd is not None and level_sd > base["location_dispersion_sd"]:
+            note += (
+                f" Kuzatilgan tumanlarning umumiy narx darajasi farqi (sd {level_sd:.3f}) modeldagi tuman xarajat "
+                f"darajasidan (sd {base['location_dispersion_sd']:.3f}) katta."
+            )
     return {
         "model_cv": {
             "mean": float(np.mean(finite)),
