@@ -163,6 +163,10 @@ def test_workflows_a_c_d_end_to_end(rclient: Any, users: Any, engine: Any, tmp_p
     _decide(rclient, flour_rule["id"], "reject")
     _decide(rclient, flour_rule["id"], "confirm")  # a later decision supersedes; both stay in the history
     oil_id = _review_item(queue, "x-oil")["product"]["id"]
+    catalogue = {g["product_id"]: g for g in rclient.get(f"{BASE}/retail/catalogue").json()}
+    assert {"sunflower_oil", "flour"} <= catalogue.keys() and catalogue["flour"][
+        "uz"
+    ]  # what a manual link offers
     manual = rclient.post(f"{BASE}/retail/links", json={"source_product_id": oil_id, "product_id": "sunflower_oil",
                                                         "reason": "Test: kungaboqar yog‘i, yorliq bo‘yicha"})  # fmt: skip
     assert manual.status_code == 201 and manual.json()["status"] == "confirmed"
@@ -176,6 +180,8 @@ def test_workflows_a_c_d_end_to_end(rclient: Any, users: Any, engine: Any, tmp_p
     assert sugar["identity_id"] == cyrillic["identity_id"] == f"gtin:0{G1}"
     flour = rclient.get(f"{BASE}/retail/source-products/{_id(engine, 'x-flour')}").json()
     assert flour["relation"] == "COMPARABLE_UNIT_PRICE" and flour["product_id"] == "flour"
+    assert (flour["package_quantity"], flour["package_unit"]) == ("2", "kg")  # from the columns, exact
+    assert (cyrillic["package_quantity"], cyrillic["package_unit"]) == ("1", "кг")  # read from the name
     history = next(x for x in flour["links"] if x["method"] == "attribute_rules")["history"]
     assert [h["decision"] for h in history] == ["reject", "confirm"]
     precision = {m["method"]: m for m in rclient.get(f"{BASE}/retail/precision").json()["methods"]}

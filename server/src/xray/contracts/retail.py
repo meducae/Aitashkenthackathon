@@ -185,6 +185,15 @@ class ManualLinkIn(ApiModel):
     reason: str = Field(min_length=3, max_length=500)
 
 
+class CatalogueProductOut(ApiModel):
+    """A product of the one catalogue (xray-data's `xray.modules.sources.products`)."""
+
+    product_id: str
+    uz: str
+    ru: str
+    group: str
+
+
 class MethodPrecisionOut(ApiModel):
     method: MatchMethod
     reviewed: int

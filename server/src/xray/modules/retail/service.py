@@ -5,6 +5,7 @@ analytical views over the snapshot are in analytics.py."""
 from __future__ import annotations
 
 from collections import defaultdict
+from decimal import Decimal
 from typing import Any, cast
 from uuid import UUID
 
@@ -140,11 +141,19 @@ def _product_out(
         id=sp_id, source_id=p.source_id, retailer_id=p.retailer_id, source_sku=p.source_sku,
         gtin=raw.get("gtin_raw"), gtin_status=p.gtin.status, brand=p.brand, product_name=p.product_name,
         name_script=cast(Any, script_of(p.product_name)),
-        package_quantity=None if raw.get("package_quantity") is None else str(raw["package_quantity"]),
-        package_unit=p.package.unit if raw.get("package_unit") is None else raw["package_unit"],
+        # as stated in the export's columns, otherwise as read from the name (quantity and unit from one place)
+        package_quantity=_qty(raw["package_quantity"] if raw.get("package_quantity") is not None else p.package.quantity),
+        package_unit=raw["package_unit"] if raw.get("package_quantity") is not None else p.package.unit,
         norm_unit=p.package.norm_unit, relation=cast(Any, res.relation), product_id=res.product_id, identity_id=res.identity_id,
         links=links, first_seen=first, last_seen=last,
     )  # fmt: skip
+
+
+def _qty(value: Any) -> str | None:
+    """A package quantity without trailing zeros ("2", "0.5"), exact."""
+    if value is None:
+        return None
+    return format(Decimal(str(value)).normalize(), "f")
 
 
 def _raw(conn: Connection, ids: list[str]) -> dict[str, dict[str, Any]]:

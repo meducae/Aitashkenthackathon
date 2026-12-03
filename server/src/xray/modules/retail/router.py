@@ -15,6 +15,7 @@ from sqlalchemy import Connection
 
 from xray.contracts.results import AnalyticResult
 from xray.contracts.retail import (
+    CatalogueProductOut,
     IdentityLinkOut,
     LinkDecisionIn,
     ManualLinkIn,
@@ -31,6 +32,7 @@ from xray.modules.audit import service as audit
 from xray.modules.iam.deps import client_ip, require, require_any
 from xray.modules.iam.service import Principal
 from xray.modules.retail import analytics, exports, service, store
+from xray.modules.sources.products import PRODUCTS
 from xray.settings import get_settings
 from xray.warehouse.access import AnalyticsContextImpl, analytics_context
 
@@ -191,6 +193,16 @@ def post_link(
     _audit(conn, request, principal, "retail.link_manual", "retail_link", str(link_id),
            {"source_product_id": str(sp), "product_id": body.product_id})  # fmt: skip
     return out
+
+
+@router.get(
+    "/catalogue",
+    response_model=list[CatalogueProductOut],
+    summary="Katalog tovarlari (qo‘lda bog‘lash uchun)",
+)
+def get_catalogue(_: Principal = Depends(require("market.read"))) -> list[CatalogueProductOut]:
+    """The one product catalogue (xray-data's): what a source product can be linked to."""
+    return [CatalogueProductOut(product_id=p.id, uz=p.uz, ru=p.ru, group=p.group) for p in PRODUCTS]
 
 
 @router.get(
