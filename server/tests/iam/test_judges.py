@@ -75,7 +75,9 @@ def test_one_fictional_persona_per_role(client: Any, judges_on: None) -> None:
     assert sorted(p["role"] for p in listed) == sorted(ROLES)
     for p in listed:
         assert (
-            p["fictional"] is True and p["username"].startswith("hakam-") and "to‘qima" in p["display_name"]
+            p["fictional"] is True
+            and p["username"].startswith("hakam-")
+            and p["display_name"].endswith(" (hakam)")
         )
         assert p["note_uz"] == judges.FICTIONAL_NOTE and "password" not in str(p).lower()
 

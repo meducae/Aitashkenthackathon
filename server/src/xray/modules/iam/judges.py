@@ -56,7 +56,7 @@ PERSONAS: tuple[Persona, ...] = tuple(
     Persona(
         role=r.code,
         username=f"{JUDGE_PREFIX}{r.code.replace('_', '-')}",
-        display_name=f"{r.name} (hakam, to‘qima shaxs)",
+        display_name=f"{r.name} (hakam)",
         description=r.description,
     )
     for r in ROLES.values()
