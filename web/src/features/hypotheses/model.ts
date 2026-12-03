@@ -3,6 +3,7 @@
  * every number they return is an API value or an exact unit conversion of one (percent ↔ log points).
  */
 import type { AnalystEvidenceOut, EvidenceRequest, ExplanationOut, HypothesisMatrixRow, MarketEvent, MarketEventSource, ObservedExpected } from '../../api/generated/contracts'
+import { ApiProblem } from '../../api/client'
 import type { CaseRef } from './api'
 import { isMarketId } from './marketId'
 import type { Decomposition, EventMarker, MovementComparison } from './charts'
@@ -49,6 +50,33 @@ export const PRICE_CLASS_UZ: Record<MarketEvent['price_class'], string> = {
   retail: 'chakana narx',
   aggregate: 'agregat narx',
   simulated: 'simulyatsiya narxi',
+}
+
+/** Uzbek names of stored price types (the server's surveillance PRICE_TYPE_LABELS_UZ); an unlisted type shows its code. */
+export const PRICE_TYPE_UZ: Readonly<Record<string, string>> = {
+  range_min: 'minimal narx',
+  range_max: 'maksimal narx',
+  executed: 'bitim narxi',
+  initial_offered: 'boshlang‘ich (taklif) narx',
+  listed: 'e’lon qilingan narx',
+  avg_transaction: 'o‘rtacha bitim narxi',
+  weighted_avg: 'hajm bo‘yicha o‘rtacha bitim narxi',
+  average_market: 'o‘rtacha bozor narxi',
+  district_average: 'tuman o‘rtacha narxi',
+  retail_shelf: 'do‘kon peshtaxta narxi',
+  receipt_line: 'chek qatori narxi',
+  simulated: 'simulyatsiya narxi',
+}
+
+/**
+ * The price types to choose from when an interval's series holds several (problem price_type_required, whose
+ * price_types lists them comma-separated): the server never mixes types, so the analyst picks one. Empty otherwise.
+ */
+export function priceTypeChoices(error: unknown): string[] {
+  if (!(error instanceof ApiProblem) || error.code !== 'price_type_required') return []
+  const raw = error.body.price_types
+  if (typeof raw !== 'string') return []
+  return [...new Set(raw.split(',').map((t) => t.trim()).filter(Boolean))]
 }
 
 export const MARKET_TYPE_UZ: Record<MarketEvent['market_type'], string> = {

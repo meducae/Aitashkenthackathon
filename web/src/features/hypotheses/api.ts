@@ -4,6 +4,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiProblem, getJson, rawFetch } from '../../api/client'
+import type { ReplayLike } from './blocks/types'
 import type { AnalystEvidenceCreate, AnalystEvidenceOut, AnalystEvidenceWithdraw, CounterfactualCompareRequest, CounterfactualComparison, CounterfactualSpec, EvaluationReview, EvidenceGraph, EvidenceRequest, EvidenceRequestReview, ExplanationOut, HypothesisDefinitionOut, HypothesisEvaluation, HypothesisMatrix, HypothesisRunOut, HypothesisRunSummary, MarketEvent, MarketEventSource, ObservedExpected, RecalculateRequest, RecommendedActions } from '../../api/generated/contracts'
 
 /** A paged list (core.schemas.Page). */
@@ -95,6 +96,31 @@ export function isServiceMissing(error: unknown): boolean {
 async function postJson<T>(path: string, body: unknown): Promise<T> {
   const response = await rawFetch(path, { method: 'POST', body: JSON.stringify(body) })
   return (await response.json()) as T
+}
+
+/** The replay query: one dataset's product and price type over a period (without dates the server's last 60 trading days). */
+export interface ReplayRequest {
+  dataset_id: string
+  product_key: string
+  price_type: string
+  from: string | null
+  to: string | null
+}
+
+/** Market replay from xray-surveillance's GET /surveillance/replay (signals.read); `null` asks for nothing. */
+export function useReplay(request: ReplayRequest | null) {
+  return useQuery({
+    queryKey: ['surveillance', 'replay', request] as const,
+    queryFn: () =>
+      getJson<ReplayLike>(`${V1}/surveillance/replay`, {
+        dataset_id: request?.dataset_id,
+        product_key: request?.product_key,
+        price_type: request?.price_type,
+        date_from: request?.from,
+        date_to: request?.to,
+      }),
+    enabled: request !== null,
+  })
 }
 
 export function useCase(caseId: string) {

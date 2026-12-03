@@ -20,7 +20,7 @@ export function FactorRegion({
 }) {
   return (
     <Region id="omillar" no={5} title="Omillar tushuntirishi">
-      {retrospective && <RetrospectiveLabel reasons={retrospective} />}
+      {retrospective && explanationId && <RetrospectiveLabel reasons={retrospective} />}
       {!explanationId ? (
         <p className={styles.muted}>Bu hodisa uchun narx izohi modeli ishga tushirilmagan: omillar hissasi hisoblanmagan.</p>
       ) : (

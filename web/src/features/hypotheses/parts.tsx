@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { ApiProblem, problemMessage } from '../../api/client'
 import { isServiceMissing } from './api'
+import { formatNumber } from '../../lib/format'
 import { Badge, Button, Notice, Skeleton } from '../../design-system/components'
 import { EVALUATION_STATUS, assessmentOf, type EvaluationStatus, type EvidenceAssessment, type StatusPresentation } from './status'
 import styles from './HypothesesPage.module.css'
@@ -138,7 +139,15 @@ export function RetrospectiveLabel({ reasons, compact = false }: { reasons?: rea
   }
   return (
     <Notice tone="info" title="Retrospektiv tahlil: real vaqt natijasi emas">
-      {text.map((r) => `retrospektiv: ${r}`).join('; ')}: holat sanasida bu ma’lumot hali e’lon qilinmagan bo‘lishi mumkin.
+      Holat sanasida bu ma’lumot hali e’lon qilinmagan bo‘lishi mumkin.
+      <details>
+        <summary>Sabablar ({formatNumber(text.length)})</summary>
+        <ul className={styles.list}>
+          {text.map((r, i) => (
+            <li key={i}>{r}</li>
+          ))}
+        </ul>
+      </details>
     </Notice>
   )
 }
