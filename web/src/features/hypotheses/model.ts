@@ -4,6 +4,8 @@
  */
 import type { AnalystEvidenceOut, EvidenceRequest, ExplanationOut, HypothesisMatrixRow, MarketEvent, MarketEventSource, ObservedExpected } from '../../api/generated/contracts'
 import { ApiProblem } from '../../api/client'
+import { openAnalyst } from '../analyst/context'
+import { explanationHref } from '../uzex/jumpModel'
 import type { CaseRef } from './api'
 import { isMarketId } from './marketId'
 import type { Decomposition, EventMarker, MovementComparison } from './charts'
@@ -383,4 +385,34 @@ export const RECORD_STATUS: Record<AnalystEvidenceOut['status'], { label: string
   active: { label: 'Faol', tone: 'info' },
   superseded: { label: 'Almashtirilgan', tone: 'neutral' },
   withdrawn: { label: 'Qaytarib olingan', tone: 'neutral' },
+}
+
+/**
+ * Directive 14 §9: the event's context carried to the screens that hold it. These are its one enterprise series on
+ * /uzex, the price explanation and the AI analyst (which reads the stored event itself). They are built from the event
+ * alone, so no key of an earlier selection carries over. Null where the event cannot be pinned to one dataset (and, for
+ * the series, to one exchange enterprise). A synthetic-sample event keeps the synthetic mode (eval=1).
+ */
+export function eventContextLinks(event: MarketEvent): { series: string | null; explanation: string | null; analyst: string | null } {
+  if (event.source_dataset_ids.length !== 1) return { series: null, explanation: null, analyst: null }
+  const dataset = event.source_dataset_ids[0]
+  const synthetic = event.data_origin === 'synthetic_evaluation'
+  const entity = event.enterprise_ids.length === 1 ? event.enterprise_ids[0] : null
+  let series: string | null = null
+  if (entity && event.market_type === 'exchange') {
+    const q = new URLSearchParams({ dataset, product: event.product_key, price_type: event.price_type, date: event.observation_end })
+    if (synthetic) q.set('eval', '1')
+    series = `/uzex/${encodeURIComponent(entity)}?${q.toString()}`
+  }
+  const explanation = explanationHref({
+    dataset_id: dataset,
+    product_key: event.product_key,
+    entity_id: entity,
+    price_type: event.price_type,
+    start_date: event.observation_start,
+    end_date: event.observation_end,
+    data_class: event.data_origin,
+  })
+  const analyst = openAnalyst({ kind: 'price_movement', dataset_id: dataset, product_key: event.product_key, event: `event:${event.event_id}` })
+  return { series, explanation, analyst }
 }

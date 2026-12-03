@@ -198,6 +198,28 @@ describe('the event strip while the replay is hidden', () => {
     expect(container.textContent).not.toMatch(/uzex_daily_surveillance|hypotheses\//)
   })
 
+  it('carries the event’s own context onward, built from the event alone, so nothing stale carries over (directive 14 §9)', () => {
+    const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href') ?? ''
+    const query = (url: string) => Object.fromEntries(new URLSearchParams(url.split('?')[1]))
+    const { rerender } = render(inStrip(<EventSummary event={EVENT} caseRef={CASE} run={null} />))
+    expect(href('Narx qatori')).toBe('/uzex/E1?dataset=test_dataset&product=test%7Eproduct&price_type=range_min&date=2026-11-04')
+    expect(query(href('Narx izohi'))).toEqual({ dataset: 'test_dataset', product: 'test~product', entity: 'E1', price_type: 'range_min', start: '2026-11-03', end: '2026-11-04' })
+    expect(href('AI tahlilchidan so‘rash').startsWith('/ai-analyst?')).toBe(true)
+    expect(query(href('AI tahlilchidan so‘rash'))).toMatchObject({ ask: 'price_movement', dataset_id: 'test_dataset', product_key: 'test~product', event: 'event:ev-1' })
+    // Another event: only its own keys, none of the first one's.
+    rerender(inStrip(<EventSummary event={{ ...EVENT, event_id: 'ev-2', enterprise_ids: ['E2'], source_dataset_ids: ['ds_2'], data_origin: 'synthetic_evaluation' }} caseRef={CASE} run={null} />))
+    for (const name of ['Narx qatori', 'Narx izohi', 'AI tahlilchidan so‘rash']) expect(href(name)).not.toMatch(/E1|test_dataset|ev-1/)
+    expect(query(href('Narx qatori'))).toMatchObject({ dataset: 'ds_2', eval: '1' })
+    expect(query(href('Narx izohi'))).toMatchObject({ dataset: 'ds_2', entity: 'E2', eval: '1' })
+    // Several datasets or enterprises: no link pins a series that does not exist.
+    rerender(inStrip(<EventSummary event={{ ...EVENT, source_dataset_ids: ['a', 'b'] }} caseRef={CASE} run={null} />))
+    expect(screen.queryByRole('link', { name: 'Narx qatori' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Narx izohi' })).toBeNull()
+    rerender(inStrip(<EventSummary event={{ ...EVENT, enterprise_ids: ['E1', 'E2'] }} caseRef={CASE} run={null} />))
+    expect(screen.queryByRole('link', { name: 'Narx qatori' })).toBeNull()
+    expect(query(href('Narx izohi')).entity).toBeUndefined()
+  })
+
   it('names the dataset by its catalogue label, the registry status and the calendar in words; ids only as tooltips (directive 14 §15)', async () => {
     vi.stubGlobal('fetch', async (input: string) =>
       String(input).includes('/api/v1/sources/datasets')
