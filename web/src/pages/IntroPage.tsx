@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type TransitionEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../app/auth'
+import { FROM_INTRO } from '../app/introHandover'
 import { PRODUCT_NAME, footer } from '../content'
 import { prefersReducedMotion } from '../design-system/motion'
 import { IntroExperience } from '../intro/IntroExperience'
@@ -55,7 +56,7 @@ export function IntroPage() {
   const leave = useCallback(() => {
     if (left.current) return
     left.current = true
-    navigate(destination, { replace: true })
+    navigate(destination, { replace: true, state: FROM_INTRO })
   }, [navigate, destination])
 
   // IntroExperience marks <html data-intro> 'loading', then 'playing', and removes the mark when the sequence ends, is
