@@ -8,7 +8,7 @@ import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import EnterprisesPage from './EnterprisesPage'
 import EntityPage from './EntityPage'
-import { DATASETS, dataset, history, lineage, unitsResult } from './fixtures.test-helpers'
+import { DATASETS, dataset, decision, history, lineage, unitsResult } from './fixtures.test-helpers'
 
 // ECharts cannot draw in jsdom: the chart is a labelled image here; its values table stays real.
 vi.mock('../../charts/PriceChart', () => ({
@@ -29,6 +29,13 @@ afterEach(() => {
 })
 
 type Handler = (url: URL) => { status?: number; body: unknown }
+
+/** The unit page has loaded its history: the heading names the unit (it does from the units list while the history
+ * loads) and the loading state is gone. */
+async function loaded(name: string) {
+  expect(await screen.findByRole('heading', { level: 1, name })).toBeTruthy()
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'Narx qarorlari tarixi yuklanmoqda' })).toBeNull())
+}
 
 function stubApi(handler: Handler) {
   const calls: URL[] = []
@@ -75,7 +82,7 @@ describe('EnterprisesPage', () => {
   it('opens the first unit of the observed seller dataset, with the units in the rail', async () => {
     const calls = stubApi(routes)
     renderAt('/korxonalar')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    await loaded('Do‘kon 1')
     const rail = screen.getByRole('navigation', { name: 'Birliklar ro‘yxati' })
     const link = within(rail).getByRole('link', { name: 'Do‘kon 1' })
     expect(link.getAttribute('href')).toBe('/korxonalar/E1?dataset=retail_shelf&product=sugar')
@@ -122,11 +129,11 @@ describe('EnterprisesPage', () => {
       }),
     )
     renderAt('/korxonalar?eval=1')
-    expect(await screen.findByRole('heading', { level: 1, name: 'S-1a2b' })).toBeTruthy()
+    await loaded('S-1a2b')
     fireEvent.click(screen.getByRole('switch'))
     await waitFor(() => expect(screen.queryByRole('link', { name: 'S-1a2b' })).toBeNull())
     release?.()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    await loaded('Do‘kon 1')
   })
 
   it('runs on the labelled synthetic sample when the snapshot has no observed seller data (decision 53)', async () => {
@@ -157,6 +164,30 @@ describe('EnterprisesPage', () => {
 describe('EntityPage', () => {
   const path = '/korxonalar/E1?dataset=retail_shelf&product=sugar'
 
+  it('marks only the largest moves on a long history and says the table keeps every decision', async () => {
+    const day = (i: number) => `2025-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`
+    const decisions = Array.from({ length: 41 }, (_, i) => decision({ obs_date: day(i), change_pct: i + 1 }))
+    stubApi((url) => (url.pathname.endsWith('/decision-history') ? { body: history({ decisions }) } : routes(url)))
+    renderAt(path)
+    expect(await screen.findByText(/41 ta qaror · eng katta 12 tasi belgilangan; hammasi jadvalda/)).toBeTruthy()
+  })
+
+  it('refuses a link into a generated demo dataset without requesting it', async () => {
+    const demo = dataset({ dataset_id: 'demo_retail', label: 'Namuna chakana', data_class: 'synthetic_evaluation', demo: true })
+    const calls = stubApi((url) => (url.pathname.endsWith('/observations/datasets') ? { body: [...DATASETS, demo] } : routes(url)))
+    renderAt('/korxonalar/E1?dataset=demo_retail&product=sugar&eval=1')
+    expect(await screen.findByText('Sintetik demo maʼlumotlar faqat simulyatsiya va baholashda ishlatiladi.')).toBeTruthy()
+    expect(calls.some((u) => u.pathname.includes('/market-dna/') && u.searchParams.get('dataset_id') === 'demo_retail')).toBe(false)
+  })
+
+  it('names the unit as the list does, with the dataset’s class, before its history loads', async () => {
+    stubApi((url) => (url.pathname.endsWith('/decision-history') ? { status: 500, body: { title: 'x', status: 500 } } : routes(url)))
+    renderAt(path)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy() // not the code E1
+    expect(await screen.findByText('Narx qarorlari tarixi yuklanmadi')).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1, name: 'E1' })).toBeNull()
+  })
+
   it('names its source under the series: the organizer sample by name, an observed dataset by its label', async () => {
     const sample = { dataset_id: 'uzex_registry_sample', dataset_label: 'Tashkilotchi namunasi', provenance: 'synthetic_evaluation' as const, demo: false }
     stubApi((url) => (url.pathname.endsWith('/decision-history') ? { body: history({ context: sample }) } : routes(url)))
@@ -173,7 +204,7 @@ describe('EntityPage', () => {
   it('shows the decision history with its as-of date, origin, series kind, events and the parallel-move question', async () => {
     stubApi(routes)
     renderAt(path)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    await loaded('Do‘kon 1')
     expect(screen.getAllByText(/holati: 24\.06\.2025/).length).toBeGreaterThan(0)
     expect(screen.getByText('Ruxsat bilan olingan manba: Do‘kon javon narxlari')).toBeTruthy()
     expect(screen.getByText('Do‘kon e’lon qilgan narx')).toBeTruthy()
@@ -247,7 +278,7 @@ describe('EntityPage', () => {
   it('offers a hypotheses case for this seller only with the permission, and links back to a case it came from', async () => {
     stubApi(routes)
     const first = renderAt(path)
-    await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })
+    await loaded('Do‘kon 1')
     expect(screen.queryByRole('button', { name: /Tekshiruv ochish/ })).toBeNull() // no cases.create
     first.unmount()
     permissions.add('cases.create')
@@ -269,14 +300,15 @@ describe('EntityPage', () => {
     renderAt('/korxonalar/E5?dataset=retail_shelf&product=sugar')
     expect(await screen.findByRole('heading', { name: 'Bu do‘kon uchun kuzatuv yuklanmagan' })).toBeTruthy()
     expect(screen.queryByText(/Narx qarorlari \(/)).toBeNull()
-    // Directive 06 frame 5: the upload action for a retail store (the retail page's upload panel).
-    expect(screen.getByRole('link', { name: 'Narx kuzatuvlarini yuklash' }).getAttribute('href')).toBe('/chakana?yuklash=1')
+    // The sources page for every market type; the hidden retail page is never linked (PRODUCT.md, final round).
+    expect(screen.getByRole('link', { name: 'Ma’lumot va metodologiya' }).getAttribute('href')).toBe('/manbalar')
+    expect(screen.queryByRole('link', { name: /yuklash/i })).toBeNull()
   })
 
   it('opens the stores of one district from the district evidence flow (directive 06 frame 5)', async () => {
     stubApi(routes)
     renderAt('/korxonalar?dataset=retail_shelf&product=sugar&district=Yashnobod')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    await loaded('Do‘kon 1')
     const rail = await screen.findByRole('navigation', { name: 'Birliklar ro‘yxati' })
     const links = within(rail).getAllByRole('link')
     expect(links.map((a) => a.textContent)).toEqual(['Do‘kon 1']) // Do‘kon 2 states no district
@@ -302,22 +334,43 @@ describe('EntityPage', () => {
           : routes(url),
     )
     renderAt(path)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    await loaded('Do‘kon 1')
     const histories = calls.filter((u) => u.pathname.endsWith('/decision-history')).map((u) => u.searchParams.get('price_type'))
-    expect(histories).toEqual([null, 'retail_shelf']) // the primary type, never both at once
+    expect(histories).toEqual(['retail_shelf']) // the primary type from the units list: no probe, no 422, never both
     expect(screen.getByText(/Shakar · Javon narxi/)).toBeTruthy() // the type's label, not its code
     expect(screen.getAllByText('Narx turi').length).toBeGreaterThan(0) // the switch to the unit's other type
   })
 
-  it('asks for a price type when the unit has several, never mixing them', async () => {
-    stubApi((url) =>
-      url.pathname.endsWith('/decision-history')
-        ? { status: 422, body: { title: 'x', status: 422, detail: 'Narx turini tanlang.', code: 'price_type_required', known: 'range_max, range_min' } }
-        : routes(url),
+  it('opens a unit whose types miss the primary on the dataset’s first type it has, with no 422 and no question', async () => {
+    // uzex.uz: the dataset's primary is the min/max pair `range`, which no unit lists.
+    const uzex = [{ ...DATASETS[0], price_types: [
+      { price_type: 'range', label_uz: 'Narx oralig‘i', primary: true },
+      { price_type: 'range_min', label_uz: 'Eng past narx', primary: false },
+      { price_type: 'range_max', label_uz: 'Eng yuqori narx', primary: false },
+    ] }, ...DATASETS.slice(1)]
+    const units = unitsResult()
+    units.tables![0].rows = units.tables![0].rows.map((r) => (r[0] === 'E1' ? r.map((v, i) => (i === 6 ? 'range_max, range_min' : v)) : r))
+    const calls = stubApi((url) =>
+      url.pathname.endsWith('/observations/datasets') ? { body: uzex } : url.pathname.endsWith('/market-dna/units') ? { body: units } : routes(url),
     )
     renderAt(path)
-    expect(await screen.findByText(/turlar aralashtirilmaydi/)).toBeTruthy()
-    expect(screen.getAllByText('Narx turi').length).toBeGreaterThan(0)
+    await loaded('Do‘kon 1')
+    const histories = calls.filter((u) => u.pathname.endsWith('/decision-history')).map((u) => u.searchParams.get('price_type'))
+    expect(histories).toEqual(['range_min'])
+    expect(screen.queryByText(/turlar aralashtirilmaydi/)).toBeNull()
+    expect(screen.getAllByText('Narx turi').length).toBeGreaterThan(0) // the switch to the unit's other type
+  })
+
+  it('opens a unit the list does not name on a type from the server’s answer', async () => {
+    const calls = stubApi((url) =>
+      url.pathname.endsWith('/decision-history') && !url.searchParams.get('price_type')
+        ? { status: 422, body: { title: 'x', status: 422, detail: 'Narx turini tanlang.', code: 'price_type_required', known: 'retail_avg, retail_shelf' } }
+        : routes(url),
+    )
+    renderAt('/korxonalar/E9?dataset=retail_shelf&product=sugar')
+    await loaded('Do‘kon 1')
+    const histories = calls.filter((u) => u.pathname.endsWith('/decision-history')).map((u) => u.searchParams.get('price_type'))
+    expect(histories).toEqual([null, 'retail_shelf'])
   })
 
   it('never requests a synthetic sample outside evaluation mode', async () => {

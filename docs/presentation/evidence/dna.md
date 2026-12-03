@@ -106,10 +106,10 @@ Decision history (`GET /api/v1/market-dna/decision-history`, computed on demand 
 ## 4. Profile kinds (§11: enterprise, aggregate, virtual agent)
 
 - Enterprise profiles: yes, all 2,554 stored profiles on the live snapshot (wholesale enterprises).
-- Retail store profiles: implemented (`profile_type = retail`). The phase A snapshot held no store-level retail
-  dataset. Round 2 adds `demo_retail` (synthetic, store level, daily 2026-10-05 – 2026-12-03, 12 products), and the
-  approved re-profile (the supervisor's prerun) will give its stores labelled demo profiles. No real store data:
-  store histories appear when retail observations are uploaded (`/chakana`).
+- Retail store profiles: implemented (`profile_type = retail`); none on the live snapshot. Round 2 adds `demo_retail`
+  (generated demo data, store level, daily 2026-10-05 – 2026-12-03, 12 products), but `docs/PRODUCT.md` keeps
+  synthetic demo data for simulation and evaluation, so the Explain screens do not show it. Real store histories need
+  an authorized retail export (next stage).
 - Aggregate market profiles: implemented (`profile_type = aggregate`); seller parameters are not identifiable for
   them, and a store's policy is never built from district averages (422 `aggregate_not_a_store`). The prerun profiled
   seller datasets only, so none are stored live.
@@ -129,12 +129,13 @@ Decision history (`GET /api/v1/market-dna/decision-history`, computed on demand 
 
 ## 6. Screenshot states (1920×1080, judge persona «Tahlilchi»)
 
-1. Real partial profile: `/korxonalar` lands on the first real unit (uzex_monitoring). Shows the honest partial
-   profile and the «Manba: www.uzex.uz» link.
+1. Real partial profile: `/korxonalar` lands on the first real unit (uzex_monitoring), named as the list names it, on
+   its lower published bound with the switch to the upper (final round F1). Shows «Kuzatilgan · ochiq manba», the
+   honest partial profile and the «Manba: www.uzex.uz» link.
 2. Rich sample profile:
    `/korxonalar/S-0561706e?dataset=uzex_registry_sample&product=aluminium_profile~ca4dfbc0&eval=1&price_type=executed`.
-   KPI strip, the price series with decision markers, decision bars (up/down colours, from 033f7dc onwards), the
-   «Sintetik baholash» badge.
+   KPI strip, the price series marking its 12 largest moves of 406 (the panel says so), decision bars in up/down
+   colours, the «Sintetik baholash» badge.
 3. The same page scrolled to «DNK profili»: the interval chart and the parameter table with states and reasons.
 4. A decision's evidence: on page 2, press «Dalil» on any decision; the inspector shows the original rows and the
    formula.
