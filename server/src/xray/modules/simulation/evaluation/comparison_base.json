@@ -1,0 +1,877 @@
+{
+ "provenance": {
+  "content": "Synthetic configuration only: one stored scenario spec with its evaluation mechanisms, and the calibrated parameter set it names (7 parameters estimated from public aggregates, 23 stated scenario assumptions). No observations and no organizer registry rows.",
+  "source": "demo server, read-only GET /api/v1/simulation/scenarios/{id} and /api/v1/simulation/parameters, 2026-12-03",
+  "scenario_id": "01a23b3c-49ac-7bb7-8a3c-f1ff8d6426ab",
+  "scenario_name": "Detektor baholash: shakar — sintetik kelishuv va umumiy zarba (yashirin haqiqat)",
+  "evaluation_job_id": "01a23b3c-49b9-7d7b-8041-6a44010817c7",
+  "derived_from_showcase_scenario_id": "01a23b03-5554-7992-8f3f-6d6f5a008a4a",
+  "parameter_set_id": "01a23b03-5505-7dea-987f-1fc65000418a",
+  "parameter_set_version": 3,
+  "parameter_set_counts": {
+   "scenario_assumption": 23,
+   "estimated_from_data": 7
+  },
+  "calibration_run_id": "01a23b03-4f20-7f1e-bdec-c2b32282c67d",
+  "snapshot_id": "snp_20261203T082107_8e42ed"
+ },
+ "spec": {
+  "spec_version": "scenario.v1",
+  "name": "Detektor baholash: shakar — sintetik kelishuv va umumiy zarba (yashirin haqiqat)",
+  "products": [
+   "shakar"
+  ],
+  "regions": [],
+  "start_date": "2026-11-02",
+  "horizon_days": 180,
+  "parameter_set_id": "01a23b03-5505-7dea-987f-1fc65000418a",
+  "population": {
+   "owners": 40,
+   "branches_per_owner": [
+    1,
+    2,
+    3
+   ],
+   "regions": [
+    "V-1",
+    "V-2",
+    "V-3",
+    "V-4",
+    "V-5",
+    "V-6",
+    "V-7",
+    "V-8",
+    "V-9",
+    "V-10",
+    "V-11"
+   ],
+   "strategy_mix": {
+    "central_chain": 0.2,
+    "partial_adjustment": 0.8
+   }
+  },
+  "demand": {
+   "model": "constant_elasticity",
+   "elasticity": -0.3,
+   "elasticity_ref": null
+  },
+  "pricing": {
+   "rule": "partial_adjustment",
+   "adjustment_speed": 0.3,
+   "menu_cost_threshold_pct": 1.0,
+   "asymmetry": 1.0,
+   "markup": 0.12
+  },
+  "shocks": [
+   {
+    "target": "wholesale_price",
+    "unit": "percent_change",
+    "value": 10.0,
+    "trajectory": [],
+    "start_day": 30,
+    "end_day": null,
+    "product_keys": [
+     "shakar"
+    ],
+    "regions": [],
+    "channel": null,
+    "note": "Birja ma’lumoti yo‘q: 10% — ssenariy farazi"
+   }
+  ],
+  "coordination_tests": [
+   {
+    "owners": 4,
+    "product_key": "shakar",
+    "start_day": 100,
+    "duration_days": 14,
+    "move_pct": 8.0,
+    "repeat_every_days": null
+   }
+  ],
+  "seed": 20261202,
+  "replicates": 3
+ },
+ "evaluation": {
+  "independent_jump_rate_per_year": 2.0,
+  "independent_jump_pct": 8.0,
+  "promotion": null,
+  "price_leadership": null,
+  "missing_rate": 0.02,
+  "missing_blocks": 0,
+  "product_mismatch": null,
+  "contaminated_rate": 0.0,
+  "ownership_disclosed_share": 1.0
+ },
+ "parameters": [
+  {
+   "name": "adjustment_speed_dispersion",
+   "scope": "agent",
+   "value": 0.3,
+   "unit": "ulush",
+   "valid_range": [
+    0.0,
+    0.9
+   ],
+   "description_uz": "λ ning agentlar bo‘yicha nisbiy tarqoqligi (±).",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "base_demand_per_agent",
+   "scope": "agent",
+   "value": 100.0,
+   "unit": "birlik/kun",
+   "valid_range": [
+    0.0,
+    1000000000.0
+   ],
+   "description_uz": "Agentning bazaviy kunlik talabi. Haqiqiy savdo hajmi emas: faqat simulyatsiya masshtabi.",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "cost_share_distribution",
+   "scope": "product",
+   "value": 0.1,
+   "unit": "ulush",
+   "valid_range": [
+    0.0,
+    1.0
+   ],
+   "description_uz": "Birlik tannarxida tashish va tarqatish ulushi.",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "cost_share_operating",
+   "scope": "product",
+   "value": 0.15,
+   "unit": "ulush",
+   "valid_range": [
+    0.0,
+    1.0
+   ],
+   "description_uz": "Birlik tannarxida operatsion xarajatlar ulushi.",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "cost_share_procurement",
+   "scope": "product",
+   "value": 0.75,
+   "unit": "ulush",
+   "valid_range": [
+    0.0,
+    1.0
+   ],
+   "description_uz": "Birlik tannarxida xarid narxi ulushi.",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "demand_dispersion_sd",
+   "scope": "agent",
+   "value": 0.3,
+   "unit": "log",
+   "valid_range": [
+    0.0,
+    2.0
+   ],
+   "description_uz": "Agentlar talab ulushi tarqoqligi.",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "demand_noise_sd",
+   "scope": "agent",
+   "value": 0.1,
+   "unit": "log",
+   "valid_range": [
+    0.0,
+    2.0
+   ],
+   "description_uz": "Kunlik talab shovqini.",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "fuel_vol_daily_pct",
+   "scope": "external",
+   "value": 0.3,
+   "unit": "%/kun",
+   "valid_range": [
+    0.0,
+    5.0
+   ],
+   "description_uz": "Yoqilg‘i va transport indeksi kunlik tasodifiy o‘zgarishi.",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "fx_drift_annual_pct",
+   "scope": "external",
+   "value": -1.25666278372371,
+   "unit": "%/yil",
+   "valid_range": [
+    -50.0,
+    100.0
+   ],
+   "description_uz": "USD/UZS kursining bazaviy yillik o‘zgarishi (log-o‘rtacha).",
+   "identifiability": "estimated_from_data",
+   "source": "snp_20261203T082107_8e42ed: cbu_rates (observed_public)",
+   "method": "log change per elapsed day x 365",
+   "calibration_date": "2026-12-03",
+   "sensitivity": null,
+   "uncertainty": {
+    "hi": 5.848043781136705,
+    "lo": -7.884488968280241
+   },
+   "origin": {
+    "source": "snp_20261203T082107_8e42ed: cbu_rates (observed_public)",
+    "status": "re_estimated",
+    "label_uz": "shu kalibrlashda qayta baholandi"
+   },
+   "validation": {
+    "z": 0.1634856988508548,
+    "unit": "log/day",
+    "status": "passed_low_power",
+    "label_uz": "tasdiqlandi (kuchsiz test)",
+    "validation_value": -7.401345973101752e-06,
+    "validation_window": {
+     "end": "2026-12-03",
+     "start": "2025-10-02"
+    },
+    "validation_interval": [
+     -0.0002810092335650433,
+     0.0002662065416188398
+    ],
+    "detectable_difference": 0.0003333127012113279
+   }
+  },
+  {
+   "name": "fx_initial_level",
+   "scope": "external",
+   "value": 12700.0,
+   "unit": "so‘m/USD",
+   "valid_range": [
+    1.0,
+    1000000.0
+   ],
+   "description_uz": "Simulyatsiya boshidagi kurs darajasi (kalibrlashda CBU dan olinadi).",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "fx_vol_daily_pct",
+   "scope": "external",
+   "value": 0.24100379868226338,
+   "unit": "%/kun",
+   "valid_range": [
+    0.0,
+    5.0
+   ],
+   "description_uz": "USD/UZS kunlik log-o‘zgarishining standart chetlanishi.",
+   "identifiability": "estimated_from_data",
+   "source": "snp_20261203T082107_8e42ed: cbu_rates (observed_public)",
+   "method": "standard deviation of daily log changes",
+   "calibration_date": "2026-12-03",
+   "sensitivity": null,
+   "uncertainty": {},
+   "origin": {
+    "source": "snp_20261203T082107_8e42ed: cbu_rates (observed_public)",
+    "status": "re_estimated",
+    "label_uz": "shu kalibrlashda qayta baholandi"
+   },
+   "validation": {
+    "z": null,
+    "unit": "log/day",
+    "status": "not_tested",
+    "label_uz": "tekshiruv belgilanmagan",
+    "validation_value": null,
+    "validation_window": {
+     "end": "2026-12-03",
+     "start": "2025-10-02"
+    },
+    "validation_interval": null,
+    "detectable_difference": null
+   }
+  },
+  {
+   "name": "idiosyncratic_price_sd_pct",
+   "scope": "agent",
+   "value": 0.5,
+   "unit": "%",
+   "valid_range": [
+    0.0,
+    20.0
+   ],
+   "description_uz": "Agentning maqsad narxidagi mustaqil kunlik shovqin.",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "import_price_vol_daily_pct",
+   "scope": "external",
+   "value": 0.3,
+   "unit": "%/kun",
+   "valid_range": [
+    0.0,
+    5.0
+   ],
+   "description_uz": "Import narxi (USD) indeksining kunlik tasodifiy o‘zgarishi.",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "import_share",
+   "scope": "product",
+   "value": 0.3,
+   "unit": "ulush",
+   "valid_range": [
+    0.0,
+    1.0
+   ],
+   "description_uz": "Xarid narxidagi import komponenti ulushi (valyuta kursi faqat shu komponent orqali o‘tadi).",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "inflation_annual_pct",
+   "scope": "external",
+   "value": 15.539793486049222,
+   "unit": "%/yil",
+   "valid_range": [
+    -20.0,
+    200.0
+   ],
+   "description_uz": "Bazaviy umumiy narx darajasi o‘sishi: operatsion xarajatlar va talabning nominal bazasi.",
+   "identifiability": "estimated_from_data",
+   "source": "snp_20261203T082107_8e42ed: siat_3780 (aggregated_observations)",
+   "method": "SIAT Tashkent market food categories: equal-weighted mean monthly log growth x 12 (a proxy for the general price level, not the CPI); SE clustered by year",
+   "calibration_date": "2026-12-03",
+   "sensitivity": null,
+   "uncertainty": {
+    "hi": 25.582621789678694,
+    "lo": 6.300089045410083
+   },
+   "origin": {
+    "source": "snp_20261203T082107_8e42ed: siat_3780 (aggregated_observations)",
+    "status": "re_estimated",
+    "label_uz": "shu kalibrlashda qayta baholandi"
+   },
+   "validation": {
+    "z": -1.935215365009839,
+    "unit": "log/month",
+    "status": "passed_low_power",
+    "label_uz": "tasdiqlandi (kuchsiz test)",
+    "validation_value": 0.0015574663977714343,
+    "validation_window": {
+     "end": "2026-10-01",
+     "start": "2021-04-02"
+    },
+    "validation_interval": [
+     -0.006752454467951398,
+     0.009867387263494266
+    ],
+    "detectable_difference": 0.010830424224210879
+   }
+  },
+  {
+   "name": "inventory_cover_days",
+   "scope": "agent",
+   "value": 7.0,
+   "unit": "kun",
+   "valid_range": [
+    0.5,
+    120.0
+   ],
+   "description_uz": "Maqsadli zaxira: necha kunlik kutilgan talab.",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "location_dispersion_sd",
+   "scope": "agent",
+   "value": 0.033927169623900424,
+   "unit": "log",
+   "valid_range": [
+    0.0,
+    1.0
+   ],
+   "description_uz": "Hududlar (tumanlar) xarajat darajasi tarqoqligi: hududdagi barcha savdo nuqtalari birlik tannarxining umumiy ko‘paytuvchisi (ijara, logistika, mahalliy yetkazib beruvchilar), log-normal; hududlar bo‘yicha geometrik o‘rtachasi 1. 0 — hududlar o‘rtasida xarajat farqi yo‘q.",
+   "identifiability": "estimated_from_data",
+   "source": "snp_20261203T082107_8e42ed: narxstat_weekly (aggregated_observations)",
+   "method": "method of moments on one region's district averages: the between-district variance of the price level a district shares across categories, net of the category-specific and week-to-week parts; 95 % interval chi-square(districts - 1)",
+   "calibration_date": "2026-12-03",
+   "sensitivity": null,
+   "uncertainty": {
+    "hi": 0.06480871702477249,
+    "lo": 0.02001816945630694
+   },
+   "origin": {
+    "source": "snp_20261203T082107_8e42ed: narxstat_weekly (aggregated_observations)",
+    "status": "re_estimated",
+    "label_uz": "shu kalibrlashda qayta baholandi"
+   },
+   "validation": {
+    "z": -0.18572303371536425,
+    "unit": "log sd",
+    "status": "passed_low_power",
+    "label_uz": "tasdiqlandi (kuchsiz test)",
+    "validation_value": 0.03106115499518416,
+    "validation_window": {
+     "end": "2026-11-23",
+     "start": "2026-11-01"
+    },
+    "validation_interval": [
+     0.010317097313314885,
+     0.05180521267705344
+    ],
+    "detectable_difference": 0.030863319119680814
+   }
+  },
+  {
+   "name": "logit_price_sensitivity",
+   "scope": "model",
+   "value": 5.0,
+   "unit": "1/log-narx",
+   "valid_range": [
+    0.0,
+    100.0
+   ],
+   "description_uz": "Logit tanlovda nisbiy narxga sezgirlik (faqat logit talab modelida).",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "markup_dispersion_sd",
+   "scope": "agent",
+   "value": 0.05,
+   "unit": "log",
+   "valid_range": [
+    0.0,
+    1.0
+   ],
+   "description_uz": "Agentlar ustamasi tarqoqligi (log-normal standart chetlanish).",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "price_level",
+   "scope": "product",
+   "value": 10000.0,
+   "unit": "so‘m/birlik",
+   "valid_range": [
+    1.0,
+    1000000000.0
+   ],
+   "description_uz": "Boshlang‘ich chakana narx darajasi (mahsulot bo‘yicha kalibrlanmagan bo‘lsa — faraz).",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "price_level:shakar",
+   "unit": "so‘m/kg",
+   "scope": "product",
+   "value": 12211.0,
+   "method": "latest observed monthly average / 1000 (initial condition, not validated)",
+   "origin": {
+    "source": "snp_20261203T082107_8e42ed: siat_3780 (aggregated_observations), sugar~62e875a1, 2026-10-01",
+    "status": "re_estimated",
+    "label_uz": "shu kalibrlashda qayta baholandi"
+   },
+   "source": "snp_20261203T082107_8e42ed: siat_3780 (aggregated_observations), sugar~62e875a1, 2026-10-01",
+   "validation": {
+    "reason": "initial condition; no independent window",
+    "status": "not_tested",
+    "label_uz": "tekshiruv belgilanmagan"
+   },
+   "sensitivity": null,
+   "uncertainty": {
+    "last_months_max": 13207.0,
+    "last_months_min": 12211.0
+   },
+   "valid_range": [
+    1.0,
+    1000000000.0
+   ],
+   "description_uz": "Boshlang‘ich chakana narx darajasi (mahsulot bo‘yicha kalibrlanmagan bo‘lsa — faraz).",
+   "identifiability": "estimated_from_data",
+   "calibration_date": "2026-12-03"
+  },
+  {
+   "name": "procurement_dispersion_sd",
+   "scope": "agent",
+   "value": 0.03,
+   "unit": "log",
+   "valid_range": [
+    0.0,
+    1.0
+   ],
+   "description_uz": "Agentlar xarid shartlari tarqoqligi.",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "replenishment_capacity",
+   "scope": "agent",
+   "value": 1.5,
+   "unit": "× kunlik talab",
+   "valid_range": [
+    0.0,
+    100.0
+   ],
+   "description_uz": "Kunlik to‘ldirish quvvati (taklif indeksi shu quvvatni o‘zgartiradi).",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "response_lag_max_days",
+   "scope": "agent",
+   "value": 3.0,
+   "unit": "kun",
+   "valid_range": [
+    0.0,
+    30.0
+   ],
+   "description_uz": "Tannarx o‘zgarishini ko‘rish kechikishi: 0..max kun (tekis taqsimot).",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "scarcity_markup_coef",
+   "scope": "agent",
+   "value": 0.05,
+   "unit": "ulush",
+   "valid_range": [
+    0.0,
+    2.0
+   ],
+   "description_uz": "Zaxira kamayganda ustamaning oshishi: κ·max(0, 1 − I/I*).",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "seasonal_amplitude_pct",
+   "scope": "product",
+   "value": 10.333640830190468,
+   "unit": "%",
+   "valid_range": [
+    0.0,
+    50.0
+   ],
+   "description_uz": "Ulgurji narxdagi yillik mavsumiy tebranish amplitudasi.",
+   "identifiability": "estimated_from_data",
+   "source": "snp_20261203T082107_8e42ed: siat_3780 (aggregated_observations)",
+   "method": "harmonic regression on detrended log prices; retail amplitude / (procurement share x domestic share)",
+   "calibration_date": "2026-12-03",
+   "sensitivity": null,
+   "uncertainty": {
+    "hi": 25.056538816074003,
+    "lo": 0.0
+   },
+   "origin": {
+    "source": "snp_20261203T082107_8e42ed: siat_3780 (aggregated_observations)",
+    "status": "re_estimated",
+    "label_uz": "shu kalibrlashda qayta baholandi"
+   },
+   "validation": {
+    "z": -0.1686986793711055,
+    "unit": "log amplitude",
+    "status": "passed_low_power",
+    "label_uz": "tasdiqlandi (kuchsiz test)",
+    "validation_value": 0.047153643253617504,
+    "validation_window": {
+     "end": "2026-10-01",
+     "start": "2021-04-02"
+    },
+    "validation_interval": [
+     0.013887732929073401,
+     0.0804195535781616
+    ],
+    "detectable_difference": 0.08414969377760503
+   }
+  },
+  {
+   "name": "seasonal_peak_day_of_year",
+   "scope": "product",
+   "value": 63.0,
+   "unit": "kun",
+   "valid_range": [
+    1.0,
+    366.0
+   ],
+   "description_uz": "Mavsumiy tebranish cho‘qqisi (yil kuni).",
+   "identifiability": "estimated_from_data",
+   "source": "snp_20261203T082107_8e42ed: siat_3780 (aggregated_observations)",
+   "method": "circular mean of category peak months",
+   "calibration_date": "2026-12-03",
+   "sensitivity": null,
+   "uncertainty": {},
+   "origin": {
+    "source": "snp_20261203T082107_8e42ed: siat_3780 (aggregated_observations)",
+    "status": "re_estimated",
+    "label_uz": "shu kalibrlashda qayta baholandi"
+   },
+   "validation": {
+    "z": null,
+    "unit": "log amplitude",
+    "status": "not_tested",
+    "label_uz": "tekshiruv belgilanmagan",
+    "validation_value": null,
+    "validation_window": {
+     "end": "2026-10-01",
+     "start": "2021-04-02"
+    },
+    "validation_interval": null,
+    "detectable_difference": null
+   }
+  },
+  {
+   "name": "tariff_rate_pct",
+   "scope": "external",
+   "value": 0.0,
+   "unit": "%",
+   "valid_range": [
+    0.0,
+    100.0
+   ],
+   "description_uz": "Import komponentiga bazaviy boj (ad valorem).",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "wholesale_change_prob_daily",
+   "scope": "product",
+   "value": 0.05,
+   "unit": "ulush/kun",
+   "valid_range": [
+    0.0,
+    1.0
+   ],
+   "description_uz": "Ulgurji narx indeksi biror kunda o‘zgarish ehtimoli (sakrashli jarayon).",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  },
+  {
+   "name": "wholesale_change_sd_pct",
+   "scope": "product",
+   "value": 2.0,
+   "unit": "%",
+   "valid_range": [
+    0.0,
+    50.0
+   ],
+   "description_uz": "Ulgurji narx o‘zgarganda log-o‘zgarish standart chetlanishi.",
+   "identifiability": "scenario_assumption",
+   "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+   "method": "assumption",
+   "calibration_date": null,
+   "sensitivity": null,
+   "uncertainty": null,
+   "origin": {
+    "source": "Ro‘yxatning boshlang‘ich qiymati (ssenariy farazi); kuzatuv bilan tasdiqlanmagan",
+    "status": "default",
+    "label_uz": "ro‘yxatning boshlang‘ich qiymati"
+   }
+  }
+ ]
+}
