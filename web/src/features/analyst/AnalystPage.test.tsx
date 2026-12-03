@@ -90,6 +90,8 @@ const PERSISTED = (question: string, n: number) => [
 function stubApi(
   options: {
     configured?: boolean
+    /** The caller's role lacks ai.use: the analyst API answers 403 everywhere. */
+    forbidden?: boolean
     stream?: () => ReadableStream<Uint8Array>
     onCancel?: () => void
     turns?: unknown[]
@@ -116,6 +118,9 @@ function stubApi(
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
       const p = url.pathname.replace('/api/v1/analyst', '')
       calls.push({ method, path: p, query: url.search, body })
+      if (options.forbidden && url.pathname.startsWith('/api/v1/analyst')) {
+        return json({ title: 'Ruxsat yo‘q', status: 403, detail: 'Bu amal uchun ruxsatingiz yo‘q.', code: 'forbidden' }, 403)
+      }
       if (url.pathname === '/api/v1/observations/datasets') {
         return json([{ dataset_id: 'uzex_weekly_quotes', label: 'uzex.uz haftalik kotirovkalari', product_keys: [{ product_key: 'sugar~3d8a3875', label: 'Shakar (TS-2)' }] }])
       }
@@ -335,6 +340,17 @@ describe('AnalystPage', () => {
   })
 })
 
+
+  it('shows one clear state to a role without the analyst permission, with no composer or retry', async () => {
+    stubApi({ forbidden: true })
+    renderPage(`/ai-analyst/${SESSION_ID}`) // opened by its URL; the menu hides the page from this role
+    expect(await screen.findByText('AI tahlilchidan foydalanishga ruxsatingiz yo‘q')).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Savol' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Yuborish' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Qayta urinish' })).toBeNull()
+    expect(screen.queryByText('Yangi tahlil')).toBeNull()
+    expect(screen.queryByText('Bozor bo‘yicha savol bering')).toBeNull()
+  })
 describe('block registry', () => {
   it('shows a key metric’s quality notes beside it and marks demo results with the badge (§20, decision 53)', async () => {
     stubApi()

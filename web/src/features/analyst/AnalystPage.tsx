@@ -8,7 +8,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { problemMessage } from '../../api/client'
+import { ApiProblem, problemMessage } from '../../api/client'
 import type { SessionState, TurnOut } from '../../api/generated/contracts'
 import type { ChartSelection, Suggestion } from '../../api/generated/openapi'
 import {
@@ -21,6 +21,7 @@ import {
   IconButton,
   Notice,
   PageHeader,
+  PermissionDenied,
   SegmentedControl,
   Skeleton,
   TextArea,
@@ -378,6 +379,20 @@ export default function AnalystPage() {
     },
     [askContext, client, configured, create, mode, navigate, params, running, sessionId],
   )
+
+  // A role without the analyst permission that opens the page by its URL (the menu hides it): one clear state, with no
+  // composer, sessions, suggestions or retry, since asking again cannot succeed.
+  if (status.error instanceof ApiProblem && status.error.status === 403) {
+    return (
+      <div className={styles.page}>
+        <PageHeader title="AI tahlilchi" />
+        <PermissionDenied
+          title="AI tahlilchidan foydalanishga ruxsatingiz yo‘q"
+          description="Bu bo‘lim AI tahlilchi ruxsati bor rollar uchun. Ruxsat kerak bo‘lsa, administratorga murojaat qiling."
+        />
+      </div>
+    )
+  }
 
   return (
     <div className={styles.page}>
