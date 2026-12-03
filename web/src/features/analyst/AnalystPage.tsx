@@ -28,7 +28,16 @@ import {
   VisuallyHidden,
 } from '../../design-system/components'
 import { formatDateTime, formatDuration, formatNumber } from '../../lib/format'
-import { analystKeys, useAnalystStatus, useCreateSession, useDeleteSession, useSession, useSessions, useSuggestions } from './api'
+import {
+  analystKeys,
+  useAnalystStatus,
+  useCreateSession,
+  useDeleteSession,
+  useObservationDatasets,
+  useSession,
+  useSessions,
+  useSuggestions,
+} from './api'
 import { BlockActionsProvider } from './blocks'
 import { Canvas } from './Canvas'
 import { AnalystMascot } from './AnalystMascot'
@@ -36,7 +45,7 @@ import { ContextChip } from './ContextChip'
 import { contextFromSearch, withoutContext } from './context'
 import { Inspector } from './Inspector'
 import { clearLiveRun, runQuestion, stopRun, useLiveRun } from './liveRun'
-import { type Block, type LiveRun, type Mode, MODE_LABELS, isActive } from './model'
+import { type Block, type LiveRun, type Mode, MODE_LABELS, isActive, scopeNames } from './model'
 import { ToolRows } from './ToolRows'
 import styles from './Analyst.module.css'
 
@@ -215,18 +224,21 @@ function RunFooter({ run }: { run: LiveRun }) {
 }
 
 function ScopeLine({ state }: { state: SessionState | undefined }) {
+  const keys = state?.product_keys ?? []
+  const datasets = useObservationDatasets(Boolean(state?.dataset_id || keys.length))
   if (!state) return null
+  const names = scopeNames(state.dataset_id, keys, datasets.data)
   const parts: string[] = []
-  if (state.dataset_id) parts.push(state.dataset_id)
-  if (state.product_keys?.length) parts.push(state.product_keys.join(', '))
+  if (names.dataset) parts.push(names.dataset)
+  if (names.products.length) parts.push(names.products.join(', '))
   if (state.market_type) parts.push(MARKET_LABELS[state.market_type] ?? state.market_type)
   if (state.period_start || state.period_end) parts.push(`${state.period_start ?? '…'} – ${state.period_end ?? '…'}`)
   if (parts.length === 0) return null
   return (
     <p className={styles.scope}>
       <span className={styles.muted}>Doira (keyingi savollar uchun):</span>{' '}
-      {parts.map((p) => (
-        <Badge key={p} size="sm" tone="neutral">
+      {parts.map((p, i) => (
+        <Badge key={`${i}-${p}`} size="sm" tone="neutral">
           {p}
         </Badge>
       ))}
@@ -379,14 +391,29 @@ export default function AnalystPage() {
       ) : null}
       <div className={styles.layout} data-rail={railOpen ? 'open' : 'closed'}>
         <div className={styles.rail}>
-          <IconButton
-            icon={railOpen ? 'chevron-left' : 'chevron-right'}
-            label={railOpen ? 'Sessiyalar ro‘yxatini yashirish' : 'Sessiyalar ro‘yxatini ko‘rsatish'}
-            size="sm"
-            variant="tertiary"
-            aria-expanded={railOpen}
-            onPress={() => setRailChoice(!railOpen)}
-          />
+          {railOpen ? (
+            <IconButton
+              icon="chevron-left"
+              label="Sessiyalar ro‘yxatini yashirish"
+              size="sm"
+              variant="tertiary"
+              aria-expanded
+              onPress={() => setRailChoice(false)}
+            />
+          ) : (
+            // folded, the rail keeps a visible name (a side tab beside the canvas, a plain button in one column)
+            <Button
+              className={styles.railTab}
+              size="sm"
+              variant="tertiary"
+              iconStart="chevron-right"
+              aria-label="Sessiyalar ro‘yxatini ko‘rsatish"
+              aria-expanded={false}
+              onPress={() => setRailChoice(true)}
+            >
+              Sessiyalar
+            </Button>
+          )}
           {railOpen ? <SessionList activeId={sessionId} /> : null}
         </div>
 

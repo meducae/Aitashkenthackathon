@@ -209,7 +209,7 @@ def validate_block(raw: Any, scope: BlockScope) -> Any:
         )
     if len({found[r].demo for r in ids}) > 1:  # README decision 53: demo results never stand beside real ones
         problems.append(
-            "one block cannot mix demo-dataset results (Namuna maʼlumot) with real ones; split it into one block each"
+            "one block cannot mix demo-dataset results (Namuna ma’lumot) with real ones; split it into one block each"
         )
 
     for ref in _refs_of(block):

@@ -349,8 +349,8 @@ def test_suggestions_are_answerable_from_snapshot_coverage(client, users, analys
         if s["state"].get("product_keys"):
             assert price_phrase(price_type) in s["question"]
             assert price_type.price_type == "range" or "minimal va maksimal" not in s["question"]
-    fiscal = [s for s in items if s["requires"]]
-    assert fiscal and "awaiting_authorization" in fiscal[0]["requires"][0]
+    # the fiscal receipts area is hidden in the final (docs/PRODUCT.md): no entry question points at it
+    assert not [s for s in items if s["requires"] or s["state"].get("market_type") == "fiscal_retail"]
 
 
 def test_one_active_run_per_session_and_two_per_user(client, users, engine, replay) -> None:  # type: ignore[no-untyped-def]

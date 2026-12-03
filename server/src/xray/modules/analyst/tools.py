@@ -1300,8 +1300,9 @@ def _spec(
 
 
 SYNTHETIC_NOTE = (
-    "It reads the organizer's sample registry (data class synthetic_evaluation: every deal is invented). Its prices "
-    "are never market or retail prices; say so whenever you use it."
+    "It reads the organizer's sample registry: data class synthetic_evaluation, labelled «Sintetik baholash — "
+    "tashkilotchi namunasi» (the organizer's synthetic sample of exchange deals). Its prices are never market or "
+    "retail prices; say so whenever you use it."
 )
 
 

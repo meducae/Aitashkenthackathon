@@ -116,6 +116,9 @@ function stubApi(
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
       const p = url.pathname.replace('/api/v1/analyst', '')
       calls.push({ method, path: p, query: url.search, body })
+      if (url.pathname === '/api/v1/observations/datasets') {
+        return json([{ dataset_id: 'uzex_weekly_quotes', label: 'uzex.uz haftalik kotirovkalari', product_keys: [{ product_key: 'sugar~3d8a3875', label: 'Shakar (TS-2)' }] }])
+      }
       if (p === '/status') {
         const configured = options.configured ?? true
         return json({ configured, provider: 'anthropic', models: {}, models_verified: configured, missing: configured ? [] : ['ANTHROPIC_API_KEY'], daily_token_budget: 3_000_000, used_tokens_today: 0 })
@@ -236,7 +239,11 @@ describe('AnalystPage', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Boshqa tovar' }).hasAttribute('disabled')).toBe(false))
     expect(screen.getByText(/2 vosita chaqiruvi/)).toBeTruthy()
-    expect(screen.getByText(/Doira \(keyingi savollar uchun\)/)).toBeTruthy()
+    // the scope names the catalogue's dataset and product, never their keys
+    const scope = screen.getByText(/Doira \(keyingi savollar uchun\)/).closest('p') as HTMLElement
+    await waitFor(() => expect(within(scope).getByText('uzex.uz haftalik kotirovkalari')).toBeTruthy())
+    expect(within(scope).getByText('Shakar (TS-2)')).toBeTruthy()
+    expect(within(scope).queryByText(/sugar~|uzex_weekly_quotes/)).toBeNull()
   })
 
   it('stops a running analysis through the cancel endpoint', async () => {
@@ -356,6 +363,28 @@ describe('block registry', () => {
     expect(within(real).queryByRole('list', { name: 'Ma’lumot sifati' })).toBeNull()
   })
 
+  it('lists each result an evidence block cites once, with the cited paths only in its tooltip', () => {
+    stubApi()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <BlockView
+          block={{
+            type: 'evidence',
+            refs: [{ result_id: SERIES_ID, path: 'column.value.min' }, { result_id: SERIES_ID, path: 'column.value.max' }, { result_id: 'other-result' }],
+            sources: [],
+          }}
+        />
+      </QueryClientProvider>,
+    )
+    const ids = screen.getByRole('list', { name: 'Natija identifikatorlari' })
+    const items = within(ids).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(within(ids).queryByText(/column\.value/)).toBeNull()
+    expect(within(items[0]).getByText(SERIES_ID.slice(0, 8)).getAttribute('title')).toBe('column.value.min, column.value.max')
+    expect(within(items[1]).getByText('other-re').getAttribute('title')).toBeNull()
+  })
+
   it('renders each of the 12 block types', () => {
     stubApi()
     const ref = { result_id: SERIES_ID }
@@ -455,6 +484,7 @@ describe('research canvas', () => {
 
     // an open session folds the rail so the canvas gets the width; the toggle opens and folds it
     expect(screen.queryByRole('navigation', { name: 'Tahlil sessiyalari' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Sessiyalar ro‘yxatini ko‘rsatish' }).textContent).toContain('Sessiyalar') // a visible name
     await user.click(screen.getByRole('button', { name: 'Sessiyalar ro‘yxatini ko‘rsatish' }))
     expect(screen.getByRole('navigation', { name: 'Tahlil sessiyalari' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Sessiyalar ro‘yxatini yashirish' }))

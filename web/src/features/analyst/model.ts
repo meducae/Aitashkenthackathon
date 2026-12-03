@@ -4,6 +4,7 @@
  */
 import type {
   BlockEvent,
+  ObservationDatasetOut,
   RunEvent,
   ToolFinished,
   Usage,
@@ -256,4 +257,18 @@ export function metricDirection(value: unknown, comparison: unknown): 'up' | 'do
   const b = typeof comparison === 'number' ? comparison : typeof comparison === 'string' ? Number(comparison) : NaN
   if (!Number.isFinite(a) || !Number.isFinite(b)) return null
   return a > b ? 'up' : a < b ? 'down' : 'flat'
+}
+
+/** A session scope's dataset and products by their catalogue names; an id the catalogue does not name stays as it is. */
+export function scopeNames(
+  datasetId: string | null | undefined,
+  productKeys: readonly string[],
+  datasets: readonly ObservationDatasetOut[] | undefined,
+): { dataset: string | null; products: string[] } {
+  const own = datasets?.find((d) => d.dataset_id === datasetId)
+  const product = (key: string) =>
+    (own ?? datasets?.find((d) => d.product_keys.some((p) => p.product_key === key)))?.product_keys.find(
+      (p) => p.product_key === key,
+    )?.label || key
+  return { dataset: datasetId ? (own?.label ?? datasetId) : null, products: productKeys.map(product) }
 }

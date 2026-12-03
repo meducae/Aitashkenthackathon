@@ -366,7 +366,7 @@ def test_demo_results_never_share_a_block_with_real_ones() -> None:
         B,
         demo,
     )
-    assert any("Namuna maʼlumot" in r for r in reasons) and not any("data classes" in r for r in reasons)
+    assert any("Namuna ma’lumot" in r for r in reasons) and not any("data classes" in r for r in reasons)
     alone = {"type": "summary", "text": "Bitta manba.", "refs": [{"result_id": "res-demo"}]}
     assert validate_block(alone, scope(demo)).text == "Bitta manba."
 
@@ -437,7 +437,7 @@ def test_a_demo_result_keeps_its_flag_through_storage_the_api_and_exports(engine
     )  # the flag's carrier never leaks into the method
     assert (
         export._result_json(loaded[demo.result_id])["data_class_label"]
-        == "Sintetik baholash · Namuna maʼlumot"
+        == "Sintetik baholash · Namuna ma’lumot"
     )
     assert export._result_json(loaded[real.result_id])["data_class_label"] == "Kuzatilgan · ochiq manba"
 
