@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -257,3 +258,23 @@ def test_quarantined_and_out_of_window_rows_never_reach_a_snapshot(
         "tuman-kuzatuv.csv: 81 ta yozuv kiritilmadi. Karantin:" in district_notes
         and "robots.txt" in district_notes
     )
+
+
+def test_siat_sugar_is_the_source_line_converted_to_its_catalogue_unit(built: Any) -> None:
+    """Pinned against data/reference/siat-3780-2026-11-16.csv line 42 («073,Shakar», 2026-M10 = 12211.0). The dataset
+    states 'O‘lchov birligi: 1 kg so‘mda', so 12 211 so‘m/kg is stored exactly as 12 211 000 in sugar's catalogue unit,
+    so‘m/t, and labelled so: neither a ×1000 slip nor a wrong label."""
+    import csv
+
+    path = get_settings().reference_dir / "siat-3780-2026-11-16.csv"
+    with path.open(encoding="utf-8-sig") as f:
+        reader = csv.reader(f)
+        header = next(reader)
+        line = next(r for r in reader if r[0] == "073")
+    assert reader.line_num == 42 and line[1] == "Shakar" and line[header.index("2026-M10")] == "12211.0"
+    stored = _q(
+        built.path,
+        "SELECT price, unit, price_unit_label FROM obs.price_observations "
+        "WHERE dataset_id = 'siat_3780' AND product_id = 'sugar' AND obs_date = DATE '2026-10-01'",
+    )
+    assert stored == [(Decimal("12211000"), "t", "so‘m/t")]

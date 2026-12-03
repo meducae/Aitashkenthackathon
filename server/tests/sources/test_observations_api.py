@@ -73,7 +73,7 @@ def test_datasets_for_a_product(client: Any, users: Any, snapshot: str) -> None:
     )  # fmt: skip
     assert [t["price_type"] for t in uzex["price_types"] if t["primary"]] == ["range"]
     assert uzex["price_unit_label"] == "so‘m/t" and "uzex.uz" in uzex["source_url"]
-    assert ds["narxstat_weekly"]["price_unit_label"] == "so‘m/t"  # from 'birlik' kg
+    assert ds["narxstat_weekly"]["price_unit_label"] == "so‘m/kg"  # 'birlik' kg, as published (stored per t)
     every = {d["dataset_id"]: d for d in client.get(f"{BASE}/datasets").json()}
     assert every["siat_3780"]["price_unit_label"].startswith("birliklar har xil")  # kg, l and 10 dona overall
     # district and region averages (district_aggregate, region_aggregate) are statistics, never sellers
@@ -396,14 +396,17 @@ def test_regions_one_week_across_regions_and_districts(client: Any, users: Any, 
     assert [c["name"] for c in table["columns"]][:3] == ["region_id", "region", "value"]
     rows = {r[0]: r for r in table["rows"]}
     assert len(rows) == 14  # every region, empty where the source gives no value
-    tsh = rows["toshkent_shahri"]  # so‘m/kg from the source x 1000 = so‘m/t
-    assert (tsh[2], tsh[3], tsh[4], tsh[5]) == ("12419264.0693", "12335930.7359", "83333.3334", "0.68")
+    tsh = rows[
+        "toshkent_shahri"
+    ]  # shown in the source's own unit, so‘m/kg (stored per t; observations/units.py)
+    assert (tsh[2], tsh[3], tsh[4], tsh[5]) == ("12419.2640693", "12335.9307359", "83.3333334", "0.68")
+    assert next(c for c in table["columns"] if c["name"] == "value")["unit"] == "so‘m/kg"
     assert rows["andijon"][2] is None and rows["andijon"][6] == 0
     facts = {f["name"]: f["value"] for f in out["facts"]}
     assert (facts["units_with_data"], facts["available_from"]) == (1, "2026-11-30")
     # one fixed domain over every period of the series at this level (maps and replays)
     assert (facts["series_value_min"], facts["series_value_max"], facts["series_change_pct_abs_max"]) == (
-        "12335930.7359", "12419264.0693", "0.68",
+        "12335.9307359", "12419.2640693", "0.68",
     )  # fmt: skip
     assert any("13 ta hududda" in s for s in out["quality"]["limitations"])
     # the same number as the region's series for that week
@@ -414,7 +417,7 @@ def test_regions_one_week_across_regions_and_districts(client: Any, users: Any, 
     # the source's own text, unit and published Wednesday beside the snapshot value (one observation, one cell)
     named = dict(zip([c["name"] for c in table["columns"]], tsh, strict=True))
     assert named["published_unit"] == "so‘m/kg" and named["source_day"] == "2026-11-25"
-    assert named["published_value"] == "12419.264069264069"  # verbatim; so‘m/kg x 1000 = the so‘m/t value
+    assert named["published_value"] == "12419.264069264069"  # verbatim; the shown value is it, rounded
     assert named["previous_source_day"] == "2026-11-18" and named["observation_id"].startswith("1726:")
     assert Decimal(named["published_change"]) == Decimal(named["published_value"]) - Decimal(
         named["previous_published_value"]
@@ -431,7 +434,7 @@ def test_regions_one_week_across_regions_and_districts(client: Any, users: Any, 
     assert (out["params"]["level"], out["params"]["period"]) == ("district", "2026-11-23")
     [yashnobod] = [r for r in out["tables"][0]["rows"] if "Yashnobod" in r[1]]
     assert (yashnobod[2], yashnobod[4], yashnobod[5], yashnobod[7]) == (
-        "toshkent_shahri", "12916666.6667", "13000000", "-0.64",
+        "toshkent_shahri", "12916.6666667", "13000", "-0.64",
     )  # fmt: skip
     district = dict(zip([c["name"] for c in out["tables"][0]["columns"]], yashnobod, strict=True))
     assert (district["published_unit"], district["source_day"], district["previous_source_day"]) == (

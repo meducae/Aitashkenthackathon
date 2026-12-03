@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import zipfile
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -91,6 +92,11 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
     )
     assert all(f["received_by"] is None for f in files if f["origin"] != "upload")  # nobody uploaded a seed
     fresh = client.get(f"{BASE}/freshness").json()
+    for f in fresh:  # the stale note reads in words with a dd.mm.yyyy date, never «P7D» or an ISO date
+        if f["status"] == "stale":
+            assert re.fullmatch(
+                r"Oxirgi kuzatuv \d{2}\.\d{2}\.\d{4}; kutilgan davriylik: [a-z‘ ]+\.", f["note"]
+            ), f
     assert {f["source_id"]: f["status"] for f in fresh}["price_observation_csv"] == "static"
     fiscal = sources["soliq_fiscal"]  # a documented prerequisite, not an integration
     assert fiscal["integration_state"] == "awaiting_authorization" and fiscal["files_ingested"] == 0

@@ -30220,6 +30220,17 @@
       ],
       "title": "District"
      },
+     "place": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Place"
+     },
      "unit": {
       "anyOf": [
        {
