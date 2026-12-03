@@ -684,3 +684,30 @@
 .noticeLine {
   display: block;
 }
+
+/* Next steps of the demo path (frames 4–6): links only, set like the journal's footnotes. */
+
+.demoPath {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  padding: var(--tz-space-4) var(--tz-space-5);
+  border: 1px dashed var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-xl);
+  background: var(--tz-color-surface);
+}
+
+.demoPathList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demoPathList li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+}
