@@ -10,6 +10,7 @@ import { ready as enterprises } from './enterprises/routes'
 import { ready as explanation } from './explanation/routes'
 import { ready as fiscal } from './fiscal/routes'
 import { ready as goods } from './goods/routes'
+import { ready as hypotheses } from './hypotheses/routes'
 import { ready as local } from './local/routes'
 import { ready as monitoring } from './monitoring/routes'
 import { ready as simulator } from './simulator/routes'
@@ -27,6 +28,8 @@ export const AREA_READY: Record<string, boolean> = {
   '/hududlar': local,
   '/simulyator': simulator,
   '/tekshiruvlar': cases,
+  // The terminal's Replay mode (directive 11); /tekshiruvlar/:id/gipotezalar is a case sub-route, ready with cases.
+  '/qayta-korish': hypotheses,
   '/ai-analyst': analyst,
   '/manbalar': sources,
   '/cheklar': fiscal,

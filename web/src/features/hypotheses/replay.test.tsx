@@ -5,6 +5,8 @@ import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import { useState } from 'react'
 import { MarketReplayBlock, REPLAY_LABEL, REPLAY_STEP_MS, replayView, type ReplayLike } from './blocks'
+import { AREA_READY } from '../registry'
+import { TERMINAL_MODES, isModeAvailable } from '../../workspace/terminal/modes'
 import { annotationsOf, axisRange, buildReplayCrossSection, buildReplayTimeline, focusOf, issuesOn, markedOn, recordedDates, snapToRecorded } from './blocks/replay'
 
 vi.mock('../../charts/PriceChart', () => ({
@@ -376,5 +378,13 @@ describe('MarketReplayBlock driven by the terminal state', () => {
     act(() => vi.advanceTimersByTime(REPLAY_STEP_MS))
     expect(readout().textContent).toContain('2 / 4')
     expect(screen.getByRole('button', { name: 'To‘xtatish' })).toBeTruthy()
+  })
+})
+
+describe('the Replay mode in production', () => {
+  it('is offered by the terminal outside development, since the area is ready', () => {
+    const replay = TERMINAL_MODES.find((m) => m.id === 'replay')
+    expect(replay?.path).toBe('/qayta-korish')
+    expect(isModeAvailable(replay!, AREA_READY, false)).toBe(true)
   })
 })
