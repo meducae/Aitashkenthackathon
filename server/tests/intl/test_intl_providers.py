@@ -83,7 +83,9 @@ def test_without_a_verified_foreign_price_the_provider_computes_nothing(
     monkeypatch.setattr(service, "benchmarks", fail)
     out = watch(demo_only, monkeypatch)
     assert [p.status for p in out.providers] == ["ok"]
-    assert any(r.group == "observed" for g in out.groups for r in g.rows)  # the matched products are on screen
+    assert any(
+        r.group == "observed" for g in out.groups for r in g.rows
+    )  # the matched products are on screen
     assert all(r.benchmark is None for g in out.groups for r in g.rows)
 
 

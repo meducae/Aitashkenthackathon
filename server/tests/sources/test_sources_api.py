@@ -94,7 +94,9 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
     assert {f["source_id"]: f["status"] for f in fresh}["price_observation_csv"] == "static"
     fiscal = sources["soliq_fiscal"]  # a documented prerequisite, not an integration
     assert fiscal["integration_state"] == "awaiting_authorization" and fiscal["files_ingested"] == 0
-    note = fiscal["integration_note"]  # the prerequisite in plain Uzbek, no internal GAPS references on screen
+    note = fiscal[
+        "integration_note"
+    ]  # the prerequisite in plain Uzbek, no internal GAPS references on screen
     assert "kirish huquqi" in note and "GAPS" not in note and fiscal["freshness"]["status"] == "never"
 
 
