@@ -116,6 +116,7 @@
   background: transparent;
   color: var(--tz-shell-text-2);
   font: var(--tz-type-caption);
+  font-variant-numeric: tabular-nums;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -597,6 +598,7 @@
   background: transparent;
   color: var(--tz-color-ink-3);
   font: var(--tz-type-label);
+  font-variant-numeric: tabular-nums;
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -666,6 +668,7 @@
 
 .sheetTitle {
   font: var(--tz-type-h3);
+  font-variant-numeric: tabular-nums;
 }
 
 .sheet .menuButton {
@@ -675,6 +678,7 @@
 .sheetGroupLabel {
   margin: 0 0 var(--tz-space-1);
   font: var(--tz-type-label);
+  font-variant-numeric: tabular-nums;
   color: var(--tz-color-ink-3);
 }
 
@@ -696,6 +700,7 @@
   border-radius: var(--tz-radius-md);
   color: var(--tz-color-ink);
   font: var(--tz-type-nav);
+  font-variant-numeric: tabular-nums;
   text-decoration: none;
 }
 
