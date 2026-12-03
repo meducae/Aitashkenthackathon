@@ -247,6 +247,44 @@ describe('EntityPage', () => {
     renderAt('/korxonalar/E5?dataset=retail_shelf&product=sugar')
     expect(await screen.findByRole('heading', { name: 'Bu do‘kon uchun kuzatuv yuklanmagan' })).toBeTruthy()
     expect(screen.queryByText(/Narx qarorlari \(/)).toBeNull()
+    // Directive 06 frame 5: the upload action for a retail store (the retail page's upload panel).
+    expect(screen.getByRole('link', { name: 'Narx kuzatuvlarini yuklash' }).getAttribute('href')).toBe('/chakana?yuklash=1')
+  })
+
+  it('opens the stores of one district from the district evidence flow (directive 06 frame 5)', async () => {
+    stubApi(routes)
+    renderAt('/korxonalar?dataset=retail_shelf&product=sugar&district=Yashnobod')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    const rail = await screen.findByRole('navigation', { name: 'Birliklar ro‘yxati' })
+    const links = within(rail).getAllByRole('link')
+    expect(links.map((a) => a.textContent)).toEqual(['Do‘kon 1']) // Do‘kon 2 states no district
+    expect(links[0].getAttribute('href')).toBe('/korxonalar/E1?dataset=retail_shelf&product=sugar&district=Yashnobod')
+    expect(screen.getByText('Tuman: Yashnobod')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Barcha tumanlar' }).getAttribute('href')).toBe('/korxonalar?dataset=retail_shelf&product=sugar')
+  })
+
+  it('says when a district has no store with its own prices', async () => {
+    stubApi(routes)
+    renderAt('/korxonalar?dataset=retail_shelf&product=sugar&district=Chilonzor')
+    expect(await screen.findByRole('heading', { name: 'Chilonzor tumanida o‘z narx qatori bor birlik yo‘q' })).toBeTruthy()
+  })
+
+  it('opens the dataset’s primary price type when the unit has several, and offers the switch', async () => {
+    const units = unitsResult()
+    units.tables![0].rows = units.tables![0].rows.map((r) => (r[0] === 'E1' ? r.map((v, i) => (i === 6 ? 'retail_avg, retail_shelf' : v)) : r))
+    const calls = stubApi((url) =>
+      url.pathname.endsWith('/decision-history') && !url.searchParams.get('price_type')
+        ? { status: 422, body: { title: 'x', status: 422, detail: 'Narx turini tanlang.', code: 'price_type_required', known: 'retail_avg, retail_shelf' } }
+        : url.pathname.endsWith('/market-dna/units')
+          ? { body: units }
+          : routes(url),
+    )
+    renderAt(path)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    const histories = calls.filter((u) => u.pathname.endsWith('/decision-history')).map((u) => u.searchParams.get('price_type'))
+    expect(histories).toEqual([null, 'retail_shelf']) // the primary type, never both at once
+    expect(screen.getByText(/Shakar · Javon narxi/)).toBeTruthy() // the type's label, not its code
+    expect(screen.getAllByText('Narx turi').length).toBeGreaterThan(0) // the switch to the unit's other type
   })
 
   it('asks for a price type when the unit has several, never mixing them', async () => {
