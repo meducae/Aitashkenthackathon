@@ -10,22 +10,6 @@ import type {
   MarketWatchRow,
   MarketWatchValue,
 } from './types'
-import type { TerminalState } from '../../workspace/terminal'
-
-/** The registry the ticker follows: the essential goods (directive 11 §8), resolved by the read model. */
-export const TICKER_REGISTRY = 'essential_goods' as const
-
-/** The read-model request for the terminal state: its market, place, dataset and origin (decision 62). */
-export function tickerQuery(state: TerminalState): MarketWatchQuery {
-  const query: MarketWatchQuery = { registry: TICKER_REGISTRY }
-  if (state.market) query.market = state.market
-  if (state.region) query.region = state.region
-  if (state.district) query.district = state.district
-  if (state.dataset_id) query.dataset_id = state.dataset_id
-  // The read model knows observed and synthetic rows; a simulation's own prices are not market rows.
-  if (state.origin === 'observed' || state.origin === 'synthetic') query.origin = state.origin
-  return query
-}
 
 export const MARKET_WATCH_PATH = '/api/v1/observations/market-watch'
 
