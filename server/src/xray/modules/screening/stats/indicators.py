@@ -15,10 +15,9 @@ from __future__ import annotations
 import math
 import statistics
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import date
 
-from xray.contracts.analytics import AnalyticsContext
+from xray.contracts.analytics import AnalyticsContext, RollingIndicatorsRequest
 from xray.contracts.results import AnalyticResult, QualityReport
 from xray.contracts.results import ColumnRole as Role
 from xray.contracts.results import ColumnType as Type
@@ -40,18 +39,6 @@ from xray.modules.screening.stats.obs_series import (
 )
 
 KIND = "rolling_indicators"
-
-
-@dataclass(frozen=True)
-class IndicatorQuery:
-    dataset_id: str
-    product_key: str
-    price_type: str | None = None  # required when the product has several price types
-    entity_id: str | None = None  # None: the market series of the dataset
-    freq: str | None = None  # None: the finest frequency the series supports (never finer than its source)
-    window: int = 4  # grid periods per window
-    date_from: date | None = None
-    date_to: date | None = None
 
 
 def rolling(
@@ -76,7 +63,7 @@ def rolling(
     return mean, median, vol
 
 
-def _price_type(con: object, q: IndicatorQuery) -> str:
+def _price_type(con: object, q: RollingIndicatorsRequest) -> str:
     types = price_types(con, q.dataset_id, q.product_key)  # type: ignore[arg-type]
     if not types:
         raise UnprocessableData(
@@ -101,7 +88,7 @@ def _price_type(con: object, q: IndicatorQuery) -> str:
     return q.price_type
 
 
-def rolling_indicators(ctx: AnalyticsContext, q: IndicatorQuery) -> AnalyticResult:
+def rolling_indicators(ctx: AnalyticsContext, q: RollingIndicatorsRequest) -> AnalyticResult:
     con = ctx.duck()
     info = require_dataset(con, q.dataset_id)
     price_type = _price_type(con, q)

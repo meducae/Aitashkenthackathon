@@ -1129,6 +1129,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analysis/rolling-indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Moving average, rolling median and rolling volatility of an observed price series; a window with an unobserved period gives no value. */
+        get: operations["rolling_indicators_api_v1_analysis_rolling_indicators_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analysis/forecast": {
         parameters: {
             query?: never;
@@ -15258,6 +15275,44 @@ export interface operations {
                 reliability?: components["schemas"]["Reliability"];
                 freq?: components["schemas"]["Freq"];
                 min_move_pct?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rolling_indicators_api_v1_analysis_rolling_indicators_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                product_key: string;
+                price_type?: string | null;
+                entity_id?: string | null;
+                freq?: ("day" | "week" | "month") | null;
+                window?: number;
+                date_from?: string | null;
+                date_to?: string | null;
             };
             header?: never;
             path?: never;

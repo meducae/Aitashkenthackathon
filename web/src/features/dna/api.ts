@@ -28,6 +28,15 @@ export interface HistoryQuery {
   entity_id: string
   product_key: string
   price_type: string | null
+  as_of?: string | null // only the rows known by then (a terminal replay frame)
+}
+
+export interface ParametersQuery {
+  dataset_id: string
+  entity_id: string
+  product_key: string
+  price_type: string | null
+  as_of: string | null
 }
 
 /** No analytical snapshot exists yet (503 no_snapshot): a state of the deployment, not a transient error. */
@@ -51,6 +60,7 @@ export const dnaKeys = {
   history: (q: HistoryQuery) => ['market-dna', 'decision-history', q] as const,
   profiles: (entityId: string, datasetId: string) => ['market-dna', 'profiles', entityId, datasetId] as const,
   explanation: (id: string) => ['price-explanations', id] as const,
+  parameters: (q: ParametersQuery) => ['market-dna', 'parameters', q] as const,
 }
 
 export function useObservationDatasets() {
@@ -113,4 +123,18 @@ export function useCreateExplanation() {
     },
     onSuccess: (run) => client.setQueryData(dnaKeys.explanation(run.id), run),
   })
+}
+
+/** The unit's stored DNA parameter set known by `as_of` (GET /market-dna/parameters, decision 42); a 404 means none. */
+export function useParameterSet(query: ParametersQuery | null) {
+  return useQuery({
+    queryKey: dnaKeys.parameters(query ?? { dataset_id: '', entity_id: '', product_key: '', price_type: null, as_of: null }),
+    queryFn: () => getJson<DnaProfileOut>('/api/v1/market-dna/parameters', { ...query }),
+    enabled: query !== null,
+    retry,
+  })
+}
+
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiProblem && error.status === 404
 }

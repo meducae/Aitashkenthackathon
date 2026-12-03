@@ -278,6 +278,13 @@ describe('ExplanationPage', () => {
     expect(screen.getByRole('link', { name: 'Kuzatilgan narxlar bilan ochish' }).getAttribute('href')).toBe('/narx-izohi/run-1')
   })
 
+  it('names the source its terms require on the run page (decision 54)', async () => {
+    const uzex = [{ ...DATASETS[0], source_url: 'https://www.uzex.uz/Trade/OffersMonitoring' }, ...DATASETS.slice(1)]
+    stubApi((call) => (call.url.pathname.endsWith('/observations/datasets') ? { body: uzex } : api()(call)))
+    renderAt('/narx-izohi/run-1')
+    expect((await screen.findByRole('link', { name: 'www.uzex.uz' })).getAttribute('href')).toBe('https://www.uzex.uz/Trade/OffersMonitoring')
+  })
+
   it('says when the run does not exist', async () => {
     stubApi(api())
     renderAt('/narx-izohi/nope')
