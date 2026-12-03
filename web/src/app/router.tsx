@@ -21,6 +21,7 @@ import { terminalRoutes } from '../features/terminal/routes'
 import { uzexRoutes } from '../features/uzex/routes'
 import { DesignPageLazy } from '../pages/DesignPageLazy'
 import { IntroPage } from '../pages/IntroPage'
+import { RouteError } from '../workspace/RouteError'
 import { LoginPageLazy, WorkspaceHomeLazy, WorkspaceRootLazy } from './lazyRoots'
 
 
@@ -40,28 +41,34 @@ export const routes: RouteObject[] = [
   {
     element: <WorkspaceRootLazy />,
     children: [
-      { path: '/ish', element: <WorkspaceHomeLazy /> },
-      ...monitoringRoutes,
-      ...terminalRoutes,
-      ...uzexRoutes,
-      ...goodsRoutes,
-      ...enterprisesRoutes,
-      ...explanationRoutes,
-      ...localRoutes,
-      ...simulatorRoutes,
-      ...casesRoutes,
-      ...hypothesesRoutes,
-      ...analystRoutes,
-      ...sourcesRoutes,
-      ...fiscalRoutes,
-      ...adminRoutes,
-      // Routes of the first plan keep working.
-      { path: '/bozor', element: <Navigate to="/monitoring" replace /> },
-      { path: '/tahlil', element: <Navigate to="/uzex" replace /> },
-      { path: '/signallar', element: <Navigate to="/monitoring" replace /> },
-      { path: '/signallar/:signalId', element: <Navigate to="/monitoring" replace /> },
-      { path: '/mahsulot/:key', element: <Navigate to="/tovarlar" replace /> },
-      { path: '/sotuvchi/:inn', element: <Navigate to="/korxonalar" replace /> },
+      {
+        // An error in one view stays in that view, inside the workspace layout, with a reload (RouteError).
+        errorElement: <RouteError />,
+        children: [
+          { path: '/ish', element: <WorkspaceHomeLazy /> },
+          ...monitoringRoutes,
+          ...terminalRoutes,
+          ...uzexRoutes,
+          ...goodsRoutes,
+          ...enterprisesRoutes,
+          ...explanationRoutes,
+          ...localRoutes,
+          ...simulatorRoutes,
+          ...casesRoutes,
+          ...hypothesesRoutes,
+          ...analystRoutes,
+          ...sourcesRoutes,
+          ...fiscalRoutes,
+          ...adminRoutes,
+          // Routes of the first plan keep working.
+          { path: '/bozor', element: <Navigate to="/monitoring" replace /> },
+          { path: '/tahlil', element: <Navigate to="/uzex" replace /> },
+          { path: '/signallar', element: <Navigate to="/monitoring" replace /> },
+          { path: '/signallar/:signalId', element: <Navigate to="/monitoring" replace /> },
+          { path: '/mahsulot/:key', element: <Navigate to="/tovarlar" replace /> },
+          { path: '/sotuvchi/:inn', element: <Navigate to="/korxonalar" replace /> },
+        ],
+      },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

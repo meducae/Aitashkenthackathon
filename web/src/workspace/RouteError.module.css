@@ -1,0 +1,50 @@
+.root {
+  display: grid;
+  justify-items: start;
+  gap: var(--tz-space-2);
+  max-width: 40rem;
+  margin: var(--tz-space-6) auto;
+  padding: var(--tz-space-5);
+  border: 1px solid var(--tz-color-border);
+  border-inline-start: 3px solid var(--tz-color-critical);
+  border-radius: var(--tz-radius-sm);
+  background: var(--tz-color-surface);
+}
+
+.title {
+  margin: 0;
+  font: var(--tz-type-h3);
+  color: var(--tz-color-ink);
+}
+
+.text,
+.detail {
+  margin: 0;
+  color: var(--tz-color-ink-2);
+}
+
+.detail {
+  font-family: var(--tz-font-mono);
+  font-size: var(--tz-text-xs);
+  color: var(--tz-color-ink-3);
+}
+
+.button {
+  margin-top: var(--tz-space-2);
+  padding: var(--tz-space-2) var(--tz-space-4);
+  border: 0;
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-primary-fill);
+  color: var(--tz-color-on-primary);
+  font: var(--tz-type-button);
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--tz-color-primary-hover);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
