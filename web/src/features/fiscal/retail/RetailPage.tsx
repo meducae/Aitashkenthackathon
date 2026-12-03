@@ -79,7 +79,7 @@ function DemoBanner({ canUpload, onUpload }: { canUpload: boolean; onUpload: () 
           </h2>
         </div>
         <p className={styles.demoText}>
-          NAMUNA- tarmoqlari, GS1 namoyish prefiksi (952) shtrix-kodlari va to‘qima narxlar ish maydoni qanday ishlashini
+          NAMUNA- tarmoqlari, GS1 namoyish prefiksi (952) shtrix-kodlari va sintetik narxlar ish maydoni qanday ishlashini
           ko‘rsatadi: identifikatsiya, aksiyalar va mavjudlik haqiqiy dvigatellarda hisoblangan. Hech bir chakana manba
           ma’lumot yig‘ishga ruxsat bermagan; tarmoq yuborgan ruxsatli eksport yuklangach, keyingi snapshotda namuna
           o‘rnini u egallaydi.
