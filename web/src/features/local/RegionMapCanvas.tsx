@@ -5,7 +5,7 @@
  */
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { createChoropleth, loadBoundaries, setAreaState } from './choropleth'
+import { createChoropleth, loadBoundaries, setAreaState, setFillScale, type FillScale } from './choropleth'
 import { REGION_BOUNDARIES_SHA256, REGION_BOUNDARIES_URL, regionByRelation } from './regions'
 import styles from './Local.module.css'
 
@@ -25,12 +25,16 @@ export interface RegionMapCanvasProps {
   onHover: (soato: string | null, point: { x: number; y: number } | null) => void
   onFailure: (reason: string) => void
   onVerified: (verified: boolean | null) => void
+  /** The fill's ramp (the layer's scale); default sequential. */
+  scale?: FillScale
 }
 
-export default function RegionMapCanvas({ regions, selected, focused, onSelect, onHover, onFailure, onVerified }: RegionMapCanvasProps) {
+export default function RegionMapCanvas({ regions, selected, focused, onSelect, onHover, onFailure, onVerified, scale = 'sequential' }: RegionMapCanvasProps) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const [loaded, setLoaded] = useState(false)
+  // The ramp the map was built with (sequential); switched only when a layer asks for another.
+  const applied = useRef<FillScale>('sequential')
   const select = useEffectEvent((soato: string) => onSelect(soato))
   const hover = useEffectEvent((soato: string | null, point: { x: number; y: number } | null) => onHover(soato, point))
   const fail = useEffectEvent((reason: string) => onFailure(reason))
@@ -62,6 +66,7 @@ export default function RegionMapCanvas({ regions, selected, focused, onSelect, 
             return
           }
           const current = instance
+          applied.current = 'sequential'
           current.on('load', () => setLoaded(true))
           map.current = current
         },
@@ -87,5 +92,12 @@ export default function RegionMapCanvas({ regions, selected, focused, onSelect, 
     }
   }, [regions, selected, focused, loaded])
 
-  return <div ref={container} className={styles.mapCanvas} />
+  useEffect(() => {
+    const current = map.current
+    if (!current || !loaded || !container.current || applied.current === scale) return
+    setFillScale(current, container.current, scale)
+    applied.current = scale
+  }, [scale, loaded])
+
+  return <div ref={container} className={styles.mapCanvas} data-scale={scale} />
 }
