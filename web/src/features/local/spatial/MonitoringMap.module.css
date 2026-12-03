@@ -3,6 +3,8 @@
   display: grid;
   gap: var(--tz-space-2);
   min-width: 0;
+  /* A scroll into view (keyboard focus, a link) stops below the workspace's sticky top bar. */
+  scroll-margin-top: 4rem;
 }
 
 /* The selected region (or the country) in HTML, readable on a projector and in a screenshot. */
@@ -127,7 +129,12 @@
   display: none;
 }
 
-/* The capital's callout: the label stands off the map with a thin leader to the city. */
+/* The capital's callout: the label stands off the map with a thin leader to the city, on an opaque surface so the
+   leader never shows through its text. */
+.label[data-callout='true'] {
+  background: var(--tz-color-surface);
+}
+
 .leader {
   position: absolute;
   top: 50%;
@@ -228,7 +235,6 @@
   width: 0.875rem;
   height: 0.875rem;
   border: 1px solid var(--tz-color-border-strong);
-  border-radius: 2px;
 }
 
 /* Every region, readable and selectable (the keyboard path; the map's labels are aria-hidden). */

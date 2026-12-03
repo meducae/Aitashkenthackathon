@@ -62,8 +62,9 @@ describe('MonitoringMap (the Monitoring screen’s map)', () => {
     // While the week loads the card says so and no region claims «kuzatuv yo‘q»; then the country card.
     expect(await screen.findByText('O‘zbekiston · Shakar')).toBeTruthy()
     expect(within(list).getByRole('button', { name: /^Namangan/ }).textContent).toContain('−1,16%')
-    // jsdom has no WebGL: the same values on the 2D map, and it says so.
-    expect(screen.getByText('3D xarita ko‘rsatilmadi')).toBeTruthy()
+    // jsdom has no WebGL: the 2D map cannot draw either, so its own notice and table are the one fallback.
+    expect(screen.getByText('Xarita ko‘rsatilmadi')).toBeTruthy()
+    expect(screen.queryByText('3D xarita ko‘rsatilmadi')).toBeNull()
     // The fixed scale: the series bound, the same for every week; the base slab is not data.
     const legend = screen.getByText(/^Balandlik:/)
     expect(legend.textContent).toContain('1,80%')

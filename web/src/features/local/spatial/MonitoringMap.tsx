@@ -187,9 +187,12 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
       ) : null}
       {failure ? (
         <>
-          <Notice tone="info" title="3D xarita ko‘rsatilmadi" live="off">
-            {failure} Quyida xuddi shu qiymatlar va sinflar ikki o‘lchamda.
-          </Notice>
+          {/* Without WebGL the 2D map cannot draw either: its own notice and table are the one fallback. */}
+          {webglAvailable() ? (
+            <Notice tone="info" title="3D xarita ko‘rsatilmadi" live="off">
+              {failure} Quyida xuddi shu qiymatlar va sinflar ikki o‘lchamda.
+            </Notice>
+          ) : null}
           <RegionMap
             values={values}
             title={`${short} · ${week ?? ''}`}
