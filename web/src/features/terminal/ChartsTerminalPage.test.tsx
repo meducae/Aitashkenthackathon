@@ -123,6 +123,47 @@ describe('Price terminal (/grafik)', () => {
     expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|sugar|range_min|null')
   })
 
+  it('draws a reported minimum and maximum as a band by default, never as candles', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://localhost')
+        const base = seriesResult()
+        const body = url.pathname.endsWith('/observations/datasets')
+          ? DATASETS
+          : {
+              ...base,
+              tables: [
+                {
+                  ...base.tables![0],
+                  columns: [
+                    { name: 'period', type: 'date', role: 'dimension', label_uz: 'Davr' },
+                    { name: 'value_min', type: 'decimal', role: 'measure', label_uz: 'Minimal narx', unit: null },
+                    { name: 'value_max', type: 'decimal', role: 'measure', label_uz: 'Maksimal narx', unit: null },
+                  ],
+                  rows: [
+                    ['2026-11-27', '378202', '378300'],
+                    ['2026-11-28', null, null],
+                    ['2026-11-30', '378182', '378182'],
+                  ],
+                },
+              ],
+            }
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+    renderAt('/grafik')
+    await screen.findByRole('img')
+    expect(charts.at(-1)).toMatchObject({
+      kind: 'range',
+      unit: null,
+      range: [
+        { time: '2026-11-27', min: 378202, max: 378300 },
+        { time: '2026-11-30', min: 378182, max: 378182 },
+      ],
+    })
+  })
+
   it('shows the synthetic sample only in its own origin, and no simulation at all', async () => {
     stubApi()
     const { unmount } = renderAt('/grafik?origin=synthetic')

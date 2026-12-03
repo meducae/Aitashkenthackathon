@@ -16,7 +16,7 @@ import { FREQ, MARKET_TYPE, seriesRequest, seriesUnit } from '../goods/model'
 import { useObservationCatalogue } from '../monitoring/api'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
 import { ResultLimitations } from '../shared/ResultLimitations'
-import { priceSeries } from '../shared/seriesChart'
+import { priceRange, priceSeries } from '../shared/seriesChart'
 import styles from './ChartsTerminal.module.css'
 import { datasetsForOrigin, resolveSelection } from './model'
 
@@ -48,6 +48,8 @@ export default function ChartsTerminalPage() {
   const seriesQ = useObservationSeries(request)
   const result = seriesQ.data
   const lines = result ? priceSeries(result) : null
+  // A reported minimum and maximum are a band (the default view of such a series), never candles.
+  const band = result ? priceRange(result) : []
   const unit = seriesUnit(result, dataset?.price_unit_label ?? null)
 
   const controls = (
@@ -127,7 +129,9 @@ export default function ChartsTerminalPage() {
           series={lines}
           unit={unit === 'birlik ko‘rsatilmagan' ? null : (unit ?? null)}
           disclosure={{ source: result.context.dataset_label || dataset.label, frequency: FREQ[dataset.freq].toLowerCase() }}
-          kind={state.chart}
+          showTitle={false}
+          range={band}
+          kind={state.chart ?? (band.length > 0 ? 'range' : null)}
           onKindChange={(chart) => update({ chart })}
           interval={state.range}
           from={state.from}
@@ -159,8 +163,14 @@ export default function ChartsTerminalPage() {
                       data-current={current || undefined}
                       onClick={() => !current && update({ product_key: k.product_key })}
                     >
-                      <span className={styles.watchName}>{k.label}</span>
-                      {k.spec_label && <span className={styles.watchSpec}>{k.spec_label}</span>}
+                      <span className={styles.watchName} title={k.label}>
+                        {k.label}
+                      </span>
+                      {k.spec_label && (
+                        <span className={styles.watchSpec} title={k.spec_label}>
+                          {k.spec_label}
+                        </span>
+                      )}
                     </button>
                   </li>
                 )
@@ -177,7 +187,7 @@ export default function ChartsTerminalPage() {
       watch={watch}
       canvas={{
         title: 'Narx grafigi',
-        subject: key && dataset ? `${key.label} · ${dataset.label}` : undefined,
+        subject: key && dataset ? <span title={`${key.label} · ${dataset.label}`}>{`${key.label} · ${dataset.label}`}</span> : undefined,
         content: canvas,
       }}
       dock={

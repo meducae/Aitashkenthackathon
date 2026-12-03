@@ -10,7 +10,7 @@ import { ResultChart } from '../../charts/ResultChart'
 import { Disclosure, ErrorState, Notice, Select, Skeleton } from '../../design-system/components'
 import { formatDate } from '../../lib/format'
 import type { ChartKind, Range } from '../../workspace/terminal/state'
-import { priceSeries } from '../shared/seriesChart'
+import { priceRange, priceSeries } from '../shared/seriesChart'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
 import { ResultLimitations } from '../shared/ResultLimitations'
 import { HypothesisEntry } from '../hypotheses/entry'
@@ -43,6 +43,7 @@ export function ProductSeries({ dataset, compact = false }: { dataset: Observati
   const result = seriesQ.data
   const chart = result ? seriesChart(result, `${dataset.dataset_id}:${productKey}:${priceType}`) : null
   const lines = result && !compact ? priceSeries(result) : null
+  const band = result && !compact ? priceRange(result) : []
   // The unit of the series drawn (its price column); the dataset-level label is null when its keys differ in unit.
   const unit = seriesUnit(result, dataset.price_unit_label)
   // keepPreviousData: the previous series stays while the next one loads; it is dimmed and marked busy meanwhile.
@@ -86,7 +87,8 @@ export function ProductSeries({ dataset, compact = false }: { dataset: Observati
             series={lines}
             unit={unit === 'birlik ko‘rsatilmagan' ? null : (unit ?? null)}
             disclosure={{ source: result.context.dataset_label || dataset.label, frequency: FREQ[dataset.freq].toLowerCase() }}
-            kind={kind}
+            range={band}
+            kind={kind ?? (band.length > 0 ? 'range' : null)}
             onKindChange={setKind}
             interval={interval}
             onIntervalChange={setInterval}

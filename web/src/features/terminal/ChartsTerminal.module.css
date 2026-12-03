@@ -20,10 +20,9 @@
 .watchRow {
   all: unset;
   box-sizing: border-box;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--tz-space-2);
+  display: grid;
+  gap: 2px;
+  text-align: start;
   width: 100%;
   padding: var(--tz-space-2) var(--tz-space-3);
   border-inline-start: 2px solid transparent;
@@ -54,7 +53,10 @@
 }
 
 .watchSpec {
-  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--tz-color-ink-3);
   font-size: var(--tz-text-xs);
 }

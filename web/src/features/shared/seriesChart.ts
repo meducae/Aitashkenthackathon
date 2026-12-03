@@ -1,6 +1,6 @@
 /** chart.v1 descriptors for observed series results (one dataset, one series, as the API returns them). */
 import type { AnalyticResult, ChartDescriptor, ResultTable } from '../../api/generated/contracts'
-import type { PriceSeries } from '../../charts/PriceChart'
+import type { PriceRangePoint, PriceSeries } from '../../charts/PriceChart'
 
 /**
  * A chart.v1 line descriptor for an observed series table: the date dimension on x, each price measure on y (a range
@@ -65,4 +65,25 @@ export function priceSeries(result: AnalyticResult): PriceSeries[] | null {
     }
   })
   return series.some((s) => s.points.some((p) => p.value !== null)) ? series : null
+}
+
+/**
+ * The reported minimum and maximum of each period (value_min and value_max), drawn as a band, never as candles. Only
+ * periods with both; empty when the table carries no such pair.
+ */
+export function priceRange(result: AnalyticResult): PriceRangePoint[] {
+  const table = result.tables?.find((t) => t.name === 'series') ?? result.tables?.[0]
+  if (!table) return []
+  const x = table.columns.findIndex((c) => c.role === 'dimension' && (c.type === 'date' || c.type === 'datetime'))
+  const lo = table.columns.findIndex((c) => c.role === 'measure' && /(^|_)min$/.test(c.name))
+  const hi = table.columns.findIndex((c) => c.role === 'measure' && /(^|_)max$/.test(c.name))
+  if (x < 0 || lo < 0 || hi < 0) return []
+  const out: PriceRangePoint[] = []
+  for (const r of table.rows) {
+    if (r[lo] === null || r[lo] === undefined || r[lo] === '' || r[hi] === null || r[hi] === undefined || r[hi] === '') continue
+    const min = Number(r[lo])
+    const max = Number(r[hi])
+    if (Number.isFinite(min) && Number.isFinite(max) && min <= max) out.push({ time: String(r[x]).slice(0, 10), min, max })
+  }
+  return out
 }
