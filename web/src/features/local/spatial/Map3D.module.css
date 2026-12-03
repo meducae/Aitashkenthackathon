@@ -46,12 +46,10 @@
   gap: var(--tz-space-1);
 }
 
-/* Two lines: the name, then the value and the change side by side (fewer collisions than three lines). */
+/* Two short lines: the name and the change (the value is in the hover tooltip). */
 .label {
   pointer-events: none;
   display: grid;
-  grid-template-columns: auto auto;
-  column-gap: var(--tz-space-1);
   justify-items: center;
   padding: 1px 5px;
   border-radius: var(--tz-radius-xs);
@@ -77,7 +75,6 @@
 }
 
 .label strong {
-  grid-column: 1 / -1;
   font-weight: var(--tz-weight-semibold, 600);
 }
 
