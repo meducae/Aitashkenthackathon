@@ -1,0 +1,83 @@
+.group + .group {
+  margin-block-start: var(--tz-space-4);
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2);
+  align-items: center;
+  margin-block-end: var(--tz-space-2);
+  padding-inline-start: var(--tz-space-3);
+  border-inline-start: 3px solid var(--tz-color-primary);
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: var(--tz-text-md);
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+  block-size: 100%;
+  padding: var(--tz-space-3);
+  border: 1px solid var(--tz-color-border);
+  border-radius: var(--tz-radius-2);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-text-primary);
+  text-decoration: none;
+}
+
+.tile:hover {
+  border-color: var(--tz-color-border-strong);
+}
+
+.tile:focus-visible {
+  outline: 2px solid var(--tz-color-primary);
+  outline-offset: 2px;
+}
+
+.name {
+  font-size: var(--tz-text-sm);
+  font-weight: 600;
+}
+
+.pct {
+  font-size: var(--tz-text-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.period {
+  color: var(--tz-text-secondary);
+  font-size: var(--tz-text-xs);
+}
+
+.tile[data-direction='up'] .pct {
+  color: var(--tz-color-up-text);
+}
+
+.tile[data-direction='down'] .pct {
+  color: var(--tz-color-down-text);
+}
+
+.tile[data-direction='up'][data-step='1'] { background: var(--tz-color-up-soft); }
+.tile[data-direction='up'][data-step='2'] { background: color-mix(in srgb, var(--tz-color-up) 22%, var(--tz-color-surface)); }
+.tile[data-direction='up'][data-step='3'] { background: color-mix(in srgb, var(--tz-color-up) 34%, var(--tz-color-surface)); }
+.tile[data-direction='up'][data-step='4'] { background: color-mix(in srgb, var(--tz-color-up) 46%, var(--tz-color-surface)); }
+.tile[data-direction='down'][data-step='1'] { background: var(--tz-color-down-soft); }
+.tile[data-direction='down'][data-step='2'] { background: color-mix(in srgb, var(--tz-color-down) 22%, var(--tz-color-surface)); }
+.tile[data-direction='down'][data-step='3'] { background: color-mix(in srgb, var(--tz-color-down) 34%, var(--tz-color-surface)); }
+.tile[data-direction='down'][data-step='4'] { background: color-mix(in srgb, var(--tz-color-down) 46%, var(--tz-color-surface)); }
