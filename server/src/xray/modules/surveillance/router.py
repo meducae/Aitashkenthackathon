@@ -19,17 +19,23 @@ from xray.contracts.surveillance import (
     EpisodeContext,
     EpisodeContextQuery,
     EpisodeQuery,
+    EventQuery,
     MatrixRequest,
     MatrixResponse,
     MonitoringRule,
+    MoversQuery,
     ReplayOut,
     ReplayQuery,
     SignalQuery,
+    SummaryQuery,
     SurveillanceDataset,
+    SurveillanceEvent,
+    SurveillanceMovers,
     SurveillanceOverview,
     SurveillanceRunOut,
     SurveillanceRunRequest,
     SurveillanceSignal,
+    SurveillanceSummary,
     UploadVerification,
 )
 from xray.core.db import DB
@@ -42,7 +48,21 @@ from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
 from xray.modules.investigations import api as cases_api
 from xray.modules.regulatory.service import monitored_products
-from xray.modules.surveillance import context, data, export, replay, runner, service, store, template, upload
+from xray.modules.surveillance import (
+    context,
+    data,
+    events,
+    export,
+    movers,
+    replay,
+    runner,
+    scope,
+    service,
+    sources,
+    store,
+    template,
+    upload,
+)
 from xray.modules.surveillance.engine import RateTable
 from xray.modules.surveillance.rules import (
     RuleSet,
@@ -172,7 +192,7 @@ def get_enterprise(
 ) -> EnterpriseSeries:
     rules, rates = _rules_and_rates(conn)
     run_id = store.latest_run_id(conn, q.dataset_id, ctx.snapshot_id)
-    return service.enterprise_series(
+    out = service.enterprise_series(
         ctx.duck(),
         ctx.snapshot_id,
         q.dataset_id,
@@ -183,6 +203,7 @@ def get_enterprise(
         rates,
         resolve_ids=lambda eps, sigs: store.resolve_ids(conn, run_id, eps, sigs),
     )
+    return out.model_copy(update={"episodes": sources.with_source_pages(ctx.duck(), out.episodes)})
 
 
 @router.get(
@@ -225,7 +246,7 @@ def get_episode_context(
             else CaseRef(id=found.id, number=found.number, status=found.status, title=found.title)
         )
 
-    return context.episode_context(
+    out = context.episode_context(
         ctx.duck(),
         ctx.snapshot_id,
         q,
@@ -234,6 +255,91 @@ def get_episode_context(
         resolve_ids=lambda eps, sigs: store.resolve_ids(conn, run_id, eps, sigs),
         find_case=find_case,
     )
+    [episode] = sources.with_source_pages(ctx.duck(), [out.episode])
+    return out.model_copy(update={"episode": episode})
+
+
+def _scope_keys(ctx: AnalyticsContextImpl, dataset_id: str, wanted: str) -> tuple[str, ...] | None:
+    """The product keys of a scope other than «all» (directive 12 §5.1); None keeps every product."""
+    if wanted == "all":
+        return None
+    return scope.resolve(ctx.duck(), dataset_id, "social_basket").product_keys
+
+
+@router.get(
+    "/summary",
+    response_model=SurveillanceSummary,
+    summary="Ko‘lam bo‘yicha hisoblar: har biri o‘z birligi bilan (hodisa yoki qator)",
+)
+def get_summary(
+    q: Annotated[SummaryQuery, Query()],
+    _: Principal = Depends(require("signals.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+    conn: Connection = DB,
+) -> SurveillanceSummary:
+    con = ctx.duck()
+    meta = data.require_dataset(con, q.dataset_id)
+    scoped = scope.resolve(con, q.dataset_id, q.scope, q.product_id, q.product_key)
+    run_id = store.latest_run_id(conn, q.dataset_id, ctx.snapshot_id)
+    found = events.build(con, conn, q.dataset_id, meta.provenance.value, run_id, scoped) if run_id else []
+    series, as_of = scope.stats(con, q.dataset_id, scoped)
+    return SurveillanceSummary(
+        dataset_id=q.dataset_id,
+        data_class=meta.provenance.value,
+        snapshot_id=ctx.snapshot_id,
+        run_id=str(run_id) if run_id else None,
+        as_of=as_of,
+        scope=q.scope,
+        scope_label=scoped.label,
+        scope_basis=scoped.basis,
+        product_id=q.product_id,
+        product_key=list(q.product_key),
+        products=scoped.product_count(),
+        series=series,
+        counts=events.counts(conn, run_id, scoped, found),
+    )
+
+
+@router.get(
+    "/events",
+    response_model=Page[SurveillanceEvent],
+    summary="Hodisalar: bir shartnomaning min va maks epizodlari va signallari bitta davr ostida",
+)
+def get_events(
+    q: Annotated[EventQuery, Query()],
+    _: Principal = Depends(require("signals.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+    conn: Connection = DB,
+) -> Page[SurveillanceEvent]:
+    con = ctx.duck()
+    meta = data.require_dataset(con, q.dataset_id)
+    run_id = store.latest_run_id(conn, q.dataset_id, ctx.snapshot_id)
+    if run_id is None:
+        return Page[SurveillanceEvent](items=[], total=0, limit=q.limit, offset=q.offset)
+    scoped = scope.resolve(con, q.dataset_id, q.scope, q.product_id, q.product_key)
+    found = events.filtered(
+        events.build(con, conn, q.dataset_id, meta.provenance.value, run_id, scoped), q.status
+    )
+    items = events.with_pages(con, conn, q.dataset_id, found[q.offset : q.offset + q.limit])
+    return Page[SurveillanceEvent](items=items, total=len(found), limit=q.limit, offset=q.offset)
+
+
+@router.get(
+    "/movers",
+    response_model=SurveillanceMovers,
+    summary="Eng ko‘p oshgan va pasaygan qatorlar: bitta taqqoslanadigan davr",
+)
+def get_movers(
+    q: Annotated[MoversQuery, Query()],
+    _: Principal = Depends(require("market.read")),
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+    conn: Connection = DB,
+) -> SurveillanceMovers:
+    con = ctx.duck()
+    meta = data.require_dataset(con, q.dataset_id)
+    rules, _rates = _rules_and_rates(conn)
+    scoped = scope.resolve(con, q.dataset_id, q.scope, q.product_id)
+    return movers.movers(con, meta, rules, scoped, q.limit)
 
 
 def _current_run(conn: Connection, ctx: AnalyticsContextImpl, dataset_id: str) -> UUID | None:
@@ -248,7 +354,9 @@ def get_episodes(
     ctx: AnalyticsContextImpl = Depends(analytics_context),
     conn: Connection = DB,
 ) -> Page[Episode]:
-    return store.episodes_page(conn, _current_run(conn, ctx, q.dataset_id), q)
+    run_id = _current_run(conn, ctx, q.dataset_id)
+    page = store.episodes_page(conn, run_id, q, _scope_keys(ctx, q.dataset_id, q.scope))
+    return page.model_copy(update={"items": sources.with_source_pages(ctx.duck(), page.items)})
 
 
 @router.get("/signals", response_model=Page[SurveillanceSignal], summary="Kuzatuv signallari (oxirgi hisob)")
@@ -258,7 +366,8 @@ def get_signals(
     ctx: AnalyticsContextImpl = Depends(analytics_context),
     conn: Connection = DB,
 ) -> Page[SurveillanceSignal]:
-    return store.signals_page(conn, _current_run(conn, ctx, q.dataset_id), q)
+    run_id = _current_run(conn, ctx, q.dataset_id)
+    return store.signals_page(conn, run_id, q, _scope_keys(ctx, q.dataset_id, q.scope))
 
 
 @router.get(
