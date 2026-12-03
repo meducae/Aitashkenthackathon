@@ -85,7 +85,8 @@ describe('UzexPage', () => {
     expect(matrixCall.searchParams.getAll('product_key')).toEqual(['sugar'])
     // Observed data: no synthetic label, and the source attribution links to uzex.uz.
     expect(screen.queryByText('Sintetik baholash — tashkilotchi namunasi')).toBeNull()
-    expect(screen.getAllByRole('link', { name: /www\.uzex\.uz/ }).length).toBeGreaterThan(0)
+    // decision 54: in the header and under the matrix itself
+    expect(screen.getAllByRole('link', { name: /www\.uzex\.uz/ })).toHaveLength(2)
   })
 
   it('shows the synthetic registry only in synthetic evaluation mode, with its persistent label', async () => {
