@@ -7,9 +7,9 @@
  * adds a branch tick. No pills or fills. It collapses to its icon axis (labels clipped, names in tooltips), and the
  * choice is kept. On the simulator the group's spine turns dashed and says «Simulyatsiya — kuzatuv emas» (decision 59).
  */
-import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
+import { LayoutGroup, motion } from 'motion/react'
 import { useCallback, useEffect, useState, type DOMAttributes, type ReactElement } from 'react'
-import { Focusable, type FocusableElement } from 'react-aria-components'
+import { Dialog, Focusable, Modal, ModalOverlay, type FocusableElement } from 'react-aria-components'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../app/auth'
 import { PRODUCT_NAME } from '../content'
@@ -235,32 +235,21 @@ export function WorkspaceLayout() {
           signallar huquqiy xulosa emas: qarorni vakolatli tahlilchi qabul qiladi.
         </footer>
       </div>
-      <AnimatePresence>
-        {drawer && (
-          <motion.div className={styles.drawerScrim} onClick={() => setDrawer(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: motionS('panel') }}>
-            <motion.div
-              className={styles.drawer}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Bo‘limlar"
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.key === 'Escape' && setDrawer(false)}
-              initial={{ x: -24, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: -24, opacity: 0 }}
-              transition={{ duration: motionS('panel'), ease: EASE_STANDARD }}
-            >
-              <div className={styles.drawerHead}>
-                <span className={styles.brandName}>{PRODUCT_NAME}</span>
-                <button type="button" className={styles.menuButton} aria-label="Yopish" onClick={() => setDrawer(false)} autoFocus>
-                  <Icon name="close" size={20} />
-                </button>
-              </div>
-              <Navigation onNavigate={() => setDrawer(false)} />
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* The phone and tablet navigation: a modal drawer. React Aria keeps focus inside it, hides the page behind it
+          from assistive technology, closes it on Escape or a press outside and returns focus to the menu button. */}
+      <ModalOverlay isOpen={drawer} onOpenChange={setDrawer} isDismissable className={styles.drawerScrim}>
+        <Modal className={styles.drawer}>
+          <Dialog aria-label="Bo‘limlar" className={styles.drawerDialog}>
+            <div className={styles.drawerHead}>
+              <span className={styles.brandName}>{PRODUCT_NAME}</span>
+              <button type="button" className={styles.menuButton} aria-label="Yopish" onClick={() => setDrawer(false)} autoFocus>
+                <Icon name="close" size={20} />
+              </button>
+            </div>
+            <Navigation onNavigate={() => setDrawer(false)} />
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
     </div>
     </WorkspaceMotion>
   )
