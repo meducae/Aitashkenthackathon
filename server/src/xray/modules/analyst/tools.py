@@ -19,6 +19,7 @@ import importlib
 import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Literal, cast
@@ -51,6 +52,7 @@ from xray.contracts.results import (
 from xray.contracts.tools import ToolContext, ToolSpec
 from xray.core.schemas import DATA_CLASS_LABELS_UZ, DataContext, Eligibility, Provenance
 from xray.core.timeutil import utcnow
+from xray.modules.analyst.cache import SnapshotVersion, per_snapshot, snapshot_version
 
 log = logging.getLogger("xray.analyst.tools")
 
@@ -73,18 +75,49 @@ class ToolEnv:
     snapshot_path: str | None
     engine: Engine
     _cursors: list[duckdb.DuckDBPyConnection] = field(default_factory=list, repr=False)
+    _version: list[SnapshotVersion | None] = field(default_factory=list, repr=False)  # computed once per run
+    _stopped: bool = field(default=False, repr=False)  # the run interrupted everything: no new cursor
 
     def duck(self) -> duckdb.DuckDBPyConnection:
         if not self.snapshot_id or not self.snapshot_path:
             raise ToolUnavailable("Tahliliy snapshot yo‘q: ma’lumot hali yuklanmagan.")
         from xray.warehouse.access import open_snapshot
 
+        scope = _CALL_CURSORS.get()
         cursor = open_snapshot(self.snapshot_id, self.snapshot_path)
         self._cursors.append(cursor)
+        if scope is not None:
+            scope.append(cursor)
+        # Checked after the cursor is listed: an interrupt either sees this cursor or has set its flag already, so a
+        # call that timed out (or a run that stopped) before its query began cannot start one afterwards.
+        if self._stopped or (scope is not None and scope.interrupted):
+            raise ToolUnavailable("So‘rov to‘xtatildi.")
         return cursor
 
-    def interrupt(self) -> None:
-        for cursor in list(self._cursors):
+    def version(self) -> SnapshotVersion | None:
+        """The pinned snapshot file's version, the key of the per-snapshot caches (cache.py)."""
+        if not self._version:
+            self._version.append(snapshot_version(self.snapshot_id, self.snapshot_path))
+        return self._version[0]
+
+    @contextmanager
+    def call_scope(self) -> Iterator[CallCursors]:
+        """Collects the cursors one tool call opens, in this context and in the thread asyncio.to_thread starts from
+        it (the thread runs in a copy of the context), so a timed-out call interrupts its own queries only."""
+        cursors = CallCursors()
+        token = _CALL_CURSORS.set(cursors)
+        try:
+            yield cursors
+        finally:
+            _CALL_CURSORS.reset(token)
+
+    def interrupt(self, cursors: CallCursors | None = None) -> None:
+        """Interrupt one call's running queries and refuse it new cursors; without a call, every cursor of the run."""
+        if cursors is None:
+            self._stopped = True
+        else:
+            cursors.interrupted = True
+        for cursor in list(self._cursors if cursors is None else cursors):
             with contextlib.suppress(Exception):  # a closed cursor has nothing to interrupt
                 cursor.interrupt()
 
@@ -114,6 +147,23 @@ class ToolEnv:
         )
         impl._cursor = self.duck()
         return impl
+
+
+class CallCursors(list[duckdb.DuckDBPyConnection]):
+    """The cursors one tool call opened; once interrupted, the call may open no more."""
+
+    interrupted = False
+
+
+_CALL_CURSORS: ContextVar[CallCursors | None] = ContextVar("analyst_call_cursors", default=None)
+
+
+def _version_of(ctx: ToolContext) -> SnapshotVersion | None:
+    env = ctx.extras.get("env")
+    return env.version() if isinstance(env, ToolEnv) else None
+
+
+snapshot_only = per_snapshot(_version_of)  # an availability check that reads nothing but the snapshot
 
 
 def env_of(ctx: ToolContext) -> ToolEnv:
@@ -412,6 +462,7 @@ def _catalog(ctx: ToolContext, req: DatasetCatalogInput) -> list[AnalyticResult]
     return results
 
 
+@snapshot_only
 def _has_observations(ctx: ToolContext) -> bool:
     try:
         con = env_of(ctx).duck()
@@ -420,6 +471,7 @@ def _has_observations(ctx: ToolContext) -> bool:
         return False
 
 
+@snapshot_only
 def _has_factors(ctx: ToolContext) -> bool:
     try:
         con = env_of(ctx).duck()
@@ -428,6 +480,7 @@ def _has_factors(ctx: ToolContext) -> bool:
         return False
 
 
+@snapshot_only
 def _has_deals(ctx: ToolContext) -> bool:
     try:
         con = env_of(ctx).duck()
@@ -453,6 +506,7 @@ def _factor_series(ctx: ToolContext, req: FactorSeriesRequest) -> AnalyticResult
 # ---------------------------------------------------------------------------------------------- surveillance
 
 
+@snapshot_only
 def _surveillance_available(ctx: ToolContext) -> bool:
     fn = _module_function("surveillance.service", "datasets")
     if fn is None:
@@ -964,6 +1018,7 @@ def _screening(name: str) -> Callable[[ToolContext, Any], AnalyticResult]:
 # service's own result (kinds local_markets.*), so the analyst shows exactly what /explanation shows.
 
 
+@snapshot_only
 def _has_districts(ctx: ToolContext) -> bool:
     try:
         con = env_of(ctx).duck()
@@ -1165,6 +1220,7 @@ def _sim_compare(ctx: ToolContext, req: SimCompareInput) -> AnalyticResult:
     return compare_runs(base, scen, CompareRequest.model_validate(req.model_dump()))
 
 
+@snapshot_only
 def _has_scenario_base(ctx: ToolContext) -> bool:
     """Per-seller observed prices of a type the conditional price scenario takes."""
     try:
@@ -1243,6 +1299,27 @@ def _price_scenario_input() -> type[StrictModel]:
     from xray.modules.simulation.price_scenario import PriceScenarioRequest
 
     return PriceScenarioRequest
+
+
+# Tools whose results depend only on their validated arguments and the snapshot file: DuckDB reads, no Postgres, no
+# user, no clock beyond computed_at. Their outputs are reused across runs on the same snapshot version (cache.py).
+# Not here: surveillance (rules and rates in Postgres), regulatory registry, simulations, DNA profiles, the price
+# scenario (active parameter set in Postgres), price synchronization (verified ownership links in Postgres decide
+# which sellers count as independent). test_analyst_tools_read fails any listed tool that opens a Postgres connection.
+SNAPSHOT_PURE_TOOLS = frozenset(
+    {
+        "list_available_datasets",
+        "get_observed_price_series",
+        "get_economic_factor_series",
+        "detect_price_anomalies",
+        "detect_structural_changes",
+        "list_geographic_markets",
+        "compare_district_prices",
+        "get_district_price_observations",
+        "explain_price_change",
+        "get_price_decision_history",
+    }
+)
 
 
 def all_tools() -> list[tuple[ToolSpec[Any], Callable[[], bool]]]:

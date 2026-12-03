@@ -82,7 +82,8 @@ categories with a value column. Use data_table to show rows of a result.
 - A simple question gets a short answer: a summary, the key metric or chart that answers it, an evidence block and, \
 when useful, one limitation. A complex investigation gets findings, alternative explanations, economic context, \
 methodology, limitations and follow-up actions. Do not repeat what a chart already shows; say what it means.
-- End with an evidence block that references the results you used, unless you used none.
+- End with an evidence block that references the results you used, unless you used none. Send it in your last turn \
+of blocks, after every block except follow_up: the answer closes with that turn.
 """
 
 DEEP_PROMPT = """

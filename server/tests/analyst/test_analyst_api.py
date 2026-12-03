@@ -211,8 +211,12 @@ def test_deep_mode_runs_the_checklist(client, users, replay) -> None:  # type: i
     users.login(client, ["analyst"])
     events = ask(client, new_session(client), "Shakar bo‘yicha chuqur tahlil", mode="deep")
     assert kinds(events)[-1] == "run.finished"
-    nudge = replay.requests[4]["messages"][-1]["content"][0]["text"]
-    assert "checklist" in nudge and "limitations" in nudge
+    # The closing turn (summary, evidence) carries the nudge with its results: no end_turn-only model call, here or
+    # after the limitations that close the run (seven requests before the closing rule, five now).
+    closing = replay.requests[3]["messages"][-1]["content"]
+    assert [p["type"] for p in closing] == ["tool_result", "tool_result", "text"]
+    assert "checklist" in closing[-1]["text"] and "limitations" in closing[-1]["text"]
+    assert len(replay.requests) == 5
     assert replay.requests[0]["model"] == "claude-opus-5-5"
     assert replay.requests[0]["output_config"] == {"effort": "high"}
     run = client.get(f"{BASE}/runs/{of(events, 'run.started')[0]['run_id']}").json()
