@@ -141,15 +141,19 @@ the module docstring of `contracts/hypotheses.py`; module `server/src/xray/modul
   `ExpectedMovement` and, additive, `expected_path` (`ExpectedPathPoint`: the engine's per-period path in price units
   with its 95 % band); empty with a reason when the run has no explanation. Additive for PriceChart's primitives
   (directive 11, drafted for the lead's approval at merge):
-  - disclosure: `dataset_id`, `period` (the window shown) and `as_of` (the availability cut of everything shown);
+  - disclosure: `dataset_id`, `period` (the window shown), `as_of` (the run's as-of: without a frame, everything
+    shown is what was available by then) and `frame`;
   - `residual_path` (`ResidualPoint`: observed against expected in percent of expected, with the band in the same
     terms; a period without an observation is a gap);
   - `regions` (`ChartRegion`: baseline, event with its `source`, then one per other evidence period, each with its
     evidence ids and the hypotheses that used them);
   - `quality_markers` and `quality_markers_total` (`QualityMarker`: an excluded, limited or flagged observation by date
     with its findings and the reviewer's decision, never a price; at most 500, excluded first).
-  - `?as_of=` is a replay frame: only what was available by that date, with the event's run of the latest as-of on or
-    before it. A named run with a later as-of is refused (422 `invalid_as_of`, extra `run_as_of`).
+  - `?frame=` is a replay frame: the observations dated on or before it, as in surveillance's replay, with the
+    event's run of the latest as-of on or before it. A named run with a later as-of is refused (422
+    `invalid_frame`, extra `run_as_of`).
+  - Dates: observations carry their obs_date (the period's first day), path and residual dates are the explanation
+    grid's period starts, and markers and regions are calendar dates as the event defines them.
 - **Counterfactual** (scenario 12): `CounterfactualSpec` is a prefilled `ScenarioSpecV1` stored with its sha256, with
   each prefilled value's source in `assumptions`. `CounterfactualComparison` reads simulation runs by id only, under
   `cases.edit` and `market.read`. A run is accepted only when all of these hold:

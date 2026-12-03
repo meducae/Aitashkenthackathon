@@ -707,6 +707,7 @@
    "type": "object"
   }
  },
+ "description": "Dates: an observation's `date` (observed, quality_markers) is its stored obs_date, which the warehouse contract\nmakes the period's first day (week: its first day, an ISO Monday in our weekly data; month: the 1st; day: the\nday). expected_path and residual_path dates are the explanation grid's period starts (ISO Monday weeks, 1st of the\nmonth, the day), so they line up with observations dated at period starts. event_markers and regions are calendar\ndates, inclusive, as the event defines them (a weekly window Monday to Sunday holds the observation dated that\nMonday). A replay frame cuts at observation dates, so a frame on a recorded date shows that observation.",
  "properties": {
   "case_id": {
    "title": "Case Id",
@@ -807,6 +808,19 @@
    "format": "date",
    "title": "As Of",
    "type": "string"
+  },
+  "frame": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Frame"
   },
   "residual_path": {
    "items": {

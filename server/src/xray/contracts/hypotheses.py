@@ -1238,6 +1238,13 @@ class QualityMarker(ApiModel):
 
 
 class ObservedExpected(ApiModel):
+    """Dates: an observation's `date` (observed, quality_markers) is its stored obs_date, which the warehouse contract
+    makes the period's first day (week: its first day, an ISO Monday in our weekly data; month: the 1st; day: the
+    day). expected_path and residual_path dates are the explanation grid's period starts (ISO Monday weeks, 1st of the
+    month, the day), so they line up with observations dated at period starts. event_markers and regions are calendar
+    dates, inclusive, as the event defines them (a weekly window Monday to Sunday holds the observation dated that
+    Monday). A replay frame cuts at observation dates, so a frame on a recorded date shows that observation."""
+
     case_id: str
     event_id: str
     run_id: str | None
@@ -1252,12 +1259,14 @@ class ObservedExpected(ApiModel):
     # Additive (DNA ExplanationOut.path): empty for runs stored before the path existed or without an explanation.
     expected_path: list[ExpectedPathPoint] = Field(default_factory=list)
     factor_timeline: list[FactorPoint]
-    # Additive (directive 11, PriceChart primitives): what the chart states (source, period, availability cut), the
-    # residuals, the dated regions and the data-quality markers. as_of is the cut of everything shown: the frame
-    # asked for, else the run's as-of, else the event's available_from.
+    # Additive (directive 11, PriceChart primitives): what the chart states (source, period, cut), the residuals, the
+    # dated regions and the data-quality markers. as_of is the run's as-of, else the event's available_from; without
+    # a frame everything shown is what was available by then. With a frame (?frame=, a replay), everything shown is
+    # cut at observations dated on or before it instead, and the run is the one with the latest as-of on or before it.
     dataset_id: str  # the shown series' source dataset
     period: DateRange  # the window shown: CONTEXT_PERIODS before the baseline to the event's end
     as_of: date
+    frame: date | None = None  # the replay frame asked for
     residual_path: list[ResidualPoint] = Field(default_factory=list)  # from expected_path
     regions: list[ChartRegion] = Field(default_factory=list)  # baseline, event, then evidence by start
     # At most 500, keeping excluded markers first, then limited, then reviewed; returned by date.

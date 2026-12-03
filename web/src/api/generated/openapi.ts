@@ -7907,7 +7907,15 @@ export interface components {
             /** Line */
             line: number | null;
         };
-        /** ObservedExpected */
+        /**
+         * ObservedExpected
+         * @description Dates: an observation's `date` (observed, quality_markers) is its stored obs_date, which the warehouse contract
+         *     makes the period's first day (week: its first day, an ISO Monday in our weekly data; month: the 1st; day: the
+         *     day). expected_path and residual_path dates are the explanation grid's period starts (ISO Monday weeks, 1st of the
+         *     month, the day), so they line up with observations dated at period starts. event_markers and regions are calendar
+         *     dates, inclusive, as the event defines them (a weekly window Monday to Sunday holds the observation dated that
+         *     Monday). A replay frame cuts at observation dates, so a frame on a recorded date shows that observation.
+         */
         ObservedExpected: {
             /** Case Id */
             case_id: string;
@@ -7944,6 +7952,8 @@ export interface components {
              * Format: date
              */
             as_of: string;
+            /** Frame */
+            frame?: string | null;
             /** Residual Path */
             residual_path?: components["schemas"]["ResidualPoint"][];
             /** Regions */
@@ -16531,8 +16541,8 @@ export interface operations {
         parameters: {
             query?: {
                 run_id?: string | null;
-                /** @description Replay frame: only what was available by this date */
-                as_of?: string | null;
+                /** @description Replay frame: recorded observations dated on or before it */
+                frame?: string | null;
             };
             header?: never;
             path: {

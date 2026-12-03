@@ -4,12 +4,14 @@ run's price explanation expected: the event-level movement and the per-period pa
 interpolated, and the expected side is empty with its reason when the run has no explanation.
 
 For PriceChart's primitives (directive 11) it also returns the residuals, the dated regions and the data-quality
-markers, and states its source, period and availability cut. A replay frame (as_of) reads only what was available
-by that date, with the event's run closest to the frame that does not read past it."""
+markers, and states its source, period and cut. A replay frame shows the recorded observations dated on or before
+it, as surveillance's replay does (a day's stored observation is in that day's frame), with the event's run of the
+latest as-of on or before the frame, so the run never read past it."""
 
 from __future__ import annotations
 
 import statistics
+from dataclasses import dataclass
 from datetime import date, timedelta
 from math import exp
 from typing import Any
@@ -54,7 +56,7 @@ NO_EXPLANATION_UZ = "Omil gipotezalari baholandi, lekin narx izohlash modeli nat
 NO_DECOMPOSITION_UZ = (
     "Narx izohi modeli bu hodisa uchun yaroqli kutilgan harakat bermadi (dekompozitsiya yo‘q)."
 )
-NOT_EVALUATED_AS_OF_UZ = "Bu sanagacha voqea baholanmagan: kutilgan harakat yo‘q."
+NOT_EVALUATED_AT_FRAME_UZ = "Bu kadrgacha voqea baholanmagan: kutilgan harakat yo‘q."
 QUALITY_MARKER_CAP = (
     500  # markers returned: excluded first, then limited, then reviewed; the total counts all
 )
@@ -86,30 +88,44 @@ def _window_start(event: MarketEvent) -> date:
     )
 
 
-def _window(con: Any, event: MarketEvent, as_of: date) -> tuple[str, list[Any]]:
-    """The shown window's observations of the event's series (every state), as available by as_of: SQL and params."""
+@dataclass(frozen=True)
+class Cut:
+    """What a read shows. Without a frame: what was available by as_of (the run's as-of, else the event's
+    available_from). With a replay frame: the observations dated on or before it."""
+
+    as_of: date
+    frame: date | None = None
+
+    def sql(self) -> tuple[str, date]:
+        if self.frame is None:
+            return f"{available_from_sql('p.obs_date', 'p.freq', 'lag')} <= ?", self.as_of
+        return "p.obs_date <= ?", self.frame
+
+
+def _window(con: Any, event: MarketEvent, cut: Cut) -> tuple[str, list[Any]]:
+    """The shown window's observations of the event's series (every state), within the cut: SQL and params."""
     start = _window_start(event)
     entity_sql, params = "", [event.source_dataset_ids[0], event.product_key, event.price_type, start]
     params.append(event.observation_end)
     if event.enterprise_ids:
         entity_sql = f" AND p.entity_id IN ({', '.join('?' for _ in event.enterprise_ids)})"
         params.extend(event.enterprise_ids)
-    params.append(as_of)
+    condition, value = cut.sql()
+    params.append(value)
     sql = (
         "SELECT p.observation_id, p.obs_date, p.entity_id, p.price, p.reliability_state, p.eligible"
         f" FROM obs.price_observations p{_publication_join(con)}"
         " WHERE p.dataset_id = ? AND p.product_key = ? AND p.price_type = ?"
-        f" AND p.obs_date >= ? AND p.obs_date <= ?{entity_sql}"
-        f" AND {available_from_sql('p.obs_date', 'p.freq', 'lag')} <= ?"
+        f" AND p.obs_date >= ? AND p.obs_date <= ?{entity_sql} AND {condition}"
     )
     return sql, params
 
 
-def _observed(con: Any, event: MarketEvent, as_of: date) -> list[SeriesPoint]:
-    """The event's series from CONTEXT_PERIODS before its baseline to its end, as available by as_of. One
+def _observed(con: Any, event: MarketEvent, cut: Cut) -> list[SeriesPoint]:
+    """The event's series from CONTEXT_PERIODS before its baseline to its end, within the cut. One
     enterprise: each observation with its id; several (or the market): the median per date, a computed point.
     Eligible observations only: what data quality excluded is a marker, never a point."""
-    window, params = _window(con, event, as_of)
+    window, params = _window(con, event, cut)
     rows = con.execute(
         f"SELECT * FROM ({window}) w WHERE w.eligible ORDER BY w.obs_date, w.entity_id, w.observation_id",
         params,
@@ -158,10 +174,11 @@ def _factor_classes(conn: Connection, explanation_id: UUID) -> dict[str, str]:
 
 
 def _factors(
-    con: Any, explanation: RowMapping, classes: dict[str, str], event: MarketEvent, start: date, as_of: date
+    con: Any, explanation: RowMapping, classes: dict[str, str], event: MarketEvent, start: date, cut: Cut
 ) -> list[FactorPoint]:
     """The macro drivers the explanation read (input_datasets with a factor_id), over the shown window."""
     out: list[FactorPoint] = []
+    condition, value = cut.sql()
     for item in explanation["input_datasets"]:
         factor_id, role = item.get("factor_id"), item.get("role")
         if not factor_id or not role:
@@ -169,8 +186,8 @@ def _factors(
         rows = con.execute(
             "SELECT p.obs_date, p.value, p.unit, p.dataset_id, p.data_class FROM obs.factor_observations p"
             f"{_publication_join(con)} WHERE p.dataset_id = ? AND p.factor_id = ? AND p.obs_date >= ?"
-            f" AND p.obs_date <= ? AND {available_from_sql('p.obs_date', 'p.freq', 'lag')} <= ? ORDER BY p.obs_date",
-            [item["dataset_id"], factor_id, start, event.observation_end, as_of],
+            f" AND p.obs_date <= ? AND {condition} ORDER BY p.obs_date",
+            [item["dataset_id"], factor_id, start, event.observation_end, value],
         ).fetchall()
         out += [
             FactorPoint(
@@ -203,10 +220,10 @@ def _quality_label(state: str, excluded: bool, findings: list[QualityFindingRef]
     return f"{head}: {title}" if title else head
 
 
-def _quality(con: Any, event: MarketEvent, as_of: date) -> tuple[list[QualityMarker], int]:
+def _quality(con: Any, event: MarketEvent, cut: Cut) -> tuple[list[QualityMarker], int]:
     """Observations in the shown window that data quality excluded (not eligible), limited (accepted with
     limitations) or flagged (a finding, reviewed or not), with their findings and the reviewer's decisions."""
-    window, params = _window(con, event, as_of)
+    window, params = _window(con, event, cut)
     if _has(con, "meta", "quality_findings") and _has(con, "meta", "quality_rules"):
         # A finding names the observation or the record behind it: a registry deal's observations are
         # '<deal_id>:<price_type>' (warehouse/build/registry.py). Both keys are matched, each as an equi-join.
@@ -377,13 +394,13 @@ def observed_expected(
     elif frame is not None and run is not None and run["as_of"] > frame:
         raise UnprocessableData(
             f"Bu baholash {run['as_of']} gacha ma’lum bo‘lgan ma’lumotni o‘qigan: {frame} kadrida ko‘rsatilmaydi.",
-            code="invalid_as_of",
+            code="invalid_frame",
             extra={"run_as_of": run["as_of"].isoformat()},
         )
     event = store.event_out(ev)
     snapshot_id = run["snapshot_id"] if run is not None else ev["snapshot_id"]
     run_as_of: date = run["as_of"] if run is not None else ev["available_from"]
-    as_of = frame if frame is not None else run_as_of  # the availability cut of everything shown
+    cut = Cut(as_of=run_as_of, frame=frame)
     markers = [
         EventMarker(date=event.baseline_period.start, kind="baseline", label_uz="Bazaviy kuzatuv"),
         EventMarker(date=event.observation_start, kind="start", label_uz="Hodisa boshi"),
@@ -391,15 +408,15 @@ def observed_expected(
     ]
     if run is not None:
         markers.append(EventMarker(date=run_as_of, kind="as_of", label_uz="Baholash sanasi (as-of)"))
-    not_evaluated = NOT_EVALUATED_AS_OF_UZ if frame is not None else NOT_EVALUATED_UZ
+    not_evaluated = NOT_EVALUATED_AT_FRAME_UZ if frame is not None else NOT_EVALUATED_UZ
     explanation, model, reason = _explanation(conn, run) if run is not None else (None, None, not_evaluated)
     classes = _factor_classes(conn, explanation["id"]) if explanation is not None else {}
     con = open_snapshot(snapshot_id, service._snapshot_path(conn, snapshot_id))
     try:
-        observed = _observed(con, event, as_of)
+        observed = _observed(con, event, cut)
         start = observed[0].date if observed else event.baseline_period.start
-        factors = _factors(con, explanation, classes, event, start, as_of) if explanation is not None else []
-        quality, quality_total = _quality(con, event, as_of)
+        factors = _factors(con, explanation, classes, event, start, cut) if explanation is not None else []
+        quality, quality_total = _quality(con, event, cut)
     finally:
         con.close()
     expected: ExpectedMovement | None = None
@@ -424,7 +441,8 @@ def observed_expected(
         factor_timeline=factors,
         dataset_id=event.source_dataset_ids[0],
         period=DateRange(start=_window_start(event), end=event.observation_end),
-        as_of=as_of,
+        as_of=run_as_of,
+        frame=frame,
         residual_path=_residuals(path),
         regions=_regions(event, service._graph(run, conn) if run is not None else None),
         quality_markers=quality,

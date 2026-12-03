@@ -207,7 +207,14 @@ drivers the model read, filtered by the same as-of rule. Without an explanation,
 ### Chart primitives, data quality and replay frames (directive 11)
 
 The same read is shaped for PriceChart's primitives. Every chart states its source (`dataset_id`, `data_class`),
-frequency, unit and period (`period`: the window shown), and `as_of` names the availability cut.
+frequency, unit and period (`period`: the window shown). `as_of` is the run's as-of (else the event's
+`available_from`): without a frame, everything shown is what was available by then.
+
+Dates follow one convention. An observation's `date` is its stored obs_date, the period's first day (an ISO Monday
+for our weekly data, the 1st for monthly data, the day for daily data). Expected-path and residual dates are the
+explanation grid's period starts on the same convention, so they line up with the observations. Event markers and
+regions are calendar dates, inclusive, as the event defines them: a weekly window from Monday to Sunday holds the
+observation dated that Monday.
 
 - **Residuals** (`residual_path`): for each published period of the expected path that has an observation,
   `100 · (observed / expected − 1)` with the 95 % band in the same terms, drawn as a baseline series around 0. A point
@@ -226,10 +233,11 @@ frequency, unit and period (`period`: the window shown), and `as_of` names the a
   (`data_quality_notes`). A finding names the observation, or for the registry the deal behind both price types
   (`<deal_id>:<price_type>`). States and decisions are the snapshot's. At most 500 markers are returned (excluded
   first, then limited, then reviewed); `quality_markers_total` counts them all.
-- **Replay frames** (`?as_of=`): the observed series, factors and markers show only what was available by the frame.
-  The expected side comes from the event's run with the latest as-of on or before the frame (the latest such run on
-  a tie). Without one, `expected` is empty with the reason. A named run whose as-of is after the frame is refused with
-  422 `invalid_as_of`, because it read data the frame had not seen.
+- **Replay frames** (`?frame=`): the observed series, factors and markers show the observations dated on or before
+  the frame, as surveillance's replay does (a day's stored observation is in that day's frame), so a frame on a
+  recorded date shows that observation. The expected side comes from the event's run with the latest as-of on or
+  before the frame (the latest such run on a tie), so the run never read past the frame. Without one, `expected` is
+  empty with the reason. A named run whose as-of is after the frame is refused with 422 `invalid_frame`.
 
 A partially recalculated run shows its inherited hypotheses in every view: the evidence graph and report merge each
 inherited hypothesis's slice from the run that evaluated it (relationships keep that run's id), missing evidence and

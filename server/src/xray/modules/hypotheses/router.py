@@ -125,12 +125,12 @@ def get_observed_expected(
     event_id: str,
     request: Request,
     run_id: OptionalId = None,
-    as_of: date | None = Query(None, description="Replay frame: only what was available by this date"),
+    frame: date | None = Query(None, description="Replay frame: recorded observations dated on or before it"),
     principal: Principal = Depends(require("cases.read")),
     conn: Connection = DB,
 ) -> ObservedExpected:
     return observed.observed_expected(
-        conn, _actor(principal, request), _case(case_id), event_id, run_id, as_of
+        conn, _actor(principal, request), _case(case_id), event_id, run_id, frame
     )
 
 

@@ -33,7 +33,7 @@ from xray.core.errors import Conflict, NotFound, TooManyRequests, UnprocessableD
 from xray.db.schema import ana, hyp, iam, inv, ops
 from xray.modules.hypotheses import demo, events, observed, service, sources
 from xray.modules.hypotheses.events import ResolvedSource
-from xray.modules.hypotheses.observed import NO_FACTORS_UZ, NOT_EVALUATED_AS_OF_UZ
+from xray.modules.hypotheses.observed import NO_FACTORS_UZ, NOT_EVALUATED_AT_FRAME_UZ
 from xray.modules.hypotheses.service import JOB_KIND, MAX_ACTIVE_JOBS
 from xray.modules.hypotheses.testing import EVENTS, build_hypothesis_world
 from xray.modules.iam.permissions import permissions_for
@@ -1081,7 +1081,7 @@ def test_observed_expected_keeps_quarantined_spikes_out_and_draws_chart_primitiv
     """Section 20: a quarantined x10 spike never enters the event or its series. It is an excluded marker with its
     rule and the reviewer's decision, placed by date and never drawn as a price. A limited observation stays in
     the series, is disclosed on the event and marked. Regions, residuals and the disclosure fields are shaped for
-    PriceChart, and a replay frame shows only what was available by then."""
+    PriceChart, and a replay frame shows the observations recorded by its date."""
     users.login(client, ["analyst"])
     clean = _event(client, _case(client))
     _make_current(engine, quality_snapshot)
@@ -1102,7 +1102,7 @@ def test_observed_expected_keeps_quarantined_spikes_out_and_draws_chart_primitiv
 
         run = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H01", "H14"]).json()
         shown = client.get(url).json()
-        assert shown["run_id"] == run["run_id"] and shown["as_of"] == run["as_of"]
+        assert shown["run_id"] == run["run_id"] and shown["as_of"] == run["as_of"] and shown["frame"] is None
         assert shown["dataset_id"] == "hyp_world" and shown["period"] == {
             "start": (SPEC.start - timedelta(days=7) - timedelta(weeks=12)).isoformat(),
             "end": event["observation_end"],
@@ -1158,20 +1158,23 @@ def test_observed_expected_keeps_quarantined_spikes_out_and_draws_chart_primitiv
             assert r["band_low_pct"] <= 0 <= r["band_high_pct"]
 
         early = date.fromisoformat(run["as_of"]) - timedelta(days=1)
-        refused = client.get(url, params={"run_id": run["run_id"], "as_of": early.isoformat()})
-        assert refused.status_code == 422 and refused.json()["code"] == "invalid_as_of"
+        refused = client.get(url, params={"run_id": run["run_id"], "frame": early.isoformat()})
+        assert refused.status_code == 422 and refused.json()["code"] == "invalid_frame"
         assert refused.json()["run_as_of"] == run["as_of"]
-        framed = client.get(url, params={"as_of": early.isoformat()}).json()
-        assert framed["run_id"] is None and framed["as_of"] == early.isoformat()
-        assert (
-            framed["expected"] is None and framed["expected_unavailable_reason_uz"] == NOT_EVALUATED_AS_OF_UZ
-        )
+        assert date.fromisoformat(run["as_of"]) > SPEC.start  # the event's week was available only after it
+        framed = client.get(
+            url, params={"frame": SPEC.start.isoformat()}
+        ).json()  # a recorded observation date
+        assert framed["run_id"] is None and framed["frame"] == SPEC.start.isoformat()
+        assert framed["expected"] is None
+        assert framed["expected_unavailable_reason_uz"] == NOT_EVALUATED_AT_FRAME_UZ
         assert framed["residual_path"] == [] and all(r["evidence_ids"] == [] for r in framed["regions"])
-        assert framed["observed"] == shown["observed"][: len(framed["observed"])]
-        assert all(p["date"] <= early.isoformat() for p in framed["observed"])
-        before_window = client.get(url, params={"as_of": event["baseline_period"]["start"]}).json()
-        assert before_window["quality_markers_total"] == 0  # neither marked observation was available yet
-        at_run = client.get(url, params={"as_of": run["as_of"]}).json()
+        assert framed["observed"][-1]["date"] == SPEC.start.isoformat()  # the frame shows its own observation
+        assert framed["observed"] == [p for p in shown["observed"] if p["date"] <= SPEC.start.isoformat()]
+        assert framed["quality_markers_total"] == 2  # the spike is dated at the frame
+        before = client.get(url, params={"frame": (SPEC.start - timedelta(days=8)).isoformat()}).json()
+        assert before["quality_markers_total"] == 0  # both marked observations are dated later
+        at_run = client.get(url, params={"frame": run["as_of"]}).json()
         assert at_run["run_id"] == run["run_id"] and at_run["quality_markers_total"] == 2
     finally:
         _make_current(engine, hyp_snapshot)

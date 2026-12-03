@@ -1912,6 +1912,14 @@ export interface RecommendedActions {
  * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
  * as calibration targets or parameters, with lineage.
  */
+/**
+ * Dates: an observation's `date` (observed, quality_markers) is its stored obs_date, which the warehouse contract
+ * makes the period's first day (week: its first day, an ISO Monday in our weekly data; month: the 1st; day: the
+ * day). expected_path and residual_path dates are the explanation grid's period starts (ISO Monday weeks, 1st of the
+ * month, the day), so they line up with observations dated at period starts. event_markers and regions are calendar
+ * dates, inclusive, as the event defines them (a weekly window Monday to Sunday holds the observation dated that
+ * Monday). A replay frame cuts at observation dates, so a frame on a recorded date shows that observation.
+ */
 export interface ObservedExpected {
   case_id: string;
   event_id: string;
@@ -1929,6 +1937,7 @@ export interface ObservedExpected {
   dataset_id: string;
   period: DateRange;
   as_of: string;
+  frame?: string | null;
   residual_path?: ResidualPoint[];
   regions?: ChartRegion[];
   quality_markers?: QualityMarker[];

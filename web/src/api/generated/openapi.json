@@ -10135,7 +10135,7 @@
       }
      },
      {
-      "name": "as_of",
+      "name": "frame",
       "in": "query",
       "required": false,
       "schema": {
@@ -10148,10 +10148,10 @@
          "type": "null"
         }
        ],
-       "description": "Replay frame: only what was available by this date",
-       "title": "As Of"
+       "description": "Replay frame: recorded observations dated on or before it",
+       "title": "Frame"
       },
-      "description": "Replay frame: only what was available by this date"
+      "description": "Replay frame: recorded observations dated on or before it"
      }
     ],
     "responses": {
@@ -27497,6 +27497,18 @@
       "format": "date",
       "title": "As Of"
      },
+     "frame": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Frame"
+     },
      "residual_path": {
       "items": {
        "$ref": "#/components/schemas/ResidualPoint"
@@ -27542,7 +27554,8 @@
      "period",
      "as_of"
     ],
-    "title": "ObservedExpected"
+    "title": "ObservedExpected",
+    "description": "Dates: an observation's `date` (observed, quality_markers) is its stored obs_date, which the warehouse contract\nmakes the period's first day (week: its first day, an ISO Monday in our weekly data; month: the 1st; day: the\nday). expected_path and residual_path dates are the explanation grid's period starts (ISO Monday weeks, 1st of the\nmonth, the day), so they line up with observations dated at period starts. event_markers and regions are calendar\ndates, inclusive, as the event defines them (a weekly window Monday to Sunday holds the observation dated that\nMonday). A replay frame cuts at observation dates, so a frame on a recorded date shows that observation."
    },
    "OpenRef": {
     "properties": {
