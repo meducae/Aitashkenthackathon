@@ -377,6 +377,10 @@ def test_regions_one_week_across_regions_and_districts(client: Any, users: Any, 
     assert rows["andijon"][2] is None and rows["andijon"][6] == 0
     facts = {f["name"]: f["value"] for f in out["facts"]}
     assert (facts["units_with_data"], facts["available_from"]) == (1, "2026-11-30")
+    # one fixed domain over every period of the series at this level (maps and replays)
+    assert (facts["series_value_min"], facts["series_value_max"], facts["series_change_pct_abs_max"]) == (
+        "12335930.7359", "12419264.0693", "0.68",
+    )  # fmt: skip
     assert any("13 ta hududda" in s for s in out["quality"]["limitations"])
     # the same number as the region's series for that week
     series = client.get(

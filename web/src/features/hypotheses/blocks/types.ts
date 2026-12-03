@@ -247,3 +247,27 @@ export interface ReplayFrameLike {
   episodes: readonly ReplayEpisodeLike[]
   signals: readonly ReplaySignalLike[]
 }
+
+/** What a chart states (directive 11 §20): its source, frequency, period and availability cut (the unit is the block's). */
+export interface ChartDisclosure {
+  source: string
+  freq?: 'day' | 'week' | 'month' | null
+  period?: { start: string; end: string } | null
+  /** The availability cut of everything shown (a replay frame, the run's as-of or the event's availability). */
+  asOf?: string | null
+}
+
+/**
+ * An observation data quality excluded, limited or reviewed, as xray-hypotheses' observed-expected returns it
+ * (QualityMarker, session/hypotheses 882d87f). Placed by date only: an excluded price may be an artefact.
+ */
+export interface QualityMarkerLike {
+  date: string
+  observation_id: string
+  entity_id: string
+  reliability_state: string
+  /** Not eligible: never in the series, the event or any statistic. */
+  excluded: boolean
+  label_uz: string
+  findings: readonly { rule_id: string; title_uz: string | null; classification: string | null; decision: string | null; resulting_state: string }[]
+}

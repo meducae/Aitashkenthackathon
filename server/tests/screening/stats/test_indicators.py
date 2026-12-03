@@ -10,10 +10,11 @@ from pathlib import Path
 
 import pytest
 
+from xray.contracts.analytics import RollingIndicatorsRequest as IndicatorQuery
 from xray.core.errors import UnprocessableData
 from xray.modules.market_dna.testing import TRUTH as WORLD
 from xray.modules.market_dna.testing import build_dna_world
-from xray.modules.screening.stats.indicators import IndicatorQuery, rolling, rolling_indicators
+from xray.modules.screening.stats.indicators import rolling, rolling_indicators
 from xray.warehouse.access import AnalyticsContextImpl, fixture_context
 
 
@@ -67,7 +68,7 @@ def test_the_service_computes_on_the_charted_series(
             assert r["moving_average"] is None  # never across a gap or before a full window
     observed = sum(v is not None for v in values)
     assert next(f.value for f in result.facts if f.name == "observed_periods") == observed
-    market = rolling_indicators(world, IndicatorQuery(**{**q.__dict__, "entity_id": None}))
+    market = rolling_indicators(world, q.model_copy(update={"entity_id": None}))
     assert market.eligibility.eligible and _rows(market)
 
 

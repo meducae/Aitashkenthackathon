@@ -6,7 +6,7 @@
 import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getJson, rawFetch } from '../../api/client'
-import { currentCalibratedRun, isEvaluationRun, pairOnSet, pairRuns } from './model'
+import { currentCalibratedRun, isEvaluationRun, pairOnSet, pairRuns, type ObservedSource } from './model'
 import type {
   AgentPage,
   AnalyticResult,
@@ -26,6 +26,7 @@ import type {
 } from './types'
 
 const SIM = '/api/v1/simulation'
+const OBSERVATIONS = '/api/v1/observations'
 
 export const simKeys = {
   all: ['simulation'] as const,
@@ -339,5 +340,16 @@ export function useStartEvaluation() {
       void client.invalidateQueries({ queryKey: simKeys.evaluations })
       void client.invalidateQueries({ queryKey: simKeys.runs })
     },
+  })
+}
+
+/** The observed monthly series behind a run's calibrated price level (model.observedSourceOf), from the data module. */
+export function useObservedSeries(source: ObservedSource | null) {
+  return useQuery({
+    queryKey: ['observations', 'series', 'simulation-source', source] as const,
+    queryFn: ({ signal }) =>
+      getSignal<AnalyticResult>(`${OBSERVATIONS}/series`, { dataset_id: source!.dataset_id, product_key: source!.product_key, price_type: source!.price_type, freq: 'month' }, signal),
+    enabled: source !== null,
+    staleTime: 5 * 60_000,
   })
 }

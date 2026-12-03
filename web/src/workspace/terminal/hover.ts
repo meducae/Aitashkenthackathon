@@ -5,6 +5,8 @@
 import { useSyncExternalStore } from 'react'
 
 export interface TerminalHover {
+  /** Which view set it (a chart does not follow its own hover). */
+  source?: string
   /** ISO date under a chart's crosshair. */
   date?: string
   region?: string

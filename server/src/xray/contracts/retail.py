@@ -110,6 +110,8 @@ class RetailRunOut(ApiModel):
     errors: list[RowErrorOut] = Field(default_factory=list)  # the first errors, by line
     submitted_by: str | None
     created_at: datetime
+    dry_run: bool = False  # a judge persona's upload (decision 51): validated, nothing stored
+    note_uz: str | None = None
 
 
 class LinkDecisionOut(ApiModel):

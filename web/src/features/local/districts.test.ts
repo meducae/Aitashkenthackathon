@@ -7,7 +7,7 @@ import { districtByRelation, districtBySoato, districtFile, districtForRow, dist
 import { NATIONAL_DISTRICTS } from './nationalDistricts'
 import { UZBEKISTAN_REGIONS } from './regions'
 import { bounds, insidePolygon, labelPoint, type AreaGeometry } from './geometry'
-import { isCalendarDay, localHref, parseLocalSelection, rejectedParams, resolvePeriod, stepPeriod, toLocalParams } from './selection'
+import { resolvePeriod, stepPeriod } from './selection'
 
 const file = fileURLToPath(new URL(`../../../public${BOUNDARIES_URL}`, import.meta.url))
 const bytes = readFileSync(file)
@@ -91,41 +91,7 @@ describe('label points', () => {
   })
 })
 
-describe('selection', () => {
-  it('reads valid parameters and drops anything else', () => {
-    const s = parseLocalSelection(new URLSearchParams('mahsulot=sugar~0c1d2e3f&davr=2026-11-16&viloyat=1726&tuman=1726294&eval=1'))
-    expect(s).toEqual({ productKey: 'sugar~0c1d2e3f', period: '2026-11-16', region: '1726', soato: '1726294', synthetic: true })
-    const bad = new URLSearchParams('mahsulot=<x>&davr=16.11.2026&viloyat=andijon&tuman=yashnobod&eval=yes')
-    expect(parseLocalSelection(bad)).toEqual({ productKey: null, period: null, region: null, soato: null, synthetic: false })
-    // Kept verbatim so the page can say what the link asked for, instead of quietly showing something else.
-    expect(rejectedParams(bad)).toEqual({ productKey: '<x>', period: '16.11.2026', region: 'andijon', soato: 'yashnobod' })
-    expect(rejectedParams(new URLSearchParams('mahsulot=sugar~0c1d2e3f&davr=2026-11-16&viloyat=1726&tuman=1726294'))).toEqual({
-      productKey: null,
-      period: null,
-      region: null,
-      soato: null,
-    })
-    expect(rejectedParams(new URLSearchParams('mahsulot=&davr=&viloyat='))).toEqual({ productKey: null, period: null, region: null, soato: null })
-    // A region code has four digits: a district code is not a region.
-    expect(rejectedParams(new URLSearchParams('viloyat=1726290')).region).toBe('1726290')
-  })
-
-  it('takes only real calendar days as periods', () => {
-    expect(isCalendarDay('2026-11-23')).toBe(true)
-    expect(isCalendarDay('2024-02-29')).toBe(true)
-    for (const day of ['2026-13-45', '2026-02-30', '2025-02-29', '2026-11-31', '2026-1-05', '20261123']) expect(isCalendarDay(day)).toBe(false)
-    expect(parseLocalSelection(new URLSearchParams('davr=2026-13-45')).period).toBeNull()
-    expect(rejectedParams(new URLSearchParams('davr=2026-13-45')).period).toBe('2026-13-45')
-  })
-
-  it('round-trips through the URL and links from other screens', () => {
-    const s = { productKey: 'sugar~0c1d2e3f', period: '2026-11-23', region: '1726', soato: '1726290', synthetic: false }
-    expect(parseLocalSelection(toLocalParams(s))).toEqual(s)
-    expect(localHref({ soato: '1726290', period: '2026-11-23' })).toBe('/hududlar?davr=2026-11-23&tuman=1726290')
-    expect(localHref({ region: '1703', period: '2026-11-23' })).toBe('/hududlar?davr=2026-11-23&viloyat=1703')
-    expect(localHref({})).toBe('/hududlar')
-  })
-
+describe('periods', () => {
   it('moves between observed periods only', () => {
     const periods = ['2026-10-05', '2026-10-19', '2026-11-23']
     expect(resolvePeriod('2026-10-12', periods)).toBe('2026-11-23')

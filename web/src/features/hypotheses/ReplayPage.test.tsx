@@ -11,6 +11,9 @@ import { CASE, EVENT } from './fixtures.test-helpers'
 import ReplayPage from './ReplayPage'
 import { originMatches, parseIsoDate, readReplayKeys, replayHref } from './replayState'
 
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: ({ title }: { title: string }) => <div role="img" aria-label={title} />,
+}))
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
@@ -78,6 +81,8 @@ describe('the replay’s terminal state', () => {
     // A reversed period is not a period.
     expect(readReplayKeys(new URLSearchParams('from=2026-11-10&to=2026-11-01'))).toMatchObject({ from: null, to: null })
     expect(readReplayKeys(new URLSearchParams('event=signal:sig-1&origin=observed'))).toMatchObject({ event: 'signal:sig-1', origin: 'observed' })
+    // Ids and events follow web's terminal-state patterns: a slash or a space does not parse.
+    expect(readReplayKeys(new URLSearchParams('product_key=a/b&entity=e 1&event=signal:a b'))).toMatchObject({ product_key: null, entity: null, event: null })
     expect(parseIsoDate('2026-11-06')).toBe('2026-11-06')
     expect(parseIsoDate('2026-1-6')).toBeNull()
   })
@@ -183,10 +188,16 @@ describe('the event strip’s replay link', () => {
     })
   })
 
-  it('offers no replay for an event drawn from several datasets', () => {
-    render(
+  it('offers no replay for an event drawn from several datasets, or with a key the terminal state cannot carry', () => {
+    const { rerender } = render(
       <MemoryRouter>
         <EventSummary event={{ ...EVENT, source_dataset_ids: ['a', 'b'] }} caseRef={CASE} run={null} />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('link', { name: 'Bozorni takrorlash' })).toBeNull()
+    rerender(
+      <MemoryRouter>
+        <EventSummary event={{ ...EVENT, product_key: 'shakar oq/1kg' }} caseRef={CASE} run={null} />
       </MemoryRouter>,
     )
     expect(screen.queryByRole('link', { name: 'Bozorni takrorlash' })).toBeNull()

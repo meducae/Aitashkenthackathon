@@ -40,7 +40,7 @@ describe('TerminalLayout', () => {
     renderAt('/monitoring?product_key=shakar~0a1b2c3d&region=1726&tab=csv')
     const modes = screen.getByRole('navigation', { name: 'Terminal rejimlari' })
     const links = within(modes).getAllByRole('link')
-    expect(links.map((a) => a.textContent)).toEqual(['Bozor sharhi', 'Hududlar', 'Tekshiruv', 'Simulyatsiya'])
+    expect(links.map((a) => a.textContent)).toEqual(['Bozor sharhi', 'Hududlar', 'Grafiklar', 'Tekshiruv', 'Simulyatsiya'])
     expect(within(modes).getByRole('link', { name: 'Bozor sharhi' }).getAttribute('aria-current')).toBe('page')
     expect(within(modes).getByRole('link', { name: 'Hududlar' }).getAttribute('href')).toBe(
       '/hududlar?product_key=shakar%7E0a1b2c3d&region=1726',
@@ -217,6 +217,10 @@ describe('TerminalLayout', () => {
 })
 
 describe('terminal modes', () => {
+  it('gates the replay on signals.read, the permission its endpoint needs', () => {
+    expect(TERMINAL_MODES.find((m) => m.id === 'replay')?.permission).toBe('signals.read')
+  })
+
   it('offers a mode only once its route is registered (ready in production, listed in development)', () => {
     const charts = TERMINAL_MODES.find((m) => m.id === 'charts')!
     expect(isModeAvailable(charts, {}, true)).toBe(false)

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
 import { formatDate } from '../../lib/format'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
-import { BASELINE_RUN, REC, SCENARIO_ID, SCENARIO_RUN, recorded, stubApi } from './fixtures.test-helpers'
+import { BASELINE_RUN, REC, SCENARIO_ID, SCENARIO_RUN, recorded, stubApi, verdict } from './fixtures.test-helpers'
 import { periodsOf, tableOf } from './model'
 import SimulatorPage from './SimulatorPage'
 
@@ -14,6 +14,15 @@ const permissions = new Set<string>()
 vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
+}))
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: ({ title, series, unit }: { title: string; series: { id: string; label: string; points: unknown[] }[]; unit: string | null }) => (
+    <figure aria-label={title}>
+      {series.map((s) => (
+        <span key={s.id}>{`${s.label}: ${s.points.length} · ${unit ?? ''}`}</span>
+      ))}
+    </figure>
+  ),
 }))
 
 beforeAll(() => installLayoutStubs())
@@ -36,12 +45,20 @@ function Go({ to }: { to: string }) {
   )
 }
 
+/** Where the router is: the path and query the page wrote. */
+function Where() {
+  const { pathname, search } = useLocation()
+  return <output aria-label="Manzil">{pathname + search}</output>
+}
+const where = () => screen.getByRole('status', { name: 'Manzil' }).textContent ?? ''
+
 function renderPage(path = `/simulyator/${SCENARIO_RUN}`, go?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         {go && <Go to={go} />}
+        <Where />
         <Routes>
           <Route path="/simulyator" element={<SimulatorPage />} />
           <Route path="/simulyator/:runId" element={<SimulatorPage />} />
@@ -263,6 +280,30 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     expect(within(drawer).getByText('Bir oylik ssenariydan: taxminiy moslik')).toBeTruthy()
   })
 
+  it('shows a run whose calibration no longer holds with the server’s verdict, never as calibrated (decision 13)', async () => {
+    const label = 'Eskirgan kalibrlash: manba qatorlari joriy snapshotda o‘zgargan'
+    const reason = 'Narx darajasi: oynadagi qatorlar soni o‘zgargan'
+    const judge = (r: (typeof REC.runs.items)[number]) => {
+      const v = r.calibration_admissibility
+      if (!v || (r.id !== SCENARIO_RUN && r.id !== BASELINE_RUN)) return r
+      const problem = { calibration_run_id: v.calibration_run_id, target: 'price_level', dataset_id: 'sugar', window_start: '2026-09-01', window_end: '2026-10-31', status: 'changed' as const, rows_then: 40, rows_now: 38, reason_uz: reason }
+      return { ...r, calibration_admissibility: verdict(r, { status: 'stale', sources_admissible: false, label_uz: label, problems: [problem] }) }
+    }
+    stubApi((call) => {
+      const answer = recorded(call)
+      if (!answer || call.method !== 'GET' || !/\/simulation\/runs(\/[^/]+)?$/.test(call.url.pathname)) return answer
+      const body = answer.body as typeof REC.runs | (typeof REC.runs.items)[number]
+      return { body: 'items' in body ? { ...body, items: body.items.map(judge) } : judge(body) }
+    })
+    renderPage()
+    expect(await screen.findByText(label)).toBeTruthy()
+    expect(screen.getByText(reason)).toBeTruthy()
+    expect(screen.getByText('Kalibrlangan to‘plam · eskirgan')).toBeTruthy()
+    const list = screen.getByRole('list', { name: 'Simulyatsiya hisoblari' })
+    const current = within(list).getAllByRole('button').find((b) => b.getAttribute('aria-current') === 'true')!
+    expect(current.textContent).toMatch(/replikatsiya · eskirgan kalibrlash$/)
+  })
+
   it('remembers a dismissed guide on this device', async () => {
     permissions.add('simulation.run')
     stubApi()
@@ -355,6 +396,88 @@ describe('SimulatorPage (recorded calibrated run)', () => {
       get.mockRestore()
       set.mockRestore()
     }
+  })
+
+  it('reads the shown run from the terminal state and rewrites a /simulyator/:runId link to it once (decision 62)', async () => {
+    stubApi()
+    renderPage(`/simulyator/${SCENARIO_RUN}?product_key=shakar`)
+    expect(await screen.findByRole('region', { name: scenarioName })).toBeTruthy()
+    await waitFor(() => expect(where()).toBe(`/simulyator?product_key=shakar&run=${SCENARIO_RUN}`))
+  })
+
+  it('opens the run in ?run= and writes a selection as run and origin=simulated, keeping the other keys', async () => {
+    stubApi()
+    renderPage(`/simulyator?region=1726&run=${SCENARIO_RUN}`)
+    expect(await screen.findByRole('region', { name: scenarioName })).toBeTruthy()
+    const list = screen.getByRole('list', { name: 'Simulyatsiya hisoblari' })
+    const other = within(list).getAllByRole('button').find((b) => b.getAttribute('aria-current') !== 'true' && /replikatsiya/.test(b.textContent ?? ''))!
+    fireEvent.click(other)
+    await waitFor(() => expect(where()).toMatch(/^\/simulyator\?region=1726&origin=simulated&run=[\w-]+$/))
+    expect(where()).not.toContain(SCENARIO_RUN)
+  })
+
+  it('says when the link asks for another data origin, substitutes nothing and offers the simulated one', async () => {
+    stubApi()
+    renderPage(`/simulyator?origin=observed&run=${SCENARIO_RUN}`)
+    const title = await screen.findByText('Havoladagi manba — kuzatilgan bozor: bu rejim faqat simulyatsiyani ko‘rsatadi')
+    expect(where()).toContain('origin=observed')
+    fireEvent.click(screen.getByRole('button', { name: 'Simulyatsiyani tanlash' }))
+    await waitFor(() => expect(where()).toContain('origin=simulated'))
+    expect(title.isConnected).toBe(false)
+  })
+
+  it('shows observed against simulated as two charts under the calibration verdict, and says when no observed series is named', async () => {
+    stubApi()
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Kuzatilgan va hisoblangan' }))
+    const panel = screen.getByRole('tabpanel')
+    expect(within(panel).getByText(/Kalibrlash manbalari joriy snapshotda o‘zgarmagan/)).toBeTruthy()
+    expect(within(panel).getByText('Kuzatilgan narx qatori yo‘q')).toBeTruthy()
+    const sim = await within(panel).findByRole('figure', { name: 'Simulyatsiya: shakar · bazaviy va ssenariy (o‘rtacha, ssenariy oralig‘i 2,5–97,5%)' })
+    expect(sim.textContent).toContain(`Ssenariy: ${weeks.length}`)
+    expect(sim.textContent).toContain('Bazaviy:')
+    expect(sim.textContent).toContain('Oraliq 2,5%:')
+    expect(sim.textContent).toContain('Oraliq 97,5%:')
+  })
+
+  it('draws the observed monthly series its calibration read, on its own chart', async () => {
+    const level = { name: 'price_level:sugar~62e875a1', dataset_ids: ['siat_3780'] }
+    const series = {
+      kind: 'observations.series',
+      context: { dataset_id: 'siat_3780', dataset_label: 'stat.uz SIAT' },
+      tables: [
+        {
+          name: 'series',
+          title_uz: '',
+          columns: [
+            { name: 'period', type: 'date', role: 'dimension', label_uz: 'Davr', unit: null },
+            { name: 'value', type: 'decimal', role: 'measure', label_uz: 'O‘rtacha bozor narxi', unit: 'so‘m/t' },
+          ],
+          rows: [
+            ['2026-09-01', '12909000'],
+            ['2026-10-01', '12211000'],
+          ],
+          row_count: 2,
+          truncated: false,
+        },
+      ],
+      facts: [],
+    }
+    const calls = stubApi((call) => {
+      if (call.url.pathname.endsWith('/observations/series')) return { body: series }
+      const answer = recorded(call)
+      if (!answer || !call.url.pathname.endsWith('/calibration/runs')) return answer
+      const page = answer.body as typeof REC.calibrations
+      // The server keeps price-level targets under targets.levels (calibration/service.py).
+      const items = page.items.map((c, i) => (i === 0 ? { ...c, targets: { ...c.targets, levels: [level] } } : c))
+      return { body: { ...page, items } }
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Kuzatilgan va hisoblangan' }))
+    const observed = await screen.findByRole('figure', { name: 'Kuzatilgan: sugar~62e875a1 · oylik o‘rtacha bozor narxi' })
+    expect(observed.textContent).toContain('Kuzatilgan narx: 2 · so‘m/t')
+    const q = calls.find((c) => c.url.pathname.endsWith('/observations/series'))!.url.searchParams
+    expect([q.get('dataset_id'), q.get('product_key'), q.get('price_type'), q.get('freq')]).toEqual(['siat_3780', 'sugar~62e875a1', 'average_market', 'month'])
   })
 
   it('says so when the run in the link is not listed', async () => {

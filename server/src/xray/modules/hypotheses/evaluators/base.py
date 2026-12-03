@@ -13,7 +13,7 @@ from typing import Any
 
 import pandas as pd
 
-from xray.contracts.dna import Uncertainty
+from xray.contracts.dna import DnaProfileOut, Uncertainty
 from xray.contracts.hypotheses import (
     AnalystRecord,
     AnalyticalAction,
@@ -158,6 +158,16 @@ class RecordIn:
     )
 
 
+@dataclass(frozen=True)
+class DnaSet:
+    """One listed enterprise's stored market DNA parameter set known by the event start (decision 42), looked up once
+    for the run so the run keeps the id it saw; None with the reason when there is none."""
+
+    entity_id: str
+    profile: DnaProfileOut | None
+    reason_uz: str | None = None
+
+
 @dataclass
 class EvalContext:
     view: AsOfView
@@ -171,6 +181,8 @@ class EvalContext:
     store_explanation: Callable[[Any], str | None] | None = None
     # Ownership links frozen for the run (ref.ownership_links known by as_of, not retracted by then): entity -> unit.
     linked_units: dict[str, str] = field(default_factory=dict)
+    # The listed enterprises' market DNA parameter sets known by the event start (service._dna_sets).
+    dna_sets: list[DnaSet] = field(default_factory=list)
     cache: dict[str, Any] = field(default_factory=dict)
 
     @property

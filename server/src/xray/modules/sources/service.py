@@ -545,21 +545,47 @@ def _decision_out(row: Any, users: dict[Any, str]) -> RecordDecisionOut:
     )
 
 
+def _demo_datasets(con: duckdb.DuckDBPyConnection) -> set[str]:
+    exists = con.execute(
+        "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'meta' AND table_name = 'dataset_demo'"
+    ).fetchone()
+    if not exists or not exists[0]:
+        return set()
+    return {r[0] for r in con.execute("SELECT dataset_id FROM meta.dataset_demo").fetchall()}
+
+
 def record_decision(
     conn: Connection, con: duckdb.DuckDBPyConnection, body: RecordDecisionIn, actor_id: UUID
 ) -> RecordDecisionOut:
-    """An analyst decision on one record. It never edits data: the next snapshot build applies the latest decision."""
-    if body.dataset_id not in DECIDABLE_DATASETS:
-        raise UnprocessableData(
-            "Bu to‘plamda yozuv darajasidagi qarorlar yo‘q (sifat qoidalari faqat reyestr uchun).",
-            code="decisions_not_supported",
-        )
-    exists = con.execute(
-        "SELECT count(*) FROM norm.deals WHERE dataset_id = ? AND deal_id = ?",
-        [body.dataset_id, body.record_id],
-    ).fetchone()[0]  # type: ignore[index]
-    if not exists:
-        raise NotFound("Yozuv joriy snapshotda topilmadi.")
+    """An analyst decision on one record. It never edits data: the next snapshot build applies the latest decision.
+
+    The organizer registry's deals, and every item of the observation datasets' review queue (decision 69): a record
+    with a finding in the current snapshot (data's build checks, the §20 audit, other modules' guards)."""
+    if body.dataset_id in DECIDABLE_DATASETS:
+        exists = con.execute(
+            "SELECT count(*) FROM norm.deals WHERE dataset_id = ? AND deal_id = ?",
+            [body.dataset_id, body.record_id],
+        ).fetchone()[0]  # type: ignore[index]
+        if not exists:
+            raise NotFound("Yozuv joriy snapshotda topilmadi.")
+    else:
+        known = con.execute(
+            "SELECT count(*) FROM meta.datasets WHERE dataset_id = ?", [body.dataset_id]
+        ).fetchone()[0]  # type: ignore[index]
+        if not known or body.dataset_id in _demo_datasets(con):
+            raise UnprocessableData(
+                "Bu to‘plamda yozuv darajasidagi qarorlar yo‘q.", code="decisions_not_supported"
+            )
+        queued = con.execute(
+            "SELECT count(*) FROM meta.quality_findings WHERE dataset_id = ? AND record_id = ?",
+            [body.dataset_id, body.record_id],
+        ).fetchone()[0]  # type: ignore[index]
+        if not queued:
+            raise NotFound(
+                "Yozuv joriy snapshotning sifat navbatida yo‘q: unga topilma bo‘lmagan yozuv haqida qaror qabul "
+                "qilinmaydi.",
+                code="record_not_in_queue",
+            )
     if body.rule_id is not None:
         known = con.execute(
             "SELECT count(*) FROM meta.quality_rules WHERE dataset_id = ? AND rule_id = ?",

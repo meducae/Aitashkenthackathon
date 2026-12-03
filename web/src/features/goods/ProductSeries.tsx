@@ -5,9 +5,12 @@
  */
 import { useState } from 'react'
 import { problemMessage } from '../../api/client'
+import { PriceChart } from '../../charts/PriceChart'
 import { ResultChart } from '../../charts/ResultChart'
 import { Disclosure, ErrorState, Notice, Select, Skeleton } from '../../design-system/components'
 import { formatDate } from '../../lib/format'
+import type { ChartKind, Range } from '../../workspace/terminal/state'
+import { priceRange, priceSeries } from '../shared/seriesChart'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
 import { ResultLimitations } from '../shared/ResultLimitations'
 import { HypothesisEntry } from '../hypotheses/entry'
@@ -32,10 +35,15 @@ import styles from './GoodsPage.module.css'
 export function ProductSeries({ dataset, compact = false }: { dataset: ObservationDatasetOut; compact?: boolean }) {
   const [productKey, setProductKey] = useState(dataset.product_keys[0]?.product_key)
   const [priceType, setPriceType] = useState(primaryPriceType(dataset))
+  // The product page's chart: its kind and interval are the reader's, for this card only.
+  const [kind, setKind] = useState<ChartKind | null>(null)
+  const [interval, setInterval] = useState<Range | null>(null)
   const request = productKey && priceType ? seriesRequest(dataset.dataset_id, productKey, priceType) : null
   const seriesQ = useObservationSeries(request)
   const result = seriesQ.data
   const chart = result ? seriesChart(result, `${dataset.dataset_id}:${productKey}:${priceType}`) : null
+  const lines = result && !compact ? priceSeries(result) : null
+  const band = result && !compact ? priceRange(result) : []
   // The unit of the series drawn (its price column); the dataset-level label is null when its keys differ in unit.
   const unit = seriesUnit(result, dataset.price_unit_label)
   // keepPreviousData: the previous series stays while the next one loads; it is dimmed and marked busy meanwhile.
@@ -73,7 +81,22 @@ export function ProductSeries({ dataset, compact = false }: { dataset: Observati
     body = (
       <div className={styles.seriesBody} data-updating={updating || undefined} aria-busy={updating || undefined}>
         {updating && <p className={styles.updating}>Tanlangan qator yuklanmoqda…</p>}
-        <ResultChart descriptor={chart.descriptor} table={chart.table} height={compact ? 200 : 260} />
+        {lines && result ? (
+          <PriceChart
+            title={result.title_uz}
+            series={lines}
+            unit={unit === 'birlik ko‘rsatilmagan' ? null : (unit ?? null)}
+            disclosure={{ source: result.context.dataset_label || dataset.label, frequency: FREQ[dataset.freq].toLowerCase() }}
+            range={band}
+            kind={kind ?? (band.length > 0 ? 'range' : null)}
+            onKindChange={setKind}
+            interval={interval}
+            onIntervalChange={setInterval}
+            height={300}
+          />
+        ) : (
+          <ResultChart descriptor={chart.descriptor} table={chart.table} height={compact ? 200 : 260} />
+        )}
         {compact ? (
           <Disclosure title="Usul va ko‘rsatkichlar" headingLevel={4}>
             <SeriesFacts result={result} />

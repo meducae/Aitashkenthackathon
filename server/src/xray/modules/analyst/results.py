@@ -34,6 +34,7 @@ from xray.db.schema import ai
 
 NUMERIC_TYPES = frozenset({"number", "integer", "decimal"})
 AGGREGATES = ("min", "max", "first", "last", "sum", "mean", "median")
+DEMO_LABEL_UZ = "Namuna maʼlumot"  # README decision 53; the web's DemoBadge says the same
 # Rows stored before migration 0005 kept kind, title, table, dataset label, class and eligibility in the `method`
 # JSONB under this key; they are read back from there. New rows use the columns and never write it.
 _META_KEY = "stored_meta"
@@ -64,6 +65,7 @@ class Stored:
     eligibility: Eligibility
     created_at: datetime
     truncated: bool = False
+    demo: bool = False  # README decision 53: the result is computed over a demo dataset
     _index: dict[str, int] = field(default_factory=dict, repr=False, compare=False)
 
     def column_index(self, name: str) -> int | None:
@@ -101,6 +103,7 @@ class Stored:
             "table": self.table,
             "eligibility": self.eligibility,
             "truncated": self.truncated,
+            "demo": self.demo,
         }
         return StoredResult.model_validate(payload)
 
@@ -209,6 +212,16 @@ def resolve_path(stored: Stored, path: str) -> Any:
     raise RefError(f"invalid path: {path}")
 
 
+def unit_of(stored: Stored, path: str) -> str | None:
+    """The unit of the value a path names: its fact's or its column's (an aggregate keeps the column's unit)."""
+    parts = path.split(".")
+    if parts[0] == "facts" and len(parts) == 2:
+        return (stored.facts.get(parts[1]) or {}).get("unit") or None
+    name = parts[2] if parts[0] == "rows" and len(parts) == 3 else parts[1] if len(parts) == 3 else None
+    col = stored.column(name) if name and parts[0] in ("rows", "column") else None
+    return col.unit if col and col.unit else None
+
+
 def method_numbers(stored: Stored) -> list[float]:
     """Numbers a methodology text may quote: method parameters and request parameters."""
     out: list[float] = []
@@ -275,7 +288,9 @@ def store_results(
                 "facts": facts,
                 "source_refs": source_refs,
                 "quality": quality,
-                "method": result.method.model_dump(mode="json"),
+                # decision 53's flag has no column: it rides in the stored meta, read back by _from_values
+                "method": result.method.model_dump(mode="json")
+                | ({_META_KEY: {"demo": True}} if result.context.demo else {}),
                 "kind": result.kind,
                 "title": title,
                 "table_name": table.name if table else None,
@@ -338,6 +353,7 @@ def _from_values(values: dict[str, Any], created_at: datetime) -> Stored:
         created_at=created_at,
         truncated=int(values.get("row_count") or 0)
         > len(values.get("rows") or []),  # rows cut to the inline cap
+        demo=bool(meta.get("demo", False)),
     )
 
 

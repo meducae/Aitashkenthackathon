@@ -4,6 +4,7 @@ files, the synthetic uzex.uz monitoring fixture, the synthetic weekly quotes pag
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterator
 from decimal import Decimal
 from pathlib import Path
@@ -29,7 +30,7 @@ from xray.modules.regulatory.reference import read_reference
 from xray.modules.sources import ingest
 from xray.settings import get_settings
 from xray.warehouse.access import context_for, invalidate_cache
-from xray.warehouse.build import build_snapshot
+from xray.warehouse.build import build_snapshot, observed
 
 BASE = "/api/v1/observations"
 PRICE_CSV = (get_settings().reference_dir / "examples" / "price-observations-v1.csv").read_bytes()
@@ -96,8 +97,9 @@ def _invariants(out: MarketWatchOut) -> None:
                     assert c.from_period is not None and c.from_period < c.to_period == row.latest.period
                     assert c.from_value is not None and c.to_value is not None and c.entities >= 1
                     assert c.abs_change == c.to_value - c.from_value
+                    assert c.missing_periods is not None and c.missing_periods >= 0
                 else:
-                    assert c.reason and c.pct_change is None
+                    assert c.reason and c.pct_change is None and c.missing_periods is None
             periods = [p.period for p in row.sparkline]
             assert periods == sorted(periods) and periods[-1] == row.latest.period  # recorded periods only
             assert row.coverage.periods_with_data == len(periods) <= row.coverage.periods_in_window
@@ -181,11 +183,8 @@ def test_scope_and_gaps(client: Any, users: Any, snapshot: str) -> None:
     assert any("yuklangan fayl" in n for n in everything["notes"])
     retail = client.get(f"{BASE}/market-watch", params={"market": "retail"}).json()
     assert retail["default_dataset_id"] == "narxstat_weekly"
-    upload = next(
-        d["dataset_id"]
-        for d in client.get("/api/v1/sources/datasets").json()
-        if d["source_id"] == "price_observation_csv"
-    )
+    # this module's own upload (other modules' uploads may share the database and are not in this snapshot)
+    upload = observed.upload_dataset_id(hashlib.sha256(PRICE_CSV).hexdigest())
     chosen = client.get(f"{BASE}/market-watch", params={"dataset_id": upload}).json()
     assert _rows(chosen) and {r["dataset_id"] for r in _rows(chosen)} == {upload}
     assert chosen["default_dataset_id"] == upload and not any(r["primary"] for r in _rows(chosen))

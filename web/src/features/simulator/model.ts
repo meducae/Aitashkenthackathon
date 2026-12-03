@@ -6,6 +6,7 @@
 import type { ChartDescriptor } from '../../api/generated/contracts'
 import { formatNumber } from '../../lib/format'
 import type {
+  Admissibility,
   AnalyticResult,
   SimObservation,
   CalibrationRun,
@@ -231,6 +232,53 @@ export function calibrationOf(run: RunList, calibrations: readonly CalibrationRu
   const set = parameterSetOf(run)
   if (!set) return null
   return calibrations.find((c) => c.status === 'succeeded' && calibratedSetIds([c]).has(set)) ?? null
+}
+
+/**
+ * A run's calibration on the current snapshot (decision 13): the server's verdict (xray-simulation 7c53df5) when it sent
+ * one. A run on a calibrated set without a verdict is unchecked, never shown as calibrated.
+ */
+export type CalibrationStanding = 'assumptions' | Admissibility['status'] | 'unchecked'
+
+export function calibrationStanding(run: RunList, onCalibratedSet: boolean): CalibrationStanding {
+  const verdict = run.calibration_admissibility?.status
+  if (verdict) return verdict
+  return onCalibratedSet ? 'unchecked' : 'assumptions'
+}
+
+/** The empty state when no admissible calibrated run is current (the server's EMPTY_STATE_UZ). */
+export const NO_CURRENT_UZ = 'Joriy kalibrlangan hisob yo‘q'
+
+/** The server's note may open with that empty state's own title (decision 13): a panel says it once. */
+export function withoutTitle(note: string | null | undefined): string | null {
+  if (!note) return null
+  if (!note.startsWith(NO_CURRENT_UZ)) return note
+  const rest = note.slice(NO_CURRENT_UZ.length).replace(/^[\s:;.,—–-]+/, '')
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : null
+}
+
+/** The standing in a run's facts line. */
+export const STANDING_UZ: Record<CalibrationStanding, string> = {
+  assumptions: 'farazlar',
+  admissible: 'kalibrlangan',
+  stale: 'eskirgan kalibrlash',
+  inadmissible: 'kalibrlash manbasi yo‘q',
+  unchecked: 'kalibrlash tekshirilmagan',
+}
+
+/** The active set a run did not use because its calibration no longer held (summary.active_set_skipped). */
+export interface SkippedSet {
+  status: string
+  label_uz: string
+  note_uz: string | null
+}
+
+export function skippedSetOf(run: RunList): SkippedSet | null {
+  const s = summaryOf(run).active_set_skipped
+  if (!s || typeof s !== 'object') return null
+  const { status, label_uz, note_uz } = s as Record<string, unknown>
+  if (typeof label_uz !== 'string') return null
+  return { status: typeof status === 'string' ? status : '', label_uz, note_uz: typeof note_uz === 'string' ? note_uz : null }
 }
 
 /** A pair computed with this parameter set: the scenario recorded it, and the baseline too when it records one. */
@@ -577,4 +625,51 @@ export function variantName(base: string, param: ParamKey, value: number): strin
 export function parseVariant(name: string): { base: string; param: string; value: number } | null {
   const m = NAME.exec(name)
   return m ? { base: m[1], param: m[2], value: Number(m[3]) } : null
+}
+
+/**
+ * The observed series a run's calibration took its price level from (calibration/targets.py price_level): the monthly
+ * average market price of the run's observed product, in the dataset the target cites. Null when the run names no
+ * observed product or its calibration has no such target: nothing is guessed. The server keeps those targets under
+ * `targets.levels` (calibration/service.py).
+ */
+export interface ObservedSource {
+  dataset_id: string
+  product_key: string
+  price_type: 'average_market'
+}
+
+export function observedSourceOf(run: RunList, calibration: CalibrationRun | null): ObservedSource | null {
+  const sources = summaryOf(run).observed_sources
+  const key = sources && typeof sources === 'object' ? (sources as Record<string, unknown>).price_level : null
+  if (typeof key !== 'string' || !calibration) return null
+  const targets = (calibration.targets ?? {}) as Record<string, unknown>
+  for (const split of ['levels', 'calibration', 'validation']) {
+    const group = targets[split]
+    const records = group && typeof group === 'object' ? Object.values(group as Record<string, unknown>) : []
+    for (const record of records) {
+      const r = (record ?? {}) as { name?: unknown; dataset_ids?: unknown }
+      const dataset = Array.isArray(r.dataset_ids) ? r.dataset_ids[0] : null
+      if (r.name === `price_level:${key}` && typeof dataset === 'string') return { dataset_id: dataset, product_key: key, price_type: 'average_market' }
+    }
+  }
+  return null
+}
+
+/** A result table's column as dated points (a missing or non-finite value is a gap), for PriceChart. */
+export function pointsOf(
+  table: ResultTable | undefined,
+  time: string,
+  value: string,
+  product: string | null = null,
+): { time: string; value: number | null }[] {
+  if (!table) return []
+  const hasProduct = table.columns.some((c) => c.name === 'product_key')
+  return table.rows
+    .filter((row) => !product || !hasProduct || cellOf(table, row, 'product_key') === product)
+    .map((row) => {
+      const v = cellOf(table, row, value)
+      const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
+      return { time: String(cellOf(table, row, time)).slice(0, 10), value: Number.isFinite(n) ? n : null }
+    })
 }

@@ -668,3 +668,108 @@ def test_replay_serves_the_stored_days_of_a_product(client, users) -> None:  # t
     assert any(x["episode_key"] == e["episode_key"] for f in body["frames"] for x in f["episodes"])
     users.login(client, ["admin"])  # no signals.read
     assert client.get(f"{BASE}/replay", params=params).status_code == 403
+
+
+def test_market_watch_counts_are_the_runs_open_leads_per_row(engine, current_snapshot) -> None:  # type: ignore[no-untyped-def]
+    """Decision 66: surveillance's market-watch cells are the latest run's ongoing episodes and open signals of the
+    row's product and price type (a range pair counts both bounds); data-quality signals and dismissed ones are left
+    out; a weekly, regional or run-less row gets no cell (not a zero)."""
+    from dataclasses import dataclass as dc
+
+    from xray.modules.surveillance import market
+    from xray.modules.surveillance.runner import run_datasets
+
+    @dc(frozen=True)
+    class Row:
+        row_id: str
+        dataset_id: str
+        product_key: str
+        price_type: str
+        freq: str = "day"
+        geography: str | None = "national"
+
+    service.clear_cache()
+    assert run_datasets(engine, [DS])["runs"][0]["status"] == "succeeded"
+    with engine.begin() as conn:
+        run_id = store.latest_run_id(conn, DS, current_snapshot)
+        signals = conn.execute(
+            select(
+                ana.signals.c.product_key,
+                ana.signals.c.metrics["price_type"].astext,
+                ana.signals.c.signal_key,
+            )
+            .where(ana.signals.c.run_id == run_id, ana.signals.c.kind != "insufficient_data")
+            .order_by(ana.signals.c.priority_rank)
+        ).all()
+        product, price_type = signals[0][0], signals[0][1]
+        e = ana.price_episodes.c
+        # test data: the fixture's episodes have all closed; one of this series' kind is made ongoing
+        picked = conn.execute(
+            select(e.id)
+            .where(e.run_id == run_id, e.product_key == product, e.price_type == price_type)
+            .limit(1)
+        ).scalar_one()
+        conn.execute(update(ana.price_episodes).where(e.id == picked).values(status="ongoing"))
+        ongoing = conn.execute(
+            select(e.product_key, e.price_type, e.episode_key).where(
+                e.run_id == run_id, e.status == "ongoing"
+            )
+        ).all()
+    rows = [
+        Row("one", DS, product, price_type),
+        Row("pair", DS, product, "range"),
+        Row("weekly", DS, product, price_type, freq="week"),
+        Row("regional", DS, product, price_type, geography="region"),
+        Row("no-run", "no_such_dataset", product, price_type),
+    ]
+    with engine.connect() as conn:
+        cells, without_run = market.counts_for_rows(conn, current_snapshot, rows)
+    assert set(cells) == {"one", "pair"} and without_run == ["no_such_dataset"]
+    episodes, opened = cells["one"]
+    mine = sorted(k for p, t, k in ongoing if (p, t) == (product, price_type))
+    assert episodes.count == len(mine) and {k.removeprefix("episode:") for k in episodes.event_keys} <= set(
+        mine
+    )
+    expected = [k for p, t, k in signals if (p, t) == (product, price_type)]
+    assert opened.count == len(expected) and len(opened.event_keys) == min(10, len(expected))
+    both = [k for p, t, k in signals if p == product and t in ("range_min", "range_max")]
+    assert cells["pair"][1].count == len(both)
+    # a dismissed signal is no longer an open lead
+    with engine.begin() as conn:
+        conn.execute(
+            insert(ana.signal_states)
+            .values(signal_key=expected[0], status="dismissed", reason="test", updated_by=None)
+            .on_conflict_do_update(
+                index_elements=[ana.signal_states.c.signal_key], set_={"status": "dismissed"}
+            )
+        )
+    with engine.connect() as conn:
+        cells, _ = market.counts_for_rows(conn, current_snapshot, rows)
+    assert cells["one"][1].count == len(expected) - 1
+
+
+def test_market_watch_shows_the_counts_through_datas_registry(engine, current_snapshot, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The provider as data's registry calls it: its cells reach data's own rows, and only its two fields."""
+    from xray.modules.observations import market_watch as mw
+    from xray.modules.surveillance import market
+    from xray.modules.surveillance.runner import run_datasets
+    from xray.warehouse.access import context_for
+
+    service.clear_cache()
+    assert run_datasets(engine, [DS])["runs"][0]["status"] == "succeeded"
+    provider = mw.Provider(
+        "surveillance.counts", "surveillance", "xray.modules.surveillance.market:market_watch_counts",
+        fields=("episodes", "signals"),
+    )  # fmt: skip
+    monkeypatch.setattr(mw, "PROVIDERS", (provider,))
+    ctx = context_for(None, current_snapshot)
+    out = mw.market_watch(
+        ctx.duck(), current_snapshot, mw.MarketWatchRequest(dataset_id=DS, origin="synthetic")
+    )
+    rows = [r for g in out.groups for r in g.rows]
+    assert rows and [(p.provider_id, p.status) for p in out.providers] == [("surveillance.counts", "ok")]
+    with engine.connect() as conn:
+        expected, _ = market.counts_for_rows(conn, current_snapshot, rows)
+    assert expected and out.providers[0].cells_filled == 2 * len(expected)
+    for r in rows:
+        assert (r.episodes, r.signals) == expected.get(r.row_id, (None, None))

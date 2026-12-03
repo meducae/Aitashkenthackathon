@@ -27,6 +27,7 @@ import {
   type RunPair,
 } from './model'
 import { SimChart, SimLabel } from './parts'
+import { useTerminalHref } from '../../workspace/terminal/useTerminalState'
 import { PriceChain } from './Playback'
 import { NoCurrentRun } from './SimulationSummaryPanel'
 import styles from './Simulator.module.css'
@@ -71,6 +72,7 @@ interface Stress {
 const BOUND_UZ: Record<string, string> = { range_max: 'maksimal narxi', range_min: 'minimal narxi' }
 
 function CalibratedRun({ pair, calibrationFallback }: { pair: RunPair; calibrationFallback: string | null }) {
+  const href = useTerminalHref()
   const run = pair.scenario
   const baselineId = pair.baseline?.id ?? null
   const summary = summaryOf(run)
@@ -212,7 +214,7 @@ function CalibratedRun({ pair, calibrationFallback }: { pair: RunPair; calibrati
         ) : null}
       </div>
 
-      <Link href={`/simulyator/${run.id}`} variant="standalone">
+      <Link href={href('/simulyator', { run: run.id, origin: 'simulated' })} variant="standalone">
         Simulyatorda ochish: ijro, hudud va agentlar
       </Link>
     </div>

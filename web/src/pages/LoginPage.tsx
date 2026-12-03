@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type TransitionEvent } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { problemMessage } from '../api/client'
+import { getJson, problemMessage } from '../api/client'
 import { useAuth } from '../app/auth'
 import { cameFromIntro, FROM_INTRO, FROM_SIGN_IN } from '../app/introHandover'
 import { preloadWorkspace } from '../app/workspaceLoader'
+import { RAIL_COLLAPSED_KEY } from '../workspace/railPrefs'
 import { footer, PRODUCT_NAME } from '../content'
 import { prefersReducedMotion } from '../design-system/motion'
 import { homeFor } from '../workspace/nav'
@@ -12,16 +13,28 @@ import styles from './LoginPage.module.css'
 
 const EMBLEM_SOURCE = 'https://commons.wikimedia.org/wiki/File:Emblem_of_Uzbekistan.svg'
 
+/** Decision 51: the fictional judge personas, one per IAM role; the endpoint answers 404 unless the deployment allows it. */
+export const JUDGES_PATH = '/api/v1/auth/judges'
+
+export interface JudgePersona {
+  role: string
+  role_name: string
+  username: string
+  display_name: string
+  description: string
+  fictional: boolean
+  note_uz: string
+}
+
 /** If no transition ends (a hidden tab, a browser without them), the page goes on after this anyway. */
 export const LEAVE_FALLBACK_MS = 1200
 
-/** The workspace rail's fold choice (WorkspaceLayout's RAIL_COLLAPSED_KEY): the stage narrows to the rail it will meet. */
-export const RAIL_COLLAPSED_KEY = 'xray.rail.collapsed'
 
 /** Where an account with no workspace destination is sent (homeFor): this page, so there is nowhere to enter. */
 const SIGN_IN_PATH = '/kirish'
 const isSignIn = (to: string) => to.split(/[?#]/)[0] === SIGN_IN_PATH
 
+/** Whether the workspace rail is kept folded: the stage narrows to the rail it will meet. */
 function railFolded(): boolean {
   try {
     return localStorage.getItem(RAIL_COLLAPSED_KEY) === '1'
@@ -42,7 +55,7 @@ function safeNext(raw: string | null): string | null {
 }
 
 export function LoginPage() {
-  const { user, signIn, can } = useAuth()
+  const { user, signIn, signInAsJudge, can } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   // Came here from the intro: carry the hand-over on to the workspace (decision 60).
@@ -50,11 +63,27 @@ export function LoginPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // Where the error is stated: beside the form, or beside the judge buttons that caused it.
+  const [errorAt, setErrorAt] = useState<'form' | 'judges'>('form')
   const [pending, setPending] = useState(false)
   // Signed in and on the way to the workspace: where to, and whether the rail there is folded.
   const [leaving, setLeaving] = useState<{ to: string; folded: boolean } | null>(null)
   const left = useRef(false)
   const errorId = useId()
+  // The judge personas when the deployment offers them; nothing at all otherwise (404, or no answer).
+  const [judges, setJudges] = useState<JudgePersona[]>([])
+  useEffect(() => {
+    let live = true
+    getJson<JudgePersona[]>(JUDGES_PATH).then(
+      (list) => {
+        if (live && Array.isArray(list)) setJudges(list.filter((j) => j.fictional))
+      },
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [])
   // The entry into the workspace (decision 60): from the intro when the visitor came that way, else from this sign-in.
   const entry = handover ?? FROM_SIGN_IN
 
@@ -92,11 +121,17 @@ export function LoginPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    await enterWith(() => signIn(username.trim(), password), 'form')
+  }
+
+  // A sign-in, by password or as a judge persona, then the same entry into the workspace (decision 60).
+  async function enterWith(signInNow: () => Promise<{ permissions: string[] }>, from: 'form' | 'judges') {
     setPending(true)
     setError(null)
+    setErrorAt(from)
     void preloadWorkspace() // alongside the sign-in, so the workspace is ready when the exit ends
     try {
-      const signedIn = await signIn(username.trim(), password)
+      const signedIn = await signInNow()
       const perms = new Set(signedIn.permissions)
       const to = safeNext(params.get('next')) ?? homeFor((p) => perms.has(p))
       if (isSignIn(to)) setError('Bu hisobga ish maydonida ochiq bo‘lim yo‘q.')
@@ -118,6 +153,7 @@ export function LoginPage() {
     <div
       className={styles.page}
       data-density="compact"
+      data-judges={judges.length > 0 ? true : undefined}
       data-leaving={leaving ? true : undefined}
       data-rail={leaving?.folded ? 'folded' : undefined}
     >
@@ -137,7 +173,45 @@ export function LoginPage() {
           Ish maydoniga kirish
         </h1>
         <p className={styles.lede}>Faqat vakolatli tahlilchi va xodimlar uchun. Har bir kirish audit jurnaliga yoziladi.</p>
-        <form onSubmit={submit} className={styles.form} noValidate>
+        {judges.length > 0 && (
+          <section className={styles.judges} aria-labelledby="judges-title">
+            <h2 id="judges-title" className={styles.judgesTitle}>
+              Hakamlar uchun
+            </h2>
+            <p className={styles.judgesNote}>Rolni tanlang: bir bosishda kirasiz, login va parol kerak emas.</p>
+            {error && errorAt === 'judges' && (
+              <p className={styles.error} role="alert">
+                {error}
+              </p>
+            )}
+            <ul className={styles.judgeList}>
+              {judges.map((j) => (
+                <li key={j.role}>
+                  <button
+                    type="button"
+                    className={styles.judge}
+                    disabled={pending || !!leaving}
+                    onClick={() => void enterWith(() => signInAsJudge(j.role), 'judges')}
+                  >
+                    <span className={styles.judgeRole}>{j.role_name}</span>
+                    <span className={styles.judgeName}>{j.description}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {judges.length > 0 && (
+          <h2 id="password-title" className={styles.formTitle}>
+            Login va parol bilan kirish
+          </h2>
+        )}
+        <form
+          onSubmit={submit}
+          className={styles.form}
+          noValidate
+          aria-labelledby={judges.length > 0 ? 'password-title' : undefined}
+        >
           <label className={styles.field}>
             <span>Foydalanuvchi nomi</span>
             <input
@@ -164,7 +238,7 @@ export function LoginPage() {
               aria-describedby={error ? errorId : undefined}
             />
           </label>
-          {error && (
+          {error && errorAt === 'form' && (
             <p id={errorId} className={styles.error} role="alert">
               {error}
             </p>

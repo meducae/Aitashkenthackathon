@@ -9,7 +9,7 @@ import type { ResultColumn, SourceRef, StoredResult } from '../../api/generated/
 import type { ChartSelection } from '../../api/generated/openapi'
 import { ResultChart } from '../../charts/ResultChart'
 import { formatValue } from '../../charts/buildOption'
-import { Badge, type BadgeTone, Button, CopyButton, IconButton, Notice, Skeleton, Table } from '../../design-system/components'
+import { Badge, type BadgeTone, Button, CopyButton, DemoBadge, IconButton, Notice, Skeleton, Table } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
 import { formatDate, formatNumber } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
@@ -55,16 +55,22 @@ function InspectButton({ block }: { block: Block }) {
   )
 }
 
-/** The data class of the block's results (the server guarantees one class per block). */
-function useBlockClass(block: Block): string | null {
+/** The data class of the block's results and whether they are demo results (the server guarantees one class, and
+ * demo or real, per block). */
+function useBlockClass(block: Block): { provenance: string | null; demo: boolean } {
   const ids = useMemo(() => blockResultIds(block), [block])
   const queries = useStoredResults(ids)
-  return queries.find((q) => q.data)?.data?.provenance ?? null
+  return { provenance: queries.find((q) => q.data)?.data?.provenance ?? null, demo: queries.some((q) => q.data?.demo) }
 }
 
 function ClassBadge({ block }: { block: Block }) {
-  const provenance = useBlockClass(block)
-  return provenance ? <DataClassBadge value={provenance} size="sm" /> : null
+  const { provenance, demo } = useBlockClass(block)
+  return (
+    <>
+      {provenance ? <DataClassBadge value={provenance} size="sm" /> : null}
+      {demo ? <DemoBadge size="sm" /> : null}
+    </>
+  )
 }
 
 function BlockFrame({ block, label, children }: { block: Block; label?: string; children: ReactNode }) {
@@ -132,6 +138,16 @@ function KeyMetricView({ block }: { block: BlockOf<'key_metric'> }) {
           <span className={styles.metricComparison}>
             {block.comparison_label ?? 'Taqqoslash'}: {metricText(block.comparison_value, block.format, block.unit, column)}
           </span>
+        ) : null}
+        {block.quality_notes?.length ? (
+          <ul className={styles.metricNotes} aria-label="Ma’lumot sifati">
+            {block.quality_notes.map((note) => (
+              <li key={note} title={note}>
+                <Icon name="warning" size={16} />
+                <span>{note}</span>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </div>
     </BlockFrame>

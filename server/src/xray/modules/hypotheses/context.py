@@ -10,7 +10,7 @@ import pandas as pd
 
 from xray.contracts.hypotheses import MarketEvent
 from xray.modules.hypotheses.asof import AsOfView
-from xray.modules.hypotheses.evaluators.base import EvalContext, RecordIn
+from xray.modules.hypotheses.evaluators.base import DnaSet, EvalContext, RecordIn
 from xray.modules.screening.signals.ownership import build_view as ownership_units
 from xray.modules.screening.stats.obs_series import EntityInfo, entities, require_dataset
 
@@ -56,6 +56,7 @@ def build_context(
     records: list[RecordIn],
     run_key: str,
     store_explanation: Callable[[Any], str | None] | None = None,
+    dna_sets: list[DnaSet] | None = None,
 ) -> EvalContext:
     con = view.con
     dataset_id = event.source_dataset_ids[0]
@@ -71,4 +72,5 @@ def build_context(
         run_key=run_key,
         store_explanation=store_explanation,
         linked_units=linked_units(known, list(view.context.extras.get("ownership_links", []))),
+        dna_sets=dna_sets or [],
     )

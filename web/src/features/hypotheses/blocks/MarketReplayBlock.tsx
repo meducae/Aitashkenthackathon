@@ -15,7 +15,7 @@ import { DataClassBadge } from '../../shared/DataClassBadge'
 import styles from '../HypothesesPage.module.css'
 import { PRICE_TYPE_UZ } from '../model'
 import { BlockHeading } from './BlockHeading'
-import { annotationsOf, buildReplayCrossSection, buildReplayTimeline, focusOf, isDataIssue, recordedDates, REPLAY_LABEL, replayView, type ReplayAnnotation } from './replay'
+import { annotationsOf, buildReplayCrossSection, buildReplayTimeline, focusOf, isDataIssue, recordedDates, REPLAY_LABEL, replayView, titleWithSeries, type ReplayAnnotation } from './replay'
 import { ReplayController } from './ReplayController'
 import type { HeadingLevel, ReplayFrameLike, ReplayLike } from './types'
 
@@ -166,7 +166,7 @@ function Known({ frame, labels, units }: { frame: ReplayFrameLike; labels: Reado
           <ul className={styles.list}>
             {rises.map((s) => (
               <li key={s.signal_key}>
-                {s.title} · {labels.get(s.series_key) ?? s.series_key} · ustuvorlik: {TIER_UZ[s.priority_tier]}
+                {titleWithSeries(s.title, labels.get(s.series_key) ?? s.series_key)} · ustuvorlik: {TIER_UZ[s.priority_tier]}
               </li>
             ))}
           </ul>
@@ -178,7 +178,7 @@ function Known({ frame, labels, units }: { frame: ReplayFrameLike; labels: Reado
           <ul className={styles.list}>
             {issues.map((s) => (
               <li key={s.signal_key}>
-                {s.title} · {labels.get(s.series_key) ?? s.series_key}
+                {titleWithSeries(s.title, labels.get(s.series_key) ?? s.series_key)}
               </li>
             ))}
           </ul>

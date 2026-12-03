@@ -17,21 +17,21 @@ import { localRoutes } from '../features/local/routes'
 import { monitoringRoutes } from '../features/monitoring/routes'
 import { simulatorRoutes } from '../features/simulator/routes'
 import { sourcesRoutes } from '../features/sources/routes'
+import { terminalRoutes } from '../features/terminal/routes'
 import { uzexRoutes } from '../features/uzex/routes'
 import { DesignPageLazy } from '../pages/DesignPageLazy'
 import { IntroPage } from '../pages/IntroPage'
-import { LoginPageLazy, MethodPageLazy, WorkspaceHomeLazy, WorkspaceRootLazy } from './lazyRoots'
+import { LoginPageLazy, WorkspaceHomeLazy, WorkspaceRootLazy } from './lazyRoots'
 
 
 export const routes: RouteObject[] = [
   // `/` plays the State Emblem intro on every load, then hands over to the sign-in page or home (decisions 50, 55).
   { path: '/', element: <IntroPage /> },
+  // The method lives in the workspace's Ma’lumot va metodologiya, generated from the running detector (decision 50).
+  { path: '/metodologiya', element: <Navigate to="/manbalar?tab=usul" replace /> },
   {
     element: <App />,
-    children: [
-      { path: '/metodologiya', element: <MethodPageLazy /> },
-      { path: '/dizayn', element: <DesignPageLazy /> },
-    ],
+    children: [{ path: '/dizayn', element: <DesignPageLazy /> }],
   },
   {
     path: '/kirish',
@@ -42,6 +42,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/ish', element: <WorkspaceHomeLazy /> },
       ...monitoringRoutes,
+      ...terminalRoutes,
       ...uzexRoutes,
       ...goodsRoutes,
       ...enterprisesRoutes,

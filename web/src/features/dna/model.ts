@@ -37,8 +37,8 @@ export function resolveMode(all: readonly ObservationDatasetOut[], synthetic: bo
 }
 
 /** Decided by the snapshot, not the URL (a demo stays a demo after its links add eval=1): with no observed dataset,
- * the generated demo datasets (contract 2.5.0 `demo`) stand in, else the organizer's sample; evaluation mode shows the
- * organizer's sample, the demo datasets only when there is no sample. */
+ * the generated demo datasets (contract 2.5.0 `demo`) stand in, else the organizer's sample; evaluation mode lists
+ * every synthetic dataset, the organizer's sample first, so a link into a demo dataset finds it in the rail. */
 export function chooseMode<T extends { demo?: boolean }>(
   observed: T[],
   sample: T[],
@@ -49,7 +49,7 @@ export function chooseMode<T extends { demo?: boolean }>(
   if (observed.length === 0 && sample.length > 0) {
     return { datasets: demos.length > 0 ? demos : organizer, synthetic: true, demo: true }
   }
-  return { datasets: synthetic ? (organizer.length > 0 ? organizer : demos) : observed, synthetic, demo: false }
+  return { datasets: synthetic ? [...organizer, ...demos] : observed, synthetic, demo: false }
 }
 
 /**
@@ -176,6 +176,7 @@ export interface Scope {
   dataset: string | null
   product: string | null
   eval: boolean
+  district?: string | null // the district evidence flow opens the stores of one district (directive 06 frame 5)
 }
 
 /** The workspace for a dataset and product: /korxonalar opens its first unit. */
@@ -184,14 +185,22 @@ export function scopeHref(scope: Scope): string {
   if (scope.dataset) q.set('dataset', scope.dataset)
   if (scope.product) q.set('product', scope.product)
   if (scope.eval) q.set('eval', '1')
+  if (scope.district) q.set('district', scope.district)
   const query = q.toString()
   return `/korxonalar${query ? `?${query}` : ''}`
 }
 
 /** A unit's page in the mode the screens run in (the synthetic sample carries eval=1, observed data never does). */
-export function unitHref(entityId: string, datasetId: string, productKey: string, synthetic: boolean): string {
+export function unitHref(
+  entityId: string,
+  datasetId: string,
+  productKey: string,
+  synthetic: boolean,
+  district: string | null = null,
+): string {
   const q = new URLSearchParams({ dataset: datasetId, product: productKey })
   if (synthetic) q.set('eval', '1')
+  if (district) q.set('district', district)
   return `/korxonalar/${encodeURIComponent(entityId)}?${q.toString()}`
 }
 
@@ -226,4 +235,11 @@ export function parameterIntervals(
       .filter((p) => p.value == null)
       .map((p) => ({ id: p.parameter_id, label: p.label_uz, note: p.note_uz ?? PARAMETER_STATUS_LABEL[p.status] })),
   }
+}
+
+/** The units of one district (case-insensitive, as the units list states it); every unit without a filter. */
+export function inDistrict(units: readonly TableRecord[], district: string | null): TableRecord[] {
+  if (!district) return [...units]
+  const want = district.trim().toLowerCase()
+  return units.filter((u) => String(u.district ?? '').trim().toLowerCase() === want)
 }

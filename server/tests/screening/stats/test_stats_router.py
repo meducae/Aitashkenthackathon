@@ -157,6 +157,31 @@ def test_context_services_refuse_unknown_datasets_and_missing_permission(
     assert client.get(path, params={"dataset_id": TRUTH.dataset_id, **extra}).status_code == 403
 
 
+def test_rolling_indicators_route(client, users, current_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    """The chart's rolling indicators on an observed series (the fixture's daily posted minimum), market.read only."""
+    path = "/api/v1/analysis/rolling-indicators"
+    params = {
+        "dataset_id": "fixture_uzex_daily",
+        "product_key": "sugar~fx000003",
+        "price_type": "range_min",
+        "window": 5,
+    }
+    users.login(client, ["analyst"])
+    resp = client.get(path, params=params)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert (
+        body["context"]["snapshot_id"] == current_snapshot
+        and body["method"]["method_id"] == "rolling_indicators"
+    )
+    names = [c["name"] for c in body["tables"][0]["columns"]]
+    assert names == ["period", "value", "observations", "moving_average", "rolling_median", "volatility_pct"]
+    assert client.get(path, params={**params, "window": 1}).status_code == 422  # the contract's bounds
+    assert client.get(path, params={**params, "dataset_id": "missing"}).json()["code"] == "unknown_dataset"
+    users.login(client, [])
+    assert client.get(path, params=params).status_code == 403
+
+
 def test_method_registry_endpoint(client, users) -> None:  # type: ignore[no-untyped-def]
     """A plain typed list (metadata, not data): no DataContext, no data class, no snapshot needed."""
     users.login(client, ["analyst"])

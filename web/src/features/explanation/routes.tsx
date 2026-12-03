@@ -5,7 +5,7 @@
 import type { RouteObject } from 'react-router'
 import { ExplanationRequestRoute, ExplanationRoute } from '../dna/pages'
 
-export const ready = false
+export const ready = true
 
 export const explanationRoutes: RouteObject[] = [
   { path: 'narx-izohi', element: <ExplanationRequestRoute /> },

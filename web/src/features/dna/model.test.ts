@@ -120,7 +120,7 @@ describe('chooseMode', () => {
     const sample = [d('organizer'), d('demo_retail', true)]
     expect(chooseMode([], sample, false)).toEqual({ datasets: [d('demo_retail', true)], synthetic: true, demo: true })
     expect(chooseMode([], [d('organizer')], false).datasets.map((x) => x.id)).toEqual(['organizer']) // no demo set
-    expect(chooseMode([d('real')], sample, true).datasets.map((x) => x.id)).toEqual(['organizer'])
+    expect(chooseMode([d('real')], sample, true).datasets.map((x) => x.id)).toEqual(['organizer', 'demo_retail'])
     expect(chooseMode([d('real')], sample, false)).toEqual({ datasets: [d('real')], synthetic: false, demo: false })
   })
 })

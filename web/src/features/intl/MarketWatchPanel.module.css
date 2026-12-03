@@ -1,0 +1,85 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-3);
+  align-items: flex-end;
+  margin-block-end: var(--tz-space-4);
+}
+
+.control {
+  min-inline-size: 12rem;
+}
+
+.group + .group {
+  margin-block-start: var(--tz-space-5);
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-2);
+  align-items: center;
+  margin-block-end: var(--tz-space-2);
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: var(--tz-text-md);
+  font-weight: 600;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--tz-text-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--tz-space-2) var(--tz-space-3);
+  border-block-end: 1px solid var(--tz-color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table th {
+  color: var(--tz-text-secondary);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  text-align: end !important;
+  white-space: nowrap;
+}
+
+.sub {
+  display: block;
+  color: var(--tz-text-secondary);
+  font-size: var(--tz-text-xs);
+}
+
+.foot {
+  margin-block-start: var(--tz-space-3);
+  color: var(--tz-text-secondary);
+  font-size: var(--tz-text-xs);
+}
+
+.selected td {
+  background: var(--tz-color-primary-soft);
+}
+
+.hovered td {
+  background: var(--tz-color-surface-hover);
+}
+
+.hint {
+  margin-block: 0 var(--tz-space-3);
+  color: var(--tz-text-secondary);
+  font-size: var(--tz-text-sm);
+}

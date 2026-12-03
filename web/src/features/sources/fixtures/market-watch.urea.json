@@ -1,6 +1,6 @@
 {
- "snapshot_id": "snp_p0_check3",
- "built_at": "2026-12-03T07:04:56.705716+05:00",
+ "snapshot_id": "snp_d11_check3",
+ "built_at": "2026-12-03T08:28:14.465134+05:00",
  "request": {
   "product_id": "urea",
   "product_key": null,
@@ -76,7 +76,8 @@
        "abs_change": "1090",
        "pct_change": 0.0242,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       },
       {
        "interval": "1W",
@@ -89,7 +90,8 @@
        "abs_change": "1090",
        "pct_change": 0.0242,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 1
       },
       {
        "interval": "1M",
@@ -102,7 +104,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-11-02 atrofida (14 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-11-02 atrofida (14 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       }
      ],
      "sparkline": [
@@ -308,7 +311,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "Oldingi kuzatuv yo‘q."
+       "reason": "Oldingi kuzatuv yo‘q.",
+       "missing_periods": null
       },
       {
        "interval": "1W",
@@ -321,7 +325,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-11-19 atrofida (7 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-11-19 atrofida (7 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       },
       {
        "interval": "1M",
@@ -334,7 +339,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-10-26 atrofida (14 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-10-26 atrofida (14 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       }
      ],
      "sparkline": [
@@ -428,7 +434,8 @@
        "abs_change": "1",
        "pct_change": 0.0001,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 4
       },
       {
        "interval": "1W",
@@ -441,7 +448,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-11-24 atrofida (7 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-11-24 atrofida (7 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       },
       {
        "interval": "1M",
@@ -454,7 +462,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-11-01 atrofida (14 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-11-01 atrofida (14 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       }
      ],
      "sparkline": [
@@ -494,6 +503,223 @@
       "flags": [
        "Birlik ko‘rsatilmagan: narx manbadagicha, birlik taxmin qilinmagan.",
        "Bir lot narxi; lot hajmi yoki o‘lchov birligi ochiq sahifada e’lon qilinmagan, shuning uchun narx boshqa shartnomalar bilan solishtirilmaydi.",
+       "Kunlik qator savdo kunlarini ko‘rsatadi: dushanba–juma va kuzatuv e’lon qilingan boshqa kunlar. Bayramlar belgilanmagan (tasdiqlangan birja jadvali yo‘q), shuning uchun bayram kuni yetishmayotgan kuzatuv sifatida ko‘rinadi."
+      ]
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "uzex_monitoring|urea~397c6ab8|range",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "urea",
+     "product_label": "Karbamid",
+     "category": "Kimyo va polimerlar",
+     "registry_entry_ids": [],
+     "product_key": "urea~397c6ab8",
+     "spec_label": "Karbamid B markali (50kg li kopda, azot mikdori 46,2% dan kam bulmagan) · shartnoma 40961",
+     "source_label": "Карбамид Б маркали (50кг ли копда, азот микдори 46,2% дан кам булмаган)",
+     "label_basis": "transliteration",
+     "dataset_id": "uzex_monitoring",
+     "dataset_label": "uzex.uz narx darajalari (shartnoma bo‘yicha min/maks)",
+     "data_class": "observed_public",
+     "demo": false,
+     "primary": true,
+     "market_type": "exchange",
+     "price_type": "range",
+     "price_type_label": "Narx oralig‘i (minimal – maksimal)",
+     "bound": "min",
+     "freq": "day",
+     "geography": "national",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-11-27",
+      "value": null,
+      "value_min": "4654125",
+      "value_max": "4666558.8088",
+      "observations": 2,
+      "entities": 1,
+      "ref": "0de0daaefdaa0b4f",
+      "observation_ids": [
+       "40961:2026-11-27:range_max:range_max",
+       "40961:2026-11-27:range_min:range_min"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "trading_day",
+       "to_period": "2026-11-27",
+       "from_period": "2026-11-26",
+       "comparable": true,
+       "from_value": "4653250",
+       "to_value": "4654125",
+       "abs_change": "875",
+       "pct_change": 0.0188,
+       "entities": 1,
+       "reason": null,
+       "missing_periods": 0
+      },
+      {
+       "interval": "1W",
+       "basis": "trading_day",
+       "to_period": "2026-11-27",
+       "from_period": "2026-11-20",
+       "comparable": true,
+       "from_value": "4611029.4118",
+       "to_value": "4654125",
+       "abs_change": "43095.5882",
+       "pct_change": 0.9346,
+       "entities": 1,
+       "reason": null,
+       "missing_periods": 0
+      },
+      {
+       "interval": "1M",
+       "basis": "trading_day",
+       "to_period": "2026-11-27",
+       "from_period": null,
+       "comparable": false,
+       "from_value": null,
+       "to_value": null,
+       "abs_change": null,
+       "pct_change": null,
+       "entities": 0,
+       "reason": "2026-10-27 atrofida (14 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2026-11-05",
+       "value": null,
+       "value_min": "4633929.5588",
+       "value_max": "4643382.3529"
+      },
+      {
+       "period": "2026-11-06",
+       "value": null,
+       "value_min": "4635220.5882",
+       "value_max": "4642514.6912"
+      },
+      {
+       "period": "2026-11-09",
+       "value": null,
+       "value_min": "4634852.9412",
+       "value_max": "4640526.1324"
+      },
+      {
+       "period": "2026-11-10",
+       "value": null,
+       "value_min": "4637500",
+       "value_max": "4787581.6912"
+      },
+      {
+       "period": "2026-11-11",
+       "value": null,
+       "value_min": "4639263.2059",
+       "value_max": "4677942.6471"
+      },
+      {
+       "period": "2026-11-12",
+       "value": null,
+       "value_min": "4642661.75",
+       "value_max": "4666923.1912"
+      },
+      {
+       "period": "2026-11-13",
+       "value": null,
+       "value_min": "4644500",
+       "value_max": "4667660.2941"
+      },
+      {
+       "period": "2026-11-16",
+       "value": null,
+       "value_min": "4650411.75",
+       "value_max": "4665003.2353"
+      },
+      {
+       "period": "2026-11-17",
+       "value": null,
+       "value_min": "4643779.4118",
+       "value_max": "4661776.2647"
+      },
+      {
+       "period": "2026-11-18",
+       "value": null,
+       "value_min": "4625001.6324",
+       "value_max": "4663470.5882"
+      },
+      {
+       "period": "2026-11-19",
+       "value": null,
+       "value_min": "4601826.4706",
+       "value_max": "4667000"
+      },
+      {
+       "period": "2026-11-20",
+       "value": null,
+       "value_min": "4611029.4118",
+       "value_max": "4680249.9853"
+      },
+      {
+       "period": "2026-11-23",
+       "value": null,
+       "value_min": "4621000",
+       "value_max": "4640529.3971"
+      },
+      {
+       "period": "2026-11-24",
+       "value": null,
+       "value_min": "4640529.3971",
+       "value_max": "4645426.4559"
+      },
+      {
+       "period": "2026-11-25",
+       "value": null,
+       "value_min": "4637690.3529",
+       "value_max": "4664708.8235"
+      },
+      {
+       "period": "2026-11-26",
+       "value": null,
+       "value_min": "4653250",
+       "value_max": "4663426.4706"
+      },
+      {
+       "period": "2026-11-27",
+       "value": null,
+       "value_min": "4654125",
+       "value_max": "4666558.8088"
+      }
+     ],
+     "dispersion": null,
+     "coverage": {
+      "first_period": "2026-11-05",
+      "last_period": "2026-11-27",
+      "periods_with_data": 17,
+      "periods_in_window": 17,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "uzex_monitoring",
+      "label": "uzex.uz: shartnoma bo‘yicha narx darajalari (monitoring)",
+      "url": "https://uzex.uz/home/monitoring",
+      "attribution": "Manba: www.uzex.uz",
+      "freshness": "fresh",
+      "last_received_at": "2026-12-03T06:35:33.832298+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": [
        "Kunlik qator savdo kunlarini ko‘rsatadi: dushanba–juma va kuzatuv e’lon qilingan boshqa kunlar. Bayramlar belgilanmagan (tasdiqlangan birja jadvali yo‘q), shuning uchun bayram kuni yetishmayotgan kuzatuv sifatida ko‘rinadi."
       ]
      },
@@ -554,7 +780,8 @@
        "abs_change": "0",
        "pct_change": 0.0,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 6
       },
       {
        "interval": "1W",
@@ -567,7 +794,8 @@
        "abs_change": "0",
        "pct_change": 0.0,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 6
       },
       {
        "interval": "1M",
@@ -580,7 +808,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-10-27 atrofida (14 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-10-27 atrofida (14 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       }
      ],
      "sparkline": [
@@ -680,7 +909,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "Oldingi kuzatuv yo‘q."
+       "reason": "Oldingi kuzatuv yo‘q.",
+       "missing_periods": null
       },
       {
        "interval": "1W",
@@ -693,7 +923,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-11-21 atrofida (7 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-11-21 atrofida (7 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       },
       {
        "interval": "1M",
@@ -706,7 +937,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-10-28 atrofida (14 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-10-28 atrofida (14 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       }
      ],
      "sparkline": [
@@ -800,7 +1032,8 @@
        "abs_change": "5",
        "pct_change": 0.0005,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 5
       },
       {
        "interval": "1W",
@@ -813,7 +1046,8 @@
        "abs_change": "5",
        "pct_change": 0.0005,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 5
       },
       {
        "interval": "1M",
@@ -826,7 +1060,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-11-01 atrofida (14 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-11-01 atrofida (14 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       }
      ],
      "sparkline": [
@@ -916,136 +1151,6 @@
      "benchmark": null
     },
     {
-     "row_id": "uzex_monitoring|urea~94fb6af4|range",
-     "group": "observed",
-     "provider_id": "observations",
-     "product_id": "urea",
-     "product_label": "Karbamid",
-     "category": "Kimyo va polimerlar",
-     "registry_entry_ids": [],
-     "product_key": "urea~94fb6af4",
-     "spec_label": "Karbamid B markali (50kg li kopda, azot mikdori 46,2% dan kam bulmagan)",
-     "source_label": "Карбамид Б маркали (50кг ли копда, азот микдори 46,2% дан кам булмаган)",
-     "label_basis": "transliteration",
-     "dataset_id": "uzex_monitoring",
-     "dataset_label": "uzex.uz narx darajalari (shartnoma bo‘yicha min/maks)",
-     "data_class": "observed_public",
-     "demo": false,
-     "primary": true,
-     "market_type": "exchange",
-     "price_type": "range",
-     "price_type_label": "Narx oralig‘i (minimal – maksimal)",
-     "bound": "min",
-     "freq": "day",
-     "geography": "national",
-     "region": null,
-     "district": null,
-     "unit": "t",
-     "price_unit_label": "so‘m/t",
-     "currency": "UZS",
-     "latest": {
-      "period": "2026-12-02",
-      "value": null,
-      "value_min": "4500000",
-      "value_max": "4500005",
-      "observations": 2,
-      "entities": 1,
-      "ref": "7d3c60a7466928a0",
-      "observation_ids": [
-       "40446:2026-12-02:range_max:range_max",
-       "40446:2026-12-02:range_min:range_min"
-      ]
-     },
-     "changes": [
-      {
-       "interval": "previous",
-       "basis": "trading_day",
-       "to_period": "2026-12-02",
-       "from_period": "2026-12-01",
-       "comparable": true,
-       "from_value": "4500000",
-       "to_value": "4500000",
-       "abs_change": "0",
-       "pct_change": 0.0,
-       "entities": 1,
-       "reason": null
-      },
-      {
-       "interval": "1W",
-       "basis": "trading_day",
-       "to_period": "2026-12-02",
-       "from_period": null,
-       "comparable": false,
-       "from_value": null,
-       "to_value": null,
-       "abs_change": null,
-       "pct_change": null,
-       "entities": 0,
-       "reason": "2026-11-25 atrofida (7 kun ichida) kuzatuv yo‘q."
-      },
-      {
-       "interval": "1M",
-       "basis": "trading_day",
-       "to_period": "2026-12-02",
-       "from_period": null,
-       "comparable": false,
-       "from_value": null,
-       "to_value": null,
-       "abs_change": null,
-       "pct_change": null,
-       "entities": 0,
-       "reason": "2026-11-02 atrofida (14 kun ichida) kuzatuv yo‘q."
-      }
-     ],
-     "sparkline": [
-      {
-       "period": "2026-11-28",
-       "value": null,
-       "value_min": "4500011",
-       "value_max": "4500888"
-      },
-      {
-       "period": "2026-12-01",
-       "value": null,
-       "value_min": "4500000",
-       "value_max": "4521111"
-      },
-      {
-       "period": "2026-12-02",
-       "value": null,
-       "value_min": "4500000",
-       "value_max": "4500005"
-      }
-     ],
-     "dispersion": null,
-     "coverage": {
-      "first_period": "2026-11-28",
-      "last_period": "2026-12-02",
-      "periods_with_data": 3,
-      "periods_in_window": 4,
-      "stale": false,
-      "note": null
-     },
-     "source": {
-      "source_id": "uzex_monitoring",
-      "label": "uzex.uz: shartnoma bo‘yicha narx darajalari (monitoring)",
-      "url": "https://uzex.uz/home/monitoring",
-      "attribution": "Manba: www.uzex.uz",
-      "freshness": "fresh",
-      "last_received_at": "2026-12-03T06:35:33.832298+05:00"
-     },
-     "quality": {
-      "excluded": 88,
-      "open_reviews": 0,
-      "flags": [
-       "Kunlik qator savdo kunlarini ko‘rsatadi: dushanba–juma va kuzatuv e’lon qilingan boshqa kunlar. Bayramlar belgilanmagan (tasdiqlangan birja jadvali yo‘q), shuning uchun bayram kuni yetishmayotgan kuzatuv sifatida ko‘rinadi."
-      ]
-     },
-     "episodes": null,
-     "signals": null,
-     "benchmark": null
-    },
-    {
      "row_id": "uzex_monitoring|urea~d47a5413|range",
      "group": "observed",
      "provider_id": "observations",
@@ -1098,7 +1203,8 @@
        "abs_change": "2646.6",
        "pct_change": 0.2876,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       },
       {
        "interval": "1W",
@@ -1111,7 +1217,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-11-25 atrofida (7 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-11-25 atrofida (7 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       },
       {
        "interval": "1M",
@@ -1124,7 +1231,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-11-02 atrofida (14 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-11-02 atrofida (14 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       }
      ],
      "sparkline": [
@@ -1170,6 +1278,193 @@
       "flags": [
        "Birlik ko‘rsatilmagan: narx manbadagicha, birlik taxmin qilinmagan.",
        "Bir lot narxi; lot hajmi yoki o‘lchov birligi ochiq sahifada e’lon qilinmagan, shuning uchun narx boshqa shartnomalar bilan solishtirilmaydi.",
+       "Kunlik qator savdo kunlarini ko‘rsatadi: dushanba–juma va kuzatuv e’lon qilingan boshqa kunlar. Bayramlar belgilanmagan (tasdiqlangan birja jadvali yo‘q), shuning uchun bayram kuni yetishmayotgan kuzatuv sifatida ko‘rinadi."
+      ]
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
+    },
+    {
+     "row_id": "uzex_monitoring|urea~d5145692|range",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "urea",
+     "product_label": "Karbamid",
+     "category": "Kimyo va polimerlar",
+     "registry_entry_ids": [],
+     "product_key": "urea~d5145692",
+     "spec_label": "Karbamid B markali (50kg li kopda, azot mikdori 46,2% dan kam bulmagan) · shartnoma 40446",
+     "source_label": "Карбамид Б маркали (50кг ли копда, азот микдори 46,2% дан кам булмаган)",
+     "label_basis": "transliteration",
+     "dataset_id": "uzex_monitoring",
+     "dataset_label": "uzex.uz narx darajalari (shartnoma bo‘yicha min/maks)",
+     "data_class": "observed_public",
+     "demo": false,
+     "primary": true,
+     "market_type": "exchange",
+     "price_type": "range",
+     "price_type_label": "Narx oralig‘i (minimal – maksimal)",
+     "bound": "min",
+     "freq": "day",
+     "geography": "national",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-12-02",
+      "value": null,
+      "value_min": "4500000",
+      "value_max": "4500005",
+      "observations": 2,
+      "entities": 1,
+      "ref": "7d3c60a7466928a0",
+      "observation_ids": [
+       "40446:2026-12-02:range_max:range_max",
+       "40446:2026-12-02:range_min:range_min"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "trading_day",
+       "to_period": "2026-12-02",
+       "from_period": "2026-12-01",
+       "comparable": true,
+       "from_value": "4500000",
+       "to_value": "4500000",
+       "abs_change": "0",
+       "pct_change": 0.0,
+       "entities": 1,
+       "reason": null,
+       "missing_periods": 0
+      },
+      {
+       "interval": "1W",
+       "basis": "trading_day",
+       "to_period": "2026-12-02",
+       "from_period": "2026-11-25",
+       "comparable": true,
+       "from_value": "4500000",
+       "to_value": "4500000",
+       "abs_change": "0",
+       "pct_change": 0.0,
+       "entities": 1,
+       "reason": null,
+       "missing_periods": 0
+      },
+      {
+       "interval": "1M",
+       "basis": "trading_day",
+       "to_period": "2026-12-02",
+       "from_period": null,
+       "comparable": false,
+       "from_value": null,
+       "to_value": null,
+       "abs_change": null,
+       "pct_change": null,
+       "entities": 0,
+       "reason": "2026-11-02 atrofida (14 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2026-11-18",
+       "value": null,
+       "value_min": "4502111",
+       "value_max": "4555555"
+      },
+      {
+       "period": "2026-11-19",
+       "value": null,
+       "value_min": "4500223",
+       "value_max": "4512209"
+      },
+      {
+       "period": "2026-11-20",
+       "value": null,
+       "value_min": "4500002",
+       "value_max": "4509209"
+      },
+      {
+       "period": "2026-11-23",
+       "value": null,
+       "value_min": "4500010",
+       "value_max": "4511000"
+      },
+      {
+       "period": "2026-11-24",
+       "value": null,
+       "value_min": "4500000.99",
+       "value_max": "4507007"
+      },
+      {
+       "period": "2026-11-25",
+       "value": null,
+       "value_min": "4500000",
+       "value_max": "4500011"
+      },
+      {
+       "period": "2026-11-26",
+       "value": null,
+       "value_min": "4500000",
+       "value_max": "4500009"
+      },
+      {
+       "period": "2026-11-27",
+       "value": null,
+       "value_min": "4500000",
+       "value_max": "4500012"
+      },
+      {
+       "period": "2026-11-28",
+       "value": null,
+       "value_min": "4500011",
+       "value_max": "4500888"
+      },
+      {
+       "period": "2026-11-30",
+       "value": null,
+       "value_min": "4500000",
+       "value_max": "4500011"
+      },
+      {
+       "period": "2026-12-01",
+       "value": null,
+       "value_min": "4500000",
+       "value_max": "4521111"
+      },
+      {
+       "period": "2026-12-02",
+       "value": null,
+       "value_min": "4500000",
+       "value_max": "4500005"
+      }
+     ],
+     "dispersion": null,
+     "coverage": {
+      "first_period": "2026-11-18",
+      "last_period": "2026-12-02",
+      "periods_with_data": 12,
+      "periods_in_window": 12,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "uzex_monitoring",
+      "label": "uzex.uz: shartnoma bo‘yicha narx darajalari (monitoring)",
+      "url": "https://uzex.uz/home/monitoring",
+      "attribution": "Manba: www.uzex.uz",
+      "freshness": "fresh",
+      "last_received_at": "2026-12-03T06:35:33.832298+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": [
        "Kunlik qator savdo kunlarini ko‘rsatadi: dushanba–juma va kuzatuv e’lon qilingan boshqa kunlar. Bayramlar belgilanmagan (tasdiqlangan birja jadvali yo‘q), shuning uchun bayram kuni yetishmayotgan kuzatuv sifatida ko‘rinadi."
       ]
      },
@@ -1230,7 +1525,8 @@
        "abs_change": "-0.3",
        "pct_change": -0.0001,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 1
       },
       {
        "interval": "1W",
@@ -1243,7 +1539,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-11-25 atrofida (7 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-11-25 atrofida (7 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       },
       {
        "interval": "1M",
@@ -1256,7 +1553,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-11-02 atrofida (14 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-11-02 atrofida (14 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       }
      ],
      "sparkline": [
@@ -1356,7 +1654,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "Oldingi kuzatuv yo‘q."
+       "reason": "Oldingi kuzatuv yo‘q.",
+       "missing_periods": null
       },
       {
        "interval": "1W",
@@ -1369,7 +1668,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-11-23 atrofida (7 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-11-23 atrofida (7 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       },
       {
        "interval": "1M",
@@ -1382,7 +1682,8 @@
        "abs_change": null,
        "pct_change": null,
        "entities": 0,
-       "reason": "2026-10-30 atrofida (14 kun ichida) kuzatuv yo‘q."
+       "reason": "2026-10-30 atrofida (14 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
       }
      ],
      "sparkline": [
@@ -1422,6 +1723,229 @@
      "episodes": null,
      "signals": null,
      "benchmark": null
+    },
+    {
+     "row_id": "uzex_monitoring|urea~f8e81fda|range",
+     "group": "observed",
+     "provider_id": "observations",
+     "product_id": "urea",
+     "product_label": "Karbamid",
+     "category": "Kimyo va polimerlar",
+     "registry_entry_ids": [],
+     "product_key": "urea~f8e81fda",
+     "spec_label": "Karbamid B markali (50kg li kopda, azot mikdori 46,2% dan kam bulmagan) · shartnoma 40445",
+     "source_label": "Карбамид Б маркали (50кг ли копда, азот микдори 46,2% дан кам булмаган)",
+     "label_basis": "transliteration",
+     "dataset_id": "uzex_monitoring",
+     "dataset_label": "uzex.uz narx darajalari (shartnoma bo‘yicha min/maks)",
+     "data_class": "observed_public",
+     "demo": false,
+     "primary": true,
+     "market_type": "exchange",
+     "price_type": "range",
+     "price_type_label": "Narx oralig‘i (minimal – maksimal)",
+     "bound": "min",
+     "freq": "day",
+     "geography": "national",
+     "region": null,
+     "district": null,
+     "unit": "t",
+     "price_unit_label": "so‘m/t",
+     "currency": "UZS",
+     "latest": {
+      "period": "2026-11-30",
+      "value": null,
+      "value_min": "4508529.3971",
+      "value_max": "4525735.2941",
+      "observations": 2,
+      "entities": 1,
+      "ref": "544e9b7e94e3504a",
+      "observation_ids": [
+       "40445:2026-11-30:range_max:range_max",
+       "40445:2026-11-30:range_min:range_min"
+      ]
+     },
+     "changes": [
+      {
+       "interval": "previous",
+       "basis": "trading_day",
+       "to_period": "2026-11-30",
+       "from_period": "2026-11-27",
+       "comparable": true,
+       "from_value": "4500088.2206",
+       "to_value": "4508529.3971",
+       "abs_change": "8441.1765",
+       "pct_change": 0.1876,
+       "entities": 1,
+       "reason": null,
+       "missing_periods": 1
+      },
+      {
+       "interval": "1W",
+       "basis": "trading_day",
+       "to_period": "2026-11-30",
+       "from_period": "2026-11-23",
+       "comparable": true,
+       "from_value": "4500088.2206",
+       "to_value": "4508529.3971",
+       "abs_change": "8441.1765",
+       "pct_change": 0.1876,
+       "entities": 1,
+       "reason": null,
+       "missing_periods": 1
+      },
+      {
+       "interval": "1M",
+       "basis": "trading_day",
+       "to_period": "2026-11-30",
+       "from_period": null,
+       "comparable": false,
+       "from_value": null,
+       "to_value": null,
+       "abs_change": null,
+       "pct_change": null,
+       "entities": 0,
+       "reason": "2026-10-30 atrofida (14 kun ichida) kuzatuv yo‘q.",
+       "missing_periods": null
+      }
+     ],
+     "sparkline": [
+      {
+       "period": "2026-11-05",
+       "value": null,
+       "value_min": "4507679.5441",
+       "value_max": "4516411.75"
+      },
+      {
+       "period": "2026-11-06",
+       "value": null,
+       "value_min": "4535620.7206",
+       "value_max": "4538561.8971"
+      },
+      {
+       "period": "2026-11-09",
+       "value": null,
+       "value_min": "4554003.0735",
+       "value_max": "4554003.0735"
+      },
+      {
+       "period": "2026-11-10",
+       "value": null,
+       "value_min": "4525025.1029",
+       "value_max": "4560588.2353"
+      },
+      {
+       "period": "2026-11-11",
+       "value": null,
+       "value_min": "4520914.8382",
+       "value_max": "4529576.7941"
+      },
+      {
+       "period": "2026-11-12",
+       "value": null,
+       "value_min": "4531179.4118",
+       "value_max": "4531179.4118"
+      },
+      {
+       "period": "2026-11-13",
+       "value": null,
+       "value_min": "4507355.8824",
+       "value_max": "4526150.0147"
+      },
+      {
+       "period": "2026-11-16",
+       "value": null,
+       "value_min": "4517973.6618",
+       "value_max": "4527793.9704"
+      },
+      {
+       "period": "2026-11-17",
+       "value": null,
+       "value_min": "4520914.8382",
+       "value_max": "4540849.6618"
+      },
+      {
+       "period": "2026-11-18",
+       "value": null,
+       "value_min": "4509941.1618",
+       "value_max": "4526143.7794"
+      },
+      {
+       "period": "2026-11-19",
+       "value": null,
+       "value_min": "4503266.3235",
+       "value_max": "4527926.3088"
+      },
+      {
+       "period": "2026-11-20",
+       "value": null,
+       "value_min": "4508496.7206",
+       "value_max": "4518790.8382"
+      },
+      {
+       "period": "2026-11-23",
+       "value": null,
+       "value_min": "4500088.2206",
+       "value_max": "4531044.1176"
+      },
+      {
+       "period": "2026-11-24",
+       "value": null,
+       "value_min": "4505555.5441",
+       "value_max": "4518006.7009"
+      },
+      {
+       "period": "2026-11-25",
+       "value": null,
+       "value_min": "4531061.9297",
+       "value_max": "4531143.7907"
+      },
+      {
+       "period": "2026-11-26",
+       "value": null,
+       "value_min": "4505941.1618",
+       "value_max": "4532363.2353"
+      },
+      {
+       "period": "2026-11-27",
+       "value": null,
+       "value_min": "4500088.2206",
+       "value_max": "4526145.4118"
+      },
+      {
+       "period": "2026-11-30",
+       "value": null,
+       "value_min": "4508529.3971",
+       "value_max": "4525735.2941"
+      }
+     ],
+     "dispersion": null,
+     "coverage": {
+      "first_period": "2026-11-05",
+      "last_period": "2026-11-30",
+      "periods_with_data": 18,
+      "periods_in_window": 19,
+      "stale": false,
+      "note": null
+     },
+     "source": {
+      "source_id": "uzex_monitoring",
+      "label": "uzex.uz: shartnoma bo‘yicha narx darajalari (monitoring)",
+      "url": "https://uzex.uz/home/monitoring",
+      "attribution": "Manba: www.uzex.uz",
+      "freshness": "fresh",
+      "last_received_at": "2026-12-03T06:35:33.832298+05:00"
+     },
+     "quality": {
+      "excluded": 0,
+      "open_reviews": 0,
+      "flags": [
+       "Kunlik qator savdo kunlarini ko‘rsatadi: dushanba–juma va kuzatuv e’lon qilingan boshqa kunlar. Bayramlar belgilanmagan (tasdiqlangan birja jadvali yo‘q), shuning uchun bayram kuni yetishmayotgan kuzatuv sifatida ko‘rinadi."
+      ]
+     },
+     "episodes": null,
+     "signals": null,
+     "benchmark": null
     }
    ],
    "scale": {
@@ -1437,15 +1961,15 @@
    "dataset_id": "uzex_monitoring",
    "dataset_label": "uzex.uz narx darajalari (shartnoma bo‘yicha min/maks)",
    "provenance": "observed_public",
-   "snapshot_id": "snp_p0_check3",
+   "snapshot_id": "snp_d11_check3",
    "coverage_start": "2026-11-05",
    "coverage_end": "2026-12-02",
-   "as_of": "2026-12-03T07:04:56.705716+05:00",
+   "as_of": "2026-12-03T08:28:14.465134+05:00",
    "notes": [
     "Kunlik minimal va maksimal narx; bitim darajasidagi ma’lumot emas.",
     "Manba: www.uzex.uz",
     "Monitoring narxi bir lot narxidir. Shartnomaning o‘lchov birligi va loti uzex.uz ro‘yxatida (ContractsSumNew) e’lon qilingan joyda narx bir birlikka keltiriladi; aks holda u o‘z shartnomasining kalitida, birlik ko‘rsatilmagan holda qoladi va boshqa shartnomalar bilan bitta qatorga qo‘shilmaydi.",
-    "Zid narx: bitta sotuvchi, mahsulot kaliti va kun uchun ikki xil narx (ikki shartnoma) — 88 ta kuzatuv karantinga olindi; ular o‘rtachalanmaydi.",
+    "Alohida shartnoma qatorlari: 3 ta. Bitta sotuvchining bir spetsifikatsiyadagi bir nechta shartnomasi har biri o‘z qatorida (e’lon qilingan birlikka, masalan so‘m/t ga keltirilgan); turli shartnomalar narxi bir kunda qo‘shilmaydi va o‘rtachalanmaydi.",
     "Monitoring hujjatidan faqat u olingan kundan oldingi 28 kun ichidagi sanalar olinadi: uzex.uz eslatmasiga ko‘ra (02.12.2026) so‘nggi 4 hafta ochiq, undan eskisi pulli obuna asosida. Bu snapshotga kiritilmagan eski qatorlar: 800; ular fayllarda o‘zgarishsiz saqlangan.",
     "Savdo kalendari (weekday_rule): dushanba–juma va kuzatuv e’lon qilingan har qanday boshqa kun (ko‘chirilgan ish shanbalari). Bayramlar belgilanmagan: tasdiqlangan birja jadvali saqlanmagan. Faqat bitta sotuvchi savdo qilgan shanba boshqa sotuvchi uchun yetishmayotgan savdo kuni sanaladi.",
     "2024 yilgi uzex.uz fayli: 508 ta yozuv kiritilmadi. Karantin: 02.12.2026 da hackathonuzdec2/collect_uzex.py 2024 yil oynasi uchun olgan; uzex.uz ochiq 4 haftalik oynasidan eski (undan eskisi pulli obuna). Foydalanuvchi qarorigacha snapshotga kiritilmaydi (13-qaror)."
@@ -1453,7 +1977,24 @@
    "demo": false
   }
  ],
- "providers": [],
+ "providers": [
+  {
+   "provider_id": "surveillance.counts",
+   "owner": "surveillance",
+   "status": "unavailable",
+   "rows_added": 0,
+   "cells_filled": 0,
+   "note": "No module named 'xray.modules.surveillance.market'"
+  },
+  {
+   "provider_id": "intl.benchmark",
+   "owner": "intl",
+   "status": "unavailable",
+   "rows_added": 0,
+   "cells_filled": 0,
+   "note": "No module named 'xray.modules.intl.providers'"
+  }
+ ],
  "notes": [],
  "method": {
   "method_id": "observations.market_watch",
@@ -1471,6 +2012,6 @@
   },
   "requirements": {}
  },
- "computed_at": "2026-12-03T02:49:50.377448Z",
+ "computed_at": "2026-12-03T03:28:33.803199Z",
  "default_dataset_id": "uzex_monitoring"
 }

@@ -301,6 +301,147 @@ def test_key_metric_needs_a_path() -> None:
     assert rejected({"type": "key_metric", "label": "Narx", "ref": {"result_id": "res-a"}}, A)
 
 
+# ------------------------------------------------------------------------------------------------ directive 11 §20
+
+
+def metric(ref: str, path: str, **kw: Any) -> dict[str, Any]:
+    return {"type": "key_metric", "label": "Oxirgi narx", "ref": {"result_id": ref, "path": path}, **kw}
+
+
+def test_a_headline_number_carries_its_results_unit_and_quality_limitations() -> None:
+    noted = stored(
+        "res-q",
+        quality={
+            "limitations": ["Kunlar orasida bo‘shliqlar bor.", "Kunlar orasida bo‘shliqlar bor."],
+            "warnings": ["Birlik: kg va t yozuvlari t ga keltirildi."],
+        },
+    )
+    block = validate_block(
+        metric("res-q", "column.price.last", quality_notes=["modelning matni"]), scope(noted)
+    )
+    assert block.unit == "so‘m/t"  # the column's unit, filled by the server
+    assert block.quality_notes == [
+        "Kunlar orasida bo‘shliqlar bor.",
+        "Birlik: kg va t yozuvlari t ga keltirildi.",
+    ]
+    # the model's own spelling of the same unit passes and the result's spelling is kept
+    assert validate_block(metric("res-q", "rows.0.price", unit="SO'M / T"), scope(noted)).unit == "so‘m/t"
+    assert validate_block(metric("res-a", "facts.observations"), scope(A)).unit == "kuzatuv"  # a fact's unit
+    # no unit in the result: nothing to check against, the block's own unit stays
+    assert validate_block(metric("res-a", "facts.change_pct", unit="%"), scope(A)).unit == "%"
+    clean = stored("res-clean", quality={})
+    assert validate_block(metric("res-clean", "column.price.max"), scope(clean)).quality_notes == []
+
+
+def test_a_headline_number_in_another_unit_or_against_another_unit_is_refused() -> None:
+    reasons = rejected(metric("res-a", "column.price.last", unit="so‘m/kg"), A)
+    assert any("is not the unit of column.price.last" in r for r in reasons)  # kilograms versus tons
+    per_kg = stored(
+        "res-kg",
+        columns=[
+            ResultColumn(name="period", type=D, role=ColumnRole.dimension, label_uz="Davr"),
+            ResultColumn(name="price", type=N, role=ColumnRole.measure, label_uz="Narx", unit="so‘m/kg"),
+            ResultColumn(name="entity", type=S, role=ColumnRole.dimension, label_uz="Korxona"),
+        ],
+    )
+    reasons = rejected(
+        metric("res-a", "column.price.last", comparison={"result_id": "res-kg", "path": "column.price.last"}),
+        A,
+        per_kg,
+    )
+    assert any("compare values in one unit" in r for r in reasons)
+
+
+# ------------------------------------------------------------------------------------------------ decision 53
+
+
+def test_demo_results_never_share_a_block_with_real_ones() -> None:
+    demo = stored("res-demo", provenance="synthetic_evaluation", demo=True)
+    reasons = rejected(
+        {
+            "type": "summary",
+            "text": "Ikki manba.",
+            "refs": [{"result_id": "res-b"}, {"result_id": "res-demo"}],
+        },
+        B,
+        demo,
+    )
+    assert any("Namuna maʼlumot" in r for r in reasons) and not any("data classes" in r for r in reasons)
+    alone = {"type": "summary", "text": "Bitta manba.", "refs": [{"result_id": "res-demo"}]}
+    assert validate_block(alone, scope(demo)).text == "Bitta manba."
+
+
+def test_the_model_is_told_which_results_are_demo() -> None:
+    demo = stored("res-demo", provenance="synthetic_evaluation", demo=True)
+    assert json.loads(tool_result_text([demo]))["results"][0]["demo"] is True
+    assert "demo" not in json.loads(tool_result_text([B]))["results"][0]
+    wide = stored(
+        "res-wide",
+        provenance="synthetic_evaluation",
+        demo=True,
+        rows=[["2025-01-06", str(9_200_000 + j), "E" * 400] for j in range(60)],
+    )
+    reduced = json.loads(tool_result_text([wide]))
+    assert reduced["results"][0]["demo"] is True  # kept when the result is reduced to its facts
+
+
+def test_a_demo_result_keeps_its_flag_through_storage_the_api_and_exports(engine, users) -> None:  # type: ignore[no-untyped-def]
+    from sqlalchemy import select
+
+    from xray.contracts.results import AnalyticResult, MethodInfo, ResultTable
+    from xray.core.schemas import DataContext
+    from xray.db.schema import iam
+    from xray.modules.analyst import export
+    from xray.modules.analyst.results import load_results, store_results
+
+    username = users.create(["analyst"])
+    with engine.begin() as conn:
+        owner = str(conn.execute(select(iam.users.c.id).where(iam.users.c.username == username)).scalar_one())
+
+        def result(demo: bool) -> AnalyticResult:
+            return AnalyticResult(
+                kind="observations.series",
+                title_uz="Narx",
+                context=DataContext(
+                    dataset_id="demo_retail" if demo else "uzex_weekly_quotes",
+                    dataset_label="To‘plam",
+                    provenance=Provenance.synthetic_evaluation if demo else Provenance.observed_public,
+                    demo=demo,
+                ),
+                params={},
+                eligibility=Eligibility(eligible=True),
+                tables=[
+                    ResultTable(
+                        name="series",
+                        title_uz="Narx",
+                        columns=A.columns,
+                        rows=[["2025-01-06", 1, "E1"]],
+                        row_count=1,
+                    )
+                ],
+                method=MethodInfo(method_id="m", version="1", description_uz="Usul"),
+                computed_at=datetime(2026, 12, 3, tzinfo=UTC),
+            )
+
+        demo, real = (
+            store_results(
+                conn, owner_id=owner, run_id=None, tool="t", tool_call_id=None, results=[r], row_cap=10
+            )[0]
+            for r in (result(True), result(False))
+        )
+        loaded = load_results(conn, owner, [demo.result_id, real.result_id])
+    assert demo.demo is True and loaded[demo.result_id].demo is True and loaded[real.result_id].demo is False
+    api = loaded[demo.result_id].to_api()
+    assert (
+        api.demo is True and "stored_meta" not in api.method
+    )  # the flag's carrier never leaks into the method
+    assert (
+        export._result_json(loaded[demo.result_id])["data_class_label"]
+        == "Sintetik baholash · Namuna maʼlumot"
+    )
+    assert export._result_json(loaded[real.result_id])["data_class_label"] == "Kuzatilgan · ochiq manba"
+
+
 def test_evidence_sources_come_from_the_results() -> None:
     block = validate_block({"type": "evidence", "refs": [{"result_id": "res-a"}], "sources": []}, scope(A))
     assert block.sources[0].dataset_id == "ds_observed_public" and block.sources[0].observation_count == 950

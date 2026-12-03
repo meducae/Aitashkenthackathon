@@ -28,6 +28,13 @@ import type { AnalystEvidenceOut, CounterfactualComparison } from '../../api/gen
 import { Comparison } from './CounterfactualLab'
 import { ACTIONS, EVALUATION, explanation, GRAPH, MATRIX, oe, request, row, RUN } from './fixtures.test-helpers'
 
+const priceChart = vi.hoisted(() => ({ props: [] as Record<string, unknown>[] }))
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: (p: { title: string }) => {
+    priceChart.props.push(p)
+    return <div role="img" aria-label={p.title} />
+  },
+}))
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
@@ -138,6 +145,59 @@ describe('shared blocks on plain data', () => {
     ])
     expect(observedExpectedProps({ ...oe(false), expected_path: path }).expectedPath).toEqual([])
     expect(observedExpectedProps(oe(true)).expectedPath).toEqual([])
+  })
+
+  it('states source, frequency, period and as-of, and lists data-quality markers by date, never as prices', () => {
+    const marker = (id: string, excluded: boolean) => ({
+      date: '2026-11-03',
+      observation_id: id,
+      entity_id: 'e1',
+      reliability_state: excluded ? 'quarantined' : 'accepted_with_limitations',
+      excluded,
+      label_uz: excluded ? 'Karantinda · masshtab uzilishi' : 'Cheklov bilan qabul qilingan',
+      findings: [],
+    })
+    // Without the additive fields (an older server) nothing is stated and nothing is listed.
+    expect(observedExpectedProps(oe(true))).toMatchObject({ disclosure: null, qualityMarkers: [], qualityTotal: 0 })
+    const props = observedExpectedProps({
+      ...oe(true),
+      dataset_id: 'ds-1',
+      period: { start: '2026-10-01', end: '2026-11-04' },
+      as_of: '2026-11-05',
+      quality_markers: [marker('o9', true), marker('o8', false)],
+      quality_markers_total: 7,
+    })
+    expect(props.disclosure).toEqual({ source: 'ds-1', freq: 'day', period: { start: '2026-10-01', end: '2026-11-04' }, asOf: '2026-11-05' })
+    const select = vi.fn()
+    render(<ObservedExpectedBlock {...props} onSelectPoint={select} />)
+    expect(screen.getByText(/3 ta kuzatuv · so‘m\/t · manba ds-1 · kunlik · 01\.10\.2026 – 04\.11\.2026 · 05\.11\.2026 holatiga/)).toBeTruthy()
+    // Capped by the server: shown of total, and how many were excluded.
+    fireEvent.click(screen.getByText('Ma’lumot sifati belgilari (2 / 7, 1 tasi hisobdan chiqarilgan)'))
+    const items = within(screen.getByRole('list', { name: 'Ma’lumot sifati belgilari' })).getAllByRole('listitem')
+    expect(items[0].textContent).toContain('03.11.2026 · Karantinda · masshtab uzilishi · hisobdan chiqarilgan, narx sifatida chizilmaydi')
+    expect(items[1].textContent).not.toContain('hisobdan chiqarilgan')
+    fireEvent.click(within(items[0]).getByRole('button', { name: 'Manba qatori' }))
+    expect(select).toHaveBeenCalledWith('o9')
+  })
+
+  it('draws observed and expected on PriceChart: band edges, the window as an episode, no marker stacked on its edges', () => {
+    priceChart.props.length = 0
+    const path = [
+      { date: '2026-11-03', observed: 104, expected: 104, expected_low: 104, expected_high: 104, n_obs: 1 },
+      { date: '2026-11-04', observed: 112, expected: 105, expected_low: 99, expected_high: 111, n_obs: 1 },
+    ]
+    render(<ObservedExpectedBlock {...observedExpectedProps({ ...oe(true), expected_path: path })} window={{ start: '2026-11-03', end: '2026-11-04' }} />)
+    const p = priceChart.props.at(-1) as { series: { id: string; role: string }[]; episodes: unknown[]; markers: unknown[]; decimals: number }
+    expect(p.series.map((s) => [s.id, s.role])).toEqual([
+      ['observed', 'primary'],
+      ['expected', 'expected'],
+      ['expected_low', 'expected'],
+      ['expected_high', 'expected'],
+    ])
+    expect(p.episodes).toEqual([{ id: 'window', from: '2026-11-03', to: '2026-11-04', label: 'Hodisa oynasi' }])
+    // The event's start marker sits on the window's first day: the shading marks it, no label is stacked there.
+    expect(p.markers).toEqual([])
+    expect(p.decimals).toBe(2)
   })
 
   it('names the model once and states the residual in one line, never as a probability', () => {

@@ -218,6 +218,7 @@ class StoredResult(ApiModel):
     table: str | None = None  # the ResultTable this row stores; None when the result has no tables
     eligibility: Eligibility | None = None
     truncated: bool = False  # rows cut to the inline cap; row_count counts all
+    demo: bool = False  # README decision 53: computed over a generated demo dataset ("Namuna maʼlumot")
 
 
 class AnalystStatus(ApiModel):
@@ -235,6 +236,7 @@ class Suggestion(ApiModel):
     question: str
     state: SessionState
     requires: list[str] = Field(default_factory=list)  # unmet prerequisites, empty when answerable
+    demo: bool = False  # README decision 53: asks a demo dataset, offered only where no real one answers
 
 
 # ---------------------------------------------------------------------------------------------------- SSE events

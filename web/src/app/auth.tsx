@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
-import { ApiProblem, api, onUnauthorized, setCsrfToken } from '../api/client'
+import { ApiProblem, api, onUnauthorized, rawFetch, setCsrfToken } from '../api/client'
 import type { components } from '../api/generated/openapi'
 
 export type SessionUser = components['schemas']['UserOut']
@@ -12,6 +12,8 @@ interface AuthState {
   loading: boolean
   can: (permission: string) => boolean
   signIn: (username: string, password: string) => Promise<SessionUser>
+  /** One-click sign-in as the fictional judge persona of an IAM role (decision 51; 404 unless the deployment allows it). */
+  signInAsJudge: (role: string) => Promise<SessionUser>
   signOut: () => Promise<void>
 }
 
@@ -55,6 +57,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   )
 
+  const signInAsJudge = useCallback(
+    async (role: string) => {
+      const response = await rawFetch('/api/v1/auth/judge-sign-in', { method: 'POST', body: JSON.stringify({ role }) })
+      const data = (await response.json()) as components['schemas']['SessionInfo']
+      setCsrfToken(data.csrf_token)
+      queryClient.setQueryData(SESSION_KEY, data)
+      return data.user
+    },
+    [queryClient],
+  )
+
   const signOut = useCallback(async () => {
     try {
       await api.POST('/api/v1/auth/logout')
@@ -73,9 +86,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading: session.isPending,
       can: (permission: string) => permissions.has(permission),
       signIn,
+      signInAsJudge,
       signOut,
     }
-  }, [session.data, session.isPending, signIn, signOut])
+  }, [session.data, session.isPending, signIn, signInAsJudge, signOut])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

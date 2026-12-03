@@ -6,6 +6,6 @@
 import type { RouteObject } from 'react-router'
 import { LocalMarketsRoute } from './pages'
 
-export const ready = false
+export const ready = true
 
 export const localRoutes: RouteObject[] = [{ path: 'hududlar', element: <LocalMarketsRoute /> }]

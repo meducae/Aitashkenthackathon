@@ -205,6 +205,9 @@ class MarketWatchChange(ApiModel):
     pct_change: float | None = None  # percent: 12.5 means +12.5 %
     entities: int = 0  # the matched panel
     reason: str | None = None  # Uzbek, one line, when comparable is False
+    # Periods of the row's frequency strictly between from_period and to_period without a recorded value (trading
+    # days on a calendar): a change across missing periods says so (directive 11 §20, missing observations).
+    missing_periods: int | None = None
 
 
 class MarketWatchDispersion(ApiModel):

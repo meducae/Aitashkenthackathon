@@ -7,7 +7,7 @@
  * simulation surface with the words "Simulyatsiya natijasi — kuzatuv emas"; simulated values are never drawn with
  * observed ones.
  */
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import { useAuth } from '../../app/auth'
@@ -15,14 +15,18 @@ import { Button, EmptyState, ErrorState, Link, Notice, PageHeader, SegmentedCont
 import { Icon } from '../../design-system/icons/Icon'
 import { Drawer, Panel } from '../../design-system/layout'
 import { formatDate, formatNumber } from '../../lib/format'
+import { terminalHref, type Origin } from '../../workspace/terminal/state'
+import { useTerminalState } from '../../workspace/terminal/useTerminalState'
 import { NonObservedNotice } from '../shared/DataClassBadge'
 import { useCalibrations, useCancelRun, useCompare, useConsumerImpact, useParameters, useRun, useRunResults, useRuns, useScenarios } from './api'
 import { CalibrationPanel } from './CalibrationPanel'
 import { EvaluationPanel } from './EvaluationPanel'
 import { ImpactPanel } from './ImpactPanel'
 import { Inspector } from './Inspector'
+import { ObservedVsSimulated } from './ObservedVsSimulated'
 import {
   calibrationOf,
+  calibrationStanding,
   DASHBOARD_PRODUCT,
   pairRuns,
   parameterSetOf,
@@ -32,7 +36,9 @@ import {
   runProducts,
   runRegions,
   scenarioName,
+  skippedSetOf,
   specFromScenario,
+  type CalibrationStanding,
   type RunPair,
 } from './model'
 import { Figure, RunStatusBadge, SimLabel } from './parts'
@@ -48,10 +54,20 @@ import type { Freq, RunList as Run, Scenario, ScenarioSpecIn } from './types'
 import styles from './Simulator.module.css'
 
 export default function SimulatorPage() {
-  const { runId } = useParams()
+  const { runId: pathRun } = useParams()
   const [search] = useSearchParams()
+  // Directive 11 (decision 62): the shown run is the terminal state's `run`, so it holds across the modes. A link to
+  // /simulyator/:runId is read at once and rewritten to that key, keeping the other keys.
+  const [terminal, updateTerminal] = useTerminalState()
+  const runId = terminal.run ?? pathRun
   const prefill = prefillFromSearch(search)
   const navigate = useNavigate()
+  useEffect(() => {
+    if (pathRun === undefined) return
+    const next = new URLSearchParams(search)
+    next.set('run', pathRun)
+    void navigate({ pathname: '/simulyator', search: `?${next.toString()}` }, { replace: true })
+  }, [pathRun, search, navigate])
   const { can } = useAuth()
   const canRun = can('simulation.run')
   const runs = useRuns()
@@ -78,7 +94,8 @@ export default function SimulatorPage() {
     setEditorOpen(open)
   }
 
-  const select = (id: string) => navigate(`/simulyator/${id}`)
+  // A selection is a new history entry carrying the terminal state; the analysis it opens is simulated.
+  const select = (id: string) => void navigate(terminalHref('/simulyator', terminal, { run: id, origin: 'simulated' }))
   const editor = (key: string, initial: ScenarioSpecIn) => (
     <ScenarioEditor
       key={key}
@@ -136,6 +153,9 @@ export default function SimulatorPage() {
         }
       />
       <NonObservedNotice value="simulation_output" />
+      {terminal.origin !== null && terminal.origin !== 'simulated' && (
+        <OriginNotice origin={terminal.origin} onSimulated={() => updateTerminal({ origin: 'simulated' })} />
+      )}
       {notFound && (
         <Notice tone="warning" live="off" title="Havoladagi hisob ro‘yxatda topilmadi">
           Eng so‘nggi tayyor hisob ko‘rsatilmoqda.
@@ -213,6 +233,25 @@ export default function SimulatorPage() {
         </Drawer>
       )}
     </div>
+  )
+}
+
+const ORIGIN_UZ: Record<Exclude<Origin, 'simulated'>, string> = {
+  observed: 'kuzatilgan bozor',
+  synthetic: 'namuna ma’lumot',
+}
+
+/** The link asks for another data origin: this mode shows the simulated market only, says so and substitutes nothing. */
+function OriginNotice({ origin, onSimulated }: { origin: Exclude<Origin, 'simulated'>; onSimulated: () => void }) {
+  return (
+    <Notice tone="info" live="off" title={`Havoladagi manba — ${ORIGIN_UZ[origin]}: bu rejim faqat simulyatsiyani ko‘rsatadi`}>
+      <span className={styles.actionsRow}>
+        Ular bir tahlilda aralashtirilmaydi.
+        <Button variant="tertiary" size="sm" onPress={onSimulated}>
+          Simulyatsiyani tanlash
+        </Button>
+      </span>
+    </Notice>
   )
 }
 
@@ -303,6 +342,7 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
   const cmp = useCompare(done ? baselineId : null, runId, freq)
   const impact = useConsumerImpact(done && baselineId ? run.id : null, 'total')
   const calibration = calibrationOf(run, calibrationList)
+  const standing = calibrationStanding(run, calibration !== null)
   const name = scenario?.name ?? scenarioName(undefined, run)
 
   return (
@@ -325,7 +365,8 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
           )}
         </span>
       </header>
-      <RunMeta pair={pair} scenario={scenario} calibrated={calibration !== null} />
+      <RunMeta pair={pair} scenario={scenario} standing={standing} />
+      <CalibrationNotice run={run} />
 
       {!done ? (
         <RunPending pair={pair} baseline={baseline} mezon={mezon} />
@@ -403,6 +444,21 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
                     </div>
                   ),
                 },
+                {
+                  id: 'observed',
+                  label: 'Kuzatilgan va hisoblangan',
+                  content: (
+                    <ObservedVsSimulated
+                      run={run}
+                      calibration={calibration}
+                      standing={standing}
+                      scenario={sRes.data}
+                      baseline={baselineId ? (bRes.data ?? null) : null}
+                      product={product}
+                      freq={freq}
+                    />
+                  ),
+                },
                 { id: 'impact', label: 'Iste’molchiga ta’sir', content: <ImpactPanel scenarioRunId={run.id} hasBaseline={baselineId !== null} /> },
                 {
                   id: 'calibration',
@@ -443,15 +499,46 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
   )
 }
 
+const PARAMETERS_UZ: Record<CalibrationStanding, string> = {
+  assumptions: 'Boshlang‘ich farazlar',
+  admissible: 'Kalibrlangan to‘plam',
+  stale: 'Kalibrlangan to‘plam · eskirgan',
+  inadmissible: 'Kalibrlangan to‘plam · manbasi yo‘q',
+  unchecked: 'Kalibrlangan to‘plam · tekshirilmagan',
+}
+
+/**
+ * A run whose calibration no longer holds on the current snapshot, or that skipped the active set for that reason, says
+ * so in the server's words (decision 13): its results are never presented as the calibrated twin.
+ */
+function CalibrationNotice({ run }: { run: Run }) {
+  const verdict = run.calibration_admissibility
+  if (verdict && verdict.status !== 'admissible') {
+    return (
+      <Notice tone="warning" live="off" title={verdict.label_uz}>
+        {verdict.note_uz ?? verdict.problems[0]?.reason_uz ?? 'Natija kalibrlash paytidagi manba qatorlariga tayanadi.'}
+      </Notice>
+    )
+  }
+  const skipped = skippedSetOf(run)
+  if (!skipped) return null
+  return (
+    <Notice tone="info" live="off" title="Faol to‘plam ishlatilmadi: hisob boshlang‘ich farazlar bilan">
+      {skipped.note_uz ?? skipped.label_uz}
+    </Notice>
+  )
+}
+
 /** The run's settings in one line: seed, horizon, population, replicates, parameters, baseline and the artefact. */
-function RunMeta({ pair, scenario, calibrated }: { pair: RunPair; scenario: Scenario | undefined; calibrated: boolean }) {
+function RunMeta({ pair, scenario, standing }: { pair: RunPair; scenario: Scenario | undefined; standing: CalibrationStanding }) {
   const run = pair.scenario
+  const skipped = standing === 'assumptions' ? skippedSetOf(run) : null
   const items: [string, ReactNode][] = [
     ['Urug‘', <span key="seed" className={styles.mono}>{run.seed}</span>],
     ['Gorizont', `${formatNumber(run.horizon_days)} kun${scenario ? `, ${formatDate(scenario.spec.start_date)} dan` : ''}`],
     ['Virtual agentlar', `${formatNumber(run.n_agents)} · ${formatNumber(runRegions(run).length)} hudud`],
     ['Replikatsiyalar', formatNumber(run.replicates)],
-    ['Parametrlar', calibrated ? 'Kalibrlangan to‘plam' : 'Boshlang‘ich farazlar'],
+    ['Parametrlar', skipped ? 'Boshlang‘ich farazlar (faol to‘plam ishlatilmadi)' : PARAMETERS_UZ[standing]],
     ['Bazaviy hisob', baselineLabel(pair)],
     [
       'Artefakt',

@@ -3,7 +3,7 @@
 export const PRODUCT_NAME = 'Narxlar skriningi'
 
 export const nav = [
-  { label: 'Metodologiya', href: '/metodologiya' },
+  { label: 'Metodologiya', href: '/manbalar?tab=usul' },
   { label: 'Ish maydoni', href: '/ish' },
 ] as const
 

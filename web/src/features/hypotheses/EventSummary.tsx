@@ -18,7 +18,7 @@ import {
   QUALITY_UZ,
   shortId,
 } from './model'
-import { replayHref } from './replayState'
+import { isTerminalId, replayHref } from './replayState'
 import styles from './HypothesesPage.module.css'
 
 const REGISTRY_UZ: Record<string, string> = {
@@ -52,8 +52,8 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
         <span className={styles.muted}>
           {run ? `${run.retrospective ? 'retrospektiv holat sanasi' : 'holat sanasi'} ${formatDate(run.as_of)}` : 'hali baholanmagan'}
         </span>
-        {/* One dataset only: a replay never mixes sources. */}
-        {event.source_dataset_ids.length === 1 && (
+        {/* One dataset only: a replay never mixes sources; and only keys the terminal state can carry. */}
+        {event.source_dataset_ids.length === 1 && [event.source_dataset_ids[0], event.product_key, event.price_type].every(isTerminalId) && (
           <Link
             href={replayHref({
               dataset_id: event.source_dataset_ids[0],

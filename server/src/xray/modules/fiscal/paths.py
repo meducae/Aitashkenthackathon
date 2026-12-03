@@ -51,6 +51,26 @@ def export_kind(data: bytes) -> str:
     return EXPORT_FORMATS[detected]
 
 
+def parse_export(
+    data: bytes, *, mapping_version: int = mapping.ACTIVE_VERSION, settings: Settings | None = None
+) -> parse.ParsedExport:
+    """Parse an export in memory with the same checks as stage_export, storing nothing (a judge's dry run)."""
+    settings = settings or get_settings()
+    key = pseudonym_key(settings)
+    if mapping_version not in mapping.ALIASES:
+        raise UnprocessableData(f"Xarita versiyasi yo‘q: {mapping_version}", code="mapping_version_unknown")
+    parsed = (
+        parse.parse_csv(data, key, mapping_version)
+        if export_kind(data) == "csv"
+        else parse.parse_jsonl(data, key, mapping_version)
+    )
+    if parsed.test_fixture and settings.env != "test":
+        raise UnprocessableData(
+            "Test uchun yozilgan namuna faqat testlarda import qilinadi.", code="test_fixture_refused"
+        )
+    return parsed
+
+
 def stage_export(
     conn: Connection,
     file_store: LocalObjectStore,

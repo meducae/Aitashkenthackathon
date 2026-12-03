@@ -51,11 +51,12 @@ from xray.db.schema import ana, hyp, ops, ref
 from xray.modules.explanation import service as explanation_service
 from xray.modules.hypotheses import asof, context, engine, sources, store
 from xray.modules.hypotheses.canonical import sha256_of
-from xray.modules.hypotheses.evaluators.base import RecordIn
+from xray.modules.hypotheses.evaluators.base import DnaSet, RecordIn
 from xray.modules.hypotheses.events import NormalizedEvent, ResolvedSource, normalize
 from xray.modules.hypotheses.registry import EVALUATION_ORDER, Registry, load_registry
 from xray.modules.investigations import api
 from xray.modules.investigations.api import Actor
+from xray.modules.market_dna import service as dna_service
 from xray.modules.ops.jobs import enqueue
 from xray.modules.screening.stats.obs_series import entities
 from xray.warehouse.access import current_snapshot_id, open_snapshot
@@ -118,6 +119,9 @@ def _run(conn: Connection, case_id: UUID, run_id: str | UUID) -> RowMapping:
     if row is None or row["case_id"] != case_id:
         raise NotFound("Baholash topilmadi.", code="hypothesis_run_not_found")
     return row
+
+
+DNA_OTHER_CLASS_UZ = "Bu birlikning DNK parametrlari boshqa ma’lumot sinfida: sinflar aralashtirilmaydi."
 
 
 def _snapshot_path(conn: Connection, snapshot_id: str) -> str:
@@ -353,6 +357,38 @@ def check_limits(conn: Connection, user_id: UUID, *, background: bool) -> None:
         )
 
 
+def _dna_sets(conn: Connection, snapshot_id: str, path: str, event: MarketEvent) -> list[DnaSet]:
+    """Each listed enterprise's stored market DNA parameter set known by the event start, as the price explanation
+    reads it (decision 42), or DNA's reason there is none. Looked up once for the run, so the run keeps the id it saw
+    even when a newer set is estimated later. A set of another data class is never used."""
+    if not event.enterprise_ids:
+        return []
+    out: list[DnaSet] = []
+    con = open_snapshot(snapshot_id, path)
+    try:
+        for entity_id in event.enterprise_ids:
+            try:
+                found = dna_service.parameter_set(
+                    conn,
+                    con,
+                    dataset_id=event.source_dataset_ids[0],
+                    entity_id=entity_id,
+                    product_key=event.product_key,
+                    price_type=event.price_type,
+                    as_of=event.observation_start,
+                )
+            except (NotFound, UnprocessableData) as exc:
+                out.append(DnaSet(entity_id=entity_id, profile=None, reason_uz=exc.detail))
+                continue
+            if found.context.provenance != event.data_origin:
+                out.append(DnaSet(entity_id=entity_id, profile=None, reason_uz=DNA_OTHER_CLASS_UZ))
+                continue
+            out.append(DnaSet(entity_id=entity_id, profile=found))
+    finally:
+        con.close()
+    return out
+
+
 def _as_of(ev: RowMapping, requested: date | None) -> date:
     as_of = requested or ev["available_from"]
     if as_of < ev["available_from"]:
@@ -542,6 +578,7 @@ def run_evaluation(
     )  # before the records are read: a record entered meanwhile reads as a change since the run
     records = _active_records(conn, ev["id"])
     links = frozen_links(conn, as_of, event.baseline_period.start, event.observation_end)
+    dna_sets = _dna_sets(conn, snapshot_id, path, event)
     view = asof.build_view(
         path,
         snapshot_id,
@@ -563,6 +600,7 @@ def run_evaluation(
             records,
             ev["content_sha256"],
             store_explanation,
+            dna_sets,
         )
         result = engine.evaluate(
             ctx,

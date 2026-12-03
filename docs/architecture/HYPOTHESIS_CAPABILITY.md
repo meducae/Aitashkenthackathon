@@ -204,6 +204,62 @@ residual z) and `expected_path`: the engine's own per-period path (`ExplanationO
 drivers the model read, filtered by the same as-of rule. Without an explanation, `expected` is empty and
 `expected_unavailable_reason_uz` says why; nothing is interpolated.
 
+### Chart primitives, data quality and replay frames (directive 11)
+
+The same read is shaped for PriceChart's primitives. Every chart states its source (`dataset_id`, `data_class`),
+frequency, unit and period (`period`: the window shown). `as_of` is the run's as-of (else the event's
+`available_from`): without a frame, everything shown is what was available by then.
+
+Dates follow one convention. An observation's `date` is its stored obs_date, the period's first day (an ISO Monday
+for our weekly data, the 1st for monthly data, the day for daily data). Expected-path and residual dates are the
+explanation grid's period starts on the same convention, so they line up with the observations. Event markers and
+regions are calendar dates, inclusive, as the event defines them: a weekly window from Monday to Sunday holds the
+observation dated that Monday.
+
+- **Residuals** (`residual_path`): for each published period of the expected path that has an observation,
+  `100 · (observed / expected − 1)` with the 95 % band in the same terms, drawn as a baseline series around 0. A point
+  inside the band moved as the drivers predict. A period without an observation is a gap, never filled.
+- **Regions** (`regions`): the baseline and the event window come first; the event region carries the event's source
+  (signal, episode or analyst interval). Dated evidence of the run's graph is listed on the window it was measured
+  over: the baseline, or the event (its window, or from the baseline to its end). Evidence over another period gets
+  its own region, one per period and data class. The event's own observation set is never a region, because the
+  observed series shows it.
+- **Data quality** (`quality_markers`, section 20, decision 69): every observation in the window that data quality
+  excluded (not eligible: quarantined, rejected or otherwise unusable), limited (accepted with limitations) or flagged
+  (a finding, reviewed or not). Each marker carries its rule titles, classifications, the reviewer's decision from
+  data's record-decision queue and the resulting state. A marker is placed by date only: an excluded price may be an
+  artefact, so it is never drawn as a price. The series and the event read eligible observations only, so a
+  quarantined spike never enters them, and a limited observation that the event uses is disclosed on the event
+  (`data_quality_notes`). A finding names the observation, or for the registry the deal behind both price types
+  (`<deal_id>:<price_type>`). States and decisions are the snapshot's. At most 500 markers are returned (excluded
+  first, then limited, then reviewed); `quality_markers_total` counts them all.
+- **Replay frames** (`?frame=`): the observed series, factors and markers show the observations dated on or before
+  the frame, as surveillance's replay does (a day's stored observation is in that day's frame), so a frame on a
+  recorded date shows that observation. The expected side comes from the event's run with the latest as-of on or
+  before the frame (the latest such run on a tie), so the run never read past the frame. Without one, `expected` is
+  empty with the reason. A named run whose as-of is after the frame is refused with 422 `invalid_frame`.
+
+A partially recalculated run shows its inherited hypotheses in every view: the evidence graph and report merge each
+inherited hypothesis's slice from the run that evaluated it (relationships keep that run's id), missing evidence and
+recommended actions include its requests and actions (with that run's id and rank), and a matrix row's next request
+is ranked within the run that derived it.
+
+### Market DNA by id (directive 11)
+
+Each run records, for every enterprise the event lists, the market DNA parameter set it saw: DNA's stored set for the
+event's dataset, product and price type that was known by the event start (`market_dna.service.parameter_set` with
+`as_of` = the event's observation start, as the price explanation reads it, decision 42), so it was also known by the
+run's as-of. It is stored as run-context evidence `dna:<entity_id>` (kind `analytic_result`, method
+`market_dna.parameter_set`) whether or not a hypothesis links it, with `values.parameter_set_id`, `known_by`, the
+counts of parameters and missing components, `observation_period` = the set's estimation window (so it is a chart
+region) and `open_ref` `dna_profile` with the set's id (`GET /market-dna/profiles/{id}`). When DNA has no set (404
+`dna_parameters_not_found`, or 422) the item says so with DNA's reason and `parameter_set_id: null`, and the inspector
+shows it as unavailable; a set of another data class is never used. A later estimate never changes a stored run: the
+next run picks up the newest set known by the event start. Runs made before this change carry no `dna:` item. No
+evaluator reads the parameters in this engine version (no status depends on them), so the engine version is
+unchanged; comparing them with the event is open (Cooperation needed, dna). No schema change: the id lives in the
+evidence item.
+
 ## Counterfactual comparison (scenario 12)
 
 `POST /hypothesis-evaluations/{id}/counterfactual` (`modules/hypotheses/counterfactual.py`) issues a prefilled,
@@ -296,8 +352,8 @@ Scenarios 1-11, 13 and 14 run as engine tests on the scenario world (`modules/hy
   a dataset column; the CPI openness check (decision 19); open-window UZEX sources with quantities or start/executed
   prices (H04, H13) if any exist under robots and terms.
 - **dna**: per-step expected path of an explanation run (today only the event-level expected change and its
-  interval are returned; the workspace draws observed points and the end-point interval until then); DNA parameters
-  for the event entity (`entity_profiles`) compared with the event (directive 07 DNA integration).
+  interval are returned; the workspace draws observed points and the end-point interval until then); the run's
+  recorded DNA parameter set (Market DNA by id) compared with the event (directive 07 DNA integration).
 - **simulation**: the prefilled `ScenarioSpecV1` this engine builds per hypothesis (mechanism → `ShockTarget`), runs
   through `/simulation/scenarios` and `/simulation/runs`; the comparison of observed and simulated paths (scenario 12).
 - **fiscal**: receipt corrections and refunds per merchant and day for H14 and discount lines for H06, where present.
