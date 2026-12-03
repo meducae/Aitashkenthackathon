@@ -554,8 +554,6 @@ def integrity_summary(
             where
         )
     ).one()
-    receipts_total = sum(n for n, _ in state_counts.values())
-    eligible = sum(state_counts.get(s, (0, 0))[0] for s in ELIGIBLE_STATES)
     kinds: dict[str, int] = dict(
         conn.execute(
             select(fiscal.receipts.c.receipt_kind, func.count())
@@ -563,6 +561,48 @@ def integrity_summary(
             .group_by(fiscal.receipts.c.receipt_kind)
         ).all()
     )
+    return integrity_result(
+        context=_context(
+            conn,
+            source_id,
+            span[0].astimezone(TASHKENT).date() if span[0] else None,
+            span[1].astimezone(TASHKENT).date() if span[1] else None,
+        ),  # fmt: skip
+        params={"source_id": source_id, "date_from": date_from, "date_to": date_to},
+        state_counts=state_counts,
+        rule_counts=rule_counts,
+        kinds=kinds,
+        eligible_receipts=conn.execute(
+            select(func.count()).where(where, fiscal.receipts.c.eligible_for_analytics)
+        ).scalar_one(),
+        limitation=LIMITATIONS[source_id],
+    )
+
+
+def _exclusions(state_counts: dict[str, tuple[int, int]], excluded: int) -> dict[str, int]:
+    """Excluded receipts by reason: each state outside analytics, and `not_a_sale` for refunds, corrections and the
+    like that sit in an eligible state (only a sale yields a price)."""
+    out = {s: state_counts[s][0] for s in sorted(state_counts) if s not in ELIGIBLE_STATES}
+    if excluded > sum(out.values()):
+        out["not_a_sale"] = excluded - sum(out.values())
+    return out
+
+
+def integrity_result(
+    *,
+    context: DataContext,
+    params: dict[str, Any],
+    state_counts: dict[str, tuple[int, int]],
+    rule_counts: dict[str, tuple[int, int]],
+    kinds: dict[str, int],
+    eligible_receipts: int,
+    limitation: str,
+) -> AnalyticResult:
+    """The integrity summary from its counts: receipts and lines per reliability state, receipts and open signals per
+    rule, receipts per kind, and the receipts that enter analytics (sales in an eligible state: a refund or correction
+    in state `accepted` does not). Stored receipts (integrity_summary) and the synthetic sample (demo.py) share it."""
+    receipts_total = sum(n for n, _ in state_counts.values())
+    eligible = eligible_receipts
     state_table = ResultTable(
         name="by_state",
         title_uz="Ishonchlilik holatlari",
@@ -638,13 +678,8 @@ def integrity_summary(
     return AnalyticResult(
         kind="fiscal.integrity_summary",
         title_uz="Cheklar yaxlitligi",
-        context=_context(
-            conn,
-            source_id,
-            span[0].astimezone(TASHKENT).date() if span[0] else None,
-            span[1].astimezone(TASHKENT).date() if span[1] else None,
-        ),  # fmt: skip
-        params={"source_id": source_id, "date_from": date_from, "date_to": date_to},
+        context=context,
+        params=params,
         eligibility=Eligibility(
             eligible=receipts_total > 0, reasons=[] if receipts_total else ["Cheklar yo‘q."]
         ),
@@ -673,10 +708,8 @@ def integrity_summary(
         quality=QualityReport(
             eligible_observations=eligible,
             excluded_observations=excluded,
-            exclusion_reasons={
-                s: state_counts[s][0] for s in sorted(state_counts) if s not in ELIGIBLE_STATES
-            },
-            limitations=[LIMITATIONS[source_id]],
+            exclusion_reasons=_exclusions(state_counts, excluded),
+            limitations=[limitation],
         ),
         method=MethodInfo(
             method_id="fiscal_integrity",

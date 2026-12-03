@@ -36,6 +36,10 @@ DATASET_BY_SOURCE = {
     "soliq_fiscal": "fiscal_authorized_export",
     "soliq_receipt_check": "fiscal_receipt_check",
 }
+# The synthetic sample of /cheklar (demo.py, decision 53): its own source and dataset, class synthetic_evaluation. It
+# never enters the operational store or the shared snapshot, so it is not one of the observed paths above.
+DEMO_SOURCE = "demo_fiscal"
+DEMO_DATASET = "demo_fiscal"
 
 
 @dataclass(frozen=True)

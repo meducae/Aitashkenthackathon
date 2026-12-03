@@ -29,9 +29,10 @@ from xray.core.errors import ApiError
 from xray.core.objectstore import LocalObjectStore
 from xray.core.schemas import JobRef, Page
 from xray.modules.audit import service as audit
-from xray.modules.fiscal import analytics, mapping, paths, service, store
+from xray.modules.fiscal import analytics, demo, mapping, paths, service, store
 from xray.modules.fiscal.link import parse_link
 from xray.modules.fiscal.schemas import (
+    FiscalDemoOut,
     FiscalSourceOut,
     ImportOut,
     MxikOut,
@@ -95,6 +96,17 @@ def get_sources(
     _: Principal = Depends(require_any("fiscal.read", "sources.read")), conn: Connection = DB
 ) -> list[FiscalSourceOut]:
     return service.sources_overview(conn)
+
+
+@router.get(
+    "/demo",
+    response_model=FiscalDemoOut,
+    summary="Namuna ma’lumot: sintetik cheklar (haqiqiy emas, qaror 53)",
+)
+def get_demo(_: Principal = Depends(require("fiscal.read"))) -> FiscalDemoOut:
+    """The synthetic sample a path without receipts shows: computed by the real integrity engine and analytics, never
+    stored, never mixed with observed receipts (modules/fiscal/demo.py)."""
+    return demo.bundle()
 
 
 @router.get("/contract", response_model=FiscalContract, summary="Ruxsatli eksport formati (fiscal_export v1)")

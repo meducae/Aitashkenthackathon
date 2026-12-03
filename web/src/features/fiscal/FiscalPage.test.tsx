@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * /cheklar over a stubbed fetch: the intake-first state of a path without receipts (no table, no chart), the export
- * path awaiting access, the workspace with receipts (ledger, inspector, integrity chart, the price band's reason), the
+ * /cheklar over a stubbed fetch: a path without receipts shows the synthetic sample (Namuna ma’lumot, decision 53)
+ * under its banner with the real entry at hand and a read-only inspector, the export path awaiting access above the
+ * sample, real receipts replacing the sample, the workspace with receipts (ledger, inspector, integrity chart, the price band's reason), the
  * manual entry drawer (link parse, confirmations, attestation, the request body), a fresh draft per receipt and the
  * permission gate. Interactions paste instead of typing so the file stays fast under load.
  */
@@ -172,6 +173,49 @@ const SAMPLING = {
   tables: [],
 }
 
+const DEMO_LABEL = 'Namuna ma’lumot: sintetik cheklar (haqiqiy emas)'
+const DEMO_CONTEXT = { dataset_id: 'demo_fiscal', dataset_label: DEMO_LABEL, provenance: 'synthetic_evaluation' }
+const DEMO_DETAIL = {
+  ...DETAIL,
+  id: 'd-1',
+  merchant: 'NAMUNA-S01',
+  branch: 'F01',
+  reliability_state: 'accepted',
+  signal_count: 0,
+  provenance: 'synthetic_evaluation',
+  terminal_id: 'NAMUNA-FM-01',
+  receipt_number: 'NAMUNA-0001',
+  fiscal_sign: 'NAMUNA-FB-010001',
+  receipt_link: null,
+  line_details: [
+    { line_no: 1, product_name: 'NAMUNA Oq shakar 1 kg', quantity: '1.000', unit: 'kg', unit_price: '14500.00', effective_unit_price: '14500.00', classification_code: '000101' },
+  ],
+  signals: [],
+  history: [{ at: '2026-11-30T04:00:00Z', from_state: null, to_state: 'accepted', reason_code: 'no_signals', rationale: null }],
+  verifications: [],
+}
+const DEMO = {
+  generator: { generator_id: 'demo_fiscal', version: '1', seed: 20261201, identifier_prefix: 'NAMUNA-', note_uz: 'Generator demo_fiscal v1, urug‘ 20261201.' },
+  source: {
+    ...source('receipt_check', 1),
+    source_id: 'demo_fiscal',
+    path: 'demo',
+    dataset_id: 'demo_fiscal',
+    provenance: 'synthetic_evaluation',
+    integration_state: 'synthetic_demo',
+    label_uz: DEMO_LABEL,
+    lines: 1,
+    merchants: 1,
+    by_state: { accepted: 1 },
+    eligible_receipts: 1,
+  },
+  receipts: [DEMO_DETAIL],
+  integrity: { ...INTEGRITY, context: DEMO_CONTEXT },
+  series: { ...SERIES, context: DEMO_CONTEXT },
+  sampling: { ...SAMPLING, context: DEMO_CONTEXT },
+  impact: { ...SAMPLING, kind: 'fiscal.impact', facts: [], context: DEMO_CONTEXT },
+}
+
 const LINK_URL = 'https://ofd.soliq.uz/check?t=TESTFM0000000009&r=901&c=20261130183000&s=900000000901'
 const PARSED = {
   url: LINK_URL,
@@ -206,6 +250,7 @@ function stubApi(receipts: number, handler: Handler = () => undefined, exportRec
         if (p.endsWith('/fiscal/series')) {
           return { body: { kind: 'fiscal.series', eligibility: { eligible: false, reasons: ['Joriy snapshotda chek satrlari yo‘q.'] }, tables: [] } }
         }
+        if (p.endsWith('/fiscal/demo')) return { body: DEMO }
         if (p.endsWith('/fiscal/mxik')) return { body: { mappings: [], goods: [], unmapped_codes: [] } }
         return { status: 404, body: { title: 'Not found', status: 404, detail: p, code: 'not_found' } }
       }
@@ -251,31 +296,71 @@ async function paste(user: ReturnType<typeof fast>, field: HTMLElement, text: st
 }
 
 describe('FiscalPage', () => {
-  it('shows the intake-first state for a path without receipts: steps and the action, no table and no chart', async () => {
-    stubApi(0)
+  it('shows the synthetic sample under its banner while a path has no receipts, with the real entry at hand', async () => {
+    wideScreen()
+    permissions.add('fiscal.review')
+    const user = fast()
+    const calls = stubApi(0)
     renderAt('/cheklar')
-    expect(await screen.findByRole('heading', { name: 'Hali chek kiritilmagan' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Birinchi chekni kiritish' })).toBeTruthy()
-    expect(screen.queryByRole('table')).toBeNull()
-    expect(screen.queryByRole('img')).toBeNull()
-    const stats = screen.getByLabelText('Ochiq chek tekshiruvi: ko‘rsatkichlar')
-    expect(within(stats).getAllByText('0').length).toBeGreaterThan(0)
+    expect(await screen.findByRole('heading', { name: 'Quyidagi cheklar sintetik, haqiqiy emas' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Haqiqiy chek kiritish' })).toBeTruthy()
+    const stats = screen.getByLabelText(`${DEMO_LABEL}: ko‘rsatkichlar`)
+    expect(within(stats).getAllByText('1').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Namuna ma’lumot').length).toBe(2)
+    expect(screen.getAllByText('Sintetik baholash').length).toBeGreaterThan(0)
+    const ledger = await screen.findByRole('table', { name: 'Chek daftari' })
+    expect(within(ledger).getByText('NAMUNA-S01')).toBeTruthy()
+    expect(await screen.findByRole('img', { name: /Ishonchlilik holatlari bo‘yicha cheklar/ })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: /Chek satrlaridan kunlik median narx/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /MXIK → reyestr tovari/ })).toBeNull()
+    // one request for the whole sample; nothing of a real path's receipts, integrity or analytics is asked for
+    const paths = calls.map((c) => c.url.pathname)
+    expect(paths.filter((p) => p.endsWith('/fiscal/demo'))).toHaveLength(1)
+    expect(paths.filter((p) => /\/fiscal\/(receipts|integrity|series|sampling|impact)/.test(p))).toEqual([])
+
+    await user.click(within(ledger).getByRole('button', { name: /Chekni inspektorda ochish/ }))
+    const inspector = screen.getByRole('complementary', { name: 'Chek inspektori' })
+    expect(await within(inspector).findByText('1. NAMUNA Oq shakar 1 kg')).toBeTruthy()
+    expect(within(inspector).getByText('NAMUNA-FM-01 / NAMUNA-0001')).toBeTruthy()
+    expect(within(inspector).queryByRole('heading', { name: 'Ishonchlilik qarori' })).toBeNull()
   })
 
-  it('states that the authorized export is awaiting access', async () => {
+  it('on the export path states that access is awaited above the sample', async () => {
     stubApi(0)
     renderAt('/cheklar?manba=eksport')
-    expect(await screen.findByRole('heading', { name: 'Ruxsat etilgan eksport: kirish kutilmoqda' })).toBeTruthy()
-    expect(screen.getByText('Soliq bilan ma’lumot almashish kelishuvi yo‘q.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Birinchi chekni kiritish' })).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Quyidagi cheklar sintetik, haqiqiy emas' })).toBeTruthy()
+    expect(screen.getByText('Ruxsat etilgan eksport: kirish kutilmoqda')).toBeTruthy()
+    expect(screen.getByText(/eksport cheklari kelgach, namuna o‘rnini ular egallaydi/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Haqiqiy chek kiritish' })).toBeNull()
+  })
+
+  it('never opens a receipt of a real path inside the sample', async () => {
+    stubApi(0)
+    renderAt('/cheklar?chek=r-1')
+    const sheet = await screen.findByRole('dialog', { name: 'Chek' })
+    expect(await within(sheet).findByText('Bu chek tanlangan manbaga tegishli emas')).toBeTruthy()
+    expect(within(sheet).queryByText('1. TEST shakar 1 kg')).toBeNull()
+  })
+
+  it('says why when the sample cannot be loaded', async () => {
+    stubApi(0, ({ url }) =>
+      url.pathname.endsWith('/fiscal/demo') ? { status: 500, body: { title: 'Xato', status: 500, detail: 'Namuna xatosi' } } : undefined,
+    )
+    renderAt('/cheklar')
+    expect(await screen.findByRole('heading', { name: 'Namuna yuklanmadi' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Quyidagi cheklar sintetik, haqiqiy emas' })).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
   })
 
   it('with receipts: the ledger, the inspector, the integrity chart and the price band reason', async () => {
     const user = fast()
-    stubApi(3)
+    const calls = stubApi(3)
     renderAt('/cheklar')
     const ledger = await screen.findByRole('table', { name: 'Chek daftari' })
     expect(within(ledger).getByText('M-1a2b3c4d')).toBeTruthy()
+    // real receipts replace the sample: no banner, no sample request
+    expect(screen.queryByText('Namuna ma’lumot')).toBeNull()
+    expect(calls.some((c) => c.url.pathname.endsWith('/fiscal/demo'))).toBe(false)
     const chart = await screen.findByRole('img', { name: /Ishonchlilik holatlari bo‘yicha cheklar/ })
     expect(chart.getAttribute('aria-label')).toBe(
       'Ishonchlilik holatlari bo‘yicha cheklar: Cheklov bilan qabul 2, Karantinda 1.',
@@ -465,6 +550,6 @@ describe('FiscalPage', () => {
     expect(await screen.findByText(/“fiscal.submit” huquqi kerak/)).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Chek kiritish' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Birinchi chekni kiritish' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Haqiqiy chek kiritish' })).toBeNull()
   })
 })
