@@ -1,6 +1,6 @@
 {
- "snapshot_id": "snp_p0_check3",
- "built_at": "2026-12-03T07:04:56.705716+05:00",
+ "snapshot_id": "snp_d11_check3",
+ "built_at": "2026-12-03T08:28:14.465134+05:00",
  "request": {
   "product_id": null,
   "product_key": null,
@@ -90,7 +90,8 @@
        "abs_change": "73005.3535",
        "pct_change": 0.058,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       },
       {
        "interval": "1M",
@@ -103,7 +104,8 @@
        "abs_change": "435761.9451",
        "pct_change": 0.3474,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -265,7 +267,8 @@
        "abs_change": "-0.5689",
        "pct_change": -0.0028,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       },
       {
        "interval": "1M",
@@ -278,7 +281,8 @@
        "abs_change": "105.6982",
        "pct_change": 0.5252,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -439,7 +443,8 @@
        "abs_change": "8.6817",
        "pct_change": 0.6716,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       },
       {
        "interval": "1M",
@@ -452,7 +457,8 @@
        "abs_change": "73.6568",
        "pct_change": 5.9991,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -614,7 +620,8 @@
        "abs_change": "-2027.972",
        "pct_change": -0.0328,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       },
       {
        "interval": "1M",
@@ -627,7 +634,8 @@
        "abs_change": "15757.1228",
        "pct_change": 0.2554,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -789,7 +797,8 @@
        "abs_change": "-2842.4908",
        "pct_change": -0.031,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       },
       {
        "interval": "1M",
@@ -802,7 +811,8 @@
        "abs_change": "8834.1126",
        "pct_change": 0.0964,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -963,7 +973,8 @@
        "abs_change": "-78604.2072",
        "pct_change": -0.2457,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       },
       {
        "interval": "1M",
@@ -976,7 +987,8 @@
        "abs_change": "-90229.2416",
        "pct_change": -0.2819,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -1137,7 +1149,8 @@
        "abs_change": "-23722.8797",
        "pct_change": -0.1562,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       },
       {
        "interval": "1M",
@@ -1150,7 +1163,8 @@
        "abs_change": "-44290.9964",
        "pct_change": -0.2912,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -1312,7 +1326,8 @@
        "abs_change": "-78269.2307",
        "pct_change": -0.6363,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       },
       {
        "interval": "1M",
@@ -1325,7 +1340,8 @@
        "abs_change": "-207346.9797",
        "pct_change": -1.6681,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -1486,7 +1502,8 @@
        "abs_change": "7.9861",
        "pct_change": 0.0372,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       },
       {
        "interval": "1M",
@@ -1499,7 +1516,8 @@
        "abs_change": "109.3677",
        "pct_change": 0.5119,
        "entities": 14,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -1647,7 +1665,8 @@
        "abs_change": "2714000",
        "pct_change": 2.0547,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -1920,7 +1939,8 @@
        "abs_change": "0",
        "pct_change": 0.0,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -2192,7 +2212,8 @@
        "abs_change": "47.3",
        "pct_change": 3.6407,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -2465,7 +2486,8 @@
        "abs_change": "17000",
        "pct_change": 0.231,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -2738,7 +2760,8 @@
        "abs_change": "32000",
        "pct_change": 0.3022,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -3010,7 +3033,8 @@
        "abs_change": "967000",
        "pct_change": 2.7722,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -3282,7 +3306,8 @@
        "abs_change": "37000",
        "pct_change": 0.21,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -3555,7 +3580,8 @@
        "abs_change": "-698000",
        "pct_change": -5.4071,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -3827,7 +3853,8 @@
        "abs_change": "14",
        "pct_change": 0.0582,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -4100,7 +4127,8 @@
        "abs_change": "0",
        "pct_change": 0.0,
        "entities": 1,
-       "reason": null
+       "reason": null,
+       "missing_periods": 0
       }
      ],
      "sparkline": [
@@ -4341,10 +4369,10 @@
    "dataset_id": "narxstat_weekly",
    "dataset_label": "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
    "provenance": "aggregated_observations",
-   "snapshot_id": "snp_p0_check3",
+   "snapshot_id": "snp_d11_check3",
    "coverage_start": "2026-09-28",
    "coverage_end": "2026-11-23",
-   "as_of": "2026-12-03T07:04:56.705716+05:00",
+   "as_of": "2026-12-03T08:28:14.465134+05:00",
    "notes": [
     "Hudud (viloyat) va tuman o‘rtacha narxlari; sotuvchi emas. Fayllarni inson narx.stat.uz/data sahifasidan brauzerda yuklab olgan (02.12.2026).",
     "Kuzatuv sanasi e’lon qilingan haftaning dushanbasi; e’lon kuni (chorshanba) izohda.",
@@ -4358,10 +4386,10 @@
    "dataset_id": "siat_3780",
    "dataset_label": "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
    "provenance": "aggregated_observations",
-   "snapshot_id": "snp_p0_check3",
+   "snapshot_id": "snp_d11_check3",
    "coverage_start": "2013-01-01",
    "coverage_end": "2026-10-01",
-   "as_of": "2026-12-03T07:04:56.705716+05:00",
+   "as_of": "2026-12-03T08:28:14.465134+05:00",
    "notes": [
     "O‘lchov birligi SIAT metama’lumotidan: '1 kg so‘mda'; nomida '(1 litr)' yoki '(10 dona)' yozilgan tovarlar o‘sha birlikda.",
     "Toifa o‘rtachasi: sotuvchi nazorat guruhi sifatida ishlatilmaydi."
@@ -4369,7 +4397,24 @@
    "demo": false
   }
  ],
- "providers": [],
+ "providers": [
+  {
+   "provider_id": "surveillance.counts",
+   "owner": "surveillance",
+   "status": "unavailable",
+   "rows_added": 0,
+   "cells_filled": 0,
+   "note": "No module named 'xray.modules.surveillance.market'"
+  },
+  {
+   "provider_id": "intl.benchmark",
+   "owner": "intl",
+   "status": "unavailable",
+   "rows_added": 0,
+   "cells_filled": 0,
+   "note": "No module named 'xray.modules.intl.providers'"
+  }
+ ],
  "notes": [],
  "method": {
   "method_id": "observations.market_watch",
@@ -4387,6 +4432,6 @@
   },
   "requirements": {}
  },
- "computed_at": "2026-12-03T02:49:49.889717Z",
+ "computed_at": "2026-12-03T03:28:33.537225Z",
  "default_dataset_id": "narxstat_weekly"
 }

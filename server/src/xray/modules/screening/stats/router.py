@@ -18,6 +18,7 @@ from xray.contracts.analytics import (
     ForecastRequest,
     LimitationsRequest,
     MethodsRequest,
+    RollingIndicatorsRequest,
     ShockIndicatorsRequest,
     StructuralChangeRequest,
 )
@@ -58,6 +59,7 @@ _route("detect_structural_changes", StructuralChangeRequest, service.detect_stru
 _route("market_benchmarks", BenchmarkRequest, service.market_benchmarks)
 _route("economic_context", EconomicContextRequest, service.economic_context)
 _route("market_shock_indicators", ShockIndicatorsRequest, service.market_shock_indicators)
+_route("rolling_indicators", RollingIndicatorsRequest, service.rolling_indicators)
 _route("forecast_prices", ForecastRequest, service.forecast_prices)
 _route("data_contamination", ContaminationRequest, service.data_contamination)
 _route("analysis_limitations", LimitationsRequest, service.analysis_limitations)

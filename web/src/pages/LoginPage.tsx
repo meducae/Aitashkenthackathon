@@ -4,6 +4,7 @@ import { problemMessage } from '../api/client'
 import { useAuth } from '../app/auth'
 import { cameFromIntro, FROM_INTRO, FROM_SIGN_IN } from '../app/introHandover'
 import { preloadWorkspace } from '../app/workspaceLoader'
+import { RAIL_COLLAPSED_KEY } from '../workspace/railPrefs'
 import { footer, PRODUCT_NAME } from '../content'
 import { prefersReducedMotion } from '../design-system/motion'
 import { homeFor } from '../workspace/nav'
@@ -15,13 +16,12 @@ const EMBLEM_SOURCE = 'https://commons.wikimedia.org/wiki/File:Emblem_of_Uzbekis
 /** If no transition ends (a hidden tab, a browser without them), the page goes on after this anyway. */
 export const LEAVE_FALLBACK_MS = 1200
 
-/** The workspace rail's fold choice (WorkspaceLayout's RAIL_COLLAPSED_KEY): the stage narrows to the rail it will meet. */
-export const RAIL_COLLAPSED_KEY = 'xray.rail.collapsed'
 
 /** Where an account with no workspace destination is sent (homeFor): this page, so there is nowhere to enter. */
 const SIGN_IN_PATH = '/kirish'
 const isSignIn = (to: string) => to.split(/[?#]/)[0] === SIGN_IN_PATH
 
+/** Whether the workspace rail is kept folded: the stage narrows to the rail it will meet. */
 function railFolded(): boolean {
   try {
     return localStorage.getItem(RAIL_COLLAPSED_KEY) === '1'

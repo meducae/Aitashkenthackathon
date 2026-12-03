@@ -1,0 +1,229 @@
+/*
+ * The market ticker (directive 11 §8): one compact strip of products under the shell's toolbar, scrolled sideways by
+ * hand or with its arrows. Each item: name and spec, price with unit, the latest comparable change with the two
+ * observations compared, a sparkline, and the market, frequency, date and source status.
+ */
+.ticker {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  min-width: 0;
+  padding: var(--tz-space-1);
+  background: var(--tz-color-surface);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-sm); /* a panel of the terminal layout (TerminalLayout .panel) */
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  display: flex;
+  align-items: stretch;
+  gap: var(--tz-space-4);
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  flex: none;
+}
+
+.groupLabel {
+  font: var(--tz-type-label);
+  color: var(--tz-color-ink-3);
+  white-space: nowrap;
+}
+
+.list {
+  display: flex;
+  gap: var(--tz-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item,
+.gap {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.body {
+  display: grid;
+  /* The text on the left, the sparkline in its own column beside all three lines, so nothing spills over. */
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--tz-space-2);
+  min-width: 11rem;
+  max-width: 24rem;
+  overflow: hidden;
+  padding: var(--tz-space-1) var(--tz-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--tz-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.body {
+  cursor: pointer;
+  transition: background-color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+button.body:hover {
+  background: var(--tz-color-surface-hover);
+}
+
+button.body:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: -2px;
+}
+
+/* The selected product: a border and a tint, and aria-pressed for assistive technology. */
+.item[data-selected] .body {
+  border-color: var(--tz-color-primary);
+  background: var(--tz-color-primary-soft);
+}
+
+/* The three lines stay in the first column whether or not the item has a sparkline. */
+.name,
+.figures,
+.meta {
+  grid-column: 1;
+}
+
+.name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tz-space-1);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.product {
+  font: var(--tz-type-label);
+  color: var(--tz-color-ink);
+}
+
+.spec {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: var(--tz-type-meta);
+  color: var(--tz-color-ink-3);
+}
+
+.figures {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  min-width: 0;
+  overflow: hidden; /* stays in its column: the sparkline has its own */
+  white-space: nowrap;
+}
+
+.price {
+  font: var(--tz-type-numeric);
+  color: var(--tz-color-ink);
+  border-radius: var(--tz-radius-xs);
+}
+
+.unit {
+  font: var(--tz-type-meta);
+  color: var(--tz-color-ink-3);
+}
+
+/* A new observation (latest.ref changed): one restrained tint in and out, nothing under reduced motion. */
+.price[data-new] {
+  animation: newObservation var(--tz-motion-chart) var(--tz-ease-standard) 2 alternate;
+}
+
+@keyframes newObservation {
+  from {
+    background-color: transparent;
+  }
+  to {
+    background-color: var(--tz-color-info-soft);
+  }
+}
+
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--tz-space-1) / 2);
+  font: var(--tz-type-meta);
+  font-family: var(--tz-font-numeric);
+  color: var(--tz-color-ink-3);
+}
+
+.change[data-direction='up'] {
+  color: var(--tz-color-up-text);
+}
+
+.change[data-direction='down'] {
+  color: var(--tz-color-down-text);
+}
+
+.interval {
+  margin-inline-start: var(--tz-space-1);
+  color: var(--tz-color-ink-3);
+}
+
+.spark {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+}
+
+.line {
+  fill: none;
+  stroke: var(--tz-chart-line);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+
+.band {
+  fill: var(--tz-chart-area-top);
+  stroke: var(--tz-chart-line);
+  stroke-width: 0.75;
+}
+
+.meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--tz-type-meta);
+  color: var(--tz-color-ink-3);
+}
+
+.review {
+  color: var(--tz-color-warning);
+}
+
+/* A product the read model has no price for in this scope. */
+.gap {
+  display: grid;
+  min-width: 8rem;
+  padding: var(--tz-space-1) var(--tz-space-2);
+  border: 1px dashed var(--tz-color-border);
+  border-radius: var(--tz-radius-sm);
+}
+
+.message {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: var(--tz-space-1) var(--tz-space-2);
+  font: var(--tz-type-caption);
+  color: var(--tz-color-ink-2);
+}

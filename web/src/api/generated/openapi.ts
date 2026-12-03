@@ -1129,6 +1129,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analysis/rolling-indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Moving average, rolling median and rolling volatility of an observed price series; a window with an unobserved period gives no value. */
+        get: operations["rolling_indicators_api_v1_analysis_rolling_indicators_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analysis/forecast": {
         parameters: {
             query?: never;
@@ -4551,6 +4568,39 @@ export interface components {
             export_configuration?: components["schemas"]["ExportConfig"];
         };
         /**
+         * ChartRegion
+         * @description A dated window drawn behind the price (PriceChart's region primitive). baseline and event are the event's own
+         *     windows. Evidence measured over the baseline is listed on the baseline region. Evidence measured over the event
+         *     window, or from the baseline to the event's end, is listed on the event region. Evidence over any other period
+         *     gets a region of its own, one per period and data class. The event's own observation set is never a region:
+         *     the observed series shows it.
+         */
+        ChartRegion: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "baseline" | "event" | "evidence";
+            /** Label Uz */
+            label_uz: string;
+            /** Evidence Ids */
+            evidence_ids?: string[];
+            /** Used By */
+            used_by?: string[];
+            data_class: components["schemas"]["Provenance"];
+            source?: components["schemas"]["EventOriginRef"] | null;
+        };
+        /**
          * ChartSelection
          * @description A chart point or range the user selected, sent with a follow-up action.
          */
@@ -7659,6 +7709,8 @@ export interface components {
             value?: number | string | null;
             /** Comparison Value */
             comparison_value?: number | string | null;
+            /** Quality Notes */
+            quality_notes?: string[];
         };
         /** LegendItem */
         LegendItem: {
@@ -8139,6 +8191,8 @@ export interface components {
             entities: number;
             /** Reason */
             reason?: string | null;
+            /** Missing Periods */
+            missing_periods?: number | null;
         };
         /** MarketWatchCount */
         MarketWatchCount: {
@@ -9060,7 +9114,15 @@ export interface components {
             /** Line */
             line: number | null;
         };
-        /** ObservedExpected */
+        /**
+         * ObservedExpected
+         * @description Dates: an observation's `date` (observed, quality_markers) is its stored obs_date, which the warehouse contract
+         *     makes the period's first day (week: its first day, an ISO Monday in our weekly data; month: the 1st; day: the
+         *     day). expected_path and residual_path dates are the explanation grid's period starts (ISO Monday weeks, 1st of the
+         *     month, the day), so they line up with observations dated at period starts. event_markers and regions are calendar
+         *     dates, inclusive, as the event defines them (a weekly window Monday to Sunday holds the observation dated that
+         *     Monday). A replay frame cuts at observation dates, so a frame on a recorded date shows that observation.
+         */
         ObservedExpected: {
             /** Case Id */
             case_id: string;
@@ -9089,6 +9151,24 @@ export interface components {
             expected_path?: components["schemas"]["ExpectedPathPoint"][];
             /** Factor Timeline */
             factor_timeline: components["schemas"]["FactorPoint"][];
+            /** Dataset Id */
+            dataset_id?: string | null;
+            period?: components["schemas"]["DateRange"] | null;
+            /** As Of */
+            as_of?: string | null;
+            /** Frame */
+            frame?: string | null;
+            /** Residual Path */
+            residual_path?: components["schemas"]["ResidualPoint"][];
+            /** Regions */
+            regions?: components["schemas"]["ChartRegion"][];
+            /** Quality Markers */
+            quality_markers?: components["schemas"]["QualityMarker"][];
+            /**
+             * Quality Markers Total
+             * @default 0
+             */
+            quality_markers_total: number;
         };
         /** OmittedPeriod */
         OmittedPeriod: {
@@ -10245,6 +10325,19 @@ export interface components {
             /** Freshness Date */
             freshness_date?: string | null;
         };
+        /** QualityFindingRef */
+        QualityFindingRef: {
+            /** Rule Id */
+            rule_id: string;
+            /** Title Uz */
+            title_uz: string | null;
+            /** Classification */
+            classification: string | null;
+            /** Decision */
+            decision: string | null;
+            /** Resulting State */
+            resulting_state: string;
+        };
         /** QualityFlag */
         QualityFlag: {
             /**
@@ -10254,6 +10347,31 @@ export interface components {
             code: "extreme_deviation" | "stated_pack_unit";
             /** Message Uz */
             message_uz: string;
+        };
+        /**
+         * QualityMarker
+         * @description An observation in the shown window that data quality excluded, limited or reviewed (PriceChart's
+         *     data-quality marker). It is placed by date only: an excluded price may be an artefact, so it is never drawn as a
+         *     price. States and decisions are the snapshot's, so the reviewer's decisions are those built into it.
+         */
+        QualityMarker: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Observation Id */
+            observation_id: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Reliability State */
+            reliability_state: string;
+            /** Excluded */
+            excluded: boolean;
+            /** Label Uz */
+            label_uz: string;
+            /** Findings */
+            findings: components["schemas"]["QualityFindingRef"][];
         };
         /** QualityReport */
         QualityReport: {
@@ -10901,6 +11019,26 @@ export interface components {
             parameters?: {
                 [key: string]: number | string | boolean | null;
             };
+        };
+        /**
+         * ResidualPoint
+         * @description Observed against expected on one published period of the expected path, in percent of the expected price:
+         *     residual_pct = 100 * (observed / expected - 1). The band is the path's 95 % band in the same terms, so a point
+         *     inside it moved as the drivers predict. A period without an observation is left out: a gap, never filled. Draw it
+         *     as a baseline series around 0.
+         */
+        ResidualPoint: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Residual Pct */
+            residual_pct: number;
+            /** Band Low Pct */
+            band_low_pct: number;
+            /** Band High Pct */
+            band_high_pct: number;
         };
         /**
          * ResolvedContext
@@ -12115,6 +12253,11 @@ export interface components {
              * @default false
              */
             truncated: boolean;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
         };
         /** Suggestion */
         Suggestion: {
@@ -12125,6 +12268,11 @@ export interface components {
             state: components["schemas"]["SessionState"];
             /** Requires */
             requires?: string[];
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
         };
         /** SummaryBlock */
         SummaryBlock: {
@@ -12676,6 +12824,7 @@ export type CaseSummary = components['schemas']['CaseSummary'];
 export type CatalogueProductOut = components['schemas']['CatalogueProductOut'];
 export type ChartBlock = components['schemas']['ChartBlock'];
 export type ChartDescriptor = components['schemas']['ChartDescriptor'];
+export type ChartRegion = components['schemas']['ChartRegion'];
 export type ChartSelection = components['schemas']['ChartSelection'];
 export type ChartType = components['schemas']['ChartType'];
 export type ClaimOut = components['schemas']['ClaimOut'];
@@ -12916,7 +13065,9 @@ export type PublicEvidenceRow = components['schemas']['PublicEvidenceRow'];
 export type PublicEvidenceSource = components['schemas']['PublicEvidenceSource'];
 export type PublicHighlight = components['schemas']['PublicHighlight'];
 export type PublicHighlights = components['schemas']['PublicHighlights'];
+export type QualityFindingRef = components['schemas']['QualityFindingRef'];
 export type QualityFlag = components['schemas']['QualityFlag'];
+export type QualityMarker = components['schemas']['QualityMarker'];
 export type QualityReport = components['schemas']['QualityReport'];
 export type QualityRuleOut = components['schemas']['QualityRuleOut'];
 export type QuarantineItemOut = components['schemas']['QuarantineItemOut'];
@@ -12946,6 +13097,7 @@ export type ReportOut = components['schemas']['ReportOut'];
 export type RequestEventOut = components['schemas']['RequestEventOut'];
 export type RequirementOut = components['schemas']['RequirementOut'];
 export type RequirementSpec = components['schemas']['RequirementSpec'];
+export type ResidualPoint = components['schemas']['ResidualPoint'];
 export type ResolvedContext = components['schemas']['ResolvedContext'];
 export type ResultColumn = components['schemas']['ResultColumn'];
 export type ResultRef = components['schemas']['ResultRef'];
@@ -15123,6 +15275,44 @@ export interface operations {
                 reliability?: components["schemas"]["Reliability"];
                 freq?: components["schemas"]["Freq"];
                 min_move_pct?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rolling_indicators_api_v1_analysis_rolling_indicators_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                product_key: string;
+                price_type?: string | null;
+                entity_id?: string | null;
+                freq?: ("day" | "week" | "month") | null;
+                window?: number;
+                date_from?: string | null;
+                date_to?: string | null;
             };
             header?: never;
             path?: never;
@@ -17984,6 +18174,8 @@ export interface operations {
         parameters: {
             query?: {
                 run_id?: string | null;
+                /** @description Replay frame: recorded observations dated on or before it */
+                frame?: string | null;
             };
             header?: never;
             path: {

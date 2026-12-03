@@ -37,8 +37,8 @@ export function resolveMode(all: readonly ObservationDatasetOut[], synthetic: bo
 }
 
 /** Decided by the snapshot, not the URL (a demo stays a demo after its links add eval=1): with no observed dataset,
- * the generated demo datasets (contract 2.5.0 `demo`) stand in, else the organizer's sample; evaluation mode shows the
- * organizer's sample, the demo datasets only when there is no sample. */
+ * the generated demo datasets (contract 2.5.0 `demo`) stand in, else the organizer's sample; evaluation mode lists
+ * every synthetic dataset, the organizer's sample first, so a link into a demo dataset finds it in the rail. */
 export function chooseMode<T extends { demo?: boolean }>(
   observed: T[],
   sample: T[],
@@ -49,7 +49,7 @@ export function chooseMode<T extends { demo?: boolean }>(
   if (observed.length === 0 && sample.length > 0) {
     return { datasets: demos.length > 0 ? demos : organizer, synthetic: true, demo: true }
   }
-  return { datasets: synthetic ? (organizer.length > 0 ? organizer : demos) : observed, synthetic, demo: false }
+  return { datasets: synthetic ? [...organizer, ...demos] : observed, synthetic, demo: false }
 }
 
 /**

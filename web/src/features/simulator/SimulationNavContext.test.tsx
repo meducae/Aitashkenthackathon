@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
 import { formatDate } from '../../lib/format'
-import { REC, SCENARIO_ID, SCENARIO_RUN, recorded, stubApi } from './fixtures.test-helpers'
+import { REC, SCENARIO_ID, SCENARIO_RUN, recorded, stubApi, verdict } from './fixtures.test-helpers'
 import { dayToDate, RUN_STATUS_UZ } from './model'
 import { FORMULA_TITLE, NAV_SIM_LABEL, navCalibration, navProgress } from './navContext'
 import SimulationNavContext from './SimulationNavContext'
@@ -71,6 +71,22 @@ describe('SimulationNavContext (directive 10 §04)', () => {
     expect(period.endsWith(formatDate(p.date))).toBe(true)
     expect(navProgress({ ...done, progress: { stage: 'running', fraction: 0 } }, scenario.spec.start_date)?.date).toBeNull()
     expect(navProgress(run, scenario.spec.start_date)).toBeNull()
+  })
+
+  it('names a calibration that no longer holds as such, never as the calibrated set (decision 13)', () => {
+    const stale = 'Eskirgan kalibrlash: manba qatorlari joriy snapshotda o‘zgargan'
+    const gone = 'Kalibrlash manbalari joriy snapshotda yo‘q: hisob kalibrlangan sifatida ko‘rsatilmaydi'
+    const judged = (change: Parameters<typeof verdict>[1]) => ({ ...run, calibration_admissibility: verdict(run, change) })
+    expect(navCalibration(judged({ status: 'stale', sources_admissible: false, label_uz: stale }), REC.parameters)).toEqual({ short: 'Eskirgan kalibrlash', full: stale })
+    expect(navCalibration(judged({ status: 'inadmissible', sources_admissible: false, label_uz: gone }), REC.parameters)).toEqual({ short: 'Kalibrlash manbasi yo‘q', full: gone })
+    expect(navCalibration(judged({}), REC.parameters).short).toBe('Kalibrlangan to‘plam')
+  })
+
+  it('finds the shown run in the terminal state’s run key too (directive 11)', async () => {
+    stubApi()
+    renderNav(`/simulyator?origin=simulated&run=${SCENARIO_RUN}`)
+    expect(await screen.findByText(period)).toBeTruthy()
+    expect(screen.getByTitle(SCENARIO_RUN)).toBeTruthy()
   })
 
   it('shows the label alone until the server answers', () => {

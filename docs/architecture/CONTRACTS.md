@@ -176,7 +176,27 @@ the module docstring of `contracts/hypotheses.py`; module `server/src/xray/modul
   default: the latest run of the event, by default the case's latest event; `event_id` and `run_id` must agree.
 - **ObservedExpected** (workspace region 2): the observed series with markers, the stored explanation's
   `ExpectedMovement` and, additive, `expected_path` (`ExpectedPathPoint`: the engine's per-period path in price units
-  with its 95 % band); empty with a reason when the run has no explanation.
+  with its 95 % band); empty with a reason when the run has no explanation. Additive for PriceChart's primitives
+  (directive 11, drafted for the lead's approval at merge):
+  - disclosure: `dataset_id`, `period` (the window shown), `as_of` (the run's as-of: without a frame, everything
+    shown is what was available by then) and `frame`;
+  - `residual_path` (`ResidualPoint`: observed against expected in percent of expected, with the band in the same
+    terms; a period without an observation is a gap);
+  - `regions` (`ChartRegion`: baseline, event with its `source`, then one per other evidence period, each with its
+    evidence ids and the hypotheses that used them);
+  - `quality_markers` and `quality_markers_total` (`QualityMarker`: an excluded, limited or flagged observation by date
+    with its findings and the reviewer's decision, never a price; at most 500, excluded first).
+  - `?frame=` is a replay frame: the observations dated on or before it, as in surveillance's replay, with the
+    event's run of the latest as-of on or before it. A named run with a later as-of is refused (422
+    `invalid_frame`, extra `run_as_of`).
+  - Dates: observations carry their obs_date (the period's first day), path and residual dates are the explanation
+    grid's period starts, and markers and regions are calendar dates as the event defines them.
+- **Market DNA by id** (directive 11, additive, no schema change): every run stores one run-context evidence item per
+  listed enterprise, `shared_key` `dna:<entity_id>` (kind `analytic_result`, method `market_dna.parameter_set`): DNA's
+  parameter set known by the event start (as the price explanation reads it), with `values.parameter_set_id` and
+  `known_by`, `observation_period` = its estimation window and `open_ref` `{kind: "dna_profile", id}`; or
+  `parameter_set_id: null` with DNA's reason (404 `dna_parameters_not_found`, 422, or a set of another data class) in
+  `limitations_uz`. A later estimate never changes a stored run.
 - **Counterfactual** (scenario 12): `CounterfactualSpec` is a prefilled `ScenarioSpecV1` stored with its sha256, with
   each prefilled value's source in `assumptions`. `CounterfactualComparison` reads simulation runs by id only, under
   `cases.edit` and `market.read`. A run is accepted only when all of these hold:

@@ -36,7 +36,9 @@ import numpy as np
 from xray.modules.simulation.plan import RunPlan
 from xray.modules.simulation.seeds import replicate_stream
 
-ENGINE_VERSION = "sim-engine.3"  # 3: region cost level (location_dispersion_sd; at 0 identical to 2); 2: random-stream keys from sha256 of the whole component name
+# 3: the region cost level (location_dispersion_sd; identical to 2 at 0); 2: random-stream keys from sha256 of the
+# whole component name
+ENGINE_VERSION = "sim-engine.3"
 
 PD_FIELDS = (
     "n_active",
@@ -188,11 +190,10 @@ def simulate_replicate(
     base_q = p["base_demand_per_agent"] * pop.demand_weight  # (N, K)
     cost0 = c_scale[None, :] * (sp * pop.proc_mult + sd + so) * idio  # (N, K), at the region's cost level
     p_init = cost0 * (1.0 + markup)
-    for (
-        members
-    ) in chains:  # a central chain prices uniformly: its branches start at the chain's price (the steady
-        # state of the averaged log target), the geometric mean of their own; they differ only by their regions' cost
-        # levels, so with location_dispersion_sd 0 they are equal and nothing changes
+    # A central chain prices uniformly: its branches start at the chain's price (the steady state of the averaged log
+    # target), the geometric mean of their own. They differ only by their regions' cost levels, so at
+    # location_dispersion_sd 0 they are equal and nothing changes.
+    for members in chains:
         if np.ptp(p_init[members], axis=0).any():
             p_init[members] = np.exp(np.log(p_init[members]).mean(axis=0))
     reg = np.broadcast_to(p_init, (s_count, n, k_count)).copy()

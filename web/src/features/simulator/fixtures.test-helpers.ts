@@ -33,7 +33,9 @@ import runs from './fixtures/runs.json'
 import runsCalibrated from './fixtures/runs-calibrated.json'
 import scenarioInvalid from './fixtures/scenario-invalid.json'
 import scenarios from './fixtures/scenarios.json'
+import { calibrationOf, summaryOf } from './model'
 import type {
+  Admissibility,
   AgentPage,
   AnalyticResult,
   CalibrationRun,
@@ -83,6 +85,30 @@ export interface Call {
 
 export type Handler = (call: Call) => { status?: number; body: unknown } | undefined
 
+/**
+ * The server's calibration verdict (xray-simulation 7c53df5) came after these recordings. A recorded run on a set the
+ * recorded calibrations produced gets the verdict the server gives on the snapshot it was recorded on: admissible.
+ */
+export function verdict(run: RunList, change: Partial<Admissibility> = {}): Admissibility {
+  const snapshot = summaryOf(run).snapshot_id
+  return {
+    status: 'admissible',
+    sources_admissible: true,
+    label_uz: 'Kalibrlash manbalari joriy snapshotda o‘zgarmagan',
+    calibration_run_id: String(summaryOf(run).calibration_run_id ?? CALIBRATION_ID),
+    calibration_snapshot_id: typeof snapshot === 'string' ? snapshot : null,
+    current_snapshot_id: typeof snapshot === 'string' ? snapshot : null,
+    targets_checked: 3,
+    problems: [],
+    note_uz: null,
+    ...change,
+  }
+}
+
+function withVerdict(run: RunList): RunList {
+  return calibrationOf(run, REC.calibrations.items) ? { ...run, calibration_admissibility: verdict(run) } : run
+}
+
 /** The recorded responses by route; `undefined` for a route the recordings do not cover (the stub answers 404). */
 export const recorded: Handler = ({ method, url, body }) => {
   const p = url.pathname.replace('/api/v1', '')
@@ -106,9 +132,12 @@ export const recorded: Handler = ({ method, url, body }) => {
   const one = /^\/simulation\/runs\/([^/]+)$/.exec(p)
   if (one && method === 'GET') {
     const found = [...REC.runs.items, ...REC.runsCalibrated.items].find((r) => r.id === one[1])
-    return found ? { body: found } : undefined
+    return found ? { body: withVerdict(found) } : undefined
   }
-  if (p === '/simulation/runs' && method === 'GET') return { body: q.get('calibrated') === 'true' ? REC.runsCalibrated : REC.runs }
+  if (p === '/simulation/runs' && method === 'GET') {
+    const page = q.get('calibrated') === 'true' ? REC.runsCalibrated : REC.runs
+    return { body: { ...page, items: page.items.map(withVerdict) } }
+  }
   if (p === '/simulation/scenarios') return method === 'POST' ? { status: 201, body: REC.scenarioInvalid } : { body: REC.scenarios }
   const scenario = /^\/simulation\/scenarios\/([^/]+)$/.exec(p)
   if (scenario && method === 'GET') {

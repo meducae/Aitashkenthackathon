@@ -26,7 +26,8 @@ export const TERMINAL_MODES: readonly TerminalMode[] = [
   { id: 'charts', label: 'Grafiklar', path: '/grafik', icon: 'chart', permission: 'market.read' },
   { id: 'heatmap', label: 'Issiqlik xaritasi', path: '/issiqlik', icon: 'grid', permission: 'market.read' },
   { id: 'investigation', label: 'Tekshiruv', path: '/tekshiruvlar', icon: 'courthouse', permission: 'cases.read' },
-  { id: 'replay', label: 'Qayta ko‘rish', path: '/qayta-korish', icon: 'history', permission: 'market.read' },
+  // GET /surveillance/replay needs signals.read.
+  { id: 'replay', label: 'Qayta ko‘rish', path: '/qayta-korish', icon: 'history', permission: 'signals.read' },
   { id: 'simulation', label: 'Simulyatsiya', path: '/simulyator', icon: 'flask', permission: 'market.read' },
 ]
 

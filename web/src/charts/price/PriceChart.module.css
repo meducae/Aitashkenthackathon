@@ -1,0 +1,136 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-3);
+}
+
+.title {
+  font: var(--tz-weight-semibold) var(--tz-text-sm) / 1.3 var(--tz-font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--tz-color-ink);
+}
+
+.controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2);
+  margin-left: auto;
+}
+
+.note,
+.empty {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.stage {
+  position: relative;
+  min-width: 0;
+}
+
+.surface {
+  position: absolute;
+  inset: 0;
+}
+
+/* The values under the crosshair (or the latest), over the chart's top left; the table carries them accessibly. */
+.legend {
+  position: absolute;
+  top: var(--tz-space-1);
+  left: var(--tz-space-2);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--tz-space-3);
+  max-width: calc(100% - 5rem);
+  pointer-events: none;
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.legendDate {
+  color: var(--tz-color-ink-3);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  white-space: nowrap;
+}
+
+.legendItem strong {
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.swatch {
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.caption {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.attribution {
+  color: inherit;
+}
+
+.keys,
+.events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-1) var(--tz-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--tz-type-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--tz-color-ink-2);
+}
+
+.event {
+  padding: 2px var(--tz-space-1);
+  border: 0;
+  border-radius: var(--tz-radius-xs);
+  background: transparent;
+  color: var(--tz-color-ink-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.event:hover {
+  color: var(--tz-color-ink);
+  text-decoration: underline;
+}
+
+.event:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 1px;
+}
+
+.eventKind {
+  font-weight: var(--tz-weight-semibold);
+}
+
+.table {
+  min-width: 0;
+}

@@ -119,10 +119,13 @@ district (up to 14), `agents_per_district` stores each (default 10) and 8 indepe
 A check is not a target: the run is never refused for it.
 
 On Tashkent city at the calibrated level (0.032), the model's CV is 0.024–0.041 (mean 0.033). The observed CV is
-0.0773 ± 0.0045, so the position is `above`. The note says the observed difference is mostly the category-specific
-deviations (`v` sd 0.093), which do not move together across categories and so are no cost level. The model produces
-such deviations only from store-level markup and purchase-cost dispersion averaged over a district's outlets, and
-those two parameters and the outlet count stay scenario assumptions.
+0.0773 ± 0.0045, so the position is `above`. The note gives a reason only where the same rows' decomposition shows
+one. Here the category-specific deviations are the larger part (`v` sd 0.093 against `L` sd 0.032), and they do not
+move together across categories, so they are no cost level. The model produces such deviations only from store-level
+markup and purchase-cost dispersion averaged over a district's outlets, and those two parameters and the outlet count
+stay scenario assumptions. Where the common level is the larger part and above the model's (an estimate beyond the
+limit, kept at 0), the note names that instead. Below the model, the note says the store-level assumptions may be too
+large.
 
 **Recovery and coverage** (`tests/simulation/test_location.py` and the study below):
 - **An engine-made snapshot.** The engine simulates Tashkent city's 12 districts at σ_L = 0.06 with about 8 stores per

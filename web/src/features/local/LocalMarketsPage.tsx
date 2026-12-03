@@ -1,8 +1,9 @@
 /**
  * Mahalliy bozorlar (/hududlar), directive 06 «Narx nazorati» and directive 09 §11: where, which product, which price,
  * how much it changed between which two observed dates, and which source line proves it, from the republic down to a
- * district (NARX-NAZORATI §12). Every view reads one selection (selection.ts); the level follows from it (levels.ts).
- * Data: observed datasets of the current snapshot only.
+ * district (NARX-NAZORATI §12). The selection is the terminal state (decision 62: `product_key`, `region`, `district`,
+ * `frame`, `origin`, `dataset_id`); the level follows from it (levels.ts). Data: observed datasets of the current
+ * snapshot only.
  */
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { problemMessage } from '../../api/client'
@@ -12,22 +13,28 @@ import { DATA_CLASS_LABELS_UZ } from '../shared/dataClass'
 import { AsOf, StaleNotice } from '../shared/AsOf'
 import { freshnessOf, useFreshness } from '../shared/sourcesApi'
 import { DEFAULT_PRODUCT_ID, mapDataset, regionPriceType, useAllDatasets, useDistrictObservations, useProductDatasets, useRegionObservations } from './api'
+import { terminalHref, useTerminalState } from '../../workspace/terminal'
 import { linkText } from './format'
 import { placeLines, resolveLevel } from './levels'
 import { latestDay } from './model'
 import { RegionLevel } from './RegionLevel'
 import { RepublicLevel } from './RepublicLevel'
-import { toLocalParams, useLocalSelection, type LocalSelection, type RejectedSelection } from './selection'
 import styles from './Local.module.css'
 
-/** A link to another level that keeps the product, the week, `eval` and any rejected product or week. */
-function levelHref(selection: LocalSelection, rejected: RejectedSelection, region: string | null): string {
-  const qs = toLocalParams({ ...selection, region, soato: null }, { ...rejected, region: null, soato: null }).toString()
-  return qs ? `/hududlar?${qs}` : '/hududlar'
-}
+/** What a data origin other than observed means here: this page shows observed prices only and never mixes them. */
+const ORIGIN_NOTICES = {
+  synthetic: {
+    title: `${DATA_CLASS_LABELS_UZ.synthetic_evaluation} rejimi`,
+    text: 'Sintetik do‘konlar va ularning narxlari bu sahifada yo‘q: bu yerda faqat kuzatilgan narxlar ko‘rsatiladi va ular sintetik ma’lumot bilan aralashtirilmaydi.',
+  },
+  simulated: {
+    title: `${DATA_CLASS_LABELS_UZ.simulation_output} rejimi`,
+    text: 'Simulyatsiya natijalari bu sahifada yo‘q: bu yerda faqat kuzatilgan narxlar ko‘rsatiladi va ular simulyatsiya bilan aralashtirilmaydi.',
+  },
+} as const
 
 export default function LocalMarketsPage() {
-  const [selection, update, rejected] = useLocalSelection()
+  const [state, update] = useTerminalState()
 
   useEffect(() => {
     document.title = 'Mahalliy bozorlar'
@@ -35,24 +42,22 @@ export default function LocalMarketsPage() {
 
   const all = useAllDatasets()
   const dataset = mapDataset(all.data) ?? undefined
+  // A data source chosen in another view that has no district observations: said so, never swapped for this one.
+  const otherDataset = state.dataset_id && dataset && state.dataset_id !== dataset.dataset_id ? state.dataset_id : null
   const defaults = useProductDatasets(DEFAULT_PRODUCT_ID)
   const defaultKey = defaults.data?.find((d) => d.dataset_id === dataset?.dataset_id)?.product_keys[0]?.product_key ?? null
-  // A product named in the link that is malformed or that this dataset does not have is said so, never replaced by
-  // another product.
+  // A product named in the link that this dataset does not have is said so, never replaced by another product.
   const missingProduct =
-    rejected.productKey ??
-    (selection.productKey && dataset && !dataset.product_keys.some((k) => k.product_key === selection.productKey) ? selection.productKey : null)
-  const productKey = missingProduct
-    ? null
-    : (selection.productKey ?? defaultKey ?? (defaults.isPending ? null : (dataset?.product_keys[0]?.product_key ?? null)))
+    state.product_key && dataset && !dataset.product_keys.some((k) => k.product_key === state.product_key) ? state.product_key : null
+  const productKey =
+    otherDataset || missingProduct
+      ? null
+      : (state.product_key ?? defaultKey ?? (defaults.isPending ? null : (dataset?.product_keys[0]?.product_key ?? null)))
   const product = dataset?.product_keys.find((k) => k.product_key === productKey)
   // The dataset lists no product: nothing to ask for (the query stays disabled, so say so).
-  const nothingToShow = Boolean(dataset) && !missingProduct && !defaults.isPending && !productKey
+  const nothingToShow = Boolean(dataset) && !otherDataset && !missingProduct && !defaults.isPending && !productKey
 
-  const view = useMemo(
-    () => resolveLevel({ region: selection.region, soato: selection.soato }, { region: rejected.region, soato: rejected.soato }),
-    [selection.region, selection.soato, rejected.region, rejected.soato],
-  )
+  const view = useMemo(() => resolveLevel({ region: state.region, district: state.district }), [state.region, state.district])
   const lines = useMemo(() => placeLines(view), [view])
   // Opening a region, a breadcrumb or Back removes the control that was used: focus then moves to the level shown, so
   // keyboard and screen reader users stay where they were instead of at the top of the document.
@@ -75,11 +80,12 @@ export default function LocalMarketsPage() {
   const productLabel = product?.spec_label ?? product?.label ?? 'Mahsulot'
   const shortProduct = product?.label.split(' · ')[0] ?? productLabel
 
+  // Links up a level keep the product, the frame and the rest of the terminal state.
   const crumbs = view.region
     ? [
-        { label: 'O‘zbekiston', href: levelHref(selection, rejected, null) },
+        { label: 'O‘zbekiston', href: terminalHref('/hududlar', state, { region: null, district: null }) },
         view.district
-          ? { label: view.region.statName, href: levelHref(selection, rejected, view.region.soato) }
+          ? { label: view.region.statName, href: terminalHref('/hududlar', state, { region: view.region.soato, district: null }) }
           : { label: view.region.statName },
         ...(view.district ? [{ label: view.district.statName }] : []),
       ]
@@ -103,10 +109,10 @@ export default function LocalMarketsPage() {
     />
   )
 
-  const syntheticNotice = selection.synthetic ? (
-    <Notice tone="warning" live="off" title={`${DATA_CLASS_LABELS_UZ.synthetic_evaluation} rejimi`}>
-      Sintetik do‘konlar va ularning narxlari bu sahifada yo‘q: bu yerda faqat kuzatilgan narxlar ko‘rsatiladi va ular sintetik
-      ma’lumot bilan aralashtirilmaydi.
+  const origin = state.origin === 'synthetic' || state.origin === 'simulated' ? ORIGIN_NOTICES[state.origin] : null
+  const originNotice = origin ? (
+    <Notice tone="warning" live="off" title={origin.title}>
+      {origin.text}
     </Notice>
   ) : null
 
@@ -118,7 +124,7 @@ export default function LocalMarketsPage() {
             label="Mahsulot"
             options={dataset.product_keys.map((k) => ({ id: k.product_key, label: k.label }))}
             selectedKey={productKey}
-            onSelectionChange={(key) => update({ productKey: String(key) })}
+            onSelectionChange={(key) => update({ product_key: String(key) })}
             className={styles.productSelect}
           />
           <p className={styles.headline} aria-live="polite">
@@ -143,6 +149,19 @@ export default function LocalMarketsPage() {
         description="Joriy snapshotda narx.stat.uz haftalik tuman narxlari yo‘q. Ular «Manbalar» bo‘limida yuklanib, snapshot qayta qurilgach, shu yerda ko‘rinadi."
       />
     )
+  } else if (otherDataset) {
+    body = (
+      <EmptyState
+        icon="location"
+        title="Tanlangan manbada tuman narxlari yo‘q"
+        description={`Havoladagi «${linkText(otherDataset)}» manbasi bu sahifada ko‘rsatilmaydi: tuman narxlari faqat «${dataset.label}» to‘plamida bor. Uning o‘rniga boshqa manba ko‘rsatilmadi.`}
+        action={
+          <Button size="sm" variant="secondary" onPress={() => update({ dataset_id: null })}>
+            Tuman narxlarini ko‘rsatish
+          </Button>
+        }
+      />
+    )
   } else if (missingProduct) {
     body = (
       <>
@@ -154,13 +173,9 @@ export default function LocalMarketsPage() {
         <EmptyState
           icon="location"
           title="So‘ralgan mahsulot topilmadi"
-          description={`${
-            rejected.productKey
-              ? `Havoladagi «${linkText(missingProduct)}» mahsulot kaliti emas.`
-              : `Havoladagi «${linkText(missingProduct)}» mahsuloti «${dataset.label}» to‘plamida yo‘q.`
-          } Uning o‘rniga boshqa mahsulot ko‘rsatilmadi: ro‘yxatdan mahsulot tanlang.`}
+          description={`Havoladagi «${linkText(missingProduct)}» mahsuloti «${dataset.label}» to‘plamida yo‘q. Uning o‘rniga boshqa mahsulot ko‘rsatilmadi: ro‘yxatdan mahsulot tanlang.`}
           action={
-            <Button size="sm" variant="secondary" onPress={() => update({ productKey: null })}>
+            <Button size="sm" variant="secondary" onPress={() => update({ product_key: null })}>
               Asosiy mahsulotni ko‘rsatish
             </Button>
           }
@@ -187,12 +202,12 @@ export default function LocalMarketsPage() {
         shortProduct={shortProduct}
         region={region}
         district={view.district}
-        requestedPeriod={selection.period}
-        rejectedPeriod={rejected.period}
+        requestedPeriod={state.frame}
         placeLines={lines}
         head={head}
-        onSelectDistrict={(soato) => update({ region: region.soato, soato })}
-        onSelectPeriod={(period) => update({ period })}
+        // A district is a selection (a history entry); a week on the date strip is scrubbing (it replaces the entry).
+        onSelectDistrict={(soato) => update({ district: soato })}
+        onSelectPeriod={(period) => update({ frame: period })}
       />
     )
   } else {
@@ -201,11 +216,10 @@ export default function LocalMarketsPage() {
         dataset={dataset}
         productKey={productKey}
         shortProduct={shortProduct}
-        requestedPeriod={selection.period}
-        rejectedPeriod={rejected.period}
+        requestedPeriod={state.frame}
         placeLines={lines}
         head={head}
-        onSelectRegion={(soato) => update({ region: soato, soato: null }, { push: true })}
+        onSelectRegion={(soato) => update({ region: soato, district: null })}
       />
     )
   }
@@ -213,7 +227,7 @@ export default function LocalMarketsPage() {
   return (
     <div className={styles.page}>
       {header}
-      {syntheticNotice}
+      {originNotice}
       <section ref={levelRef} tabIndex={-1} aria-label={view.region?.statName ?? 'O‘zbekiston'} className={styles.level}>
         {body}
       </section>

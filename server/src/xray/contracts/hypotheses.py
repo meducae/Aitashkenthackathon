@@ -1186,7 +1186,65 @@ class EventMarker(ApiModel):
     label_uz: str
 
 
+class ResidualPoint(ApiModel):
+    """Observed against expected on one published period of the expected path, in percent of the expected price:
+    residual_pct = 100 * (observed / expected - 1). The band is the path's 95 % band in the same terms, so a point
+    inside it moved as the drivers predict. A period without an observation is left out: a gap, never filled. Draw it
+    as a baseline series around 0."""
+
+    date: date
+    residual_pct: float
+    band_low_pct: float  # 100 * (expected_low / expected - 1)
+    band_high_pct: float  # 100 * (expected_high / expected - 1)
+
+
+class ChartRegion(ApiModel):
+    """A dated window drawn behind the price (PriceChart's region primitive). baseline and event are the event's own
+    windows. Evidence measured over the baseline is listed on the baseline region. Evidence measured over the event
+    window, or from the baseline to the event's end, is listed on the event region. Evidence over any other period
+    gets a region of its own, one per period and data class. The event's own observation set is never a region:
+    the observed series shows it."""
+
+    start: date
+    end: date  # inclusive
+    kind: Literal["baseline", "event", "evidence"]
+    label_uz: str
+    evidence_ids: list[str] = Field(default_factory=list)  # items of the run's evidence graph
+    used_by: list[HypothesisId] = Field(default_factory=list)  # the hypotheses that used those items
+    data_class: Provenance
+    source: EventOriginRef | None = None  # the event region only: where the event came from
+
+
+class QualityFindingRef(ApiModel):
+    rule_id: str
+    title_uz: str | None  # the rule's title (meta.quality_rules); None when the rule is not listed
+    classification: str | None  # A to E, as in meta.quality_rules
+    decision: str | None  # the reviewer's decision in data's record-decision queue; None: not reviewed
+    resulting_state: str  # the record's reliability state after the decisions
+
+
+class QualityMarker(ApiModel):
+    """An observation in the shown window that data quality excluded, limited or reviewed (PriceChart's
+    data-quality marker). It is placed by date only: an excluded price may be an artefact, so it is never drawn as a
+    price. States and decisions are the snapshot's, so the reviewer's decisions are those built into it."""
+
+    date: date
+    observation_id: str  # opens /sources/lineage
+    entity_id: str
+    reliability_state: str  # accepted | accepted_with_limitations | quarantined | rejected
+    excluded: bool  # not eligible: never in the series, the event or any statistic
+    label_uz: str  # one line: the state and the first rule's title
+    findings: list[QualityFindingRef]  # empty when the state alone explains it
+
+
 class ObservedExpected(ApiModel):
+    """Dates: an observation's `date` (observed, quality_markers) is its stored obs_date, which the warehouse contract
+    makes the period's first day (week: its first day, an ISO Monday in our weekly data; month: the 1st; day: the
+    day). expected_path and residual_path dates are the explanation grid's period starts (ISO Monday weeks, 1st of the
+    month, the day), so they line up with observations dated at period starts. event_markers and regions are calendar
+    dates, inclusive, as the event defines them (a weekly window Monday to Sunday holds the observation dated that
+    Monday). A replay frame cuts at observation dates, so a frame on a recorded date shows that observation."""
+
     case_id: str
     event_id: str
     run_id: str | None
@@ -1201,6 +1259,20 @@ class ObservedExpected(ApiModel):
     # Additive (DNA ExplanationOut.path): empty for runs stored before the path existed or without an explanation.
     expected_path: list[ExpectedPathPoint] = Field(default_factory=list)
     factor_timeline: list[FactorPoint]
+    # Additive (directive 11, PriceChart primitives): what the chart states (source, period, cut), the residuals, the
+    # dated regions and the data-quality markers. as_of is the run's as-of, else the event's available_from; without
+    # a frame everything shown is what was available by then. With a frame (?frame=, a replay), everything shown is
+    # cut at observations dated on or before it instead, and the run is the one with the latest as-of on or before it.
+    # The service always sets dataset_id, period and as_of; they default to None only for clients typed before them.
+    dataset_id: str | None = None  # the shown series' source dataset
+    period: DateRange | None = None  # the window shown: from CONTEXT_PERIODS before the baseline to the end
+    as_of: date | None = None
+    frame: date | None = None  # the replay frame asked for
+    residual_path: list[ResidualPoint] = Field(default_factory=list)  # from expected_path
+    regions: list[ChartRegion] = Field(default_factory=list)  # baseline, event, then evidence by start
+    # At most 500, keeping excluded markers first, then limited, then reviewed; returned by date.
+    quality_markers: list[QualityMarker] = Field(default_factory=list)
+    quality_markers_total: int = 0  # every marker in the window, before the cap
 
 
 # ------------------------------------------------------------------------------------------------------ counterfactual

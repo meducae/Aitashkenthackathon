@@ -6,7 +6,10 @@ A suggestion is offered as answerable (`requires == []`) only when the snapshot 
   * it asks about that price type in the dataset's own words (a quote is never asked about as a min/max range);
   * it asks about enterprises or sellers only when the dataset is seller-level;
   * it carries the product's own observed period.
-A question whose data is not available lists the missing prerequisite in `requires` instead."""
+A question whose data is not available lists the missing prerequisite in `requires` instead.
+
+README decision 53: a demo dataset is offered for a question only when no real dataset answers it, flagged `demo` so
+the screen shows its "Namuna maʼlumot" badge."""
 
 from __future__ import annotations
 
@@ -57,25 +60,41 @@ def snapshot_coverage(cursor: Any) -> CoverageMap:
     return {(r[0], r[1], r[2]): Coverage(int(r[3]), int(r[4]), r[5], r[6]) for r in rows}
 
 
+def demo_datasets(cursor: Any) -> frozenset[str]:
+    """README decision 53: the snapshot's demo datasets (none in a snapshot built before meta.dataset_demo)."""
+    import duckdb
+
+    try:
+        return frozenset(
+            str(r[0]) for r in cursor.execute("SELECT dataset_id FROM meta.dataset_demo").fetchall()
+        )
+    except duckdb.CatalogException:
+        return frozenset()
+
+
+Catalog = tuple[tuple[Any, ...], CoverageMap, frozenset[str]]
+
+
 @lru_cache(maxsize=4)
-def _snapshot_catalog(snapshot_id: str, path: str) -> tuple[tuple[Any, ...], CoverageMap]:
-    """The catalogue and coverage of one snapshot. A snapshot file never changes, so both are computed once."""
+def _snapshot_catalog(snapshot_id: str, path: str) -> Catalog:
+    """The catalogue, coverage and demo datasets of one snapshot. A snapshot file never changes, so all are computed
+    once."""
     from xray.modules.observations import service as observations
     from xray.warehouse.access import open_snapshot
 
     cursor = open_snapshot(snapshot_id, path)
     try:
-        return tuple(observations.datasets(cursor)), snapshot_coverage(cursor)
+        return tuple(observations.datasets(cursor)), snapshot_coverage(cursor), demo_datasets(cursor)
     finally:
         cursor.close()
 
 
-def _catalog() -> tuple[tuple[Any, ...], CoverageMap]:
+def _catalog() -> Catalog:
     from xray.warehouse.access import current_snapshot
 
     snapshot_id, path = current_snapshot()
     if not snapshot_id or not path:
-        return (), {}
+        return (), {}, frozenset()
     return _snapshot_catalog(snapshot_id, path)
 
 
@@ -138,20 +157,37 @@ def _state(dataset: Any, product: Any, cov: Coverage, market_type: str) -> Sessi
 
 
 def suggestions(
-    permissions: frozenset[str], catalog: Sequence[Any] | None = None, coverage: CoverageMap | None = None
+    permissions: frozenset[str],
+    catalog: Sequence[Any] | None = None,
+    coverage: CoverageMap | None = None,
+    demo: frozenset[str] = frozenset(),
 ) -> list[Suggestion]:
     items: Sequence[Any]
     try:
-        items, counts = _catalog() if catalog is None else (catalog, coverage or {})
+        items, counts, demo = _catalog() if catalog is None else (catalog, coverage or {}, demo)
     except Exception:  # noqa: BLE001 - the workspace still opens; only the prerequisite notes remain
         log.exception("analyst suggestions: snapshot catalogue unavailable")
-        items, counts = (), {}
+        items, counts, demo = (), {}, frozenset()
     out: list[Suggestion] = []
-    exchange = [d for d in items if d.data_class.value == "observed_public" and d.market_type == "exchange"]
-    retail = [d for d in items if d.data_class.value == "aggregated_observations"]
-    synthetic = [
-        d for d in items if d.data_class.value == "synthetic_evaluation" and d.entity_level == "seller"
-    ]
+
+    def answering(group: Sequence[Any]) -> list[Any]:
+        return [d for d in group if best_product(d, counts) is not None]
+
+    real = [d for d in items if d.dataset_id not in demo]
+    demos = [d for d in items if d.dataset_id in demo]
+    # Each question is asked of real data when any answers it, else of a demo dataset (decision 53).
+    exchange = answering(
+        [d for d in real if d.data_class.value == "observed_public" and d.market_type == "exchange"]
+    ) or answering([d for d in demos if d.market_type in ("exchange", "wholesale")])
+    retail = answering([d for d in real if d.data_class.value == "aggregated_observations"]) or answering(
+        [d for d in demos if d.market_type == "retail"]
+    )
+    synthetic = answering(
+        [d for d in real if d.data_class.value == "synthetic_evaluation" and d.entity_level == "seller"]
+    ) or answering([d for d in demos if d.entity_level == "seller"])
+
+    def labelled(label: str, d: Any) -> dict[str, Any]:
+        return {"label": label, "demo": d.dataset_id in demo}
 
     offered = 0
     for d in exchange:
@@ -168,7 +204,7 @@ def suggestions(
             question += " Eng katta o‘zgarishlar qaysi korxonalarda bo‘ldi?"
         out.append(
             Suggestion(
-                label="Bozor narxlari dinamikasini tahlil qilish",
+                **labelled("Bozor narxlari dinamikasini tahlil qilish", d),
                 question=question,
                 state=_state(d, product, cov, "exchange_wholesale"),
             )
@@ -176,7 +212,7 @@ def suggestions(
         if "signals.read" in permissions and d.entity_level == "seller":
             out.append(
                 Suggestion(
-                    label="Noodatiy narx o‘zgarishlarini aniqlash",
+                    **labelled("Noodatiy narx o‘zgarishlarini aniqlash", d),
                     question=(
                         f"{name} ({d.label}) bo‘yicha narx o‘sish epizodlari va kuzatuv signallarini ko‘rsating; "
                         "qaysilari tahlilchi tekshiruvini talab qiladi?"
@@ -193,7 +229,7 @@ def suggestions(
         product, price_type, cov = found
         out.append(
             Suggestion(
-                label="Chakana o‘rtacha narxlar dinamikasi",
+                **labelled("Chakana o‘rtacha narxlar dinamikasi", d),
                 question=(
                     f"{d.label}: {product_label(product) or product.product_key} {price_phrase(price_type)} {_period(cov)} davrda qanday "
                     f"o‘zgardi? Ma’lumot sinfi: {DATA_CLASS_LABELS_UZ[d.data_class.value]}."
@@ -202,12 +238,11 @@ def suggestions(
             )
         )
     # A cross-product question: offered when some product of the dataset has a series to compare.
-    synthetic = [d for d in synthetic if best_product(d, counts) is not None]
     if synthetic and "signals.read" in permissions:
         d = synthetic[0]
         out.append(
             Suggestion(
-                label="Sotuvchilarning parallel harakatlarini tekshirish (sintetik baholash)",
+                **labelled("Sotuvchilarning parallel harakatlarini tekshirish (sintetik baholash)", d),
                 question=(
                     f"Sintetik baholash rejimida ({d.label}): qaysi mahsulotlarda sotuvchilar guruhining bir vaqtdagi "
                     "parallel narx harakatlari mustaqil nazorat guruhidan farq qiladi?"

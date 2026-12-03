@@ -27,7 +27,7 @@ from xray.modules.sources import ingest, regions
 from xray.modules.sources import products as catalog
 from xray.modules.sources.adapters.uzex import ContractInfo
 from xray.settings import REPO_ROOT, Settings, get_settings
-from xray.warehouse.build import exchange, observed
+from xray.warehouse.build import exchange, observed, quality
 from xray.warehouse.build import registry as registry_build
 from xray.warehouse.build.profiles import profile_tables
 from xray.warehouse.contract import CONTRACT_VERSION, contract_tables, create_contract_tables
@@ -81,6 +81,8 @@ class Inputs:
     monitored: list[tuple[Any, ...]]
     reference_rates: list[tuple[str, Any, date, date | None, str, str | None]]
     decision_watermark: str | None
+    # The latest decision per observation-dataset record: (dataset_id, record_id, decision, rule_id, at); quality.py
+    observation_decisions: list[tuple[str, str, str, str | None, Any]] = field(default_factory=list)
 
     def describe(self) -> dict[str, Any]:
         return {
@@ -89,6 +91,7 @@ class Inputs:
                 for source, rows in sorted(self.files.items())
             },
             "record_decisions": len(self.decisions),
+            "observation_decisions": len(self.observation_decisions),
             "record_decision_watermark": self.decision_watermark,
             "monitored_products": len(self.monitored),
             "reference_rates": [
@@ -124,10 +127,37 @@ def gather_inputs(engine: Engine) -> Inputs:
             (r.record_id, r.decision, r.rule_id, r.at)
             for r in conn.execute(select(latest).where(latest.c.rn == 1).order_by(latest.c.record_id))
         ]
+        per_record = (
+            select(
+                src.record_decisions.c.dataset_id,
+                src.record_decisions.c.record_id,
+                src.record_decisions.c.decision,
+                src.record_decisions.c.rule_id,
+                src.record_decisions.c.at,
+                func.row_number()
+                .over(
+                    partition_by=(src.record_decisions.c.dataset_id, src.record_decisions.c.record_id),
+                    order_by=(src.record_decisions.c.at.desc(), src.record_decisions.c.id.desc()),
+                )
+                .label("rn"),
+            )
+            .where(src.record_decisions.c.dataset_id != registry_build.DATASET)
+            .subquery()
+        )
+        observation_decisions = [
+            (r.dataset_id, r.record_id, r.decision, r.rule_id, r.at)
+            for r in conn.execute(
+                select(per_record)
+                .where(per_record.c.rn == 1)
+                .order_by(per_record.c.dataset_id, per_record.c.record_id)
+            )
+        ]
         watermark = conn.execute(select(func.max(src.record_decisions.c.at))).scalar()
         monitored = regulatory.monitored_products(conn)
         rates = regulatory.reference_rate_rows(conn)
-    return Inputs(files, decisions, monitored, rates, str(watermark) if watermark else None)
+    return Inputs(
+        files, decisions, monitored, rates, str(watermark) if watermark else None, observation_decisions
+    )
 
 
 def _contracts_context(
@@ -145,7 +175,8 @@ def _contracts_context(
 def _quarantine_notes(files: list[observed.SourceFile]) -> list[str]:
     """One note per quarantined file of a dataset: its name, how many records were held back and why."""
     return [
-        f"{f.name}: {f.parsed.meta['quarantined_records']} ta yozuv kiritilmadi. {f.parsed.meta['quarantined']}"
+        f"{ingest.shown_name(f.sha256, f.name)}: {f.parsed.meta['quarantined_records']} ta yozuv kiritilmadi. "
+        f"{f.parsed.meta['quarantined']}"
         for f in files
         if "quarantined" in f.parsed.meta
     ]
@@ -182,7 +213,8 @@ def _source_file_rows(con: duckdb.DuckDBPyConnection, dataset_id: str, rows: lis
     for row in rows:
         con.execute(
             "INSERT OR IGNORE INTO meta.source_files VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [str(row.id), dataset_id, row.original_name, row.sha256, row.bytes, row.row_count or 0,
+            [str(row.id), dataset_id, ingest.shown_name(row.sha256, row.original_name), row.sha256, row.bytes,
+             row.row_count or 0,
              json.dumps(row.columns or [], ensure_ascii=False), "utf-8", row.origin_ref],
         )  # fmt: skip
         con.execute(
@@ -200,10 +232,16 @@ def _monitoring_contract_notes(
         "e’lon qilingan joyda narx bir birlikka keltiriladi; aks holda u o‘z shartnomasining kalitida, birlik "
         "ko‘rsatilmagan holda qoladi va boshqa shartnomalar bilan bitta qatorga qo‘shilmaydi."
     )
+    if stats.get("per_contract_series"):
+        d.notes.append(
+            f"Alohida shartnoma qatorlari: {stats['per_contract_series']} ta. Bitta sotuvchining bir spetsifikatsiyadagi "
+            "bir nechta shartnomasi har biri o‘z qatorida (e’lon qilingan birlikka, masalan so‘m/t ga keltirilgan); "
+            "turli shartnomalar narxi bir kunda qo‘shilmaydi va o‘rtachalanmaydi."
+        )
     if stats.get("conflicting_price"):
         d.notes.append(
-            f"Zid narx: bitta sotuvchi, mahsulot kaliti va kun uchun ikki xil narx (ikki shartnoma) — "
-            f"{stats['conflicting_price']} ta kuzatuv karantinga olindi; ular o‘rtachalanmaydi."
+            f"Zid narx: bitta shartnoma, kun va narx turi uchun ikki xil narx — {stats['conflicting_price']} ta kuzatuv "
+            "karantinga olindi; ular o‘rtachalanmaydi."
         )
     jumps = observed.mixed_contract_jumps(con, d.dataset_id)
     stats["mixed_contract_jumps"] = len(jumps)
@@ -391,6 +429,9 @@ def build_into(
                     for r in inputs.monitored
                 ],
             )
+        # The review queue (decision 69): decisions, then the guards' feeds, then their open findings.
+        stats["quality"] = quality.apply(con, inputs.observation_decisions)
+        mark("quality")
         check_classes(con)
         profile_tables(con)
         mark("meta")

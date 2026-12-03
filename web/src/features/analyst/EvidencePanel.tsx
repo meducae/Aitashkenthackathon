@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { problemMessage } from '../../api/client'
 import type { StoredResult } from '../../api/generated/contracts'
-import { Button, CopyButton, Notice, Skeleton } from '../../design-system/components'
+import { Button, CopyButton, DemoBadge, Notice, Skeleton } from '../../design-system/components'
 import { formatNumber } from '../../lib/format'
 import { DataClassBadge, NonObservedNotice } from '../shared/DataClassBadge'
 import { NON_OBSERVED, isDataClass } from '../shared/dataClass'
@@ -25,6 +25,7 @@ function ResultCard({ result }: { result: StoredResult }) {
       <div className={styles.evidenceHead}>
         <strong>{titleOf(result)}</strong>
         <DataClassBadge value={result.provenance} size="sm" />
+        {result.demo ? <DemoBadge size="sm" /> : null}
       </div>
       <p className={styles.muted}>
         {result.dataset_label} · {formatNumber(result.row_count)} qator

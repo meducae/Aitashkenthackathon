@@ -4,6 +4,7 @@
  * (SimulationNavContext.tsx) so the rail's tooltip can read the text: `useSimulationNavText()`.
  */
 import { matchPath, useLocation } from 'react-router'
+import { parseTerminalState } from '../../workspace/terminal/state'
 import { formatDate, formatNumber } from '../../lib/format'
 import { useParameters, useRuns, useScenario } from './api'
 import { dayToDate, pairRuns, parameterSetOf, pickPair, RUN_STATUS_UZ, summaryOf } from './model'
@@ -16,11 +17,14 @@ export const FORMULA_TITLE = 'Bir oylik narx ssenariysi'
 type Route = { kind: 'run'; runId?: string } | { kind: 'formula' }
 
 /** Which simulator page the path is, as the router resolves it (the formula page only where it is routed). */
-export function simulatorRoute(pathname: string): Route | null {
+export function simulatorRoute(pathname: string, search = ''): Route | null {
   if ((PRICE_SCENARIO_READY || import.meta.env.DEV) && matchPath('/simulyator/bir-oylik', pathname)) return { kind: 'formula' }
   const one = matchPath('/simulyator/:runId', pathname)
   if (one) return { kind: 'run', runId: one.params.runId }
-  return matchPath('/simulyator', pathname) ? { kind: 'run' } : null
+  if (!matchPath('/simulyator', pathname)) return null
+  // Directive 11: the run is the terminal state's `run` key; a value that does not parse is dropped.
+  const run = parseTerminalState(new URLSearchParams(search)).run
+  return run ? { kind: 'run', runId: run } : { kind: 'run' }
 }
 
 export interface NavProgress {
@@ -71,6 +75,11 @@ export function navCalibration(run: RunList, active: Pick<ParameterSet, 'id' | '
   const set = parameterSetOf(run)
   const calibrated = typeof summaryOf(run).calibration_run_id === 'string'
   if (!set || !calibrated) return { short: 'Boshlang‘ich farazlar', full: 'Parametrlar: boshlang‘ich farazlar (kalibrlanmagan)' }
+  // Decision 13: a calibration that no longer holds on the current snapshot is named as such, never as the calibrated set.
+  const verdict = run.calibration_admissibility
+  if (verdict && verdict.status !== 'admissible') {
+    return { short: verdict.status === 'stale' ? 'Eskirgan kalibrlash' : 'Kalibrlash manbasi yo‘q', full: verdict.label_uz }
+  }
   if (active?.id === set && active.calibration_run_id) return { short: 'Kalibrlangan to‘plam', full: `Kalibrlangan to‘plam: «${active.name}» (faol)` }
   if (!active) return { short: 'Kalibrlangan to‘plam', full: 'Kalibrlangan to‘plam' }
   return { short: 'Kalibrlangan (faol emas)', full: 'Kalibrlangan to‘plam, hozir faol emas' }
@@ -117,8 +126,8 @@ export function simulationNavText(nav: SimulationNav): string {
 
 /** The context of the current route, or null outside the simulator. Hooks run always; requests only on its routes. */
 export function useSimulationNavContext(): SimulationNav | null {
-  const { pathname } = useLocation()
-  const route = simulatorRoute(pathname)
+  const { pathname, search } = useLocation()
+  const route = simulatorRoute(pathname, search)
   const onRuns = route?.kind === 'run'
   const runs = useRuns(200, onRuns)
   const active = useParameters(onRuns)

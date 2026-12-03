@@ -6,11 +6,14 @@ import { motionS } from '../../design-system/motion'
 import { formatDateTime, formatNumber } from '../../lib/format'
 import {
   calibratedSetIds,
+  calibrationStanding,
   isEvaluationRun,
   pairRuns,
   parameterSetOf,
   progressOf,
   scenarioName,
+  STANDING_UZ,
+  type CalibrationStanding,
   type RunPair,
 } from './model'
 import { RunStatusBadge } from './parts'
@@ -44,7 +47,7 @@ export function RunList({ runs, scenarios, calibrations, selectedId, onSelect, o
               <RunItem
                 pair={pair}
                 name={scenarioName(scenarios, pair.scenario)}
-                calibrated={calibrated.has(parameterSetOf(pair.scenario) ?? '')}
+                standing={calibrationStanding(pair.scenario, calibrated.has(parameterSetOf(pair.scenario) ?? ''))}
                 selected={pair.scenario.id === selectedId}
                 onSelect={() => onSelect(pair.scenario.id)}
                 onCancel={onCancel ? () => onCancel(pair.scenario.id) : undefined}
@@ -66,7 +69,7 @@ export function RunList({ runs, scenarios, calibrations, selectedId, onSelect, o
 function RunItem({
   pair,
   name,
-  calibrated,
+  standing,
   selected,
   onSelect,
   onCancel,
@@ -74,7 +77,7 @@ function RunItem({
 }: {
   pair: RunPair
   name: string
-  calibrated: boolean
+  standing: CalibrationStanding
   selected: boolean
   onSelect: () => void
   onCancel?: () => void
@@ -99,7 +102,7 @@ function RunItem({
           <span className={styles.runTime}>{formatDateTime(run.created_at)}</span>
         </span>
         <span className={styles.runFacts}>
-          {formatNumber(run.horizon_days)} kun · {formatNumber(run.replicates)} replikatsiya · {calibrated ? 'kalibrlangan' : 'farazlar'}
+          {formatNumber(run.horizon_days)} kun · {formatNumber(run.replicates)} replikatsiya · {STANDING_UZ[standing]}
           {pair.baseline === null && ' · bazaviysiz'}
         </span>
       </button>

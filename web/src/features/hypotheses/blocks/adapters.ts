@@ -17,7 +17,7 @@ import type {
   RecommendedActions,
 } from '../../../api/generated/contracts'
 import { AVAILABILITY_UZ, EPISTEMIC_UZ, RECORD_STATUS, RELATIONSHIP_UZ, REVIEW_KIND_UZ, type Relationship as LinkRelationship } from '../model'
-import type { ExpectedEndPoint, ExpectedPathStep, EvidenceView, FlowStep, InspectorView, MatrixRowView, NoteView, Relationship, RequestView, SeriesPoint } from './types'
+import type { ExpectedEndPoint, ExpectedPathStep, EvidenceView, FlowStep, InspectorView, MatrixRowView, NoteView, QualityMarkerLike, Relationship, RequestView, SeriesPoint } from './types'
 
 export function matrixRows(rows: readonly HypothesisMatrixRow[], requests?: ReadonlyMap<string, EvidenceRequest>): MatrixRowView[] {
   return rows.map((r) => ({
@@ -181,7 +181,17 @@ function modelName(kind: string, version: string | null | undefined): string {
   return version.startsWith(kind) ? version : `${kind} ${version}`
 }
 
-export function observedExpectedProps(oe: ObservedExpected & { expected_path?: readonly ExpectedPathPointLike[] }) {
+/** The additive observed-expected fields of xray-hypotheses 882d87f (directive 11); absent on older servers. */
+export interface ObservedExpectedChartFields {
+  expected_path?: readonly ExpectedPathPointLike[]
+  dataset_id?: string | null
+  period?: { start: string; end: string } | null
+  as_of?: string | null
+  quality_markers?: readonly QualityMarkerLike[]
+  quality_markers_total?: number
+}
+
+export function observedExpectedProps(oe: ObservedExpected & ObservedExpectedChartFields) {
   const e = oe.expected
   const expected: ExpectedEndPoint | null = e
     ? {
@@ -208,6 +218,9 @@ export function observedExpectedProps(oe: ObservedExpected & { expected_path?: r
     expected,
     expectedUnavailableReason: oe.expected_unavailable_reason_uz ?? (e ? null : 'Ishonchli model moslashtirilmagan.'),
     markers: oe.event_markers.map((m) => ({ date: m.date, label: m.label_uz })),
+    disclosure: oe.dataset_id && oe.period ? { source: oe.dataset_id, freq: oe.freq, period: oe.period, asOf: oe.as_of ?? null } : null,
+    qualityMarkers: oe.quality_markers ?? [],
+    qualityTotal: oe.quality_markers_total ?? oe.quality_markers?.length ?? 0,
   }
 }
 

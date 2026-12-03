@@ -17,14 +17,17 @@ import { useCalibrationRun, useCompare, useConsumerImpact, useCurrentCalibratedR
 import {
   calibrationTargets,
   DASHBOARD_PRODUCT,
+  NO_CURRENT_UZ,
   pairDescriptor,
   sideBySide,
   SIM_LABEL,
   summaryOf,
   tableOf,
+  withoutTitle,
   type CurrentRun,
   type RunPair,
 } from './model'
+import { useTerminalHref } from '../../workspace/terminal/useTerminalState'
 import { Figure, SimChart } from './parts'
 import type { ParameterSet } from './types'
 import styles from './Simulator.module.css'
@@ -92,12 +95,13 @@ export function NoCurrentRun({
   active: ParameterSet
   canRun: boolean
 }) {
+  const href = useTerminalHref()
   // A search cut short by its page limit says how far it looked instead of claiming no run exists.
   const searched =
     state.kind !== 'not_calibrated' && !state.complete ? `so‘nggi ${formatNumber(state.searched)} ta kalibrlangan hisob ichida ` : ''
   const reason =
     state.kind === 'not_calibrated'
-      ? active.note_uz || `Faol parametrlar to‘plami «${active.name}» kalibrlashdan olinmagan.`
+      ? withoutTitle(active.note_uz) || `Faol parametrlar to‘plami «${active.name}» kalibrlashdan olinmagan.`
       : state.kind === 'superseded'
         ? `Oxirgi kalibrlangan hisob (${finishedOn(state.latest)}) boshqa parametrlar to‘plami bilan hisoblangan; ${searched}faol to‘plam «${active.name}» bilan juft hisob yo‘q.`
         : searched
@@ -113,7 +117,7 @@ export function NoCurrentRun({
       icon="flask"
       headingLevel={3}
       className={styles.summaryEmpty}
-      title="Joriy kalibrlangan hisob yo‘q"
+      title={NO_CURRENT_UZ}
       description={
         <>
           {reason} {next}
@@ -125,7 +129,7 @@ export function NoCurrentRun({
           <span className={styles.actionsRow}>
             {canRun && <Link href="/simulyator">Simulyatorni ochish</Link>}
             {latest && (
-              <Link href={`/simulyator/${latest.scenario.id}`} variant="standalone">
+              <Link href={href('/simulyator', { run: latest.scenario.id, origin: 'simulated' })} variant="standalone">
                 Oxirgi hisob (joriy emas)
               </Link>
             )}
@@ -142,6 +146,7 @@ function finishedOn(pair: RunPair): string {
 }
 
 function CurrentSummary({ pair, calibrationRunId }: { pair: RunPair; calibrationRunId: string | null }) {
+  const href = useTerminalHref()
   const run = pair.scenario
   const baselineId = pair.baseline?.id ?? null
   const summary = summaryOf(run)
@@ -209,7 +214,7 @@ function CurrentSummary({ pair, calibrationRunId }: { pair: RunPair; calibration
       ) : (
         <Skeleton shape="block" height="12.5rem" />
       )}
-      <Link href={`/simulyator/${run.id}`} variant="standalone">
+      <Link href={href('/simulyator', { run: run.id, origin: 'simulated' })} variant="standalone">
         Simulyatorda ochish
       </Link>
     </div>

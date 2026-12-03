@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router'
 import { Badge, PageHeader, Table, Tabs, type TableColumn } from '../../design-system/components'
 import { formatDateTime, formatNumber } from '../../lib/format'
 import { useSnapshots, type SnapshotOut } from './api'
+import { MethodSummary } from '../method/MethodSummary'
 import { DatasetsPanel } from './DatasetsPanel'
 import { DocumentsPanel, MethodsPanel } from './MethodsPanels'
 import { TABS, look, type Look, type Tab } from './model'
@@ -108,6 +109,7 @@ export default function SourcesPage() {
           { id: 'yuklash', label: 'Yuklash tarixi', content: <RunsPanel /> },
           { id: 'hujjatlar', label: 'Me’yoriy hujjatlar', content: <DocumentsPanel /> },
           { id: 'metod', label: 'Parametrlar va kalibrlash', content: <MethodsPanel /> },
+          { id: 'usul', label: 'Detektor usuli', content: <MethodSummary /> },
           { id: 'snapshot', label: 'Snapshotlar', content: <SnapshotsPanel /> },
         ]}
       />

@@ -812,6 +812,13 @@
      ],
      "default": null,
      "title": "Comparison Value"
+    },
+    "quality_notes": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Quality Notes",
+     "type": "array"
     }
    },
    "required": [

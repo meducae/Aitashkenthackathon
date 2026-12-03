@@ -302,6 +302,11 @@ def test_snapshot_build_promote_and_reads(client: Any, users: Any, engine: Any, 
             "rationale": "tekshirildi",
         },
     )
+    assert r.status_code == 404 and r.json()["code"] == "record_not_in_queue"  # no finding, nothing to decide
+    r = client.post(
+        f"{BASE}/quarantine/decisions",
+        json={"dataset_id": "nope", "record_id": obs_id, "decision": "accept", "rationale": "tekshirildi"},
+    )
     assert r.status_code == 422 and r.json()["code"] == "decisions_not_supported"
 
     promoted = client.post(f"{BASE}/snapshots/{current['id']}/promote")

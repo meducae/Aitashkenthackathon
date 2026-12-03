@@ -702,6 +702,7 @@ def execute_calibration(
             seed=req.seed,
             check=check_cancelled,
             category_district_sd=level.extra.get("category_district_sd"),
+            level_sd=level.value if level.status == "ok" else None,
         )
         msm_note = cv["note_uz"]
     else:
