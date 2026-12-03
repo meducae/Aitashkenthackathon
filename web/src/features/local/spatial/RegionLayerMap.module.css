@@ -1,0 +1,13 @@
+/* The synchronised region map: the layer picker above the map. */
+.panel {
+  display: grid;
+  gap: var(--tz-space-2);
+  min-width: 0;
+}
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2);
+}

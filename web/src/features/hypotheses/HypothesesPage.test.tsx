@@ -14,6 +14,9 @@ import { HypothesisSummary } from './summary'
 
 const permissions = new Set<string>()
 vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: ({ title }: { title: string }) => <div role="img" aria-label={title} />,
+}))
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))

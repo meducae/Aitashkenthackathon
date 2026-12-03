@@ -142,9 +142,9 @@ function KeyMetricView({ block }: { block: BlockOf<'key_metric'> }) {
         {block.quality_notes?.length ? (
           <ul className={styles.metricNotes} aria-label="Ma’lumot sifati">
             {block.quality_notes.map((note) => (
-              <li key={note}>
+              <li key={note} title={note}>
                 <Icon name="warning" size={16} />
-                {note}
+                <span>{note}</span>
               </li>
             ))}
           </ul>

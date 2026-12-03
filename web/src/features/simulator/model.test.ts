@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { buildOption } from '../../charts/buildOption'
 import { BASELINE_RUN, REC, SCENARIO_RUN } from './fixtures.test-helpers'
 import {
+  observedSourceOf,
+  pointsOf,
   agentPathTable,
   cellOf,
   currentCalibratedRun,
@@ -170,5 +172,26 @@ describe('labels', () => {
   it('shows a missing value as a dash, never as zero', () => {
     expect(formatCell(null, undefined)).toBe('–')
     expect(formatCell(Number.NaN, undefined)).toBe('–')
+  })
+})
+
+describe('observed against simulated (directive 11 §16)', () => {
+  const run = REC.runs.items.find((r) => r.id === SCENARIO_RUN)!
+  const calibration = REC.calibrations.items[0]
+  // The server keeps price-level targets under targets.levels (calibration/service.py).
+  const withLevel = { ...calibration, targets: { ...calibration.targets, levels: [{ name: 'price_level:sugar~62e875a1', dataset_ids: ['siat_3780'] }] } }
+
+  it('takes the observed series from the calibration’s price-level target, never guessing one', () => {
+    expect(observedSourceOf(run, withLevel as typeof calibration)).toEqual({ dataset_id: 'siat_3780', product_key: 'sugar~62e875a1', price_type: 'average_market' })
+    expect(observedSourceOf(run, calibration)).toBeNull()
+    expect(observedSourceOf(run, null)).toBeNull()
+  })
+
+  it('reads a column as dated points, keeping gaps and leaving other products out', () => {
+    const table = { name: 't', columns: [{ name: 'period' }, { name: 'product_key' }, { name: 'v' }], rows: [['2026-11-02', 'shakar', '12.5'], ['2026-11-09', 'shakar', null], ['2026-11-02', 'un', 3]] }
+    expect(pointsOf(table as never, 'period', 'v', 'shakar')).toEqual([
+      { time: '2026-11-02', value: 12.5 },
+      { time: '2026-11-09', value: null },
+    ])
   })
 })

@@ -9,7 +9,7 @@ import { problemMessage } from '../../api/client'
 import { EmptyState, ErrorState, PageHeader, Skeleton } from '../../design-system/components'
 import { PageGrid, Region } from '../../design-system/layout'
 import { isNoSnapshot, useObservationDatasets, useUnits } from './api'
-import { resolveMode, scopeHref, tableRecords, unitHref } from './model'
+import { inDistrict, resolveMode, scopeHref, tableRecords, unitHref } from './model'
 import { UnitRail } from './UnitRail'
 import styles from './DnaPage.module.css'
 
@@ -21,7 +21,8 @@ export default function EnterprisesPage() {
   const dataset = mode.datasets.find((d) => d.dataset_id === params.get('dataset')) ?? mode.datasets[0]
   const product = dataset?.product_keys.find((k) => k.product_key === params.get('product')) ?? dataset?.product_keys[0]
   const unitsQ = useUnits(dataset?.dataset_id ?? null, product?.product_key ?? null)
-  const first = tableRecords(unitsQ.data, 'units')[0]
+  const district = params.get('district')
+  const first = inDistrict(tableRecords(unitsQ.data, 'units'), district)[0]
 
   useEffect(() => {
     document.title = 'Korxonalar va Market DNA'
@@ -62,21 +63,31 @@ export default function EnterprisesPage() {
     )
   }
   if (first) {
-    return <Navigate replace to={unitHref(String(first.entity_id), dataset.dataset_id, product.product_key, mode.synthetic)} />
+    return (
+      <Navigate replace to={unitHref(String(first.entity_id), dataset.dataset_id, product.product_key, mode.synthetic, district)} />
+    )
   }
   return (
     <div className={styles.page}>
       {header}
       <PageGrid>
         <Region span={3}>
-          <UnitRail mode={mode} dataset={dataset} product={product} unitsQ={unitsQ} selected={null} onScope={(s) => navigate(scopeHref(s))} />
+          <UnitRail
+            mode={mode}
+            dataset={dataset}
+            product={product}
+            unitsQ={unitsQ}
+            selected={null}
+            district={district}
+            onScope={(s) => navigate(scopeHref(s))}
+          />
         </Region>
         <Region span={9}>
           <EmptyState
             icon="layer"
             headingLevel={2}
-            title="Bu mahsulotda o‘z narx qatori bor birlik yo‘q"
-            description="Faqat o‘rtacha (agregat) qatorlar bor: boshqa mahsulotni tanlang."
+            title={district ? `${district} tumanida o‘z narx qatori bor birlik yo‘q` : 'Bu mahsulotda o‘z narx qatori bor birlik yo‘q'}
+            description={district ? 'Boshqa tumanni yoki barcha tumanlarni tanlang.' : 'Faqat o‘rtacha (agregat) qatorlar bor: boshqa mahsulotni tanlang.'}
           />
         </Region>
       </PageGrid>

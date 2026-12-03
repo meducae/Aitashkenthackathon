@@ -1,7 +1,7 @@
 /**
  * The choropleth core shared by the district map and the region map (lazy chunks only: this module imports MapLibre).
  * Boundaries come from a local file checked against its recorded sha256; the style has no tiles, glyphs or sprites.
- * Areas are filled by the `level` feature state, hatched when not `observed`, and the `selected` one gets an ink line
+ * Areas are filled by the `level` feature state, hatched when not `observed`, and the `selected` one gets an accent line
  * on a paper casing (visible on the lightest and the darkest fill). `hover` (pointer) and `focus` (the host's table row
  * under the pointer or keyboard focus) thicken the border line.
  */
@@ -12,6 +12,7 @@ import { steps, token } from './colors'
 import { BOUNDARIES_ATTRIBUTION, BOUNDARIES_LICENCE_URL } from './districts'
 import { bounds, type AreaGeometry } from './geometry'
 import { LEVEL_CLASSES } from './model'
+import { RAMP_FALLBACKS, RAMP_TOKENS, SELECTION_TOKEN } from './spatial/ramps'
 
 setWorkerUrl(workerUrl)
 
@@ -67,6 +68,32 @@ export interface ChoroplethOptions {
   onHoverArea?: (relation: number | null, point: { x: number; y: number } | null) => void
 }
 
+export type FillScale = 'sequential' | 'diverging'
+
+/**
+ * The fill of an area by its `level` class: the sequential ramp (levels), or the diverging one (negative, the middle
+ * class for zero, positive). Unobserved areas keep the paper (and the hatch).
+ */
+function fillColor(el: HTMLElement, scale: FillScale): unknown {
+  const paper = token(el, '--tz-color-canvas', '#f4f6f9')
+  const color = (name: string) => token(el, name, RAMP_FALLBACKS[name] ?? paper)
+  const middle = Math.floor(LEVEL_CLASSES / 2)
+  const [neg, mid, pos] = RAMP_TOKENS.diverging.map(color)
+  const levels =
+    scale === 'diverging'
+      ? [...steps(neg, mid, middle + 1), ...steps(mid, pos, middle + 1).slice(1)]
+      : steps(color(RAMP_TOKENS.sequential[0]), color(RAMP_TOKENS.sequential[1]), LEVEL_CLASSES)
+  const match: unknown[] = ['match', ['coalesce', ['feature-state', 'level'], middle]]
+  levels.forEach((c, i) => match.push(i, c))
+  match.push(levels[middle])
+  return ['case', state('observed'), match, paper]
+}
+
+/** Switches the fill between the sequential and the diverging ramp (a map layer's scale). */
+export function setFillScale(map: MapLibreMap, el: HTMLElement, scale: FillScale): void {
+  map.setPaintProperty(FILL, 'fill-color', fillColor(el, scale) as never)
+}
+
 /**
  * Builds the map in `el` over `data`. Throws when WebGL cannot start; the caller turns that into its failure state.
  * Feature ids are the OSM relation ids (`promoteId: 'osm_id'`).
@@ -74,18 +101,13 @@ export interface ChoroplethOptions {
 export function createChoropleth(el: HTMLElement, data: Boundaries, options: ChoroplethOptions): MapLibreMap {
   const paper = token(el, '--tz-color-canvas', '#f4f6f9')
   const border = token(el, '--tz-color-border-strong', '#c9ced6')
-  const ink = token(el, '--tz-color-ink', '#101828')
-  const levels = steps(token(el, '--tz-chart-seq-low', '#ebeff7'), token(el, '--tz-chart-seq-high', '#002c7d'), LEVEL_CLASSES)
-  const middle = Math.floor(LEVEL_CLASSES / 2)
-  const match: unknown[] = ['match', ['coalesce', ['feature-state', 'level'], middle]]
-  levels.forEach((c, i) => match.push(i, c))
-  match.push(levels[middle])
+  const accent = token(el, SELECTION_TOKEN, RAMP_FALLBACKS[SELECTION_TOKEN] ?? '#1f4fd0')
   const style: StyleSpecification = {
     version: 8,
     sources: { [AREA_SOURCE]: { type: 'geojson', data: data as never, promoteId: 'osm_id', attribution: '' } },
     layers: [
       { id: 'paper', type: 'background', paint: { 'background-color': paper } },
-      { id: FILL, type: 'fill', source: AREA_SOURCE, paint: { 'fill-color': ['case', state('observed'), match, paper] as never } },
+      { id: FILL, type: 'fill', source: AREA_SOURCE, paint: { 'fill-color': fillColor(el, 'sequential') as never } },
       { id: LINE, type: 'line', source: AREA_SOURCE, paint: { 'line-color': border, 'line-width': ['case', ['any', state('hover'), state('focus')], 2.5, 1] as never } },
       {
         id: 'area-selected-casing',
@@ -97,7 +119,7 @@ export function createChoropleth(el: HTMLElement, data: Boundaries, options: Cho
         id: 'area-selected',
         type: 'line',
         source: AREA_SOURCE,
-        paint: { 'line-color': ink, 'line-width': ['case', state('selected'), 2.5, 0] as never },
+        paint: { 'line-color': accent, 'line-width': ['case', state('selected'), 3, 0] as never },
       },
     ],
   }

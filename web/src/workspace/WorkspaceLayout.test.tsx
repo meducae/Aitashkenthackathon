@@ -41,7 +41,7 @@ describe('WorkspaceLayout rail', () => {
       NAV.map((g) => g.label),
     )
     const monitoring = within(rail()).getByRole('list', { name: 'Monitoring' })
-    expect(within(monitoring).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/monitoring', '/uzex', '/tovarlar'])
+    expect(within(monitoring).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/monitoring', '/uzex', '/tovarlar', '/grafik'])
     expect(within(rail()).getByRole('link', { name: 'Monitoring markazi' }).getAttribute('aria-current')).toBe('page')
     expect(within(rail()).getByRole('link', { name: 'UZEX kuzatuvi' }).getAttribute('aria-current')).toBeNull()
   })

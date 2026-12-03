@@ -6,8 +6,10 @@
  */
 import { useMemo, useState } from 'react'
 import { Chart } from '../../../charts/Chart'
+import { PriceChart, type PriceMarker, type PriceSeries } from '../../../charts/PriceChart'
 import { Notice } from '../../../design-system/components'
 import { formatDate, formatNumber, formatPercent } from '../../../lib/format'
+import { DATA_CLASS_LABELS_UZ, isDataClass } from '../../shared/dataClass'
 import { DataClassBadge } from '../../shared/DataClassBadge'
 import { buildMovementComparison, buildObservedSeries, type MovementComparison, type ObservedPoint } from '../charts'
 import styles from '../HypothesesPage.module.css'
@@ -53,6 +55,32 @@ export function ObservedExpectedBlock(props: ObservedExpectedBlockProps) {
   const withPath = (expectedPath ?? []).some((s) => s.value !== null)
   const first = observed[0]?.date
   const last = observed.at(-1)?.date
+  // PriceChart (lazy, lightweight-charts): observed, the expected path and its band edges as dashed lines (the band
+  // varies by period), the event window as an episode, event and data-quality markers by date.
+  const priceSeries = useMemo<PriceSeries[]>(() => {
+    const out: PriceSeries[] = [{ id: 'observed', label: PRICE_NAMES.observed, role: 'primary', points: observed.map((p) => ({ time: p.date, value: p.value })) }]
+    const path = expectedPath ?? []
+    if (path.some((s) => s.value !== null)) {
+      out.push({ id: 'expected', label: PRICE_NAMES.expected, role: 'expected', points: path.map((p) => ({ time: p.date, value: p.value })) })
+      if (path.some((p) => p.low !== null && p.high !== null)) {
+        out.push({ id: 'expected_low', label: `${PRICE_NAMES.band}, quyi`, role: 'expected', points: path.map((p) => ({ time: p.date, value: p.low })) })
+        out.push({ id: 'expected_high', label: `${PRICE_NAMES.band}, yuqori`, role: 'expected', points: path.map((p) => ({ time: p.date, value: p.high })) })
+      }
+    }
+    return out
+  }, [observed, expectedPath])
+  const priceMarkers = useMemo<PriceMarker[]>(
+    () => [
+      // The shaded window already marks its first and last day: a marker there only stacks labels on its edges.
+      ...markers
+        .filter((m) => !window || (m.date !== window.start && m.date !== window.end))
+        .map((m, i) => ({ id: `event:${i}`, time: m.date, kind: 'event' as const, label: m.label })),
+      ...(props.qualityMarkers ?? []).map((m) => ({ id: `dq:${m.observation_id}`, time: m.date, kind: 'data_quality' as const, label: m.label_uz })),
+    ],
+    [markers, props.qualityMarkers, window],
+  )
+  // Prices in the thousands read without decimals; percentages and small prices keep two.
+  const decimals = observed.every((p) => p.value === null || Math.abs(p.value) >= 1000) ? 0 : 2
   return (
     <div className={styles.block}>
       {props.title && <BlockHeading level={props.headingLevel}>{props.title}</BlockHeading>}
@@ -62,9 +90,29 @@ export function ObservedExpectedBlock(props: ObservedExpectedBlockProps) {
         <span className={styles.muted}>
           {formatNumber(observed.filter((p) => p.value !== null).length)} ta kuzatuv · {unit}
           {disclosure &&
-            ` · manba ${disclosure.source} · ${FREQ_UZ[disclosure.freq]} · ${formatDate(disclosure.period.start)} – ${formatDate(disclosure.period.end)}${disclosure.asOf ? ` · ${formatDate(disclosure.asOf)} holatiga` : ''}`}
+            ` · manba ${disclosure.source}${disclosure.freq ? ` · ${FREQ_UZ[disclosure.freq]}` : ''}${disclosure.period ? ` · ${formatDate(disclosure.period.start)} – ${formatDate(disclosure.period.end)}` : ''}${disclosure.asOf ? ` · ${formatDate(disclosure.asOf)} holatiga` : ''}`}
         </span>
       </p>
+      {!factor ? (
+        <PriceChart
+          title={props.title ?? 'Kuzatilgan va kutilgan narx'}
+          showTitle={false}
+          series={priceSeries}
+          unit={unit}
+          disclosure={{
+            source: disclosure?.source ?? 'manba ko‘rsatilmagan',
+            frequency: disclosure?.freq ? FREQ_UZ[disclosure.freq] : 'model davrlari bo‘yicha',
+            dataClass: isDataClass(dataClass) ? DATA_CLASS_LABELS_UZ[dataClass] : dataClass,
+          }}
+          episodes={window ? [{ id: 'window', from: window.start, to: window.end, label: 'Hodisa oynasi' }] : []}
+          markers={priceMarkers}
+          onMarkerSelect={(m) => {
+            if (onSelectPoint && m.id.startsWith('dq:')) onSelectPoint(m.id.slice(3))
+          }}
+          decimals={decimals}
+          height={props.height ?? 320}
+        />
+      ) : (
       <Chart
         height={props.height ?? (factor ? 400 : 340)}
         ariaLabel={`Kuzatilgan qiymatlar${withPath ? ' va kutilgan yo‘l oralig‘i bilan' : ''}: ${formatNumber(observed.length)} ta nuqta${first && last ? `, ${formatDate(first)} – ${formatDate(last)}` : ''}${window ? `; hodisa oynasi ${formatDate(window.start)} – ${formatDate(window.end)}` : ''}. Qiymatlar quyidagi jadvalda.`}
@@ -82,6 +130,7 @@ export function ObservedExpectedBlock(props: ObservedExpectedBlockProps) {
             : undefined
         }
       />
+      )}
       {expected === null || expected === undefined ? (
         expectedUnavailableReason ? (
           <Notice tone="info" title="Kutilgan qiymat ko‘rsatilmaydi">

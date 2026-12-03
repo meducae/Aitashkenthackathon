@@ -111,6 +111,13 @@ describe('PriceChart', () => {
     expect(within(caption).getByRole('link', { name: 'TradingView Lightweight Charts™' }).getAttribute('href')).toBe('https://www.tradingview.com/')
   })
 
+  it('calls the points of a simulated series computed points, never observations', () => {
+    render(<PriceChartView {...BASE} pointNoun="hisoblangan nuqta" />)
+    const figure = screen.getByRole('figure', { name: 'Shakar · birja narxi' })
+    expect(figure.textContent).toContain('19 ta hisoblangan nuqta')
+    expect(figure.textContent).not.toMatch(/ta kuzatuv/)
+  })
+
   it('says “birlik ko‘rsatilmagan” when the source gives no unit (a lot price), never a guessed one', () => {
     render(<PriceChartView {...BASE} unit={null} />)
     expect(screen.getByRole('figure').querySelector('figcaption')!.textContent).toContain('birlik ko‘rsatilmagan')

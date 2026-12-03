@@ -200,3 +200,104 @@
       background-color var(--tz-motion-chart) var(--tz-ease-standard);
   }
 }
+
+/*
+ * Decision 51 and the user's order of 2026-12-03: where the deployment offers the judge personas, they come first,
+ * one large button per role (one tap, no password), and the login form follows under its own heading. On a phone the
+ * emblem's band is shorter, so the buttons start above the fold.
+ */
+@media (max-width: 959px) {
+  .page[data-judges] {
+    grid-template-rows: clamp(120px, 18svh, 168px) 1fr;
+  }
+
+  .page[data-judges] .card {
+    margin-block: var(--tz-space-4);
+    padding: var(--tz-space-6) var(--tz-space-4);
+  }
+}
+
+.page[data-judges] .card {
+  width: min(100% - 2 * var(--tz-gutter), 28rem);
+}
+
+.page[data-judges] .lede {
+  margin-bottom: var(--tz-space-4);
+}
+
+.judges {
+  margin: 0;
+}
+
+.judgesTitle {
+  margin: 0;
+  font: var(--tz-type-h3);
+  color: var(--tz-color-ink);
+}
+
+.judgesNote {
+  margin: var(--tz-space-1) 0 var(--tz-space-3);
+  font: var(--tz-type-caption);
+  color: var(--tz-color-ink-3);
+}
+
+.judges .error {
+  margin-bottom: var(--tz-space-3);
+}
+
+.judgeList {
+  display: grid;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.judge {
+  display: grid;
+  gap: var(--tz-space-1);
+  width: 100%;
+  min-height: 3.5rem;
+  padding: var(--tz-space-3) var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-input);
+  background: var(--tz-color-surface);
+  color: var(--tz-color-ink);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.judge:hover:not(:disabled) {
+  border-color: var(--tz-color-primary);
+}
+
+.judge:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 1px;
+}
+
+.judge:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.judgeRole {
+  font: var(--tz-type-button);
+  color: var(--tz-color-primary);
+}
+
+.judgeName {
+  font: var(--tz-type-meta);
+  color: var(--tz-color-ink-3);
+}
+
+/* The password form after the judge buttons: a quieter, separate way in. */
+.formTitle {
+  margin: var(--tz-space-6) 0 var(--tz-space-4);
+  padding-top: var(--tz-space-4);
+  border-top: var(--tz-border-width) solid var(--tz-color-border);
+  font: var(--tz-type-label);
+  color: var(--tz-color-ink-2);
+}

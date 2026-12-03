@@ -53,6 +53,7 @@ import {
   resolveMode,
   scopeHref,
   seriesPoints,
+  tableRecords,
 } from './model'
 import { ParameterIntervals } from './ParameterIntervals'
 import { UnitRail } from './UnitRail'
@@ -428,6 +429,22 @@ export default function EntityPage() {
     setParams(next, { replace: true, state: location.state })
   }
 
+  // A unit with several price types: the dataset's primary type is opened when the unit has it (an explicit, labelled
+  // choice the header can switch; types are never mixed). Otherwise the page asks which type to read.
+  const offered = offeredPriceTypes(historyQ.error)
+  const primary = ds?.price_types.find((p) => p.primary)?.price_type ?? null
+  const autoType = !priceType && primary && offered.includes(primary) ? primary : null
+  useEffect(() => {
+    if (autoType) set('price_type', autoType)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- set changes every render; autoType decides
+  }, [autoType])
+  const typeLabel = (t: string) => ds?.price_types.find((p) => p.price_type === t)?.label_uz ?? t
+  const unitTypes = String(
+    tableRecords(unitsQ.data, 'units').find((u) => String(u.entity_id) === entityId)?.price_types ?? '',
+  )
+    .split(', ')
+    .filter(Boolean)
+
   const rail =
     railDataset && railProduct ? (
       <UnitRail
@@ -436,6 +453,7 @@ export default function EntityPage() {
         product={railProduct}
         unitsQ={unitsQ}
         selected={entityId ?? null}
+        district={params.get('district')}
         onScope={(s) => navigate(scopeHref(s))}
       />
     ) : null
@@ -519,7 +537,14 @@ export default function EntityPage() {
       </>,
     )
   }
-  const offered = offeredPriceTypes(historyQ.error)
+  if (autoType) {
+    return frame(
+      <>
+        {heading}
+        <Skeleton shape="block" height="16rem" />
+      </>,
+    )
+  }
   if (offered.length > 0) {
     return frame(
       <>
@@ -591,7 +616,7 @@ export default function EntityPage() {
       <PageHeader
         title={h.entity_label}
         actions={hypotheses}
-        eyebrow={`${productName}${h.price_type ? ` · ${h.price_type}` : ''}${h.unit_label ? ` · ${h.unit_label}` : ''}`}
+        eyebrow={`${productName}${h.price_type ? ` · ${typeLabel(h.price_type)}` : ''}${h.unit_label ? ` · ${h.unit_label}` : ''}`}
         meta={
           <span className={styles.meta}>
             <DataClassBadge value={h.context.provenance} />
@@ -608,6 +633,16 @@ export default function EntityPage() {
           </span>
         }
       />
+      {unitTypes.length > 1 && h.price_type && (
+        <div className={styles.filters}>
+          <Select
+            label="Narx turi"
+            options={unitTypes.map((t) => ({ id: t, label: typeLabel(t) }))}
+            selectedKey={h.price_type}
+            onSelectionChange={(key) => set('price_type', String(key))}
+          />
+        </div>
+      )}
       <NonObservedNotice value={h.context.provenance} datasetLabel={h.context.dataset_label ?? undefined} />
       {h.stale && h.stale_reason_uz && (
         <Notice tone="warning" title="Maʼlumot eskirgan">
@@ -619,6 +654,10 @@ export default function EntityPage() {
           icon="history"
           title="Bu do‘kon uchun kuzatuv yuklanmagan"
           description="Do‘kon narx tarixi faqat uning o‘z e’lon qilingan narxlaridan tuziladi."
+          action={
+            // Retail prices are uploaded on the retail page (session fiscal), others on the sources page.
+            <Link href={ds?.market_type === 'retail' ? '/chakana?yuklash=1' : '/manbalar'}>Narx kuzatuvlarini yuklash</Link>
+          }
         />
       ) : (
         <>

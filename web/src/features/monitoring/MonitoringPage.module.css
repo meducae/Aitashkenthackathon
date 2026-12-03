@@ -1,7 +1,13 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--tz-space-4);
+  gap: var(--tz-space-3);
+  min-width: 0;
+}
+
+/* The ticker's strip keeps its height while it loads, so nothing under it moves. */
+.ticker {
+  min-height: 4.5rem;
   min-width: 0;
 }
 
@@ -158,4 +164,107 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
+}
+
+/* A Kpi's source line, under its meta: its dataset and data class. */
+.kpiSource {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-1) var(--tz-space-2);
+  min-width: 0;
+  max-width: 100%;
+  margin-top: var(--tz-space-1);
+}
+
+/* The command view's focus row: compact cards of the first ongoing episodes and leads. */
+.focus {
+  min-width: 0;
+}
+
+.focusList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.focusCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-1);
+  min-width: 0;
+  padding: var(--tz-space-2) var(--tz-space-3);
+  background: var(--tz-color-surface);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-sm);
+}
+
+.focusKind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-1) var(--tz-space-2);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+}
+
+.focusMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-1) var(--tz-space-3);
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Each key figure has its own hue on its top edge (categorical, not a status). */
+.strip > :nth-child(1) {
+  border-top: 3px solid var(--tz-chart-cat-4);
+}
+
+.strip > :nth-child(2) {
+  border-top: 3px solid var(--tz-chart-cat-2);
+}
+
+.strip > :nth-child(3) {
+  border-top: 3px solid var(--tz-chart-cat-1);
+}
+
+.strip > :nth-child(4) {
+  border-top: 3px solid var(--tz-chart-cat-5);
+}
+
+/* Focus cards by kind: episodes amber, leads violet, on the card's leading edge and its kind line. */
+.focusCard[data-kind='episode'] {
+  border-left: 3px solid var(--tz-chart-cat-2);
+}
+
+.focusCard[data-kind='signal'] {
+  border-left: 3px solid var(--tz-chart-cat-4);
+}
+
+.focusR {
+  font-weight: 600;
+}
+
+.focusR[data-direction='up'] {
+  color: var(--tz-color-up-text);
+}
+
+.focusR[data-direction='down'] {
+  color: var(--tz-color-down-text);
+}
+
+/* Compaction (the user's order: the key figures above the fold): the focus cards as compact rows. */
+.focusCard {
+  gap: 0;
+  padding: var(--tz-space-1) var(--tz-space-2);
+}
+
+.focusKind,
+.focusMeta {
+  font-size: var(--tz-text-xs);
 }

@@ -15,6 +15,8 @@ import { DIRECTION_MARK, DIRECTION_WORD } from './format'
 import { BoundaryAttribution, MapBoundary } from './mapSupport'
 import { webglAvailable } from './webgl'
 import { LEVEL_CLASSES, levelClasses } from './model'
+import { swatchBackground } from './spatial/ramps'
+import { divergingClasses } from './spatial/scales'
 import type { CanvasRegion } from './RegionMapCanvas'
 import { UZBEKISTAN_REGIONS, regionBySoato, type RegionKey } from './regions'
 import styles from './Local.module.css'
@@ -50,6 +52,19 @@ export interface RegionMapProps {
   /** Every region can be chosen, with or without a value (a host that opens a region's districts). Default: only a
    * region with a value. */
   selectWithoutValue?: boolean
+  /** `sequential` (default): levels, equal steps between the shown minimum and maximum. `diverging`: signed values,
+   * zero in the middle, ± the largest absolute value at the ends. */
+  scale?: 'sequential' | 'diverging'
+  /** The words for a region without a value, in the legend, the tooltip and the table (default «kuzatuv yo‘q»). */
+  missingLabel?: string
+  /** Lines under the legend: the method and the scale's scope. */
+  notes?: readonly string[]
+  /** The table's change column (default shown); off when the value itself is the change. */
+  changeColumn?: boolean
+  /** A region another view hovers (the terminal's shared hover): outlined on the map, its row marked. */
+  hovered?: string | null
+  /** The region under the pointer, on the map or its table row (null when it leaves), once per change. */
+  onHoverRegion?: (soato: string | null) => void
 }
 
 interface Ranked {
@@ -75,6 +90,12 @@ export function RegionMap({
   dataClass,
   tableLayout = 'below',
   selectWithoutValue = false,
+  scale = 'sequential',
+  missingLabel = 'kuzatuv yo‘q',
+  notes = [],
+  changeColumn = true,
+  hovered: hoveredElsewhere = null,
+  onHoverRegion,
 }: RegionMapProps) {
   const [failure, setFailure] = useState<string | null>(() => (webglAvailable() ? null : 'Bu brauzerda WebGL yo‘q.'))
   const [verified, setVerified] = useState<boolean | null | undefined>(undefined)
@@ -84,10 +105,17 @@ export function RegionMap({
   const [hoverRow, setHoverRow] = useState<string | null>(null)
   const [focusRow, setFocusRow] = useState<string | null>(null)
   const frame = useRef<HTMLDivElement>(null)
+  const shared = useRef<string | null>(null)
+  const shareHover = (soato: string | null) => {
+    if (shared.current === soato) return
+    shared.current = soato
+    onHoverRegion?.(soato)
+  }
 
   const { regions, ranked, extremes, unmatched, selectable } = useMemo(() => {
     const usable = new Map([...values].filter(([soato, v]) => regionBySoato(soato) && Number.isFinite(v.value)))
-    const { classes } = levelClasses(new Map([...usable].map(([soato, v]) => [soato, v.value])))
+    const numbers = new Map([...usable].map(([soato, v]) => [soato, v.value]))
+    const { classes } = scale === 'diverging' ? divergingClasses(numbers) : levelClasses(numbers)
     const regions: CanvasRegion[] = UZBEKISTAN_REGIONS.map((r) => ({
       soato: r.soato,
       relation: r.osmRelation,
@@ -105,7 +133,7 @@ export function RegionMap({
     const unmatched = [...values.keys()].filter((soato) => !regionBySoato(soato)).length
     const selectable = new Set(selectWithoutValue ? UZBEKISTAN_REGIONS.map((r) => r.soato) : usable.keys())
     return { regions, ranked, extremes, unmatched, selectable }
-  }, [values, selectWithoutValue])
+  }, [values, selectWithoutValue, scale])
 
   const hovered = hover ? ranked.find((r) => r.key.soato === hover.soato) : undefined
   const unselectRow = (setter: typeof setHoverRow, soato: string) => setter((current) => (current === soato ? null : current))
@@ -124,7 +152,7 @@ export function RegionMap({
               <RegionMapCanvas
                 regions={regions}
                 selected={selected}
-                focused={hoverRow ?? focusRow}
+                focused={hoverRow ?? focusRow ?? hoveredElsewhere}
                 // As in the table: only a region with a value can be selected, unless the host opens every region.
                 onSelect={(soato) => {
                   if (selectable.has(soato)) onSelect?.(soato)
@@ -132,9 +160,11 @@ export function RegionMap({
                 onHover={(soato, point) => {
                   const el = frame.current
                   setHover(soato && point && el ? { soato, ...point, width: el.clientWidth, height: el.clientHeight } : null)
+                  shareHover(soato)
                 }}
                 onFailure={setFailure}
                 onVerified={setVerified}
+                scale={scale}
               />
             </Suspense>
           </MapBoundary>
@@ -142,7 +172,7 @@ export function RegionMap({
             // Pointer-only: the table carries the same name, value and change for everyone.
             <div className={styles.regionTooltip} style={tooltipPosition(hover)} aria-hidden="true">
               <strong>{hovered.key.label}</strong>
-              <span>{hovered.entry ? hovered.entry.text : 'kuzatuv yo‘q'}</span>
+              <span>{hovered.entry ? hovered.entry.text : missingLabel}</span>
               {hovered.entry?.direction && hovered.entry.changeText ? (
                 <span>
                   {DIRECTION_MARK[hovered.entry.direction]} {hovered.entry.changeText}
@@ -156,14 +186,14 @@ export function RegionMap({
 
       <div className={styles.legends}>
         <DataClassBadge value={dataClass} size="sm" />
-        <div className={styles.legend}>
+        <div className={styles.legend} data-scale={scale}>
           <span className={styles.legendTitle}>
             {legend.label}
             {legend.unit ? `, ${legend.unit}` : ''}
           </span>
           <span className={styles.legendScale} aria-hidden="true">
             {Array.from({ length: LEVEL_CLASSES }, (_, i) => (
-              <span key={i} className={styles.legendSwatch} style={{ ['--step' as string]: `${(i / (LEVEL_CLASSES - 1)) * 100}%` }} />
+              <span key={i} className={styles.legendSwatch} style={{ background: swatchBackground(scale, i) }} />
             ))}
           </span>
           {extremes ? (
@@ -172,11 +202,16 @@ export function RegionMap({
             </span>
           ) : null}
           <span className={styles.legendNoData}>
-            <span className={styles.legendHatch} aria-hidden="true" /> kuzatuv yo‘q
+            <span className={styles.legendHatch} aria-hidden="true" /> {missingLabel}
           </span>
         </div>
         <BoundaryAttribution what="Viloyat chegaralari" verified={verified} />
       </div>
+      {notes.map((line) => (
+        <p key={line} className={styles.caption}>
+          {line}
+        </p>
+      ))}
       {unmatched ? (
         <p className={styles.caption}>{unmatched} ta qiymatning kodi viloyatlar ro‘yxatida yo‘q: xaritada ko‘rsatilmadi.</p>
       ) : null}
@@ -192,9 +227,11 @@ export function RegionMap({
               <th scope="col" className={styles.num}>
                 {legend.label}
               </th>
-              <th scope="col" className={styles.num}>
-                O‘zgarish
-              </th>
+              {changeColumn ? (
+                <th scope="col" className={styles.num}>
+                  O‘zgarish
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -220,13 +257,21 @@ export function RegionMap({
                   key={key.soato}
                   data-selected={isSelected || undefined}
                   className={entry ? undefined : styles.rowEmpty}
-                  onPointerEnter={() => setHoverRow(key.soato)}
-                  onPointerLeave={() => unselectRow(setHoverRow, key.soato)}
+                  data-hovered={key.soato === hoveredElsewhere || undefined}
+                  onPointerEnter={() => {
+                    setHoverRow(key.soato)
+                    shareHover(key.soato)
+                  }}
+                  onPointerLeave={() => {
+                    unselectRow(setHoverRow, key.soato)
+                    shareHover(null)
+                  }}
                 >
                   <th scope="row">{name}</th>
                   {entry ? (
                     <>
                       <td className={styles.num}>{entry.text}</td>
+                      {changeColumn ? (
                       <td className={styles.num}>
                         {entry.direction && entry.changeText ? (
                           <span className={styles.change} data-direction={entry.direction}>
@@ -241,10 +286,11 @@ export function RegionMap({
                           <span className={styles.muted}>–</span>
                         )}
                       </td>
+                      ) : null}
                     </>
                   ) : (
-                    <td colSpan={2} className={styles.muted}>
-                      kuzatuv yo‘q
+                    <td colSpan={changeColumn ? 2 : 1} className={styles.muted}>
+                      {missingLabel}
                     </td>
                   )}
                 </tr>

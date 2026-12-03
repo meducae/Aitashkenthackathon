@@ -242,6 +242,14 @@ export function sourceName(label: string): string {
   return head.length > 0 && head.length <= 24 ? head : label
 }
 
+/** Decision 54: every surface showing uzex.uz data links to www.uzex.uz, as the site's terms require. */
+export const UZEX_URL = 'https://www.uzex.uz'
+
+/** Whether coverage shows observed uzex.uz data (the organizer's synthetic sample is not uzex.uz's and gets no link). */
+export function showsUzex(items: readonly EntryCoverage[]): boolean {
+  return items.some((c) => c.data_class !== 'synthetic_evaluation' && sourceName(c.label) === 'uzex.uz')
+}
+
 /** One coverage tag: a source within one data class, with the full names of its datasets. */
 export interface CoverageTag {
   source: string

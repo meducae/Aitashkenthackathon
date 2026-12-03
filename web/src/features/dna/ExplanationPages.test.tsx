@@ -10,6 +10,9 @@ import ExplanationRequestPage from './ExplanationRequestPage'
 import { DATASETS, explanationRun, unitsResult } from './fixtures.test-helpers'
 
 // ECharts cannot draw in jsdom: the chart is a labelled image here; the blocks' tables stay real.
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: ({ title }: { title: string }) => <div role="img" aria-label={title} />,
+}))
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
@@ -158,6 +161,17 @@ describe('ExplanationRequestPage', () => {
     expect((calls.find((c) => c.method === 'POST')!.body as { dataset_id: string }).dataset_id).toBe('uzex_registry_sample')
   })
 
+  it('defaults the event window to the dataset’s last observed period, so the request runs at once', async () => {
+    const calls = stubApi(api())
+    renderAt('/narx-izohi?dataset=retail_shelf&product=sugar')
+    const submit = await screen.findByRole('button', { name: 'Izohlash' })
+    await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(false))
+    fireEvent.click(submit)
+    await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1: narx izohi' })
+    const body = calls.find((c) => c.method === 'POST')!.body as { event_start: string; event_end: string }
+    expect([body.event_start, body.event_end]).toEqual(['2025-06-24', '2025-06-24']) // coverage_end of the fixture
+  })
+
   it('withholds a request whose window ends before it starts', async () => {
     const calls = stubApi(api())
     renderAt('/narx-izohi?dataset=retail_shelf&product=sugar&start=2025-04-08&end=2025-04-01')
@@ -283,6 +297,15 @@ describe('ExplanationPage', () => {
     stubApi((call) => (call.url.pathname.endsWith('/observations/datasets') ? { body: uzex } : api()(call)))
     renderAt('/narx-izohi/run-1')
     expect((await screen.findByRole('link', { name: 'www.uzex.uz' })).getAttribute('href')).toBe('https://www.uzex.uz/Trade/OffersMonitoring')
+  })
+
+  it('links the source only for observed data, never for the organizer’s synthetic sample (decision 54)', async () => {
+    const datasets = [...DATASETS, { ...DATASETS[0], dataset_id: 'uzex_registry_sample', source_url: 'https://www.uzex.uz/Trade/OffersMonitoring' }]
+    const run = api(explanationRun({ context: { dataset_id: 'uzex_registry_sample', dataset_label: 'Tashkilotchi namunasi', provenance: 'synthetic_evaluation', demo: false } }))
+    stubApi((call) => (call.url.pathname.endsWith('/observations/datasets') ? { body: datasets } : run(call)))
+    renderAt('/narx-izohi/run-1?eval=1')
+    expect(await screen.findByText('Kuzatilgan o‘zgarish')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'www.uzex.uz' })).toBeNull()
   })
 
   it('says when the run does not exist', async () => {

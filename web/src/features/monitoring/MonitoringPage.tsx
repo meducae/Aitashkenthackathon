@@ -6,7 +6,7 @@
  * the current snapshot. Without observed daily exchange data the surveillance panels run on the organizer's synthetic
  * sample through the same services, each marked "Namuna maʼlumot" (README decision 53); no panel mixes the two.
  */
-import { useEffect, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import type { DataFreshnessOut } from '../../api/generated/openapi'
@@ -14,6 +14,7 @@ import { useAuth } from '../../app/auth'
 import { ResultChart } from '../../charts/ResultChart'
 import {
   Badge,
+  DemoBadge,
   EmptyState,
   ErrorState,
   Link,
@@ -36,6 +37,7 @@ import { freshnessOf, type FreshnessOut, useFreshness } from '../shared/sourcesA
 import { isNoSnapshot, useDatasets, useEpisodes, useOpenCasesForSignals, useSignals } from '../uzex/api'
 import { PRIORITY } from '../uzex/present'
 import type { Episode, EpisodeQuery, SignalQuery, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
+import { LazyMarketWatchPanel } from '../intl'
 import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
 import {
@@ -53,8 +55,12 @@ import {
 } from './model'
 import styles from './MonitoringPage.module.css'
 
-const EPISODES = 8
-const LEADS = 8
+// The market ticker (directive 11 §8), loaded on its own so the page's chunk does not carry it; read only here.
+const MarketTicker = lazy(() => import('../ticker/MarketTicker').then((m) => ({ default: m.MarketTickerStandalone })))
+
+// A few rows each (the full lists are one link away on /uzex), so the key figures stay above the fold.
+const EPISODES = 5
+const LEADS = 5
 const FACTOR_DAYS = 180
 
 /**
@@ -148,7 +154,12 @@ export default function MonitoringPage() {
 
   const built = dataFreshnessQ.data?.built_at
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-density="compact">
+      <div className={styles.ticker}>
+        <Suspense fallback={null}>
+          <MarketTicker />
+        </Suspense>
+      </div>
       <PageHeader
         title="Monitoring markazi"
         meta={built ? <span className={styles.meta}>Joriy snapshot: {formatDateTime(built)}</span> : undefined}
@@ -170,8 +181,12 @@ export default function MonitoringPage() {
         surveillancePending={datasetsQ.isPending}
         dataFreshness={canSources ? dataFreshnessQ : null}
       />
+      {surveillance && <FocusCards surveillance={surveillance} />}
       <PageGrid>
         <MarketPanels productKey={filters.product} onProductChange={(product) => update({ product })} />
+        <Region span={12}>
+          <LazyMarketWatchPanel />
+        </Region>
         {surveillancePanels}
         {canSources && (
           <Region span={8}>
@@ -221,27 +236,131 @@ function StatusStrip({
   const casesQ = useOpenCaseCount(canCases)
   // Without a surveillance dataset (and not loading one) its two figures have no source to read.
   const noDataset = !dataset && !surveillancePending
-  const sample = surveillance?.demo ? dataset?.label : undefined
+  // Each surveillance figure names its data class and source: the organizer's sample carries the Kpi's own demo badge.
+  const source = dataset ? <KpiSource surveillance={surveillance} /> : undefined
 
   return (
-    <KpiStrip label="Monitoring holati">
+    <KpiStrip label="Monitoring holati" className={styles.strip}>
       {canSignals && (
         <Kpi
           label="Yuqori ustuvorlikdagi signallar"
           {...(noDataset ? { status: 'unavailable' as const, unavailableText: 'Kuzatuv to‘plami yo‘q' } : countCell(highQ, surveillancePending))}
-          meta={leadsQ.data && !leadsQ.isPlaceholderData ? `Jami signallar: ${formatNumber(leadsQ.data.total ?? 0)}` : sample}
+          unit="ta"
+          meta={
+            <>
+              {leadsQ.data && !leadsQ.isPlaceholderData && <span>Jami signallar: {formatNumber(leadsQ.data.total ?? 0)}</span>}
+              {source}
+            </>
+          }
           demo={surveillance?.demo}
         />
       )}
       <Kpi
         label="Davom etayotgan o‘sish epizodlari"
         {...(noDataset ? { status: 'unavailable' as const, unavailableText: 'Kuzatuv to‘plami yo‘q' } : countCell(episodesQ, surveillancePending))}
-        meta={dataset?.coverage_end ? `Holat: ${formatDate(dataset.coverage_end)}` : undefined}
+        unit="ta"
+        meta={
+          <>
+            {dataset?.coverage_end && <span>Holat: {formatDate(dataset.coverage_end)}</span>}
+            {source}
+          </>
+        }
         demo={surveillance?.demo}
       />
-      {canCases && <Kpi label="Ochiq tekshiruvlar" {...countCell(casesQ)} meta="Sizga ko‘rinadiganlari" />}
+      {canCases && <Kpi label="Ochiq tekshiruvlar" {...countCell(casesQ)} unit="ta" meta="Sizga ko‘rinadiganlari" />}
       {dataFreshness && <OverdueKpi query={dataFreshness} />}
     </KpiStrip>
+  )
+}
+
+/** A surveillance figure's source line: its dataset, and the data class unless the Kpi already shows the demo badge. */
+function KpiSource({ surveillance }: { surveillance: Surveillance | null }) {
+  if (!surveillance) return null
+  const { dataset, demo } = surveillance
+  return (
+    <span className={styles.kpiSource}>
+      <span>Manba: {dataset.label}</span>
+      {!demo && <DataClassBadge value={dataset.data_class} size="sm" />}
+    </span>
+  )
+}
+
+const FOCUS = 3
+
+/**
+ * The command view's focus row: the first ongoing episodes and the first leads in the service's priority order, as
+ * compact cards linking to their series. It reads the same pages as the strip and the panels (shared cache).
+ */
+function FocusCards({ surveillance }: { surveillance: Surveillance }) {
+  const { dataset, demo } = surveillance
+  const { can } = useAuth()
+  const canSignals = can('signals.read')
+  const episodesQ = useEpisodes(episodesQuery(dataset))
+  const leadsQ = useSignals(canSignals ? leadsQuery(dataset) : null)
+  const episodesReady = !episodesQ.isPending && !episodesQ.isPlaceholderData
+  const leadsReady = !canSignals || (!leadsQ.isPending && !leadsQ.isPlaceholderData)
+  const episodes = episodesReady && !episodesQ.isError ? (episodesQ.data?.items ?? []).slice(0, FOCUS) : []
+  const leads = canSignals && leadsReady && !leadsQ.isError ? (leadsQ.data?.items ?? []).slice(0, FOCUS) : []
+  // Errors are stated by the panels below; here only what loaded is shown.
+  if (episodesReady && leadsReady && episodes.length === 0 && leads.length === 0) {
+    if (episodesQ.isError || leadsQ.isError) return null
+    return (
+      <section className={styles.focus} aria-label="Diqqat markazida">
+        <p className={styles.muted}>Diqqat markazida: {dataset.label} bo‘yicha davom etayotgan epizod yoki signal yo‘q.</p>
+      </section>
+    )
+  }
+  return (
+    <section className={styles.focus} aria-label="Diqqat markazida">
+      <ul className={styles.focusList}>
+        {!episodesReady && <li className={styles.focusCard} aria-busy="true"><Skeleton shape="block" height="4.5rem" /></li>}
+        {episodes.map((e) => (
+          <li key={`e-${e.id}`} className={styles.focusCard} data-kind="episode">
+            <span className={styles.focusKind}>
+              O‘sish epizodi
+              {demo ? <DemoBadge /> : <DataClassBadge value={dataset.data_class} size="sm" />}
+            </span>
+            <Link href={episodeHref(e, demo)} className={styles.clamp}>
+              <span title={e.entity_label}>{e.entity_label}</span>
+            </Link>
+            <span className={styles.mutedClamp} title={seriesLabel(dataset, e.product_key, e.price_type)}>
+              {seriesLabel(dataset, e.product_key, e.price_type)}
+            </span>
+            <span className={styles.focusMeta}>
+              <span className={styles.focusR} data-direction={e.cumulative_pct > 0 ? 'up' : e.cumulative_pct < 0 ? 'down' : undefined}>
+                Jami R {formatPercent(e.cumulative_pct, 2)}
+              </span>
+              <span>Boshlangan: {formatDate(e.start_date)}</span>
+            </span>
+          </li>
+        ))}
+        {!leadsReady && <li className={styles.focusCard} aria-busy="true"><Skeleton shape="block" height="4.5rem" /></li>}
+        {leads.map((s) => {
+          const href = signalHref(s, dataset.dataset_id, demo)
+          return (
+            <li key={`s-${s.id}`} className={styles.focusCard} data-kind="signal">
+              <span className={styles.focusKind}>
+                Signal
+                <PriorityBadge tier={s.priority_tier} />
+                {demo && <DemoBadge />}
+              </span>
+              {href ? (
+                <Link href={href} className={styles.clamp2}>
+                  <span title={s.title}>{s.title}</span>
+                </Link>
+              ) : (
+                <span className={styles.clamp2} title={s.title}>
+                  {s.title}
+                </span>
+              )}
+              <span className={styles.focusMeta}>
+                {s.start_date === s.end_date ? formatDate(s.end_date) : `${formatDate(s.start_date)} – ${formatDate(s.end_date)}`}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 
@@ -430,7 +549,7 @@ function EconomyPanel() {
   const today = todayIso()
   const usdQ = useFactor({ factor_id: 'usd_uzs', date_from: daysBefore(today, FACTOR_DAYS), freq: 'day' })
   const ratesQ = useReferenceRates(CBU_BASE_RATE)
-  const usd = usdQ.data
+  const usd = usdQ.data ?? undefined // null: the snapshot has no observed rate (labelled empty state)
   const chart = usd ? seriesChart(usd, 'usd_uzs', 'Kurs') : null
   const last = lastObservation(usd)
   const rate = ratesQ.data ? rateOn(ratesQ.data, today) : undefined

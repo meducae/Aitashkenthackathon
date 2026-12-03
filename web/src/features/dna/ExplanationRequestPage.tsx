@@ -123,7 +123,15 @@ export default function ExplanationRequestPage() {
     )
   }
 
-  const resolved = { ...draft, dataset_id: dataset.dataset_id, product_key: product.product_key }
+  // Without dates the window is the dataset's last observed period, shown in the fields and editable: a judge can run
+  // an explanation at once (the server refuses a unit without an observation there, with its reason).
+  const resolved = {
+    ...draft,
+    dataset_id: dataset.dataset_id,
+    product_key: product.product_key,
+    event_start: draft.event_start ?? dataset.coverage_end ?? null,
+    event_end: draft.event_end ?? dataset.coverage_end ?? null,
+  }
   const unitKnown = resolved.entity_id === null || units.some((u) => u.entity_id === resolved.entity_id)
   const problem = draftProblem(resolved) ?? (unitKnown || unitsQ.isPending ? null : 'Tanlangan birlik bu mahsulotda yo‘q.')
   const offered = offeredPriceTypes(create.error)

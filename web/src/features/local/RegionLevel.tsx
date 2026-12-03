@@ -12,6 +12,7 @@ import { ResultLimitations } from '../shared/ResultLimitations'
 import { regionPriceType, useDistrictObservations, useRegionObservations } from './api'
 import { CityContext } from './CityContext'
 import { DateStrip } from './DateStrip'
+import { DemoPath } from './DemoPath'
 import { decimalToNumber } from './decimal'
 import { districtFile, districtsOf, type DistrictKey } from './districtIndex'
 import type { MapDistrict } from './DistrictMap'
@@ -204,6 +205,7 @@ export function RegionLevel({
               period={period}
               sourceUrl={dataset.source_url}
             />
+            <DemoPath productKey={productKey} productLabel={shortProduct} />
           </aside>
         </div>
 

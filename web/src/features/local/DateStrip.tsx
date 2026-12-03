@@ -2,11 +2,12 @@
  * The date strip: one stop per observed period, nothing in between. A missing week is a visible gap with its count;
  * it is never a stop and never animated as a price. Keyboard: ← → move and select, Home and End jump (radio group).
  */
-import { useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { formatDate } from '../../lib/format'
 import { formatDayMonthUz } from './format'
 import { weeksBetween } from './model'
 import { stepPeriod } from './selection'
+import { revealScrollLeft } from './stripScroll'
 import styles from './Local.module.css'
 
 export interface DateStripProps {
@@ -20,6 +21,16 @@ export interface DateStripProps {
 
 export function DateStrip({ periods, sourceDates, selected, freq, onSelect }: DateStripProps) {
   const refs = useRef(new Map<string, HTMLButtonElement>())
+  const trackRef = useRef<HTMLDivElement>(null)
+  // The checked week (the newest when none is checked, as the tab stop) stays in view when the track overflows. Only
+  // the track scrolls, instantly, never the page; a strip the user scrolled by hand stays until the week changes.
+  const shown = selected ?? periods.at(-1) ?? null
+  useEffect(() => {
+    const track = trackRef.current
+    const stop = shown ? refs.current.get(shown) : undefined
+    if (!track || !stop) return
+    track.scrollLeft = revealScrollLeft(track.scrollLeft, track.clientWidth, stop.offsetLeft, stop.offsetWidth)
+  }, [shown, periods.length])
   const go = (period: string | null) => {
     if (!period) return
     onSelect(period)
@@ -42,7 +53,13 @@ export function DateStrip({ periods, sourceDates, selected, freq, onSelect }: Da
 
   return (
     <div className={styles.strip}>
-      <div role="radiogroup" aria-label="Kuzatuv sanasi" className={styles.stripTrack} onKeyDown={onKeyDown}>
+      <div
+        ref={trackRef}
+        role="radiogroup"
+        aria-label="Kuzatuv sanasi"
+        className={styles.stripTrack}
+        onKeyDown={onKeyDown}
+      >
         {periods.map((period, i) => {
           const gap = freq === 'week' && i > 0 ? weeksBetween(periods[i - 1], period) - 1 : 0
           const day = sourceDates.get(period) ?? period

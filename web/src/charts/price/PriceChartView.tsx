@@ -89,6 +89,11 @@ export interface PriceChartProps {
   onIntervalChange?: (interval: Range) => void
   onMarkerSelect?: (marker: PriceMarker) => void
   decimals?: number
+  /**
+   * What one point of the primary series is, for the summary ("12 ta kuzatuv"). A simulated or computed series passes
+   * its own noun ("hisoblangan nuqta") so it is never called an observation.
+   */
+  pointNoun?: string
   height?: number
 }
 
@@ -119,6 +124,7 @@ function toIso(time: Time): string {
 export default function PriceChartView({
   title,
   showTitle = true,
+  pointNoun = 'kuzatuv',
   series: rawSeries,
   unit,
   disclosure,
@@ -448,7 +454,7 @@ export default function PriceChartView({
         </div>
       </div>
       <VisuallyHidden>
-        {`${observedPoints.length} ta kuzatuv, ${formatDate(observedPoints[0]?.time)}–${formatDate(last?.time)}; oxirgi qiymat ${fmt(last?.value)} ${unitLabel}.`}
+        {`${observedPoints.length} ta ${pointNoun}, ${formatDate(observedPoints[0]?.time)}–${formatDate(last?.time)}; oxirgi qiymat ${fmt(last?.value)} ${unitLabel}.`}
       </VisuallyHidden>
       <figcaption className={styles.caption}>
         Manba: {disclosure.source} · {disclosure.frequency} · {unitLabel}

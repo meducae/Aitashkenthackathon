@@ -368,7 +368,7 @@ export function flowSteps(input: {
  * it structurally.
  */
 export interface ExplanationLike {
-  context: { provenance: string }
+  context: { provenance: string; dataset_id?: string; dataset_label?: string }
   event_start: string
   event_end: string
   observed_change_pct: number
@@ -412,6 +412,8 @@ export function fromExplanation(ex: ExplanationLike) {
         }
   return {
     dataClass: ex.context.provenance,
+    // The chart names its source (directive 11 §20); the grid's periods carry no frequency of their own here.
+    disclosure: ex.context.dataset_label || ex.context.dataset_id ? { source: ex.context.dataset_label ?? ex.context.dataset_id ?? '' } : null,
     unit: price ? (ex.unit_label as string) : PERCENT_FROM_BASE,
     observed,
     expectedPath: expected && expectedPath.some((s) => s.value !== null) ? expectedPath : null,

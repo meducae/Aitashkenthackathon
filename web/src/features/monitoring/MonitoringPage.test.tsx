@@ -220,7 +220,7 @@ describe('MonitoringPage', () => {
     expect(within(leads).getByText('Mahsulot bo‘yicha o‘sish').closest('a')).toBeNull()
     expect(within(leads).getByRole('link', { name: 'Barchasi (40)' }).getAttribute('href')).toMatch(/^\/uzex/)
     const leadsCall = calls.find((u) => u.pathname.endsWith('/surveillance/signals') && !u.searchParams.has('tier'))!
-    expect(leadsCall.searchParams.get('limit')).toBe('8')
+    expect(leadsCall.searchParams.get('limit')).toBe('5')
     expect((await within(leads).findByRole('link', { name: 'Ochiq tekshiruv' })).getAttribute('href')).toBe('/tekshiruvlar/c-open')
     expect(within(leads).getByText(/tartib, ehtimollik emas/)).toBeTruthy()
 
@@ -234,6 +234,22 @@ describe('MonitoringPage', () => {
     expect(within(freshness).getByText('Jadval belgilanmagan')).toBeTruthy()
     // Observed surveillance data is shown as real: no demo badge anywhere.
     expect(screen.queryByText('Namuna maʼlumot')).toBeNull()
+  })
+
+  it('opens with a focus row: the first ongoing episodes and leads as compact cards linking to their series', async () => {
+    stubApi(routes)
+    renderAt('/monitoring')
+    const focus = await screen.findByRole('region', { name: 'Diqqat markazida' })
+    expect((await within(focus).findByRole('link', { name: 'Korxona E1' })).getAttribute('href')).toMatch(/^\/uzex\/E1\?/)
+    expect(plain(within(focus).getByText(/^Jami R /).textContent)).toBe('Jami R +3,10%')
+    expect((await within(focus).findByRole('link', { name: 'Keskin kunlik o‘sish' })).getAttribute('href')).toBe(
+      '/uzex/E1?dataset=uzex_sugar&product=sugar&price_type=range_min&date=2024-01-05',
+    )
+    // A lead without a seller has no series to open.
+    expect(within(focus).getByText('Mahsulot bo‘yicha o‘sish').closest('a')).toBeNull()
+    // Each surveillance figure names its source; observed data carries no demo badge.
+    expect(within(screen.getByLabelText('Monitoring holati')).getAllByText(/^Manba: /)).toHaveLength(2)
+    expect(within(focus).queryByText('Namuna maʼlumot')).toBeNull()
   })
 
   it('opens the market panels on the product in the URL', async () => {
@@ -380,6 +396,17 @@ describe('MonitoringPage', () => {
     renderAt('/monitoring')
     expect(await screen.findByText('Tahliliy snapshot hali qurilmagan')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'CSV faylni tekshirish' }).getAttribute('href')).toBe('/uzex?tab=csv')
+  })
+
+  it('shows the labelled empty state when the snapshot has no exchange rate data (an empty database)', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/observations/factors')
+        ? { status: 422, body: { title: 'Ma’lumot', status: 422, detail: 'Bu omil uchun kuzatilgan rasmiy manba yo‘q: usd_uzs', code: 'no_observed_factor_source' } }
+        : routes(url),
+    )
+    renderAt('/monitoring')
+    expect(await screen.findByText(/kunda kurs kuzatuvi yo‘q\./)).toBeTruthy()
+    expect(screen.queryByText('Kurs yuklanmadi')).toBeNull()
   })
 
   it('shows a panel error without breaking the rest of the page', async () => {
