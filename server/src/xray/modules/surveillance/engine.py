@@ -37,6 +37,8 @@ from xray.contracts.surveillance import EpisodeMode
 ChangeKind = Literal["up", "down", "unchanged", "below_min", "scale_break"]
 WEEKDAY_RULE = "weekday_rule"  # calendar basis when no official schedule is stored
 EpisodeStatus = Literal["ongoing", "closed"]
+# directive 11 §20: the frequency of a series' stored observations (obs.price_observations.freq); every chart states it
+Frequency = Literal["day", "week", "month"]
 HUNDRED = Decimal(100)
 
 
@@ -75,6 +77,9 @@ class DayPoint:
     obs_date: date
     price: Decimal
     observation_ids: tuple[str, ...]
+    # decision 69: a reviewer accepted the scale break into this point as a valid extreme (data's record-decision
+    # queue, meta.quality_findings); the step then counts as a price move
+    reviewed_extreme: bool = False
 
 
 @dataclass
@@ -91,6 +96,7 @@ class Series:
     # price_data_guard: days with several prices where the source publishes one per day; such a day has no point
     conflict_days: tuple[tuple[date, tuple[Decimal, ...], tuple[str, ...]], ...] = ()
     region_label: str | None = None
+    frequency: Frequency = "day"  # the stored observations' frequency (data.SeriesFilter.freq)
 
 
 class TradingCalendar:
@@ -179,7 +185,11 @@ def compute_changes(
             pct, kind = 0.0, "unchanged"
         else:
             pct = pct_change(cur.price, prev.price)
-            if limit is not None and (cur.price >= prev.price * limit or cur.price * limit <= prev.price):
+            if (
+                limit is not None
+                and not cur.reviewed_extreme
+                and (cur.price >= prev.price * limit or cur.price * limit <= prev.price)
+            ):
                 kind = "scale_break"
             else:
                 kind = "below_min" if abs(pct) < min_move_pct else ("up" if pct > 0 else "down")

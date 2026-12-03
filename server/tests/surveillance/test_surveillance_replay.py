@@ -205,3 +205,25 @@ def test_a_scale_break_and_a_conflict_are_said_on_their_day_and_never_rise() -> 
     stored = service.compute_dataset(con, meta, default_rules(), NO_RATES, market_signals=False)
     guard = {d.signal_key for d in stored.signals if d.rule_id == "price_data_guard"}
     assert {x.signal_key for f in out.frames for x in f.signals} == guard and len(guard) == 2
+
+
+def test_a_weekly_series_says_week_and_a_demo_dataset_says_so() -> None:
+    """Directive 11 §20: every chart states its frequency (the stored observations', as loaded) and, for a generated
+    demo dataset (meta.dataset_demo, decision 53), that it is one; an ordinary dataset is never marked demo."""
+    from xray.modules.surveillance import data, service
+    from xray.modules.surveillance.data import SeriesFilter
+
+    days = [MON + timedelta(weeks=i) for i in range(4)]
+    con, ds = _load(_csv([(d, "Delta", p) for d, p in zip(days, ["100", "101", "102", "103"], strict=True)]))
+    meta = data.require_dataset(con, ds)
+    assert service.data_context(meta, None).demo is False
+    [daily] = data.load_series(con, meta, SeriesFilter())
+    query = ReplayQuery(dataset_id=ds, product_key=daily.key.product_key, price_type="range_min")
+    assert [x.frequency for x in replay.replay(con, None, query, default_rules()).series] == ["day"]
+    con.execute("UPDATE obs.price_observations SET freq = 'week' WHERE dataset_id = ?", [ds])
+    con.execute("INSERT INTO meta.dataset_demo VALUES (?, 'test', '1', 'seed')", [ds])
+    meta = data.require_dataset(con, ds)
+    assert data.load_series(con, meta, SeriesFilter()) == []  # the daily rules never read weekly rows as days
+    [weekly] = data.load_series(con, meta, SeriesFilter(freq="week"))
+    assert weekly.frequency == "week" and [p.obs_date for p in weekly.points] == days
+    assert service.data_context(meta, None).demo is True
