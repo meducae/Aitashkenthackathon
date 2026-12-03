@@ -60,6 +60,10 @@ export interface RegionMapProps {
   notes?: readonly string[]
   /** The table's change column (default shown); off when the value itself is the change. */
   changeColumn?: boolean
+  /** A region another view hovers (the terminal's shared hover): outlined on the map, its row marked. */
+  hovered?: string | null
+  /** The region under the pointer, on the map or its table row (null when it leaves), once per change. */
+  onHoverRegion?: (soato: string | null) => void
 }
 
 interface Ranked {
@@ -89,6 +93,8 @@ export function RegionMap({
   missingLabel = 'kuzatuv yo‘q',
   notes = [],
   changeColumn = true,
+  hovered: hoveredElsewhere = null,
+  onHoverRegion,
 }: RegionMapProps) {
   const [failure, setFailure] = useState<string | null>(() => (webglAvailable() ? null : 'Bu brauzerda WebGL yo‘q.'))
   const [verified, setVerified] = useState<boolean | null | undefined>(undefined)
@@ -98,6 +104,12 @@ export function RegionMap({
   const [hoverRow, setHoverRow] = useState<string | null>(null)
   const [focusRow, setFocusRow] = useState<string | null>(null)
   const frame = useRef<HTMLDivElement>(null)
+  const shared = useRef<string | null>(null)
+  const shareHover = (soato: string | null) => {
+    if (shared.current === soato) return
+    shared.current = soato
+    onHoverRegion?.(soato)
+  }
 
   const { regions, ranked, extremes, unmatched, selectable } = useMemo(() => {
     const usable = new Map([...values].filter(([soato, v]) => regionBySoato(soato) && Number.isFinite(v.value)))
@@ -139,7 +151,7 @@ export function RegionMap({
               <RegionMapCanvas
                 regions={regions}
                 selected={selected}
-                focused={hoverRow ?? focusRow}
+                focused={hoverRow ?? focusRow ?? hoveredElsewhere}
                 // As in the table: only a region with a value can be selected, unless the host opens every region.
                 onSelect={(soato) => {
                   if (selectable.has(soato)) onSelect?.(soato)
@@ -147,6 +159,7 @@ export function RegionMap({
                 onHover={(soato, point) => {
                   const el = frame.current
                   setHover(soato && point && el ? { soato, ...point, width: el.clientWidth, height: el.clientHeight } : null)
+                  shareHover(soato)
                 }}
                 onFailure={setFailure}
                 onVerified={setVerified}
@@ -243,8 +256,15 @@ export function RegionMap({
                   key={key.soato}
                   data-selected={isSelected || undefined}
                   className={entry ? undefined : styles.rowEmpty}
-                  onPointerEnter={() => setHoverRow(key.soato)}
-                  onPointerLeave={() => unselectRow(setHoverRow, key.soato)}
+                  data-hovered={key.soato === hoveredElsewhere || undefined}
+                  onPointerEnter={() => {
+                    setHoverRow(key.soato)
+                    shareHover(key.soato)
+                  }}
+                  onPointerLeave={() => {
+                    unselectRow(setHoverRow, key.soato)
+                    shareHover(null)
+                  }}
                 >
                   <th scope="row">{name}</th>
                   {entry ? (

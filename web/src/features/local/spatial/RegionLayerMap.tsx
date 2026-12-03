@@ -8,7 +8,7 @@
 import { useMemo } from 'react'
 import type { Provenance } from '../../../api/generated/contracts'
 import { SegmentedControl, Skeleton } from '../../../design-system/components'
-import { useTerminalState } from '../../../workspace/terminal'
+import { setTerminalHover, useTerminalHover, useTerminalState } from '../../../workspace/terminal'
 import { linkText } from '../format'
 import { RegionMap, type RegionValue } from '../RegionMap'
 import { DEFAULT_LAYER, layerById, layersFor } from './layers/registry'
@@ -29,6 +29,9 @@ export interface RegionLayerMapProps {
 
 export function RegionLayerMap({ query, title, dataClass, tableLayout = 'side' }: RegionLayerMapProps) {
   const [state, update] = useTerminalState()
+  // The shared hover (memory only, never the URL): another view's region, or a district's region; never its own.
+  const hover = useTerminalHover()
+  const hovered = hover && hover.source !== 'map' ? (hover.region ?? hover.district?.slice(0, 4) ?? null) : null
   const asked = layerById(state.layer)
   const layer = asked?.resolution.includes('region') ? asked : DEFAULT_LAYER
   const options = layersFor('region').map((l) => ({ id: l.id, label: l.title }))
@@ -58,6 +61,8 @@ export function RegionLayerMap({ query, title, dataClass, tableLayout = 'side' }
         tableLayout={tableLayout}
         selected={state.region}
         onSelect={(soato) => update({ region: soato, district: null })}
+        hovered={hovered}
+        onHoverRegion={(soato) => setTerminalHover(soato ? { source: 'map', region: soato } : null)}
       />
     </div>
   )
@@ -71,10 +76,12 @@ interface LayerValuesMapProps {
   tableLayout: 'below' | 'side'
   selected: string | null
   onSelect: (soato: string) => void
+  hovered: string | null
+  onHoverRegion: (soato: string | null) => void
 }
 
 /** One layer's values on the map; keyed by the layer id, so the layer's provider hook keeps its order. */
-function LayerValuesMap({ layer, query, title, dataClass, tableLayout, selected, onSelect }: LayerValuesMapProps) {
+function LayerValuesMap({ layer, query, title, dataClass, tableLayout, selected, onSelect, hovered, onHoverRegion }: LayerValuesMapProps) {
   const shown = layer.useValues(query)
   const values = useMemo(() => {
     const out = new Map<string, RegionValue>()
@@ -109,6 +116,8 @@ function LayerValuesMap({ layer, query, title, dataClass, tableLayout, selected,
         missingLabel={layer.missing.label}
         notes={[layer.method, diverging ? `${scope} Nol o‘rtadagi rangda.` : scope]}
         changeColumn={!diverging}
+        hovered={hovered}
+        onHoverRegion={onHoverRegion}
       />
     </>
   )

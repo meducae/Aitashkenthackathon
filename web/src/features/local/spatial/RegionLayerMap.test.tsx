@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
+import { setTerminalHover, useTerminalHover, type TerminalHover } from '../../../workspace/terminal'
 import { NARXSTAT, NARXSTAT_KEY, regionsResult } from '../fixtures.test-helpers'
 import { RegionLayerMap } from './RegionLayerMap'
 import TerminalMapPanel from './TerminalMapPanel'
@@ -11,9 +12,10 @@ import TerminalMapPanel from './TerminalMapPanel'
 // The canvas is a lazy chunk; the table and the legend are what these tests read.
 configure({ asyncUtilTimeout: 5000 })
 
-const seen = { search: '' }
+const seen: { search: string; hover: TerminalHover | null } = { search: '', hover: null }
 function Probe() {
   seen.search = useLocation().search
+  seen.hover = useTerminalHover()
   return null
 }
 const where = () => new URLSearchParams(seen.search)
@@ -55,6 +57,7 @@ const headers = (t: HTMLElement) => within(t).getAllByRole('columnheader').map((
 
 afterEach(() => {
   cleanup()
+  setTerminalHover(null)
   vi.unstubAllGlobals()
 })
 
@@ -83,6 +86,21 @@ describe('RegionLayerMap', () => {
     fireEvent.click(within(t).getByRole('button', { name: 'Buxoro' }))
     expect(Object.fromEntries(where())).toEqual({ region: '1706' })
     expect(within(await table()).getByRole('button', { name: 'Buxoro' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('shares its hover with the other views and marks the region another view hovers', async () => {
+    renderAt('/monitoring')
+    const t = await table()
+    const andijon = within(t).getByRole('button', { name: 'Andijon' }).closest('tr')!
+    fireEvent.pointerEnter(andijon)
+    expect(seen.hover).toEqual({ source: 'map', region: '1703' })
+    fireEvent.pointerLeave(andijon)
+    expect(seen.hover).toBeNull()
+    // A chart's district: its region is marked; the map never follows its own hover.
+    act(() => setTerminalHover({ source: 'chart', district: '1706204' }))
+    expect(within(t).getByRole('button', { name: 'Buxoro' }).closest('tr')!.getAttribute('data-hovered')).toBe('true')
+    act(() => setTerminalHover({ source: 'map', region: '1703' }))
+    expect(t.querySelector('tr[data-hovered]')).toBeNull()
   })
 
   it('marks a region without a value «ma’lumot yo‘q»', async () => {
