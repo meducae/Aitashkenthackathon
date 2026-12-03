@@ -362,6 +362,38 @@ describe('MonitoringPage', () => {
     expect(calls.some((u) => u.pathname.endsWith('/price-episodes') && u.searchParams.get('dataset_id') === 'uzex_sugar')).toBe(false)
   })
 
+  it('opens map-first: the selection, then the map with the signal queue beside it, and the rest under «Batafsil»', async () => {
+    stubApi(routes)
+    renderAt('/monitoring')
+    const map = await screen.findByRole('region', { name: 'Hududlar xaritasi' })
+    const queue = await screen.findByRole('region', { name: 'Tekshiruv ustuvorliklari' })
+    const details = screen.getByRole('region', { name: 'Batafsil' })
+    const selection = screen.getByRole('group', { name: 'Tanlov' })
+    const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(before(selection, map)).toBe(true)
+    expect(before(map, queue) && !details.contains(queue)).toBe(true)
+    expect(before(queue, details)).toBe(true)
+    // The market panels, the market watch and the episodes sit under «Batafsil».
+    expect(details.contains(await screen.findByRole('region', { name: 'Hududlar bo‘yicha narx: Shakar' }))).toBe(true)
+    expect(details.contains(screen.getByRole('region', { name: 'Davom etayotgan o‘sish epizodlari' }))).toBe(true)
+  })
+
+  it('chooses the product and the region in the selection row, into the shared state the map and panels read', async () => {
+    const user = userEvent.setup()
+    const calls = stubApi(routes)
+    renderAt('/monitoring')
+    const selection = await screen.findByRole('group', { name: 'Tanlov' })
+    await user.click(within(selection).getByRole('button', { name: /Mahsulot/ }))
+    await user.click(await screen.findByRole('option', { name: 'Olma' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?product_key=apples%7E53b11850'))
+    await waitFor(() =>
+      expect(calls.filter((u) => u.pathname.endsWith('/observations/regions')).at(-1)?.searchParams.get('product_key')).toBe('apples~53b11850'),
+    )
+    await user.click(within(selection).getByRole('button', { name: /Hudud/ }))
+    await user.click(await screen.findByRole('option', { name: 'Toshkent shahri' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?product_key=apples%7E53b11850&region=1726'))
+  })
+
   it('never shows the previous dataset’s rows or totals as the next one’s while it loads', async () => {
     const user = userEvent.setup()
     const cement = { ...DATASETS.find((d) => d.dataset_id === 'uzex_sugar')!, dataset_id: 'uzex_cement', label: 'Sement savdolari' }

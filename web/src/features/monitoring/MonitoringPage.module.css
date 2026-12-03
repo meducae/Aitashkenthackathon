@@ -268,3 +268,50 @@
 .focusMeta {
   font-size: var(--tz-text-xs);
 }
+
+/* The selection row: the product and region every panel below follows (directive 12 §3). No container of its own. */
+.selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tz-space-3);
+}
+
+.selectionField {
+  min-width: 14rem;
+}
+
+/* The first screen: the 3D map as the dominant canvas, about two thirds, with the investigation queue beside it. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+  align-items: start;
+  gap: var(--tz-space-4);
+}
+
+.heroMap,
+.heroQueue {
+  min-width: 0;
+}
+
+/* Below 1024 px the queue follows the map (the phone order: selection, map, queue). */
+@media (max-width: 1023.98px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* «Batafsil»: everything that is not the first screen, in the directive's order. A heading, not a card. */
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-3);
+  margin-top: var(--tz-space-6);
+  min-width: 0;
+}
+
+.detailsTitle {
+  margin: 0;
+  font: var(--tz-type-headline);
+  color: var(--tz-color-ink);
+}
