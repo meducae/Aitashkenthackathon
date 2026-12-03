@@ -1,0 +1,791 @@
+{
+ "$defs": {
+  "AdjustmentStep": {
+   "properties": {
+    "order": {
+     "minimum": 1,
+     "title": "Order",
+     "type": "integer"
+    },
+    "kind": {
+     "enum": [
+      "source_price",
+      "unit_normalization",
+      "currency_conversion",
+      "vat",
+      "comparison",
+      "price_level",
+      "geography",
+      "logistics",
+      "quality"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "side": {
+     "enum": [
+      "domestic",
+      "foreign",
+      "both"
+     ],
+     "title": "Side",
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "applied",
+      "not_applied",
+      "caveat"
+     ],
+     "title": "Status",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "input_value": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Input Value"
+    },
+    "factor": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Factor"
+    },
+    "output_value": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Output Value"
+    },
+    "unit": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Unit"
+    },
+    "source": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source"
+    },
+    "note_uz": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Note Uz"
+    }
+   },
+   "required": [
+    "order",
+    "kind",
+    "side",
+    "status",
+    "label_uz"
+   ],
+   "title": "AdjustmentStep",
+   "type": "object"
+  },
+  "BenchmarkComparison": {
+   "properties": {
+    "comparison_id": {
+     "title": "Comparison Id",
+     "type": "string"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "demo": {
+     "title": "Demo",
+     "type": "boolean"
+    },
+    "country": {
+     "enum": [
+      "UZ",
+      "KZ",
+      "KG",
+      "RU",
+      "TJ"
+     ],
+     "title": "Country",
+     "type": "string"
+    },
+    "country_label_uz": {
+     "title": "Country Label Uz",
+     "type": "string"
+    },
+    "period": {
+     "format": "date",
+     "title": "Period",
+     "type": "string"
+    },
+    "comparison_unit": {
+     "enum": [
+      "kg",
+      "l",
+      "pcs"
+     ],
+     "title": "Comparison Unit",
+     "type": "string"
+    },
+    "domestic": {
+     "$ref": "#/$defs/PriceSide"
+    },
+    "foreign": {
+     "$ref": "#/$defs/PriceSide"
+    },
+    "foreign_price_uzs": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Foreign Price Uzs"
+    },
+    "difference_uzs": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Difference Uzs"
+    },
+    "difference_pct": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Difference Pct"
+    },
+    "price_level_ratio": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Price Level Ratio"
+    },
+    "eligible": {
+     "title": "Eligible",
+     "type": "boolean"
+    },
+    "reasons": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Reasons",
+     "type": "array"
+    },
+    "steps": {
+     "items": {
+      "$ref": "#/$defs/AdjustmentStep"
+     },
+     "title": "Steps",
+     "type": "array"
+    },
+    "limitations": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Limitations",
+     "type": "array"
+    },
+    "match": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/MatchRef"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "context_note_uz": {
+     "default": "Taqqoslash kontekst uchun, xulosa emas: farqni logistika, sifat, soliq, bozor tuzilmasi, davr va mavsum farqlari ham tushuntirishi mumkin. Xorijiy narxning pastligi ichki narx haqida hukm chiqarish uchun asos bo‘lmaydi.",
+     "title": "Context Note Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "comparison_id",
+    "data_class",
+    "demo",
+    "country",
+    "country_label_uz",
+    "period",
+    "comparison_unit",
+    "domestic",
+    "foreign",
+    "eligible",
+    "steps"
+   ],
+   "title": "BenchmarkComparison",
+   "type": "object"
+  },
+  "IntlSourceInfo": {
+   "properties": {
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "source_id": {
+     "title": "Source Id",
+     "type": "string"
+    },
+    "label": {
+     "title": "Label",
+     "type": "string"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "demo": {
+     "title": "Demo",
+     "type": "boolean"
+    },
+    "attribution_uz": {
+     "title": "Attribution Uz",
+     "type": "string"
+    },
+    "source_url": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source Url"
+    },
+    "terms_url": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Terms Url"
+    },
+    "licence": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Licence"
+    }
+   },
+   "required": [
+    "dataset_id",
+    "source_id",
+    "label",
+    "data_class",
+    "demo",
+    "attribution_uz"
+   ],
+   "title": "IntlSourceInfo",
+   "type": "object"
+  },
+  "MatchRef": {
+   "properties": {
+    "match_id": {
+     "title": "Match Id",
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "approved",
+      "needs_review",
+      "rejected"
+     ],
+     "title": "Status",
+     "type": "string"
+    },
+    "origin": {
+     "enum": [
+      "curated",
+      "analyst"
+     ],
+     "title": "Origin",
+     "type": "string"
+    },
+    "basis_uz": {
+     "title": "Basis Uz",
+     "type": "string"
+    },
+    "spec_notes": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Spec Notes",
+     "type": "array"
+    },
+    "decided_at": {
+     "anyOf": [
+      {
+       "format": "date-time",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Decided At"
+    }
+   },
+   "required": [
+    "match_id",
+    "status",
+    "origin",
+    "basis_uz"
+   ],
+   "title": "MatchRef",
+   "type": "object"
+  },
+  "MethodInfo": {
+   "properties": {
+    "method_id": {
+     "title": "Method Id",
+     "type": "string"
+    },
+    "version": {
+     "title": "Version",
+     "type": "string"
+    },
+    "description_uz": {
+     "title": "Description Uz",
+     "type": "string"
+    },
+    "parameters": {
+     "additionalProperties": true,
+     "title": "Parameters",
+     "type": "object"
+    },
+    "requirements": {
+     "additionalProperties": {
+      "type": "string"
+     },
+     "title": "Requirements",
+     "type": "object"
+    }
+   },
+   "required": [
+    "method_id",
+    "version",
+    "description_uz"
+   ],
+   "title": "MethodInfo",
+   "type": "object"
+  },
+  "PendingMatch": {
+   "description": "A foreign item with verified data whose match to this product waits for review or was rejected.",
+   "properties": {
+    "match_id": {
+     "title": "Match Id",
+     "type": "string"
+    },
+    "country": {
+     "enum": [
+      "UZ",
+      "KZ",
+      "KG",
+      "RU",
+      "TJ"
+     ],
+     "title": "Country",
+     "type": "string"
+    },
+    "source_id": {
+     "title": "Source Id",
+     "type": "string"
+    },
+    "foreign_item": {
+     "title": "Foreign Item",
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "approved",
+      "needs_review",
+      "rejected"
+     ],
+     "title": "Status",
+     "type": "string"
+    },
+    "reason_uz": {
+     "title": "Reason Uz",
+     "type": "string"
+    }
+   },
+   "required": [
+    "match_id",
+    "country",
+    "source_id",
+    "foreign_item",
+    "status",
+    "reason_uz"
+   ],
+   "title": "PendingMatch",
+   "type": "object"
+  },
+  "PriceSide": {
+   "description": "One side of a comparison, as its source states it, and its price per comparison unit in its own currency.",
+   "properties": {
+    "side": {
+     "enum": [
+      "domestic",
+      "foreign"
+     ],
+     "title": "Side",
+     "type": "string"
+    },
+    "data_class": {
+     "$ref": "#/$defs/Provenance"
+    },
+    "demo": {
+     "title": "Demo",
+     "type": "boolean"
+    },
+    "dataset_id": {
+     "title": "Dataset Id",
+     "type": "string"
+    },
+    "dataset_label": {
+     "title": "Dataset Label",
+     "type": "string"
+    },
+    "country": {
+     "enum": [
+      "UZ",
+      "KZ",
+      "KG",
+      "RU",
+      "TJ"
+     ],
+     "title": "Country",
+     "type": "string"
+    },
+    "geography_id": {
+     "title": "Geography Id",
+     "type": "string"
+    },
+    "geography_label": {
+     "title": "Geography Label",
+     "type": "string"
+    },
+    "geography_level": {
+     "enum": [
+      "national",
+      "city",
+      "region"
+     ],
+     "title": "Geography Level",
+     "type": "string"
+    },
+    "item_label": {
+     "title": "Item Label",
+     "type": "string"
+    },
+    "product_key": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Product Key"
+    },
+    "price_type": {
+     "title": "Price Type",
+     "type": "string"
+    },
+    "market_type": {
+     "enum": [
+      "retail",
+      "wholesale"
+     ],
+     "title": "Market Type",
+     "type": "string"
+    },
+    "period": {
+     "format": "date",
+     "title": "Period",
+     "type": "string"
+    },
+    "freq": {
+     "const": "month",
+     "title": "Freq",
+     "type": "string"
+    },
+    "published_price": {
+     "title": "Published Price",
+     "type": "string"
+    },
+    "published_unit": {
+     "title": "Published Unit",
+     "type": "string"
+    },
+    "currency": {
+     "title": "Currency",
+     "type": "string"
+    },
+    "price_per_unit": {
+     "title": "Price Per Unit",
+     "type": "string"
+    },
+    "observations": {
+     "title": "Observations",
+     "type": "integer"
+    },
+    "observation_ids": {
+     "items": {
+      "type": "string"
+     },
+     "maxItems": 50,
+     "title": "Observation Ids",
+     "type": "array"
+    },
+    "source_url": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source Url"
+    },
+    "source_file_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source File Id"
+    },
+    "source_line": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Source Line"
+    },
+    "vat_inclusion": {
+     "enum": [
+      "stated_included",
+      "stated_excluded",
+      "not_stated"
+     ],
+     "title": "Vat Inclusion",
+     "type": "string"
+    }
+   },
+   "required": [
+    "side",
+    "data_class",
+    "demo",
+    "dataset_id",
+    "dataset_label",
+    "country",
+    "geography_id",
+    "geography_label",
+    "geography_level",
+    "item_label",
+    "price_type",
+    "market_type",
+    "period",
+    "freq",
+    "published_price",
+    "published_unit",
+    "currency",
+    "price_per_unit",
+    "observations",
+    "vat_inclusion"
+   ],
+   "title": "PriceSide",
+   "type": "object"
+  },
+  "Provenance": {
+   "description": "Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.\n\nGroups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,\naggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.\nsynthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only\nas calibration targets or parameters, with lineage.",
+   "enum": [
+    "observed_public",
+    "observed_authorized",
+    "aggregated_observations",
+    "estimated_parameters",
+    "synthetic_evaluation",
+    "simulation_output"
+   ],
+   "title": "Provenance",
+   "type": "string"
+  }
+ },
+ "properties": {
+  "kind": {
+   "const": "intl.benchmark",
+   "default": "intl.benchmark",
+   "title": "Kind",
+   "type": "string"
+  },
+  "product_id": {
+   "title": "Product Id",
+   "type": "string"
+  },
+  "product_label": {
+   "title": "Product Label",
+   "type": "string"
+  },
+  "snapshot_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Snapshot Id"
+  },
+  "requested_period": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Requested Period"
+  },
+  "comparisons": {
+   "items": {
+    "$ref": "#/$defs/BenchmarkComparison"
+   },
+   "title": "Comparisons",
+   "type": "array"
+  },
+  "pending_review": {
+   "items": {
+    "$ref": "#/$defs/PendingMatch"
+   },
+   "title": "Pending Review",
+   "type": "array"
+  },
+  "sources": {
+   "items": {
+    "$ref": "#/$defs/IntlSourceInfo"
+   },
+   "title": "Sources",
+   "type": "array"
+  },
+  "method": {
+   "$ref": "#/$defs/MethodInfo"
+  },
+  "limitations": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Limitations",
+   "type": "array"
+  },
+  "computed_at": {
+   "format": "date-time",
+   "title": "Computed At",
+   "type": "string"
+  }
+ },
+ "required": [
+  "product_id",
+  "product_label",
+  "comparisons",
+  "method",
+  "computed_at"
+ ],
+ "title": "IntlBenchmarkOut",
+ "type": "object"
+}

@@ -12186,6 +12186,232 @@
     }
    }
   },
+  "/api/v1/intl/benchmarks": {
+   "get": {
+    "tags": [
+     "intl"
+    ],
+    "summary": "Xalqaro narx taqqoslashi: bitta mahsulot, bitta oy (kontekst, xulosa emas)",
+    "operationId": "get_benchmarks_api_v1_intl_benchmarks_get",
+    "parameters": [
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64,
+       "title": "Product Id"
+      }
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Period"
+      }
+     },
+     {
+      "name": "country",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "UZ",
+         "KZ",
+         "KG",
+         "RU",
+         "TJ"
+        ],
+        "type": "string"
+       },
+       "maxItems": 4,
+       "title": "Country"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IntlBenchmarkOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/intl/matches": {
+   "get": {
+    "tags": [
+     "intl"
+    ],
+    "summary": "Xorijiy tovar moslashtirishlari va qarorlari",
+    "operationId": "get_matches_api_v1_intl_matches_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "approved",
+          "needs_review",
+          "rejected"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Id"
+      }
+     },
+     {
+      "name": "source_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Source Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ProductMatchOut"
+         },
+         "title": "Response Get Matches Api V1 Intl Matches Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/intl/matches/{match_id}/decisions": {
+   "post": {
+    "tags": [
+     "intl"
+    ],
+    "summary": "Moslashtirish bo‘yicha qaror (keyingi snapshotdan kuchga kiradi)",
+    "operationId": "post_decision_api_v1_intl_matches__match_id__decisions_post",
+    "parameters": [
+     {
+      "name": "match_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Match Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MatchDecisionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProductMatchOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/public/highlights": {
    "get": {
     "tags": [
@@ -12298,6 +12524,127 @@
  },
  "components": {
   "schemas": {
+   "AdjustmentStep": {
+    "properties": {
+     "order": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Order"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "source_price",
+       "unit_normalization",
+       "currency_conversion",
+       "vat",
+       "comparison",
+       "price_level",
+       "geography",
+       "logistics",
+       "quality"
+      ],
+      "title": "Kind"
+     },
+     "side": {
+      "type": "string",
+      "enum": [
+       "domestic",
+       "foreign",
+       "both"
+      ],
+      "title": "Side"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "applied",
+       "not_applied",
+       "caveat"
+      ],
+      "title": "Status"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "input_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Input Value"
+     },
+     "factor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Factor"
+     },
+     "output_value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Output Value"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "note_uz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "order",
+     "kind",
+     "side",
+     "status",
+     "label_uz"
+    ],
+    "title": "AdjustmentStep"
+   },
    "AdminPasswordReset": {
     "properties": {
      "new_password": {
@@ -13808,6 +14155,155 @@
      "source"
     ],
     "title": "BehaviourSource"
+   },
+   "BenchmarkComparison": {
+    "properties": {
+     "comparison_id": {
+      "type": "string",
+      "title": "Comparison Id"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo"
+     },
+     "country": {
+      "type": "string",
+      "enum": [
+       "UZ",
+       "KZ",
+       "KG",
+       "RU",
+       "TJ"
+      ],
+      "title": "Country"
+     },
+     "country_label_uz": {
+      "type": "string",
+      "title": "Country Label Uz"
+     },
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "comparison_unit": {
+      "type": "string",
+      "enum": [
+       "kg",
+       "l",
+       "pcs"
+      ],
+      "title": "Comparison Unit"
+     },
+     "domestic": {
+      "$ref": "#/components/schemas/PriceSide"
+     },
+     "foreign": {
+      "$ref": "#/components/schemas/PriceSide"
+     },
+     "foreign_price_uzs": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Foreign Price Uzs"
+     },
+     "difference_uzs": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Difference Uzs"
+     },
+     "difference_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Difference Pct"
+     },
+     "price_level_ratio": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Level Ratio"
+     },
+     "eligible": {
+      "type": "boolean",
+      "title": "Eligible"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/AdjustmentStep"
+      },
+      "type": "array",
+      "title": "Steps"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     },
+     "match": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MatchRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "context_note_uz": {
+      "type": "string",
+      "title": "Context Note Uz",
+      "default": "Taqqoslash kontekst uchun, xulosa emas: farqni logistika, sifat, soliq, bozor tuzilmasi, davr va mavsum farqlari ham tushuntirishi mumkin. Xorijiy narxning pastligi ichki narx haqida hukm chiqarish uchun asos bo‘lmaydi."
+     }
+    },
+    "type": "object",
+    "required": [
+     "comparison_id",
+     "data_class",
+     "demo",
+     "country",
+     "country_label_uz",
+     "period",
+     "comparison_unit",
+     "domestic",
+     "foreign",
+     "eligible",
+     "steps"
+    ],
+    "title": "BenchmarkComparison"
    },
    "BenchmarkDefinition": {
     "properties": {
@@ -23554,6 +24050,162 @@
     ],
     "title": "IntegritySignalOut"
    },
+   "IntlBenchmarkOut": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "const": "intl.benchmark",
+      "title": "Kind",
+      "default": "intl.benchmark"
+     },
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "product_label": {
+      "type": "string",
+      "title": "Product Label"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "requested_period": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Requested Period"
+     },
+     "comparisons": {
+      "items": {
+       "$ref": "#/components/schemas/BenchmarkComparison"
+      },
+      "type": "array",
+      "title": "Comparisons"
+     },
+     "pending_review": {
+      "items": {
+       "$ref": "#/components/schemas/PendingMatch"
+      },
+      "type": "array",
+      "title": "Pending Review"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/IntlSourceInfo"
+      },
+      "type": "array",
+      "title": "Sources"
+     },
+     "method": {
+      "$ref": "#/components/schemas/MethodInfo"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     },
+     "computed_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Computed At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "product_label",
+     "comparisons",
+     "method",
+     "computed_at"
+    ],
+    "title": "IntlBenchmarkOut"
+   },
+   "IntlSourceInfo": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo"
+     },
+     "attribution_uz": {
+      "type": "string",
+      "title": "Attribution Uz"
+     },
+     "source_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Url"
+     },
+     "terms_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terms Url"
+     },
+     "licence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Licence"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "source_id",
+     "label",
+     "data_class",
+     "demo",
+     "attribution_uz"
+    ],
+    "title": "IntlSourceInfo"
+   },
    "JobOut": {
     "properties": {
      "id": {
@@ -25063,6 +25715,139 @@
     ],
     "title": "MarketEventSource",
     "description": "What to normalize. Exactly one origin with its reference; an analyst interval names the series itself."
+   },
+   "MatchDecisionIn": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "approved",
+       "needs_review",
+       "rejected"
+      ],
+      "title": "Decision"
+     },
+     "reason_uz": {
+      "type": "string",
+      "maxLength": 2000,
+      "minLength": 10,
+      "title": "Reason Uz"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "decision",
+     "reason_uz"
+    ],
+    "title": "MatchDecisionIn",
+    "description": "An analyst's reason is shown with the match in every benchmark, so it is held to the same rule (422)."
+   },
+   "MatchDecisionOut": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "approved",
+       "needs_review",
+       "rejected"
+      ],
+      "title": "Decision"
+     },
+     "reason_uz": {
+      "type": "string",
+      "title": "Reason Uz"
+     },
+     "origin": {
+      "type": "string",
+      "enum": [
+       "curated",
+       "analyst"
+      ],
+      "title": "Origin"
+     },
+     "decided_by": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided By"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "reason_uz",
+     "origin",
+     "at"
+    ],
+    "title": "MatchDecisionOut"
+   },
+   "MatchRef": {
+    "properties": {
+     "match_id": {
+      "type": "string",
+      "title": "Match Id"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "approved",
+       "needs_review",
+       "rejected"
+      ],
+      "title": "Status"
+     },
+     "origin": {
+      "type": "string",
+      "enum": [
+       "curated",
+       "analyst"
+      ],
+      "title": "Origin"
+     },
+     "basis_uz": {
+      "type": "string",
+      "title": "Basis Uz"
+     },
+     "spec_notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Spec Notes"
+     },
+     "decided_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "match_id",
+     "status",
+     "origin",
+     "basis_uz"
+    ],
+    "title": "MatchRef"
    },
    "MatrixCell": {
     "properties": {
@@ -28163,6 +28948,57 @@
     ],
     "title": "PathPoint"
    },
+   "PendingMatch": {
+    "properties": {
+     "match_id": {
+      "type": "string",
+      "title": "Match Id"
+     },
+     "country": {
+      "type": "string",
+      "enum": [
+       "UZ",
+       "KZ",
+       "KG",
+       "RU",
+       "TJ"
+      ],
+      "title": "Country"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "foreign_item": {
+      "type": "string",
+      "title": "Foreign Item"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "approved",
+       "needs_review",
+       "rejected"
+      ],
+      "title": "Status"
+     },
+     "reason_uz": {
+      "type": "string",
+      "title": "Reason Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "match_id",
+     "country",
+     "source_id",
+     "foreign_item",
+     "status",
+     "reason_uz"
+    ],
+    "title": "PendingMatch",
+    "description": "A foreign item with verified data whose match to this product waits for review or was rejected."
+   },
    "PermissionOut": {
     "properties": {
      "code": {
@@ -28460,6 +29296,193 @@
     ],
     "title": "PriceScenarioRequest"
    },
+   "PriceSide": {
+    "properties": {
+     "side": {
+      "type": "string",
+      "enum": [
+       "domestic",
+       "foreign"
+      ],
+      "title": "Side"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "dataset_label": {
+      "type": "string",
+      "title": "Dataset Label"
+     },
+     "country": {
+      "type": "string",
+      "enum": [
+       "UZ",
+       "KZ",
+       "KG",
+       "RU",
+       "TJ"
+      ],
+      "title": "Country"
+     },
+     "geography_id": {
+      "type": "string",
+      "title": "Geography Id"
+     },
+     "geography_label": {
+      "type": "string",
+      "title": "Geography Label"
+     },
+     "geography_level": {
+      "type": "string",
+      "enum": [
+       "national",
+       "city",
+       "region"
+      ],
+      "title": "Geography Level"
+     },
+     "item_label": {
+      "type": "string",
+      "title": "Item Label"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "market_type": {
+      "type": "string",
+      "enum": [
+       "retail",
+       "wholesale"
+      ],
+      "title": "Market Type"
+     },
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "freq": {
+      "type": "string",
+      "const": "month",
+      "title": "Freq"
+     },
+     "published_price": {
+      "type": "string",
+      "title": "Published Price"
+     },
+     "published_unit": {
+      "type": "string",
+      "title": "Published Unit"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "price_per_unit": {
+      "type": "string",
+      "title": "Price Per Unit"
+     },
+     "observations": {
+      "type": "integer",
+      "title": "Observations"
+     },
+     "observation_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Observation Ids"
+     },
+     "source_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Url"
+     },
+     "source_file_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source File Id"
+     },
+     "source_line": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Line"
+     },
+     "vat_inclusion": {
+      "type": "string",
+      "enum": [
+       "stated_included",
+       "stated_excluded",
+       "not_stated"
+      ],
+      "title": "Vat Inclusion"
+     }
+    },
+    "type": "object",
+    "required": [
+     "side",
+     "data_class",
+     "demo",
+     "dataset_id",
+     "dataset_label",
+     "country",
+     "geography_id",
+     "geography_label",
+     "geography_level",
+     "item_label",
+     "price_type",
+     "market_type",
+     "period",
+     "freq",
+     "published_price",
+     "published_unit",
+     "currency",
+     "price_per_unit",
+     "observations",
+     "vat_inclusion"
+    ],
+    "title": "PriceSide",
+    "description": "One side of a comparison, as its source states it, and its price per comparison unit in its own currency."
+   },
    "PriceTypeOut": {
     "properties": {
      "price_type": {
@@ -28671,6 +29694,128 @@
      "reason"
     ],
     "title": "PriorityContributor"
+   },
+   "ProductMatchOut": {
+    "properties": {
+     "match_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Match Id"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "country": {
+      "type": "string",
+      "enum": [
+       "UZ",
+       "KZ",
+       "KG",
+       "RU",
+       "TJ"
+      ],
+      "title": "Country"
+     },
+     "foreign_item": {
+      "type": "string",
+      "title": "Foreign Item"
+     },
+     "foreign_unit": {
+      "type": "string",
+      "title": "Foreign Unit"
+     },
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "domestic_dataset_id": {
+      "type": "string",
+      "title": "Domestic Dataset Id"
+     },
+     "domestic_spec_label": {
+      "type": "string",
+      "title": "Domestic Spec Label"
+     },
+     "domestic_price_type": {
+      "type": "string",
+      "title": "Domestic Price Type"
+     },
+     "comparison_unit": {
+      "type": "string",
+      "enum": [
+       "kg",
+       "l",
+       "pcs"
+      ],
+      "title": "Comparison Unit"
+     },
+     "basis_uz": {
+      "type": "string",
+      "title": "Basis Uz"
+     },
+     "spec_notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Spec Notes"
+     },
+     "origin": {
+      "type": "string",
+      "enum": [
+       "curated",
+       "analyst"
+      ],
+      "title": "Origin"
+     },
+     "definition_sha256": {
+      "type": "string",
+      "title": "Definition Sha256"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "approved",
+       "needs_review",
+       "rejected"
+      ],
+      "title": "Status"
+     },
+     "history": {
+      "items": {
+       "$ref": "#/components/schemas/MatchDecisionOut"
+      },
+      "type": "array",
+      "title": "History"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "match_id",
+     "source_id",
+     "country",
+     "foreign_item",
+     "foreign_unit",
+     "product_id",
+     "domestic_dataset_id",
+     "domestic_spec_label",
+     "domestic_price_type",
+     "comparison_unit",
+     "basis_uz",
+     "spec_notes",
+     "origin",
+     "definition_sha256",
+     "status",
+     "history",
+     "created_at"
+    ],
+    "title": "ProductMatchOut"
    },
    "ProductMismatchSpec": {
     "properties": {

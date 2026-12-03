@@ -7,7 +7,7 @@ Drafted on session/intl with down_revision "0009" (the head of platform/v1 on 20
 down_revision to the head of the day at merge. Independent of 0010 and 0011.
 
 Revision ID: 0012
-Revises: 0009
+Revises: 0010
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "0012"
-down_revision = "0009"
+down_revision = "0010"
 branch_labels = None
 depends_on = None
 

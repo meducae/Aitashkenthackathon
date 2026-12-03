@@ -2415,3 +2415,175 @@ export interface CounterfactualCompareRequest {
   product_key?: string | null;
   tolerance_pp?: number;
 }
+
+/**
+ * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
+ *
+ * Groups, controls and baselines are single-class. Observed-family inputs (observed_public, observed_authorized,
+ * aggregated_observations) may feed one explanation with lineage; its outputs are estimated_parameters.
+ * synthetic_evaluation and simulation_output never enter an observed analysis; observed data enters a simulation only
+ * as calibration targets or parameters, with lineage.
+ */
+export interface IntlBenchmarkOut {
+  kind?: "intl.benchmark";
+  product_id: string;
+  product_label: string;
+  snapshot_id?: string | null;
+  requested_period?: string | null;
+  comparisons: BenchmarkComparison[];
+  pending_review?: PendingMatch[];
+  sources?: IntlSourceInfo[];
+  method: MethodInfo;
+  limitations?: string[];
+  computed_at: string;
+}
+export interface BenchmarkComparison {
+  comparison_id: string;
+  data_class: Provenance;
+  demo: boolean;
+  country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+  country_label_uz: string;
+  period: string;
+  comparison_unit: "kg" | "l" | "pcs";
+  domestic: PriceSide;
+  foreign: PriceSide;
+  foreign_price_uzs?: string | null;
+  difference_uzs?: string | null;
+  difference_pct?: number | null;
+  price_level_ratio?: number | null;
+  eligible: boolean;
+  reasons?: string[];
+  steps: AdjustmentStep[];
+  limitations?: string[];
+  match?: MatchRef | null;
+  context_note_uz?: string;
+}
+/**
+ * One side of a comparison, as its source states it, and its price per comparison unit in its own currency.
+ */
+export interface PriceSide {
+  side: "domestic" | "foreign";
+  data_class: Provenance;
+  demo: boolean;
+  dataset_id: string;
+  dataset_label: string;
+  country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+  geography_id: string;
+  geography_label: string;
+  geography_level: "national" | "city" | "region";
+  item_label: string;
+  product_key?: string | null;
+  price_type: string;
+  market_type: "retail" | "wholesale";
+  period: string;
+  freq: "month";
+  published_price: string;
+  published_unit: string;
+  currency: string;
+  price_per_unit: string;
+  observations: number;
+  /**
+   * @maxItems 50
+   */
+  observation_ids?: string[];
+  source_url?: string | null;
+  source_file_id?: string | null;
+  source_line?: number | null;
+  vat_inclusion: "stated_included" | "stated_excluded" | "not_stated";
+}
+export interface AdjustmentStep {
+  order: number;
+  kind:
+    | "source_price"
+    | "unit_normalization"
+    | "currency_conversion"
+    | "vat"
+    | "comparison"
+    | "price_level"
+    | "geography"
+    | "logistics"
+    | "quality";
+  side: "domestic" | "foreign" | "both";
+  status: "applied" | "not_applied" | "caveat";
+  label_uz: string;
+  input_value?: string | null;
+  factor?: string | null;
+  output_value?: string | null;
+  unit?: string | null;
+  source?: string | null;
+  note_uz?: string | null;
+}
+export interface MatchRef {
+  match_id: string;
+  status: "approved" | "needs_review" | "rejected";
+  origin: "curated" | "analyst";
+  basis_uz: string;
+  spec_notes?: string[];
+  decided_at?: string | null;
+}
+/**
+ * A foreign item with verified data whose match to this product waits for review or was rejected.
+ */
+export interface PendingMatch {
+  match_id: string;
+  country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+  source_id: string;
+  foreign_item: string;
+  status: "approved" | "needs_review" | "rejected";
+  reason_uz: string;
+}
+export interface IntlSourceInfo {
+  dataset_id: string;
+  source_id: string;
+  label: string;
+  data_class: Provenance;
+  demo: boolean;
+  attribution_uz: string;
+  source_url?: string | null;
+  terms_url?: string | null;
+  licence?: string | null;
+}
+export interface ProductMatchOut {
+  match_id: string;
+  source_id: string;
+  country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+  foreign_item: string;
+  foreign_unit: string;
+  product_id: string;
+  domestic_dataset_id: string;
+  domestic_spec_label: string;
+  domestic_price_type: string;
+  comparison_unit: "kg" | "l" | "pcs";
+  basis_uz: string;
+  spec_notes: string[];
+  origin: "curated" | "analyst";
+  definition_sha256: string;
+  status: "approved" | "needs_review" | "rejected";
+  history: MatchDecisionOut[];
+  created_at: string;
+}
+export interface MatchDecisionOut {
+  decision: "approved" | "needs_review" | "rejected";
+  reason_uz: string;
+  origin: "curated" | "analyst";
+  decided_by?: string | null;
+  at: string;
+}
+
+
+export interface IntlBenchmarkRequest {
+  product_id: string;
+  period?: string | null;
+  /**
+   * @maxItems 4
+   */
+  country?: ("UZ" | "KZ" | "KG" | "RU" | "TJ")[];
+}
+
+/**
+ * An analyst's reason is shown with the match in every benchmark, so it is held to the same rule (422).
+ */
+export interface MatchDecisionIn {
+  decision: "approved" | "needs_review" | "rejected";
+  reason_uz: string;
+}

@@ -30,9 +30,11 @@ from __future__ import annotations
 
 import duckdb
 
-CONTRACT_VERSION = "2.5.0"
+from xray.contracts.intl import INTL_SNAPSHOT_DDL, INTL_SNAPSHOT_SCHEMA
 
-SCHEMAS = ("meta", "raw", "norm", "ana", "ref", "retail", "fiscal", "obs")
+CONTRACT_VERSION = "2.6.0"
+
+SCHEMAS = ("meta", "raw", "norm", "ana", "ref", "retail", "fiscal", "obs", INTL_SNAPSHOT_SCHEMA)
 
 DDL: tuple[str, ...] = (
     # ------------------------------------------------------------------------------------------------ meta
@@ -279,6 +281,8 @@ DDL: tuple[str, ...] = (
         checked_on DATE NOT NULL, contracts_listed INTEGER, unmapped_listed INTEGER, observed_from DATE,
         observed_to DATE, datasets JSON NOT NULL, note_uz VARCHAR NOT NULL)""",
 )
+# 2.6.0 (directive 09 §6.7): the international benchmark's snapshot tables, owned by session intl.
+DDL = DDL + INTL_SNAPSHOT_DDL
 
 
 def create_contract_tables(con: duckdb.DuckDBPyConnection) -> None:

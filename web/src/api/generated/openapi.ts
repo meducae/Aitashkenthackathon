@@ -2983,6 +2983,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/intl/benchmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xalqaro narx taqqoslashi: bitta mahsulot, bitta oy (kontekst, xulosa emas) */
+        get: operations["get_benchmarks_api_v1_intl_benchmarks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/intl/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xorijiy tovar moslashtirishlari va qarorlari */
+        get: operations["get_matches_api_v1_intl_matches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/intl/matches/{match_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Moslashtirish bo‘yicha qaror (keyingi snapshotdan kuchga kiradi) */
+        post: operations["post_decision_api_v1_intl_matches__match_id__decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/highlights": {
         parameters: {
             query?: never;
@@ -3038,6 +3089,40 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdjustmentStep */
+        AdjustmentStep: {
+            /** Order */
+            order: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "source_price" | "unit_normalization" | "currency_conversion" | "vat" | "comparison" | "price_level" | "geography" | "logistics" | "quality";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "domestic" | "foreign" | "both";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "applied" | "not_applied" | "caveat";
+            /** Label Uz */
+            label_uz: string;
+            /** Input Value */
+            input_value?: string | null;
+            /** Factor */
+            factor?: string | null;
+            /** Output Value */
+            output_value?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Note Uz */
+            note_uz?: string | null;
+        };
         /** AdminPasswordReset */
         AdminPasswordReset: {
             /** New Password */
@@ -3488,6 +3573,55 @@ export interface components {
             identifiability: string | null;
             /** Source */
             source: string | null;
+        };
+        /** BenchmarkComparison */
+        BenchmarkComparison: {
+            /** Comparison Id */
+            comparison_id: string;
+            data_class: components["schemas"]["Provenance"];
+            /** Demo */
+            demo: boolean;
+            /**
+             * Country
+             * @enum {string}
+             */
+            country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+            /** Country Label Uz */
+            country_label_uz: string;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /**
+             * Comparison Unit
+             * @enum {string}
+             */
+            comparison_unit: "kg" | "l" | "pcs";
+            domestic: components["schemas"]["PriceSide"];
+            foreign: components["schemas"]["PriceSide"];
+            /** Foreign Price Uzs */
+            foreign_price_uzs?: string | null;
+            /** Difference Uzs */
+            difference_uzs?: string | null;
+            /** Difference Pct */
+            difference_pct?: number | null;
+            /** Price Level Ratio */
+            price_level_ratio?: number | null;
+            /** Eligible */
+            eligible: boolean;
+            /** Reasons */
+            reasons?: string[];
+            /** Steps */
+            steps: components["schemas"]["AdjustmentStep"][];
+            /** Limitations */
+            limitations?: string[];
+            match?: components["schemas"]["MatchRef"] | null;
+            /**
+             * Context Note Uz
+             * @default Taqqoslash kontekst uchun, xulosa emas: farqni logistika, sifat, soliq, bozor tuzilmasi, davr va mavsum farqlari ham tushuntirishi mumkin. Xorijiy narxning pastligi ichki narx haqida hukm chiqarish uchun asos bo‘lmaydi.
+             */
+            context_note_uz: string;
         };
         /**
          * BenchmarkDefinition
@@ -6706,6 +6840,57 @@ export interface components {
             /** Resolved At */
             resolved_at: string | null;
         };
+        /** IntlBenchmarkOut */
+        IntlBenchmarkOut: {
+            /**
+             * Kind
+             * @default intl.benchmark
+             * @constant
+             */
+            kind: "intl.benchmark";
+            /** Product Id */
+            product_id: string;
+            /** Product Label */
+            product_label: string;
+            /** Snapshot Id */
+            snapshot_id?: string | null;
+            /** Requested Period */
+            requested_period?: string | null;
+            /** Comparisons */
+            comparisons: components["schemas"]["BenchmarkComparison"][];
+            /** Pending Review */
+            pending_review?: components["schemas"]["PendingMatch"][];
+            /** Sources */
+            sources?: components["schemas"]["IntlSourceInfo"][];
+            method: components["schemas"]["MethodInfo"];
+            /** Limitations */
+            limitations?: string[];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+        };
+        /** IntlSourceInfo */
+        IntlSourceInfo: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Source Id */
+            source_id: string;
+            /** Label */
+            label: string;
+            data_class: components["schemas"]["Provenance"];
+            /** Demo */
+            demo: boolean;
+            /** Attribution Uz */
+            attribution_uz: string;
+            /** Source Url */
+            source_url?: string | null;
+            /** Terms Url */
+            terms_url?: string | null;
+            /** Licence */
+            licence?: string | null;
+        };
         /** JobOut */
         JobOut: {
             /** Id */
@@ -7162,6 +7347,62 @@ export interface components {
             market_id?: string | null;
             /** Note */
             note?: string | null;
+        };
+        /**
+         * MatchDecisionIn
+         * @description An analyst's reason is shown with the match in every benchmark, so it is held to the same rule (422).
+         */
+        MatchDecisionIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "needs_review" | "rejected";
+            /** Reason Uz */
+            reason_uz: string;
+        };
+        /** MatchDecisionOut */
+        MatchDecisionOut: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "needs_review" | "rejected";
+            /** Reason Uz */
+            reason_uz: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "curated" | "analyst";
+            /** Decided By */
+            decided_by?: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /** MatchRef */
+        MatchRef: {
+            /** Match Id */
+            match_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "needs_review" | "rejected";
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "curated" | "analyst";
+            /** Basis Uz */
+            basis_uz: string;
+            /** Spec Notes */
+            spec_notes?: string[];
+            /** Decided At */
+            decided_at?: string | null;
         };
         /** MatrixCell */
         MatrixCell: {
@@ -8173,6 +8414,30 @@ export interface components {
             /** Change Replicates */
             change_replicates: number;
         };
+        /**
+         * PendingMatch
+         * @description A foreign item with verified data whose match to this product waits for review or was rejected.
+         */
+        PendingMatch: {
+            /** Match Id */
+            match_id: string;
+            /**
+             * Country
+             * @enum {string}
+             */
+            country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+            /** Source Id */
+            source_id: string;
+            /** Foreign Item */
+            foreign_item: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "needs_review" | "rejected";
+            /** Reason Uz */
+            reason_uz: string;
+        };
         /** PermissionOut */
         PermissionOut: {
             /** Code */
@@ -8297,6 +8562,82 @@ export interface components {
              */
             use_history_threshold: boolean;
         };
+        /**
+         * PriceSide
+         * @description One side of a comparison, as its source states it, and its price per comparison unit in its own currency.
+         */
+        PriceSide: {
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "domestic" | "foreign";
+            data_class: components["schemas"]["Provenance"];
+            /** Demo */
+            demo: boolean;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Dataset Label */
+            dataset_label: string;
+            /**
+             * Country
+             * @enum {string}
+             */
+            country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+            /** Geography Id */
+            geography_id: string;
+            /** Geography Label */
+            geography_label: string;
+            /**
+             * Geography Level
+             * @enum {string}
+             */
+            geography_level: "national" | "city" | "region";
+            /** Item Label */
+            item_label: string;
+            /** Product Key */
+            product_key?: string | null;
+            /** Price Type */
+            price_type: string;
+            /**
+             * Market Type
+             * @enum {string}
+             */
+            market_type: "retail" | "wholesale";
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /**
+             * Freq
+             * @constant
+             */
+            freq: "month";
+            /** Published Price */
+            published_price: string;
+            /** Published Unit */
+            published_unit: string;
+            /** Currency */
+            currency: string;
+            /** Price Per Unit */
+            price_per_unit: string;
+            /** Observations */
+            observations: number;
+            /** Observation Ids */
+            observation_ids?: string[];
+            /** Source Url */
+            source_url?: string | null;
+            /** Source File Id */
+            source_file_id?: string | null;
+            /** Source Line */
+            source_line?: number | null;
+            /**
+             * Vat Inclusion
+             * @enum {string}
+             */
+            vat_inclusion: "stated_included" | "stated_excluded" | "not_stated";
+        };
         /** PriceTypeOut */
         PriceTypeOut: {
             /** Price Type */
@@ -8377,6 +8718,61 @@ export interface components {
             period_end: string | null;
             /** Reason */
             reason: string;
+        };
+        /** ProductMatchOut */
+        ProductMatchOut: {
+            /**
+             * Match Id
+             * Format: uuid
+             */
+            match_id: string;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Country
+             * @enum {string}
+             */
+            country: "UZ" | "KZ" | "KG" | "RU" | "TJ";
+            /** Foreign Item */
+            foreign_item: string;
+            /** Foreign Unit */
+            foreign_unit: string;
+            /** Product Id */
+            product_id: string;
+            /** Domestic Dataset Id */
+            domestic_dataset_id: string;
+            /** Domestic Spec Label */
+            domestic_spec_label: string;
+            /** Domestic Price Type */
+            domestic_price_type: string;
+            /**
+             * Comparison Unit
+             * @enum {string}
+             */
+            comparison_unit: "kg" | "l" | "pcs";
+            /** Basis Uz */
+            basis_uz: string;
+            /** Spec Notes */
+            spec_notes: string[];
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "curated" | "analyst";
+            /** Definition Sha256 */
+            definition_sha256: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approved" | "needs_review" | "rejected";
+            /** History */
+            history: components["schemas"]["MatchDecisionOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** ProductMismatchSpec */
         ProductMismatchSpec: {
@@ -10789,6 +11185,7 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type AdjustmentStep = components['schemas']['AdjustmentStep'];
 export type AdminPasswordReset = components['schemas']['AdminPasswordReset'];
 export type AdminUserCreate = components['schemas']['AdminUserCreate'];
 export type AdminUserOut = components['schemas']['AdminUserOut'];
@@ -10812,6 +11209,7 @@ export type AxisScale = components['schemas']['AxisScale'];
 export type AxisSpec = components['schemas']['AxisSpec'];
 export type BaselinePeriod = components['schemas']['BaselinePeriod'];
 export type BehaviourSource = components['schemas']['BehaviourSource'];
+export type BenchmarkComparison = components['schemas']['BenchmarkComparison'];
 export type BenchmarkDefinition = components['schemas']['BenchmarkDefinition'];
 export type BenchmarkExclusion = components['schemas']['BenchmarkExclusion'];
 export type BenchmarkMember = components['schemas']['BenchmarkMember'];
@@ -10945,6 +11343,8 @@ export type IngestionErrorOut = components['schemas']['IngestionErrorOut'];
 export type IngestionRunDetail = components['schemas']['IngestionRunDetail'];
 export type IngestionRunOut = components['schemas']['IngestionRunOut'];
 export type IntegritySignalOut = components['schemas']['IntegritySignalOut'];
+export type IntlBenchmarkOut = components['schemas']['IntlBenchmarkOut'];
+export type IntlSourceInfo = components['schemas']['IntlSourceInfo'];
 export type JobOut = components['schemas']['JobOut'];
 export type JobRef = components['schemas']['JobRef'];
 export type KeyMetricBlock = components['schemas']['KeyMetricBlock'];
@@ -10960,6 +11360,9 @@ export type MapEntryIn = components['schemas']['MapEntryIn'];
 export type MappingVersion = components['schemas']['MappingVersion'];
 export type MarketEvent = components['schemas']['MarketEvent'];
 export type MarketEventSource = components['schemas']['MarketEventSource'];
+export type MatchDecisionIn = components['schemas']['MatchDecisionIn'];
+export type MatchDecisionOut = components['schemas']['MatchDecisionOut'];
+export type MatchRef = components['schemas']['MatchRef'];
 export type MatrixCell = components['schemas']['MatrixCell'];
 export type MatrixResponse = components['schemas']['MatrixResponse'];
 export type MatrixRow = components['schemas']['MatrixRow'];
@@ -11015,6 +11418,7 @@ export type ParameterSetOut = components['schemas']['ParameterSetOut'];
 export type PasswordChangeIn = components['schemas']['PasswordChangeIn'];
 export type PathContribution = components['schemas']['PathContribution'];
 export type PathPoint = components['schemas']['PathPoint'];
+export type PendingMatch = components['schemas']['PendingMatch'];
 export type PermissionOut = components['schemas']['PermissionOut'];
 export type PopulationSpec = components['schemas']['PopulationSpec'];
 export type PriceDecision = components['schemas']['PriceDecision'];
@@ -11022,10 +11426,12 @@ export type PriceLeadershipSpec = components['schemas']['PriceLeadershipSpec'];
 export type PriceLevelIn = components['schemas']['PriceLevelIn'];
 export type PriceMeasure = components['schemas']['PriceMeasure'];
 export type PriceScenarioRequest = components['schemas']['PriceScenarioRequest'];
+export type PriceSide = components['schemas']['PriceSide'];
 export type PriceTypeOut = components['schemas']['PriceTypeOut'];
 export type PricingSpec = components['schemas']['PricingSpec'];
 export type PriorityAssessment = components['schemas']['PriorityAssessment'];
 export type PriorityContributor = components['schemas']['PriorityContributor'];
+export type ProductMatchOut = components['schemas']['ProductMatchOut'];
 export type ProductMismatchSpec = components['schemas']['ProductMismatchSpec'];
 export type PromotionRecord = components['schemas']['PromotionRecord'];
 export type PromotionSpec = components['schemas']['PromotionSpec'];
@@ -17132,6 +17538,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_benchmarks_api_v1_intl_benchmarks_get: {
+        parameters: {
+            query: {
+                product_id: string;
+                period?: string | null;
+                country?: ("UZ" | "KZ" | "KG" | "RU" | "TJ")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntlBenchmarkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_matches_api_v1_intl_matches_get: {
+        parameters: {
+            query?: {
+                status?: ("approved" | "needs_review" | "rejected") | null;
+                product_id?: string | null;
+                source_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMatchOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_decision_api_v1_intl_matches__match_id__decisions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                match_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMatchOut"];
                 };
             };
             /** @description Validation Error */

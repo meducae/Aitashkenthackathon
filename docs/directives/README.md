@@ -261,8 +261,9 @@ The user's orders of 2026-12-03, verbatim: "intro pagedagi frame shart emas o'tk
     animation is also used where it fits: as the national-context hero beside the sign-in form (the intro's final pose,
     with a slow idle light sweep from `timeline.ts`'s `sampleRest`, played by an additive engine method that leaves the
     `/` sequence byte-identical; off under reduced motion), as a still in the workspace's
-    first-load state, and in the "Ma’lumot va metodologiya" header; never on dense analytical screens, never reading as
-    a UZEX or state service, the footer disclaimer kept, the WebGL code lazy.
+    first-load state; never on dense analytical screens, never reading as a UZEX or state service, the footer
+    disclaimer kept, the WebGL code lazy. Not on the methodology page: inside the workspace the emblem above our own
+    method would read as a state seal (2026-12-03, sessions landing and web, accepted by the lead).
 
 56. **UI after the user's order of 2026-12-03 (it supersedes decision 28's flattened workspace radii).** Verbatim: "UI
     boyicha max ultracode ishlasin session qaysi bo'lsa ham va shapelarni uzexfinaldan corner radiusdan olishi kerak
