@@ -7,7 +7,6 @@
  * sample through the same services, each marked "Namuna maʼlumot" (README decision 53); no panel mixes the two.
  */
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import type { DataFreshnessOut } from '../../api/generated/openapi'
 import { useAuth } from '../../app/auth'
@@ -47,15 +46,15 @@ import {
   episodeHref,
   freshnessStatus,
   lastObservation,
-  parseMonitoringParams,
+  monitoringSelection,
   sampleCases,
   seriesLabel,
   signalHref,
   surveillancePool,
-  toMonitoringParams,
   type MonitoringParams,
 } from './model'
 import styles from './MonitoringPage.module.css'
+import { useTerminalState } from '../../workspace/terminal'
 
 // The market ticker (directive 11 §8), loaded on its own so the page's chunk does not carry it; read only here.
 const MarketTicker = lazy(() => import('../ticker/MarketTicker').then((m) => ({ default: m.MarketTickerStandalone })))
@@ -82,10 +81,17 @@ interface Surveillance {
 }
 
 export default function MonitoringPage() {
-  const [params, setParams] = useSearchParams()
-  const filters = parseMonitoringParams(params)
+  // One state for the page and its map (decision 62); legacy keys (`dataset`, `eval`, `product`) are read as theirs.
+  const [terminal, updateTerminal] = useTerminalState()
+  const filters = monitoringSelection(terminal)
   const update = (change: Partial<MonitoringParams>) =>
-    setParams(toMonitoringParams({ ...filters, ...change }), { replace: true })
+    updateTerminal(
+      {
+        ...(change.dataset !== undefined && { dataset_id: change.dataset }),
+        ...(change.product !== undefined && { product_key: change.product }),
+      },
+      { history: 'replace' },
+    )
   const { can } = useAuth()
   const datasetsQ = useDatasets()
   const { pool, demo } = surveillancePool(datasetsQ.data ?? [], filters.synthetic)
