@@ -40,5 +40,6 @@ npm run gen:api                                        # regenerate web types fr
 - Do not present the product as a UZEX or state service.
 - The organizer registry is fictional sample data of exchange (wholesale) deals: label it on every surface and never
   call its prices retail prices. Never mix provenance classes in one analysis (`docs/architecture/CONTRACTS.md`).
-- Every number shown comes from an analytics service over the current snapshot; no hard-coded values or mock data
-  outside tests.
+- Every number shown comes from an analytics service over the current snapshot; no hard-coded values. Where real data
+  is missing, a labelled synthetic demo dataset is used (README decision 53), never presented as real; no other mock
+  data outside tests.

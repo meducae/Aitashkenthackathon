@@ -88,6 +88,16 @@ describe('CasePage', () => {
     expect(await within(dialog).findByText('Bu holatga o‘tib bo‘lmaydi.', { exact: false })).toBeTruthy()
   })
 
+  it('lets a supervisor outside the case write only the review comment', async () => {
+    stubApi({ ...ROUTES, '/api/v1/cases/c-1': { body: { ...DETAIL, permissions: ['decide'] } } })
+    renderPage()
+    await screen.findByRole('heading', { level: 1, name: DETAIL.title })
+    expect(screen.getByRole('button', { name: 'Izoh qo‘shish' })).toBeTruthy()
+    expect(screen.getAllByText('Nazoratchi izohi').length).toBeGreaterThan(0) // the only kind offered (review R2)
+    expect(screen.queryByText('Muqobil izoh')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tuzatish' })).toBeNull()
+  })
+
   it('offers no editing on a read-only case', async () => {
     stubApi({ ...ROUTES, '/api/v1/cases/c-1': { body: { ...DETAIL, permissions: [], allowed_transitions: [] } } })
     renderPage()
@@ -219,6 +229,7 @@ describe('CasePage', () => {
     renderPage()
     expect(await screen.findByText('Gipoteza ko‘rib chiqildi')).toBeTruthy()
     expect(screen.getByText('Tashqi hujjat')).toBeTruthy()
+    expect(screen.getByText('tahlilchi e’lon qilgan sinf')).toBeTruthy() // the analyst declared it (review I1)
     fireEvent.click(screen.getByRole('button', { name: 'Ko‘rish' }))
     expect(await screen.findByText('aksiya.pdf')).toBeTruthy()
     expect(screen.getByText('f'.repeat(64))).toBeTruthy()

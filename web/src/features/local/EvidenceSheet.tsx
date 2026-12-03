@@ -19,7 +19,7 @@ import { useLineages, type LineageOut } from '../shared/sourcesApi'
 import { decimalToNumber, decimalsEqual, subtractDecimal } from './decimal'
 import type { DistrictKey } from './districts'
 import { DIRECTION_MARK, ROUNDING_RULE, changeSpoken, formatChange, exactText, formatDayMonthUz, formatDayUz, formatPrice } from './format'
-import { displayChange, displayValue, publishedBasis, weeksBetween, type DisplayChange, type DistrictObservation } from './model'
+import { displayChange, displayValue, labelledIndices, publishedBasis, weeksBetween, type DisplayChange, type DistrictObservation } from './model'
 import styles from './Local.module.css'
 
 export interface EvidenceSheetProps {
@@ -154,6 +154,7 @@ function SeriesChart({ series, published, period, unit, label }: SeriesChartProp
     return { day, time: Date.parse(`${day}T00:00:00Z`), period: r.period, value: displayValue(r, published).value }
   })
   const times = points.map((p) => p.time)
+  const labelTimes = labelledIndices(points.length, points.findIndex((p) => p.period === period)).map((i) => times[i])
   const data: unknown[] = []
   points.forEach((p, i) => {
     const prev = series[i - 1]
@@ -182,7 +183,10 @@ function SeriesChart({ series, published, period, unit, label }: SeriesChartProp
           max: Math.max(...times) + 2 * DAY_MS,
           axisLabel: {
             color: theme.textMuted,
-            customValues: times,
+            // A tick at every observed week; dates for the selected week and every k-th week from it. hideOverlap only
+            // guards a very narrow frame.
+            customValues: labelTimes,
+            hideOverlap: true,
             formatter: (v: number) => formatDayMonthUz(new Date(v).toISOString().slice(0, 10)),
           },
           axisTick: { customValues: times },

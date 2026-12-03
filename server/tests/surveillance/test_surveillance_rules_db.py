@@ -115,3 +115,14 @@ def test_a_version_an_analyst_created_stays_active(conn: Connection) -> None:
     rows = _rows(conn)
     assert rows["custom-1"][1] is True and rows[CURRENT][1] is False
     assert load_active_rules(conn).f("price_episode", "min_move_pct") == 0.5
+
+
+def test_seeding_counts_only_what_it_inserted(conn: Connection) -> None:
+    """The count is the rows actually inserted, then none (never a negative count from rowcount -1)."""
+    from sqlalchemy import func
+
+    before = conn.execute(select(func.count()).select_from(ana.monitoring_rules)).scalar_one()
+    inserted = seed_default_rules(conn)
+    after = conn.execute(select(func.count()).select_from(ana.monitoring_rules)).scalar_one()
+    assert inserted == after - before >= 1  # at least price_episode, which the fixture removed
+    assert seed_default_rules(conn) == 0

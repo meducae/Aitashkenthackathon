@@ -64,7 +64,23 @@ interface Call {
   body: unknown
 }
 
-function stubApi(options: { configured?: boolean; stream?: () => ReadableStream<Uint8Array>; onCancel?: () => void } = {}) {
+const PERSISTED = (question: string, n: number) => [
+  { id: `q${n}`, seq: 2 * n - 1, role: 'user', text: question, blocks: [], mode: 'standard', created_at: '2026-12-02T09:42:00Z' },
+  { id: `a${n}`, seq: 2 * n, role: 'assistant', text: null, blocks: BLOCKS, run_id: RUN_ID, mode: 'standard', created_at: '2026-12-02T09:42:00Z' },
+]
+
+function stubApi(
+  options: {
+    configured?: boolean
+    stream?: () => ReadableStream<Uint8Array>
+    onCancel?: () => void
+    turns?: unknown[]
+    /** The server refuses the question with this status before any run starts. */
+    refuse?: number
+    /** Stored results are answered only once this settles. */
+    resultsGate?: Promise<void>
+  } = {},
+) {
   const calls: Call[] = []
   let asked = false
   const json = (body: unknown, status = 200) =>
@@ -101,7 +117,9 @@ function stubApi(options: { configured?: boolean; stream?: () => ReadableStream<
           state: { dataset_id: 'uzex_weekly_quotes', product_keys: ['sugar~3d8a3875'] },
           created_at: '2026-12-02T09:42:00Z',
           updated_at: '2026-12-02T09:42:08Z',
-          turns: asked
+          turns: options.turns
+            ? options.turns
+            : asked
             ? [
                 { id: 't1', seq: 1, role: 'user', text: 'Shakar narxi qanday o‘zgardi?', blocks: [], mode: 'standard', created_at: '2026-12-02T09:42:00Z' },
                 { id: 't2', seq: 2, role: 'assistant', text: null, blocks: BLOCKS, run_id: RUN_ID, mode: 'standard', created_at: '2026-12-02T09:42:00Z' },
@@ -110,6 +128,7 @@ function stubApi(options: { configured?: boolean; stream?: () => ReadableStream<
         })
       }
       if (p === `/sessions/${SESSION_ID}/turns` && method === 'POST') {
+        if (options.refuse) return json({ title: 'Rad etildi', status: options.refuse, detail: 'Kunlik limit tugadi.', code: 'budget_exhausted' }, options.refuse)
         asked = true
         return new Response((options.stream ?? (() => sseBody(recorded)))(), { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
       }
@@ -118,6 +137,7 @@ function stubApi(options: { configured?: boolean; stream?: () => ReadableStream<
         return json({ id: RUN_ID, status: 'cancelled' })
       }
       if (p.startsWith('/results/')) {
+        await options.resultsGate
         const found = RESULTS[decodeURIComponent(p.slice('/results/'.length))]
         return found ? json(found) : json({ title: 'Topilmadi', status: 404, detail: 'Natija topilmadi.', code: 'result_not_found' }, 404)
       }
@@ -153,6 +173,7 @@ describe('AnalystPage', () => {
     const calls = stubApi()
     const user = userEvent.setup()
     renderPage()
+    expect(await screen.findByRole('navigation', { name: 'Tahlil sessiyalari' })).toBeTruthy() // open on the start screen
 
     expect(await screen.findByText('Shakar narxi qanday o‘zgardi?')).toBeTruthy()
     expect(screen.getByText(/Hozircha mumkin emas: Soliq fiskal cheklari/)).toBeTruthy()
@@ -197,6 +218,7 @@ describe('AnalystPage', () => {
     let release: (text: string) => void = () => {}
     const hold = new Promise<string>((resolve) => (release = resolve))
     const calls = stubApi({
+      turns: PERSISTED('Uzoq tahlil', 1), // the server's copy of this very run (same run id)
       stream: () => sseBody(started, hold),
       onCancel: () => release(`event: run.cancelled\ndata: ${JSON.stringify({ type: 'run.cancelled', run_id: RUN_ID, reason: 'user', finished_at: '2026-12-02T09:42:03Z' })}\n\n`),
     })
@@ -210,6 +232,24 @@ describe('AnalystPage', () => {
     expect(await screen.findAllByText(/Tahlil to‘xtatildi/)).toHaveLength(2) // the notice and the live announcement
     expect(screen.queryByRole('button', { name: 'To‘xtatish' })).toBeNull()
     expect(calls.some((c) => c.method === 'POST' && c.path === `/runs/${RUN_ID}/cancel`)).toBe(true)
+    // the streamed run replaces its persisted copy: the question is listed once, so there is nothing to move between
+    expect(screen.queryByRole('navigation', { name: 'Sessiyadagi savollar' })).toBeNull()
+    expect(screen.getAllByRole('heading', { level: 2, name: 'Uzoq tahlil' })).toHaveLength(1)
+  })
+
+  it('keeps an earlier answer listed when a question is refused before its run starts', async () => {
+    const legacy = PERSISTED('Oldingi savol', 1).map((t) => (t.role === 'assistant' ? { ...t, run_id: null } : t))
+    stubApi({ turns: legacy, refuse: 429 })
+    const user = userEvent.setup()
+    renderPage(`/ai-analyst/${SESSION_ID}`)
+    expect(await screen.findByRole('heading', { level: 2, name: 'Oldingi savol' })).toBeTruthy()
+    await user.type(screen.getByRole('textbox', { name: 'Savol' }), 'Yangi savol')
+    await send(user)
+    expect(await screen.findByText(/Kunlik limit tugadi/)).toBeTruthy()
+    // the refused question has no run id, so no persisted answer is taken for its copy
+    const nav = screen.getByRole('navigation', { name: 'Sessiyadagi savollar' })
+    expect(within(nav).getByRole('button', { name: /Oldingi savol/ })).toBeTruthy()
+    expect(within(nav).getByRole('button', { name: /Yangi savol/ })).toBeTruthy()
   })
 
   it('explains a missing API key and disables the composer', async () => {
@@ -255,5 +295,75 @@ describe('block registry', () => {
     expect(screen.getByText('Tahlil uchun shart bajarilmagan')).toBeTruthy()
     expect(screen.getByText('Kuzatilgan fakt')).toBeTruthy()
     expect(screen.getByText('Ma’lumot yo‘q')).toBeTruthy()
+  })
+})
+
+describe('research canvas', () => {
+  it('lays out the answer by intent and opens a block in the inspector', async () => {
+    stubApi({ turns: PERSISTED('Shakar narxi qanday o‘zgardi?', 1) })
+    const user = userEvent.setup()
+    renderPage(`/ai-analyst/${SESSION_ID}`)
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Shakar narxi qanday o‘zgardi?' })).toBeTruthy()
+    // the chart cites an observations.series result: a price answer with the chart as the dominant panel
+    expect(await screen.findByText('Narx harakati')).toBeTruthy()
+    const dominant = screen.getByRole('group', { name: 'Asosiy panel' })
+    expect(within(dominant).getByRole('img', { name: /Shakar \(TS-2\): haftalik birja kotirovkasi/ })).toBeTruthy()
+    expect(within(screen.getByRole('group', { name: 'Asosiy ko‘rsatkichlar' })).getByRole('region', { name: 'Oxirgi haftadagi kotirovka' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Cheklovlar' })).toBeTruthy()
+    expect(screen.queryByRole('group', { name: 'Qo‘shimcha panellar' })).toBeNull() // empty regions take no space
+
+    const inspector = screen.getByRole('complementary', { name: 'Dalillar va manbalar' })
+    expect(within(inspector).getByText('Butun javob')).toBeTruthy()
+    const metric = screen.getByRole('region', { name: 'Oxirgi haftadagi kotirovka' })
+    await user.click(within(metric).getByRole('button', { name: 'Dalillarini inspektorda ko‘rsatish' }))
+    expect(within(inspector).getByText('Ko‘rsatkich: Oxirgi haftadagi kotirovka')).toBeTruthy()
+    await waitFor(() => expect(within(inspector).getByText(SERIES_ID)).toBeTruthy())
+    expect(within(metric).getByRole('button', { name: 'Inspektorda butun javobni ko‘rsatish' }).getAttribute('aria-pressed')).toBe('true')
+
+    await user.click(within(inspector).getByRole('button', { name: 'Butun javob' }))
+    expect(within(inspector).queryByText('Ko‘rsatkich: Oxirgi haftadagi kotirovka')).toBeNull()
+  })
+
+  it('lays out a saved answer once, after its dominant panel’s kind is known', async () => {
+    let release: () => void = () => {}
+    stubApi({ turns: PERSISTED('Shakar narxi qanday o‘zgardi?', 1), resultsGate: new Promise<void>((resolve) => (release = resolve)) })
+    const { container } = renderPage(`/ai-analyst/${SESSION_ID}`)
+    expect(await screen.findByRole('heading', { level: 2, name: 'Shakar narxi qanday o‘zgardi?' })).toBeTruthy()
+    // no general layout is shown first: the canvas waits, marked busy, while the kind is unknown
+    expect(container.querySelector('[aria-busy="true"]')).toBeTruthy()
+    expect(container.querySelector('[data-intent]')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Xulosa' })).toBeNull()
+    release()
+    expect(await screen.findByText('Narx harakati')).toBeTruthy()
+    expect(container.querySelector('[data-intent]')?.getAttribute('data-intent')).toBe('price')
+    expect(screen.getByRole('group', { name: 'Xulosa' })).toBeTruthy()
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull()
+  })
+
+  it('moves between the session’s questions and collapses the session rail', async () => {
+    stubApi({ turns: [...PERSISTED('Birinchi savol', 1), ...PERSISTED('Ikkinchi savol', 2)] })
+    const user = userEvent.setup()
+    renderPage(`/ai-analyst/${SESSION_ID}`)
+
+    const nav = await screen.findByRole('navigation', { name: 'Sessiyadagi savollar' })
+    expect(screen.getByRole('heading', { level: 2, name: 'Ikkinchi savol' })).toBeTruthy() // the latest by default
+    // a block opened in the inspector belongs to its question: moving to another question shows the whole answer
+    const inspector = screen.getByRole('complementary', { name: 'Dalillar va manbalar' })
+    const metric = await screen.findByRole('region', { name: 'Oxirgi haftadagi kotirovka' })
+    await user.click(within(metric).getByRole('button', { name: 'Dalillarini inspektorda ko‘rsatish' }))
+    expect(within(inspector).getByText('Ko‘rsatkich: Oxirgi haftadagi kotirovka')).toBeTruthy()
+    await user.click(within(nav).getByRole('button', { name: /Birinchi savol/ }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Birinchi savol' })).toBeTruthy()
+    expect(within(inspector).getByText('Butun javob')).toBeTruthy()
+    expect(within(inspector).queryByText('Ko‘rsatkich: Oxirgi haftadagi kotirovka')).toBeNull()
+    expect(within(nav).getByRole('button', { name: /Birinchi savol/ }).getAttribute('aria-current')).toBe('true')
+
+    // an open session folds the rail so the canvas gets the width; the toggle opens and folds it
+    expect(screen.queryByRole('navigation', { name: 'Tahlil sessiyalari' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Sessiyalar ro‘yxatini ko‘rsatish' }))
+    expect(screen.getByRole('navigation', { name: 'Tahlil sessiyalari' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Sessiyalar ro‘yxatini yashirish' }))
+    expect(screen.queryByRole('navigation', { name: 'Tahlil sessiyalari' })).toBeNull()
   })
 })

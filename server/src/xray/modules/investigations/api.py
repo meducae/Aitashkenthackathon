@@ -25,7 +25,7 @@ from types import MappingProxyType
 from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import Connection
+from sqlalchemy import Connection, select
 
 from xray.contracts.investigations import (
     CaseCreate,
@@ -42,6 +42,7 @@ from xray.contracts.investigations import (
 from xray.core.errors import Forbidden, UnprocessableData
 from xray.core.objectstore import LocalObjectStore
 from xray.core.schemas import Provenance
+from xray.db.schema.inv import cases as cases_table
 from xray.modules.iam.service import Principal
 from xray.modules.investigations import evidence, service
 from xray.modules.investigations.service import CLOSED_STATUSES, Actor, case_classes, check_family, family
@@ -64,7 +65,9 @@ __all__ = [
     "create_case",
     "family",
     "get_case",
+    "job_visible",
     "link_signal",
+    "open_case_for_any",
     "open_case_for_signal",
     "record_event",
     "remove_member",
@@ -147,6 +150,19 @@ def cases_for_signals(
         conn, actor, status=[], priority=[], assignee=None, q=None, limit=200, offset=0, signal_keys=keys
     )
     return [c for c in page.items if not (open_only and c.status in CLOSED_STATUSES)]
+
+
+def open_case_for_any(conn: Connection, actor: Actor, signal_keys: Sequence[str]) -> CaseSummary | None:
+    """The first open case, among those the actor may see, that holds any of these signal keys, however many keys
+    (looked up MAX_SIGNAL_KEYS at a time); None without cases.read."""
+    if not actor.can("cases.read"):
+        return None
+    keys = list(dict.fromkeys(signal_keys))
+    for i in range(0, len(keys), MAX_SIGNAL_KEYS):
+        found = cases_for_signals(conn, actor, keys[i : i + MAX_SIGNAL_KEYS], open_only=True)
+        if found:
+            return found[0]
+    return None
 
 
 def open_case_for_signal(conn: Connection, actor: Actor, signal_key: str) -> CaseSummary | None:
@@ -248,6 +264,7 @@ def add_document_evidence(
         payload={
             "document": {"sha256": document_sha256, "file_name": file_name},
             "rows": [dict(r) for r in rows],
+            "declared_data_class": declared.value,  # the analyst's declaration (evidence.DECLARED_CLASS_KINDS)
         },
         data_class=declared.value,
         snapshot_id=None,
@@ -258,9 +275,27 @@ def add_document_evidence(
     )
 
 
+def job_visible(conn: Connection, actor: Actor, job: Mapping[str, Any]) -> bool:
+    """Review R3, for GET /ops/jobs/{id}: whether this actor may see an investigations job's details (its result names
+    a report, its hash and data classes). Only while they may read the case the job belongs to; jobs of other modules
+    are not judged here (True). job: the ops.jobs row (kind, payload)."""
+    if not str(job.get("kind", "")).startswith("investigations."):
+        return True
+    payload = job.get("payload")
+    if not isinstance(payload, Mapping):  # a malformed job is shown to nobody, never a 500
+        return False
+    try:
+        case_id = UUID(str(payload.get("case_id")))
+    except ValueError:
+        return False
+    row = conn.execute(select(cases_table).where(cases_table.c.id == case_id)).mappings().first()
+    return row is not None and "read" in service.rights(conn, row, actor)
+
+
 def add_note(conn: Connection, actor: Actor, case_id: UUID, body: NoteCreate) -> NoteOut:
-    """Append a note, or a correction that supersedes one earlier note once (cases.edit)."""
-    _require(actor, "cases.edit")
+    """Append a note, or a correction that supersedes one earlier note once (cases.read; the service asks for the
+    right to edit, or for a review_comment the right to decide)."""
+    _require(actor, "cases.read")
     return service.note(conn, service.add_note(conn, actor, case_id, body))
 
 

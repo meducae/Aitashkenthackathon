@@ -1,21 +1,9 @@
 /**
- * Test-only fixtures shaped by the hypotheses contract draft (contract.draft.ts) and the generated ExplanationOut.
+ * Test-only fixtures shaped by the generated hypotheses contract types and ExplanationOut.
  * Never imported by app code. Values are made up for the tests and say nothing about any market.
  */
-import type { ExplanationOut } from '../../api/generated/contracts'
+import type { EvidenceGraph, EvidenceItem, EvidenceRequest, ExplanationOut, HypothesisEvaluation, HypothesisMatrix, HypothesisMatrixRow, HypothesisRunSummary, MarketEvent, ObservedExpected, RecommendedActions } from '../../api/generated/contracts'
 import type { CaseRef } from './api'
-import type {
-  EvidenceGraph,
-  EvidenceItem,
-  EvidenceRequest,
-  HypothesisEvaluation,
-  HypothesisMatrix,
-  HypothesisRunSummary,
-  MarketEvent,
-  MatrixRow,
-  ObservedExpected,
-  RecommendedActions,
-} from './contract.draft'
 
 const SHA = 'a'.repeat(64)
 const USER = { id: 'u1', username: 'tahlilchi', display_name: 'Test tahlilchi' }
@@ -111,7 +99,7 @@ export const RUN: HypothesisRunSummary = {
   created_at: '2026-12-01T10:00:00Z',
 }
 
-export function row(overrides: Partial<MatrixRow>): MatrixRow {
+export function row(overrides: Partial<HypothesisMatrixRow>): HypothesisMatrixRow {
   return {
     evaluation_id: `eval-${overrides.hypothesis_id ?? 'H01'}`,
     hypothesis_id: 'H01',
@@ -137,7 +125,7 @@ export function row(overrides: Partial<MatrixRow>): MatrixRow {
   }
 }
 
-export const ROWS: MatrixRow[] = [
+export const ROWS: HypothesisMatrixRow[] = [
   row({ hypothesis_id: 'H01', title_uz: 'Umumiy ulgurji xarajat shoki', supporting_evidence_ids: ['evd-1'], shared_evidence_ids: ['evd-1'] }),
   row({ hypothesis_id: 'H02', title_uz: 'Valyuta kursi uzatilishi', supporting_evidence_ids: ['evd-1'], shared_evidence_ids: ['evd-1'] }),
   row({

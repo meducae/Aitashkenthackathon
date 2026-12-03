@@ -7,7 +7,7 @@
  * `--region-map-height` (default 16rem, 26rem from 768 px). Hosts whose rows carry server region ids key `values` with
  * `soatoByRegionId` (regions.ts).
  */
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Provenance } from '../../api/generated/contracts'
 import { Notice, Skeleton } from '../../design-system/components'
 import { DataClassBadge } from '../shared/DataClassBadge'
@@ -22,7 +22,8 @@ import styles from './Local.module.css'
 const RegionMapCanvas = lazy(() => import('./RegionMapCanvas'))
 
 export interface RegionValue {
-  /** For the colour scale only. */
+  /** For the colour scale and the ranking. Leave a region without a value out of `values` (it shows «kuzatuv yo‘q»
+   * and cannot be selected); a non-finite value is treated the same way. */
   value: number
   /** Shown as given (formatted by the host from the analytics service's value). */
   text: string
@@ -52,13 +53,26 @@ interface Ranked {
   entry: RegionValue | null
 }
 
+/** The pointer tooltip's anchor: it opens toward the frame's centre, so it is never cut at the frame's edge. */
+interface Hover {
+  soato: string
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export function RegionMap({ values, title, legend, selected = null, onSelect, dataClass, tableLayout = 'below' }: RegionMapProps) {
   const [failure, setFailure] = useState<string | null>(() => (webglAvailable() ? null : 'Bu brauzerda WebGL yo‘q.'))
   const [verified, setVerified] = useState<boolean | null | undefined>(undefined)
-  const [hover, setHover] = useState<{ soato: string; point: { x: number; y: number } } | null>(null)
-  const [focused, setFocused] = useState<string | null>(null)
+  const [hover, setHover] = useState<Hover | null>(null)
+  // The table row under the pointer and the row button with keyboard focus, kept apart so that the pointer crossing
+  // a row does not clear the keyboard's highlight on the map. The pointer wins while it is over a row.
+  const [hoverRow, setHoverRow] = useState<string | null>(null)
+  const [focusRow, setFocusRow] = useState<string | null>(null)
+  const frame = useRef<HTMLDivElement>(null)
 
-  const { regions, ranked, extremes, unmatched } = useMemo(() => {
+  const { regions, ranked, extremes, unmatched, selectable } = useMemo(() => {
     const usable = new Map([...values].filter(([soato, v]) => regionBySoato(soato) && Number.isFinite(v.value)))
     const { classes } = levelClasses(new Map([...usable].map(([soato, v]) => [soato, v.value])))
     const regions: CanvasRegion[] = UZBEKISTAN_REGIONS.map((r) => ({
@@ -73,39 +87,46 @@ export function RegionMap({ values, title, legend, selected = null, onSelect, da
         (b.entry?.value ?? 0) - (a.entry?.value ?? 0) ||
         a.key.label.localeCompare(b.key.label, 'uz'),
     )
-    const observed = ranked.filter((r) => r.entry)
-    const extremes = observed.length ? { max: observed[0].entry!.text, min: observed.at(-1)!.entry!.text } : null
+    const withValue = ranked.filter((r) => r.entry)
+    const extremes = withValue.length ? { max: withValue[0].entry!.text, min: withValue.at(-1)!.entry!.text } : null
     const unmatched = [...values.keys()].filter((soato) => !regionBySoato(soato)).length
-    return { regions, ranked, extremes, unmatched }
+    return { regions, ranked, extremes, unmatched, selectable: new Set(usable.keys()) }
   }, [values])
 
   const hovered = hover ? ranked.find((r) => r.key.soato === hover.soato) : undefined
+  const unselectRow = (setter: typeof setHoverRow, soato: string) => setter((current) => (current === soato ? null : current))
 
   return (
     <section className={styles.regionMap} aria-label={title} data-layout={tableLayout}>
       <div className={styles.regionMain}>
       {failure ? (
         <Notice tone="info" title="Xarita ko‘rsatilmadi" live="off">
-          {failure} Quyidagi jadval xuddi shu qiymatlar va tanlov bilan ishlaydi.
+          {failure} Jadval xuddi shu qiymatlar va tanlov bilan ishlaydi.
         </Notice>
       ) : (
-        <div className={styles.regionFrame}>
+        <div className={styles.regionFrame} ref={frame}>
           <MapBoundary onError={() => setFailure('Xarita moduli yuklanmadi.')}>
             <Suspense fallback={<Skeleton shape="block" height="100%" />}>
               <RegionMapCanvas
                 regions={regions}
                 selected={selected}
-                focused={focused}
-                onSelect={(soato) => onSelect?.(soato)}
-                onHover={(soato, point) => setHover(soato && point ? { soato, point } : null)}
+                focused={hoverRow ?? focusRow}
+                // As in the table: only a region with a value can be selected.
+                onSelect={(soato) => {
+                  if (selectable.has(soato)) onSelect?.(soato)
+                }}
+                onHover={(soato, point) => {
+                  const el = frame.current
+                  setHover(soato && point && el ? { soato, ...point, width: el.clientWidth, height: el.clientHeight } : null)
+                }}
                 onFailure={setFailure}
                 onVerified={setVerified}
               />
             </Suspense>
           </MapBoundary>
-          {hovered ? (
-            // Pointer-only: the table below carries the same name, value and change for everyone.
-            <div className={styles.regionTooltip} style={{ left: hover!.point.x, top: hover!.point.y }} aria-hidden="true">
+          {hover && hovered ? (
+            // Pointer-only: the table carries the same name, value and change for everyone.
+            <div className={styles.regionTooltip} style={tooltipPosition(hover)} aria-hidden="true">
               <strong>{hovered.key.label}</strong>
               <span>{hovered.entry ? hovered.entry.text : 'kuzatuv yo‘q'}</span>
               {hovered.entry?.direction && hovered.entry.changeText ? (
@@ -171,8 +192,8 @@ export function RegionMap({ values, title, legend, selected = null, onSelect, da
                     className={styles.rowButton}
                     aria-pressed={isSelected}
                     onClick={() => onSelect(key.soato)}
-                    onFocus={() => setFocused(key.soato)}
-                    onBlur={() => setFocused(null)}
+                    onFocus={() => setFocusRow(key.soato)}
+                    onBlur={() => unselectRow(setFocusRow, key.soato)}
                   >
                     {key.label}
                   </button>
@@ -184,8 +205,8 @@ export function RegionMap({ values, title, legend, selected = null, onSelect, da
                   key={key.soato}
                   data-selected={isSelected || undefined}
                   className={entry ? undefined : styles.rowEmpty}
-                  onPointerEnter={() => setFocused(key.soato)}
-                  onPointerLeave={() => setFocused(null)}
+                  onPointerEnter={() => setHoverRow(key.soato)}
+                  onPointerLeave={() => unselectRow(setHoverRow, key.soato)}
                 >
                   <th scope="row">{name}</th>
                   {entry ? (
@@ -219,4 +240,13 @@ export function RegionMap({ values, title, legend, selected = null, onSelect, da
       </div>
     </section>
   )
+}
+
+const TOOLTIP_GAP = 12
+
+function tooltipPosition({ x, y, width, height }: Hover): CSSProperties {
+  return {
+    ...(x > width / 2 ? { right: width - x + TOOLTIP_GAP } : { left: x + TOOLTIP_GAP }),
+    ...(y > height / 2 ? { bottom: height - y + TOOLTIP_GAP } : { top: y + TOOLTIP_GAP }),
+  }
 }

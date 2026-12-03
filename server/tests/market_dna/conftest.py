@@ -16,7 +16,7 @@ from xray.modules.market_dna.testing import (
     build_dna_world,
     build_reference_snapshot,
     build_twin_world,
-    drop_evidence_table,
+    snapshot_before_2_4_0,
 )
 from xray.warehouse.access import AnalyticsContextImpl, fixture_context
 from xray.warehouse.testing import build_fixture_snapshot
@@ -128,7 +128,7 @@ def _build_history(path: Path, *, evidence: bool) -> None:
             " AND obs_date = DATE '2025-02-17'"
         )
     else:
-        drop_evidence_table(con)
+        snapshot_before_2_4_0(con)
     con.execute("UPDATE meta.snapshot SET built_at = TIMESTAMPTZ '2025-06-25 10:00:00+05'")
     con.execute(  # a store with no rows of this product
         "INSERT INTO obs.entities SELECT * REPLACE ('E5' AS entity_id, 'E5' AS display_label, 'E5' AS owner_id)"
@@ -142,6 +142,40 @@ def history_ctx(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsC
     path = tmp_path_factory.mktemp("dna_history") / "history.duckdb"
     _build_history(path, evidence=True)
     yield from _open(path, "snp_dna_history")
+
+
+@pytest.fixture(scope="session")
+def history_truncated(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    """The history fixture without anything observed from 2 April 2025: what a snapshot held when, with no stated
+    lag, daily rows were known up to 1 April (price rows of every unit and the dataset's own factor rows)."""
+    import duckdb
+
+    path = tmp_path_factory.mktemp("dna_history_truncated") / "history.duckdb"
+    _build_history(path, evidence=True)
+    con = duckdb.connect(str(path))
+    con.execute("DELETE FROM obs.price_observations WHERE obs_date >= DATE '2025-04-02'")
+    con.execute("DELETE FROM obs.factor_observations WHERE obs_date >= DATE '2025-04-02'")
+    con.close()
+    yield from _open(path, "snp_dna_history_truncated")
+
+
+@pytest.fixture(scope="session")
+def history_published(tmp_path_factory: pytest.TempPathFactory) -> Iterator[AnalyticsContextImpl]:
+    """The history fixture with a stated same-day release (meta.dataset_publication, lag 0) and its price file
+    received on 24 June 2025 (meta.source_file_receipts)."""
+    import duckdb
+
+    path = tmp_path_factory.mktemp("dna_history_published") / "history.duckdb"
+    _build_history(path, evidence=True)
+    con = duckdb.connect(str(path))
+    con.execute(
+        "INSERT INTO meta.dataset_publication VALUES ('fixture_uzex_daily', 0, 'stated', 'sinov jadvali')"
+    )
+    con.execute(
+        "INSERT INTO meta.source_file_receipts VALUES ('fixture_daily', TIMESTAMPTZ '2025-06-24 09:00:00+05', 'sinov')"
+    )
+    con.close()
+    yield from _open(path, "snp_dna_history_published")
 
 
 @pytest.fixture(scope="session")

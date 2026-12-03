@@ -1,0 +1,171 @@
+# Mezon, the AI analyst mascot
+
+Name confirmed by the user on 2026-12-03 ("maskot nomi Mezon bo'lsin"). Decisions 30 and 31 (`docs/directives/README.md`),
+directive 08 `<3d_mascot_requirement>` and directive 09 §15 apply. Code: `web/src/features/mascot/`.
+
+## Provenance
+
+The team's earlier project, UZEX-final, has an animated mascot, KUBI (`~/Desktop/UZEX-final/web/src/features/mascot/`,
+read-only, about 3,400 lines). It is procedural code with no model file and no third-party art:
+
+- **Geometry:** a voxel creature built from instanced unit cubes (`voxels.ts`, `kubiRig.ts`), with eyes, pupils, lids,
+  a mouth, ears and a tail.
+- **Materials:** Lambert (flat voxel look) and Basic.
+- **Rendering:** React Three Fiber (`@react-three/fiber` 9.8.2) over three 0.187.
+- **Motion:** a pure state machine, springs per pose value, a controller with a frame budget, caret tracking, hops and
+  waves.
+- **Licensing:** the code is the team's own; three.js is MIT.
+
+**Ported** (the structure, rewritten for five states):
+
+| KUBI file | Mezon file | What carried over |
+|---|---|---|
+| `stateMachine.ts` | `stateMachine.ts` | Thinking exists only while a request is pending, a late answer after a cancel is ignored, and result states settle on a timer. |
+| `pose.ts` | `pose.ts` | A state names a target pose; springs (semi-implicit Euler, 1/120 s substeps) carry every value there, so any state can interrupt any other without a jump. |
+| `kubiController.ts` | `controller.ts` | Frame values from springs plus deterministic motion, a frame budget, time skipped while paused, and reduced motion. |
+| `KubiCanvas.tsx` | `engine.ts`, `MascotCanvas.tsx` | WebGL detection before any context, idle-time start, context loss and restore, and DPR degradation on slow frames. |
+| `KubiStatic.tsx` | `MascotStatic.tsx` | A static picture drawn from the same silhouette. |
+| `webgl.ts` | `webgl.ts` | Unchanged in behaviour. |
+| tests | tests | `stateMachine`, `pose` and `controller` tests ported for the new states. |
+
+**Changed:**
+
+- **Rendering:** plain three.js; React Three Fiber is not used (decision 31). There is no drei, no gsap and no new
+  dependency.
+- **Geometry and materials, fully new:** a semi-stylised hard-surface analyst robot that hovers rather than stands.
+  - Body: a tapered lathe torso over a lit thruster ring, and a rounded helmet.
+  - Face: a dark glass visor plate whose lit line is the only face (no eyes or mouth).
+  - Parts: a chest core, jointed capsule arms, an orbit ring with three data nodes, and an evidence slate held out
+    while presenting. The slate is a blank lit panel: it never shows numbers or a chart.
+  - Materials: MeshStandard, with a matte graphite body, a satin navy shell, brushed trim and glossy visor glass.
+- **Dropped:** KUBI's voxels, eyes, pupils, lids, mouth, ears, tail, hops, waves, blinks and caret tracking.
+- **Colours** come from the `--tz-*` tokens, read from the host element at mount (`palette.ts`; a test keeps the
+  fallbacks equal to `tokens.css`). The palette's retuning carries over without code changes. Cobalt to cyan is the
+  accent, amber appears only in the warning state, and red only in error. Nothing from UZEX is reused: no name, class,
+  colour or mark.
+
+## API and placement
+
+```tsx
+<Mascot state="idle" | "thinking" | "presenting" | "warning" | "error" size="sm" | "md" | "lg" label?="…" />
+```
+
+- **Sizes:** sm is 72 px and always the static picture; md is 160 px; lg is 280 px. The box reserves its exact square,
+  so swapping the picture for the scene causes no layout shift, and there is no spinner.
+- **Accessibility:** without `label` the mascot is decorative (`aria-hidden`); with one it is `role="img"` with that
+  name. It takes no pointer or keyboard input and shows no text.
+- **Test hooks:** `data-mascot-state` and `data-renderer` (`static`, `webgl` or `lost`).
+- **Who drives the state:** the host, from real events. In `/ai-analyst` (agreed with xray-analyst):
+  - thinking: a run is queued or running, or a tool is running;
+  - error: the run failed or the connection was lost;
+  - warning: a material or blocking limitation, a finding with missing evidence or an unresolved hypothesis, or an
+    unresolved or unavailable factor;
+  - presenting: 3 s after the run finishes, then idle.
+  `MascotStateMachine` is exported for hosts that want the ported timing rules.
+- **Placement:** never on dense operational screens. In `/ai-analyst`: lg in the empty-state hero (unmounted once the
+  canvas has content, so at most one WebGL context), and sm in the orchestration strip and the inspector header.
+
+## States
+
+| State | Pose | Light |
+|---|---|---|
+| idle | Three-quarter look, slow float, a fixed four-step glance pattern (no randomness). | Accent at rest. |
+| thinking | Leans in and looks down at the data, ring spins faster. | A scan highlight sweeps the visor; visor and core brighten. |
+| presenting | Turns to the slate the right arm holds out. | The slate unfolds and lights. |
+| warning | A measured head tilt, ring slows. | Amber accents, the narrower visor line. |
+| error | Settles lower and looks down, ring stops. | Red accents, dimmed to 45 %. |
+
+The static picture shows each state without motion: the visor colour (amber for warning, red for error), the visor
+line's width and the slate while presenting. While thinking, the visor line pulses slowly; the pulse stops under reduced
+motion.
+
+## Fallback and pausing
+
+The static picture renders at once (synchronously, also in jsdom) and stays when:
+
+- the size is sm;
+- the viewport is under 640 px;
+- reduced motion is on (OS setting or `html[data-reduced-motion]`);
+- WebGL is unavailable;
+- more than three engines would run on the page (`MAX_LIVE_ENGINES`): later mascots keep the picture;
+- the chunk, the engine's construction or a later frame fails (error boundary, `onFatal`): static for good;
+- the WebGL context is lost, until it is restored.
+
+In the first five cases three.js is never requested. After a failure or a lost context it is already loaded but idle.
+WebGL is probed once per page and the result is cached, since every probe creates and loses a context.
+
+The 3D chunk loads only after an idle callback once WebGL is detected. Rendering is limited as follows:
+
+- the loop stops while the mascot is off screen (IntersectionObserver) or the tab is hidden;
+- device pixel ratio is capped at 1.5 and drops to 1 after sustained slow frames;
+- frame rate is capped at 30 fps while a state is changing and 20 fps at rest;
+- the renderer uses `powerPreference: 'low-power'`.
+
+## Performance (measured 2026-12-03)
+
+**Setup:**
+
+- Chrome on Apple M3 Pro (ANGLE Metal), 1280 × 800 viewport at device scale 2 (so the 1.5 DPR cap applies).
+- The dev server on 5194 serving `web/src/features/mascot/lab/index.html`.
+- Script: `web/src/features/mascot/lab/measure.mjs` (usage in its header).
+- Each scenario: a 10 s sample after the scene is ready. Main-thread busy time comes from CDP `Performance.getMetrics`
+  (TaskDuration); process CPU from CDP `SystemInfo.getProcessInfo`; frames/s from the engine's frame counter over the
+  page's own clock.
+
+| Scenario | Main thread busy | Renderer process CPU | GPU process CPU | Frames/s | Draw calls | Triangles |
+|---|---|---|---|---|---|---|
+| Static picture only (baseline) | 0 % | 0.1 % | 0 % | 0 | — | — |
+| lg idle | 0.9 % | 2.0 % | 3.0 % | 21.8 | 26 | 17,128 |
+| lg thinking | 1.4 % | 3.2 % | 4.3 % | 28.8 | 27 | 17,428 |
+| md idle | 1.0 % | 2.3 % | 3.2 % | 21.2 | 26 | 17,128 |
+
+These are 10 s samples, so they vary between runs. Earlier runs on the same machine gave lg idle between 1.1 and 2.2 %
+main thread, 2.5 and 3.3 % renderer, and 3.3 and 4.0 % GPU process. Every 3D scenario stays under 5 % of one core. One
+render takes 0.1 to 0.3 ms of main thread. Idle runs between 20 and 30 frames/s: 20 once the pose has settled, 30
+during the glances.
+
+**Pause and fallback checks** (same run):
+
+- off screen: 0 frames in 3 s;
+- tab hidden (`document.hidden` simulated, as headless pages are always visible): 0 frames in 3 s;
+- after returning: 45 frames in 1.5 s, no two frames closer than 33 ms (the 30 fps cap);
+- lost context: the static picture is shown at full opacity, and the restore returns to WebGL;
+- at 390 px, under reduced motion and without WebGL: the static picture in its 280 × 280 box, no canvas, no chunk
+  request.
+
+**Chunk sizes** (Vite build of the lab page):
+
+- the lazy `MascotCanvas` chunk with three.js bundled: 550.5 kB (138.4 kB gzip);
+- Mezon's own code without three.js: 12.4 kB (5.1 kB gzip).
+
+three.js is already a dependency, used by the intro, so in the app the bundler can share it between the two lazy chunks.
+The index chunk does not change: the wrapper is imported only by the screens that mount it.
+
+## Tests
+
+`npx vitest run src/features/mascot` covers:
+
+- `stateMachine`, `pose` and `controller`: ported from KUBI and rewritten for the five states.
+- `rig`: the scene graph without WebGL. It checks the draw cost, the slate and scan per state, amber and red only in
+  their states, and dispose.
+- `palette`: the fallbacks equal `tokens.css`.
+- `engine`: real three.js with a recording fake renderer. It checks the DPR cap, the frame budget, the hidden-tab and
+  off-screen pauses, context loss and restore, dispose, a fatal frame, and a failed construction releasing its context.
+- `Mascot`: the static picture first, in its box; no chunk without WebGL, on narrow screens or under reduced motion;
+  md and lg only; the renderer states; the error boundary; the engine cap.
+
+## Lab
+
+`npm run dev`, then open `/src/features/mascot/lab/index.html`. It shows every state at every size and the live engine
+counters (`window.__mascotStats`, development only). `?one=lg&state=thinking` mounts a single mascot, which is how the
+measurements above were taken. The lab is not a build input.
+
+## Known limits
+
+- The model is procedural geometry, a first art pass reviewed only in screenshots. Further shaping (shell panelling, a
+  softer torso) is possible without API changes.
+- GPU time is not measured directly (browsers do not expose timer queries); the GPU process CPU is the proxy.
+- The device pixel ratio is read when the engine starts. A window moved to a screen with another ratio keeps the old
+  one until the mascot remounts.
+- The 30 and 20 fps figures are caps: the next frame waits for the timer and then for the display, so measured rates
+  run a little below them.

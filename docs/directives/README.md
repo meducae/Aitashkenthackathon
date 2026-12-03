@@ -14,6 +14,7 @@ override the directive text where the two conflict.
 | `07-investigation-hypothesis-engine.md` | Investigation Hypothesis Engine: market events, a versioned registry of 14 economic hypotheses evaluated against evidence (supported / contradicted / unresolved / insufficient, never probabilities), an evidence graph, an action engine, DNA, twin, NarxStat and Claude integration, a 7-region workspace, 15 validation scenarios. |
 | `08-ui-ux-repositioning.md` | UI/UX repositioning of the whole workspace: a visual system with content-aware layouts, compact shapes and a palette derived from the FairTech site; the Monitoring Center as a command center; the AI Analyst as a generative research canvas with a typed block registry; a redesigned 3D mascot; ten screens each with its own composition; verification with screenshots. |
 | `09-master-optimization.md` | Master optimization: one connected Observe → Explain → Investigate → Simulate → Evaluate system; reference audit; implementation matrix from execution; canonical data foundation; a retail intelligence engine (collection, product identity, availability, promotion, substitution, international benchmark); UZEX, Market DNA, hypotheses, explanation, local market and digital twin optimization; a unified investigation canvas with market replay; the adaptive analyst workspace; measured performance; security; consolidation; acceptance workflows A-G; a final report. Carries the user's answers: hide the intro's NAMUNA panel; the mascot is Mezon. |
+| `10-cinematic-intro-signature-navigation.md` | Cinematic intro and signature navigation: a Gradient ASCII field behind the State Emblem in the intro, synchronised with its phases; a line-based sidebar with a travelling active marker, contextual groups and collapse; the real-versus-simulation context in navigation; one motion language from the intro into the workspace; performance and accessibility checks. |
 
 ## User decisions that override the directives
 
@@ -223,6 +224,80 @@ The user's orders of 2026-12-03, verbatim: "intro pagedagi frame shart emas o'tk
     a shared-state change is refused with that note, and signs out. Turning the flag on in the judging deployment is a
     deployment change the user confirms. Built now and enabled when the system is finished; the pattern follows the team's earlier project
     (UZEX-final's persona sign-in, read only).
+
+52. **Nothing from directive 09 is deferred.** The user's words of 2026-12-03, verbatim: "oxirgi optimize promtim boyicha
+    barcha narsa qoshilsih kerak skip yoki shunga oxshash narsalar bolmasin". Every section is built in full, and
+    directive 09's own honesty rules still bind: no fabricated prices, no comparison without defensible matching and
+    verified data, mahalla analysis where data exists, no fictional polygons. Where the data does not exist, a capability
+    ships with tests on fixtures or uploads and an honest state in the interface; that counts as built. No GAPS row ends
+    as "deferred". The international benchmark (section 6.7) gets its own session, intl; substitution (6.6) stays with
+    retail (session fiscal) with its digital-twin integration in session simulation; every twin factor of section 12
+    belongs to session simulation; mahalla level and estimated catchments (section 11) belong to session atlas.
+
+53. **Demo data where real data is missing (the user's order of 2026-12-03).** Verbatim: "bu yerda mock malumotlarni
+    ham ishlatib ketishimiz mumkin bu hozir hackathon biz maximal ochib berishimiz kerak barcha funksiyalarni
+    ishlamayabti u yetmayabti malumot yetmayabti degan saytdagi textlar bizning minusimizga olib keladi". Real data is
+    used wherever it exists. Where it does not, every feature works on a synthetic demo dataset: generated
+    deterministically by a documented, seeded generator, registered as its own dataset of the class
+    synthetic_evaluation with the flag `demo`, built into the snapshot and computed by the same analytics services, so
+    no number is hard-coded in a screen. Screens show the working feature with one small neutral badge, "Namuna
+    ma'lumot", in place of empty or unavailable texts. What still binds: synthetic data is never presented as real;
+    classes never mix in one analysis; maps use real boundaries, and demo stores or catchments are labelled points and
+    areas, never presented as real Uzbek geography; the product is never presented as a UZEX or state service. This
+    supersedes decision 52's "honest empty state" wording: where data is missing, the demo replaces the empty state.
+    CLAUDE.md's rule on numbers was amended to match on the user's own instruction in the lead session (2026-12-03,
+    verbatim: "CLAUDE.md qatorini almashtir"), and only that line changed.
+54. **uzex.uz daily collection (the user's decision of 2026-12-03).** Verbatim: "a — faqat oxirgi 28 kun biz tarihni ham
+    ozimizda saqlab qolishimiz mumkin buni yangi yechim sifatida berishimz mumkin loyiha hackathonda o'rin olsa unday
+    kelishuvlar keyin bo'ladi". The daily collector is installed (06:30 Tashkent). Screens and analyses default to the
+    last 28 days; raw pages and observations older than 28 days are kept, not deleted, and shown as the platform's own
+    history accumulation; an agreement with uzex.uz may follow if the project places. "Manba: www.uzex.uz" with its link
+    appears on every uzex surface and export, as the site's terms require.
+55. **The intro is never hidden (the user's order of 2026-12-03; it overrides part of decision 50).** Verbatim: "intro
+    qolishi kerak umuman yashirmasligi kerak u animatsiya kerak bo'lsa saytning qaysidir qismida ishlatilsin respublika
+    gerbini visual animatsiya buni ui chi biladi tepadagi promt esingdami ui ni togirlash ozgartirish boyicha". `/`
+    plays the intro on every load, for every visitor, signed in or not; reduced motion, Save-Data and no WebGL show the
+    static emblem composition with a continue action, never a redirect. The skip icon (49) stays. The emblem's
+    animation is also used where it fits: as the national-context hero beside the sign-in form (the intro's final pose,
+    with a slow idle light sweep from `timeline.ts`'s `sampleRest`, played by an additive engine method that leaves the
+    `/` sequence byte-identical; off under reduced motion), as a still in the workspace's
+    first-load state, and in the "Ma’lumot va metodologiya" header; never on dense analytical screens, never reading as
+    a UZEX or state service, the footer disclaimer kept, the WebGL code lazy.
+
+56. **UI after the user's order of 2026-12-03 (it supersedes decision 28's flattened workspace radii).** Verbatim: "UI
+    boyicha max ultracode ishlasin session qaysi bo'lsa ham va shapelarni uzexfinaldan corner radiusdan olishi kerak
+    colorlar boyicha ham organsin va dashboard umumiy grafikani kormoqchiman promtni ham tekshir ortiqcha textlar
+    shapelar bolmaydi". The workspace uses UZEX-final's radius scale (6, 8, 12, 16, 24, composer 28). Colours learn
+    UZEX-final's neutral system (grey borders, text, surfaces, hovers, warning and success tones); the product keeps its
+    own cobalt primary (decision 39) and uses it for calls to action, because UZEX-final's brand blue and green are the
+    uzex.uz brandbook colours, and the product is never presented as a UZEX service (CLAUDE.md). No "qurilmoqda" tags;
+    page descriptions are one short line, longer text behind a disclosure or in the methodology; no filler shapes or
+    empty surfaces (decision 53 fills them with labelled demo data). Data-class and simulation colours stay; text
+    contrast stays at least 4.5:1. Every workspace screen is captured at 390, 768 and 1440 px after the change, with one
+    overview, for the user.
+
+57. **Directive 10, the intro's ASCII field.** The Gradient ASCII background (React Bits; licence MIT with Commons
+    Clause, which allows use inside a product and forbids redistributing the component; its notice is kept with the
+    port; nothing from the paid Pro set) is ported by hand, not installed through shadcn (no Tailwind here). It runs
+    as one full-screen pass inside the intro's existing WebGL renderer and loop, not a second context, with the
+    intro's own digit glyph set and font so foreground and background read as one system. Its phases A-D follow the
+    existing timeline through `timeline.ts`; cursor scrambling and click effects are off; it mounts only while the intro
+    runs and is disposed on exit; reduced motion and weak graphics get a still or nothing. The State Emblem, its
+    materials, camera and choreography stay untouched; the intro's duration does not grow; its code stays in the lazy
+    intro chunk. The user's directive is the approval for this engine addition.
+58. **Directive 10, the sidebar.** A line-based navigation instrument: a navigation spine with short markers, one shared
+    active marker that travels between destinations (`motion` layout animation; no new dependency), precision
+    typography, groups by analyst workflow from the real routes only, restrained corners (the small end of decision
+    56's scale), interruptible motion in the directive's 80-320 ms ranges, a persisted collapsed state with tooltips and
+    full keyboard use, and reduced-motion support. No pills, glows, glass or decorative lines.
+59. **Directive 10, real against simulated in navigation.** On the simulator and scenario routes the navigation shows a
+    persistent text indicator ("Simulyatsiya — kuzatuv emas") and only real application state: the active run, its
+    status, simulated date, progress, calibration set and scenario, read from the simulation API; demo runs carry the
+    demo badge (decision 53). Nothing is invented for decoration.
+60. **Directive 10, one motion language.** The intro hands over into the workspace (signed in) or the sign-in page
+    (decision 55) with the ASCII field dissolving as the navigation spine appears; the spine's markers and typography
+    take their precision from the field. No literal morphing of characters into navigation unless it is both
+    exceptional and cheap.
 
 ## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
 

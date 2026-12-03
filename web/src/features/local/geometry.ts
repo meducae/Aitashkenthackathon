@@ -55,6 +55,11 @@ function polygons(geometry: AreaGeometry): Ring[][] {
   return geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
 }
 
+/** Planar area in square degrees, outer rings less their holes: for ranking areas of one map against each other. */
+export function planarArea(geometry: AreaGeometry): number {
+  return polygons(geometry).reduce((sum, [outer, ...holes]) => sum + Math.abs(ringArea(outer ?? [])) - holes.reduce((h, r) => h + Math.abs(ringArea(r)), 0), 0)
+}
+
 export function labelPoint(geometry: AreaGeometry): Position {
   const parts = polygons(geometry).filter((p) => p[0]?.length >= 4)
   const largest = parts.reduce((best, p) => (Math.abs(ringArea(p[0])) > Math.abs(ringArea(best[0])) ? p : best), parts[0])

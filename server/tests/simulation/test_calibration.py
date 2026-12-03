@@ -164,6 +164,9 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
     assert targets["district_dispersion"]["extra"]["region_id"] == "r01"
     assert (msm["region_id"], msm["observed_districts"], msm["virtual_regions"]) == ("r01", 15, 14)
     assert msm["plausible_count"] >= 1 and len(sets) >= 1
+    # the grid's reach is recorded and covers this target
+    assert msm["target_position"] == "within"
+    assert msm["attainable_cv"][0] <= targets["district_dispersion"]["value"] <= msm["attainable_cv"][1]
 
     params = client.get(f"{API}/simulation/parameters").json()
     assert params["id"] == sets[0]["parameter_set_id"] and params["status"] == "active"
@@ -476,3 +479,60 @@ def test_district_dispersion_is_within_one_region_of_a_narxstat_shaped_snapshot(
         regions, per_region = msm.population_size(districts, agents)
         assert (regions, per_region) == expected
         PopulationSpec(owners=regions * per_region, regions=[f"d{i}" for i in range(regions)])
+
+
+def test_the_grid_stops_at_plausible_limits_and_says_when_a_target_is_beyond_its_reach() -> None:
+    from xray.modules.simulation.calibration import msm
+    from xray.modules.simulation.parameters import resolve
+
+    assert (max(msm.MARKUP_GRID), max(msm.PROCUREMENT_GRID)) == (
+        0.5,
+        0.15,
+    )  # the stated limits (CALIBRATION.md)
+    # Tashkent city's 12 districts, 10 stores per district average: the narx.stat.uz target on the shared snapshot
+    # snp_20261202T203829_f5ad28 (all categories, 2026-09-28 .. 2026-11-23) was a median CV of 0.0773 +- 0.0045
+    grid = msm.grid_search(resolve(), 0.0773, 0.0045, regions=12, agents_per_region=10, seed=20261202)
+    position = msm.target_position(grid, 0.0773, 0.0045, agents_per_region=10)
+    lo, hi = position["attainable_cv"]
+    assert position["position"] == "above" and msm.plausible_sets(grid) == []
+    assert (lo, hi) == (min(p.moment for p in grid), max(p.moment for p in grid))
+    assert hi < 0.0773 - 1.96 * 0.0045  # beyond the reach by more than the target's own error
+    note = position["note_uz"]
+    assert "oraliqdan yuqori" in note and f"{hi:.4f}" in note and "10 ta savdo nuqtasi" in note
+    assert "ssenariy farazi" in note and "joylashuv" in note
+    # a target inside the reach is within it, with plausible points and no note
+    inside = msm.grid_search(
+        resolve(),
+        0.03,
+        0.003,
+        regions=12,
+        agents_per_region=10,
+        seed=20261202,
+        markup_grid=(0.2,),
+        procurement_grid=(0.0, 0.1, 0.15),
+    )
+    assert msm.target_position(inside, 0.03, 0.003, agents_per_region=10)["position"] == "within"
+    assert msm.target_position(inside, 0.03, 0.003, agents_per_region=10)["note_uz"] is None
+    assert msm.plausible_sets(inside)
+
+
+def test_a_calibration_whose_target_is_beyond_the_reach_says_so_and_keeps_the_assumptions(  # type: ignore[no-untyped-def]
+    client, users, engine, tmp_path
+) -> None:
+    snapshot_id = register(
+        engine, tmp_path, district_sd=0.25
+    )  # districts far more dispersed than the model reaches
+    users.login(client, ["analyst"])
+    resp = client.post(f"{API}/calibration/runs", json={"snapshot_id": snapshot_id, **WINDOWS})
+    assert resp.status_code == 202, resp.text
+    assert drain(engine, "simulation.calibration") == ["succeeded"]
+    run = client.get(f"{API}/calibration/runs/{resp.json()['calibration_run_id']}").json()
+    moments = run["results"]["simulated_moments"]
+    assert moments["target_position"] == "above" and moments["plausible_count"] == 0
+    assert moments["attainable_cv"][1] < moments["target"]["value"]
+    assert "oraliqdan yuqori" in moments["note_uz"] and "baholanmadi" in moments["note_uz"]
+    (only,) = run["results"]["parameter_sets"]  # no grid point stored as an estimate, never an edge value
+    assert only["markup_dispersion_sd"] is None and only["procurement_dispersion_sd"] is None
+    origins = {o["parameter"]: o for o in run["results"]["parameter_origins"]}
+    assert origins["markup_dispersion_sd"]["status"] != "re_estimated"
+    assert origins["procurement_dispersion_sd"]["status"] != "re_estimated"
