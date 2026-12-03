@@ -40,6 +40,7 @@ import { LazyMarketHeatmap, LazyMarketWatchPanel } from '../intl'
 import { LazyMonitoringMap3D } from '../local/spatial/LazyMonitoringMap3D'
 import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
+import { Observation } from './Observation'
 import { SelectionRow } from './SelectionRow'
 import {
   FRESHNESS_STATUS,
@@ -171,6 +172,7 @@ export default function MonitoringPage() {
       {/* The first screen (directive 15 §13): the selection, then the 3D map as the dominant canvas with the queue
           beside it. Everything else follows under «Batafsil». */}
       <SelectionRow />
+      <Observation />
       <div className={styles.hero}>
         <section className={styles.heroMap} aria-label="Hududlar xaritasi">
           <Suspense fallback={<Skeleton shape="block" height="28rem" />}>

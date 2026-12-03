@@ -403,6 +403,40 @@ describe('MonitoringPage', () => {
     })
   })
 
+  it('states the main observation for the chosen region: its value and unit, the change, cadence, date and source', async () => {
+    stubApi(routes)
+    renderAt('/monitoring?region=1726')
+    const obs = await screen.findByRole('region', { name: 'Asosiy kuzatuv' })
+    const text = plain(obs.textContent ?? '')
+    expect(text).toContain('Shakar · Toshkent shahri')
+    expect(text).toMatch(/15 913 136 so‘m\/t/)
+    expect(text).toContain('16.11.2026 ga nisbatan')
+    expect(text).toContain('Haftalik · 23 noy · ')
+  })
+
+  it('never shows the previous product’s value under the new name while the new one loads', async () => {
+    const user = userEvent.setup()
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    stubApi(async (url) => {
+      if (url.pathname.endsWith('/observations/regions') && url.searchParams.get('product_key') === 'apples~53b11850') await held
+      return routes(url)
+    })
+    renderAt('/monitoring?region=1726')
+    expect(await screen.findByRole('region', { name: 'Asosiy kuzatuv' })).toBeTruthy()
+    const selection = screen.getByRole('group', { name: 'Tanlov' })
+    await user.click(within(selection).getByRole('button', { name: /Mahsulot/ }))
+    await user.click(await screen.findByRole('option', { name: 'Olma' }))
+    // The old figure is gone while the new product loads; only a labelled skeleton stands in.
+    expect(await screen.findByRole('status', { name: 'Olma: kuzatuv yuklanmoqda' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Asosiy kuzatuv' })).toBeNull()
+    release()
+    const obs = await screen.findByRole('region', { name: 'Asosiy kuzatuv' })
+    expect(plain(obs.textContent ?? '')).toContain('Olma · Toshkent shahri')
+  })
+
   it('never carries another context’s keys to the price terminal: the sample mode or an enterprise stay behind', async () => {
     stubApi(routes)
     renderAt('/monitoring?eval=1&entity=E1')

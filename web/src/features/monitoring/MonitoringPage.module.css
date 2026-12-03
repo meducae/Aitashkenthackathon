@@ -320,3 +320,85 @@
   align-self: center;
   padding-block: var(--tz-space-2);
 }
+
+/* The main observation: one line of figures under the selection, no card (directive 15 §4). */
+.observation {
+  display: grid;
+  gap: var(--tz-space-1);
+  min-width: 0;
+}
+
+.observationHead,
+.observationFigure,
+.observationMeta {
+  margin: 0;
+}
+
+.observationHead {
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-label);
+}
+
+.observationProduct {
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.observationFigure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--tz-space-3);
+  color: var(--tz-color-ink-2);
+}
+
+.observationValue {
+  color: var(--tz-color-ink);
+  font: var(--tz-type-numeric-lg);
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--tz-radius-xs);
+}
+
+.observationUnit {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+}
+
+.observationChange {
+  font: var(--tz-type-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.observationChange[data-direction='up'] {
+  color: var(--tz-color-up-text);
+}
+
+.observationChange[data-direction='down'] {
+  color: var(--tz-color-down-text);
+}
+
+.observationMeta {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+}
+
+/* The value that changed after a selection is marked once: a short state cue, not decoration (directive 14 §19). */
+.observationValue[data-fresh] {
+  animation: observation-fresh var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+@keyframes observation-fresh {
+  from {
+    background: var(--tz-color-primary-soft);
+  }
+
+  to {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .observationValue[data-fresh] {
+    animation: none;
+  }
+}

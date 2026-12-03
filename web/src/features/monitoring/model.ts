@@ -3,6 +3,7 @@
  * sources and regulatory APIs; this module only picks datasets, builds links and reads the last row of a series.
  */
 import type { AnalyticResult } from '../../api/generated/contracts'
+import { formatMonth } from '../../lib/format'
 import type { BadgeTone } from '../../design-system/components'
 import type { IconName } from '../../design-system/icons/registry'
 import type { TerminalState } from '../../workspace/terminal/state'
@@ -35,6 +36,11 @@ export function sampleCases(page: { total: number; items?: readonly { demo: bool
  */
 export function monitoringSelection(state: Pick<TerminalState, 'dataset_id' | 'origin' | 'product_key'>): MonitoringParams {
   return { dataset: state.dataset_id, synthetic: state.origin === 'synthetic', product: state.product_key }
+}
+
+/** "2026-11-23" → "23 noy", a card's date (directive 12 §1: «Haftalik · 25 noy · Manba»). */
+export function shortDay(iso: string): string {
+  return `${Number(iso.slice(8, 10))} ${formatMonth(iso).split(' ')[0]}`
 }
 
 /** Shared with /uzex: observed surveillance data, or the organizer's sample as labelled demo data (decision 53). */
