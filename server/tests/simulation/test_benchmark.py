@@ -22,3 +22,12 @@ def test_benchmark_records_every_stage_and_detector(tmp_path: Path) -> None:
         screened = set(timed["replicates"][0]["detectors"]) | set(timed["skipped"])
         assert screened == set(benchmark.FAST_FIRST)
     assert all(a["bytes"] > 0 and len(a["sha256"]) == 64 for a in result["artefacts"].values())
+
+
+def test_the_surveillance_skip_is_one_rule_with_an_uzbek_reason() -> None:
+    from xray.modules.simulation.evaluation.detect import SURVEILLANCE_MAX_SERIES, surveillance_skip_reason
+
+    assert surveillance_skip_reason(SURVEILLANCE_MAX_SERIES) is None
+    reason = surveillance_skip_reason(SURVEILLANCE_MAX_SERIES + 1)
+    assert reason is not None and reason.startswith(f"{SURVEILLANCE_MAX_SERIES + 1} ta seriya > ")
+    assert reason.endswith("kunlik kuzatuv hisob ichida tekshirilmadi")

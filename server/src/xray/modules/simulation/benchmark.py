@@ -102,10 +102,9 @@ def time_detectors(
         out["replicates"].append(rep)
         n_series = detect.series_count(obs)
         for name in detectors:
-            if name == "daily_surveillance" and n_series > detect.SURVEILLANCE_MAX_SERIES:
-                out["skipped"][name] = (
-                    f"{n_series} series > {detect.SURVEILLANCE_MAX_SERIES}: not screened in-run"
-                )
+            reason = detect.surveillance_skip_reason(n_series) if name == "daily_surveillance" else None
+            if reason is not None:
+                out["skipped"][name] = reason
                 continue
             t0 = time.perf_counter()
             cards = detect.detect_cards(obs, start, replicate, (name,))

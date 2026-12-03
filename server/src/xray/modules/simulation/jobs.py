@@ -12,7 +12,7 @@ from xray.modules.ops.jobs import JobCancelled, JobContext, handler
 from xray.modules.simulation.calibration import service as calibration
 from xray.modules.simulation.evaluation import service as evaluation
 from xray.modules.simulation.evaluation.detect import run_detectors_on_artifact
-from xray.modules.simulation.runs import JOB_KIND, execute_runs, mark_finished
+from xray.modules.simulation.runs import JOB_KIND, execute_runs, failure_error, mark_finished
 
 
 @handler(JOB_KIND)
@@ -30,12 +30,7 @@ def run_simulation(ctx: JobContext) -> dict[str, Any]:
         mark_finished(ctx.engine, run_id, "cancelled", {"reason": "cancelled"})
         raise
     except Exception as exc:
-        mark_finished(
-            ctx.engine,
-            run_id,
-            "failed",
-            {"reason": "exception", "type": type(exc).__name__, "message": str(exc)[:500]},
-        )
+        mark_finished(ctx.engine, run_id, "failed", failure_error(exc))
         raise
 
 
