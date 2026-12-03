@@ -1448,7 +1448,7 @@
     "Zid narx: bitta sotuvchi, mahsulot kaliti va kun uchun ikki xil narx (ikki shartnoma) — 88 ta kuzatuv karantinga olindi; ular o‘rtachalanmaydi.",
     "Monitoring hujjatidan faqat u olingan kundan oldingi 28 kun ichidagi sanalar olinadi: uzex.uz eslatmasiga ko‘ra (02.12.2026) so‘nggi 4 hafta ochiq, undan eskisi pulli obuna asosida. Bu snapshotga kiritilmagan eski qatorlar: 800; ular fayllarda o‘zgarishsiz saqlangan.",
     "Savdo kalendari (weekday_rule): dushanba–juma va kuzatuv e’lon qilingan har qanday boshqa kun (ko‘chirilgan ish shanbalari). Bayramlar belgilanmagan: tasdiqlangan birja jadvali saqlanmagan. Faqat bitta sotuvchi savdo qilgan shanba boshqa sotuvchi uchun yetishmayotgan savdo kuni sanaladi.",
-    "uzex-shakar-2024.csv: 508 ta yozuv kiritilmadi. Karantin: 02.12.2026 da hackathonuzdec2/collect_uzex.py 2024 yil oynasi uchun olgan; uzex.uz ochiq 4 haftalik oynasidan eski (undan eskisi pulli obuna). Foydalanuvchi qarorigacha snapshotga kiritilmaydi (13-qaror)."
+    "2024 yilgi uzex.uz fayli: 508 ta yozuv kiritilmadi. Karantin: 02.12.2026 da hackathonuzdec2/collect_uzex.py 2024 yil oynasi uchun olgan; uzex.uz ochiq 4 haftalik oynasidan eski (undan eskisi pulli obuna). Foydalanuvchi qarorigacha snapshotga kiritilmaydi (13-qaror)."
    ],
    "demo": false
   }
