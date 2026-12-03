@@ -28,7 +28,12 @@ from xray.db.schema import sim
 from xray.modules.ops import jobs
 from xray.modules.simulation import runs
 from xray.modules.simulation.artifacts import open_artifact
-from xray.modules.simulation.evaluation.detect import DETECTORS, read_cards, run_detectors_on_artifact
+from xray.modules.simulation.evaluation.detect import (
+    DETECTORS,
+    VERSIONS,
+    read_cards,
+    run_detectors_on_artifact,
+)
 from xray.modules.simulation.evaluation.scoring import JACCARD_MIN, K_PRECISION, K_RECALL, pool, score_ranked
 from xray.modules.simulation.evaluation.truth_store import read_truth
 from xray.modules.simulation.mechanisms import EvaluationMechanisms
@@ -108,7 +113,7 @@ def _scenario_id(value: str) -> UUID:
 
 
 def create_evaluation(conn: Connection, req: DetectorEvaluationRequest, user_id: UUID) -> EvaluationRef:
-    unknown = sorted(set(req.detectors) - set(DETECTORS))
+    unknown = sorted(set(req.detectors) - set(VERSIONS))
     if unknown:
         raise UnprocessableData(f"Noma’lum detektor: {', '.join(unknown)}", code="unknown_detector")
     row = runs.get_scenario_row(conn, _scenario_id(req.scenario_id))
@@ -150,7 +155,7 @@ def create_evaluation(conn: Connection, req: DetectorEvaluationRequest, user_id:
                 id=eid,
                 run_ids=[],
                 detector=detector,
-                detector_version=DETECTORS[detector],
+                detector_version=VERSIONS[detector],
                 params=params | {"holdout": _holdout(conn, req, detector)},
                 split=req.split,
                 metrics={},
@@ -180,7 +185,7 @@ def _holdout(conn: Connection, req: DetectorEvaluationRequest, detector: str) ->
         .where(
             t.c.split == "test",
             t.c.detector == detector,
-            t.c.detector_version == DETECTORS[detector],
+            t.c.detector_version == VERSIONS[detector],
             t.c.params["scenario_id"].astext == req.scenario_id,
             t.c.status != "failed",
         )
