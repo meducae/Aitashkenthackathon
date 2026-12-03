@@ -25,7 +25,54 @@ data and the next actions, is in `hypotheses.md` (xray-hypotheses). Both files q
   uzex.uz data and not a retail price, and it must never be added to observed counts.
 - **Re-pull:** the round 2 deploy at about 14:40 may change ids. Re-run the pull before any number goes on a slide.
 
-## The two demo cases
+## The slide case: sugar, TK-2026-0003
+
+Case id `01a23b3c-031d-778e-904a-95dc3690275e`, created for the deck by xray-hypotheses through the supervisor:
+- **Case:** seller S-39b7d036, Shakar, English auction (ingliz auksioni), executed price (bitim narxi), so‘m/t, daily.
+  Lead hakam-investigator; hakam-analyst is a member, so Tahlilchi (hakam) sees it.
+- **Runs:** methodology `hypotheses/1.0.0`, retrospective, on snapshot `snp_20261203T092100_4b0329`, not stale.
+- **Data:** `uzex_registry_sample`, `synthetic_evaluation`. The case title starts with "Namuna", and the list shows
+  "Namuna maʼlumot: tashkilotchining sintetik birja bitimlari namunasi, haqiqiy bozor maʼlumoti emas".
+- **Pulled:**
+  - my pull: 2026-12-03T09:45:06Z, `var/presentation/raw/hypotheses-live-sugar-2026-12-03T0945Z.json`;
+  - the explanations: 09:45:27Z, `var/presentation/raw/price-explanations-live-tk3.json`;
+  - xray-hypotheses' own pull: `hypotheses-sugar-live-2026-12-03T0942Z.json`.
+
+| Event | Type, window | Observed | Expected (95 % interval) | Residual, z | Run | Explanation |
+|---|---|---|---|---|---|---|
+| `01a23b3c-1202-70c8-b9cd-3dd954590bb7` | sudden_price_increase, 26.06.2026 (**the slide example**) | +22.82 % | −0.12 % (−7.23 % … +7.53 %) | +22.97 %, z = 5.49 | `01a23b3c-1253-7095-90d7-7d596af7c866` | `01a23b3c-1b86-7cb8-afa1-89eb760b5012` |
+| `01a23b3c-0404-7887-aafe-d23cfcdd2644` | persistent_price_increase, 28.05–01.06.2026 (the contrast) | +25.62 % | −0.64 % (−11.94 % … +12.12 %) | +26.43 %, z = 3.81 | `01a23b3c-04f5-7d7c-9bcd-2e75c5293a56` | `01a23b3c-10cd-7dbd-b9ee-bb40f5ca332b` |
+| `01a23b3c-1c88-7153-ade4-124ed6fb7060` | abnormal_benchmark_deviation, 26.06.2026 | +22.82 % | as the sudden event | as the sudden event | `01a23b3c-1ce7-71a7-a444-ecbc830709b7` | `01a23b3c-2990-7e74-a019-e98deae2fd87` |
+
+Path sizes:
+- **Sudden and benchmark events:** 19 observed points, 2 expected-path points (25.06 → 26.06).
+- **Persistent event:** 21 observed points, 4 expected-path points, 2 §20 quality markers.
+
+Model diagnostics:
+
+| Model | Training periods | Out-of-sample RMSE (vs naive) | Skill | Ljung–Box p | Drivers |
+|---|---|---|---|---|---|
+| Sudden and benchmark events | 554 (to 25.06.2026) | 0.0365 (0.0363) | −0.006 | 0 | trend, usd_uzs |
+| Persistent event | 538 (to 27.05.2026) | 0.0341 (0.0339) | −0.006 | 0 | trend, usd_uzs |
+
+`attribution_defensible` is **false** for all three explanations (`decomposition_valid` true, 17 factors). The lead's
+framing applies (below): the chart shows how the product reasons, and the withholding is the proof of honesty.
+
+**Reading the sugar chart honestly.**
+- The observed rise lies far outside the 95 % interval (z = 5.49 and 3.81).
+- But Ljung–Box p = 0, so the model's residuals are strongly autocorrelated. Its intervals are then too narrow, and z
+  overstates the surprise. Never quote "z = 5.49" as an anomaly score.
+- The skill of −0.006 means the factors add nothing over a no-change forecast.
+- The product says the residual is "omillar izohlamagan qism, kelishuv yoki qonunbuzarlik isboti emas", and it
+  withholds the attribution.
+
+**Engine assessments** (interpretation in `hypotheses.md`):
+- **Sudden rise:** H13 "Auksion mexanizmi va talab bosimi" is supported; H04 is inconclusive; H10 and H11 are gated
+  by H14 (the over-cautious same-day-prices check, a limitation in `hypotheses.md`); 8 evidence requests and 5
+  analytical actions (`recommended-actions`, checked in my pull).
+- **Persistent rise:** H13 is contradicted.
+
+## The two earlier demo cases
 
 Each case has 3 market events and 1 stored run per event.
 - **Run settings:** methodology `hypotheses/1.0.0`, retrospective, created 2026-12-03 around 07:35Z.
@@ -155,47 +202,51 @@ Live check, 2026-12-03 at 14:13, Tahlilchi (hakam), 1920×1080:
 - **Counterfactual:** a drawer inside the inspector, not its own region (07.R6).
 - **Shared canvas:** surveillance's case canvas does not compose these blocks yet (09.CANVAS).
 
-## Screenshot states for phase B
+## Screenshot states for phase B (the sugar case)
 
 Steps for every state:
-- after the round 2 deploy, sign in at `/kirish` with one tap on **Tahlilchi** (shown as "Tahlilchi (hakam)");
+- sign in at `/kirish` with one tap on **Tahlilchi** (shown as "Tahlilchi (hakam)");
 - 1920×1080;
 - keep every "Sintetik baholash" and "Namuna" label in frame.
 
-| # | State | URL and steps |
-|---|---|---|
-| S1 | Case list with both demo cases | `/tekshiruvlar` |
-| S2 | Workspace, persistent rise, H04 in the inspector (inconclusive, 2 missing items: what evidence is needed next) | `/tekshiruvlar/01a23ad3-c3f1-7ebb-9ae1-183f2b7efd5b/gipotezalar?hodisa=01a23ad3-f1c0-722c-b0c1-ef95389191c5&gipoteza=H04` (top of the page) |
-| S3 | **Observed against expected** (crop of S2, element `#narx`) | Same URL. Shows the band, the window, the residual line and the model name |
-| S4 | Hypothesis matrix | Same URL; scroll to "Gipotezalar jadvali" |
-| S5 | The contrast: one-day jump, H13 supported | `/tekshiruvlar/01a23ad3-c3f1-7ebb-9ae1-183f2b7efd5b/gipotezalar?hodisa=01a23ad3-f5a6-7719-ba05-966650db706d&gipoteza=H13` |
-| S6 | Next actions and missing evidence | S2's page, the action queue. Its "Keyingi qadam" count is the `evidence_requests` of `recommended-actions`, not `analytical_actions`; across the 6 events there are 64 requests (xray-hypotheses' count) |
-| S7 | Explanation run on the same chart | `/narx-izohi/01a23ad3-f4e0-786e-9dfa-d9269ef2a123?eval=1` |
-| S8 | Market replay | From S2's strip, click "Bozorni takrorlash" |
+All states below were checked live on 2026-12-03 at about 14:47, at 1920×1080: no console errors, no failed API
+requests, no horizontal overflow.
+
+| # | State | URL and steps | Checked live |
+|---|---|---|---|
+| S1 | Case list with the sugar case | `/tekshiruvlar` | TK-2026-0003 listed with its "Namuna" note |
+| S2 | Workspace, sudden rise, H13 supported in the inspector | `/tekshiruvlar/01a23b3c-031d-778e-904a-95dc3690275e/gipotezalar?hodisa=01a23b3c-1202-70c8-b9cd-3dd954590bb7&gipoteza=H13` (top of the page) | Inspector "H13 · Auksion mexanizmi va talab bosimi … Qo‘llab-quvvatlovchi dalil bor"; page 5.2 screens tall |
+| S2b | Same event, H04: what evidence is needed next | Same URL with `&gipoteza=H04` | "Xulosa chiqarib bo‘lmaydi … masala ochiq" |
+| S3 | **Observed against expected** (crop of S2, element `#narx`) | S2's URL | Band, baseline and as-of markers, residual line, caption "o‘qitish: bazaviy davr 25.06.2026 gacha, 554 davr" |
+| S4 | Hypothesis matrix | S2's URL; scroll to "Gipotezalar jadvali" | |
+| S5 | The contrast: persistent rise, H13 contradicted | `/tekshiruvlar/01a23b3c-031d-778e-904a-95dc3690275e/gipotezalar?hodisa=01a23b3c-0404-7887-aafe-d23cfcdd2644&gipoteza=H13` | "Mavjud ma’lumot zid"; caption "… 27.05.2026 gacha, 538 davr"; 2 quality markers |
+| S6 | Next actions and missing evidence | S2's page, the action queue | Its count is the event's `evidence_requests` (8 for the sudden rise, xray-hypotheses) |
+| S7 | Explanation run on the same chart | `/narx-izohi/01a23b3c-1b86-7cb8-afa1-89eb760b5012?eval=1` | "Omillar bo‘yicha taqsimot ko‘rsatilmaydi" with its reason |
+| S8 | Market replay from the case | S5's page → "Bozorni takrorlash" (the persistent event's window) | 3 recorded dates, 7 annotations; the in-app link works (0295bae) |
+| S8-wide | Market replay over the whole run-up | `/qayta-korish?dataset_id=uzex_registry_sample&product_key=sugar%7Ed73afc36&price_type=executed&case=01a23b3c-031d-778e-904a-95dc3690275e&from=2026-05-15&to=2026-06-26` | 30 recorded dates, 43 annotations |
 
 Notes on the states:
-- **Target case:** the lead wants the deck on sugar. xray-hypotheses has proposed a labelled sugar demo case (likely
-  TK-2026-0003, with fresh runs on the current snapshot). Once it exists, S2–S8 move to it, and its ids replace the ones
-  above.
-- **Inspector choice:** S2 opens H04 rather than H14. H14's support on the persistent rise comes from a check that
-  counts several same-day deals at different prices as contradicting prices, which is over-cautious on exchange data
-  (`hypotheses.md` states the limitation).
-- **S8:** re-check it after the deploy. Before 0295bae, leaving a chart page by an in-app link crashed into the error
-  boundary; 0295bae fixes that. The URL is `/qayta-korish?dataset_id=uzex_registry_sample&product_key=sunflower_oil~bf174a68&price_type=executed&from=2026-09-14&to=2026-09-29&case=01a23ad3-c3f1-7ebb-9ae1-183f2b7efd5b`.
-- **Previews:** captured live on 2026-12-03 at 14:13, not for the deck, in xray-hypweb's scratchpad. Retake them in
-  phase B.
-- **TK-2026-0001:** don't use it for the observed-against-expected slide, since it has no expected path. It is a fair
-  example of the product *declining* to draw one.
+- **Use `?hodisa=`.** The workspace opens on one of the three events by itself; the URLs above pin the one the slide
+  needs.
+- **Not S8 from the sudden rise.** Its window is one day (26.06), so the replay has 1 recorded date.
+- **Episode prices in S8.** The replay's episode list prints raw decimal strings ("14948480.0000 → 18360259.0000
+  so‘m/t", `MarketReplayBlock.tsx:193`). A fix is offered to the lead (product change); until it ships, crop that list
+  out of S8, or collapse it.
+- **Previews:** captured live, not for the deck, in xray-hypweb's scratchpad. Retake them in phase B.
+- **Earlier cases:** TK-2026-0002's states (the same URLs with its ids above) still work. TK-2026-0001 has no expected
+  path, and is a fair example of the product *declining* to draw one.
 
 ## Risks a juror could raise
 
 1. **Data:** every hypothesis output shown is on the synthetic organizer sample; there is no observed-data case. The
    labels are on every surface; say so first.
 2. **Model quality:**
-   - out-of-sample skill is −0.03, so the model does not beat a naive forecast;
-   - Ljung–Box p ≈ 0.02, so the residuals are autocorrelated;
-   - the 95 % intervals are very wide (−43 % … +61 %).
-   - Do not present the expected path as a market finding.
+   - out-of-sample skill is −0.006 (sugar) and −0.03 (TK-2026-0002): the model does not beat a naive forecast;
+   - Ljung–Box p is 0 (sugar) and ≈ 0.02 (TK-2026-0002): the residuals are autocorrelated;
+   - on sugar this makes the interval too narrow, so z = 5.49 overstates the surprise;
+   - on TK-2026-0002 the intervals are very wide (−43 % … +61 %);
+   - `attribution_defensible` is false for all six explanations.
+   - Do not present the expected path or the z as a market finding.
 3. **The caption "moslash 11.09.2026 – 11.09.2026" is wrong about its start** (answered by xray-dna, 2026-12-03 ~14:25):
    - `fit_window.end` is right: it is the run's `model_spec.training_end`, the base period; training stops there.
    - `fit_window.start` is the event's own baseline (`ctx.event.baseline_period.start`, set by the hypotheses
@@ -203,30 +254,35 @@ Notes on the states:
    - The model trains on every observed grid period before the event, from the series' first usable period to the
      base period: `diagnostics.training_rows` = 67 periods here, not one day. The run stores no training start today.
    - The honest caption is the end plus the count, e.g. "o‘qitish: bazaviy davr 11.09.2026 gacha, 67 davr"
-     (UI: `ObservedExpectedBlock.tsx:159`). Not fixed: directive 12 phase A allows no product changes; the fix is
-     offered to the lead. Until then, if S3 is captured, the speaker says "trained on 67 daily periods up to 11.09".
-4. **Stale runs:** all 6 runs were computed on snapshot `snp_20261203T072313_4301c8`, older than the current
-   `snp_20261203T082107_8e42ed` (xray-hypotheses). A stale badge shows in screenshots of these two cases; fresh runs
-   (or the sugar case) avoid it.
+     (UI: `ObservedExpectedBlock.tsx:159`). **Fixed** with the lead's OK (444e8b3) and deployed: live, the sugar
+     chart reads "o‘qitish: bazaviy davr 25.06.2026 gacha, 554 davr".
+4. **Stale runs:** the 6 runs of TK-2026-0001 and TK-2026-0002 were computed on snapshot `snp_20261203T072313_4301c8`,
+   older than `snp_20261203T082107_8e42ed` (xray-hypotheses), and show a stale badge. The sugar runs are on
+   `snp_20261203T092100_4b0329` and show none (checked live).
 5. **Retrospective runs:**
    - the as-of dates are after each event, and the runs were created on 2026-12-03;
    - the inspector says "Retrospektiv tahlil: real vaqt natijasi emas";
    - do not call them real-time detections.
-6. **Prices:** sunflower oil at 41 448 442 so‘m/t (S3's last point) is a synthetic value.
+6. **Prices:** sugar at 17 848 663 so‘m/t (S3's last point, 26.06.2026) is a synthetic sample value, as is sunflower
+   oil's 41 448 442 so‘m/t on TK-2026-0002.
 7. **Case titles vs the opening event:**
    - the case titles quote one event: TK-2026-0001 "46.99 %" is event …685ae8, and the title uses a dot decimal;
    - the workspace opens on the first event (+13.63 % for TK-2026-0001);
-   - use the `?hodisa=` URLs above so the title and the strip agree.
+   - TK-2026-0003's title quotes the persistent rise ("3 marta, jami 25.62 %"), while the slide example is the
+     sudden rise;
+   - use the `?hodisa=` URLs above so the title and the strip agree, and say which event is on screen.
 8. **Price axis:** PriceChart's axis prints prices without thousands separators (the legend has them). This is visible in S3.
+9. **Replay episode prices:** raw decimal strings in S8's episode list (see the S8 note).
 
 ## Claim → proof
 
 | Claim | Proof element |
 |---|---|
 | We evaluate competing explanations, not just detect a rise | S2, S4, S5; the matrix in the raw JSON (run ids above) |
-| We say what evidence is needed next | S2 (H04's missing items), S6; `recommended-actions` in the raw JSON |
+| We say what evidence is needed next | S2b (H04, inconclusive), S6; `recommended-actions` in the raw JSON |
 | We show what the price would have done on the factors, with its uncertainty | S3; the model id and diagnostics above, including the negative skill |
-| We withhold an attribution our model cannot defend | `attribution_defensible: false` for all 3 TK-2026-0002 models; S2's factor region and S7's waterfall say why |
+| We withhold an attribution our model cannot defend | `attribution_defensible: false` for all 3 sugar and all 3 TK-2026-0002 models; S2's factor region and S7 say why |
+| The same product, different movements, different explanations | S2 (H13 supported, sudden rise) against S5 (H13 contradicted, persistent rise) |
 | A residual is never presented as proof | `ObservedExpectedBlock.tsx:153`, `:157`; `status.ts:65`; `HypothesesPage.tsx:55` |
 | Every number traces to its source row | S3, then click a point: file, row and sha256 |
-| Synthetic data is never passed off as observed | the badges in S1–S7; `data_origin = synthetic_evaluation` for all 6 events |
+| Synthetic data is never passed off as observed | the badges in S1–S8; `data_origin = synthetic_evaluation` for all 9 events of the three cases |
