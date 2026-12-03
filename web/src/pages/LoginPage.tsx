@@ -1,7 +1,8 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { problemMessage } from '../api/client'
 import { useAuth } from '../app/auth'
+import { cameFromIntro, FROM_INTRO } from '../app/introHandover'
 import { footer, PRODUCT_NAME } from '../content'
 import { homeFor } from '../workspace/nav'
 import { EmblemRest } from './EmblemRest'
@@ -24,6 +25,8 @@ export function LoginPage() {
   const { user, signIn, can } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  // Came here from the intro: carry the hand-over on to the workspace (decision 60).
+  const handover = cameFromIntro(useLocation().state) ? FROM_INTRO : undefined
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -38,7 +41,7 @@ export function LoginPage() {
     }
   }, [])
 
-  if (user) return <Navigate to={safeNext(params.get('next')) ?? homeFor(can)} replace />
+  if (user) return <Navigate to={safeNext(params.get('next')) ?? homeFor(can)} replace state={handover} />
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -47,7 +50,7 @@ export function LoginPage() {
     try {
       const signedIn = await signIn(username.trim(), password)
       const perms = new Set(signedIn.permissions)
-      navigate(safeNext(params.get('next')) ?? homeFor((p) => perms.has(p)), { replace: true })
+      navigate(safeNext(params.get('next')) ?? homeFor((p) => perms.has(p)), { replace: true, state: handover })
     } catch (e) {
       setError(problemMessage(e))
       setPassword('')
