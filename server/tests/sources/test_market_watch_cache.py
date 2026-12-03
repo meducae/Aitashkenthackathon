@@ -47,7 +47,9 @@ class Live:
 
 def stored(con: Any, req: Any, rows: list[MarketWatchRow]) -> mw.ProviderResult:
     """A provider over the snapshot only: the signals of the last row."""
-    return mw.ProviderResult(cells={rows[-1].row_id: {"signals": MarketWatchCount(count=7, event_keys=["signal:s7"])}})
+    return mw.ProviderResult(
+        cells={rows[-1].row_id: {"signals": MarketWatchCount(count=7, event_keys=["signal:s7"])}}
+    )
 
 
 @pytest.fixture
@@ -68,7 +70,10 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
     real = mw._market_watch
 
     def spy(
-        con: duckdb.DuckDBPyConnection, snapshot_id: str, req: MarketWatchRequest, registry: tuple[mw.Provider, ...]
+        con: duckdb.DuckDBPyConnection,
+        snapshot_id: str,
+        req: MarketWatchRequest,
+        registry: tuple[mw.Provider, ...],
     ) -> tuple[mw.MarketWatchOut, list[str]]:
         computed.append(req)
         return real(con, snapshot_id, req, registry)
@@ -91,7 +96,9 @@ def _episodes(out: mw.MarketWatchOut) -> list[int]:
 def test_a_second_identical_request_is_not_recomputed(world: World, setup: dict[str, Any]) -> None:
     first = watch(world, market="retail")
     assert first.groups and len(setup["computed"]) == 1
-    second = watch(world, market="retail", include_demo=True)  # the default, stated: the same canonical request
+    second = watch(
+        world, market="retail", include_demo=True
+    )  # the default, stated: the same canonical request
     assert len(setup["computed"]) == 1
     assert second.model_dump_json() == first.model_dump_json()
 
