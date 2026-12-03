@@ -175,3 +175,22 @@ export function sparkSegments(cells: readonly (MatrixCell | undefined)[], width:
   flush()
   return segments
 }
+
+/**
+ * The width of a trading-day column such that the latest days fill the visible date area exactly, so the grid opens
+ * on the latest dates with no column half hidden under the sticky seller column (directive 14 review, 1440 px).
+ * Non-trading days keep `offWidth`; trading days get at least `base`. When every day fits, `base` is kept.
+ */
+export function fitDayWidth(trading: readonly boolean[], base: number, offWidth: number, visible: number): number {
+  const total = trading.reduce((sum, t) => sum + (t ? base : offWidth), 0)
+  if (visible <= 0 || total <= visible) return base
+  let sum = 0
+  let tradingDays = 0
+  for (let i = trading.length - 1; i >= 0; i--) {
+    const w = trading[i] ? base : offWidth
+    if (sum + w > visible) break
+    sum += w
+    if (trading[i]) tradingDays++
+  }
+  return tradingDays ? base + (visible - sum) / tradingDays : base
+}

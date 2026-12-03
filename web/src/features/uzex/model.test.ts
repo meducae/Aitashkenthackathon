@@ -17,6 +17,7 @@ import {
   cellTone,
   describeCell,
   episodeSpans,
+  fitDayWidth,
   formatPrice,
   legendMap,
   sparkSegments,
@@ -252,6 +253,18 @@ describe('signal values', () => {
     )
     expect(flagLabels([])).toBe('–')
     expect(flagLabels(undefined)).toBe('–')
+  })
+})
+
+describe('day column width', () => {
+  it('fills the visible date area exactly with the latest days, so no column opens half hidden', () => {
+    // 1440 px: 606 px for dates between the sticky seller and metrics columns; six 92 px days fit, 54 px remain
+    expect(fitDayWidth(Array(21).fill(true), 92, 20, 606)).toBe(101)
+    // a non-trading day keeps its 20 px; the two trading days among the last three share what remains
+    expect(fitDayWidth([true, true, true, false, true, true], 92, 20, 250)).toBe(115)
+    // everything fits: the base width stays, and there is no scroll
+    expect(fitDayWidth([true, false, true], 92, 20, 400)).toBe(92)
+    expect(fitDayWidth([true, true], 92, 20, 0)).toBe(92)
   })
 })
 
