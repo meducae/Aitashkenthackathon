@@ -28,7 +28,6 @@ import { datasetRows, datasetsForOrigin, resolveSelection, rowFor, topMovers, ty
 // Panels of other areas, each in its own chunk, reading and writing the same terminal state.
 const TerminalMarketWatch = lazy(() => import('../intl/TerminalMarketWatch'))
 const TerminalMapPanel = lazy(() => import('../local/spatial/TerminalMapPanel'))
-const TerminalTopMovers = lazy(() => import('../ticker/TopMovers'))
 
 export default function ChartsTerminalPage() {
   const [state, update] = useTerminalState()
@@ -293,9 +292,6 @@ export default function ChartsTerminalPage() {
         subject: key && dataset ? <span title={`${key.label} · ${dataset.label}`}>{`${key.label} · ${dataset.label}`}</span> : undefined,
         content: (
           <>
-            <Suspense fallback={null}>
-              <TerminalTopMovers />
-            </Suspense>
             {canvas}
           </>
         ),
