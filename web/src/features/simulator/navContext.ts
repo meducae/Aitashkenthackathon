@@ -71,6 +71,11 @@ export function navCalibration(run: RunList, active: Pick<ParameterSet, 'id' | '
   const set = parameterSetOf(run)
   const calibrated = typeof summaryOf(run).calibration_run_id === 'string'
   if (!set || !calibrated) return { short: 'Boshlang‘ich farazlar', full: 'Parametrlar: boshlang‘ich farazlar (kalibrlanmagan)' }
+  // Decision 13: a calibration that no longer holds on the current snapshot is named as such, never as the calibrated set.
+  const verdict = run.calibration_admissibility
+  if (verdict && verdict.status !== 'admissible') {
+    return { short: verdict.status === 'stale' ? 'Eskirgan kalibrlash' : 'Kalibrlash manbasi yo‘q', full: verdict.label_uz }
+  }
   if (active?.id === set && active.calibration_run_id) return { short: 'Kalibrlangan to‘plam', full: `Kalibrlangan to‘plam: «${active.name}» (faol)` }
   if (!active) return { short: 'Kalibrlangan to‘plam', full: 'Kalibrlangan to‘plam' }
   return { short: 'Kalibrlangan (faol emas)', full: 'Kalibrlangan to‘plam, hozir faol emas' }

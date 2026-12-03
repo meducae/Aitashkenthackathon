@@ -23,6 +23,7 @@ import { ImpactPanel } from './ImpactPanel'
 import { Inspector } from './Inspector'
 import {
   calibrationOf,
+  calibrationStanding,
   DASHBOARD_PRODUCT,
   pairRuns,
   parameterSetOf,
@@ -32,7 +33,9 @@ import {
   runProducts,
   runRegions,
   scenarioName,
+  skippedSetOf,
   specFromScenario,
+  type CalibrationStanding,
   type RunPair,
 } from './model'
 import { Figure, RunStatusBadge, SimLabel } from './parts'
@@ -303,6 +306,7 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
   const cmp = useCompare(done ? baselineId : null, runId, freq)
   const impact = useConsumerImpact(done && baselineId ? run.id : null, 'total')
   const calibration = calibrationOf(run, calibrationList)
+  const standing = calibrationStanding(run, calibration !== null)
   const name = scenario?.name ?? scenarioName(undefined, run)
 
   return (
@@ -325,7 +329,8 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
           )}
         </span>
       </header>
-      <RunMeta pair={pair} scenario={scenario} calibrated={calibration !== null} />
+      <RunMeta pair={pair} scenario={scenario} standing={standing} />
+      <CalibrationNotice run={run} />
 
       {!done ? (
         <RunPending pair={pair} baseline={baseline} mezon={mezon} />
@@ -443,15 +448,46 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
   )
 }
 
+const PARAMETERS_UZ: Record<CalibrationStanding, string> = {
+  assumptions: 'Boshlang‘ich farazlar',
+  admissible: 'Kalibrlangan to‘plam',
+  stale: 'Kalibrlangan to‘plam · eskirgan',
+  inadmissible: 'Kalibrlangan to‘plam · manbasi yo‘q',
+  unchecked: 'Kalibrlangan to‘plam · tekshirilmagan',
+}
+
+/**
+ * A run whose calibration no longer holds on the current snapshot, or that skipped the active set for that reason, says
+ * so in the server's words (decision 13): its results are never presented as the calibrated twin.
+ */
+function CalibrationNotice({ run }: { run: Run }) {
+  const verdict = run.calibration_admissibility
+  if (verdict && verdict.status !== 'admissible') {
+    return (
+      <Notice tone="warning" live="off" title={verdict.label_uz}>
+        {verdict.note_uz ?? verdict.problems[0]?.reason_uz ?? 'Natija kalibrlash paytidagi manba qatorlariga tayanadi.'}
+      </Notice>
+    )
+  }
+  const skipped = skippedSetOf(run)
+  if (!skipped) return null
+  return (
+    <Notice tone="info" live="off" title="Faol to‘plam ishlatilmadi: hisob boshlang‘ich farazlar bilan">
+      {skipped.note_uz ?? skipped.label_uz}
+    </Notice>
+  )
+}
+
 /** The run's settings in one line: seed, horizon, population, replicates, parameters, baseline and the artefact. */
-function RunMeta({ pair, scenario, calibrated }: { pair: RunPair; scenario: Scenario | undefined; calibrated: boolean }) {
+function RunMeta({ pair, scenario, standing }: { pair: RunPair; scenario: Scenario | undefined; standing: CalibrationStanding }) {
   const run = pair.scenario
+  const skipped = standing === 'assumptions' ? skippedSetOf(run) : null
   const items: [string, ReactNode][] = [
     ['Urug‘', <span key="seed" className={styles.mono}>{run.seed}</span>],
     ['Gorizont', `${formatNumber(run.horizon_days)} kun${scenario ? `, ${formatDate(scenario.spec.start_date)} dan` : ''}`],
     ['Virtual agentlar', `${formatNumber(run.n_agents)} · ${formatNumber(runRegions(run).length)} hudud`],
     ['Replikatsiyalar', formatNumber(run.replicates)],
-    ['Parametrlar', calibrated ? 'Kalibrlangan to‘plam' : 'Boshlang‘ich farazlar'],
+    ['Parametrlar', skipped ? 'Boshlang‘ich farazlar (faol to‘plam ishlatilmadi)' : PARAMETERS_UZ[standing]],
     ['Bazaviy hisob', baselineLabel(pair)],
     [
       'Artefakt',

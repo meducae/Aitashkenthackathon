@@ -17,11 +17,13 @@ import { useCalibrationRun, useCompare, useConsumerImpact, useCurrentCalibratedR
 import {
   calibrationTargets,
   DASHBOARD_PRODUCT,
+  NO_CURRENT_UZ,
   pairDescriptor,
   sideBySide,
   SIM_LABEL,
   summaryOf,
   tableOf,
+  withoutTitle,
   type CurrentRun,
   type RunPair,
 } from './model'
@@ -97,7 +99,7 @@ export function NoCurrentRun({
     state.kind !== 'not_calibrated' && !state.complete ? `so‘nggi ${formatNumber(state.searched)} ta kalibrlangan hisob ichida ` : ''
   const reason =
     state.kind === 'not_calibrated'
-      ? active.note_uz || `Faol parametrlar to‘plami «${active.name}» kalibrlashdan olinmagan.`
+      ? withoutTitle(active.note_uz) || `Faol parametrlar to‘plami «${active.name}» kalibrlashdan olinmagan.`
       : state.kind === 'superseded'
         ? `Oxirgi kalibrlangan hisob (${finishedOn(state.latest)}) boshqa parametrlar to‘plami bilan hisoblangan; ${searched}faol to‘plam «${active.name}» bilan juft hisob yo‘q.`
         : searched
@@ -113,7 +115,7 @@ export function NoCurrentRun({
       icon="flask"
       headingLevel={3}
       className={styles.summaryEmpty}
-      title="Joriy kalibrlangan hisob yo‘q"
+      title={NO_CURRENT_UZ}
       description={
         <>
           {reason} {next}

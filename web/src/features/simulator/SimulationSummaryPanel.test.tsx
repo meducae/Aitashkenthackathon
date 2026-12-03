@@ -7,7 +7,7 @@ import '../../design-system/testing/render'
 import { formatDate, formatNumber } from '../../lib/format'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import { type Call, CALIBRATION_ID, REC, SCENARIO_RUN, recorded, stubApi } from './fixtures.test-helpers'
-import { calibrationTargets, factOf, SIM_LABEL } from './model'
+import { calibrationTargets, factOf, SIM_LABEL, withoutTitle } from './model'
 import { SimulationSummaryPanel, SUMMARY_TITLE } from './SimulationSummaryPanel'
 
 const permissions = new Set<string>()
@@ -90,6 +90,24 @@ describe('SimulationSummaryPanel', () => {
     expect(within(panel).getByRole('link', { name: 'Oxirgi hisob (joriy emas)' }).getAttribute('href')).toBe(`/simulyator/${SCENARIO_RUN}`)
     expect(within(panel).queryByText(factOf(REC.compareWeek, 'final_period_diff_pct')!.label_uz)).toBeNull()
     expect(calls.some((c) => /\/(results|consumer-impact)$/.test(c.url.pathname) || c.url.pathname.endsWith('/compare'))).toBe(false)
+  })
+
+  it('says «Joriy kalibrlangan hisob yo‘q» once when the server’s note opens with it', async () => {
+    // The server's note when the active set was skipped because its calibration no longer holds (decision 13).
+    const skipped = { ...DEFAULTS, note_uz: 'Joriy kalibrlangan hisob yo‘q: faol to‘plamning kalibrlash manbalari joriy snapshotda o‘zgargan.' }
+    stubApi(withActive(skipped))
+    renderPanel()
+    const panel = await screen.findByRole('region', { name: SUMMARY_TITLE })
+    expect(await within(panel).findByText('Joriy kalibrlangan hisob yo‘q')).toBeTruthy()
+    expect(within(panel).getByText(/Faol to‘plamning kalibrlash manbalari joriy snapshotda o‘zgargan\./)).toBeTruthy()
+    expect(panel.textContent!.match(/Joriy kalibrlangan hisob yo‘q/g)).toHaveLength(1)
+  })
+
+  it('drops only the repeated title from a note', () => {
+    expect(withoutTitle('Joriy kalibrlangan hisob yo‘q: faol to‘plam eskirgan.')).toBe('Faol to‘plam eskirgan.')
+    expect(withoutTitle('Joriy kalibrlangan hisob yo‘q')).toBeNull()
+    expect(withoutTitle(DEFAULTS.note_uz)).toBe(DEFAULTS.note_uz)
+    expect(withoutTitle(null)).toBeNull()
   })
 
   it('never shows an older set’s run as current after another set became active', async () => {

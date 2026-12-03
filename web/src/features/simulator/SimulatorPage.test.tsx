@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import '../../design-system/testing/render'
 import { formatDate } from '../../lib/format'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
-import { BASELINE_RUN, REC, SCENARIO_ID, SCENARIO_RUN, recorded, stubApi } from './fixtures.test-helpers'
+import { BASELINE_RUN, REC, SCENARIO_ID, SCENARIO_RUN, recorded, stubApi, verdict } from './fixtures.test-helpers'
 import { periodsOf, tableOf } from './model'
 import SimulatorPage from './SimulatorPage'
 
@@ -261,6 +261,30 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Havolaga o‘tish' }))
     const drawer = await screen.findByRole('dialog', { name: 'Ssenariy muharriri' })
     expect(within(drawer).getByText('Bir oylik ssenariydan: taxminiy moslik')).toBeTruthy()
+  })
+
+  it('shows a run whose calibration no longer holds with the server’s verdict, never as calibrated (decision 13)', async () => {
+    const label = 'Eskirgan kalibrlash: manba qatorlari joriy snapshotda o‘zgargan'
+    const reason = 'Narx darajasi: oynadagi qatorlar soni o‘zgargan'
+    const judge = (r: (typeof REC.runs.items)[number]) => {
+      const v = r.calibration_admissibility
+      if (!v || (r.id !== SCENARIO_RUN && r.id !== BASELINE_RUN)) return r
+      const problem = { calibration_run_id: v.calibration_run_id, target: 'price_level', dataset_id: 'sugar', window_start: '2026-09-01', window_end: '2026-10-31', status: 'changed' as const, rows_then: 40, rows_now: 38, reason_uz: reason }
+      return { ...r, calibration_admissibility: verdict(r, { status: 'stale', sources_admissible: false, label_uz: label, problems: [problem] }) }
+    }
+    stubApi((call) => {
+      const answer = recorded(call)
+      if (!answer || call.method !== 'GET' || !/\/simulation\/runs(\/[^/]+)?$/.test(call.url.pathname)) return answer
+      const body = answer.body as typeof REC.runs | (typeof REC.runs.items)[number]
+      return { body: 'items' in body ? { ...body, items: body.items.map(judge) } : judge(body) }
+    })
+    renderPage()
+    expect(await screen.findByText(label)).toBeTruthy()
+    expect(screen.getByText(reason)).toBeTruthy()
+    expect(screen.getByText('Kalibrlangan to‘plam · eskirgan')).toBeTruthy()
+    const list = screen.getByRole('list', { name: 'Simulyatsiya hisoblari' })
+    const current = within(list).getAllByRole('button').find((b) => b.getAttribute('aria-current') === 'true')!
+    expect(current.textContent).toMatch(/replikatsiya · eskirgan kalibrlash$/)
   })
 
   it('remembers a dismissed guide on this device', async () => {
