@@ -7,15 +7,19 @@ from __future__ import annotations
 
 import csv
 import secrets
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
 import duckdb
 import numpy as np
-from sqlalchemy import Engine
+import pandas as pd
+from sqlalchemy import Engine, select, update
 
 from xray.db.schema import ana
 from xray.modules.sources.adapters.public import SIAT_PRODUCTS
+from xray.warehouse.access import invalidate_cache
 from xray.warehouse.contract import create_contract_tables
 
 REF = Path(__file__).resolve().parents[3] / "data" / "reference"
@@ -87,7 +91,13 @@ def narxstat_shaped_rows(district_sd: float = DISTRICT_SD) -> list[tuple]:  # ty
 
 
 def _price_rows(con: duckdb.DuckDBPyConnection, rows: list[tuple]) -> None:  # type: ignore[type-arg]
-    con.executemany(f"INSERT INTO obs.price_observations ({COLUMNS}) VALUES ({', '.join('?' * 32)})", rows)
+    """One bulk insert through a DataFrame: executemany took about 35 s for the ~11k rows on a loaded machine."""
+    frame = pd.DataFrame(rows, columns=[c.strip() for c in COLUMNS.split(",")])
+    con.register("reference_rows", frame)
+    try:
+        con.execute(f"INSERT INTO obs.price_observations ({COLUMNS}) SELECT {COLUMNS} FROM reference_rows")
+    finally:
+        con.unregister("reference_rows")
 
 
 def load(con: duckdb.DuckDBPyConnection, *, poison: bool = False, district_sd: float = DISTRICT_SD) -> None:
@@ -193,12 +203,20 @@ def load(con: duckdb.DuckDBPyConnection, *, poison: bool = False, district_sd: f
 
 
 def register(
-    engine: Engine, tmp_path: Path, *, poison: bool = False, district_sd: float = DISTRICT_SD
+    engine: Engine,
+    tmp_path: Path,
+    *,
+    poison: bool = False,
+    district_sd: float = DISTRICT_SD,
+    edit: Callable[[duckdb.DuckDBPyConnection], None] | None = None,
 ) -> str:
+    """Build the reference snapshot in tmp_path (then `edit` it: a rebuilt snapshot) and register it as ready."""
     path = tmp_path / "reference.duckdb"
     con = duckdb.connect(str(path))
     try:
         load(con, poison=poison, district_sd=district_sd)
+        if edit is not None:
+            edit(con)
     finally:
         con.close()
     snapshot_id = f"snp_test_reference_{secrets.token_hex(4)}"
@@ -213,3 +231,32 @@ def register(
             )
         )
     return snapshot_id
+
+
+def make_current(engine: Engine, snapshot_id: str | None) -> Callable[[], None]:
+    """Make a snapshot the current one (None: none is current); returns the function that restores the previous one."""
+    t = ana.snapshots
+    with engine.begin() as conn:
+        previous = conn.execute(select(t.c.id).where(t.c.is_current)).scalar()
+        conn.execute(update(t).where(t.c.is_current).values(is_current=False))
+        if snapshot_id is not None:
+            conn.execute(update(t).where(t.c.id == snapshot_id).values(is_current=True))
+    invalidate_cache()
+
+    def restore() -> None:
+        with engine.begin() as conn:
+            conn.execute(update(t).where(t.c.is_current).values(is_current=False))
+            if previous is not None:
+                conn.execute(update(t).where(t.c.id == previous).values(is_current=True))
+        invalidate_cache()
+
+    return restore
+
+
+@contextmanager
+def current(engine: Engine, snapshot_id: str | None) -> Iterator[None]:
+    restore = make_current(engine, snapshot_id)
+    try:
+        yield
+    finally:
+        restore()

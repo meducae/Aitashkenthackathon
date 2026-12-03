@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from reference_snapshot import register
+from reference_snapshot import make_current, register
 from test_runs_api import API, drain
 
 from xray.modules.ops import jobs
@@ -94,8 +94,10 @@ def _activate_stale_set(engine) -> None:  # type: ignore[no-untyped-def]
         )
 
 
-def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_calibration_run_end_to_end(client, users, engine, tmp_path, request) -> None:  # type: ignore[no-untyped-def]
     snapshot_id = register(engine, tmp_path, poison=True)
+    # the active set is used only while its calibration is admissible on the current snapshot
+    request.addfinalizer(make_current(engine, snapshot_id))
     users.login(client, ["analyst"])
     _activate_stale_set(engine)
     resp = client.post(
@@ -119,6 +121,14 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
     for t in run["targets"]["calibration"] + run["targets"]["validation"]:
         # observed classes only (narx.stat.uz is aggregated_observations): the poisoned synthetic copy never enters
         assert set(t["data_classes"]) <= {"observed_public", "aggregated_observations"}
+    # every cited target is pinned to the files and rows it read; on its own snapshot the run is admissible
+    cited = [t for t in run["targets"]["calibration"] + run["targets"]["validation"] if t["status"] == "ok"]
+    assert cited and run["targets"]["levels"] == []
+    for t in cited:
+        assert {p["dataset_id"] for p in t["pins"]} == set(t["dataset_ids"])
+    assert all("pins" not in t for t in run["targets"]["calibration"] if t["status"] != "ok")
+    verdict = run["admissibility"]
+    assert verdict["status"] == "admissible" and verdict["targets_checked"] == len(cited)
     assert targets["monthly_price_growth"]["status"] == "ok"
     assert targets["seasonal_amplitude"]["status"] == "ok"
     # the 2024 uzex.uz rows are quarantined (README decision 13): without exchange data the target says so
@@ -170,6 +180,7 @@ def test_calibration_run_end_to_end(client, users, engine, tmp_path) -> None:  #
 
     params = client.get(f"{API}/simulation/parameters").json()
     assert params["id"] == sets[0]["parameter_set_id"] and params["status"] == "active"
+    assert params["calibration_admissibility"]["status"] == "admissible"
     assert results["activated"] is True and results["activation_refused"] is None
     by_name = {p["name"]: p for p in params["parameters"]}
     validated = {p["name"]: p["validation"]["status"] for p in params["parameters"] if "validation" in p}

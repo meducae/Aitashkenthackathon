@@ -9,7 +9,7 @@ from uuid import UUID
 
 import pandas as pd
 import pytest
-from reference_snapshot import register
+from reference_snapshot import make_current, register
 from sqlalchemy import select
 from test_runs_api import API, drain
 
@@ -30,8 +30,10 @@ def _paths(client, run_id: str) -> list[list]:  # type: ignore[no-untyped-def]
     return next(t for t in body["tables"] if t["name"] == "price_paths")["rows"]
 
 
-def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine, tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine, tmp_path, request) -> None:  # type: ignore[no-untyped-def]
     snapshot_id = register(engine, tmp_path)
+    # the showcase lookup lists only runs whose calibration is admissible on the current snapshot
+    request.addfinalizer(make_current(engine, snapshot_id))
     user_id = _user(engine, users)
     kwargs = {
         "snapshot_id": snapshot_id,
@@ -62,6 +64,7 @@ def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine,
     scenario_run = first["runs"]["scenario"]["id"]
     run = client.get(f"{API}/simulation/runs/{scenario_run}").json()
     assert run["summary"]["showcase"] == "sugar_market"
+    assert run["calibration_admissibility"]["status"] == "admissible"
     assert run["summary"]["parameter_set_id"] == first["parameter_set_id"]
     assert run["summary"]["calibration_run_id"] == first["calibration_run_id"]
     spec = client.get(f"{API}/simulation/scenarios/{run['scenario_id']}").json()["spec"]
