@@ -4,10 +4,11 @@ exactly as computed: a second run of the same inputs has the same result hashes.
 
 from __future__ import annotations
 
+import dataclasses
 import threading
 import time
 from collections.abc import Callable, Iterator
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -22,6 +23,7 @@ import xray.modules.hypotheses.jobs  # noqa: F401  (registers the job handler)
 from xray.contracts.hypotheses import (
     AnalystEvidenceCreate,
     EvaluateRequest,
+    EventOriginRef,
     EvidenceRequestReview,
     MarketEventSource,
     ModelReference,
@@ -29,7 +31,8 @@ from xray.contracts.hypotheses import (
 )
 from xray.core.errors import Conflict, NotFound, TooManyRequests, UnprocessableData
 from xray.db.schema import ana, hyp, iam, inv, ops
-from xray.modules.hypotheses import demo, observed, service, sources
+from xray.modules.hypotheses import demo, events, observed, service, sources
+from xray.modules.hypotheses.events import ResolvedSource
 from xray.modules.hypotheses.observed import NO_FACTORS_UZ
 from xray.modules.hypotheses.service import JOB_KIND, MAX_ACTIVE_JOBS
 from xray.modules.hypotheses.testing import EVENTS, build_hypothesis_world
@@ -1099,3 +1102,37 @@ def test_the_demo_seed_fills_demo_cases_from_their_signals_and_nothing_else(
     matrix = client.get(f"{BASE}/cases/{case_id}/hypotheses").json()
     assert matrix["event"]["source"]["signal_id"] == str(signal) and len(matrix["rows"]) == 14
     assert matrix["run"]["run_id"] == seeded.runs[0]
+
+
+def test_price_type_required_names_the_series_types_in_one_stable_string() -> None:
+    """The 422 extra the workspace parses: `price_types` holds the series' eligible price types, sorted and joined by
+    ", ". This is the explanation service's form, and it is the same whether no type or an unknown type is named."""
+    con = duckdb.connect()
+    try:
+        con.execute("CREATE SCHEMA obs")
+        con.execute(
+            "CREATE TABLE obs.price_observations"
+            " (dataset_id VARCHAR, product_key VARCHAR, price_type VARCHAR, eligible BOOLEAN)"
+        )
+        con.execute(
+            "INSERT INTO obs.price_observations VALUES ('d', 'p', 'initial_offered', true),"
+            " ('d', 'p', 'executed', true), ('d', 'p', 'executed', true), ('d', 'p', 'cancelled', false)"
+        )
+        src = ResolvedSource(
+            origin=EventOriginRef(origin="analyst_interval"),
+            event_type="sudden",
+            dataset_id="d",
+            product_key="p",
+            price_type=None,
+            entity_ids=[],
+            observation_start=date(2025, 1, 1),
+            observation_end=date(2025, 1, 31),
+        )
+        for asked in (None, "spot"):
+            with pytest.raises(UnprocessableData) as refused:
+                events._price_type(con, dataclasses.replace(src, price_type=asked))
+            assert refused.value.code == "price_type_required"
+            assert refused.value.extra == {"price_types": "executed, initial_offered"}
+        assert events._price_type(con, dataclasses.replace(src, price_type="executed")) == "executed"
+    finally:
+        con.close()
