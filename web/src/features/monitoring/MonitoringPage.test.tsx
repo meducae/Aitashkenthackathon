@@ -276,7 +276,7 @@ describe('MonitoringPage', () => {
     expect(plain(within(map).getByText(/o‘rniga Shakar ko‘rsatilmoqda/).textContent)).toBe(
       'beef~00000000 o‘rniga Shakar ko‘rsatilmoqda; havola shunga yangilandi.',
     )
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?product=sugar%7E25740219'))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?product_key=sugar%7E25740219'))
     // The notice stays after the rewrite; only the shown product is ever requested.
     expect(within(map).getByText('Havoladagi mahsulot bu to‘plamda yo‘q')).toBeTruthy()
     const keys = calls.filter((u) => u.pathname.endsWith('/observations/regions')).map((u) => u.searchParams.get('product_key'))
@@ -348,6 +348,18 @@ describe('MonitoringPage', () => {
     await waitFor(() =>
       expect(calls.find((u) => u.pathname.endsWith('/price-episodes'))?.searchParams.get('dataset_id')).toBe('uzex_registry_sample'),
     )
+  })
+
+  it('keeps a sample-mode link after its legacy keys are migrated (the map used to drop it): the sample, still labelled', async () => {
+    const calls = stubApi(routes)
+    renderAt('/monitoring?dataset=uzex_registry_sample&eval=1')
+    // The terminal state rewrites the legacy keys; the page reads the rewritten ones as the same selection.
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?dataset_id=uzex_registry_sample&origin=synthetic'))
+    expect(await screen.findAllByText('Namuna maʼlumot')).not.toHaveLength(0)
+    await waitFor(() =>
+      expect(calls.filter((u) => u.pathname.endsWith('/price-episodes')).at(-1)?.searchParams.get('dataset_id')).toBe('uzex_registry_sample'),
+    )
+    expect(calls.some((u) => u.pathname.endsWith('/price-episodes') && u.searchParams.get('dataset_id') === 'uzex_sugar')).toBe(false)
   })
 
   it('never shows the previous dataset’s rows or totals as the next one’s while it loads', async () => {
