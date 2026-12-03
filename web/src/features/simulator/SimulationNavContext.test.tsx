@@ -7,7 +7,7 @@ import '../../design-system/testing/render'
 import { formatDate } from '../../lib/format'
 import { REC, SCENARIO_ID, SCENARIO_RUN, recorded, stubApi } from './fixtures.test-helpers'
 import { dayToDate, RUN_STATUS_UZ } from './model'
-import { FORMULA_TITLE, NAV_SIM_LABEL, navCalibration } from './navContext'
+import { FORMULA_TITLE, NAV_SIM_LABEL, navCalibration, navProgress } from './navContext'
 import SimulationNavContext from './SimulationNavContext'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -39,7 +39,7 @@ describe('SimulationNavContext (directive 10 §04)', () => {
     // The recorded run is on the active set, which a calibration produced: the set's name is in the full text.
     expect(screen.getByText('Kalibrlangan to‘plam').getAttribute('title')).toBe(`Kalibrlangan to‘plam: «${REC.parameters.name}» (faol)`)
     expect(screen.getByText(scenario.name).getAttribute('title')).toBe(scenario.name)
-    expect(group.getAttribute('title')).toContain(`Hisob ${SCENARIO_RUN}: ${RUN_STATUS_UZ.succeeded}`)
+    expect(group.getAttribute('title')).toBeNull() // the lines are the text; the rail's tooltip text is for the collapsed form
     expect(screen.queryByRole('progressbar')).toBeNull()
   })
 
@@ -56,11 +56,21 @@ describe('SimulationNavContext (directive 10 §04)', () => {
         : recorded(call),
     )
     renderNav(`/simulyator/${SCENARIO_RUN}`)
-    expect(await screen.findByText(`Sana: ${formatDate(dayToDate(scenario.spec.start_date, 42))}`)).toBeTruthy()
+    // The engine reports finished days (engine.py: t + 1): day 42 done means the last computed day is index 41.
+    expect(await screen.findByText(`Sana: ${formatDate(dayToDate(scenario.spec.start_date, 41))}`)).toBeTruthy()
     expect((screen.getByRole('progressbar', { name: 'Hisob jarayoni' }) as HTMLProgressElement).value).toBeCloseTo(0.1123)
     expect(screen.getByText(/^11% · 3\/20 rep\.$/)).toBeTruthy()
     expect(screen.getByRole('group').textContent).toContain(RUN_STATUS_UZ.running)
     expect(screen.queryByText(period)).toBeNull()
+  })
+
+  it('ends the live date on the period’s last day when the engine reports the whole horizon', () => {
+    const done = { ...run, status: 'running' as const, progress: { stage: 'simulating', day: run.horizon_days, horizon_days: run.horizon_days, fraction: 0.05 } }
+    const p = navProgress(done, scenario.spec.start_date)!
+    expect(p.date).toBe(dayToDate(scenario.spec.start_date, run.horizon_days - 1))
+    expect(period.endsWith(formatDate(p.date))).toBe(true)
+    expect(navProgress({ ...done, progress: { stage: 'running', fraction: 0 } }, scenario.spec.start_date)?.date).toBeNull()
+    expect(navProgress(run, scenario.spec.start_date)).toBeNull()
   })
 
   it('shows the label alone until the server answers', () => {
@@ -87,9 +97,10 @@ describe('SimulationNavContext (directive 10 §04)', () => {
     expect(calls).toEqual([])
   })
 
-  it('renders nothing and requests nothing outside the simulator', () => {
+  it('renders nothing and requests nothing outside the simulator', async () => {
     const calls = stubApi()
     const { container } = renderNav('/monitoring')
+    await new Promise((resolve) => setTimeout(resolve, 50))
     expect(container.innerHTML).toBe('')
     expect(calls).toEqual([])
   })

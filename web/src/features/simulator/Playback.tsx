@@ -14,13 +14,13 @@ import { formatDate } from '../../lib/format'
 import {
   cellOf,
   columnOf,
-  dayToDate,
   formatCell,
   formatInterval,
   numOf,
   pairDescriptor,
   periodsOf,
   rowAt,
+  shocksActiveIn,
   sideBySide,
   tableOf,
   TARGET_LABEL_UZ,
@@ -156,13 +156,7 @@ export function Playback({ scenario, baseline, compare, product, freq, startDate
     marker: { x: current, label: formatDate(current) },
   })
 
-  const activeShocks = startDate
-    ? shocks.filter((s) => {
-        const from = dayToDate(startDate, s.start_day)
-        const to = s.end_day != null ? dayToDate(startDate, s.end_day) : null
-        return current >= from && (to === null || current <= to)
-      })
-    : []
+  const activeShocks = startDate ? shocksActiveIn(shocks, startDate, current, freq) : []
 
   const diffTable = tableOf(compare ?? undefined, 'differences')
   const diffRow = diffTable ? rowAt(diffTable, current, product) : undefined

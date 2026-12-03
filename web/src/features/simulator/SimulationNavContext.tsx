@@ -40,7 +40,7 @@ export function SimulationNavContext({ collapsed = false }: SimulationNavContext
 
   const p = nav?.progress ?? null
   return (
-    <div className={styles.context} role="group" aria-label="Simulyatsiya konteksti" title={text}>
+    <div className={styles.context} role="group" aria-label="Simulyatsiya konteksti">
       <p className={styles.label}>{NAV_SIM_LABEL}</p>
       {nav?.kind === 'formula' && <p className={styles.line}>{FORMULA_TITLE}</p>}
       {nav?.kind === 'run' && nav.runId === null && <p className={styles.line}>Hisob tanlanmagan</p>}

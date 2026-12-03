@@ -25,8 +25,9 @@ export function simulatorRoute(pathname: string): Route | null {
 
 export interface NavProgress {
   fraction: number
-  /** the engine's simulated date, when the server reports the day and the scenario's start is known */
+  /** the last simulated date the engine finished, when it reports a day and the scenario's start is known */
   date: string | null
+  /** days the engine has finished in the current replicate (engine.py reports t + 1, so 1..horizon) */
   day: number | null
   horizon: number | null
   replicate: number | null
@@ -58,7 +59,8 @@ export function navProgress(run: RunList, startDate: string | null): NavProgress
     fraction,
     day,
     horizon: num(p.horizon_days),
-    date: day !== null && startDate ? dayToDate(startDate, day) : null,
+    // `day` counts finished days, so the last one computed is day index `day - 1` (artifact days run 0..T-1).
+    date: day !== null && day >= 1 && startDate ? dayToDate(startDate, day - 1) : null,
     replicate: num(p.replicate),
     replicates: num(p.replicates),
   }
