@@ -1,7 +1,7 @@
 # Evidence: the live demo path (directive 12 §28)
 
 Owner: xray-accept06, with xray-narx06. Verified on the public demo **https://xray.86-106-181-114.sslip.io** on
-2026-12-03, 14:15–14:35 (Tashkent), before the round-2 deploy. The browser was Chrome 1920×1080 driven by Playwright,
+2026-12-03, 14:10–14:19 (Tashkent), before the round-2 deploy. The browser was Chrome 1920×1080 driven by Playwright,
 with reduced motion on. The only session was the judge persona «Tahlilchi» (analyst; one tap on /kirish, no password,
 display name «Tahlilchi (hakam)»). Market-watch snapshot: `snp_20261203T082107_8e42ed` (`built_at` 2026-12-03T08:21:07Z,
 from `GET /api/v1/observations/market-watch`). Every value below was read from the deployed screen or its API, never
