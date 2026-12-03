@@ -256,3 +256,16 @@ button.body:focus-visible {
   fill: var(--tz-color-down-soft);
   stroke: var(--tz-color-down);
 }
+
+/* A row whose source stopped reporting: its figures and sparkline dimmed, and said in words («eskirgan»). */
+.item[data-stale] .figures,
+.item[data-stale] .spark {
+  opacity: 0.5;
+}
+
+.staleNote {
+  padding: 0 var(--tz-space-1);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-sm);
+  color: var(--tz-color-ink-2);
+}

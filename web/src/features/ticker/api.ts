@@ -60,7 +60,8 @@ export function tickerGroups(out: MarketWatchOut, datasetId?: string | null): Ti
         : group.rows.some((r) => r.primary)
           ? group.rows.filter((r) => r.primary)
           : group.rows
-      return { group, rows }
+      // Rows whose source stopped reporting (coverage.stale) stay, dimmed and labelled, after the current ones.
+      return { group, rows: [...rows.filter((r) => !isStale(r)), ...rows.filter(isStale)] }
     })
     .filter((g) => g.rows.length > 0)
 }
@@ -78,6 +79,11 @@ export function priceText(v: Pick<MarketWatchValue, 'value' | 'value_min' | 'val
     return `${formatDecimalString(v.value_min, d)}–${formatDecimalString(v.value_max, d)}`
   }
   return '–'
+}
+
+/** The row's source stopped reporting: its latest price is old (the read model's coverage.stale). */
+export function isStale(row: MarketWatchRow): boolean {
+  return row.coverage?.stale === true
 }
 
 /** The latest comparable change: the step to the previous observation, as the server states it. */
@@ -152,6 +158,7 @@ export function describeRow(row: MarketWatchRow): string {
     `${row.product_label}${spec ? ` (${spec})` : ''}: ${priceText(row.latest)} ${unit}, ${row.price_type_label.toLowerCase()}, ${dateText(row)}, ${FREQ_LABEL[row.freq]}.`,
     changePart,
     `${MARKET_LABEL[row.market_type]}. Manba: ${row.source.label}, ${FRESHNESS_LABEL[row.source.freshness]}.`,
+    ...(isStale(row) ? [`Eskirgan: manba yangi kuzatuv bermayapti${row.coverage.note ? ` (${row.coverage.note})` : ''}.`] : []),
   ].join(' ')
 }
 
