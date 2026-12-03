@@ -136,7 +136,7 @@ export function MethodsPanel() {
   return (
     <div className={styles.stack}>
       <p className={styles.muted}>
-        Usullar va cheklovlar <RouterLink to="/metodologiya">metodika sahifasida</RouterLink>; ma’lumot qatlamlari va moslik
+        Usullar va cheklovlar <RouterLink to="/manbalar?tab=usul">“Detektor usuli” bo‘limida</RouterLink>; ma’lumot qatlamlari va moslik
         tekshiruvlari <code>docs/data</code> hisobotlarida.
       </p>
       <Section level={3} title="Simulyatsiya parametrlari va ularning kelib chiqishi"

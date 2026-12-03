@@ -176,6 +176,12 @@ describe('SourcesPage', () => {
     expect(await screen.findByText('Kalibrlash hali bajarilmagan: parametrlar ssenariy farazlari.')).toBeTruthy()
   })
 
+  it('opens the detector method tab that /metodologiya redirects to', () => {
+    stubApi()
+    renderAt('/manbalar?tab=usul')
+    expect(screen.getByRole('tab', { name: 'Detektor usuli' }).getAttribute('aria-selected')).toBe('true')
+  })
+
   it('marks the current snapshot', async () => {
     stubApi()
     renderAt('/manbalar?tab=snapshot')
