@@ -1116,6 +1116,7 @@ export interface ExplanationOut {
   path?: ExplanationPathStep[];
   base_price?: number | null;
   unit_label?: string | null;
+  dna_parameter_set_id?: string | null;
 }
 export interface FactorOut {
   factor: string;

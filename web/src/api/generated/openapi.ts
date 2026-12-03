@@ -1280,6 +1280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market-dna/parameters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stored parameter set of a unit and product as of a date (decision 42: reused by id) */
+        get: operations["get_parameters_api_v1_market_dna_parameters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market-dna/units": {
         parameters: {
             query?: never;
@@ -4393,6 +4410,8 @@ export interface components {
             base_price?: number | null;
             /** Unit Label */
             unit_label?: string | null;
+            /** Dna Parameter Set Id */
+            dna_parameter_set_id?: string | null;
         };
         /**
          * ExplanationPathStep
@@ -10994,6 +11013,41 @@ export interface operations {
             path: {
                 profile_id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnaProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_parameters_api_v1_market_dna_parameters_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                entity_id: string;
+                product_key: string;
+                price_type?: string | null;
+                as_of?: string | null;
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

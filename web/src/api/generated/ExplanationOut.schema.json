@@ -523,6 +523,18 @@
    ],
    "default": null,
    "title": "Unit Label"
+  },
+  "dna_parameter_set_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Dna Parameter Set Id"
   }
  },
  "required": [

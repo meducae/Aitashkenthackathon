@@ -22,7 +22,14 @@ from xray.db.schema import ana
 from xray.modules.market_dna.estimate import MODEL_VERSION, Estimator, ProfileDraft
 from xray.modules.market_dna.labels import label_for
 from xray.modules.screening.stats.common import REGISTRY_SAMPLE, REGISTRY_SAMPLE_LABEL
-from xray.modules.screening.stats.obs_series import DatasetInfo, entities, require_dataset
+from xray.modules.screening.stats.obs_series import (
+    AsOfCut,
+    DatasetInfo,
+    entities,
+    publication_lags,
+    require_dataset,
+)
+from xray.warehouse.asof import available_from
 
 MAX_PROFILES = 2000
 # GET /market-dna/{entity_id} returns a plain list; above this it refuses and /profiles pages.
@@ -314,6 +321,52 @@ def list_profiles(
     return Page[DnaProfileOut](
         items=_with_parameters(conn, list(rows)), total=total, limit=limit, offset=offset
     )
+
+
+def parameter_set(
+    conn: Connection,
+    con: duckdb.DuckDBPyConnection,
+    *,
+    dataset_id: str,
+    entity_id: str,
+    product_key: str,
+    price_type: str | None,
+    as_of: date | None,
+) -> DnaProfileOut:
+    """Decision 42: the stored parameter set of one unit and product that explanation, simulation and the hypothesis
+    engine reuse by its id. The newest set wins; with `as_of`, only a set whose estimation window ended in a period
+    known by then (xray.warehouse.asof: the dataset's stated lag, else the end of the period) qualifies, so no reader
+    gets parameters estimated from rows it could not have known. Each parameter keeps its state (observed, estimated,
+    assumed for simulation, not identifiable)."""
+    conditions = [P.c.entity_id == entity_id, P.c.product_key == product_key, _dataset_is(dataset_id)]
+    if price_type:
+        conditions.append(P.c.price_type == price_type)
+    rows = list(
+        conn.execute(select(P).where(and_(*conditions)).order_by(P.c.created_at.desc(), P.c.id.desc())).all()
+    )
+    if as_of is not None and rows:
+        cut = AsOfCut.of(con, as_of)
+        assert cut is not None  # as_of is set
+        lag, kind = publication_lags(con, cut, [dataset_id])[dataset_id]
+        rows = [
+            r
+            for r in rows
+            if available_from(r.window_end, r.observation_freq, lag, kind).available_from <= as_of
+        ]
+    types = sorted({str(r.price_type) for r in rows})
+    if price_type is None and len(types) > 1:
+        raise UnprocessableData(
+            "Bir nechta narx turining parametrlari bor: price_type ni tanlang (turlar aralashtirilmaydi).",
+            code="price_type_required",
+            extra={"known": ", ".join(types)},
+        )
+    if not rows:
+        when = f" {as_of:%d.%m.%Y} holatiga" if as_of else ""
+        raise NotFound(
+            f"Bu birlik va mahsulot uchun{when} saqlangan DNK parametrlari yo‘q (POST /market-dna/estimate).",
+            code="dna_parameters_not_found",
+        )
+    return _with_parameters(conn, [rows[0]])[0]
 
 
 def get_profile(conn: Connection, profile_id: UUID) -> DnaProfileOut:

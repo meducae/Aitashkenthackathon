@@ -128,6 +128,18 @@ whose in-sample estimate fails the out-of-sample test (skill ≤ 0) is `not_iden
 and CI quoted in the note (in the test world the monthly city average showed an FX "elasticity" of 0.65 with CI
 excluding 0 while the truth is 0; the gate removes it).
 
+### 3.0 Shared parameter sets (decision 42)
+
+`GET /market-dna/parameters` (`dataset_id`, `entity_id`, `product_key`, `price_type`, `as_of`; market.read) serves the
+stored parameter set of one unit and product, the same object as `GET /market-dna/profiles/{id}`, so explanation,
+simulation and the hypothesis engine reuse it by its id and record which set they used. The newest set wins; with
+`as_of`, only a set whose estimation window ended in a period known by then qualifies (`xray.warehouse.asof`: the
+dataset's stated lag, else the end of the period), so no reader gets parameters estimated from rows it could not have
+known. Each parameter keeps its state (observed, estimated, assumed for simulation, not identifiable). Several price
+types give 422 `price_type_required` with `known`; no qualifying set gives 404 `dna_parameters_not_found`. A price
+explanation records the unit's set known by its event start as `dna_parameter_set_id`, for comparison with its own,
+independently estimated model (none for the market median or a unit without a set).
+
 ### 3.1 Decision history (`market_dna/history.py`, directive 06 frame 4)
 
 `GET /market-dna/decision-history?dataset_id&entity_id&product_key&price_type` (market.read) computes one unit's

@@ -1,10 +1,11 @@
 """Market DNA endpoints (contracts/dna.py). Reads need market.read; estimation runs as a job (screening.run).
 
-Route order matters: /market-dna/profiles, /market-dna/profiles/{id}, /market-dna/units and
+Route order matters: /market-dna/profiles, /market-dna/profiles/{id}, /market-dna/parameters, /market-dna/units and
 /market-dna/decision-history are declared before /market-dna/{entity_id}."""
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -48,6 +49,14 @@ class EntityQuery(StrictModel):
     dataset_id: str | None = None
 
 
+class ParametersQuery(StrictModel):
+    dataset_id: str
+    entity_id: str
+    product_key: str
+    price_type: str | None = None  # required when the unit has sets of several price types
+    as_of: date | None = None  # only a set whose window was known by then (warehouse.asof)
+
+
 class UnitsQuery(StrictModel):
     dataset_id: str
     product_key: str | None = None
@@ -80,6 +89,28 @@ def get_profile(
     conn: Connection = DB,
 ) -> DnaProfileOut:
     return service.get_profile(conn, profile_id)
+
+
+@router.get(
+    "/parameters",
+    response_model=DnaProfileOut,
+    summary="The stored parameter set of a unit and product as of a date (decision 42: reused by id)",
+)
+def get_parameters(
+    q: Annotated[ParametersQuery, Query()],
+    _: Principal = Depends(require("market.read")),
+    conn: Connection = DB,
+    ctx: AnalyticsContextImpl = Depends(analytics_context),
+) -> DnaProfileOut:
+    return service.parameter_set(
+        conn,
+        ctx.duck(),
+        dataset_id=q.dataset_id,
+        entity_id=q.entity_id,
+        product_key=q.product_key,
+        price_type=q.price_type,
+        as_of=q.as_of,
+    )
 
 
 @router.get(

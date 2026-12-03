@@ -181,6 +181,10 @@ class ExplanationOut(ApiModel):
     path: list[ExplanationPathStep] = []  # base to end period; runs stored before it carry none
     base_price: float | None = None  # the base period's price: path values map to prices as base · e^log
     unit_label: str | None = None  # the series' price unit
+    # Decision 42: the unit's stored Market DNA parameter set known by the event start (GET /market-dna/parameters),
+    # recorded so readers compare it with this run; the run's own model is estimated independently. None for the
+    # market median or a unit without a stored set.
+    dna_parameter_set_id: str | None = None
 
 
 class MarketsQuery(StrictModel):
