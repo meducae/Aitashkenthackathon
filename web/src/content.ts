@@ -1,5 +1,6 @@
 // Public copy (Uzbek Latin): the product name, the public pages' navigation and the disclaimer that accompanies the
-// State Emblem. PRODUCT_NAME is a working title; change it here and it updates everywhere. Copy carries no figures.
+// State Emblem. PRODUCT_NAME is the name agreed with the user (docs/PRODUCT.md, 3 Dec 2026); it is set only here and
+// updates everywhere. Copy carries no figures.
 export const PRODUCT_NAME = 'Narxlar skriningi'
 
 /** The product in one sentence, as agreed with the user (docs/PRODUCT.md, 3 Dec 2026). Shown on the sign-in page. */
