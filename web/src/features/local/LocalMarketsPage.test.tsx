@@ -715,4 +715,13 @@ describe('LocalMarketsPage: republic, region, district (directive 09 §11)', () 
     expect(Object.fromEntries(where())).toEqual({ layer: 'data.price_change', region: '1703' })
     expect(await districtTable('Andijon viloyati')).toBeTruthy()
   })
+
+  it('says that the district map shows the price only when the link names another layer', async () => {
+    stubApi(api())
+    renderAt('/hududlar?region=1703&layer=data.price_change')
+    await districtTable('Andijon viloyati')
+    expect(plain(screen.getByText('Havoladagi tanlov topilmadi').closest('[data-tone]')!.textContent)).toContain(
+      '«O‘zgarish» ko‘rsatkichi tumanlar xaritasida yo‘q: narx ko‘rsatilmoqda.',
+    )
+  })
 })
