@@ -155,26 +155,91 @@ numbers. They are not forecast intervals.
 **Chronological separation** applies to calibration (the windows above). Detector evaluation is separated by seeds
 (splits), not by time.
 
-**Measured on the deployed server: none yet.**
-- `GET /api/v1/detector-evaluations` returns `total: 0` (read 14:26), and the lab says «Bu ssenariy uchun detektor
-  baholashi hali yo‘q».
-- A one-command evaluation was handed to the supervisor at 14:14 and dry-run on dev with rollback. The supervisor has
-  queued it.
-  - Base: a scenario derived from the deployed calibrated showcase: horizon 180, 3 replicates, the same parameter
-    set.
-  - Common wholesale shock at day 30; a hidden 4-owner coordination episode at +8 % on days 100–113.
-  - Independent jumps 2 per year, 2 % missing observations, same-owner branches.
-  - Test split, 5 matched runs, all four detectors, owner `hakam-data-operator`.
-  - Seeds: `split_seed(20261202, "test", 0..4)` (`server/src/xray/modules/simulation/seeds.py:55`) =
-    1352102725917700191, 15095685806288069036, 4089624203317896587, 6083529331960998765, 3950355577385226514.
-    They are disjoint from the development seeds, and will be checked against the stored runs' `seed`.
-- In the lab, `/simulyator/<its scenario run id>` → «Tahlil» → «Detektor baholash» shows it. The tab lists only
-  evaluations of the opened run's scenario, and the default `/simulyator` view stays on the showcase: evaluation runs
-  are skipped (`web/src/features/simulator/model.ts:292-302`, `server/tests/simulation/test_showcase.py:105-118`).
-- An evaluation of the showcase scenario itself was considered and dropped. Only coordination tests create targets
-  (`server/src/xray/modules/simulation/mechanisms.py:57-58`), so its Aniqlik@5 would read 0 % by construction.
-- Until the evaluation runs and its metrics are copied here with their evaluation ids, **no detector metric may
-  appear on a slide**.
+**Measured on the deployed server: one stored evaluation.** Sources, read at 14:33:
+- `GET /api/v1/detector-evaluations`: 4 rows, all `succeeded`;
+- `GET /api/v1/simulation/runs/{id}` for each run;
+- `GET /api/v1/simulation/scenarios/01a23b3c-49ac-7bb7-8a3c-f1ff8d6426ab`.
+
+| Item | Value |
+|---|---|
+| Evaluation scenario | `01a23b3c-49ac-7bb7-8a3c-f1ff8d6426ab`, «Detektor baholash: shakar — sintetik kelishuv va umumiy zarba (yashirin haqiqat)» |
+| Market | The calibrated showcase's spec and parameter set `01a23b03-5505-…`: 40 owners with 1–3 branches each in V-1..V-11. Horizon 180 days from 2026-11-02, 3 observation replicates. |
+| Common shock | Wholesale price +10 % from day 30 |
+| Hidden episode | One coordination episode: 4 owners move +8 % together on days 100–113 |
+| Noise mechanisms | Independent jumps of 8 % at 2 per store and year (`mechanisms.py:44`: per agent and product), the same size as the hidden move; 2 % missing observations |
+| Other settings | Ownership fully disclosed; no contamination, promotions or price leadership |
+| Job | `01a23b3c-49b9-7d7b-8041-6a44010817c7`, created 2026-12-03 09:28:56 UTC from the command sent to the supervisor at 14:14 (owner `hakam-data-operator` in that command) |
+| Evaluation ids | `retail_daily_sync@1` `01a23b3c-49b9-70d3-a123-ff8f75e4aeab`; `naive_comovement@1` `01a23b3c-49b9-7c3c-a177-6b2754b1ce27`; `exchange_weekly_sync@2` `01a23b3c-49b9-7003-a847-d2194725e4e6`; `daily_surveillance@1` `01a23b3c-49b9-7ed0-92b1-38afa85c7627` |
+| Split | Test, used for the first time on this scenario (`params.holdout.previous_test_evaluations` = 0) |
+| Sample | 5 matched pairs × 3 observation replicates = 15 samples per role. Only the 5 runs are independent: replicates of one run share the virtual market and the planned events (`pool` in `evaluation/scoring.py`). |
+| Seeds | The stored runs carry exactly `split_seed(20261202, "test", 0..4)` (`server/src/xray/modules/simulation/seeds.py:55`), which are disjoint from the development seeds |
+| Lab | `/simulyator?run=01a23b3d-5096-71bb-b16b-17ec402574db` → «Tahlil» → «Detektor baholash» (the demo's step 9). Any run below opens the same four rows, because the tab lists the evaluations of the opened run's scenario. The default `/simulyator` view stays on the showcase: evaluation runs are skipped (`web/src/features/simulator/model.ts:292-302`, `server/tests/simulation/test_showcase.py:105-118`). |
+
+| # | Scenario run | Matched baseline | Seed | Wall time |
+|---|---|---|---|---|
+| 0 | `01a23b3c-4a1d-7b4d-bc89-7ccdca7aa4f2` | `01a23b3c-4a1e-7c7e-b074-c84c55a63c5c` | 1352102725917700191 | 15.7 s |
+| 1 | `01a23b3c-8855-7560-938e-73a32260972e` | `01a23b3c-8855-7d5f-831e-a781763f7e2b` | 15095685806288069036 | 17.3 s |
+| 2 | `01a23b3c-ccd8-76e0-b399-e753dbd8d91a` | `01a23b3c-ccd9-7ee4-89ce-4c46e287f858` | 4089624203317896587 | 17.4 s |
+| 3 | `01a23b3d-117f-788c-9b0a-536649263bd9` | `01a23b3d-117f-7ceb-a02b-28ac4ab2c619` | 6083529331960998765 | 16.0 s |
+| 4 | `01a23b3d-5096-732f-90ce-5e2ad011efb5` | `01a23b3d-5096-71bb-b16b-17ec402574db` | 3950355577385226514 | 18.9 s |
+
+The metrics are pooled: `metrics.by_value[0].scenario` covers the 15 scenario samples (15 hidden targets), and
+`.baseline` the 15 matched-baseline samples (0 targets).
+
+| Detector (lab label) | Aniqlik@5 | Qamrov@20 | Event precision | Event recall | Delay |
+|---|---|---|---|---|---|
+| `retail_daily_sync@1` «Chakana: kunlik sinxronlik» | 15/75 = 20 % (the ceiling) | 15/15 | 15/15 | 15/15 | 0 days (n 15) |
+| `naive_comovement@1` «Oddiy birga harakat (taqqoslash uchun)» | 15/75 = 20 % (the ceiling) | 15/15 | 15/22 | 15/15 | 0 days (n 15) |
+| `exchange_weekly_sync@2` «Birja: haftalik sinxronlik» | 14/75 = 18.7 % | 14/15 (per run 2/3 to 3/3) | 14/33 | 14/15 | 4 days (n 14) |
+| `daily_surveillance@1` «Kunlik kuzatuv qoidalari» | 0/75 (structural, see below) | 0/15 | 0/5 707 | 0/15 | – |
+
+False cards, by the cause the scoring attributes:
+
+| Detector | False cards in the scenario | Of them in the common-shock window | Cards in the matched baseline (all false) |
+|---|---|---|---|
+| `retail_daily_sync@1` | 0 of 15 | 0 | 0 |
+| `naive_comovement@1` | 7 of 22: independent jumps 7 | 5 | 3: independent jumps 3 |
+| `exchange_weekly_sync@2` | 19 of 33: same owner 10, independent jumps 7, on the episode's owners without matching 2 | 6 | 17: same owner 8, independent jumps 9 |
+| `daily_surveillance@1` | 5 671 of 5 707: independent jumps 2 593, common shock 1 788, same owner 652, on the episode's owners without matching 414, unexplained 224 (36 neutral) | 2 848 | 3 425: independent jumps 2 599, same owner 427, unexplained 399 |
+
+How to read it. Review and the deck should use these sentences:
+- **Aniqlik@5 cannot exceed 20 % here.** Each sample holds one hidden episode, and a card can match an episode only
+  once (`match`, `evaluation/scoring.py:76-99`). The denominator is a fixed 5 per sample (`scoring.py:163`).
+  So the ceiling is 1 of 5 = 20 %, and 20 % (15/75) means the episode was among the top 5 cards in all 15 samples.
+- **Surveillance's 0/15 is structural, not a miss.** A card matches only when its owners overlap the episode's owners
+  with Jaccard ≥ 0.75 (`scoring.py:34`, `:90`). Every surveillance card covers one series: all 591 showcase cards
+  have `units` = 1. Against a 4-owner episode, such a card reaches 0.25 at most.
+  - Its 414 cards on the episode's owners are counted as false.
+  - Its row shows how many per-series leads the market raises: about 380 per sample in the scenario, against 228 in
+    the baseline.
+- **Baseline cards are false by definition.** The matched baseline has no hidden episode, so the lab's «Bazaviyda
+  soxta kartalar» reads 100 % whenever there is a card. Read the count over the 15 samples: 0, 3, 17 and 3 425.
+- **Common-shock window.** The shock's truth event covers days 30–71 (`COMMON_SHOCK_WINDOW` = 42,
+  `server/src/xray/modules/simulation/plan.py:33`). A false card counts there when the shock caused it or it overlaps
+  that window. The baseline has no shock, so it shows 0.
+
+**What this shows**, on this synthetic design only:
+- `retail_daily_sync` found the hidden episode on its first day in every sample and raised no other card in either
+  role.
+- The naive comparison found it too, but raised 7 false cards on independent jumps in the scenario and 3 in the
+  baseline.
+- The weekly exchange detector found it in 14 of 15 samples, 4 days later. 10 of its 19 false cards in the scenario
+  are attributed to branches of one owner.
+
+**What it does not show:**
+- **Real-world accuracy.** The design is easy: one simultaneous +8 % step by 4 fully disclosed owners for 14 days.
+- **Robustness.** The sweeps (missing data, contamination, partial disclosure, jump rate) and the harder mechanisms
+  (promotions with synchronized ends, price leadership, product mismatch, missing blocks, repeated coordination) are
+  built and tested but **not run on the server**.
+- **Held-out designs.** The test split holds out seeds only: the market structure and the event design are the same
+  as in the development split (`HOLDOUT_NOTE_UZ`, `evaluation/service.py:174-177`).
+- **Tuning.** The production detectors ran unchanged, at their stored versions. This scenario was created for the
+  evaluation, at 09:28 UTC, so no detector was tuned on it.
+
+An evaluation of the showcase scenario itself was considered and dropped. Only coordination tests create targets
+(`server/src/xray/modules/simulation/mechanisms.py:57-58`), so its Aniqlik@5 would read 0 % by construction.
+
+A slide may cite these numbers only labelled «Sintetik baholash», with the design line, and never as accuracy.
 
 **What the showcase run itself shows (one run, not an evaluation).**
 - All four detectors screened it: `showcase.py:354` uses `run_detectors_on_artifact`, whose default is every
@@ -226,7 +291,8 @@ volume. The per-unit effect and the 1-kg-a-day buyer are the figures that carry 
 | Virtual districts from the calibration sample | done (V-1..V-11) |
 | Consumer impact (per unit, fixed basket, spending, quantity, consumer surplus) | done |
 | Judges' own reruns through the worker | done, verified live |
-| A stored detector evaluation on the deployed server | **not done**: queued by the supervisor (command sent 14:14) |
+| A stored detector evaluation on the deployed server | done: one synthetic evaluation, test split, 5 matched runs, all four detectors (job `01a23b3c-49b9-…`, §15) |
+| Robustness sweeps and the harder mechanisms on the deployed server | **not done**: built and tested, not run there |
 | An exchange-calibrated shock size | **not done**: no exchange series for sugar on the snapshot, so +10 % is a labelled assumption |
 | Promotion, availability and substitution as scenario shocks | **not done**: designs approved and recorded, not built under the freeze |
 | Engine use of Market DNA profiles | **not done** |
@@ -243,12 +309,20 @@ volume. The per-unit effect and the 1-kg-a-day buyer are the figures that carry 
   category-specific deviations (sd 0.104). The calibration note says so.
 - **"Low power."** Growth and seasonality are labelled low power, with their detectable differences in the calibration
   record.
-- **"Where are the detector metrics?"** None are stored on the deployed server yet (see §15). Synthetic metrics,
-  once stored, are detector behaviour, not real-world cartel detection accuracy.
+- **"Where are the detector metrics?"** In §15: one stored synthetic evaluation (test split, 5 matched runs).
+  «Chakana: kunlik sinxronlik» found the hidden episode in all 15 samples, on its first day, with no false card. These
+  numbers are detector behaviour on a synthetic design, not real-world cartel detection accuracy.
+- **"15 of 15 and no false card: too good?"** The design is easy: one simultaneous +8 % step by 4 fully disclosed
+  owners for 14 days. It shows the detectors work as designed, not that they would find a real cartel.
+  - Harder designs and robustness sweeps are built and tested but not run on the server.
+  - The naive comparison detector finds the same episode but adds false cards on independent jumps, which is the
+    difference the production detector's controls make.
 - **"Those are billions of so‘m."** They are virtual-market volumes, not national losses. Cite the per-unit effect.
 - **"I pressed «Baholashni boshlash» on the showcase and precision is 0 %."** The showcase has no hidden coordination,
   so it has 0 targets. Aniqlik@5 then reads 0 % by construction, because its denominator is always 5 per replicate,
   and recall is undefined.
-  - The panel doesn't show the target count; simweb and the lead have been told.
+  - The live panel shows 0 % today. simweb's fix (5a59b98 on session/simweb, approved by the lead) ships in the
+    next web round: with 0 targets it reads «o‘lchanmaydi» with the reason, and it adds the target and false-card
+    columns.
   - On such a scenario, the meaningful numbers are the false cards: `metrics.by_value[].scenario.false_cards` and
     `false_during_common_shock` in `GET /api/v1/detector-evaluations`.
