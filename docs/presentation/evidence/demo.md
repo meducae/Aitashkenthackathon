@@ -75,7 +75,7 @@ the labelled fallback.
 - **G1 (resolved 14:29):** the detector evaluation B is on live (step 9). Open it only by its run link.
 - **R1, sugar on the exchange.** Sugar has real exchange data at product level: uzex.uz weekly quotes TS-2, 4 quotes 19.10–16.11.2026, 11 895 000 → 11 920 000, unit not published (step 4a). What is missing are seller-level trades: the open uzex.uz monitoring window (05.11–02.12.2026) has no sugar, so the seller-level case material is the organizer's labelled synthetic sample. Never mix the two, and never call the sample market prices.
 - **R2, thin real movers.** The top observed mover on /grafik is «Portlandsement +32,31% 24.11–02.12». It rests on
-  **2 observations**, and the unit is «birlik ko‘rsatilmagan» (`cement~9a154c1d`, contract 78970). Do not present it
+  **2 observations**, and the unit is «birlik ko‘rsatilmagan» (`cement~9a154c1d` on snapshot `snp_20261203T082107_8e42ed`, contract 78970; that key returns 422 `unknown_product_key` since the 23:02 rebuild). Do not present it
   as a significant movement without that caveat.
 - **R3 (resolved 14:47, no product change):** step 5 opens the labelled sample unit S-0561706e by direct URL (406 decisions), verified live as «Tahlilchi». Say aloud that the sample is stale: «Maʼlumot eskirgan», last observation 23.03.2026.
   The chart footer now names its source: «Manba: tashkilotchi namunasi (sintetik) · kunlik · so‘m/t · 01.08.2022–23.03.2026 · Sintetik baholash» (xray-dna 3f0ac75, verified live at 23:05 with the KPI strip unchanged and 0 API errors). No presenter note is needed for it.
@@ -118,4 +118,17 @@ each is a production write.
 | E Evaluate | The detector evaluation in the simulator, the independent test split, real metrics, how detectors separate a common shock from coordination | `/simulyator?run=01a23b3d-5096-71bb-b16b-17ec402574db` → «Detektor baholash», split «Sinov», 15 hidden targets, created 03.12.2026 14:28. Columns now include false cards in the scenario and during the common shock. Retail daily sync: Qamrov@20 100 % (15/15), event precision 100 % (15/15), 0 % false during the shock (0/15). Weekly exchange sync: 93 % (14/15), 42 % (14/33), 18 % (6/33). Naive co-movement: 100 %, 68 % (15/22), 23 % (5/22). Surveillance rules: 0 % by construction (one series per card, §5 R8), 50 % false during the shock (2 848/5 707). | **Works.** The shock columns answer §10's question with counts. During the common shock, retail daily sync raises no false card (0/15), weekly exchange sync 6 of 33 and naive co-movement 5 of 22, while the per-series rules fire on half their cards (2 848/5 707). Synthetic, never real accuracy. |
 
 Also verified on the same build: «Keyingi tekshiruv» on /hududlar and the hidden one-month scenario page (§3).
+
+**Re-checked on F2a** (platform/v1 21b87c9, web deploy 2026-12-04 01:14:20, bundle `index-BXW66m-C.js`) at 01:14–01:18,
+same persona and snapshot («03.12.2026 23:02», `snp_20261203T180222_370599`). There were 0 console errors and 0 failed
+API calls. Steps A to E read the same as above. Three things changed or stayed open:
+- **E:** the tab now states the ceiling on screen: «Aniqlik@5: har namunada 1 maqsad: eng ko‘pi 20%.»
+- **B(1):** the redirect is still there; it now lands on MAKSAM CHIRCHIK `price_type=range_min`. xray-dna's empty state
+  is not in this batch.
+- **C:** the stored analyst session is unchanged. Fresh runs follow xray-analyst's regression pass.
+
+**Deep links with uzex product keys** (`name~hash`) are tied to a snapshot: the keys change when the snapshot is
+rebuilt (xray-review, R2). Every key cited in this file was re-opened on F2a at 01:14 and works, except the old
+cement key noted in §5. For the demo, open uzex examples by clicking from /monitoring, not from a saved link
+(`docs/demo.md`).
 xray-narx06 covers §10's supporting retail and geographic workflows (/tovarlar, /hududlar, /issiqlik).
