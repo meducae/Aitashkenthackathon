@@ -136,6 +136,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--tz-space-2);
+  /* In a narrow column the badge drops under the title instead of pushing the page wider (intl's 1024 measure). */
+  flex-wrap: wrap;
 }
 
 .subTitle {
