@@ -531,7 +531,7 @@ describe('EntityPage', () => {
   it('shows each parameter’s calculation, a different source by its label, and the coverage', async () => {
     const parameter = (id: string, method: string, source: string) => ({
       parameter_id: id, component: 'price_behavior', label_uz: id, value: 1, unit: '%', method, source_dataset: source,
-      period_start: '2025-01-02', period_end: '2025-06-24', n_obs: 100, coverage: 0.6255, uncertainty: null,
+      period_start: '2025-01-02', period_end: '2025-06-24', n_obs: 100, coverage: 0.626, uncertainty: null,
       validation: {}, model_version: 'market_dna/1.1.0', status: 'observed', note_uz: null,
     })
     const profile = {
