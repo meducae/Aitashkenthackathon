@@ -295,3 +295,13 @@
   margin: 0;
   min-width: 0;
 }
+
+/* Below the 12-column grid the rail stacks above the unit: its list scrolls in place, so the unit's own figures stay
+   near the top of the screen (focus order and the desktop layout are unchanged). */
+@media (max-width: 63.99rem) {
+  .rail {
+    max-height: 15rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
