@@ -6143,6 +6143,99 @@
     }
    }
   },
+  "/api/v1/market-dna/parameters": {
+   "get": {
+    "tags": [
+     "market_dna"
+    ],
+    "summary": "The stored parameter set of a unit and product as of a date (decision 42: reused by id)",
+    "operationId": "get_parameters_api_v1_market_dna_parameters_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "price_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Price Type"
+      }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DnaProfileOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/market-dna/units": {
    "get": {
     "tags": [
@@ -14262,6 +14355,13 @@
       "type": "array",
       "title": "Limitations"
      },
+     "periods": {
+      "items": {
+       "$ref": "#/components/schemas/HistoryPeriod"
+      },
+      "type": "array",
+      "title": "Periods"
+     },
      "requested_as_of": {
       "anyOf": [
        {
@@ -16625,6 +16725,17 @@
        }
       ],
       "title": "Unit Label"
+     },
+     "dna_parameter_set_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dna Parameter Set Id"
      }
     },
     "type": "object",
@@ -17638,6 +17749,47 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "HistoryPeriod": {
+    "properties": {
+     "period": {
+      "type": "string",
+      "format": "date",
+      "title": "Period"
+     },
+     "price": {
+      "type": "number",
+      "title": "Price"
+     },
+     "observation_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Observation Ids"
+     },
+     "missing_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Missing From"
+     }
+    },
+    "type": "object",
+    "required": [
+     "period",
+     "price",
+     "observation_ids",
+     "missing_from"
+    ],
+    "title": "HistoryPeriod",
+    "description": "One observed period of the unit's series on the decision grid: the price the decisions compare (the median of\nits rows) and the rows' observation ids (GET /sources/lineage opens them). Unobserved periods are absent."
    },
    "ImportOut": {
     "properties": {

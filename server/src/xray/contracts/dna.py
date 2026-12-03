@@ -181,6 +181,10 @@ class ExplanationOut(ApiModel):
     path: list[ExplanationPathStep] = []  # base to end period; runs stored before it carry none
     base_price: float | None = None  # the base period's price: path values map to prices as base · e^log
     unit_label: str | None = None  # the series' price unit
+    # Decision 42: the unit's stored Market DNA parameter set known by the event start (GET /market-dna/parameters),
+    # recorded so readers compare it with this run; the run's own model is estimated independently. None for the
+    # market median or a unit without a stored set.
+    dna_parameter_set_id: str | None = None
 
 
 class MarketsQuery(StrictModel):
@@ -284,6 +288,18 @@ class ParallelPeer(ApiModel):
     rows: list[DecisionRow]
 
 
+class HistoryPeriod(ApiModel):
+    """One observed period of the unit's series on the decision grid: the price the decisions compare (the median of
+    its rows) and the rows' observation ids (GET /sources/lineage opens them). Unobserved periods are absent."""
+
+    period: date  # the period's latest observation date, as the decisions show it
+    price: float
+    observation_ids: list[str]
+    # The first unobserved grid period before this one (a trading day, a week's Monday, a month's first day), or None
+    # when the previous grid period was observed: a chart breaks its line there and never interpolates.
+    missing_from: date | None
+
+
 class ParallelMove(ApiModel):
     """Other units of the same dataset, product and price type that moved the same way in the same period: a
     checkable question for a specialist, never a finding."""
@@ -336,6 +352,7 @@ class DecisionHistoryOut(ApiModel):
     parallel_moves: list[ParallelMove]
     model_version: str  # the Market DNA model the history is computed with
     limitations: list[str]
+    periods: list[HistoryPeriod] = Field(default_factory=list)  # the series the decisions are read from
     requested_as_of: date | None = None  # the request's cutoff; staleness is measured at it
     # A cutoff whose availability rests on the period-end fallback or a lower-bound lag, or on a file received after
     # it, is a retrospective reconstruction (directive 07), labelled with its reasons.

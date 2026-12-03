@@ -7,6 +7,7 @@ import {
   draftProblem,
   explainHref,
   explanationDatasets,
+  explanationMode,
   factorRows,
   logToPct,
   missingEvidence,
@@ -57,6 +58,16 @@ describe('explanationDatasets', () => {
     const all = [...DATASETS, { ...DATASETS[0], dataset_id: 'sim', data_class: 'simulation_output' as const }]
     expect(explanationDatasets(all, false).map((d) => d.dataset_id)).toEqual(['retail_shelf', 'siat_retail'])
     expect(explanationDatasets(all, true).map((d) => d.dataset_id)).toEqual(['uzex_registry_sample'])
+  })
+})
+
+describe('explanationMode', () => {
+  it('stands the labelled sample in only when the snapshot has no observed dataset, decided by the snapshot', () => {
+    expect(explanationMode(DATASETS, false)).toMatchObject({ synthetic: false, demo: false })
+    const sampleOnly = [DATASETS[2]]
+    expect(explanationMode(sampleOnly, false)).toMatchObject({ synthetic: true, demo: true })
+    expect(explanationMode(sampleOnly, true)).toMatchObject({ synthetic: true, demo: true }) // a demo stays one after eval=1
+    expect(explanationMode(sampleOnly, false).datasets.map((d) => d.dataset_id)).toEqual(['uzex_registry_sample'])
   })
 })
 

@@ -128,6 +128,18 @@ whose in-sample estimate fails the out-of-sample test (skill ≤ 0) is `not_iden
 and CI quoted in the note (in the test world the monthly city average showed an FX "elasticity" of 0.65 with CI
 excluding 0 while the truth is 0; the gate removes it).
 
+### 3.0 Shared parameter sets (decision 42)
+
+`GET /market-dna/parameters` (`dataset_id`, `entity_id`, `product_key`, `price_type`, `as_of`; market.read) serves the
+stored parameter set of one unit and product, the same object as `GET /market-dna/profiles/{id}`, so explanation,
+simulation and the hypothesis engine reuse it by its id and record which set they used. The newest set wins; with
+`as_of`, only a set whose estimation window ended in a period known by then qualifies (`xray.warehouse.asof`: the
+dataset's stated lag, else the end of the period), so no reader gets parameters estimated from rows it could not have
+known. Each parameter keeps its state (observed, estimated, assumed for simulation, not identifiable). Several price
+types give 422 `price_type_required` with `known`; no qualifying set gives 404 `dna_parameters_not_found`. A price
+explanation records the unit's set known by its event start as `dna_parameter_set_id`, for comparison with its own,
+independently estimated model (none for the market median or a unit without a set).
+
 ### 3.1 Decision history (`market_dna/history.py`, directive 06 frame 4)
 
 `GET /market-dna/decision-history?dataset_id&entity_id&product_key&price_type` (market.read) computes one unit's
@@ -181,6 +193,13 @@ price decisions on the current snapshot. Nothing is stored, so the history alway
 * **Staleness** (directive 05 item 7): `as_of` is the last observation. `stale` when it is older than 2 × cadence
   + 7 days (day 1, week 7, month 31) at the snapshot's build date (at the cutoff when `as_of` is asked), with the
   reason in Uzbek. Without either date a limitation says staleness was not assessed.
+* **Series** (`periods`): every observed period of the unit once, ascending, with the price the decisions compare
+  (the median of its rows) and the rows' observation ids; `gap_before` marks a period whose previous grid period was
+  not observed (`missing_from`: that period's own date, a trading day, a week's Monday or a month's first day), so a
+  chart breaks its line there and never interpolates. Each decision sits on one of these periods.
+* **Screens** show one class family at a time: observed data outside evaluation mode, the synthetic sample in it (or as
+  the decision-53 demo when the snapshot has no observed seller data); estimates and simulation outputs never. The
+  class is checked before any request (a dataset the list does not name is never fetched) and again on the answer.
 * **Cutoff** (`as_of`, directive 07 scenario 13): only rows available by that date are read, for the unit, its peers
   (parallel moves) and the USD/UZS context alike, and the price type and frequency are chosen on them. Availability
   is `xray.warehouse.asof`, the one definition every reader uses: obs_date + the stated or observed lag of

@@ -9,6 +9,11 @@ import ExplanationPage from './ExplanationPage'
 import ExplanationRequestPage from './ExplanationRequestPage'
 import { DATASETS, explanationRun, unitsResult } from './fixtures.test-helpers'
 
+// ECharts cannot draw in jsdom: the chart is a labelled image here; the blocks' tables stay real.
+vi.mock('../../charts/Chart', () => ({
+  Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
+}))
+
 const permissions = new Set<string>()
 vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
 
@@ -138,6 +143,21 @@ describe('ExplanationRequestPage', () => {
     )
   })
 
+  it('runs on the labelled synthetic sample when the snapshot has no observed dataset (decision 53)', async () => {
+    const calls = stubApi((call) =>
+      call.url.pathname.endsWith('/observations/datasets') ? { body: [DATASETS[2]] } : api()(call),
+    )
+    renderAt('/narx-izohi?product=sugar&start=2025-04-01&end=2025-04-01')
+    expect((await screen.findAllByText('Tashkilotchi namunasi')).length).toBeGreaterThan(0)
+    const toggle = screen.getByRole('switch')
+    expect(toggle.hasAttribute('disabled') || toggle.getAttribute('aria-disabled') === 'true').toBe(true)
+    const submit = screen.getByRole('button', { name: 'Izohlash' })
+    await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(false))
+    fireEvent.click(submit)
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
+    expect((calls.find((c) => c.method === 'POST')!.body as { dataset_id: string }).dataset_id).toBe('uzex_registry_sample')
+  })
+
   it('withholds a request whose window ends before it starts', async () => {
     const calls = stubApi(api())
     renderAt('/narx-izohi?dataset=retail_shelf&product=sugar&start=2025-04-08&end=2025-04-01')
@@ -173,6 +193,8 @@ describe('ExplanationPage', () => {
 
     expect(screen.getByText(/faqat drift prognozidan 18,0% aniqroq/)).toBeTruthy()
     expect(screen.getByText('OWN-B')).toBeTruthy()
+    // The decomposition is valid: its waterfall is drawn beside the model check.
+    expect(within(screen.getByRole('region', { name: 'Omillar hissasi' })).getAllByRole('img').length).toBeGreaterThan(0)
   })
 
   it('states a run without a valid decomposition and shows no expected value', async () => {
@@ -193,6 +215,7 @@ describe('ExplanationPage', () => {
     expect(figure('Kuzatilgan o‘zgarish')).toBe('+8,0%')
     expect(screen.getByText('prognoz oralig‘i yo‘q')).toBeTruthy()
     expect(screen.getByText('Xronologik tekshiruv natijasi yo‘q: o‘qitish davrlari 24 tadan kam')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Omillar hissasi' })).toBeNull() // no waterfall without a valid decomposition
   })
 
   it('shows a sample run only in evaluation mode and a simulation never', async () => {
@@ -202,6 +225,7 @@ describe('ExplanationPage', () => {
     expect(screen.queryByText('Kuzatilgan o‘zgarish')).toBeNull()
     expect(screen.queryByText(/Do‘kon 1/)).toBeNull() // nothing of a withheld run is named, not even in the breadcrumb
     expect(document.title).toBe('Narx izohi')
+    expect(screen.getByRole('link', { name: 'Baholash rejimida ochish' }).getAttribute('href')).toBe('/narx-izohi/run-1?eval=1')
     first.unmount()
     const second = renderAt('/narx-izohi/run-1?eval=1')
     expect(await screen.findByText('Kuzatilgan o‘zgarish')).toBeTruthy()
@@ -211,6 +235,14 @@ describe('ExplanationPage', () => {
     renderAt('/narx-izohi/run-1?eval=1')
     expect(await screen.findByText('Bu bo‘limda ko‘rsatilmaydi')).toBeTruthy()
     expect(screen.queryByText('Kuzatilgan o‘zgarish')).toBeNull()
+  })
+
+  it('keeps an observed run out of evaluation mode, with a link back', async () => {
+    stubApi(api())
+    renderAt('/narx-izohi/run-1?eval=1')
+    expect(await screen.findByText('Kuzatilgan maʼlumot')).toBeTruthy()
+    expect(screen.queryByText('Kuzatilgan o‘zgarish')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Kuzatilgan narxlar bilan ochish' }).getAttribute('href')).toBe('/narx-izohi/run-1')
   })
 
   it('says when the run does not exist', async () => {

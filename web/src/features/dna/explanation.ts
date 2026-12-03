@@ -6,7 +6,7 @@
  */
 import { parseDate } from '@internationalized/date'
 import type { components } from '../../api/generated/openapi'
-import { NON_OBSERVED } from '../shared/dataClass'
+import { OBSERVED_FAMILY } from '../shared/dataClass'
 
 type Schemas = components['schemas']
 export type ExplanationOut = Schemas['ExplanationOut']
@@ -93,10 +93,22 @@ export function requestBody(draft: RequestDraft): ExplanationRequest {
   }
 }
 
-/** The datasets a request may use in this mode: observed classes always, the synthetic sample only in evaluation mode,
- * simulation outputs never (the explanation runs on observed or synthetic-evaluation rows only). */
+/** The datasets a request may use in this mode: the synthetic sample in evaluation mode, the observed family
+ * otherwise; estimated parameters and simulation outputs never (the explanation runs on observed or sample rows). */
 export function explanationDatasets<T extends { data_class: string }>(all: readonly T[], synthetic: boolean): T[] {
-  return all.filter((d) => (synthetic ? d.data_class === 'synthetic_evaluation' : !NON_OBSERVED.has(d.data_class as never)))
+  return all.filter((d) => (synthetic ? d.data_class === 'synthetic_evaluation' : OBSERVED_FAMILY.has(d.data_class as never)))
+}
+
+/** Decision 53: with no observed dataset in the snapshot, the request runs on the labelled synthetic sample instead
+ * of an empty state (decided by the snapshot, so the run page keeps it after its link adds eval=1). Never mixed. */
+export function explanationMode<T extends { data_class: string }>(
+  all: readonly T[],
+  synthetic: boolean,
+): { datasets: T[]; synthetic: boolean; demo: boolean } {
+  const observed = explanationDatasets(all, false)
+  const sample = explanationDatasets(all, true)
+  if (observed.length === 0 && sample.length > 0) return { datasets: sample, synthetic: true, demo: true }
+  return { datasets: synthetic ? sample : observed, synthetic, demo: false }
 }
 
 /** Log points as percent: 100·(e^x − 1). */

@@ -8,6 +8,7 @@ from __future__ import annotations
 import secrets
 import uuid
 from collections.abc import Iterator
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -135,6 +136,41 @@ def test_profiles_are_filtered_on_their_dataset_column(client, users, engine, wo
     legacy = client.get(f"{BASE}/profiles", params=params).json()
     assert [p["id"] for p in legacy["items"]] == [stored["id"]]
     assert client.get(f"{BASE}/profiles", params={**params, "dataset_id": "other"}).json()["total"] == 0
+
+
+def test_parameters_serve_the_stored_set_as_of_a_date(client, users, engine, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    """Decision 42: the newest stored set by id, with its parameter states; as of a date only a set whose window's
+    last period was known by then (no stated lag in the world: a week is known on the next Monday)."""
+    from xray.warehouse.asof import available_from
+
+    users.login(client, ["data_operator"])
+    _estimate(client, engine, ["R1"])
+    _estimate(client, engine, ["R1"])  # a second version: the newest is served
+    params = {"dataset_id": TRUTH.dataset_id, "entity_id": "R1", "product_key": TRUTH.retail_key}
+    resp = client.get(f"{BASE}/parameters", params=params)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    newest = client.get(f"{BASE}/profiles", params={"dataset_id": TRUTH.dataset_id, "entity_id": "R1"}).json()
+    assert body["id"] == newest["items"][0]["id"]
+    assert body["parameters"] and {p["status"] for p in body["parameters"]} <= {
+        "observed", "estimated", "assumed_for_simulation", "not_identifiable"
+    }  # fmt: skip
+    assert client.get(f"{BASE}/profiles/{body['id']}").json() == body  # reused by id
+
+    end = date.fromisoformat(body["window_end"])
+    known = available_from(end, body["observation_freq"], None).available_from
+    on_time = client.get(f"{BASE}/parameters", params={**params, "as_of": known.isoformat()})
+    assert on_time.status_code == 200 and on_time.json()["id"] == body["id"]
+    early = client.get(
+        f"{BASE}/parameters", params={**params, "as_of": (known - timedelta(days=1)).isoformat()}
+    )
+    assert early.status_code == 404 and early.json()["code"] == "dna_parameters_not_found"
+
+    missing = client.get(f"{BASE}/parameters", params={**params, "entity_id": "R9"})
+    assert missing.status_code == 404
+    assert client.get(f"{BASE}/parameters", params={"dataset_id": TRUTH.dataset_id}).status_code == 422
+    users.login(client, [])
+    assert client.get(f"{BASE}/parameters", params=params).status_code == 403
 
 
 def test_estimate_needs_screening_run(client, users, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
