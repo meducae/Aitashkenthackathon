@@ -133,6 +133,13 @@
      },
      "title": "Signal Ids",
      "type": "array"
+    },
+    "source_pages": {
+     "items": {
+      "$ref": "#/$defs/SourcePage"
+     },
+     "title": "Source Pages",
+     "type": "array"
     }
    },
    "required": [
@@ -268,6 +275,25 @@
     "reason"
    ],
    "title": "RejectedRow",
+   "type": "object"
+  },
+  "SourcePage": {
+   "description": "The source's own page for one contract over given days (uzex.uz /home/monitoring?contractid=…&start=…&end=…,\nend exclusive), from the observation's stored page URL (surveillance/sources.py). Absent where no page URL with a\ncontract id is stored.",
+   "properties": {
+    "contract_id": {
+     "title": "Contract Id",
+     "type": "string"
+    },
+    "url": {
+     "title": "Url",
+     "type": "string"
+    }
+   },
+   "required": [
+    "contract_id",
+    "url"
+   ],
+   "title": "SourcePage",
    "type": "object"
   },
   "SurveillanceSignal": {
