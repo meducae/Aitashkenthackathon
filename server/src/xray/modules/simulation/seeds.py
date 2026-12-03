@@ -28,6 +28,7 @@ RUN_COMPONENTS = (
     "contamination",
     "structure",
     "ownership",
+    "location",
 )
 REPLICATE_COMPONENTS = ("fx", "fuel", "import", "wholesale", "pricing", "demand")
 SPLITS = {"development": 0, "test": 1}

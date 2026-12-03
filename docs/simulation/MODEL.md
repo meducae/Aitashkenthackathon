@@ -1,4 +1,4 @@
-# The market model (`market_digital_twin`, engine `sim-engine.2`)
+# The market model (`market_digital_twin`, engine `sim-engine.3`)
 
 Everything here is read from the code under `server/src/xray/modules/simulation/`. The two tables (shock units and
 parameters) are generated from `units.py` and `parameters.py`. Output of the model is `simulation_output`: it is never
@@ -10,7 +10,27 @@ A virtual market of owners and their branches (`population.py`):
 - agents are `V-0001`…, owners `O-001`…, branches `O-001/B1`; they are never real merchants;
 - branches of one owner share its id;
 - branches of a `central_chain` owner share its pricing parameters (the head office decides);
-- entrant slots (`competitor_entry`) are allocated up front, so the baseline and the scenario have the same arrays.
+- entrant slots (`competitor_entry`) are allocated up front, so the baseline and the scenario have the same arrays;
+- each region of a scenario has a cost level L_r = exp(σ_loc · (z_r − z̄)), with z_r standard normal from its own
+  random stream (`location`) and σ_loc = `location_dispersion_sd`. The levels are centred, so their geometric mean is
+  1 and location moves prices between regions, never the price level. Calibration estimates σ_loc from the district
+  averages of one region ([CALIBRATION.md](CALIBRATION.md)).
+
+**The region cost level in the engine (`sim-engine.3`).** L_r multiplies every cost component of every store in
+region r: purchase, distribution and operating costs, and so the cost-based target price. A store's demand reference
+price is its own day-0 price, so it scales too.
+- An independent store's regular price is exactly L_r times its price at σ_loc = 0, on every day of the baseline and
+  the scenario.
+- Its demand does not move. Constant-elasticity demand reads the price against the store's own reference price, and
+  logit shares are computed within a region, where every independent store scales alike.
+- A central chain prices uniformly. Its branches start at the geometric mean of their day-0 prices and carry the
+  geometric mean of their regions' levels. Under logit demand, a chain branch in a dear region is therefore cheaper
+  than its region's independents and gains share, by design.
+- At σ_loc = 0, the default, every level is exactly 1. Every other random draw and output is bit-identical to
+  `sim-engine.2`: the level is drawn from its own stream, and the chain start changes nothing when a chain's branches
+  start at one price.
+
+`tests/simulation/test_location.py` checks the identity, the per-region levels and the pass-through.
 
 State is held as NumPy arrays over variants × agents × products (S × N × K) and stepped once per day (`engine.py`).
 There are no agent objects and no per-agent Python loop. Every agent decides from the previous day's state, so
@@ -23,7 +43,7 @@ streams, without shocks or coordination tests. Variant 1 is the scenario.
 |---|---|---|
 | 1 | External factors | USD/UZS, general price level (separate cost and demand bases), fuel and transport index |
 | 2 | Wholesale | Domestic wholesale index (jump process + seasonality + drift); import component in so‘m |
-| 3 | Costs | C = procurement + distribution + operating. Each external factor enters exactly one term. |
+| 3 | Costs | C = (procurement + distribution + operating) × L_r, the cost level of the store's region (1 at σ_loc = 0). Each external factor enters exactly one term. |
 | 4 | Inventory | Yesterday's orders arrive, limited by replenishment capacity (offered supply) |
 | 5 | Demand | Expected demand at reference prices sets the target inventory |
 | 6 | Pricing policy | log P\* = log C (seen with the agent's lag) + log(1 + markup + scarcity) + idiosyncratic noise. Central chains price at the head office's target; coordination episodes raise the target. |
@@ -103,7 +123,8 @@ Each parameter carries its unit, valid range, identifiability (`directly_observe
 scenario assumptions until a calibration run replaces them with estimates from observed data; see
 [CALIBRATION.md](CALIBRATION.md). The active set and its records are served by `GET /simulation/parameters`.
 
-Registry `sim-params.v1`, 28 parameters (generated from `parameters.py`).
+Registry `sim-params.v1`, 29 parameters (generated from `parameters.py`). `location_dispersion_sd` was added to v1
+without a version change: a stored set without it resolves to 0, which is exactly the model before it existed.
 
 | Name | Scope | Default | Unit | Valid range | Identifiability | Meaning (uz) |
 |---|---|---|---|---|---|---|
@@ -125,6 +146,7 @@ Registry `sim-params.v1`, 28 parameters (generated from `parameters.py`).
 | `price_level` | product | 10000 | so‘m/birlik | 1 – 1e+09 | scenario_assumption | Boshlang‘ich chakana narx darajasi (mahsulot bo‘yicha kalibrlanmagan bo‘lsa — faraz). |
 | `markup_dispersion_sd` | agent | 0.05 | log | 0 – 1 | scenario_assumption | Agentlar ustamasi tarqoqligi (log-normal standart chetlanish). |
 | `procurement_dispersion_sd` | agent | 0.03 | log | 0 – 1 | scenario_assumption | Agentlar xarid shartlari tarqoqligi. |
+| `location_dispersion_sd` | agent | 0 | log | 0 – 1 | scenario_assumption | Hududlar (tumanlar) xarajat darajasi tarqoqligi: hududdagi barcha savdo nuqtalari birlik tannarxining umumiy ko‘paytuvchisi (ijara, logistika, mahalliy yetkazib beruvchilar), log-normal; hududlar bo‘yicha geometrik o‘rtachasi 1. 0 — hududlar o‘rtasida xarajat farqi yo‘q. |
 | `adjustment_speed_dispersion` | agent | 0.3 | ulush | 0 – 0.9 | scenario_assumption | λ ning agentlar bo‘yicha nisbiy tarqoqligi (±). |
 | `response_lag_max_days` | agent | 3 | kun | 0 – 30 | scenario_assumption | Tannarx o‘zgarishini ko‘rish kechikishi: 0..max kun (tekis taqsimot). |
 | `idiosyncratic_price_sd_pct` | agent | 0.5 | % | 0 – 20 | scenario_assumption | Agentning maqsad narxidagi mustaqil kunlik shovqin. |

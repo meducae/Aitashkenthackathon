@@ -30,7 +30,7 @@ from sqlalchemy import Connection, select
 from xray.core.errors import ServiceUnavailable
 from xray.core.schemas import ApiModel
 from xray.db.schema import ana, sim
-from xray.modules.simulation.calibration.targets import OBSERVED
+from xray.modules.simulation.calibration.targets import DISTRICT_TARGETS, OBSERVED
 from xray.warehouse.access import open_snapshot
 
 Status = Literal["admissible", "stale", "inadmissible"]
@@ -59,6 +59,7 @@ PRICE_SELECTIONS: dict[str, tuple[tuple[str, ...], str]] = {
     "seasonal_amplitude": (("average_market",), "month"),
     "exchange_daily_moves": (("range_min", "range_max"), "day"),
     "district_dispersion": (("district_average",), "week"),
+    "district_level": (("district_average",), "week"),
 }
 FACTOR_SELECTIONS: dict[str, str] = {"usd_uzs_path": "usd_uzs"}
 LEVEL_PREFIX = "price_level:"
@@ -115,8 +116,8 @@ def selection(record: dict[str, Any], dataset_id: str) -> tuple[str, str, list[A
         extra, extra_params = " AND o.product_key = ?", [name[len(LEVEL_PREFIX) :]]
     elif name in PRICE_SELECTIONS:
         types, freq = PRICE_SELECTIONS[name]
-        region = (record.get("extra") or {}).get("region_id") if name == "district_dispersion" else None
-        if region:  # one region's districts (targets.district_dispersion)
+        region = (record.get("extra") or {}).get("region_id") if name in DISTRICT_TARGETS else None
+        if region:  # one region's districts (targets._district_frame)
             extra, extra_params = " AND o.region_id = ?", [region]
     else:
         return None

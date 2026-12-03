@@ -3,7 +3,11 @@
 Identities are virtual and never real merchants: agents are `V-0001`, owners `O-001`, branches `O-001/B1`. Same-owner
 branches share the owner id; branches of a `central_chain` owner also share its pricing parameters (the head office
 decides). Entrant slots (competitor_entry) are allocated up front so that a baseline and its scenario have the same
-arrays: the baseline never activates them."""
+arrays: the baseline never activates them.
+
+Each scenario region has a cost level, exp(location_dispersion_sd * z) with z standard normal and centred across the
+scenario's regions (their geometric mean is 1, so location moves prices between regions, never the price level), drawn
+from its own random stream: at sd 0 every level is exactly 1 and every other draw is unchanged."""
 
 from __future__ import annotations
 
@@ -36,6 +40,7 @@ class Population:
     lag: np.ndarray  # (N,) int response lag in days
     proc_mult: np.ndarray  # (N, K) procurement terms
     demand_weight: np.ndarray  # (N, K) share of base demand
+    location_mult: np.ndarray  # (N,) cost level of the agent's region (location_dispersion_sd)
 
     @property
     def n(self) -> int:
@@ -118,6 +123,10 @@ def build_population(
             lag[members] = lag[head]
             proc_mult[members] = proc_mult[head]
 
+    # the region cost level: one draw per scenario region from its own stream, centred (geometric mean 1)
+    z = run_stream(spec.seed, "location").standard_normal(len(regions))
+    location_mult = np.exp(params["location_dispersion_sd"] * (z - z.mean()))[np.array(region_idx, dtype=int)]
+
     share = mechanisms.ownership_disclosed_share if mechanisms is not None else 1.0
     disclosed = np.ones(n, dtype=bool)
     for owner in np.unique(owners):
@@ -149,4 +158,5 @@ def build_population(
         lag=lag.astype(int),
         proc_mult=proc_mult,
         demand_weight=demand_weight,
+        location_mult=location_mult,
     )
