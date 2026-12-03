@@ -1,8 +1,10 @@
 # Evidence: Market DNA and price explanation (directive 12 §11; owner xray-dna)
 
-Read-only, 2026-12-03 ~14:30. Live numbers come from the public deployment (https://xray.86-106-181-114.sslip.io) through
-the judge persona «Tahlilchi (hakam)», on snapshot `snp_20261203T082107_8e42ed`. Code references are on `session/dna`
-`033f7dc`. No run was created for this file (phase A is read-only).
+Live numbers come from the public deployment (https://xray.86-106-181-114.sslip.io) through the judge persona
+«Tahlilchi (hakam)». Sections 2–4 were read on 2026-12-03 ~14:15 (phase A, read-only) on snapshot
+`snp_20261203T082107_8e42ed`. Round 2's snapshot `snp_20261203T092100_4b0329` (built 14:21) adds `demo_retail`, and the
+stored profiles stay on the earlier snapshot until the approved re-profile. One explanation run was created in phase B
+with the lead's approval (section 3a). Code references are on `session/dna` `a4abdc4`.
 
 ## 1. What Market DNA is, in one line
 
@@ -68,14 +70,46 @@ Decision history (`GET /api/v1/market-dna/decision-history`, computed on demand 
   lineage inspector, parameter interval charts, profile table), `/narx-izohi` (request form and run page),
   MarketDnaPanel in the terminal inspector at `/grafik` (xray-web's mount). Browser-checked on the deployment at 1440,
   768 and 390 (`/korxonalar`) and 1440/390 (`/narx-izohi` request).
-- Tests: 207 server tests (`tests/market_dna`, `tests/explanation`, the indicator and as-of tests), 64 web tests
-  (`web/src/features/dna`), all passing on `033f7dc`.
+- Tests: 207 server tests (`tests/market_dna`, `tests/explanation`, the indicator and as-of tests) on `033f7dc`; 65 web
+  tests (`web/src/features/dna`) on `a4abdc4`, all passing.
+
+## 3a. The phase B explanation run: sugar, Tashkent markets (lead-approved, created 2026-12-03 14:26)
+
+- Run id `01a23b39-e950-79b4-975f-a3c7b47b5e89` (`GET /api/v1/price-explanations/01a23b39-e950-79b4-975f-a3c7b47b5e89`),
+  created through `/narx-izohi` by «Tahlilchi» with the default drivers, on snapshot `snp_20261203T092100_4b0329`
+  (round 2), `price_explanation/1.1.0`.
+- Series: SIAT 3780 «Toshkent bozorlaridagi o‘rtacha narxlar (oylik)», sugar (`sugar~62e875a1`), `average_market`,
+  aggregated observations, market level (no seller), so‘m/t. It is the only sugar series long enough: 58 months from
+  January 2022, against the model's minimum of 24 changes (`MIN_ROWS`, `server/src/xray/modules/screening/stats/drivers.py:31`).
+  The narx.stat.uz (9 weeks) and uzex.uz weekly (7 weeks) sugar series are shorter.
+- Event 2026-07-01 – 2026-10-01: four monthly falls in a row after the June 2026 level of 13,481,000 so‘m/t, to
+  12,211,000 in October. October's −5.41 % is the largest monthly fall in the series.
+- Observed −9.42 %; expected −3.88 % (log contributions: seasonality −3.28, USD/UZS −0.51, trend −0.16 points); residual
+  −5.77 %, inside the 95 % prediction interval −13.11 % … +6.34 % (residual z −1.15).
+- `attribution_defensible`: **false**. On 14 rolling origins (monthly, 30 training rows), the driver model's
+  out-of-sample RMSE is 0.0221, against drift 0.0206, no change 0.0201, seasonal naive 0.0213 and Huber 0.0221. The
+  drivers do not beat drift by more than one standard error, so the waterfall is withheld and its reason stated
+  (`attribution_note_uz`). The expected path and its band remain.
+- Factors, with the server's own reasons:
+  - Seasonality fits the data: F = 3.12, p = 0.016 on 30 rows.
+  - USD/UZS: lag-0 coefficient 0.58; the rate moved −0.88 % in the window.
+  - Wholesale (uzex.uz weekly quotes): insufficient evidence, «omil o‘zgarishlari 0 ta; kamida 24 ta kerak». The quotes
+    begin 2026-10-05, after the training window.
+  - Common market shock: not evaluated, «bozor qatori: umumiy shok qatorning o‘zi». No benchmark is needed for a
+    market series.
+  - The firm-level factors (purchase cost, inventory, operating, logistics, chain policy, promotions, supply) are not
+    evaluated, and the run names each missing source.
+- Found while creating it: the run page refused every run on observed prices («Bu bo‘limda ko‘rsatilmaydi»), because
+  the server stores such a run under its output class `estimated_parameters`. Fixed in `a4abdc4` (in the next server
+  round). The page renders this run once that round is live.
 
 ## 4. Profile kinds (§11: enterprise, aggregate, virtual agent)
 
 - Enterprise profiles: yes, all 2,554 stored profiles on the live snapshot (wholesale enterprises).
-- Retail store profiles: implemented (`profile_type = retail`); none on the live snapshot, which holds no store-level
-  retail dataset. Store histories appear when retail observations are uploaded (`/chakana`).
+- Retail store profiles: implemented (`profile_type = retail`). The phase A snapshot held no store-level retail
+  dataset. Round 2 adds `demo_retail` (synthetic, store level, daily 2026-10-05 – 2026-12-03, 12 products), and the
+  approved re-profile (the supervisor's prerun) will give its stores labelled demo profiles. No real store data:
+  store histories appear when retail observations are uploaded (`/chakana`).
 - Aggregate market profiles: implemented (`profile_type = aggregate`); seller parameters are not identifiable for
   them, and a store's policy is never built from district averages (422 `aggregate_not_a_store`). The prerun profiled
   seller datasets only, so none are stored live.
@@ -91,8 +125,7 @@ Decision history (`GET /api/v1/market-dna/decision-history`, computed on demand 
 - Lag-profile and up/down asymmetry charts: planned, not built (the values exist in the profile table).
 - On real uzex.uz data the history is 28 days old: most parameters are not identifiable yet. They become identifiable
   as the daily collection accumulates (README decision 54).
-- No explanation run was read live for this file. A run is created by POST from `/narx-izohi` (a stored, append-only
-  write), so a capture in phase B creates one; the lead decides.
+- The explanation run page refused runs on observed prices until `a4abdc4`. Section 3a has the details.
 
 ## 6. Screenshot states (1920×1080, judge persona «Tahlilchi»)
 
@@ -105,8 +138,9 @@ Decision history (`GET /api/v1/market-dna/decision-history`, computed on demand 
 3. The same page scrolled to «DNK profili»: the interval chart and the parameter table with states and reasons.
 4. A decision's evidence: on page 2, press «Dalil» on any decision; the inspector shows the original rows and the
    formula.
-5. Price explanation (a write): on page 2, press «Izohlash» on a decision, then «Izohlash» on the form. This shows the
-   observed against expected path, the waterfall or its withheld reason, and the model comparison table.
+5. Price explanation, the stored sugar run (after `a4abdc4` is live): `/narx-izohi/01a23b39-e950-79b4-975f-a3c7b47b5e89`.
+   It shows the observed against expected path with its band, the withheld waterfall with its reason in its place,
+   the factors with their evidence states, the missing sources, and the model comparison table. No new run is needed.
 6. Terminal: `/grafik` with entity, product and dataset chosen; MarketDnaPanel in the inspector (xray-web).
 
 ## 7. Risks a juror could raise
@@ -119,5 +153,11 @@ Decision history (`GET /api/v1/market-dna/decision-history`, computed on demand 
   explanation is what the data do not explain, never an overcharge.
 - "Are the elasticities causal?" No. They are partial associations from a distributed-lag model with HAC intervals, kept
   only when they forecast better than drift out of sample.
+- "Your explanation model loses to a random walk." On the sugar run, yes, and the product says so: no model beats no
+  change on these 14 monthly origins, so it withholds the attribution and keeps only the expected path with its band.
+  The residuals are autocorrelated (Ljung–Box p = 2.2e-5, shown in the model check). The residual is unexplained
+  movement, not a finding against anyone.
+- "Is the sugar fall a seller's decision?" No. SIAT is the Tashkent markets' monthly average: a market-level series,
+  explained as such.
 - "2,000 of 3,377 sample units are profiled." The prerun's per-call cap; the rest are listed, not hidden (supervisor's
   prerun summary).
