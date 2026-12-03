@@ -213,6 +213,10 @@ def build_world(
     con = duckdb.connect(str(path))
     try:
         _base(con)
+        if (
+            not intl_layer
+        ):  # a snapshot built before the layer; the contract DDL (2.6.0) now creates its tables
+            con.execute("DROP SCHEMA IF EXISTS intl CASCADE")
         stats: dict[str, Any] = {}
         if intl_layer:
             files = (
