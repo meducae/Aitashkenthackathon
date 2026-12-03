@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import { useAuth } from '../../app/auth'
-import { Button, EmptyState, ErrorState, Link, Notice, PageHeader, SegmentedControl, Select, Skeleton, Tabs } from '../../design-system/components'
+import { Badge, Button, EmptyState, ErrorState, Link, Notice, PageHeader, SegmentedControl, Select, Skeleton, Tabs } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
 import { Drawer, Panel } from '../../design-system/layout'
 import { formatDate, formatNumber } from '../../lib/format'
@@ -28,6 +28,7 @@ import {
   calibrationOf,
   calibrationStanding,
   DASHBOARD_PRODUCT,
+  isEvaluationRun,
   pairRuns,
   parameterSetOf,
   pickPair,
@@ -354,6 +355,12 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
             {name}
           </h2>
           <RunStatusBadge status={run.status} />
+          {/* a detector evaluation's run: a synthetic test scenario with hidden ground truth (PRODUCT.md) */}
+          {isEvaluationRun(run) && (
+            <Badge tone="warning" icon="target" size="sm">
+              Sintetik
+            </Badge>
+          )}
         </div>
         <span className={styles.actionsRow}>
           {products.length > 1 && (

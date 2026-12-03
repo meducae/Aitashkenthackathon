@@ -502,6 +502,18 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     expect(await screen.findByRole('region', { name: scenarioName })).toBeTruthy()
   })
 
+  it('labels a detector evaluation\'s synthetic runs «sintetik», in the list and on the run (PRODUCT.md)', async () => {
+    stubApi()
+    renderPage('/simulyator?run=01a236c9-2cc7-710f-a50c-73e5ff7d8943')
+    // On the run: beside its title and status.
+    const badge = await screen.findByText('Sintetik')
+    expect(badge.closest('header')?.querySelector('#sim-run-title')).not.toBeNull()
+    const list = screen.getByRole('list', { name: 'Simulyatsiya hisoblari' })
+    // the list shows the evaluation run in view (the others behind its switch), labelled in full
+    expect(within(list).getAllByText('Sintetik baholash').length).toBeGreaterThan(0)
+    expect(within(list).queryByText('Baholash')).toBeNull()
+  })
+
   it('says so when the run in the link is not listed', async () => {
     stubApi()
     renderPage('/simulyator/01a00000-0000-7000-8000-000000000000')
