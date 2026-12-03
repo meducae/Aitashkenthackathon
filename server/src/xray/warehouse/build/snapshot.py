@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -26,11 +28,23 @@ from xray.db.schema import ana, src
 from xray.modules.sources import ingest, regions
 from xray.modules.sources import products as catalog
 from xray.modules.sources.adapters.uzex import ContractInfo
+from xray.modules.sources.catalog import DEMO_GENERATORS
 from xray.settings import REPO_ROOT, Settings, get_settings
-from xray.warehouse.build import exchange, observed, quality
+from xray.warehouse.build import demo, exchange, observed, quality
 from xray.warehouse.build import registry as registry_build
 from xray.warehouse.build.profiles import profile_tables
 from xray.warehouse.contract import CONTRACT_VERSION, contract_tables, create_contract_tables
+
+log = logging.getLogger(__name__)
+
+# Other modules' snapshot hooks (their own tables and datasets, registered by themselves): inputs gathered from
+# PostgreSQL in gather_inputs, written after the observation stages. A hook that fails is reported in the build's
+# stats and rolled back; the build goes on without it.
+HOOKS: tuple[tuple[str, str], ...] = (
+    ("retail", "xray.modules.retail.snapshot"),  # retail_authorized_export (fiscal)
+    ("fiscal", "xray.modules.fiscal.snapshot"),  # fiscal_authorized_export, fiscal_receipt_check (fiscal)
+    ("intl", "xray.modules.intl.snapshot"),  # the international benchmark sources (intl)
+)
 
 PUBLIC_SOURCES = (
     "uzex_monitoring",
@@ -83,6 +97,7 @@ class Inputs:
     decision_watermark: str | None
     # The latest decision per observation-dataset record: (dataset_id, record_id, decision, rule_id, at); quality.py
     observation_decisions: list[tuple[str, str, str, str | None, Any]] = field(default_factory=list)
+    hooks: dict[str, Any] = field(default_factory=dict)  # HOOKS' gathered inputs, by name
 
     def describe(self) -> dict[str, Any]:
         return {
@@ -97,7 +112,19 @@ class Inputs:
             "reference_rates": [
                 {"rate_id": r[0], "effective_from": str(r[2]), "sha256": r[5]} for r in self.reference_rates
             ],
+            "hooks": {name: _sizes(value) for name, value in sorted(self.hooks.items())},
+            "demo": demo.describe(DEMO_GENERATORS, demo.anchor_for(self.files)),
         }
+
+
+def _sizes(value: Any) -> dict[str, int]:
+    """A hook's inputs in the snapshot's input description: the size of each list it gathered."""
+    fields = getattr(value, "__dataclass_fields__", {})
+    return {
+        k: len(getattr(value, k))
+        for k in sorted(fields)
+        if isinstance(getattr(value, k), (list, tuple, dict))
+    }
 
 
 def gather_inputs(engine: Engine) -> Inputs:
@@ -155,8 +182,23 @@ def gather_inputs(engine: Engine) -> Inputs:
         watermark = conn.execute(select(func.max(src.record_decisions.c.at))).scalar()
         monitored = regulatory.monitored_products(conn)
         rates = regulatory.reference_rate_rows(conn)
+        conn.rollback()  # reads only; each hook below reads in a transaction of its own
+        hooks: dict[str, Any] = {}
+        for name, module in HOOKS:
+            try:
+                hooks[name] = importlib.import_module(module).gather(conn)
+            except Exception:  # a hook whose tables or module are not there is left out, never a failed build
+                log.warning("snapshot hook %s: inputs not gathered", name, exc_info=True)
+            finally:
+                conn.rollback()
     return Inputs(
-        files, decisions, monitored, rates, str(watermark) if watermark else None, observation_decisions
+        files,
+        decisions,
+        monitored,
+        rates,
+        str(watermark) if watermark else None,
+        observation_decisions,
+        hooks,
     )
 
 
@@ -429,6 +471,12 @@ def build_into(
                     for r in inputs.monitored
                 ],
             )
+        stats["hooks"] = _run_hooks(con, inputs, store, settings)
+        mark("hooks")
+        # Demo datasets (decision 53): labelled synthetic data where real data is missing, after every real stage.
+        demo_written, stats["demo"] = demo.run(con, DEMO_GENERATORS, demo.anchor_for(inputs.files))
+        datasets.extend(demo_written)
+        mark("demo")
         # The review queue (decision 69): decisions, then the guards' feeds, then their open findings.
         stats["quality"] = quality.apply(con, inputs.observation_decisions)
         mark("quality")
@@ -457,6 +505,58 @@ def build_into(
         con.close()
     stats["seconds"] = round(time.perf_counter() - t0, 2)
     return stats
+
+
+def _run_hooks(
+    con: duckdb.DuckDBPyConnection, inputs: Inputs, store: LocalObjectStore, settings: Settings
+) -> dict[str, Any]:
+    """Write each gathered hook in its own transaction; a failure is rolled back and reported."""
+    out: dict[str, Any] = {}
+    for name, module_name in HOOKS:
+        if name not in inputs.hooks:
+            out[name] = "not_gathered"
+            continue
+        module = importlib.import_module(module_name)
+        con.execute("BEGIN TRANSACTION")
+        try:
+            if name == "intl":
+                result = module.write(
+                    con, inputs.hooks[name], inputs.files, lambda row: ingest.read_bytes(row, store, settings)
+                )
+            else:
+                result = module.write(con, inputs.hooks[name])
+        except Exception as exc:
+            con.execute("ROLLBACK")
+            log.warning("snapshot hook %s failed", name, exc_info=True)
+            out[name] = f"failed: {type(exc).__name__}: {exc}"[:300]
+            continue
+        con.execute("COMMIT")
+        out[name] = _hook_stats(result)
+    _publish_missing(con)
+    return out
+
+
+def _publish_missing(con: duckdb.DuckDBPyConnection) -> None:
+    """Every dataset a hook registered gets its publication row (contract 2.4.0): the hook's own if it wrote one,
+    else the class's rule (unknown lag for observed data, none for synthetic)."""
+    for dataset_id, source_id, provenance in con.execute(
+        "SELECT dataset_id, source_id, provenance FROM meta.datasets "
+        "WHERE dataset_id NOT IN (SELECT dataset_id FROM meta.dataset_publication) ORDER BY 1"
+    ).fetchall():
+        observed.write_publication(
+            con, observed.DatasetOut(dataset_id, source_id, "", provenance, "", "day", [])
+        )
+
+
+def _hook_stats(result: Any) -> Any:
+    if isinstance(result, list):
+        return {getattr(d, "dataset_id", str(i)): getattr(d, "rows", None) for i, d in enumerate(result)}
+    if isinstance(result, dict):
+        return json.loads(json.dumps(result, default=str))
+    fields = getattr(result, "__dataclass_fields__", {})
+    return {k: getattr(result, k) for k in fields if isinstance(getattr(result, k), (int, str))} or str(
+        result
+    )
 
 
 def check_classes(con: duckdb.DuckDBPyConnection) -> None:
