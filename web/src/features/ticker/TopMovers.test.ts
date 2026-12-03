@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { changeText } from './api'
 import { rankMovers } from './movers'
 import type { MarketWatchRow } from './types'
 
@@ -29,5 +30,14 @@ describe('rankMovers', () => {
     const { rises, falls } = rankMovers([row('x', 50, false), row('y', null), row('z', 4)])
     expect(rises.map((m) => m.row.row_id)).toEqual(['z'])
     expect(falls).toEqual([])
+  })
+})
+
+describe('changeText', () => {
+  it('prints a change that rounds to zero as 0,00 %, never with a minus sign', () => {
+    const c = (pct: number) => ({ interval: 'previous', basis: 'week', to_period: '2026-11-25', from_period: null, comparable: true, pct_change: pct, entities: 1 }) as Parameters<typeof changeText>[0]
+    expect(changeText(c(-0.001))).not.toContain('−')
+    expect(changeText(c(-0.001))).not.toContain('-')
+    expect(changeText(c(-0.5))).toMatch(/0,50/)
   })
 })
