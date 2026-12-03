@@ -235,7 +235,7 @@ function StatusStrip({
   const source = dataset ? <KpiSource surveillance={surveillance} /> : undefined
 
   return (
-    <KpiStrip label="Monitoring holati">
+    <KpiStrip label="Monitoring holati" className={styles.strip}>
       {canSignals && (
         <Kpi
           label="Yuqori ustuvorlikdagi signallar"
@@ -310,7 +310,7 @@ function FocusCards({ surveillance }: { surveillance: Surveillance }) {
       <ul className={styles.focusList}>
         {!episodesReady && <li className={styles.focusCard} aria-busy="true"><Skeleton shape="block" height="4.5rem" /></li>}
         {episodes.map((e) => (
-          <li key={`e-${e.id}`} className={styles.focusCard}>
+          <li key={`e-${e.id}`} className={styles.focusCard} data-kind="episode">
             <span className={styles.focusKind}>
               O‘sish epizodi
               {demo ? <DemoBadge /> : <DataClassBadge value={dataset.data_class} size="sm" />}
@@ -322,7 +322,9 @@ function FocusCards({ surveillance }: { surveillance: Surveillance }) {
               {seriesLabel(dataset, e.product_key, e.price_type)}
             </span>
             <span className={styles.focusMeta}>
-              <span>Jami R {formatPercent(e.cumulative_pct, 2)}</span>
+              <span className={styles.focusR} data-direction={e.cumulative_pct > 0 ? 'up' : e.cumulative_pct < 0 ? 'down' : undefined}>
+                Jami R {formatPercent(e.cumulative_pct, 2)}
+              </span>
               <span>Boshlangan: {formatDate(e.start_date)}</span>
             </span>
           </li>
@@ -331,7 +333,7 @@ function FocusCards({ surveillance }: { surveillance: Surveillance }) {
         {leads.map((s) => {
           const href = signalHref(s, dataset.dataset_id, demo)
           return (
-            <li key={`s-${s.id}`} className={styles.focusCard}>
+            <li key={`s-${s.id}`} className={styles.focusCard} data-kind="signal">
               <span className={styles.focusKind}>
                 Signal
                 <PriorityBadge tier={s.priority_tier} />

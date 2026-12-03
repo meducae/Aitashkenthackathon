@@ -219,3 +219,41 @@
   font-size: var(--tz-text-sm);
   font-variant-numeric: tabular-nums;
 }
+
+/* Each key figure has its own hue on its top edge (categorical, not a status). */
+.strip > :nth-child(1) {
+  border-top: 3px solid var(--tz-chart-cat-4);
+}
+
+.strip > :nth-child(2) {
+  border-top: 3px solid var(--tz-chart-cat-2);
+}
+
+.strip > :nth-child(3) {
+  border-top: 3px solid var(--tz-chart-cat-1);
+}
+
+.strip > :nth-child(4) {
+  border-top: 3px solid var(--tz-chart-cat-5);
+}
+
+/* Focus cards by kind: episodes amber, leads violet, on the card's leading edge and its kind line. */
+.focusCard[data-kind='episode'] {
+  border-left: 3px solid var(--tz-chart-cat-2);
+}
+
+.focusCard[data-kind='signal'] {
+  border-left: 3px solid var(--tz-chart-cat-4);
+}
+
+.focusR {
+  font-weight: 600;
+}
+
+.focusR[data-direction='up'] {
+  color: var(--tz-color-up-text);
+}
+
+.focusR[data-direction='down'] {
+  color: var(--tz-color-down-text);
+}
