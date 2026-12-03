@@ -275,7 +275,9 @@ def test_the_stored_sugar_run_passes_the_check() -> None:
     shown = [-0.00157462, -0.00512106, -0.03283487]
     observed, residual = math.log1p(-9.420666 / 100), math.log1p(-5.768301 / 100)
     assert abs(reconcile(observed, shown, residual)) <= DECOMPOSITION_TOL
-    assert abs(reconcile(observed, shown[1:], residual)) > DECOMPOSITION_TOL  # one contribution short does not
+    assert (
+        abs(reconcile(observed, shown[1:], residual)) > DECOMPOSITION_TOL
+    )  # one contribution short does not
 
 
 def test_a_shown_contribution_outside_the_model_total_is_not_decomposed(
@@ -316,7 +318,9 @@ def test_prices_in_the_event_window_do_not_change_the_model(
 
     monkeypatch.setattr(Explainer, "_series", scaled)
     moved = world_event(world, "R5", WORLD.idiosyncratic_week)
-    assert max(loaded[0].periods) <= WORLD.idiosyncratic_week + timedelta(days=6)  # nothing after the event loads
+    assert max(loaded[0].periods) <= WORLD.idiosyncratic_week + timedelta(
+        days=6
+    )  # nothing after the event loads
     assert moved.observed_change_pct > plain.observed_change_pct + 40  # the window's prices did change
     assert moved.expected_change_pct == pytest.approx(plain.expected_change_pct, abs=1e-9)
     assert moved.prediction_interval == plain.prediction_interval

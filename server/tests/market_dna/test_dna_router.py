@@ -137,7 +137,10 @@ def test_stored_parameters_state_their_required_sample(client, users, engine, wo
     assert (frequency["min_n"], frequency["min_n_basis"]) == (10, "yaroqli ketma-ket interval")
     assert params["wholesale_long_run"]["min_n"] == 24  # the driver model's minimum rows
     assert params["fx_long_run"]["min_n"] == 24  # stated also where the parameter was not identified
-    assert params["observation_coverage"]["min_n"] is None and params["observation_coverage"]["min_n_basis"] is None
+    assert (
+        params["observation_coverage"]["min_n"] is None
+        and params["observation_coverage"]["min_n_basis"] is None
+    )
 
 
 def test_profiles_are_filtered_on_their_dataset_column(client, users, engine, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]

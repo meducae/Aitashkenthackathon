@@ -234,7 +234,7 @@ def build_scenario(
     return built, built_mech
 
 
-def truth_events(events: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+def scored_events(events: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     """The plan's truth events with ids in plan order, sorted as truth_store.read_truth sorts them."""
     rows = [{**e, "id": f"{i:06d}"} for i, e in enumerate(events)]
     return sorted(rows, key=lambda e: (e["start_day"], e["mechanism"], e["product_key"], e["id"]))
@@ -265,7 +265,7 @@ def run_pair(
         summary = run_detectors_on_artifact(writer.con, detectors)
         cards = read_cards(writer.con)
         writer.con.close()
-        events = truth_events(plan.truth[name])
+        events = scored_events(plan.truth[name])
         roles[name] = {
             "parts": {
                 d: [

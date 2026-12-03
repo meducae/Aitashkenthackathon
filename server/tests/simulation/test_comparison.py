@@ -53,13 +53,13 @@ def test_every_scenario_builds_a_valid_spec_from_implemented_mechanisms() -> Non
     assert stored == spec and stored_mech == mech  # the stored evaluation's design, unchanged
 
 
-def test_truth_events_keep_the_read_truth_order() -> None:
+def test_scored_events_keep_the_read_truth_order() -> None:
     events = [
         {"mechanism": "b", "product_key": "x", "start_day": 5},
         {"mechanism": "a", "product_key": "x", "start_day": 5},
         {"mechanism": "a", "product_key": "x", "start_day": 1},
     ]
-    ordered = comparison.truth_events(events)
+    ordered = comparison.scored_events(events)
     assert [(e["start_day"], e["mechanism"], e["id"]) for e in ordered] == [
         (1, "a", "000002"),
         (5, "a", "000001"),
