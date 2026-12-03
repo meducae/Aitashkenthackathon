@@ -45,7 +45,7 @@ from xray.contracts.results import MethodInfo
 from xray.core.errors import NotFound, UnprocessableData
 from xray.core.schemas import Provenance
 from xray.core.timeutil import utcnow
-from xray.modules.intl import engine
+from xray.modules.intl import engine, quality
 from xray.modules.intl.snapshot import PPP_DATASET
 from xray.modules.intl.units import DOMESTIC_UNITS
 from xray.modules.observations import service as observations
@@ -70,7 +70,7 @@ METHOD = MethodInfo(
 )
 
 
-def _has_intl(con: duckdb.DuckDBPyConnection) -> bool:
+def has_layer(con: duckdb.DuckDBPyConnection) -> bool:
     row = con.execute(
         "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'intl' AND table_name = 'price_observations'"
     ).fetchone()
@@ -437,7 +437,7 @@ def benchmarks(
         method=METHOD,
         computed_at=utcnow(),
     )
-    if not _has_intl(con):
+    if not has_layer(con):
         out.limitations.append(
             "Bu snapshot xalqaro taqqoslash qatlamidan oldin qurilgan: keyingi qurishda paydo bo‘ladi."
         )
@@ -480,6 +480,7 @@ def benchmarks(
         else:
             when = f"{period:%m.%Y} uchun" if period else "bu mahsulot uchun"
             out.limitations.append(f"{COUNTRY_LABELS_UZ[country]}: {when} taqqoslash hisoblanmadi.")
+    out.comparisons = quality.apply(con, out.comparisons)  # reviewers' decisions (decision 69)
     out.comparisons.sort(key=lambda c: (c.demo, c.country, c.foreign.geography_id))
     out.sources = [_source_info(d) for _, d in sorted(used.items())]
     if any(not c.eligible for c in out.comparisons):
@@ -501,7 +502,7 @@ def _capital(con: duckdb.DuckDBPyConnection, country: str, demo: bool) -> str | 
     return None
 
 
-def _pick(
+def pick_comparison(
     con: duckdb.DuckDBPyConnection, comparisons: list[BenchmarkComparison], geography_id: str | None
 ) -> BenchmarkComparison | None:
     if not comparisons:
@@ -560,7 +561,7 @@ def overview(
         method=METHOD,
         computed_at=utcnow(),
     )
-    if not _has_intl(con):
+    if not has_layer(con):
         out.limitations.append(
             "Bu snapshot xalqaro taqqoslash qatlamidan oldin qurilgan: keyingi qurishda paydo bo‘ladi."
         )
@@ -573,7 +574,7 @@ def overview(
             snapshot_id,
             IntlBenchmarkRequest(product_id=product_id, period=req.period, country=[req.country]),
         )
-        chosen = _pick(con, result.comparisons, req.geography_id)
+        chosen = pick_comparison(con, result.comparisons, req.geography_id)
         if chosen is None:
             without.append(label)
             continue
@@ -625,7 +626,7 @@ def series(con: duckdb.DuckDBPyConnection, snapshot_id: str | None, req: IntlSer
         method=METHOD,
         computed_at=utcnow(),
     )
-    if not _has_intl(con):
+    if not has_layer(con):
         out.limitations.append(
             "Bu snapshot xalqaro taqqoslash qatlamidan oldin qurilgan: keyingi qurishda paydo bo‘ladi."
         )
@@ -633,7 +634,7 @@ def series(con: duckdb.DuckDBPyConnection, snapshot_id: str | None, req: IntlSer
     latest = benchmarks(
         con, snapshot_id, IntlBenchmarkRequest(product_id=req.product_id, country=[req.country])
     )
-    chosen = _pick(con, latest.comparisons, req.geography_id)
+    chosen = pick_comparison(con, latest.comparisons, req.geography_id)
     if chosen is None:
         out.limitations.extend(latest.limitations or [f"{out.country_label_uz}: taqqoslash hisoblanmadi."])
         return out
@@ -666,7 +667,7 @@ def series(con: duckdb.DuckDBPyConnection, snapshot_id: str | None, req: IntlSer
             snapshot_id,
             IntlBenchmarkRequest(product_id=req.product_id, period=month, country=[req.country]),
         )
-        c = _pick(con, [x for x in result.comparisons if x.demo == chosen.demo], out.geography_id)
+        c = pick_comparison(con, [x for x in result.comparisons if x.demo == chosen.demo], out.geography_id)
         if c is None:
             out.omitted.append(
                 OmittedPeriod(period=month, reason_uz="Ikkala tomonning shu oydagi narxi yo‘q.")

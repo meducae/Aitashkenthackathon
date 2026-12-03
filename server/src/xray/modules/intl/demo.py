@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import calendar
 import json
+import random
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
@@ -38,7 +39,7 @@ PRICE_TYPE = "demo_average"
 class DemoContext(Protocol):
     anchor: date
 
-    def rng(self, *parts: str) -> np.random.Generator: ...
+    def rng(self, *parts: str) -> random.Random: ...
 
 
 @dataclass(frozen=True)
@@ -138,7 +139,7 @@ def write_demo(con: duckdb.DuckDBPyConnection, ctx: DemoContext) -> dict[str, An
             days = calendar.monthrange(period.year, period.month)[1]
             drift = 1 + 0.002 * (periods.index(period))
             for day in range(1, days + 1):
-                value = fx_level[c.country] * drift * (1 + float(rng.normal(0, 0.002)))
+                value = fx_level[c.country] * drift * (1 + float(rng.gauss(0, 0.002)))
                 fx_rows.append([DEMO_DATASET, period.replace(day=day), CURRENCIES[c.country], _q(value, "0.000001"),
                                 None, DEMO_DATASET])  # fmt: skip
         level = c.ppp_relative * float(ctx.rng("intl", "ppp", c.country).uniform(0.9, 1.1))
@@ -154,7 +155,7 @@ def write_demo(con: duckdb.DuckDBPyConnection, ctx: DemoContext) -> dict[str, An
         rng = ctx.rng("intl", "UZ", product.product_id)
         for k, period in enumerate(periods):
             season = 1 + (0.12 * np.sin(2 * np.pi * (period.month - 3) / 12) if product.seasonal else 0.0)
-            value = product.base_uzs * (1 + 0.004 * k) * season * (1 + float(rng.normal(0, 0.01)))
+            value = product.base_uzs * (1 + 0.004 * k) * season * (1 + float(rng.gauss(0, 0.01)))
             line += 1
             rows.append(_row(*DOMESTIC, period, product, _q(value), line))
         for c in COUNTRIES:
@@ -163,11 +164,7 @@ def write_demo(con: duckdb.DuckDBPyConnection, ctx: DemoContext) -> dict[str, An
             for k, period in enumerate(periods):
                 season = 1 + (0.10 * np.sin(2 * np.pi * (period.month - 4) / 12) if product.seasonal else 0.0)
                 uzs = (
-                    product.base_uzs
-                    * relative
-                    * (1 + 0.003 * k)
-                    * season
-                    * (1 + float(crng.normal(0, 0.012)))
+                    product.base_uzs * relative * (1 + 0.003 * k) * season * (1 + float(crng.gauss(0, 0.012)))
                 )
                 line += 1
                 rows.append(_row(c.country, c.geography_id, c.label, period, product, _q(uzs / fx_level[c.country]),

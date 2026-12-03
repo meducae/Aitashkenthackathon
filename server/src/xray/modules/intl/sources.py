@@ -107,6 +107,7 @@ KZ_STAT = BenchmarkSource(
 SOURCES: tuple[BenchmarkSource, ...] = (KZ_STAT,)
 SOURCES_BY_DATASET = {s.dataset_id: s for s in SOURCES}
 SOURCES_BY_ID = {s.source_id: s for s in SOURCES}
+COUNTRIES_WITH_SOURCES: tuple[str, ...] = tuple(sorted({s.country for s in SOURCES}))
 
 # Catalog entries for session data's source registry (modules/sources/catalog.py appends SOURCE_SPECS).
 SOURCE_SPECS: tuple[SourceSpec, ...] = (
