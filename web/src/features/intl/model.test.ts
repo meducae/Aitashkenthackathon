@@ -8,9 +8,11 @@ import {
   hasBenchmark,
   heatStep,
   matchesSearch,
+  shownGroups,
   terminalHeatmapQuery,
   watchQuery,
 } from './model'
+import type { MarketWatchGroup } from '../ticker/types'
 
 const row = (over: Partial<MarketWatchRow> = {}) =>
   ({
@@ -24,13 +26,18 @@ const row = (over: Partial<MarketWatchRow> = {}) =>
   }) as unknown as MarketWatchRow
 
 describe('market-watch panel model', () => {
-  it('sends registry, market and region to the server, keeps the search local and never asks for demo rows', () => {
-    expect(watchQuery(DEFAULT_FILTERS)).toEqual({ registry: 'essential_goods', include_demo: false })
+  it('sends registry, market and region to the server and keeps the search local', () => {
+    expect(watchQuery(DEFAULT_FILTERS)).toEqual({ registry: 'essential_goods' })
     expect(watchQuery({ search: 'shakar', registry: 'all', market: 'retail', region: '1726' })).toEqual({
       market: 'retail',
       region: '1726',
-      include_demo: false,
     })
+  })
+
+  it('never shows the synthetic demo group, and keeps the observed and organizer-sample groups', () => {
+    const group = (name: string, demo: boolean) => ({ group: name, demo, rows: [] }) as unknown as MarketWatchGroup
+    const groups = [group('observed', false), group('synthetic', false), group('demo', true)]
+    expect(shownGroups(groups).map((g) => g.group)).toEqual(['observed', 'synthetic'])
   })
 
   it('asks for observed prices on the terminal heatmap, with the terminal market and region', () => {
@@ -42,7 +49,6 @@ describe('market-watch panel model', () => {
     })
     expect(terminalHeatmapQuery({ market: null, region: null, origin: 'synthetic' })).toEqual({
       registry: 'essential_goods',
-      include_demo: false,
       origin: 'observed',
     })
   })

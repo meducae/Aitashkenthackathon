@@ -4,7 +4,7 @@
  */
 import { formatPercent } from '../../lib/format'
 import { EMPTY_TERMINAL_STATE, terminalHref, type TerminalState } from '../../workspace/terminal'
-import type { MarketWatchQuery, MarketWatchRow } from '../ticker/types'
+import type { MarketWatchGroup, MarketWatchQuery, MarketWatchRow } from '../ticker/types'
 
 export type RegistryChoice = 'all' | 'essential_goods' | 'exchange_listed'
 export type MarketChoice = 'all' | 'exchange' | 'retail'
@@ -41,15 +41,23 @@ const INTERVAL_LABEL: Record<string, string> = { previous: 'oldingi davrga', '1W
 
 /**
  * The read-model request of the filters: the server filters registry, market and region; the search stays local.
- * Synthetic demo rows (decision 53) are never requested: the watch and the heatmap show observed prices, and the
- * organizer sample only under the terminal's synthetic origin (PRODUCT.md, data rule 3).
+ * For the same filters it is the ticker's own request (ticker/api.ts), so the views on one page share one fetch.
  */
 export function watchQuery(f: WatchFilters): MarketWatchQuery {
-  const query: MarketWatchQuery = { include_demo: false }
+  const query: MarketWatchQuery = {}
   if (f.registry !== 'all') query.registry = f.registry
   if (f.market !== 'all') query.market = f.market
   if (f.region) query.region = f.region
   return query
+}
+
+/**
+ * The groups the watch and the heatmap show: never the synthetic demo group (decision 53 rows; PRODUCT.md data rule 3).
+ * They are dropped here rather than with the read model's include_demo, which would split the fetch shared with the
+ * ticker. Observed prices show, and the organizer sample under the terminal's synthetic origin.
+ */
+export function shownGroups(groups: readonly MarketWatchGroup[]): MarketWatchGroup[] {
+  return groups.filter((g) => !g.demo)
 }
 
 /**

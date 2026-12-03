@@ -65,7 +65,6 @@ describe('TerminalMarketWatch (11.SYNC)', () => {
         region: '1726',
         origin: 'observed',
         registry: 'essential_goods',
-        include_demo: false,
       }),
     )
   })

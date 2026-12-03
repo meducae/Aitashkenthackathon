@@ -3,19 +3,29 @@
  * (GET /observations/market-watch, the watch panel's cache). Tiles are never sized by a weight: none is defensible.
  * Colour: the direction of the server's first comparable change, green for a rise and red for a fall, its depth relative
  * to the largest change on screen; neutral when no change is comparable. The sign is printed, never colour alone.
- * Groups stay apart with their data-class labels; synthetic demo rows are never requested (model.watchQuery). A tile
+ * Groups stay apart with their data-class labels; the synthetic demo group is never shown (model.shownGroups). A tile
  * opens /grafik with its product. The framed default is the /monitoring panel; `MarketHeatmapBody` is the unframed
  * body for a host's own slot, with the request and an optional note (TerminalMarketHeatmap, the /issiqlik canvas).
  */
 import { Link } from 'react-router'
 import { problemMessage } from '../../api/client'
-import { DemoBadge, EmptyState, ErrorState, Skeleton } from '../../design-system/components'
+import { EmptyState, ErrorState, Skeleton } from '../../design-system/components'
 import { Panel } from '../../design-system/layout'
 import { formatDate } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import type { MarketWatchQuery, MarketWatchRow } from '../ticker/types'
 import { useWatch } from './api'
-import { DEFAULT_FILTERS, direction, firstChange, formatChange, heatStep, oneRowPerProduct, tileHref, watchQuery } from './model'
+import {
+  DEFAULT_FILTERS,
+  direction,
+  firstChange,
+  formatChange,
+  heatStep,
+  oneRowPerProduct,
+  shownGroups,
+  tileHref,
+  watchQuery,
+} from './model'
 import styles from './MarketHeatmap.module.css'
 
 export interface MarketHeatmapProps {
@@ -40,10 +50,10 @@ export function MarketHeatmapBody({ query: request, note }: MarketHeatmapProps) 
           onRetry={() => void query.refetch()}
           isRetrying={query.isFetching}
         />
-      ) : query.data.groups.every((g) => g.rows.length === 0) ? (
+      ) : shownGroups(query.data.groups).every((g) => g.rows.length === 0) ? (
         <EmptyState icon="grid" title="Tovar qatori yo‘q" description="Joriy snapshotda muhim tovarlar bo‘yicha qator yo‘q." />
       ) : (
-        query.data.groups
+        shownGroups(query.data.groups)
           .filter((g) => g.rows.length > 0)
           .map((group) => {
             const tiles = oneRowPerProduct(group.rows)
@@ -56,7 +66,6 @@ export function MarketHeatmapBody({ query: request, note }: MarketHeatmapProps) 
                   {group.data_classes.map((c) => (
                     <DataClassBadge key={c} value={c} size="sm" />
                   ))}
-                  {group.demo && <DemoBadge />}
                 </div>
                 <ul className={styles.grid}>
                   {tiles.map((row) => (

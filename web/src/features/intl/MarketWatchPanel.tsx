@@ -2,13 +2,12 @@
  * Bozor kuzatuvi (directive 11 §8, row 11.WATCH): data's market read model (GET /observations/market-watch) with
  * its providers' cells, among them intl's benchmark deviation. Filters: search (local), registry, market and region
  * (sent to the server). Groups stay apart, each with its data-class label: observed prices, and the organizer sample
- * under the terminal's synthetic origin. Synthetic demo rows are never requested (model.watchQuery); a demo group still
- * carries the DemoBadge (decision 53). Every figure is the server's; the panel only filters and formats.
+ * under the terminal's synthetic origin. The synthetic demo group is never shown (model.shownGroups). Every figure is
+ * the server's; the panel only filters and formats.
  */
 import { useDeferredValue, useState } from 'react'
 import {
   Button,
-  DemoBadge,
   EmptyState,
   ErrorState,
   Select,
@@ -35,6 +34,7 @@ import {
   formatChange,
   hasBenchmark,
   matchesSearch,
+  shownGroups,
   watchQuery,
 } from './model'
 import styles from './MarketWatchPanel.module.css'
@@ -130,7 +130,7 @@ function MarketWatchView() {
 type RowProps = Pick<MarketWatchBodyProps, 'selectedKey' | 'hoveredKey' | 'onSelectRow' | 'onHoverRow'>
 
 function Groups({ groups, search, ...rowProps }: { groups: MarketWatchGroup[]; search: string } & RowProps) {
-  const shown = groups
+  const shown = shownGroups(groups)
     .map((group) => ({ group, rows: group.rows.filter((r) => matchesSearch(r, search)) }))
     .filter((g) => g.rows.length > 0)
   if (shown.length === 0) {
@@ -151,7 +151,6 @@ function Groups({ groups, search, ...rowProps }: { groups: MarketWatchGroup[]; s
             {group.data_classes.map((c) => (
               <DataClassBadge key={c} value={c} size="sm" />
             ))}
-            {group.demo && <DemoBadge />}
           </div>
           <RowsTable rows={rows} {...rowProps} />
         </section>

@@ -59,7 +59,23 @@ describe('MarketHeatmap', () => {
       expect(href.searchParams.get('dataset_id')).toBe(row.dataset_id)
     })
     expect(tiles.some((r) => firstChange(r) !== null)).toBe(true) // the fixture exercises the colours
-    expect(getJson).toHaveBeenCalledWith(PATH, { registry: 'essential_goods', include_demo: false })
+    expect(getJson).toHaveBeenCalledWith(PATH, { registry: 'essential_goods' })
+  })
+
+  it('never shows the synthetic demo group', async () => {
+    const demo = { ...retail.groups[0], group: 'demo', label: 'Namuna guruhi (test)', demo: true }
+    getJson.mockResolvedValue({ ...retail, groups: [...retail.groups, demo] })
+    const router = createMemoryRouter([{ path: '/monitoring', element: <MarketHeatmap /> }], {
+      initialEntries: ['/monitoring'],
+    })
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+    const links = await screen.findAllByRole('link')
+    expect(links).toHaveLength(oneRowPerProduct(retail.groups[0].rows).length)
+    expect(screen.queryByText('Namuna guruhi (test)')).toBeNull()
   })
 
   it('in the terminal follows market and region, stays on observed prices, and says so under the sample origin', async () => {
@@ -67,7 +83,6 @@ describe('MarketHeatmap', () => {
     await screen.findAllByRole('link')
     expect(getJson).toHaveBeenCalledWith(PATH, {
       registry: 'essential_goods',
-      include_demo: false,
       market: 'retail',
       region: '1726',
       origin: 'observed',
@@ -78,7 +93,7 @@ describe('MarketHeatmap', () => {
   it('in the terminal with no origin sends the same request as the watch panel and shows no note', async () => {
     mountTerminal('/issiqlik')
     await screen.findAllByRole('link')
-    expect(getJson).toHaveBeenCalledWith(PATH, { registry: 'essential_goods', include_demo: false })
+    expect(getJson).toHaveBeenCalledWith(PATH, { registry: 'essential_goods' })
     expect(screen.queryByText(OBSERVED_ONLY_NOTE)).toBeNull()
   })
 
