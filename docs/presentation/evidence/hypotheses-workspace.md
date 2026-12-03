@@ -230,8 +230,8 @@ Notes on the states:
   needs.
 - **Not S8 from the sudden rise.** Its window is one day (26.06), so the replay has 1 recorded date.
 - **Episode prices in S8.** The replay's episode list prints raw decimal strings ("14948480.0000 → 18360259.0000
-  so‘m/t", `MarketReplayBlock.tsx:193`). A fix is offered to the lead (product change); until it ships, crop that list
-  out of S8, or collapse it.
+  so‘m/t", `MarketReplayBlock.tsx:193`). Fixed with the lead's OK (commit after f08945f on session/hypweb), due in the
+  next web round. Capture S8 after that round ships; until then crop or collapse that list.
 - **Previews:** captured live, not for the deck, in xray-hypweb's scratchpad. Retake them in phase B.
 - **Earlier cases:** TK-2026-0002's states (the same URLs with its ids above) still work. TK-2026-0001 has no expected
   path, and is a fair example of the product *declining* to draw one.
@@ -272,7 +272,7 @@ Notes on the states:
      sudden rise;
    - use the `?hodisa=` URLs above so the title and the strip agree, and say which event is on screen.
 8. **Price axis:** PriceChart's axis prints prices without thousands separators (the legend has them). This is visible in S3.
-9. **Replay episode prices:** raw decimal strings in S8's episode list (see the S8 note).
+9. **Replay episode prices:** raw decimal strings in S8's episode list, fixed for the next web round (see the S8 note).
 
 ## Claim → proof
 
