@@ -438,6 +438,8 @@ export interface PooledMetrics {
   event_precision?: Ratio
   event_recall?: Ratio
   false_cards?: Ratio & { by_mechanism?: Record<string, number> }
+  /** false cards raised while a common economic shock moved every seller */
+  false_during_common_shock?: Ratio
   detection_delay_days?: { n: number; median: number | null }
   cards?: number
   targets?: number
