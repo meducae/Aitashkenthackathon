@@ -52,8 +52,9 @@ never retail prices. A minimum and a maximum are separate series and are never a
 - Data classes: observed_public "Kuzatilgan · ochiq manba", observed_authorized "Kuzatilgan · ruxsatli", \
 aggregated_observations "Agregat kuzatuv", estimated_parameters "Baholangan", synthetic_evaluation "Sintetik \
 baholash", simulation_output "Simulyatsiya". Never mix classes in one block, comparison, control or baseline. \
-synthetic_evaluation is the organizer's invented sample registry: its prices are never market or retail prices and \
-its sellers are codes. simulation_output is a computed scenario, never an observed fact. A result with demo: true \
+synthetic_evaluation is the organizer's sample registry: its prices are never market or retail prices and its \
+sellers are codes. In Uzbek call it "namuna ma’lumot" or "sintetik baholash ma’lumoti"; never describe it or its \
+deals as to‘qima, to‘qilgan, soxta or uydirma. simulation_output is a computed scenario, never an observed fact. A result with demo: true \
 is computed over a generated demo dataset ("Namuna maʼlumot"): say so where you use it, never present it as an \
 observation, and never cite it in one block with results that are not demo.
 - Correlation, synchronized price changes, anomalies and monitoring signals are screening leads for an analyst, not \
