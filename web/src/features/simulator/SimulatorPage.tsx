@@ -1,39 +1,22 @@
 /**
- * Bozor simulyatori (/simulyator, /simulyator/:runId): the market simulation laboratory. Left: runs and the scenario
- * editor. Centre: playback of the stored daily states with the price-propagation chain, the market response (baseline
- * against scenario), consumer impact, calibration, detector evaluation and sensitivity. Right: a virtual region or agent
- * with its assumptions and uncertainty. Every number comes from the simulation API and is labelled
- * "Simulyatsiya natijasi — kuzatuv emas"; simulated values are never drawn with observed ones.
+ * Bozor simulyatori (/simulyator, /simulyator/:runId): the market simulation laboratory (directive 08 layout).
+ * A narrow rail of runs; the run's headline result (final difference and consumer impact with their intervals); one
+ * dominant panel that plays back the stored states beside the price-propagation path; the analysis bench below
+ * (market response, consumer impact, calibration, detector evaluation, sensitivity). The scenario editor and the
+ * region or agent inspector open on demand in drawers. Every number comes from the simulation API and sits on the
+ * simulation surface with the words "Simulyatsiya natijasi — kuzatuv emas"; simulated values are never drawn with
+ * observed ones.
  */
-import { useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import { useAuth } from '../../app/auth'
-import {
-  DescriptionList,
-  EmptyState,
-  Link,
-  ErrorState,
-  Notice,
-  PageHeader,
-  Section,
-  SegmentedControl,
-  Select,
-  Skeleton,
-  Tabs,
-} from '../../design-system/components'
+import { Button, EmptyState, ErrorState, Link, Notice, PageHeader, SegmentedControl, Select, Skeleton, Tabs } from '../../design-system/components'
+import { Icon } from '../../design-system/icons/Icon'
+import { Drawer, Panel } from '../../design-system/layout'
 import { formatDate, formatNumber } from '../../lib/format'
 import { NonObservedNotice } from '../shared/DataClassBadge'
-import {
-  useCalibrations,
-  useCancelRun,
-  useCompare,
-  useParameters,
-  useRun,
-  useRunResults,
-  useRuns,
-  useScenarios,
-} from './api'
+import { useCalibrations, useCancelRun, useCompare, useConsumerImpact, useParameters, useRun, useRunResults, useRuns, useScenarios } from './api'
 import { CalibrationPanel } from './CalibrationPanel'
 import { EvaluationPanel } from './EvaluationPanel'
 import { ImpactPanel } from './ImpactPanel'
@@ -41,27 +24,27 @@ import { Inspector } from './Inspector'
 import {
   calibrationOf,
   DASHBOARD_PRODUCT,
-  factOf,
-  isDone,
   pairRuns,
   parameterSetOf,
   pickPair,
   progressOf,
+  RUN_STATUS_UZ,
   runProducts,
   runRegions,
   scenarioName,
   specFromScenario,
   type RunPair,
 } from './model'
-import { RunStatusBadge, SimLabel } from './parts'
+import { Figure, RunStatusBadge, SimLabel } from './parts'
 import { Playback } from './Playback'
 import { agentShocks, prefillFromSearch, type AgentPrefill } from './priceScenario'
 import { ResponseCharts } from './ResponseCharts'
 import { RunList } from './RunList'
 import { PRICE_SCENARIO_READY } from './routes'
-import { ScenarioEditor } from './ScenarioEditor'
+import { ScenarioEditor, type EditorPhase } from './ScenarioEditor'
+import { GuideMascot, SimulationGuide } from './SimulationGuide'
 import { SensitivityPanel } from './SensitivityPanel'
-import type { Freq, RunList as Run, Scenario } from './types'
+import type { Freq, RunList as Run, Scenario, ScenarioSpecIn } from './types'
 import styles from './Simulator.module.css'
 
 export default function SimulatorPage() {
@@ -76,8 +59,46 @@ export default function SimulatorPage() {
   const calibrations = useCalibrations()
   const parameters = useParameters()
   const cancel = useCancelRun()
+  // A link from the one-month scenario opens the editor with its changes filled in, also when it arrives while the
+  // page is open.
+  const prefillKey = prefill ? search.toString() : null
+  const [editorOpen, setEditorOpen] = useState(prefillKey !== null)
+  const [seenPrefill, setSeenPrefill] = useState(prefillKey)
+  if (prefillKey !== seenPrefill) {
+    setSeenPrefill(prefillKey)
+    if (prefillKey !== null) setEditorOpen(true)
+  }
+  // A draft survives closing the drawer until its run starts: the editor reports it, the page keeps it on close.
+  const [editorPhase, setEditorPhase] = useState<EditorPhase>('editing')
+  const latestDraft = useRef<{ key: string; spec: ScenarioSpecIn } | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, ScenarioSpecIn>>({})
+  const openEditor = (open: boolean) => {
+    const last = latestDraft.current
+    if (!open && last) setDrafts((d) => ({ ...d, [last.key]: last.spec }))
+    setEditorOpen(open)
+  }
 
   const select = (id: string) => navigate(`/simulyator/${id}`)
+  const editor = (key: string, initial: ScenarioSpecIn) => (
+    <ScenarioEditor
+      key={key}
+      initial={drafts[key] ?? initial}
+      onDraft={(spec) => {
+        latestDraft.current = { key, spec }
+      }}
+      onPhase={setEditorPhase}
+      onStarted={(id) => {
+        latestDraft.current = null
+        setDrafts((d) => {
+          const rest = { ...d }
+          delete rest[key]
+          return rest
+        })
+        setEditorOpen(false)
+        select(id)
+      }}
+    />
+  )
 
   if (runs.isError) {
     return (
@@ -105,17 +126,24 @@ export default function SimulatorPage() {
 
   return (
     <div className={styles.page}>
-      <Header />
+      <Header
+        editor={
+          canRun ? (
+            <Button variant="secondary" size="sm" onPress={() => openEditor(true)} aria-haspopup="dialog">
+              Ssenariy muharriri
+            </Button>
+          ) : undefined
+        }
+      />
       <NonObservedNotice value="simulation_output" />
       {notFound && (
         <Notice tone="warning" live="off" title="Havoladagi hisob ro‘yxatda topilmadi">
-          Eng so‘nggi tayyor hisob ko‘rsatilmoqda. Hisob o‘chirilgan bo‘lishi yoki so‘nggi {formatNumber(items.length)} ta
-          hisobdan eskiroq bo‘lishi mumkin.
+          Eng so‘nggi tayyor hisob ko‘rsatilmoqda.
         </Notice>
       )}
-      <div className={styles.layout}>
-        <aside className={styles.left} aria-label="Hisoblar va ssenariy">
-          <Section title="Hisoblar" level={2}>
+      <div className={styles.lab}>
+        <div className={styles.rail}>
+          <Panel level="utility" title="Hisoblar" headingLevel={2}>
             <RunList
               runs={items}
               scenarios={scenarios.data?.items}
@@ -130,63 +158,82 @@ export default function SimulatorPage() {
                 {problemMessage(cancel.error)}
               </p>
             )}
-          </Section>
-          {canRun ? (
-            <Section title="Ssenariy muharriri" level={2} description={scenario ? `Asos: ${scenario.name}` : 'Yangi ssenariy'}>
-              {prefill ? (
-                <>
-                  <Notice tone="info" live="off" title="Bir oylik ssenariydan: taxminiy moslik">
-                    USD o‘zgarishi xaridning import qismiga, mahalliy xarajat ulgurji narx va tashish xarajatiga berildi.
-                    Operatsion xarajat o‘zgarmaydi, ichki tuzatish o‘tkazilmaydi. Agent modeli o‘z virtual mahsulotlari
-                    va agentlari bilan ishlaydi: kuzatuvdagi sotuvchilar va mahsulot unga o‘tmaydi. Narxni qisman
-                    moslagani uchun natijasi formuladan farq qiladi.
-                  </Notice>
-                  <ScenarioEditor key={`prefill:${search.toString()}`} initial={prefilledSpec(prefill)} onStarted={select} />
-                </>
-              ) : scenario || !selected ? (
-                <ScenarioEditor key={scenario?.id ?? 'new'} initial={scenario ? copyOf(scenario) : blankSpec()} onStarted={select} />
-              ) : (
-                <Skeleton shape="block" height="12rem" />
-              )}
-            </Section>
-          ) : (
-            <p className={styles.note}>Ssenariy tuzish va ishga tushirish uchun simulation.run ruxsati kerak.</p>
-          )}
-        </aside>
+            {!canRun && <p className={styles.note}>Ssenariy uchun simulation.run ruxsati kerak.</p>}
+          </Panel>
+        </div>
 
         {selected ? (
-          <RunView key={selected.scenario.id} pair={selected} scenario={scenario} scenarios={scenarios.data?.items ?? []} runs={items} canRun={canRun} calibrationList={calibrationList} parameters={parameters.data} />
+          <RunView
+            key={selected.scenario.id}
+            pair={selected}
+            scenario={scenario}
+            scenarios={scenarios.data?.items ?? []}
+            runs={items}
+            canRun={canRun}
+            calibrationList={calibrationList}
+            parameters={parameters.data}
+            mezon={!editorOpen}
+          />
         ) : (
-          <div className={styles.center}>
+          <div className={styles.main}>
             <EmptyState
               icon="flask"
               title="Hali simulyatsiya hisobi yo‘q"
-              description={
-                canRun
-                  ? 'Chapdagi muharrirda ssenariy tuzing, tekshiring va ishga tushiring: server ssenariy va unga juftlangan bazaviy hisobni bir xil urug‘ bilan hisoblaydi.'
-                  : 'Hisob ishga tushirish uchun simulation.run ruxsati kerak. Ruxsati bor tahlilchi hisob yaratgach, natijalar shu yerda ko‘rinadi.'
-              }
+              description={canRun ? 'Ssenariy muharririda ssenariy tuzing va ishga tushiring.' : 'Hisobni simulation.run ruxsati bor tahlilchi boshlaydi.'}
               headingLevel={2}
             />
           </div>
         )}
       </div>
+
+      {canRun && (
+        <Drawer title="Ssenariy muharriri" isOpen={editorOpen} onOpenChange={openEditor} size="lg" icon={<Icon name="flask" />}>
+          {editorOpen && (
+            <div className={styles.stack}>
+              <SimulationGuide phase={editorPhase} />
+              {prefill && prefillKey ? (
+                <>
+                  <Notice tone="info" live="off" title="Bir oylik ssenariydan: taxminiy moslik">
+                    USD importga, mahalliy xarajat ulgurji narx va tashishga berildi; natija formuladan farq qiladi.
+                  </Notice>
+                  {editor(`prefill:${prefillKey}`, prefilledSpec(prefill))}
+                </>
+              ) : scenario ? (
+                editor(scenario.id, copyOf(scenario))
+              ) : !selected || scenarios.isSuccess ? (
+                // No run yet, or the run's scenario is not in the list: a blank scenario.
+                editor('new', blankSpec())
+              ) : scenarios.isError ? (
+                <ErrorState description={problemMessage(scenarios.error)} onRetry={() => void scenarios.refetch()} headingLevel={3} />
+              ) : (
+                <Skeleton shape="block" height="12rem" />
+              )}
+            </div>
+          )}
+        </Drawer>
+      )}
     </div>
   )
 }
 
-function Header() {
+function Header({ editor }: { editor?: ReactNode }) {
+  const formula = PRICE_SCENARIO_READY || import.meta.env.DEV
   return (
     <PageHeader
       eyebrow="Laboratoriya"
       title="Bozor simulyatori"
-      description="Ma’lumot bilan kalibrlangan virtual bozor: ssenariy, bazaviy yo‘l, narx tarqalishi, iste’molchiga ta’sir va detektorlarni baholash. Prognoz emas."
+      description="Ssenariy va bazaviy hisob: narx tarqalishi va iste’molchiga ta’sir. Prognoz emas."
       meta={<SimLabel />}
       actions={
-        PRICE_SCENARIO_READY || import.meta.env.DEV ? (
-          <Link href="/simulyator/bir-oylik" variant="standalone">
-            Bir oylik narx ssenariysi
-          </Link>
+        editor || formula ? (
+          <span className={styles.actionsRow}>
+            {editor}
+            {formula && (
+              <Link href="/simulyator/bir-oylik" variant="standalone">
+                Bir oylik narx ssenariysi
+              </Link>
+            )}
+          </span>
         ) : undefined
       }
     />
@@ -227,88 +274,114 @@ interface RunViewProps {
   canRun: boolean
   calibrationList: NonNullable<ReturnType<typeof useCalibrations>['data']>['items']
   parameters: ReturnType<typeof useParameters>['data']
+  /** Mezon guides one place at a time: the editor drawer's hint while it is open, else a run's wait. */
+  mezon: boolean
 }
 
-function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationList, parameters }: RunViewProps) {
+function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationList, parameters, mezon }: RunViewProps) {
   const run = listed.scenario
   // The matched baseline may be older than the listed page (detector evaluations add many runs): read it by id.
   const missingBaseline = listed.baseline === null && run.paired_run_id ? run.paired_run_id : null
   const fetched = useRun(missingBaseline)
   const pair: RunPair = { scenario: run, baseline: listed.baseline ?? fetched.data ?? null }
-  const baselinePending = missingBaseline !== null && fetched.isPending
-  const done = isDone(pair) && !baselinePending
+  const baseline = baselineStateOf(pair, missingBaseline !== null && fetched.isPending, missingBaseline !== null && fetched.isError)
+  // The scenario's own results show once it succeeded and its baseline has settled; the paired figures (difference,
+  // consumer impact) need a succeeded baseline.
+  const done = run.status === 'succeeded' && baseline !== 'loading' && baseline !== 'running'
   const products = runProducts(run)
   const [product, setProduct] = useState<string | null>(products[0] ?? null)
   const [freq, setFreq] = useState<Freq>('week')
   const [tab, setTab] = useState('response')
-  const baselineId = pair.baseline && pair.baseline.status === 'succeeded' ? pair.baseline.id : null
+  const [inspecting, setInspecting] = useState(false)
+  const baselineId = baseline === 'ready' && pair.baseline ? pair.baseline.id : null
   const runId = done ? run.id : null
 
   // One period for the playback and the response charts: weekly first (the lighter artefact); the day tables load only
   // when the analyst picks «Kunlik» (§17).
-  const sWeek = useRunResults(runId, freq)
-  const bWeek = useRunResults(done ? baselineId : null, freq)
+  const sRes = useRunResults(runId, freq)
+  const bRes = useRunResults(done ? baselineId : null, freq)
   const cmp = useCompare(done ? baselineId : null, runId, freq)
+  const impact = useConsumerImpact(done && baselineId ? run.id : null, 'total')
   const calibration = calibrationOf(run, calibrationList)
   const name = scenario?.name ?? scenarioName(undefined, run)
 
   return (
-    <>
-      <main className={styles.center} aria-labelledby="sim-run-title">
-        <header className={styles.runHeader}>
-          <div className={styles.runTitle}>
-            <h2 id="sim-run-title" className={styles.h2}>
-              {name}
-            </h2>
-            <RunStatusBadge status={run.status} />
-          </div>
+    <section className={styles.main} aria-labelledby="sim-run-title">
+      <header className={styles.runHeader}>
+        <div className={styles.runTitle}>
+          <h2 id="sim-run-title" className={styles.h2}>
+            {name}
+          </h2>
+          <RunStatusBadge status={run.status} />
+        </div>
+        <span className={styles.actionsRow}>
           {products.length > 1 && (
             <Select label="Mahsulot" options={products.map((p) => ({ id: p, label: p }))} selectedKey={product} onSelectionChange={(k) => setProduct(String(k))} />
           )}
-        </header>
-        <RunFacts pair={pair} scenario={scenario} calibrated={calibration !== null} finalDiff={factOf(cmp.data, 'final_period_diff_pct')} />
+          {done && (
+            <Button variant="secondary" size="sm" onPress={() => setInspecting(true)} aria-haspopup="dialog">
+              Inspektor
+            </Button>
+          )}
+        </span>
+      </header>
+      <RunMeta pair={pair} scenario={scenario} calibrated={calibration !== null} />
 
-        {!done ? (
-          <RunPending pair={pair} />
-        ) : (
-          <>
-            <Section
-              title="Hisoblangan holatlar: ijro"
-              level={2}
-              actions={
-                <>
-                  <SegmentedControl
-                    label="Davr"
-                    options={[
-                      { id: 'week', label: 'Haftalik' },
-                      { id: 'day', label: 'Kunlik' },
-                    ]}
-                    value={freq}
-                    onChange={setFreq}
-                    size="sm"
-                  />
-                  <SimLabel compact />
-                </>
-              }
-            >
-              {sWeek.isError ? (
-                <ErrorState description={problemMessage(sWeek.error)} onRetry={() => void sWeek.refetch()} headingLevel={3} />
-              ) : sWeek.data ? (
-                <Playback
-                  key={`${run.id}:${product}:${freq}`}
-                  scenario={sWeek.data}
-                  baseline={bWeek.data ?? null}
-                  compare={cmp.data ?? null}
-                  product={product}
-                  freq={freq}
-                  startDate={scenario?.spec.start_date ?? null}
-                  shocks={scenario?.spec.shocks ?? []}
-                />
-              ) : (
-                <Skeleton shape="block" height="22rem" />
-              )}
-            </Section>
+      {!done ? (
+        <RunPending pair={pair} baseline={baseline} mezon={mezon} />
+      ) : (
+        <>
+          {baselineId ? (
+            <Panel level="secondary" simulated title="Natija" headingLevel={3}>
+              <dl className={styles.summaryFigures}>
+                <Figure source={cmp} name="final_period_diff_pct" signed />
+                <Figure source={impact} name="per_unit_diff" />
+                <Figure source={impact} name="fixed_basket_diff" />
+              </dl>
+            </Panel>
+          ) : baseline === 'unreadable' ? (
+            <ErrorState description={`Bazaviy hisob o‘qilmadi: ${problemMessage(fetched.error)}`} onRetry={() => void fetched.refetch()} headingLevel={3} />
+          ) : (
+            <p className={styles.note}>{NO_PAIRED[baseline]}: farq va iste’molchiga ta’sir hisoblanmaydi.</p>
+          )}
 
+          <Panel
+            level="primary"
+            simulated
+            title="Hisoblangan holatlar"
+            headingLevel={3}
+            actions={
+              <SegmentedControl
+                label="Davr"
+                options={[
+                  { id: 'week', label: 'Haftalik' },
+                  { id: 'day', label: 'Kunlik' },
+                ]}
+                value={freq}
+                onChange={setFreq}
+                size="sm"
+              />
+            }
+          >
+            {sRes.isError ? (
+              <ErrorState description={problemMessage(sRes.error)} onRetry={() => void sRes.refetch()} headingLevel={3} />
+            ) : sRes.data ? (
+              <Playback
+                key={`${run.id}:${product}:${freq}`}
+                scenario={sRes.data}
+                baseline={bRes.data ?? null}
+                compare={cmp.data ?? null}
+                product={product}
+                freq={freq}
+                startDate={scenario?.spec.start_date ?? null}
+                shocks={scenario?.spec.shocks ?? []}
+              />
+            ) : (
+              <Skeleton shape="block" height="22rem" />
+            )}
+          </Panel>
+
+          <Panel level="secondary" title="Tahlil" headingLevel={3}>
             <Tabs
               label="Natija bo‘limlari"
               selectedKey={tab}
@@ -319,14 +392,14 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
                   label: 'Bozor javobi',
                   content: (
                     <div className={styles.stackLg}>
-                      {sWeek.isError ? (
-                        <ErrorState description={problemMessage(sWeek.error)} onRetry={() => void sWeek.refetch()} headingLevel={3} />
-                      ) : sWeek.data ? (
-                        <ResponseCharts scenario={sWeek.data} baseline={bWeek.data ?? null} compare={cmp.data ?? null} product={product} />
+                      {sRes.isError ? (
+                        <ErrorState description={problemMessage(sRes.error)} onRetry={() => void sRes.refetch()} headingLevel={3} />
+                      ) : sRes.data ? (
+                        <ResponseCharts scenario={sRes.data} baseline={bRes.data ?? null} compare={cmp.data ?? null} product={product} />
                       ) : (
                         <Skeleton shape="block" height="20rem" />
                       )}
-                      <Limitations notes={sWeek.data?.quality?.limitations ?? []} />
+                      <Limitations notes={sRes.data?.quality?.limitations ?? []} />
                     </div>
                   ),
                 },
@@ -348,63 +421,86 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
                 },
               ]}
             />
-          </>
-        )}
-      </main>
-      <aside className={styles.right} aria-label="Inspektor">
-        {done ? (
-          <Inspector
-            scenarioRun={run}
-            baselineRun={pair.baseline}
-            scenarioResults={sWeek.data}
-            baselineResults={bWeek.data}
-            product={product}
-            regions={runRegions(run)}
-            assumptions={scenario?.validation?.assumptions ?? []}
-          />
-        ) : (
-          <p className={styles.muted}>Inspektor hisob tugagach ochiladi.</p>
-        )}
-      </aside>
-    </>
+          </Panel>
+
+          <Drawer title="Inspektor · simulyatsiya" isOpen={inspecting} onOpenChange={setInspecting} size="lg" icon={<Icon name="flask" />}>
+            {inspecting && (
+              <Inspector
+                headless
+                scenarioRun={run}
+                baselineRun={baselineId ? pair.baseline : null}
+                scenarioResults={sRes.data}
+                baselineResults={bRes.data}
+                product={product}
+                regions={runRegions(run)}
+                assumptions={scenario?.validation?.assumptions ?? []}
+              />
+            )}
+          </Drawer>
+        </>
+      )}
+    </section>
   )
 }
 
-function RunFacts({
-  pair,
-  scenario,
-  calibrated,
-  finalDiff,
-}: {
-  pair: RunPair
-  scenario: Scenario | undefined
-  calibrated: boolean
-  finalDiff: ReturnType<typeof factOf>
-}) {
+/** The run's settings in one line: seed, horizon, population, replicates, parameters, baseline and the artefact. */
+function RunMeta({ pair, scenario, calibrated }: { pair: RunPair; scenario: Scenario | undefined; calibrated: boolean }) {
   const run = pair.scenario
-  const items = [
-    { id: 'seed', term: 'Urug‘', description: <span className={styles.mono}>{run.seed}</span> },
-    { id: 'horizon', term: 'Gorizont', description: `${formatNumber(run.horizon_days)} kun${scenario ? ` · ${formatDate(scenario.spec.start_date)} dan` : ''}` },
-    { id: 'agents', term: 'Virtual agentlar', description: `${formatNumber(run.n_agents)} · ${formatNumber(runRegions(run).length)} hudud` },
-    { id: 'replicates', term: 'Replikatsiyalar', description: formatNumber(run.replicates) },
-    { id: 'params', term: 'Parametrlar', description: calibrated ? 'Kalibrlangan to‘plam' : 'Boshlang‘ich farazlar' },
-    { id: 'baseline', term: 'Bazaviy hisob', description: pair.baseline ? 'Juftlangan (bir xil tasodifiy sonlar)' : 'Yo‘q' },
-    ...(finalDiff && typeof finalDiff.value === 'number'
-      ? [{ id: 'diff', term: finalDiff.label_uz, description: `${formatNumber(finalDiff.value, 2)}%`, note: finalDiff.note ?? undefined }]
-      : []),
-    {
-      id: 'artifact',
-      term: 'Artefakt',
-      description: run.artifact_sha256 ? <span className={styles.mono}>{run.artifact_sha256.slice(0, 16)}</span> : '–',
-      note: run.engine_version,
-    },
+  const items: [string, ReactNode][] = [
+    ['Urug‘', <span key="seed" className={styles.mono}>{run.seed}</span>],
+    ['Gorizont', `${formatNumber(run.horizon_days)} kun${scenario ? `, ${formatDate(scenario.spec.start_date)} dan` : ''}`],
+    ['Virtual agentlar', `${formatNumber(run.n_agents)} · ${formatNumber(runRegions(run).length)} hudud`],
+    ['Replikatsiyalar', formatNumber(run.replicates)],
+    ['Parametrlar', calibrated ? 'Kalibrlangan to‘plam' : 'Boshlang‘ich farazlar'],
+    ['Bazaviy hisob', baselineLabel(pair)],
+    [
+      'Artefakt',
+      run.artifact_sha256 ? (
+        <span key="artifact" className={styles.mono} title={`${run.artifact_sha256} · ${run.engine_version}`}>
+          {run.artifact_sha256.slice(0, 12)}
+        </span>
+      ) : (
+        '–'
+      ),
+    ],
   ]
-  return <DescriptionList items={items} className={styles.runFactsList} />
+  return (
+    <dl className={styles.runSettings}>
+      {items.map(([term, value]) => (
+        <div key={term}>
+          <dt>{term}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
 }
 
-function RunPending({ pair }: { pair: RunPair }) {
+type BaselineState = 'none' | 'loading' | 'unreadable' | 'running' | 'ready' | 'failed' | 'cancelled'
+
+/** Where the run's matched baseline stands: the paired figures need a succeeded one, the scenario's own results do not. */
+function baselineStateOf(pair: RunPair, reading: boolean, unreadable: boolean): BaselineState {
+  const b = pair.baseline
+  if (b === null) return reading ? 'loading' : unreadable ? 'unreadable' : 'none'
+  if (b.status === 'succeeded') return 'ready'
+  if (b.status === 'failed' || b.status === 'cancelled') return b.status
+  return 'running'
+}
+
+const NO_PAIRED: Partial<Record<BaselineState, string>> = {
+  none: 'Bazaviy hisob yo‘q',
+  failed: 'Bazaviy hisob xato bilan tugadi',
+  cancelled: 'Bazaviy hisob bekor qilindi',
+}
+
+function baselineLabel(pair: RunPair): string {
+  const b = pair.baseline
+  if (b === null) return pair.scenario.paired_run_id ? 'Juftlangan' : 'Yo‘q'
+  return b.status === 'succeeded' ? 'Juftlangan (bir xil tasodifiy sonlar)' : `Juftlangan · ${RUN_STATUS_UZ[b.status].toLowerCase()}`
+}
+
+function RunPending({ pair, baseline, mezon }: { pair: RunPair; baseline: BaselineState; mezon: boolean }) {
   const run = pair.scenario
-  const fraction = progressOf(run)
   if (run.status === 'failed' || run.status === 'cancelled') {
     return (
       <Notice tone={run.status === 'failed' ? 'critical' : 'info'} live="off" title={run.status === 'failed' ? 'Hisob xato bilan tugadi' : 'Hisob bekor qilindi'}>
@@ -412,13 +508,22 @@ function RunPending({ pair }: { pair: RunPair }) {
       </Notice>
     )
   }
+  // The baseline is being read by id: nothing to report yet.
+  if (baseline === 'loading') return <Skeleton shape="block" height="22rem" />
+  // The scenario computes, or it is done and its baseline still computes: report the one still running.
+  const scenarioDone = run.status === 'succeeded'
+  const fraction = progressOf(scenarioDone && pair.baseline ? pair.baseline : run)
+  // Mezon presents while the run's results arrive (the simulation guide); never beside the charts that follow.
   return (
-    <div className={styles.pending} role="status" aria-live="polite">
-      <p>
-        Hisoblanmoqda: ssenariy va bazaviy hisob bir xil tasodifiy sonlar bilan.
-        {fraction !== null && ` ${formatNumber(fraction * 100, 0)}%`}
-      </p>
-      <progress max={1} value={fraction ?? undefined} className={styles.progress} aria-label="Hisob jarayoni" />
+    <div className={`${styles.pending} ${styles.guide}`} role="status" aria-live="polite">
+      {mezon && <GuideMascot state="presenting" />}
+      <div className={styles.guideText}>
+        <p>
+          {scenarioDone ? 'Ssenariy tayyor; bazaviy hisob hisoblanmoqda.' : 'Hisoblanmoqda: ssenariy va bazaviy hisob bir xil tasodifiy sonlar bilan.'}
+          {fraction !== null && ` ${formatNumber(fraction * 100, 0)}%`}
+        </p>
+        <progress max={1} value={fraction ?? undefined} className={styles.progress} aria-label="Hisob jarayoni" />
+      </div>
     </div>
   )
 }

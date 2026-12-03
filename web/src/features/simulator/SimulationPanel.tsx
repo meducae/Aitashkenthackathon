@@ -140,7 +140,7 @@ function CalibratedRun({ pair, calibrationFallback }: { pair: RunPair; calibrati
             {finalDiff.label_uz}: {finalDiff.value > 0 ? '+' : ''}
             {formatNumber(finalDiff.value, 2)}%
           </strong>
-          {finalDiff.note && <span className={styles.muted}>{finalDiff.note}</span>}
+          {finalDiff.note && <span className={styles.muted}> · {finalDiff.note}</span>}
         </p>
       )}
 

@@ -1,6 +1,6 @@
 /**
- * Market response of a paired run: the baseline and the scenario as separate series, each with its replicate interval,
- * the paired difference from the compare service, and the external factor and cost paths that carried the shock.
+ * Market response of a paired run beside the playback's price paths: the paired difference from the compare service,
+ * and the external factor and cost paths that carried the shock, the baseline and the scenario as separate series.
  */
 import { useMemo } from 'react'
 import type { ChartDescriptor } from '../../api/generated/contracts'
@@ -23,10 +23,6 @@ export function ResponseCharts({ scenario, baseline, compare, product }: Respons
   const bFactors = tableOf(baseline ?? undefined, 'factors')
   const diff = tableOf(compare ?? undefined, 'differences')
 
-  const price = useMemo(
-    () => (sPaths ? sideBySide(bPaths ?? null, sPaths, product, [{ name: 'price_wavg', lo: 'price_wavg_lo', hi: 'price_wavg_hi' }]) : null),
-    [sPaths, bPaths, product],
-  )
   const cost = useMemo(() => (sPaths ? sideBySide(bPaths ?? null, sPaths, product, [{ name: 'cost_mean' }]) : null), [sPaths, bPaths, product])
   const fx = useMemo(
     () => (sFactors ? sideBySide(bFactors ?? null, sFactors, null, [{ name: 'usd_uzs', lo: 'usd_uzs_lo', hi: 'usd_uzs_hi' }]) : null),
@@ -40,20 +36,6 @@ export function ResponseCharts({ scenario, baseline, compare, product }: Respons
 
   return (
     <div className={styles.chartGrid}>
-      {price && (
-        <div className={styles.chartWide}>
-          <SimChart
-            table={price}
-            descriptor={pairDescriptor(price, 'price_wavg', {
-              title: 'Narx yo‘li: bazaviy va ssenariy',
-              yLabel: 'Savdo bilan tortilgan narx',
-              lo: 'price_wavg_lo',
-              hi: 'price_wavg_hi',
-            })}
-            caption="Har bir hisob o‘z chizig‘i va o‘z oralig‘i bilan (replikatsiyalar bo‘yicha 2,5–97,5 persentil)."
-          />
-        </div>
-      )}
       {diffTable && diffTable.rows.length > 0 && (
         <div className={styles.chartWide}>
           <SimChart table={diffTable} descriptor={diffDescriptor(diffTable)} caption="Bir xil tasodifiy sonlar bilan juftlangan replikatsiyalar farqi." />

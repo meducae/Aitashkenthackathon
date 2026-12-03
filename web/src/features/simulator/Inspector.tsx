@@ -37,18 +37,22 @@ export interface InspectorProps {
   product: string | null
   regions: string[]
   assumptions: { [k: string]: string | number | null }[]
+  /** inside a drawer whose title already names the inspector and the simulation: no heading of its own */
+  headless?: boolean
 }
 
-export function Inspector(props: InspectorProps) {
+export function Inspector({ headless = false, ...props }: InspectorProps) {
   const [mode, setMode] = useState<Mode>('region')
   return (
-    <section className={styles.inspector} aria-labelledby="sim-inspector-title">
-      <header className={styles.inspectorHead}>
-        <h2 id="sim-inspector-title" className={styles.h2}>
-          Inspektor
-        </h2>
-        <SimLabel compact />
-      </header>
+    <section className={styles.inspector} {...(headless ? { 'aria-label': 'Inspektor' } : { 'aria-labelledby': 'sim-inspector-title' })}>
+      {!headless && (
+        <header className={styles.inspectorHead}>
+          <h2 id="sim-inspector-title" className={styles.h2}>
+            Inspektor
+          </h2>
+          <SimLabel compact />
+        </header>
+      )}
       <SegmentedControl
         label="Ko‘rinish"
         options={[
