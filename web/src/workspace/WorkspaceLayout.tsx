@@ -13,7 +13,7 @@
  */
 import { LayoutGroup, motion } from 'motion/react'
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type DOMAttributes, type ReactElement } from 'react'
-import { Dialog, Focusable, Modal, ModalOverlay, type FocusableElement } from 'react-aria-components'
+import { Focusable, type FocusableElement } from 'react-aria-components'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../app/auth'
 import { PRODUCT_NAME, footer } from '../content'
@@ -21,6 +21,7 @@ import { Tooltip } from '../design-system/components'
 import { Icon } from '../design-system/icons/Icon'
 import { EASE_STANDARD, motionS } from '../design-system/motion'
 import { Swap, WorkspaceMotion } from '../design-system/motionPrimitives'
+import { MobileNav } from './MobileNav'
 import { NAV, canSee, isCurrent, isListed } from './nav'
 import { RAIL_COLLAPSED_KEY } from './railPrefs'
 import { SIDEBAR_WIDTH, clampWidth, useMedia, useSidebarPrefs } from './useSidebarPrefs'
@@ -43,6 +44,7 @@ export { RAIL_COLLAPSED_KEY }
 
 /** Tablets get the icon rail (directive 15 §10); phones the bottom navigation; desktops the resizable sidebar. */
 const TABLET = '(min-width: 768px) and (max-width: 1279px)'
+const PHONE = '(max-width: 767px)'
 const KEY_STEP = 8
 const KEY_STEP_LARGE = 32
 
@@ -144,18 +146,17 @@ function RailTip({ show, label, children }: { show: boolean; label: string; chil
   )
 }
 
-function Navigation({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
+function Navigation({ collapsed = false }: { collapsed?: boolean }) {
   const { can } = useAuth()
   const { pathname } = useLocation()
-  const copy = onNavigate ? 'drawer' : 'rail'
   return (
-    // One layout group per copy of the navigation (rail, drawer): the current marker moves within its own copy.
-    <LayoutGroup id={`nav-${copy}`}>
-      <nav id={onNavigate ? undefined : 'ws-nav'} aria-label="Ish maydoni bo‘limlari" className={styles.nav}>
+    // The current marker moves within the sidebar's own layout group.
+    <LayoutGroup id="nav-rail">
+      <nav id="ws-nav" aria-label="Ish maydoni bo‘limlari" className={styles.nav}>
         {NAV.map((group, index) => {
           const items = group.items.filter((item) => canSee(can, item) && isListed(item))
           if (!items.length) return null
-          const labelId = `nav-${copy}-group-${index}`
+          const labelId = `nav-rail-group-${index}`
           const simulated = items.some((item) => SIMULATION_ROUTES.includes(item.to) && isCurrent(item, pathname))
           return (
             <div key={group.label} className={styles.navGroup} data-simulated={simulated || undefined}>
@@ -177,7 +178,6 @@ function Navigation({ collapsed = false, onNavigate }: { collapsed?: boolean; on
                             className={styles.navItem}
                             data-current={current || undefined}
                             aria-current={current ? (nested ? 'true' : 'page') : undefined}
-                            onClick={onNavigate}
                           >
                             <span className={styles.navTick} aria-hidden="true" />
                             {current && (
@@ -256,9 +256,9 @@ function AccountMenu() {
 
 export function WorkspaceLayout() {
   useWorkspaceSurface()
-  const [drawer, setDrawer] = useState(false)
   const [prefs, setPrefs] = useSidebarPrefs()
   const tablet = useMedia(TABLET)
+  const phone = useMedia(PHONE)
   const collapsed = prefs.collapsed || tablet
   // While the edge is dragged the width lives here only, as the shell's variable; the preference takes it on release.
   const [live, setLive] = useState<number | null>(null)
@@ -306,9 +306,6 @@ export function WorkspaceLayout() {
       </aside>
       <div className={styles.column}>
         <header className={styles.topbar}>
-          <button type="button" className={styles.menuButton} aria-label="Bo‘limlar" aria-expanded={drawer} onClick={() => setDrawer(true)}>
-            <Icon name="menu" size={20} />
-          </button>
           <span className={styles.topbarBrand}>{PRODUCT_NAME}</span>
           <div className={styles.topbarSpacer} />
           <AccountMenu />
@@ -325,21 +322,8 @@ export function WorkspaceLayout() {
           {footer.disclaimer} Statistik signallar huquqiy xulosa emas: qarorni vakolatli tahlilchi qabul qiladi.
         </footer>
       </div>
-      {/* The phone and tablet navigation: a modal drawer. React Aria keeps focus inside it, hides the page behind it
-          from assistive technology, closes it on Escape or a press outside and returns focus to the menu button. */}
-      <ModalOverlay isOpen={drawer} onOpenChange={setDrawer} isDismissable className={styles.drawerScrim}>
-        <Modal className={styles.drawer}>
-          <Dialog aria-label="Bo‘limlar" className={styles.drawerDialog}>
-            <div className={styles.drawerHead}>
-              <span className={styles.brandName}>{PRODUCT_NAME}</span>
-              <button type="button" className={styles.menuButton} aria-label="Yopish" onClick={() => setDrawer(false)} autoFocus>
-                <Icon name="close" size={20} />
-              </button>
-            </div>
-            <Navigation onNavigate={() => setDrawer(false)} />
-          </Dialog>
-        </Modal>
-      </ModalOverlay>
+      {/* Phones: the floating bottom bar and its «Ko‘proq» sheet (directive 15 §9). */}
+      {phone && <MobileNav />}
     </div>
     </WorkspaceMotion>
   )

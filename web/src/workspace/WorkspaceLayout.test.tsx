@@ -148,34 +148,6 @@ describe('WorkspaceLayout rail', () => {
     }
   })
 
-  it('keeps focus inside the phone drawer, closes it on Escape and returns focus to the menu button', async () => {
-    const user = userEvent.setup()
-    renderAt('/uzex')
-    const menu = screen.getByRole('button', { name: 'Bo‘limlar' })
-    await user.click(menu)
-    const drawer = await screen.findByRole('dialog', { name: 'Bo‘limlar' })
-    expect(document.activeElement).toBe(within(drawer).getByRole('button', { name: 'Yopish' }))
-    // Tab past the last destination wraps inside the drawer; it never reaches the page behind it.
-    const links = within(drawer).getAllByRole('link')
-    for (let i = 0; i < links.length + 3; i++) {
-      await user.tab()
-      expect(drawer.contains(document.activeElement)).toBe(true)
-    }
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    // React Aria restores focus on the next frame after the drawer unmounts.
-    await waitFor(() => expect(document.activeElement).toBe(menu))
-  })
-
-  it('closes the phone drawer when a destination is chosen', async () => {
-    const user = userEvent.setup()
-    renderAt('/uzex')
-    await user.click(screen.getByRole('button', { name: 'Bo‘limlar' }))
-    const drawer = await screen.findByRole('dialog', { name: 'Bo‘limlar' })
-    await user.click(within(drawer).getByRole('link', { name: 'Muhim tovarlar' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  })
-
   it('opens folded when that was the last choice', () => {
     localStorage.setItem(RAIL_COLLAPSED_KEY, '1')
     renderAt('/monitoring')
@@ -255,6 +227,62 @@ describe('WorkspaceLayout floating sidebar (directive 15 §7)', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('WorkspaceLayout phone navigation (directive 15 §9)', () => {
+  beforeEach(() =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width: 767px'),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    })),
+  )
+  afterEach(() => vi.unstubAllGlobals())
+  const bar = () => screen.getByRole('navigation', { name: 'Asosiy bo‘limlar' })
+
+  it('floats Monitoring, Narxlar, Tekshiruv, AI and «Ko‘proq» at the bottom, marking the current one', () => {
+    renderAt('/grafik')
+    expect(within(bar()).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Monitoring', '/monitoring'],
+      ['Narxlar', '/grafik'],
+      ['Tekshiruv', '/tekshiruvlar'],
+      ['AI', '/ai-analyst'],
+    ])
+    expect(within(bar()).getByRole('link', { name: 'Narxlar' }).getAttribute('aria-current')).toBe('page')
+    expect(within(bar()).getByRole('button', { name: 'Ko‘proq' }).hasAttribute('data-current')).toBe(false)
+  })
+
+  it('opens «Ko‘proq» as a sheet of the other sections, keeps focus in it, closes on Escape and returns focus', async () => {
+    const user = userEvent.setup()
+    renderAt('/uzex/E1')
+    const more = within(bar()).getByRole('button', { name: 'Ko‘proq' })
+    expect(more.hasAttribute('data-current')).toBe(true) // the current page lives in the sheet
+    await user.click(more)
+    const sheet = await screen.findByRole('dialog', { name: 'Ko‘proq bo‘limlar' })
+    expect(document.activeElement).toBe(within(sheet).getByRole('button', { name: 'Yopish' }))
+    const links = within(sheet).getAllByRole('link').map((a) => a.textContent)
+    expect(links).toContain('UZEX kuzatuvi')
+    expect(links).toContain('Ma’lumot va metodologiya')
+    expect(links).not.toContain('Monitoring markazi') // on the bar already
+    expect(within(sheet).getByRole('link', { name: 'UZEX kuzatuvi' }).getAttribute('aria-current')).toBe('true')
+    for (let i = 0; i < links.length + 3; i++) {
+      await user.tab()
+      expect(sheet.contains(document.activeElement)).toBe(true)
+    }
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(more))
+  })
+
+  it('closes the sheet when a section is chosen', async () => {
+    const user = userEvent.setup()
+    renderAt('/monitoring')
+    await user.click(within(bar()).getByRole('button', { name: 'Ko‘proq' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Ko‘proq bo‘limlar' })
+    await user.click(within(sheet).getByRole('link', { name: 'Muhim tovarlar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })
 
