@@ -29,6 +29,9 @@
   --pit: #1b1d22;
   --coral: #ff6b76;
   --amber: #f2a93b;
+  /* Synthetic data only (the deck's rule): copper on white, gold on dark, always with the hatched mark. */
+  --copper: #a9541f;
+  --gold: #ffd479;
 }
 @page {
   size: 1920px 1080px;
