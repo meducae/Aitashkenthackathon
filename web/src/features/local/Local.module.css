@@ -40,10 +40,32 @@
   min-width: min(100%, 18rem);
 }
 
+/* The product label (directive 06, visual language): the headline «Shakar · 25-noyabr 2026» set as a counter price
+   tag, ink rule and an eyelet on paper. Text only carries the meaning; the tag is decoration. */
 .headline {
+  position: relative;
   margin: 0 0 0 auto;
+  padding: var(--tz-space-2) var(--tz-space-4) var(--tz-space-2) calc(var(--tz-space-4) + 0.75rem);
+  border: 1px solid var(--tz-color-ink);
+  border-radius: var(--tz-radius-sm);
+  background: var(--tz-color-surface);
+  box-shadow: var(--tz-shadow-card);
   font: var(--tz-type-h3);
+  font-variant-numeric: tabular-nums;
   color: var(--tz-color-ink);
+}
+
+.headline::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: var(--tz-space-3);
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: -0.25rem;
+  border: 1px solid var(--tz-color-ink-3);
+  border-radius: var(--tz-radius-round);
+  background: var(--tz-color-canvas);
 }
 
 .workspace {
@@ -155,6 +177,16 @@
   background: var(--tz-color-canvas);
 }
 
+/* Atlas plate: a hairline neatline inside the paper margin, as on a printed map. Never a pointer target. */
+.mapFrame::after {
+  content: '';
+  position: absolute;
+  inset: var(--tz-space-2);
+  border: 1px solid var(--tz-color-border);
+  border-radius: var(--tz-radius-sm);
+  pointer-events: none;
+}
+
 @media (min-width: 768px) {
   .mapFrame {
     height: 26rem;
@@ -207,8 +239,9 @@
 
 .mapLabel[aria-pressed='true'] {
   z-index: 3;
-  border: 2px solid var(--tz-color-primary);
-  background: var(--tz-color-primary-soft);
+  border: 2px solid var(--tz-color-ink);
+  background: var(--tz-color-surface);
+  box-shadow: 0 0 0 3px var(--tz-color-canvas);
 }
 
 .mapLabel:hover,
@@ -350,9 +383,9 @@
 }
 
 .stripStop[data-selected] {
-  border-color: var(--tz-color-primary);
-  background: var(--tz-color-primary);
-  color: var(--tz-color-on-primary);
+  border-color: var(--tz-color-ink);
+  background: var(--tz-color-ink);
+  color: var(--tz-color-canvas);
 }
 
 .stripStop:focus-visible {
@@ -394,10 +427,13 @@
   color: var(--tz-color-ink-2);
 }
 
+/* The price journal (directive 06): a ledger heading under a double rule, facts on ruled lines, figures tabular. */
 .sheetHeader {
   display: flex;
   flex-direction: column;
   gap: var(--tz-space-2);
+  padding-bottom: var(--tz-space-3);
+  border-bottom: 3px double var(--tz-color-border-strong);
 }
 
 .sheetTitle {
@@ -497,6 +533,12 @@
   font-size: var(--tz-text-sm);
 }
 
+.facts dt,
+.facts dd {
+  padding-bottom: var(--tz-space-1);
+  border-bottom: 1px dotted var(--tz-color-border);
+}
+
 .facts dt {
   color: var(--tz-color-ink-3);
 }
@@ -559,13 +601,19 @@
 }
 
 .table thead th {
+  border-bottom: 3px double var(--tz-color-border-strong);
   background: var(--tz-color-surface-sunken);
   color: var(--tz-color-ink-3);
   font: var(--tz-type-table-head);
 }
 
 .table tbody tr[data-selected] {
-  background: var(--tz-color-primary-soft);
+  background: var(--tz-color-surface-sunken);
+}
+
+/* The selected row in ink, as on the map and the date strip; marked by the bar and aria-pressed, not by colour alone. */
+.table tbody tr[data-selected] > :first-child {
+  box-shadow: inset 3px 0 0 var(--tz-color-ink);
 }
 
 .table .num {
