@@ -166,16 +166,15 @@
   gap: 2px;
 }
 
-/* A Kpi's source line: its dataset and data class. */
+/* A Kpi's source line, under its meta: its dataset and data class. */
 .kpiSource {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--tz-space-1) var(--tz-space-2);
-}
-
-.kpiSource:not(:first-child) {
-  margin-left: var(--tz-space-2);
+  min-width: 0;
+  max-width: 100%;
+  margin-top: var(--tz-space-1);
 }
 
 /* The command view's focus row: compact cards of the first ongoing episodes and leads. */
@@ -185,7 +184,7 @@
 
 .focusList {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
   gap: var(--tz-space-2);
   margin: 0;
   padding: 0;
@@ -209,9 +208,7 @@
   align-items: center;
   gap: var(--tz-space-1) var(--tz-space-2);
   color: var(--tz-color-ink-3);
-  font-size: var(--tz-text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: var(--tz-text-sm);
 }
 
 .focusMeta {
