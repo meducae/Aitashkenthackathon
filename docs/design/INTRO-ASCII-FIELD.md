@@ -9,7 +9,8 @@ Ported by hand from React Bits GradientASCII (`src/ts-default/Backgrounds/Gradie
 github.com/DavidHDev/react-bits at commit `9d9c687dc4f55b23539aa5417b703078047efa74`). The licence is MIT with the
 Commons Clause: use inside our product is allowed, and the full notice is kept verbatim in the header of
 `asciiField.ts`. The clause forbids redistributing the component itself, ported versions included. Serving it inside
-the product's bundle is use; check the clause again before the repository itself is published. Nothing
+the product's bundle is use. Publishing this repository with the port in it is a decision for the user: raise the
+clause with them before any repository is made public. Nothing
 from pro.reactbits.dev is used, and nothing was installed (no shadcn, no Tailwind).
 
 **Taken:**
