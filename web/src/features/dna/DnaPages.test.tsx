@@ -304,6 +304,29 @@ describe('EntityPage', () => {
     expect(within(rail).getAllByRole('link').every((a) => a.getAttribute('href')!.includes('dataset=uzex_registry_sample'))).toBe(true)
   })
 
+  it('draws the stored parameters as estimates with intervals, one unit per chart, and lists the gaps', async () => {
+    const parameter = (over: object) => ({
+      parameter_id: 'wholesale_long_run', component: 'pass_through', label_uz: 'Ulgurji: uzoq muddatli ta’sir (Σβ)',
+      value: 0.9, unit: 'elastiklik', method: 'dl', source_dataset: 'retail_shelf', period_start: '2025-01-02',
+      period_end: '2025-05-30', n_obs: 100, coverage: 1, uncertainty: { ci_low: 0.7, ci_high: 1.1 }, validation: {},
+      model_version: 'market_dna/1.1.0', status: 'estimated', note_uz: null, ...over,
+    })
+    const profile = {
+      entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
+      window_start: '2025-01-02', window_end: '2025-06-24',
+      parameters: [
+        parameter({}),
+        parameter({ parameter_id: 'fx_long_run', label_uz: 'USD/UZS: uzoq muddatli ta’sir (Σβ)', value: null, uncertainty: null, status: 'not_identifiable', note_uz: 'kurs o‘zgarmagan' }),
+        parameter({ parameter_id: 'volatility', component: 'price_behavior', label_uz: 'O‘zgaruvchanlik', value: 1.2, unit: '%' }),
+      ],
+    }
+    stubApi((url) => (url.pathname.endsWith('/market-dna/E1') ? { body: [profile] } : routes(url)))
+    renderAt(path)
+    expect(await screen.findByRole('img', { name: /Ta’sirchanlik \(elastiklik\): 1 ta parametr/ })).toBeTruthy()
+    expect(screen.getByRole('img', { name: /Narx xulqi \(%\): 1 ta parametr/ })).toBeTruthy()
+    expect(screen.getByText(/USD\/UZS: uzoq muddatli ta’sir \(Σβ\): baholanmadi \(kurs o‘zgarmagan\)/)).toBeTruthy()
+  })
+
   it('marks the profile with the history’s stale flag and says when its window is older', async () => {
     const profile = {
       entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',

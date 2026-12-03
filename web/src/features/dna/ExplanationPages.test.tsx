@@ -191,9 +191,19 @@ describe('ExplanationPage', () => {
     expect(within(missing).getByText(/xarid narxlari manbasi ulanmagan/)).toBeTruthy()
     expect(within(missing).getByText('Ulgurji (birja) narx')).toBeTruthy()
 
-    expect(screen.getByText(/faqat drift prognozidan 18,0% aniqroq/)).toBeTruthy()
+    // Directive 09 §10: every model on the driver model's own origins, relative to it, with a one-SE verdict.
+    const compared = screen.getByRole('table', { name: 'Modellar taqqoslovi' })
+    const drift = within(compared).getByRole('row', { name: /Faqat drift/ })
+    expect(within(drift).getByText('+22%')).toBeTruthy()
+    expect(within(drift).getByText('omillar modeli aniqroq')).toBeTruthy()
+    expect(within(within(compared).getByRole('row', { name: /O‘zgarishsiz/ })).getByText('farq bir standart xato ichida')).toBeTruthy()
+    const naive = within(compared).getByRole('row', { name: /Mavsumiy naive/ })
+    expect(within(naive).getByText('baholanmadi')).toBeTruthy()
+    expect(within(naive).getByText(/52 davr/)).toBeTruthy()
     expect(screen.getByText('OWN-B')).toBeTruthy()
-    // The decomposition is valid: its waterfall is drawn beside the model check.
+    // The path chart from the same run, and the waterfall beside the model check.
+    expect(within(screen.getByRole('region', { name: 'Kuzatilgan va kutilgan yo‘l' })).getAllByRole('img').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Namuna maʼlumot')).toBeNull() // observed data carries no demo badge
     expect(within(screen.getByRole('region', { name: 'Omillar hissasi' })).getAllByRole('img').length).toBeGreaterThan(0)
   })
 
@@ -204,6 +214,7 @@ describe('ExplanationPage', () => {
       residual_change_pct: null,
       prediction_interval: null,
       diagnostics: { reason: 'o‘qitish davrlari 24 tadan kam' },
+      model_comparison: [], // no model, nothing compared
       limitations: ['Narx o‘zgarishi tarkibiy qismlarga ajratilmadi: o‘qitish davrlari 24 tadan kam.'],
     })
     stubApi(api(run))
@@ -216,6 +227,28 @@ describe('ExplanationPage', () => {
     expect(screen.getByText('prognoz oralig‘i yo‘q')).toBeTruthy()
     expect(screen.getByText('Xronologik tekshiruv natijasi yo‘q: o‘qitish davrlari 24 tadan kam')).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Omillar hissasi' })).toBeNull() // no waterfall without a valid decomposition
+  })
+
+  it('withholds the waterfall when the drivers do not beat drift, and says why in its place', async () => {
+    const note = 'Omillar modeli namunadan tashqari prognozda faqat drift modelidan bir standart xatodan ortiq aniqroq emas.'
+    stubApi(api(explanationRun({ attribution_defensible: false, attribution_note_uz: note, limitations: [note] })))
+    renderAt('/narx-izohi/run-1')
+    const region = await screen.findByRole('region', { name: 'Omillar hissasi' })
+    expect(within(region).queryByRole('img')).toBeNull()
+    expect(within(region).getByText('Omillar bo‘yicha taqsimot ko‘rsatilmaydi')).toBeTruthy()
+    expect(screen.getByRole('table', { name: 'Kuzatilgan va kutilgan yo‘l' })).toBeTruthy() // the expected path stays
+  })
+
+  it('marks a run on generated demo data with the demo badge', async () => {
+    stubApi(api(explanationRun({ context: { dataset_id: 'demo_retail', dataset_label: 'Namuna chakana', provenance: 'synthetic_evaluation', demo: true } })))
+    renderAt('/narx-izohi/run-1?eval=1')
+    expect(await screen.findByText('Namuna maʼlumot')).toBeTruthy()
+  })
+
+  it('keeps the earlier skill line for runs stored before the comparison', async () => {
+    stubApi(api(explanationRun({ model_comparison: [] })))
+    renderAt('/narx-izohi/run-1')
+    expect(await screen.findByText(/faqat drift prognozidan 18,0% aniqroq/)).toBeTruthy()
   })
 
   it('shows a sample run only in evaluation mode and a simulation never', async () => {

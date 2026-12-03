@@ -6009,6 +6009,15 @@ export interface components {
             unit_label?: string | null;
             /** Dna Parameter Set Id */
             dna_parameter_set_id?: string | null;
+            /** Model Comparison */
+            model_comparison?: components["schemas"]["ModelScore"][];
+            /**
+             * Attribution Defensible
+             * @default true
+             */
+            attribution_defensible: boolean;
+            /** Attribution Note Uz */
+            attribution_note_uz?: string | null;
         };
         /**
          * ExplanationPathStep
@@ -8266,6 +8275,31 @@ export interface components {
             diagnostics?: {
                 [key: string]: number | string | null;
             };
+        };
+        /**
+         * ModelScore
+         * @description One forecasting model scored out of sample on the driver model's own rolling origins (directive 09 §10): fitted
+         *     on the training rows before each origin, it predicts that row's change. Paired with the driver model on the same
+         *     origins, so a shared outlier cancels.
+         */
+        ModelScore: {
+            /**
+             * Model
+             * @enum {string}
+             */
+            model: "drivers" | "drivers_robust" | "drift" | "zero_change" | "seasonal_naive" | "control_median";
+            /** Label Uz */
+            label_uz: string;
+            /** Oos Rmse */
+            oos_rmse: number | null;
+            /** N */
+            n: number;
+            /** Mse Diff */
+            mse_diff: number | null;
+            /** Mse Diff Se */
+            mse_diff_se: number | null;
+            /** Note Uz */
+            note_uz?: string | null;
         };
         /** MonitoringRule */
         MonitoringRule: {
@@ -12075,6 +12109,7 @@ export type MethodInfo = components['schemas']['MethodInfo'];
 export type MethodOut = components['schemas']['MethodOut'];
 export type MethodologyBlock = components['schemas']['MethodologyBlock'];
 export type ModelReference = components['schemas']['ModelReference'];
+export type ModelScore = components['schemas']['ModelScore'];
 export type MonitoringRule = components['schemas']['MonitoringRule'];
 export type MxikMappingOut = components['schemas']['MxikMappingOut'];
 export type MxikOut = components['schemas']['MxikOut'];

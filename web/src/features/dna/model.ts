@@ -33,11 +33,23 @@ export interface Mode {
  * instead of an empty state. The sample alone, never mixed with observed rows.
  */
 export function resolveMode(all: readonly ObservationDatasetOut[], synthetic: boolean): Mode {
-  const observed = datasetsForMode(all, false)
-  const sample = datasetsForMode(all, true)
-  // Decided by the snapshot, not the URL: a demo stays a demo after its links add eval=1.
-  if (observed.length === 0 && sample.length > 0) return { datasets: sample, synthetic: true, demo: true }
-  return { datasets: synthetic ? sample : observed, synthetic, demo: false }
+  return chooseMode(datasetsForMode(all, false), datasetsForMode(all, true), synthetic)
+}
+
+/** Decided by the snapshot, not the URL (a demo stays a demo after its links add eval=1): with no observed dataset,
+ * the generated demo datasets (contract 2.5.0 `demo`) stand in, else the organizer's sample; evaluation mode shows the
+ * organizer's sample, the demo datasets only when there is no sample. */
+export function chooseMode<T extends { demo?: boolean }>(
+  observed: T[],
+  sample: T[],
+  synthetic: boolean,
+): { datasets: T[]; synthetic: boolean; demo: boolean } {
+  const demos = sample.filter((d) => d.demo)
+  const organizer = sample.filter((d) => !d.demo)
+  if (observed.length === 0 && sample.length > 0) {
+    return { datasets: demos.length > 0 ? demos : organizer, synthetic: true, demo: true }
+  }
+  return { datasets: synthetic ? (organizer.length > 0 ? organizer : demos) : observed, synthetic, demo: false }
 }
 
 /**
@@ -181,4 +193,37 @@ export function unitHref(entityId: string, datasetId: string, productKey: string
   const q = new URLSearchParams({ dataset: datasetId, product: productKey })
   if (synthetic) q.set('eval', '1')
   return `/korxonalar/${encodeURIComponent(entityId)}?${q.toString()}`
+}
+
+export interface IntervalRow {
+  id: string
+  label: string
+  value: number
+  low: number // 95 % bounds; the estimate itself when the parameter carries no interval
+  high: number
+  status: DnaParameterOut['status']
+}
+
+/** One unit's parameters for an interval chart (directive 11 §11): those with a value as estimate and 95 % interval,
+ * and the rest as labelled gaps, never as a value. Units are never mixed on one axis. */
+export function parameterIntervals(
+  parameters: readonly DnaParameterOut[],
+  unit: string,
+): { rows: IntervalRow[]; gaps: { id: string; label: string; note: string }[] } {
+  const same = parameters.filter((p) => p.unit === unit)
+  return {
+    rows: same
+      .filter((p): p is DnaParameterOut & { value: number } => p.value != null && Number.isFinite(p.value))
+      .map((p) => ({
+        id: p.parameter_id,
+        label: p.label_uz,
+        value: p.value,
+        low: p.uncertainty?.ci_low ?? p.value,
+        high: p.uncertainty?.ci_high ?? p.value,
+        status: p.status,
+      })),
+    gaps: same
+      .filter((p) => p.value == null)
+      .map((p) => ({ id: p.parameter_id, label: p.label_uz, note: p.note_uz ?? PARAMETER_STATUS_LABEL[p.status] })),
+  }
 }
