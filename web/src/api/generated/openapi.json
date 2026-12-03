@@ -13064,6 +13064,1036 @@
     }
    }
   },
+  "/api/v1/retail/contract": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "retail_export v1 shartnomasi",
+    "operationId": "get_contract_api_v1_retail_contract_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RetailContractOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/uploads": {
+   "post": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Ruxsatli chakana eksportni yuklash",
+    "operationId": "post_upload_api_v1_retail_uploads_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_post_upload_api_v1_retail_uploads_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RetailRunOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/runs": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Yig‘ish urinishlari (muvaffaqiyatsizlari ham)",
+    "operationId": "get_runs_api_v1_retail_runs_get",
+    "parameters": [
+     {
+      "name": "retailer_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,63}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Retailer Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_RetailRunOut_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/runs/{run_id}": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Yig‘ish urinishi",
+    "operationId": "get_run_api_v1_retail_runs__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RetailRunOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/source-products": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Manba mahsulotlari (jonli)",
+    "operationId": "get_source_products_api_v1_retail_source_products_get",
+    "parameters": [
+     {
+      "name": "retailer_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,63}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Retailer Id"
+      }
+     },
+     {
+      "name": "relation",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^(EXACT_PRODUCT_MATCH|COMPARABLE_UNIT_PRICE|UNRESOLVED_MATCH)$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Relation"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_SourceProductOut_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/source-products/{source_product_id}": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Manba mahsuloti",
+    "operationId": "get_source_product_api_v1_retail_source_products__source_product_id__get",
+    "parameters": [
+     {
+      "name": "source_product_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Source Product Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SourceProductOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/review": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Identifikatsiya: ko‘rib chiqish navbati",
+    "operationId": "get_review_api_v1_retail_review_get",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 25,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReviewQueueOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/links/{link_id}/decision": {
+   "post": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Bog‘lanishni tasdiqlash yoki rad etish",
+    "operationId": "post_decision_api_v1_retail_links__link_id__decision_post",
+    "parameters": [
+     {
+      "name": "link_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Link Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LinkDecisionIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IdentityLinkOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/links": {
+   "post": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Katalog tovariga qo‘lda bog‘lash",
+    "operationId": "post_link_api_v1_retail_links_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ManualLinkIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IdentityLinkOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/catalogue": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Katalog tovarlari (qo‘lda bog‘lash uchun)",
+    "description": "The one product catalogue (xray-data's): what a source product can be linked to.",
+    "operationId": "get_catalogue_api_v1_retail_catalogue_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/CatalogueProductOut"
+         },
+         "type": "array",
+         "title": "Response Get Catalogue Api V1 Retail Catalogue Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/precision": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Moslashtirish aniqligi (ko‘rib chiqilgan namuna)",
+    "operationId": "get_precision_api_v1_retail_precision_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrecisionOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/overview": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Chakana tarmoqlar: qamrov",
+    "operationId": "get_overview_api_v1_retail_overview_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(retail_authorized_export|demo_retail)$",
+       "title": "Dataset Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/products": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Manba mahsulotlari (snapshot)",
+    "operationId": "get_products_api_v1_retail_products_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(retail_authorized_export|demo_retail)$",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "retailer_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,63}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Retailer Id"
+      }
+     },
+     {
+      "name": "relation",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^(EXACT_PRODUCT_MATCH|COMPARABLE_UNIT_PRICE|UNRESOLVED_MATCH)$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Relation"
+      }
+     },
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,63}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/history": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Narx va mavjudlik tarixi",
+    "operationId": "get_history_api_v1_retail_history_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(retail_authorized_export|demo_retail)$",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "source_product_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Source Product Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[a-z0-9_]+~[0-9a-f]{8}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "entity_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Entity Id"
+      }
+     },
+     {
+      "name": "date_from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date From"
+      }
+     },
+     {
+      "name": "date_to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Date To"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/availability": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Mavjudlik hodisalari",
+    "operationId": "get_availability_api_v1_retail_availability_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(retail_authorized_export|demo_retail)$",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "retailer_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,63}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Retailer Id"
+      }
+     },
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,63}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/promotions": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Aksiya epizodlari",
+    "operationId": "get_promotions_api_v1_retail_promotions_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(retail_authorized_export|demo_retail)$",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "retailer_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,63}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Retailer Id"
+      }
+     },
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,63}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/identity": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Identifikatsiya bog‘lanishlari (snapshot)",
+    "operationId": "get_identity_api_v1_retail_identity_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(retail_authorized_export|demo_retail)$",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^(proposed|confirmed|rejected)$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/retail/substitutes": {
+   "get": {
+    "tags": [
+     "retail"
+    ],
+    "summary": "Muqobil va o‘rinbosar mahsulotlar",
+    "operationId": "get_substitutes_api_v1_retail_substitutes_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(retail_authorized_export|demo_retail)$",
+       "title": "Dataset Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalyticResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/public/highlights": {
    "get": {
     "tags": [
@@ -15308,6 +16338,50 @@
     ],
     "title": "Body_post_import_api_v1_fiscal_imports_post"
    },
+   "Body_post_upload_api_v1_retail_uploads_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     },
+     "retailer_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,63}$",
+      "title": "Retailer Id"
+     },
+     "run_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Run Date"
+     },
+     "listing_complete": {
+      "type": "boolean",
+      "title": "Listing Complete",
+      "default": false
+     },
+     "expected_items": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file",
+     "retailer_id",
+     "run_date"
+    ],
+    "title": "Body_post_upload_api_v1_retail_uploads_post"
+   },
    "Body_post_verify_upload_api_v1_surveillance_verify_upload_post": {
     "properties": {
      "file": {
@@ -16407,6 +17481,35 @@
     ],
     "title": "CaseSummary"
    },
+   "CatalogueProductOut": {
+    "properties": {
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "uz": {
+      "type": "string",
+      "title": "Uz"
+     },
+     "ru": {
+      "type": "string",
+      "title": "Ru"
+     },
+     "group": {
+      "type": "string",
+      "title": "Group"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product_id",
+     "uz",
+     "ru",
+     "group"
+    ],
+    "title": "CatalogueProductOut",
+    "description": "A product of the one catalogue (xray-data's `xray.modules.sources.products`)."
+   },
    "ChartBlock": {
     "properties": {
      "type": {
@@ -17040,6 +18143,41 @@
      "value"
     ],
     "title": "ContextItem"
+   },
+   "ContractColumnOut": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "required": {
+      "type": "boolean",
+      "title": "Required"
+     },
+     "type": {
+      "type": "string",
+      "title": "Type"
+     },
+     "description_uz": {
+      "type": "string",
+      "title": "Description Uz"
+     },
+     "values": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Values"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "required",
+     "type",
+     "description_uz"
+    ],
+    "title": "ContractColumnOut"
    },
    "CoordinationTest": {
     "properties": {
@@ -24633,6 +25771,128 @@
     ],
     "title": "HypothesisVersionOut"
    },
+   "IdentityLinkOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "source_product_id": {
+      "type": "string",
+      "title": "Source Product Id"
+     },
+     "relation": {
+      "type": "string",
+      "enum": [
+       "EXACT_PRODUCT_MATCH",
+       "COMPARABLE_UNIT_PRICE",
+       "CATEGORY_ALTERNATIVE",
+       "POTENTIAL_SUBSTITUTE",
+       "UNRESOLVED_MATCH"
+      ],
+      "title": "Relation"
+     },
+     "target_kind": {
+      "type": "string",
+      "enum": [
+       "gtin",
+       "catalogue_product",
+       "source_product"
+      ],
+      "title": "Target Kind"
+     },
+     "target_id": {
+      "type": "string",
+      "title": "Target Id"
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "norm_unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Norm Unit"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "gtin",
+       "attribute_rules",
+       "fuzzy_name",
+       "analyst",
+       "demo_seed"
+      ],
+      "title": "Method"
+     },
+     "score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Score"
+     },
+     "evidence": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Evidence"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "proposed",
+       "confirmed",
+       "rejected"
+      ],
+      "title": "Status"
+     },
+     "history": {
+      "items": {
+       "$ref": "#/components/schemas/LinkDecisionOut"
+      },
+      "type": "array",
+      "title": "History"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "source_product_id",
+     "relation",
+     "target_kind",
+     "target_id",
+     "product_id",
+     "norm_unit",
+     "method",
+     "score",
+     "evidence",
+     "status",
+     "created_at"
+    ],
+    "title": "IdentityLinkOut"
+   },
    "ImportOut": {
     "properties": {
      "file_id": {
@@ -26149,6 +27409,63 @@
     ],
     "title": "LineageOut"
    },
+   "LinkDecisionIn": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "confirm",
+       "reject"
+      ],
+      "title": "Decision"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 3,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "reason"
+    ],
+    "title": "LinkDecisionIn"
+   },
+   "LinkDecisionOut": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "confirm",
+       "reject"
+      ],
+      "title": "Decision"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "decided_by": {
+      "type": "string",
+      "title": "Decided By"
+     },
+     "decided_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Decided At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision",
+     "reason",
+     "decided_by",
+     "decided_at"
+    ],
+    "title": "LinkDecisionOut"
+   },
    "LocationRecord": {
     "properties": {
      "kind": {
@@ -26369,6 +27686,32 @@
     ],
     "title": "ManualLineIn",
     "description": "One line transcribed from the official receipt page. `confirmed` must be true: every line, including a line a\npre-fill assistant proposes later, is confirmed by the analyst before it is stored."
+   },
+   "ManualLinkIn": {
+    "properties": {
+     "source_product_id": {
+      "type": "string",
+      "title": "Source Product Id"
+     },
+     "product_id": {
+      "type": "string",
+      "title": "Product Id"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 3,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "source_product_id",
+     "product_id",
+     "reason"
+    ],
+    "title": "ManualLinkIn",
+    "description": "An analyst states the catalogue product of a source product (COMPARABLE_UNIT_PRICE, confirmed at once)."
    },
    "MapEntryIn": {
     "properties": {
@@ -28957,6 +30300,82 @@
     "title": "MethodOut",
     "description": "One entry of GET /analysis/methods. The registry is metadata from code, not data: no dataset, data class or\nsnapshot (lead decision: no DataContext)."
    },
+   "MethodPrecisionOut": {
+    "properties": {
+     "method": {
+      "type": "string",
+      "enum": [
+       "gtin",
+       "attribute_rules",
+       "fuzzy_name",
+       "analyst",
+       "demo_seed"
+      ],
+      "title": "Method"
+     },
+     "reviewed": {
+      "type": "integer",
+      "title": "Reviewed"
+     },
+     "confirmed": {
+      "type": "integer",
+      "title": "Confirmed"
+     },
+     "rejected": {
+      "type": "integer",
+      "title": "Rejected"
+     },
+     "precision": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Precision"
+     },
+     "ci_low": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ci Low"
+     },
+     "ci_high": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ci High"
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "method",
+     "reviewed",
+     "confirmed",
+     "rejected",
+     "precision",
+     "ci_low",
+     "ci_high",
+     "note_uz"
+    ],
+    "title": "MethodPrecisionOut"
+   },
    "MethodologyBlock": {
     "properties": {
      "type": {
@@ -30893,6 +32312,54 @@
     ],
     "title": "Page[ReceiptSummary]"
    },
+   "Page_RetailRunOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RetailRunOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[RetailRunOut]"
+   },
    "Page_RunList_": {
     "properties": {
      "items": {
@@ -31132,6 +32599,54 @@
      "limit"
     ],
     "title": "Page[SignalOut]"
+   },
+   "Page_SourceProductOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SourceProductOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[SourceProductOut]"
    },
    "Page_SurveillanceSignal_": {
     "properties": {
@@ -31672,6 +33187,27 @@
      "owners"
     ],
     "title": "PopulationSpec"
+   },
+   "PrecisionOut": {
+    "properties": {
+     "methods": {
+      "items": {
+       "$ref": "#/components/schemas/MethodPrecisionOut"
+      },
+      "type": "array",
+      "title": "Methods"
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "methods",
+     "note_uz"
+    ],
+    "title": "PrecisionOut"
    },
    "PriceDecision": {
     "properties": {
@@ -35052,6 +36588,202 @@
     ],
     "title": "ResultTable"
    },
+   "RetailContractOut": {
+    "properties": {
+     "format_version": {
+      "type": "string",
+      "title": "Format Version"
+     },
+     "encoding": {
+      "type": "string",
+      "title": "Encoding"
+     },
+     "columns": {
+      "items": {
+       "$ref": "#/components/schemas/ContractColumnOut"
+      },
+      "type": "array",
+      "title": "Columns"
+     },
+     "rules_uz": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Rules Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "format_version",
+     "encoding",
+     "columns",
+     "rules_uz"
+    ],
+    "title": "RetailContractOut"
+   },
+   "RetailRunOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "retailer_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Retailer Id"
+     },
+     "origin": {
+      "type": "string",
+      "enum": [
+       "upload",
+       "collector",
+       "demo"
+      ],
+      "title": "Origin"
+     },
+     "file_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File Name"
+     },
+     "file_sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File Sha256"
+     },
+     "run_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Date"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "complete",
+       "partial",
+       "failed"
+      ],
+      "title": "Status"
+     },
+     "listing_complete": {
+      "type": "boolean",
+      "title": "Listing Complete"
+     },
+     "expected_items": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Items"
+     },
+     "collected_items": {
+      "type": "integer",
+      "title": "Collected Items"
+     },
+     "rejected_rows": {
+      "type": "integer",
+      "title": "Rejected Rows"
+     },
+     "schema_changed": {
+      "type": "boolean",
+      "title": "Schema Changed"
+     },
+     "failure_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failure Reason"
+     },
+     "errors": {
+      "items": {
+       "$ref": "#/components/schemas/RowErrorOut"
+      },
+      "type": "array",
+      "title": "Errors"
+     },
+     "submitted_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Submitted By"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "source_id",
+     "dataset_id",
+     "retailer_id",
+     "origin",
+     "file_name",
+     "file_sha256",
+     "run_date",
+     "status",
+     "listing_complete",
+     "expected_items",
+     "collected_items",
+     "rejected_rows",
+     "schema_changed",
+     "failure_reason",
+     "submitted_by",
+     "created_at"
+    ],
+    "title": "RetailRunOut",
+    "description": "One collection attempt: an uploaded export (or, later, a collector run). Failed attempts are stored too."
+   },
    "ReviewDecision": {
     "properties": {
      "decision": {
@@ -35078,6 +36810,57 @@
      "rationale"
     ],
     "title": "ReviewDecision"
+   },
+   "ReviewItemOut": {
+    "properties": {
+     "product": {
+      "$ref": "#/components/schemas/SourceProductOut"
+     },
+     "candidates": {
+      "items": {
+       "$ref": "#/components/schemas/IdentityLinkOut"
+      },
+      "type": "array",
+      "title": "Candidates"
+     },
+     "why_uz": {
+      "type": "string",
+      "title": "Why Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "product",
+     "candidates",
+     "why_uz"
+    ],
+    "title": "ReviewItemOut"
+   },
+   "ReviewQueueOut": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ReviewItemOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "note_uz"
+    ],
+    "title": "ReviewQueueOut"
    },
    "RoleOut": {
     "properties": {
@@ -35133,6 +36916,29 @@
      "permissions"
     ],
     "title": "RolesMatrix"
+   },
+   "RowErrorOut": {
+    "properties": {
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "message_uz": {
+      "type": "string",
+      "title": "Message Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "line",
+     "code",
+     "message_uz"
+    ],
+    "title": "RowErrorOut"
    },
    "RunBrief": {
     "properties": {
@@ -37690,6 +39496,191 @@
     ],
     "title": "SourceOut"
    },
+   "SourceProductOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id"
+     },
+     "retailer_id": {
+      "type": "string",
+      "title": "Retailer Id"
+     },
+     "source_sku": {
+      "type": "string",
+      "title": "Source Sku"
+     },
+     "gtin": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gtin"
+     },
+     "gtin_status": {
+      "type": "string",
+      "enum": [
+       "valid",
+       "invalid_check_digit",
+       "restricted_circulation",
+       "malformed",
+       "missing"
+      ],
+      "title": "Gtin Status"
+     },
+     "brand": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Brand"
+     },
+     "product_name": {
+      "type": "string",
+      "title": "Product Name"
+     },
+     "name_script": {
+      "type": "string",
+      "enum": [
+       "latin",
+       "cyrillic",
+       "mixed",
+       "none"
+      ],
+      "title": "Name Script"
+     },
+     "package_quantity": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Package Quantity"
+     },
+     "package_unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Package Unit"
+     },
+     "norm_unit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Norm Unit"
+     },
+     "relation": {
+      "type": "string",
+      "enum": [
+       "EXACT_PRODUCT_MATCH",
+       "COMPARABLE_UNIT_PRICE",
+       "CATEGORY_ALTERNATIVE",
+       "POTENTIAL_SUBSTITUTE",
+       "UNRESOLVED_MATCH"
+      ],
+      "title": "Relation"
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "identity_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Identity Id"
+     },
+     "links": {
+      "items": {
+       "$ref": "#/components/schemas/IdentityLinkOut"
+      },
+      "type": "array",
+      "title": "Links"
+     },
+     "first_seen": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First Seen"
+     },
+     "last_seen": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Seen"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "source_id",
+     "retailer_id",
+     "source_sku",
+     "gtin",
+     "gtin_status",
+     "brand",
+     "product_name",
+     "name_script",
+     "package_quantity",
+     "package_unit",
+     "norm_unit",
+     "relation",
+     "product_id",
+     "identity_id",
+     "first_seen",
+     "last_seen"
+    ],
+    "title": "SourceProductOut"
+   },
    "SourceRef": {
     "properties": {
      "dataset_id": {
@@ -39590,7 +41581,7 @@
      "fx_uzs_per_unit",
      "comparison_id"
     ],
-    "title": "SeriesPoint",
+    "title": "IntlSeriesPoint",
     "description": "One recorded month with both sides and the month's rate. A step series: nothing between months is implied."
    }
   }

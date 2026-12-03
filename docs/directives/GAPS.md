@@ -34,6 +34,30 @@ table on 2026-12-02 (read-only) and checked the evidence it cites. Update a row 
 | 05.7 | Current percentages from current data, provable; a real product (item 7) | in progress. Done: open-window snapshot with current weekly quotes and base rate; CBU USD/UZS backfilled to 02.12.2026; landing numbers with stable `number_id`, `GET /public/evidence/{id}`, deterministic packs and `xray verify` (all three landing numbers confirmed from stored raw pages on snp_20261202T122955_35ed57); "holati" dates, stale flags and `#dalil` evidence on /monitoring and /uzex; hackathon wording removed. Open: the user's narx.stat.uz files in the shared snapshot, the scheduled daily refresh, Registry A exchange coverage | xray-landing, xray-web, xray-data, lead | 42ea6b0 (landing ce27b3b, a860bd4); 00f6304 (web 0cd7373); ac98fe0, dfb0172 (data) |
 | 05.8 | Fiscal receipts as the production retail-price input (user context) | in progress: connector merged (canonical receipt and item model, integrity rules and reliability states, MXIK mapping with receipt evidence, authorized export import ready for access, manual receipt entry with link evidence) and `/cheklar` (ready=false); open: the snapshot hook and catalog row (data), real receipts entered by the user for the browser check | xray-fiscal | e15a8c9, a1c4cd1; `docs/data/FISCAL_RECEIPTS.md`; `server/tests/fiscal` |
 
+## 11: spatial market intelligence and financial terminal
+
+| # | Requirement | Status | Owner | Evidence |
+|---|---|---|---|---|
+| 11.SHELL | One terminal shell with seven mode routes, panels that collapse, resize and go fullscreen, phone and tablet compositions | in progress: the decision 58 rail merged | xray-web | README decision 61 |
+| 11.STATE | One URL-backed workspace state read and written by every view | not started | xray-web (implementation), every view owner | README decision 62; CONTRACTS.md |
+| 11.MAP | Full-viewport 3D map: real boundaries, pitch, bearing, fly-to, drill-down, layer registry, extrusion, fullscreen, 2D fallback | in progress: regional and district boundaries exist | xray-atlas | README decisions 63-65 |
+| 11.TICK | Market ticker from the registries, with cadence and dates and no simulated ticks | not started | xray-landing (ticker), xray-data (read model) | README decision 66 |
+| 11.WATCH | Market watch: search, registry, market and region filters, sorting, watchlists, columns, export, density | not started | xray-web (table), xray-data (read model), xray-fiscal and xray-surveillance (providers) | README decision 66 |
+| 11.LWC | PriceChart on Lightweight Charts with primitives, intervals and interactions | not started | xray-web | README decisions 63, 67 |
+| 11.HEAT | Product, regional and enterprise heatmaps with drill-down | not started | xray-landing (mode and product tiles), xray-atlas (regional map), xray-surveillance (enterprise cells) | README decision 68 |
+| 11.SYNC | Map, market watch, charts, heatmap and inspector synchronised | not started | xray-web (state), every view owner; xray-review (browser tests) | README decision 62 |
+| 11.REPLAY | Market time machine across charts and map on recorded frames | in progress: replay endpoint and block exist | xray-hypweb (mode and dock), xray-surveillance (frames), xray-atlas (map frames) | README decision 46 |
+| 11.INV | Investigation from market observations with a linked chart and evidence inspector | in progress | xray-surveillance (case canvas, episode context), xray-hypotheses (case inspector), xray-hypweb (inspector) |  |
+| 11.DNA | Market DNA in the inspector, parameter and sensitivity views, model comparison | in progress: the shared parameters endpoint merged | xray-dna | README decision 42 |
+| 11.SIM | Simulation mode: observed against simulated, the real engine, virtual geography only | in progress | xray-simweb, xray-simulation | README decision 64 |
+| 11.AI | The analyst in context from charts, map, rankings, events, DNA and simulation, with typed blocks; Mezon docked | in progress | xray-analyst, xray-landing (Mezon) |  |
+| 11.BENCH | Relative benchmark deviation: overview, series, map layer (Tashkent only), quality list | not started | xray-intl |  |
+| 11.DQ | Data quality first: section 20 audit, one review workflow, guard issues fed into it | in progress: scale-break guard and the contract-identity fix merged | xray-data, xray-surveillance | README decision 69 |
+| 11.EVID | Every number traceable: the evidence inspector opens the observations or computation behind a number | not started | xray-landing |  |
+| 11.SKILL | TradingView agent skill audited before installation | not started | xray-review (audit), the user (approval) | README decision 70 |
+| 11.PERF | Performance measured before and after: geometry, tiles, GPU, charts, tables, caching, memory | not started | xray-review (before and after sets), each owner (own surfaces) |  |
+| 11.VER | Browser verification at 1920, 1440, 1280, tablet and phone widths, before and after screenshots, the section 23 checklist | not started | xray-review |  |
+
 ## 10: cinematic intro and signature navigation
 
 | # | Requirement | Status | Owner | Evidence |

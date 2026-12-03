@@ -1,0 +1,66 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "product_id": {
+   "maxLength": 64,
+   "minLength": 1,
+   "title": "Product Id",
+   "type": "string"
+  },
+  "country": {
+   "default": "KZ",
+   "enum": [
+    "KZ",
+    "KG",
+    "RU",
+    "TJ"
+   ],
+   "title": "Country",
+   "type": "string"
+  },
+  "geography_id": {
+   "anyOf": [
+    {
+     "maxLength": 64,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Geography Id"
+  },
+  "date_from": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Date From"
+  },
+  "date_to": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Date To"
+  }
+ },
+ "required": [
+  "product_id"
+ ],
+ "title": "IntlSeriesRequest",
+ "type": "object"
+}

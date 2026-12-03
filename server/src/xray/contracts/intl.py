@@ -37,7 +37,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from xray.contracts.analytics import StrictModel
 from xray.contracts.results import MethodInfo
@@ -382,6 +382,8 @@ class IntlSeriesRequest(StrictModel):
 
 class SeriesPoint(ApiModel):
     """One recorded month with both sides and the month's rate. A step series: nothing between months is implied."""
+
+    model_config = ConfigDict(title="IntlSeriesPoint")  # the web types already have observations' SeriesPoint
 
     period: date
     domestic_price_uzs: Decimal

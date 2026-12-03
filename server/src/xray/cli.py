@@ -177,6 +177,8 @@ def _openapi(args: argparse.Namespace) -> int:
         "IntlBenchmarkOut": intl.IntlBenchmarkOut,
         "ProductMatchOut": intl.ProductMatchOut,
         "MatchDecisionOut": intl.MatchDecisionOut,
+        "IntlOverviewOut": intl.IntlOverviewOut,
+        "IntlSeriesOut": intl.IntlSeriesOut,
     }
     # Request bodies: exported in validation mode (what the client may send, defaults optional).
     requests: dict[str, Any] = {
@@ -190,6 +192,8 @@ def _openapi(args: argparse.Namespace) -> int:
         "CounterfactualCompareRequest": hypotheses.CounterfactualCompareRequest,
         "IntlBenchmarkRequest": intl.IntlBenchmarkRequest,
         "MatchDecisionIn": intl.MatchDecisionIn,
+        "IntlOverviewRequest": intl.IntlOverviewRequest,
+        "IntlSeriesRequest": intl.IntlSeriesRequest,
     }
     for mode, models in (("serialization", schemas), ("validation", requests)):
         for name, model in models.items():

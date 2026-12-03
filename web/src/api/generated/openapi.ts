@@ -3102,6 +3102,315 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/retail/contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** retail_export v1 shartnomasi */
+        get: operations["get_contract_api_v1_retail_contract_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ruxsatli chakana eksportni yuklash */
+        post: operations["post_upload_api_v1_retail_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Yig‘ish urinishlari (muvaffaqiyatsizlari ham) */
+        get: operations["get_runs_api_v1_retail_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Yig‘ish urinishi */
+        get: operations["get_run_api_v1_retail_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/source-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manba mahsulotlari (jonli) */
+        get: operations["get_source_products_api_v1_retail_source_products_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/source-products/{source_product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manba mahsuloti */
+        get: operations["get_source_product_api_v1_retail_source_products__source_product_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Identifikatsiya: ko‘rib chiqish navbati */
+        get: operations["get_review_api_v1_retail_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/links/{link_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bog‘lanishni tasdiqlash yoki rad etish */
+        post: operations["post_decision_api_v1_retail_links__link_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Katalog tovariga qo‘lda bog‘lash */
+        post: operations["post_link_api_v1_retail_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Katalog tovarlari (qo‘lda bog‘lash uchun)
+         * @description The one product catalogue (xray-data's): what a source product can be linked to.
+         */
+        get: operations["get_catalogue_api_v1_retail_catalogue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/precision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Moslashtirish aniqligi (ko‘rib chiqilgan namuna) */
+        get: operations["get_precision_api_v1_retail_precision_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chakana tarmoqlar: qamrov */
+        get: operations["get_overview_api_v1_retail_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manba mahsulotlari (snapshot) */
+        get: operations["get_products_api_v1_retail_products_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Narx va mavjudlik tarixi */
+        get: operations["get_history_api_v1_retail_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mavjudlik hodisalari */
+        get: operations["get_availability_api_v1_retail_availability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aksiya epizodlari */
+        get: operations["get_promotions_api_v1_retail_promotions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Identifikatsiya bog‘lanishlari (snapshot) */
+        get: operations["get_identity_api_v1_retail_identity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/retail/substitutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Muqobil va o‘rinbosar mahsulotlar */
+        get: operations["get_substitutes_api_v1_retail_substitutes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/highlights": {
         parameters: {
             query?: never;
@@ -3796,6 +4105,25 @@ export interface components {
              */
             mode: string;
         };
+        /** Body_post_upload_api_v1_retail_uploads_post */
+        Body_post_upload_api_v1_retail_uploads_post: {
+            /** File */
+            file: string;
+            /** Retailer Id */
+            retailer_id: string;
+            /**
+             * Run Date
+             * Format: date
+             */
+            run_date: string;
+            /**
+             * Listing Complete
+             * @default false
+             */
+            listing_complete: boolean;
+            /** Expected Items */
+            expected_items?: number | null;
+        };
         /** Body_post_verify_upload_api_v1_surveillance_verify_upload_post */
         Body_post_verify_upload_api_v1_surveillance_verify_upload_post: {
             /** File */
@@ -4150,6 +4478,20 @@ export interface components {
             created_at: string;
             priority_assessment: components["schemas"]["PriorityAssessment"];
         };
+        /**
+         * CatalogueProductOut
+         * @description A product of the one catalogue (xray-data's `xray.modules.sources.products`).
+         */
+        CatalogueProductOut: {
+            /** Product Id */
+            product_id: string;
+            /** Uz */
+            uz: string;
+            /** Ru */
+            ru: string;
+            /** Group */
+            group: string;
+        };
         /** ChartBlock */
         ChartBlock: {
             /**
@@ -4341,6 +4683,19 @@ export interface components {
             label_uz: string;
             /** Value */
             value: string;
+        };
+        /** ContractColumnOut */
+        ContractColumnOut: {
+            /** Name */
+            name: string;
+            /** Required */
+            required: boolean;
+            /** Type */
+            type: string;
+            /** Description Uz */
+            description_uz: string;
+            /** Values */
+            values?: string[];
         };
         /**
          * CoordinationTest
@@ -6891,6 +7246,52 @@ export interface components {
             /** Created At */
             created_at?: string | null;
         };
+        /** IdentityLinkOut */
+        IdentityLinkOut: {
+            /** Id */
+            id: string;
+            /** Source Product Id */
+            source_product_id: string;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "EXACT_PRODUCT_MATCH" | "COMPARABLE_UNIT_PRICE" | "CATEGORY_ALTERNATIVE" | "POTENTIAL_SUBSTITUTE" | "UNRESOLVED_MATCH";
+            /**
+             * Target Kind
+             * @enum {string}
+             */
+            target_kind: "gtin" | "catalogue_product" | "source_product";
+            /** Target Id */
+            target_id: string;
+            /** Product Id */
+            product_id: string | null;
+            /** Norm Unit */
+            norm_unit: string | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "gtin" | "attribute_rules" | "fuzzy_name" | "analyst" | "demo_seed";
+            /** Score */
+            score: number | null;
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            };
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "confirmed" | "rejected";
+            /** History */
+            history?: components["schemas"]["LinkDecisionOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** ImportOut */
         ImportOut: {
             /** File Id */
@@ -7388,6 +7789,33 @@ export interface components {
             /** Snapshot Id */
             snapshot_id: string;
         };
+        /** LinkDecisionIn */
+        LinkDecisionIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "confirm" | "reject";
+            /** Reason */
+            reason: string;
+        };
+        /** LinkDecisionOut */
+        LinkDecisionOut: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "confirm" | "reject";
+            /** Reason */
+            reason: string;
+            /** Decided By */
+            decided_by: string;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+        };
         /** LocationRecord */
         LocationRecord: {
             /**
@@ -7446,6 +7874,18 @@ export interface components {
             product_id?: string | null;
             /** Confirmed */
             confirmed: boolean;
+        };
+        /**
+         * ManualLinkIn
+         * @description An analyst states the catalogue product of a source product (COMPARABLE_UNIT_PRICE, confirmed at once).
+         */
+        ManualLinkIn: {
+            /** Source Product Id */
+            source_product_id: string;
+            /** Product Id */
+            product_id: string;
+            /** Reason */
+            reason: string;
         };
         /** MapEntryIn */
         MapEntryIn: {
@@ -8308,6 +8748,28 @@ export interface components {
             /** References */
             references?: string[];
         };
+        /** MethodPrecisionOut */
+        MethodPrecisionOut: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "gtin" | "attribute_rules" | "fuzzy_name" | "analyst" | "demo_seed";
+            /** Reviewed */
+            reviewed: number;
+            /** Confirmed */
+            confirmed: number;
+            /** Rejected */
+            rejected: number;
+            /** Precision */
+            precision: number | null;
+            /** Ci Low */
+            ci_low: number | null;
+            /** Ci High */
+            ci_high: number | null;
+            /** Note Uz */
+            note_uz: string;
+        };
         /** MethodologyBlock */
         MethodologyBlock: {
             /**
@@ -8928,6 +9390,22 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Page[RetailRunOut] */
+        Page_RetailRunOut_: {
+            /** Items */
+            items: components["schemas"]["RetailRunOut"][];
+            /** Total */
+            total?: number | null;
+            /** Limit */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** Page[RunList] */
         Page_RunList_: {
             /** Items */
@@ -8996,6 +9474,22 @@ export interface components {
         Page_SignalOut_: {
             /** Items */
             items: components["schemas"]["SignalOut"][];
+            /** Total */
+            total?: number | null;
+            /** Limit */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[SourceProductOut] */
+        Page_SourceProductOut_: {
+            /** Items */
+            items: components["schemas"]["SourceProductOut"][];
             /** Total */
             total?: number | null;
             /** Limit */
@@ -9191,6 +9685,13 @@ export interface components {
             strategy_mix?: {
                 [key: string]: number;
             };
+        };
+        /** PrecisionOut */
+        PrecisionOut: {
+            /** Methods */
+            methods: components["schemas"]["MethodPrecisionOut"][];
+            /** Note Uz */
+            note_uz: string;
         };
         /** PriceDecision */
         PriceDecision: {
@@ -10467,6 +10968,68 @@ export interface components {
              */
             truncated: boolean;
         };
+        /** RetailContractOut */
+        RetailContractOut: {
+            /** Format Version */
+            format_version: string;
+            /** Encoding */
+            encoding: string;
+            /** Columns */
+            columns: components["schemas"]["ContractColumnOut"][];
+            /** Rules Uz */
+            rules_uz: string[];
+        };
+        /**
+         * RetailRunOut
+         * @description One collection attempt: an uploaded export (or, later, a collector run). Failed attempts are stored too.
+         */
+        RetailRunOut: {
+            /** Id */
+            id: string;
+            /** Source Id */
+            source_id: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Retailer Id */
+            retailer_id: string | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "upload" | "collector" | "demo";
+            /** File Name */
+            file_name: string | null;
+            /** File Sha256 */
+            file_sha256: string | null;
+            /** Run Date */
+            run_date: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "complete" | "partial" | "failed";
+            /** Listing Complete */
+            listing_complete: boolean;
+            /** Expected Items */
+            expected_items: number | null;
+            /** Collected Items */
+            collected_items: number;
+            /** Rejected Rows */
+            rejected_rows: number;
+            /** Schema Changed */
+            schema_changed: boolean;
+            /** Failure Reason */
+            failure_reason: string | null;
+            /** Errors */
+            errors?: components["schemas"]["RowErrorOut"][];
+            /** Submitted By */
+            submitted_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** ReviewDecision */
         ReviewDecision: {
             /**
@@ -10476,6 +11039,23 @@ export interface components {
             decision: "accept" | "accept_with_limitations" | "quarantine" | "reject" | "restore";
             /** Rationale */
             rationale: string;
+        };
+        /** ReviewItemOut */
+        ReviewItemOut: {
+            product: components["schemas"]["SourceProductOut"];
+            /** Candidates */
+            candidates: components["schemas"]["IdentityLinkOut"][];
+            /** Why Uz */
+            why_uz: string;
+        };
+        /** ReviewQueueOut */
+        ReviewQueueOut: {
+            /** Items */
+            items: components["schemas"]["ReviewItemOut"][];
+            /** Total */
+            total: number;
+            /** Note Uz */
+            note_uz: string;
         };
         /** RoleOut */
         RoleOut: {
@@ -10494,6 +11074,15 @@ export interface components {
             roles: components["schemas"]["RoleOut"][];
             /** Permissions */
             permissions: components["schemas"]["PermissionOut"][];
+        };
+        /** RowErrorOut */
+        RowErrorOut: {
+            /** Line */
+            line: number;
+            /** Code */
+            code: string;
+            /** Message Uz */
+            message_uz: string;
         };
         /** RunBrief */
         RunBrief: {
@@ -11353,6 +11942,54 @@ export interface components {
             /** Network Enabled */
             network_enabled: boolean;
         };
+        /** SourceProductOut */
+        SourceProductOut: {
+            /** Id */
+            id: string;
+            /** Source Id */
+            source_id: string;
+            /** Retailer Id */
+            retailer_id: string;
+            /** Source Sku */
+            source_sku: string;
+            /** Gtin */
+            gtin: string | null;
+            /**
+             * Gtin Status
+             * @enum {string}
+             */
+            gtin_status: "valid" | "invalid_check_digit" | "restricted_circulation" | "malformed" | "missing";
+            /** Brand */
+            brand: string | null;
+            /** Product Name */
+            product_name: string;
+            /**
+             * Name Script
+             * @enum {string}
+             */
+            name_script: "latin" | "cyrillic" | "mixed" | "none";
+            /** Package Quantity */
+            package_quantity: string | null;
+            /** Package Unit */
+            package_unit: string | null;
+            /** Norm Unit */
+            norm_unit: string | null;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "EXACT_PRODUCT_MATCH" | "COMPARABLE_UNIT_PRICE" | "CATEGORY_ALTERNATIVE" | "POTENTIAL_SUBSTITUTE" | "UNRESOLVED_MATCH";
+            /** Product Id */
+            product_id: string | null;
+            /** Identity Id */
+            identity_id: string | null;
+            /** Links */
+            links?: components["schemas"]["IdentityLinkOut"][];
+            /** First Seen */
+            first_seen: string | null;
+            /** Last Seen */
+            last_seen: string | null;
+        };
         /** SourceRef */
         SourceRef: {
             /** Dataset Id */
@@ -11956,7 +12593,7 @@ export interface components {
             observation_id: string | null;
         };
         /**
-         * SeriesPoint
+         * IntlSeriesPoint
          * @description One recorded month with both sides and the month's rate. A step series: nothing between months is implied.
          */
         xray__contracts__intl__SeriesPoint: {
@@ -12021,6 +12658,7 @@ export type BenchmarkMember = components['schemas']['BenchmarkMember'];
 export type BenchmarkRef = components['schemas']['BenchmarkRef'];
 export type BodyPostFileApiV1SourcesSourceIdFilesPost = components['schemas']['Body_post_file_api_v1_sources__source_id__files_post'];
 export type BodyPostImportApiV1FiscalImportsPost = components['schemas']['Body_post_import_api_v1_fiscal_imports_post'];
+export type BodyPostUploadApiV1RetailUploadsPost = components['schemas']['Body_post_upload_api_v1_retail_uploads_post'];
 export type BodyPostVerifyUploadApiV1SurveillanceVerifyUploadPost = components['schemas']['Body_post_verify_upload_api_v1_surveillance_verify_upload_post'];
 export type CalendarBrief = components['schemas']['CalendarBrief'];
 export type CalibrationRef = components['schemas']['CalibrationRef'];
@@ -12035,6 +12673,7 @@ export type CasePatch = components['schemas']['CasePatch'];
 export type CaseRef = components['schemas']['CaseRef'];
 export type CaseSignalOut = components['schemas']['CaseSignalOut'];
 export type CaseSummary = components['schemas']['CaseSummary'];
+export type CatalogueProductOut = components['schemas']['CatalogueProductOut'];
 export type ChartBlock = components['schemas']['ChartBlock'];
 export type ChartDescriptor = components['schemas']['ChartDescriptor'];
 export type ChartSelection = components['schemas']['ChartSelection'];
@@ -12048,6 +12687,7 @@ export type CompareRequest = components['schemas']['CompareRequest'];
 export type ComputedMetric = components['schemas']['ComputedMetric'];
 export type ContextFactor = components['schemas']['ContextFactor'];
 export type ContextItem = components['schemas']['ContextItem'];
+export type ContractColumnOut = components['schemas']['ContractColumnOut'];
 export type CoordinationTest = components['schemas']['CoordinationTest'];
 export type CostRecord = components['schemas']['CostRecord'];
 export type CounterfactualCompareRequest = components['schemas']['CounterfactualCompareRequest'];
@@ -12145,6 +12785,7 @@ export type HypothesisReport = components['schemas']['HypothesisReport'];
 export type HypothesisRunOut = components['schemas']['HypothesisRunOut'];
 export type HypothesisRunSummary = components['schemas']['HypothesisRunSummary'];
 export type HypothesisVersionOut = components['schemas']['HypothesisVersionOut'];
+export type IdentityLinkOut = components['schemas']['IdentityLinkOut'];
 export type ImportOut = components['schemas']['ImportOut'];
 export type IngestionErrorOut = components['schemas']['IngestionErrorOut'];
 export type IngestionRunDetail = components['schemas']['IngestionRunDetail'];
@@ -12162,9 +12803,12 @@ export type LimitationBlock = components['schemas']['LimitationBlock'];
 export type LineDetailOut = components['schemas']['LineDetailOut'];
 export type LineOut = components['schemas']['LineOut'];
 export type LineageOut = components['schemas']['LineageOut'];
+export type LinkDecisionIn = components['schemas']['LinkDecisionIn'];
+export type LinkDecisionOut = components['schemas']['LinkDecisionOut'];
 export type LocationRecord = components['schemas']['LocationRecord'];
 export type LoginIn = components['schemas']['LoginIn'];
 export type ManualLineIn = components['schemas']['ManualLineIn'];
+export type ManualLinkIn = components['schemas']['ManualLinkIn'];
 export type MapEntryIn = components['schemas']['MapEntryIn'];
 export type MappingVersion = components['schemas']['MappingVersion'];
 export type MarketEvent = components['schemas']['MarketEvent'];
@@ -12197,6 +12841,7 @@ export type MemberOut = components['schemas']['MemberOut'];
 export type MerchantQuality = components['schemas']['MerchantQuality'];
 export type MethodInfo = components['schemas']['MethodInfo'];
 export type MethodOut = components['schemas']['MethodOut'];
+export type MethodPrecisionOut = components['schemas']['MethodPrecisionOut'];
 export type MethodologyBlock = components['schemas']['MethodologyBlock'];
 export type ModelReference = components['schemas']['ModelReference'];
 export type ModelScore = components['schemas']['ModelScore'];
@@ -12233,11 +12878,13 @@ export type PageMarketEvent = components['schemas']['Page_MarketEvent_'];
 export type PageMerchantQuality = components['schemas']['Page_MerchantQuality_'];
 export type PageQuarantineItemOut = components['schemas']['Page_QuarantineItemOut_'];
 export type PageReceiptSummary = components['schemas']['Page_ReceiptSummary_'];
+export type PageRetailRunOut = components['schemas']['Page_RetailRunOut_'];
 export type PageRunList = components['schemas']['Page_RunList_'];
 export type PageScenarioWithMechanisms = components['schemas']['Page_ScenarioWithMechanisms_'];
 export type PageScreeningRunOut = components['schemas']['Page_ScreeningRunOut_'];
 export type PageSessionSummary = components['schemas']['Page_SessionSummary_'];
 export type PageSignalOut = components['schemas']['Page_SignalOut_'];
+export type PageSourceProductOut = components['schemas']['Page_SourceProductOut_'];
 export type PageSurveillanceSignal = components['schemas']['Page_SurveillanceSignal_'];
 export type ParallelMove = components['schemas']['ParallelMove'];
 export type ParallelPeer = components['schemas']['ParallelPeer'];
@@ -12248,6 +12895,7 @@ export type PathPoint = components['schemas']['PathPoint'];
 export type PendingMatch = components['schemas']['PendingMatch'];
 export type PermissionOut = components['schemas']['PermissionOut'];
 export type PopulationSpec = components['schemas']['PopulationSpec'];
+export type PrecisionOut = components['schemas']['PrecisionOut'];
 export type PriceDecision = components['schemas']['PriceDecision'];
 export type PriceLeadershipSpec = components['schemas']['PriceLeadershipSpec'];
 export type PriceLevelIn = components['schemas']['PriceLevelIn'];
@@ -12302,9 +12950,14 @@ export type ResolvedContext = components['schemas']['ResolvedContext'];
 export type ResultColumn = components['schemas']['ResultColumn'];
 export type ResultRef = components['schemas']['ResultRef'];
 export type ResultTable = components['schemas']['ResultTable'];
+export type RetailContractOut = components['schemas']['RetailContractOut'];
+export type RetailRunOut = components['schemas']['RetailRunOut'];
 export type ReviewDecision = components['schemas']['ReviewDecision'];
+export type ReviewItemOut = components['schemas']['ReviewItemOut'];
+export type ReviewQueueOut = components['schemas']['ReviewQueueOut'];
 export type RoleOut = components['schemas']['RoleOut'];
 export type RolesMatrix = components['schemas']['RolesMatrix'];
+export type RowErrorOut = components['schemas']['RowErrorOut'];
 export type RunBrief = components['schemas']['RunBrief'];
 export type RunList = components['schemas']['RunList'];
 export type RunOut = components['schemas']['RunOut'];
@@ -12338,6 +12991,7 @@ export type SnapshotOut = components['schemas']['SnapshotOut'];
 export type SourceFileOut = components['schemas']['SourceFileOut'];
 export type SourceFileRef = components['schemas']['SourceFileRef'];
 export type SourceOut = components['schemas']['SourceOut'];
+export type SourceProductOut = components['schemas']['SourceProductOut'];
 export type SourceRef = components['schemas']['SourceRef'];
 export type StateChangeOut = components['schemas']['StateChangeOut'];
 export type StatusChange = components['schemas']['StatusChange'];
@@ -18620,6 +19274,558 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntlSeriesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_contract_api_v1_retail_contract_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetailContractOut"];
+                };
+            };
+        };
+    };
+    post_upload_api_v1_retail_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_post_upload_api_v1_retail_uploads_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetailRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_runs_api_v1_retail_runs_get: {
+        parameters: {
+            query?: {
+                retailer_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RetailRunOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_api_v1_retail_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetailRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_products_api_v1_retail_source_products_get: {
+        parameters: {
+            query?: {
+                retailer_id?: string | null;
+                relation?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SourceProductOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_product_api_v1_retail_source_products__source_product_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceProductOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_review_api_v1_retail_review_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewQueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_decision_api_v1_retail_links__link_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_link_api_v1_retail_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_catalogue_api_v1_retail_catalogue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogueProductOut"][];
+                };
+            };
+        };
+    };
+    get_precision_api_v1_retail_precision_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrecisionOut"];
+                };
+            };
+        };
+    };
+    get_overview_api_v1_retail_overview_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_products_api_v1_retail_products_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                retailer_id?: string | null;
+                relation?: string | null;
+                product_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_history_api_v1_retail_history_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                source_product_id?: string | null;
+                product_key?: string | null;
+                entity_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_availability_api_v1_retail_availability_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                retailer_id?: string | null;
+                product_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_promotions_api_v1_retail_promotions_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                retailer_id?: string | null;
+                product_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_identity_api_v1_retail_identity_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_substitutes_api_v1_retail_substitutes_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticResult"];
                 };
             };
             /** @description Validation Error */

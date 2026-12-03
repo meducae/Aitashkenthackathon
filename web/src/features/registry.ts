@@ -28,5 +28,6 @@ export const AREA_READY: Record<string, boolean> = {
   '/ai-analyst': analyst,
   '/manbalar': sources,
   '/cheklar': fiscal,
+  '/chakana': fiscal,
   '/boshqaruv': admin,
 }
