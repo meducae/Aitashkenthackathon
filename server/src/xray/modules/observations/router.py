@@ -81,4 +81,4 @@ def get_market_watch(
     _: Principal = Depends(require("market.read")),
     ctx: AnalyticsContextImpl = Depends(analytics_context),
 ) -> MarketWatchOut:
-    return market_watch.market_watch(ctx.duck(), ctx.snapshot_id, req)
+    return market_watch.cached_market_watch(ctx.duck(), ctx.snapshot_id, req, path=ctx.path)
