@@ -12,6 +12,7 @@ import {
   FREQ_LABEL,
   FRESHNESS_LABEL,
   intervalText,
+  isStale,
   latestChange,
   MARKET_LABEL,
   priceText,
@@ -273,6 +274,7 @@ function TickerItem({
       </span>
       <span className={styles.meta} aria-hidden="true">
         {MARKET_LABEL[row.market_type]} · {FREQ_LABEL[row.freq]} · {dateText(row)} · {source} ({FRESHNESS_LABEL[row.source.freshness]})
+        {isStale(row) && <span className={styles.staleNote}>eskirgan</span>}
         {row.quality.open_reviews > 0 && <Icon name="warning" size={12} className={styles.review} />}
       </span>
       <Sparkline points={row.sparkline} direction={direction} />
@@ -283,7 +285,7 @@ function TickerItem({
     </>
   )
   return (
-    <li className={styles.item} data-selected={isSelected || undefined}>
+    <li className={styles.item} data-selected={isSelected || undefined} data-stale={isStale(row) || undefined}>
       {onSelect ? (
         <button type="button" className={styles.body} title={description} aria-pressed={isSelected} onClick={() => onSelect(row)}>
           {content}
