@@ -5,7 +5,8 @@ exactly as computed: a second run of the same inputs has the same result hashes.
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from datetime import timedelta
 from pathlib import Path
 from types import MappingProxyType
@@ -18,9 +19,16 @@ from sqlalchemy import insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 import xray.modules.hypotheses.jobs  # noqa: F401  (registers the job handler)
-from xray.contracts.hypotheses import MarketEventSource, ModelReference
-from xray.core.errors import NotFound, TooManyRequests, UnprocessableData
-from xray.db.schema import ana, hyp, iam, ops
+from xray.contracts.hypotheses import (
+    AnalystEvidenceCreate,
+    EvaluateRequest,
+    EvidenceRequestReview,
+    MarketEventSource,
+    ModelReference,
+    RecalculateRequest,
+)
+from xray.core.errors import Conflict, NotFound, TooManyRequests, UnprocessableData
+from xray.db.schema import ana, hyp, iam, inv, ops
 from xray.modules.hypotheses import demo, observed, service, sources
 from xray.modules.hypotheses.observed import NO_FACTORS_UZ
 from xray.modules.hypotheses.service import JOB_KIND, MAX_ACTIVE_JOBS
@@ -382,7 +390,7 @@ def test_background_evaluation_runs_as_a_job_within_limits(
 # ------------------------------------------------------------------------------------------------ review follow-ups
 
 
-def _record(client: Any, case_id: str, event_id: str, **overrides: Any) -> dict[str, Any]:
+def _record_body(event_id: str, **overrides: Any) -> dict[str, Any]:
     cost = {
         "kind": "cost",
         "entity_id": SPEC.entity_ids[0],
@@ -392,7 +400,7 @@ def _record(client: Any, case_id: str, event_id: str, **overrides: Any) -> dict[
         "period_end": SPEC.end.isoformat(),
         "change_pct": 9.0,
     }
-    body = {
+    return {
         "event_id": event_id,
         "title": "Xarid xarajati hujjati",
         "data_class": "synthetic_evaluation",
@@ -401,7 +409,10 @@ def _record(client: Any, case_id: str, event_id: str, **overrides: Any) -> dict[
         "verified": True,
         **overrides,
     }
-    resp = client.post(f"{BASE}/cases/{case_id}/hypothesis-records", json=body)
+
+
+def _record(client: Any, case_id: str, event_id: str, **overrides: Any) -> dict[str, Any]:
+    resp = client.post(f"{BASE}/cases/{case_id}/hypothesis-records", json=_record_body(event_id, **overrides))
     assert resp.status_code == 201, resp.text
     return dict(resp.json())
 
@@ -571,6 +582,185 @@ def test_concurrent_limit_checks_count_one_after_another(engine: Any, users: Any
     finally:
         with engine.begin() as conn:
             conn.execute(update(ops.jobs).where(ops.jobs.c.created_by == user_id).values(status="cancelled"))
+
+
+# ------------------------------------------------------------------------------------------------ lock order
+
+ROW_LOCK_WAITS = {
+    "transactionid",
+    "tuple",
+}  # pg_stat_activity.wait_event of a session waiting for a locked row
+
+
+def _in_thread(fn: Callable[[], Any]) -> tuple[threading.Thread, dict[str, Any]]:
+    """Runs fn in a daemon thread; its result ("value") or exception ("error") lands in the returned dict."""
+    out: dict[str, Any] = {}
+
+    def target() -> None:
+        try:
+            out["value"] = fn()
+        except Exception as exc:  # the test asserts on it
+            out["error"] = exc
+
+    thread = threading.Thread(target=target, daemon=True)
+    thread.start()
+    return thread, out
+
+
+def _in_transaction(engine: Any, pids: list[int], work: Callable[[Any], Any]) -> Callable[[], Any]:
+    """`work` in one transaction on its own connection, whose backend pid is recorded first so the test can watch
+    it wait."""
+
+    def run() -> Any:
+        with engine.begin() as conn:
+            pids.append(conn.execute(text("SELECT pg_backend_pid()")).scalar_one())
+            return work(conn)
+
+    return run
+
+
+def _until_waiting(
+    engine: Any, pids: list[int], events: set[str], count: int, timeout: float = 120.0
+) -> None:
+    """Until `count` of the recorded backends wait on a lock of one of `events`, or fail. Each check is its own
+    transaction: pg_stat_activity is a snapshot per transaction."""
+    deadline = time.monotonic() + timeout
+    with engine.connect() as conn:
+        while True:
+            waiting = conn.execute(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity"
+                    " WHERE pid = ANY(:pids) AND wait_event_type = 'Lock' AND wait_event = ANY(:events)"
+                ),
+                {"pids": list(pids), "events": sorted(events)},
+            ).scalar_one()
+            conn.rollback()
+            if waiting >= count:
+                return
+            assert time.monotonic() < deadline, f"{waiting} of {count} sessions wait on {sorted(events)}"
+            time.sleep(0.05)
+
+
+def _holding(engine: Any, take: Callable[[Any], Any]) -> tuple[threading.Thread, threading.Event]:
+    """A transaction that takes a lock and holds it until the returned event is set."""
+    held, release = threading.Event(), threading.Event()
+
+    def hold() -> None:
+        with engine.begin() as conn:
+            take(conn)
+            held.set()
+            release.wait(300)
+
+    thread = threading.Thread(target=hold, daemon=True)
+    thread.start()
+    assert held.wait(30)
+    return thread, release
+
+
+def _finish(
+    holder: threading.Thread, release: threading.Event, started: list[tuple[threading.Thread, Any]]
+) -> None:
+    release.set()
+    holder.join(30)
+    for thread, _ in started:
+        thread.join(300)
+        assert not thread.is_alive()
+
+
+def test_two_users_recalculating_the_latest_run_at_once_wait_and_one_is_refused(
+    client: Any, users: Any, engine: Any, hyp_snapshot: str
+) -> None:
+    """The event lock (code review): the latest-run check and the new run are one step. Two users, so no shared
+    limit lock, recalculate the same latest run while the event is locked. Both wait on the event lock. Then one
+    recalculates and the other is refused with the newer run's id. With the check outside the lock both would
+    succeed."""
+    me = users.login(client, ["analyst"])["user"]
+    case_id = _case(client)
+    event = _event(client, case_id)
+    parent = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H01"]).json()
+    reviewer = users.create(["reviewer"])  # cases.read_all and cases.edit: edits the analyst's open case
+    with engine.connect() as conn:
+        reviewer_id = conn.execute(
+            select(iam.users.c.id).where(iam.users.c.username == reviewer)
+        ).scalar_one()
+    actors = [
+        Actor(user_id=UUID(me["id"]), username=me["username"], permissions=permissions_for({"analyst"})),
+        Actor(user_id=reviewer_id, username=reviewer, permissions=permissions_for({"reviewer"})),
+    ]
+    req = RecalculateRequest(run_id=parent["run_id"], hypothesis_ids=["H14"], reason="Bir vaqtda.")
+
+    def recalculate_as(actor: Actor) -> Callable[[Any], Any]:
+        return lambda conn: service.recalculate(conn, actor, UUID(case_id), req)
+
+    pids: list[int] = []
+    holder, release = _holding(engine, lambda conn: service._event_lock(conn, UUID(event["event_id"])))
+    started: list[tuple[threading.Thread, dict[str, Any]]] = []
+    try:
+        started = [_in_thread(_in_transaction(engine, pids, recalculate_as(a))) for a in actors]
+        _until_waiting(engine, pids, {"advisory"}, 2)
+    finally:
+        _finish(holder, release, started)
+    outcomes = [out for _, out in started]
+    done = [o["value"] for o in outcomes if "value" in o]
+    refused = [o["error"] for o in outcomes if "error" in o]
+    assert len(done) == 1 and len(refused) == 1, outcomes
+    assert isinstance(refused[0], Conflict) and refused[0].code == "run_superseded_input"
+    assert refused[0].extra == {"latest_run_id": done[0].run_id}
+
+
+@pytest.mark.parametrize("writer", ["record", "review"])
+def test_a_record_or_a_review_and_an_evaluation_of_one_case_finish_without_deadlock(
+    writer: str, client: Any, users: Any, engine: Any, hyp_snapshot: str
+) -> None:
+    """One lock order (code review 2, 3). A record or a review takes the case row, then the request row. An
+    evaluation takes the user's and the event's locks, then the case row. Forced worst case: the writer queues
+    first on a held case row, and the evaluation queues behind it while holding the event lock. A writer that took
+    any evaluation lock after the case row would deadlock here."""
+    me = users.login(client, ["analyst"])["user"]
+    actor = Actor(user_id=UUID(me["id"]), username=me["username"], permissions=permissions_for({"analyst"}))
+    case_id = _case(client)
+    event = _event(client, case_id)
+    run = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H12"]).json()
+    if writer == "record":
+        body = AnalystEvidenceCreate.model_validate(_record_body(event["event_id"]))
+
+        def write(conn: Any) -> Any:
+            return service.create_record(conn, actor, UUID(case_id), body)
+
+    else:
+        h12 = next(e for e in run["evaluations"] if e["hypothesis_id"] == "H12")
+        request_id = h12["recommended_evidence_requests"][0]
+        review = EvidenceRequestReview(to="requested", note="Bir vaqtda.")
+
+        def write(conn: Any) -> Any:
+            return service.review_request(conn, actor, request_id, review)
+
+    evaluate = EvaluateRequest(event_id=event["event_id"], hypothesis_ids=["H14"])
+    case_row = select(inv.cases.c.id).where(inv.cases.c.id == UUID(case_id)).with_for_update()
+    pids: list[int] = []
+    holder, release = _holding(engine, lambda conn: conn.execute(case_row))
+    started: list[tuple[threading.Thread, dict[str, Any]]] = []
+    try:
+        started.append(_in_thread(_in_transaction(engine, pids, write)))
+        _until_waiting(engine, pids, ROW_LOCK_WAITS, 1)
+        started.append(
+            _in_thread(
+                _in_transaction(
+                    engine, pids, lambda conn: service.evaluate(conn, actor, UUID(case_id), evaluate)
+                )
+            )
+        )
+        _until_waiting(engine, pids, ROW_LOCK_WAITS, 2)
+        with engine.begin() as conn:  # the evaluation holds its event lock while it waits for the case row
+            free = conn.execute(
+                text("SELECT pg_try_advisory_xact_lock(hashtext(:k))"),
+                {"k": f"hyp.event:{event['event_id']}"},
+            ).scalar_one()
+        assert free is False
+    finally:
+        _finish(holder, release, started)
+    errors = [str(out["error"]) for _, out in started if "error" in out]
+    assert len(started) == 2 and not errors, errors
 
 
 # ------------------------------------------------------------------------------------------------ event sources
