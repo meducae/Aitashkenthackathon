@@ -161,6 +161,17 @@ describe('ExplanationRequestPage', () => {
     expect((calls.find((c) => c.method === 'POST')!.body as { dataset_id: string }).dataset_id).toBe('uzex_registry_sample')
   })
 
+  it('defaults the event window to the dataset’s last observed period, so the request runs at once', async () => {
+    const calls = stubApi(api())
+    renderAt('/narx-izohi?dataset=retail_shelf&product=sugar')
+    const submit = await screen.findByRole('button', { name: 'Izohlash' })
+    await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(false))
+    fireEvent.click(submit)
+    await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1: narx izohi' })
+    const body = calls.find((c) => c.method === 'POST')!.body as { event_start: string; event_end: string }
+    expect([body.event_start, body.event_end]).toEqual(['2025-06-24', '2025-06-24']) // coverage_end of the fixture
+  })
+
   it('withholds a request whose window ends before it starts', async () => {
     const calls = stubApi(api())
     renderAt('/narx-izohi?dataset=retail_shelf&product=sugar&start=2025-04-08&end=2025-04-01')
