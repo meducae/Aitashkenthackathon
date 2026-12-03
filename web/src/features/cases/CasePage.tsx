@@ -18,6 +18,7 @@ import {
   Skeleton,
 } from '../../design-system/components'
 import { formatDate, formatDateTime } from '../../lib/format'
+import { useDatasets } from '../uzex/api'
 import { isNotFound, useCase } from './api'
 import { EvidencePanel } from './EvidencePanel'
 import { CLOSED_STATUSES, DEMO_CASE_DESCRIPTION, PRIORITY, STATUS } from './model'
@@ -30,13 +31,24 @@ import styles from './CasePage.module.css'
 import type { CaseDetail } from './types'
 
 function Overview({ detail }: { detail: CaseDetail }) {
+  // Names from the surveillance catalogue; without it (no access, no snapshot) the codes stay.
+  const dataset = useDatasets().data?.find((d) => d.dataset_id === detail.dataset_id)
+  const product = dataset?.products.find((p) => p.product_key === detail.product_key)
   return (
     <DescriptionList
       layout="stacked"
       items={[
         { id: 'lead', term: 'Mas’ul', description: detail.lead?.display_name ?? '—' },
-        { id: 'dataset', term: 'To‘plam', description: detail.dataset_id ? <code>{detail.dataset_id}</code> : '—' },
-        { id: 'product', term: 'Mahsulot', description: detail.product_key ? <code>{detail.product_key}</code> : '—' },
+        {
+          id: 'dataset',
+          term: 'To‘plam',
+          description: detail.dataset_id ? (dataset?.label ?? <code>{detail.dataset_id}</code>) : '—',
+        },
+        {
+          id: 'product',
+          term: 'Mahsulot',
+          description: detail.product_key ? (product?.label ?? <code>{detail.product_key}</code>) : '—',
+        },
         {
           id: 'entities',
           term: 'Sub’ektlar',

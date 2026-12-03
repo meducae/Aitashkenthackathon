@@ -44,7 +44,7 @@ def signal(
 def test_a_high_signal_makes_the_case_high() -> None:
     a = assess([signal(tier="high"), signal(tier="low")])
     assert a.tier == "high" and a.rule_version == RULE_VERSION
-    assert a.reasons[0].startswith("1-qoida") and "sudden_price_increase" in a.reasons[0]
+    assert a.reasons[0] == "1-qoida: 1 ta signal yuqori darajada (Keskin narx o‘sishi)."  # by name, not code
     assert [c.tier for c in a.contributors] == ["high", "low"]  # highest first
     assert "ehtimoli emas" in a.note
 
@@ -99,7 +99,8 @@ def test_reliability_notes_are_listed_apart_from_the_tier() -> None:
     )
     assert a.tier == "medium"
     notes = " ".join(a.reliability)
-    assert "synthetic_evaluation" in notes and "usul sinovi uchun" in notes
+    assert "Ma’lumot sinfi: Sintetik baholash — usul sinovi uchun" in notes
+    assert "synthetic_evaluation" not in notes  # the class by its Uzbek name, never its code
     assert "80%" in notes  # coverage below the floor
     assert "taqqoslash guruhi yo‘q" in notes
     assert "change_pct 18 (chegara 10)" in a.contributors[0].reason

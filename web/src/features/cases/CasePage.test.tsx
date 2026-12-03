@@ -61,6 +61,32 @@ describe('CasePage', () => {
     expect(screen.getByText('Bozor (sub’ekt ko‘rsatilmagan)')).toBeTruthy()
   })
 
+  it('names the dataset, the product, the rule and the engine, and keeps the codes without the catalogue', async () => {
+    stubApi({
+      ...ROUTES,
+      '/api/v1/surveillance/datasets': {
+        body: [
+          {
+            dataset_id: 'uzex_registry_sample',
+            label: 'Tashkilotchi namunasi',
+            products: [{ product_key: 'sugar~1', label: 'Shakar', registry_ids: [] }],
+          },
+        ],
+      },
+    })
+    const { unmount } = renderPage()
+    expect(await screen.findByText('Tashkilotchi namunasi')).toBeTruthy()
+    expect(screen.getByText('Shakar')).toBeTruthy()
+    expect(screen.getAllByText(/^Keskin narx o‘sishi · /).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Kunlik narx kuzatuvi/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/sudden_price_increase|uzex_daily_surveillance/)).toBeNull()
+    unmount()
+    stubApi(ROUTES) // the catalogue answers 404: the codes stay
+    renderPage()
+    expect(await screen.findByText('uzex_registry_sample')).toBeTruthy()
+    expect(screen.getByText('sugar~1')).toBeTruthy()
+  })
+
   it('changes the status with a rationale and shows what the server returns', async () => {
     const calls = stubApi({
       ...ROUTES,

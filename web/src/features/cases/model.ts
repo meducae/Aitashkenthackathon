@@ -185,6 +185,12 @@ export const TIER: Record<string, Look> = {
 /** The engine of daily exchange surveillance (surveillance/rules.py METHOD_ID): its signals open in /uzex. */
 export const SURVEILLANCE_ENGINE = 'uzex_daily_surveillance'
 
+/** The engines whose signals a case links (ana.screening_runs.method_id); another engine shows its code. */
+export const ENGINE_LABEL: Record<string, string> = {
+  [SURVEILLANCE_ENGINE]: 'Kunlik narx kuzatuvi',
+  cartel_screens: 'Parallel harakat skrininglari',
+}
+
 /**
  * Where a linked signal came from: the enterprise series at the episode (when the signal names one seller's series)
  * and the matrix over the signal's period. Synthetic evaluation data opens in evaluation mode.
