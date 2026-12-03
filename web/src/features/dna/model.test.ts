@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { ApiProblem } from '../../api/client'
 import { DATASETS, decision, lineage, unitsResult } from './fixtures.test-helpers'
-import { classAllowed, datasetsForMode, decisionEvidence, factValue, offeredPriceTypes, profileFor, tableRecords } from './model'
+import {
+  classAllowed,
+  datasetsForMode,
+  decisionEvidence,
+  factValue,
+  offeredPriceTypes,
+  parameterIntervals,
+  profileFor,
+  tableRecords,
+} from './model'
 
 describe('datasetsForMode', () => {
   it('lists seller-level observed datasets, and the synthetic sample only in evaluation mode', () => {
@@ -80,5 +89,26 @@ describe('decisionEvidence', () => {
     const d = decision({ rows: [...decision().rows, { ...decision().rows[1], observation_id: 'E1:2025-04-01b' }] })
     const ev = decisionEvidence(d, [], 'v', format)
     expect(ev.limitations[0]).toMatch(/medianasi/)
+  })
+})
+
+describe('parameterIntervals', () => {
+  const param = (over: object) =>
+    ({ parameter_id: 'p', component: 'pass_through', label_uz: 'P', value: 0.5, unit: 'elastiklik', status: 'estimated', note_uz: null, uncertainty: { ci_low: 0.3, ci_high: 0.7 }, ...over }) as never
+  it('keeps one unit per chart, falls back to the estimate without an interval, and lists unidentified parameters as gaps', () => {
+    const { rows, gaps } = parameterIntervals(
+      [
+        param({ parameter_id: 'a' }),
+        param({ parameter_id: 'b', uncertainty: null, value: -0.2 }),
+        param({ parameter_id: 'c', value: null, status: 'not_identifiable', note_uz: 'omil o‘zgarmagan' }),
+        param({ parameter_id: 'd', unit: '%' }),
+      ],
+      'elastiklik',
+    )
+    expect(rows.map((r) => [r.id, r.low, r.value, r.high])).toEqual([
+      ['a', 0.3, 0.5, 0.7],
+      ['b', -0.2, -0.2, -0.2],
+    ])
+    expect(gaps).toEqual([{ id: 'c', label: 'P', note: 'omil o‘zgarmagan' }])
   })
 })

@@ -182,3 +182,36 @@ export function unitHref(entityId: string, datasetId: string, productKey: string
   if (synthetic) q.set('eval', '1')
   return `/korxonalar/${encodeURIComponent(entityId)}?${q.toString()}`
 }
+
+export interface IntervalRow {
+  id: string
+  label: string
+  value: number
+  low: number // 95 % bounds; the estimate itself when the parameter carries no interval
+  high: number
+  status: DnaParameterOut['status']
+}
+
+/** One unit's parameters for an interval chart (directive 11 §11): those with a value as estimate and 95 % interval,
+ * and the rest as labelled gaps, never as a value. Units are never mixed on one axis. */
+export function parameterIntervals(
+  parameters: readonly DnaParameterOut[],
+  unit: string,
+): { rows: IntervalRow[]; gaps: { id: string; label: string; note: string }[] } {
+  const same = parameters.filter((p) => p.unit === unit)
+  return {
+    rows: same
+      .filter((p): p is DnaParameterOut & { value: number } => p.value != null && Number.isFinite(p.value))
+      .map((p) => ({
+        id: p.parameter_id,
+        label: p.label_uz,
+        value: p.value,
+        low: p.uncertainty?.ci_low ?? p.value,
+        high: p.uncertainty?.ci_high ?? p.value,
+        status: p.status,
+      })),
+    gaps: same
+      .filter((p) => p.value == null)
+      .map((p) => ({ id: p.parameter_id, label: p.label_uz, note: p.note_uz ?? PARAMETER_STATUS_LABEL[p.status] })),
+  }
+}

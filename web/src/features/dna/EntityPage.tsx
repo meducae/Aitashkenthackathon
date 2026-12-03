@@ -53,6 +53,7 @@ import {
   scopeHref,
   seriesPoints,
 } from './model'
+import { ParameterIntervals } from './ParameterIntervals'
 import { UnitRail } from './UnitRail'
 import styles from './DnaPage.module.css'
 
@@ -338,6 +339,10 @@ function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: Decisi
           <span className={styles.muted}>qarorlar tarixi {formatDate(h.as_of)} gacha</span>
         )}
       </p>
+      <div className={styles.intervals}>
+        <ParameterIntervals parameters={profile.parameters} unit="elastiklik" title="Ta’sirchanlik (elastiklik)" zeroLine />
+        <ParameterIntervals parameters={profile.parameters} unit="%" title="Narx xulqi (%)" />
+      </div>
       <div className={styles.tableScroll}>
         <table className={styles.table}>
           <caption className={styles.srOnly}>DNK parametrlari</caption>
