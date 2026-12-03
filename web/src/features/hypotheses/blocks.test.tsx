@@ -170,7 +170,7 @@ describe('shared blocks on plain data', () => {
     expect(props.disclosure).toEqual({ source: 'ds-1', freq: 'day', period: { start: '2026-10-01', end: '2026-11-04' }, asOf: '2026-11-05' })
     const select = vi.fn()
     render(<ObservedExpectedBlock {...props} onSelectPoint={select} />)
-    expect(screen.getByText(/3 ta kuzatuv · so‘m\/t · manba ds-1 · kunlik · 01\.10\.2026 – 04\.11\.2026 · 05\.11\.2026 holatiga/)).toBeTruthy()
+    expect(screen.getByText(/3 ta davr · so‘m\/t · manba ds-1 · kunlik · 01\.10\.2026 – 04\.11\.2026 · 05\.11\.2026 holatiga/)).toBeTruthy()
     // Capped by the server: shown of total, and how many were excluded.
     fireEvent.click(screen.getByText('Ma’lumot sifati belgilari (2 / 7, 1 tasi hisobdan chiqarilgan)'))
     const items = within(screen.getByRole('list', { name: 'Ma’lumot sifati belgilari' })).getAllByRole('listitem')
