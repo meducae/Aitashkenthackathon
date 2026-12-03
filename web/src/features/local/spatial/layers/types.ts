@@ -37,7 +37,7 @@ export interface LayerExtrusion {
 
 /** What a unit without a value shows. */
 export interface LayerMissing {
-  /** `none`: hatched, observed absent; `neutral`: drawn quiet, no claim (not collected or not published here). */
+  /** `none`: hatched, no value for this unit and period; `neutral`: drawn quiet, no claim (not collected here). */
   fill: 'none' | 'neutral'
   /** The legend's words for it, e.g. «kuzatuv yo‘q», «ma’lumot yo‘q», «mavjud emas». */
   label: string
@@ -53,6 +53,8 @@ export interface LayerQuery {
   datasetId: string | null
   /** The terminal state's `frame` (an ISO date); null: the newest period. */
   frame: string | null
+  /** The observations price type the view shows (data's layers); other providers ignore it. */
+  priceType?: string | null
 }
 
 export interface LayerValue {
