@@ -157,6 +157,19 @@ describe('EnterprisesPage', () => {
 describe('EntityPage', () => {
   const path = '/korxonalar/E1?dataset=retail_shelf&product=sugar'
 
+  it('names its source under the series: the organizer sample by name, an observed dataset by its label', async () => {
+    const sample = { dataset_id: 'uzex_registry_sample', dataset_label: 'Tashkilotchi namunasi', provenance: 'synthetic_evaluation' as const, demo: false }
+    stubApi((url) => (url.pathname.endsWith('/decision-history') ? { body: history({ context: sample }) } : routes(url)))
+    const first = renderAt('/korxonalar/E1?dataset=uzex_registry_sample&product=sugar&eval=1')
+    expect((await screen.findAllByText(/manba tashkilotchi namunasi \(sintetik\)/)).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/ko‘rsatilmagan/)).toBeNull()
+    first.unmount()
+    vi.unstubAllGlobals()
+    stubApi(routes)
+    renderAt(path)
+    expect((await screen.findAllByText(/manba Do‘kon javon narxlari/)).length).toBeGreaterThan(0)
+  })
+
   it('shows the decision history with its as-of date, origin, series kind, events and the parallel-move question', async () => {
     stubApi(routes)
     renderAt(path)

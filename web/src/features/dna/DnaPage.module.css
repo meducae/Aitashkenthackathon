@@ -128,6 +128,16 @@
   white-space: normal;
 }
 
+/* The model comparison sits in the narrow side column: labels and verdicts wrap, numbers stay on one line. */
+.table.compare th,
+.table.compare td {
+  white-space: normal;
+}
+
+.table.compare .num {
+  white-space: nowrap;
+}
+
 .list {
   display: grid;
   gap: var(--tz-space-3);
