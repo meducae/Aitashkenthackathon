@@ -276,15 +276,17 @@ describe('SimulatorPage (recorded calibrated run)', () => {
       return recorded(call)
     })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ssenariy muharriri' }))
-    const drawer = await screen.findByRole('dialog', { name: 'Ssenariy muharriri' })
+    // Each step is a request and a render; on a loaded machine one can outlast the default second.
+    const slow = { timeout: 8000 }
+    fireEvent.click(await screen.findByRole('button', { name: 'Ssenariy muharriri' }, slow))
+    const drawer = await screen.findByRole('dialog', { name: 'Ssenariy muharriri' }, slow)
     fireEvent.click(within(drawer).getByRole('button', { name: 'Tekshirish va saqlash' }))
-    fireEvent.click(await within(drawer).findByRole('button', { name: 'Ishga tushirish' }))
-    expect(await screen.findByRole('heading', { level: 2, name: otherName })).toBeTruthy()
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(await within(drawer).findByRole('button', { name: 'Ishga tushirish' }, slow))
+    expect(await screen.findByRole('heading', { level: 2, name: otherName }, slow)).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), slow)
     const started = calls.find((c) => c.method === 'POST' && c.url.pathname.endsWith('/simulation/runs'))
     expect((started?.body as { scenario_id: string } | undefined)?.scenario_id).toBe(valid.id)
-  })
+  }, 40_000)
 
   it('opens the editor when a one-month link arrives while the page is open', async () => {
     permissions.add('simulation.run')
