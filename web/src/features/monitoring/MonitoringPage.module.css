@@ -315,3 +315,8 @@
   font: var(--tz-type-headline);
   color: var(--tz-color-ink);
 }
+
+.selectionLink {
+  align-self: center;
+  padding-block: var(--tz-space-2);
+}

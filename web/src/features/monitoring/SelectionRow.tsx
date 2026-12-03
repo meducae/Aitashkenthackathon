@@ -2,9 +2,10 @@
  * The Monitoring selection row (directive 12 §3, 15 §13): the product and the region every panel below follows. Both
  * write the terminal state (product_key, region), which the 3D map and the market panels read, so a link, Back and a
  * return from a signal keep them. Products are the regional dataset's own (narx.stat.uz), as the map shows them.
+ * «Narx terminalida ochish» opens the chosen series on /grafik with this context (directive 14 §9).
  */
-import { Select } from '../../design-system/components'
-import { useTerminalState } from '../../workspace/terminal'
+import { Link, Select } from '../../design-system/components'
+import { terminalHref, useTerminalState } from '../../workspace/terminal'
 import { UZBEKISTAN_REGIONS } from '../local/regions'
 import { pickProductKey, regionalSource } from './regions'
 import { useObservationCatalogue } from './api'
@@ -43,6 +44,25 @@ export function SelectionRow() {
         onSelectionChange={(k) => k !== null && update({ region: k === REPUBLIC ? null : String(k), district: null })}
         className={styles.selectionField}
       />
+      {source && key && (
+        // The series shown here, with the region and week; never a key that belongs to another context (the sample
+        // mode, an enterprise, an event, a case or a run), so nothing stale reaches the terminal.
+        <Link
+          href={terminalHref('/grafik', state, {
+            product_key: key.product_key,
+            dataset_id: source.dataset.dataset_id,
+            price_type: source.priceType,
+            origin: null,
+            entity: null,
+            event: null,
+            case: null,
+            run: null,
+          })}
+          className={styles.selectionLink}
+        >
+          Narx terminalida ochish
+        </Link>
+      )}
     </div>
   )
 }

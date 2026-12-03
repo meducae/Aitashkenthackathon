@@ -392,6 +392,25 @@ describe('MonitoringPage', () => {
     await user.click(within(selection).getByRole('button', { name: /Hudud/ }))
     await user.click(await screen.findByRole('option', { name: 'Toshkent shahri' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?product_key=apples%7E53b11850&region=1726'))
+    // The chosen series opens in the price terminal with its region (directive 14 §9).
+    const href = new URL(within(selection).getByRole('link', { name: 'Narx terminalida ochish' }).getAttribute('href')!, 'http://x')
+    expect(href.pathname).toBe('/grafik')
+    expect(Object.fromEntries(href.searchParams)).toEqual({
+      product_key: 'apples~53b11850',
+      region: '1726',
+      dataset_id: 'narxstat_weekly',
+      price_type: 'average_market',
+    })
+  })
+
+  it('never carries another context’s keys to the price terminal: the sample mode or an enterprise stay behind', async () => {
+    stubApi(routes)
+    renderAt('/monitoring?eval=1&entity=E1')
+    const link = await within(await screen.findByRole('group', { name: 'Tanlov' })).findByRole('link', { name: 'Narx terminalida ochish' })
+    const params = new URL(link.getAttribute('href')!, 'http://x').searchParams
+    expect(params.get('product_key')).toBe('sugar~25740219')
+    expect(params.has('origin')).toBe(false)
+    expect(params.has('entity')).toBe(false)
   })
 
   it('never shows the previous dataset’s rows or totals as the next one’s while it loads', async () => {
