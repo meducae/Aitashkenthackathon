@@ -269,6 +269,24 @@ describe('EntityPage', () => {
     expect(await screen.findByRole('heading', { name: 'Chilonzor tumanida o‘z narx qatori bor birlik yo‘q' })).toBeTruthy()
   })
 
+  it('opens the dataset’s primary price type when the unit has several, and offers the switch', async () => {
+    const units = unitsResult()
+    units.tables![0].rows = units.tables![0].rows.map((r) => (r[0] === 'E1' ? r.map((v, i) => (i === 6 ? 'retail_avg, retail_shelf' : v)) : r))
+    const calls = stubApi((url) =>
+      url.pathname.endsWith('/decision-history') && !url.searchParams.get('price_type')
+        ? { status: 422, body: { title: 'x', status: 422, detail: 'Narx turini tanlang.', code: 'price_type_required', known: 'retail_avg, retail_shelf' } }
+        : url.pathname.endsWith('/market-dna/units')
+          ? { body: units }
+          : routes(url),
+    )
+    renderAt(path)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Do‘kon 1' })).toBeTruthy()
+    const histories = calls.filter((u) => u.pathname.endsWith('/decision-history')).map((u) => u.searchParams.get('price_type'))
+    expect(histories).toEqual([null, 'retail_shelf']) // the primary type, never both at once
+    expect(screen.getByText(/Shakar · Javon narxi/)).toBeTruthy() // the type's label, not its code
+    expect(screen.getAllByText('Narx turi').length).toBeGreaterThan(0) // the switch to the unit's other type
+  })
+
   it('asks for a price type when the unit has several, never mixing them', async () => {
     stubApi((url) =>
       url.pathname.endsWith('/decision-history')

@@ -267,7 +267,7 @@
 }
 
 .rail li[data-current] {
-  background: var(--tz-color-selection);
+  background: var(--tz-color-primary-soft);
   box-shadow: inset var(--tz-space-1) 0 0 var(--tz-color-primary);
 }
 
