@@ -82,6 +82,16 @@ def test_one_fictional_persona_per_role(client: Any, judges_on: None) -> None:
         assert p["note_uz"] == judges.FICTIONAL_NOTE and "password" not in str(p).lower()
 
 
+def test_persona_descriptions_do_not_mention_hidden_areas(client: Any, judges_on: None) -> None:
+    """Fiscal receipts are hidden from the final (docs/PRODUCT.md), so /kirish never describes them; the permissions stay."""
+    listed = client.get(f"{BASE}/auth/judges").json()
+    for p in listed:
+        text = f"{p['display_name']} {p['description']} {p['note_uz']}".lower()
+        assert "fiskal" not in text and "to‘qima" not in text and "to'qima" not in text
+    assert {"fiscal.read"} <= ROLES["investigator"].permissions
+    assert {"fiscal.read", "fiscal.review"} <= ROLES["reviewer"].permissions
+
+
 @pytest.mark.parametrize("role", sorted(ROLES))
 def test_persona_end_to_end(client: Any, engine: Any, judges_on: None, role: str) -> None:
     body = sign_in(client, role)

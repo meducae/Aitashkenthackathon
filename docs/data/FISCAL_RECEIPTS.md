@@ -3,6 +3,10 @@
 Module `server/src/xray/modules/fiscal` (REST under `/api/v1/fiscal`, screen `/cheklar`). Two paths bring receipts
 in. They are two sources and two datasets, so two data classes, and are never mixed in one analysis.
 
+**Final round (docs/PRODUCT.md, 2026-12-03).** `/cheklar` is hidden from the navigation (`ready = false`), because no
+authorized receipt data exists, only analyst-entered samples. The route and the API stay, reachable by URL. Next stage:
+the authorized Soliq export, once a data-sharing agreement exists.
+
 | Path | Source | Dataset | Class | State |
 |---|---|---|---|---|
 | (a) authorized export | `soliq_fiscal` | `fiscal_authorized_export` | `observed_authorized` | **awaiting access**: the import works and is tested, but no data-sharing agreement with Soliq exists, so no real export has been imported. |
@@ -322,8 +326,10 @@ Results over the snapshot:
 ## 7. The model provider (decision 43)
 
 `xray.modules.fiscal.privacy.model_safe(con, snapshot_id, dataset_id, period="week" | "month")` is the only fiscal data
-that may go to an external model provider. The analyst's tool calls it. The engines and `/cheklar` keep reading the
-full data under `fiscal.read`; this rule governs only what leaves for the provider.
+that may go to an external model provider. In this version no analyst tool reads fiscal data: nothing outside the
+fiscal module calls `model_safe`, and its rules are pinned by `server/tests/fiscal/test_fiscal_privacy.py`. A future
+analyst tool may send fiscal data only through it. The engines and `/cheklar` keep reading the full data under
+`fiscal.read`; this rule governs only what leaves for the provider.
 
 - **Dataset.** Only the public receipt check (`fiscal_receipt_check`).
   - The authorized export returns an ineligible result with no table and no facts.

@@ -5,6 +5,13 @@ retail data enters only as **exports a retailer authorizes** and an analyst uplo
 Until the snapshot holds one, `/chakana` shows the labelled synthetic sample (*Namuna ma’lumot*, decision 53,
 dataset `demo_retail`, class `synthetic_evaluation`). The sample and the exports are never mixed in one analysis.
 
+**Final round (docs/PRODUCT.md, 2026-12-03).** `/chakana` is hidden from the navigation (`ready = false`), because it
+shows only the synthetic sample. The route and the API stay, reachable by URL. Next stages:
+- an authorized retailer export (none exists yet);
+- the legal discount test: the promotion engine compares a discount with the 30-day *mean* of observed prices
+  (`retail/promotion.py`). The Uzbek rule as the press reports it uses the 30-day *minimum*, and no official text of it
+  was verified, so that test is not built.
+
 The served contract is `GET /api/v1/retail/contract`; this page explains it.
 
 ## File

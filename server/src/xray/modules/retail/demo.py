@@ -75,7 +75,7 @@ BRANCH_FACTOR = {
 
 def _gtin(n: int, *, valid: bool = True) -> str:
     """A GTIN-13 under GS1 prefix 952, reserved for demonstrations; never a real product's number."""
-    full = gtin.with_check_digit(f"952{n:09d}")
+    full = gtin.with_check_digit(f"{gtin.DEMO_PREFIX}{n:09d}")
     if valid:
         return full
     return full[:-1] + str((int(full[-1]) + 1) % 10)
