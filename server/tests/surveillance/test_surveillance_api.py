@@ -236,7 +236,7 @@ def test_run_job_stores_episodes_and_signals(client, users, engine, current_snap
     runs = client.get(f"{BASE}/runs", params={"dataset_id": DS}).json()
     assert len(runs) == before + 1
     assert runs[0]["status"] == "succeeded" and runs[0]["snapshot_id"] == current_snapshot
-    assert len(runs[0]["rule_versions"]) == 10 and runs[0]["counts"]["episodes"] == 4
+    assert len(runs[0]["rule_versions"]) == 11 and runs[0]["counts"]["episodes"] == 4
 
     users.login(client, ["analyst"])
     eps = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS}).json()
@@ -442,8 +442,8 @@ def test_synthetic_fixture_verifies_completely_over_http(client, users, engine) 
     assert body["data_class"] == "observed_public"
     assert (body["rows_read"], body["rows_accepted"], body["rejected_total"]) == (68, 68, 0)
     assert (
-        body["series"] == 4 and body["episodes_total"] == len(body["episodes"]) == 10
-    )  # see test_surveillance_recompute
+        body["series"] == 4 and body["episodes_total"] == len(body["episodes"]) == 9
+    )  # see test_surveillance_recompute (B-1: the rise across the 3-day gap is in no episode)
     # Registry B as the next build copies it: sugar outside the basket is a limitation, never a rejection
     from xray.modules.regulatory.service import monitored_products
 
@@ -540,7 +540,7 @@ def test_cli_run_wait_one_dataset(engine, current_snapshot: str, capsys) -> None
     assert job["status"] == "succeeded" and job["dataset_id"] == DS
     result = job["result"]
     assert result["snapshot_id"] == current_snapshot and result["scope"] == "datasets"
-    assert result["rule_versions"]["price_episode"] == "2" and len(result["rule_versions"]) == 10
+    assert result["rule_versions"]["price_episode"] == "3" and len(result["rule_versions"]) == 11
     [run] = result["runs"]
     assert run["dataset_id"] == DS and run["status"] == "succeeded" and run["counts"]["episodes"] == 4
     with engine.connect() as conn:
@@ -645,3 +645,26 @@ def test_a_run_follows_its_job(engine, current_snapshot: str) -> None:  # type: 
         with engine.begin() as conn:
             conn.execute(delete(ana.screening_runs).where(ana.screening_runs.c.dataset_id == dataset))
             conn.execute(delete(jobs_table).where(jobs_table.c.id == job_id))
+
+
+def test_replay_serves_the_stored_days_of_a_product(client, users) -> None:  # type: ignore[no-untyped-def]
+    """Decision 46: GET /surveillance/replay over the stored snapshot; every value carries its observations."""
+    users.login(client, ["analyst"])
+    [e] = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS, "limit": 1}).json()["items"]
+    params = {
+        "dataset_id": DS,
+        "product_key": e["product_key"],
+        "price_type": e["price_type"],
+        "date_to": e["end_date"],
+    }
+    out = client.get(f"{BASE}/replay", params=params)
+    assert out.status_code == 200, out.text
+    body = out.json()
+    assert (
+        body["context"]["dataset_id"] == DS and body["date_to"] == e["end_date"] and body["series_total"] >= 1
+    )
+    assert body["frames"][-1]["date"] == e["end_date"]
+    assert all(v["observation_ids"] for f in body["frames"] for v in f["values"])
+    assert any(x["episode_key"] == e["episode_key"] for f in body["frames"] for x in f["episodes"])
+    users.login(client, ["admin"])  # no signals.read
+    assert client.get(f"{BASE}/replay", params=params).status_code == 403

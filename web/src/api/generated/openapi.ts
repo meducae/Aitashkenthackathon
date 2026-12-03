@@ -836,6 +836,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/surveillance/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bozor takrorlanishi: saqlangan kuzatuvlar kunma-kun, epizod va signallar o‘sha kuni ma’lum bo‘lganidek */
+        get: operations["get_replay_api_v1_surveillance_replay_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/surveillance/episode-context": {
         parameters: {
             query?: never;
@@ -5112,7 +5129,7 @@ export interface components {
              * Flag
              * @enum {string}
              */
-            flag: "increase" | "decrease" | "unchanged" | "consecutive_increase" | "episode_start" | "episode" | "sudden_increase" | "sharp_price_swing" | "below_min_move";
+            flag: "increase" | "decrease" | "unchanged" | "consecutive_increase" | "episode_start" | "episode" | "sudden_increase" | "sharp_price_swing" | "below_min_move" | "scale_break" | "data_conflict";
             /**
              * Tone
              * @enum {string}
@@ -5328,7 +5345,7 @@ export interface components {
             /** Change Abs */
             change_abs?: string | null;
             /** Flags */
-            flags?: ("increase" | "decrease" | "unchanged" | "consecutive_increase" | "episode_start" | "episode" | "sudden_increase" | "sharp_price_swing" | "below_min_move")[];
+            flags?: ("increase" | "decrease" | "unchanged" | "consecutive_increase" | "episode_start" | "episode" | "sudden_increase" | "sharp_price_swing" | "below_min_move" | "scale_break" | "data_conflict")[];
             /** Observation Ids */
             observation_ids?: string[];
         };
@@ -6935,6 +6952,124 @@ export interface components {
          * @enum {string}
          */
         Reliability: "eligible" | "all";
+        /**
+         * ReplayEpisode
+         * @description An upward episode as known on the frame's day: recomputed on the points up to that day.
+         */
+        ReplayEpisode: {
+            /** Episode Key */
+            episode_key: string;
+            /** Series Key */
+            series_key: string;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Before Price */
+            before_price: string;
+            /** Last Price */
+            last_price: string;
+            /** Increases */
+            increases: number;
+            /** Cumulative Pct */
+            cumulative_pct: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ongoing" | "closed";
+        };
+        /** ReplayFrame */
+        ReplayFrame: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Trading Day */
+            trading_day: boolean;
+            /** Values */
+            values: components["schemas"]["ReplayValue"][];
+            /** Episodes */
+            episodes: components["schemas"]["ReplayEpisode"][];
+            /** Signals */
+            signals: components["schemas"]["ReplaySignal"][];
+        };
+        /**
+         * ReplayOut
+         * @description Market Replay of stored price observations (never an order book): one frame per calendar day, each holding
+         *     only what the data showed by that day. Missing days stay missing; nothing is filled in.
+         */
+        ReplayOut: {
+            context: components["schemas"]["DataContext"];
+            data_class: components["schemas"]["Provenance"];
+            /** Product Key */
+            product_key: string;
+            /** Price Type */
+            price_type: string;
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /** Series */
+            series: components["schemas"]["ReplaySeries"][];
+            /** Series Total */
+            series_total: number;
+            /** Frames */
+            frames: components["schemas"]["ReplayFrame"][];
+            /** Limitations */
+            limitations: string[];
+        };
+        /** ReplaySeries */
+        ReplaySeries: {
+            /** Series Key */
+            series_key: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Entity Label */
+            entity_label: string;
+            /** Spec Label */
+            spec_label: string;
+            /** Region Id */
+            region_id: string | null;
+            /** Price Unit Label */
+            price_unit_label: string;
+        };
+        /**
+         * ReplaySignal
+         * @description A signal whose condition held on that day's data (sudden and persistent rise only).
+         */
+        ReplaySignal: {
+            /** Signal Key */
+            signal_key: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Series Key */
+            series_key: string;
+            /**
+             * Priority Tier
+             * @enum {string}
+             */
+            priority_tier: "high" | "medium" | "low" | "info";
+        };
+        /** ReplayValue */
+        ReplayValue: {
+            /** Series Key */
+            series_key: string;
+            /** Price */
+            price: string;
+            /** Observation Ids */
+            observation_ids: string[];
+        };
         /** ReportOut */
         ReportOut: {
             /** Id */
@@ -8614,6 +8749,12 @@ export type RegistryGoodOut = components['schemas']['RegistryGoodOut'];
 export type RegistryOut = components['schemas']['RegistryOut'];
 export type RejectedRow = components['schemas']['RejectedRow'];
 export type Reliability = components['schemas']['Reliability'];
+export type ReplayEpisode = components['schemas']['ReplayEpisode'];
+export type ReplayFrame = components['schemas']['ReplayFrame'];
+export type ReplayOut = components['schemas']['ReplayOut'];
+export type ReplaySeries = components['schemas']['ReplaySeries'];
+export type ReplaySignal = components['schemas']['ReplaySignal'];
+export type ReplayValue = components['schemas']['ReplayValue'];
 export type ReportOut = components['schemas']['ReportOut'];
 export type RequirementOut = components['schemas']['RequirementOut'];
 export type ResultColumn = components['schemas']['ResultColumn'];
@@ -10201,6 +10342,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnterpriseSeries"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_replay_api_v1_surveillance_replay_get: {
+        parameters: {
+            query: {
+                dataset_id: string;
+                product_key: string;
+                price_type: string;
+                date_from?: string | null;
+                date_to?: string | null;
+                series_key?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayOut"];
                 };
             };
             /** @description Validation Error */

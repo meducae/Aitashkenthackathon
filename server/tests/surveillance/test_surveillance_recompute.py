@@ -34,8 +34,8 @@ EXPECTED_EPISODES = {
     ("SINOV-A", "range_min", "03-12", "03-13", "03-13", 13100000, 13300000, 1, 0),
     ("SINOV-B", "range_max", "03-03", "03-04", "03-06", 12800000, 13100000, 3, 0),  # +2.34 %: persistent
     ("SINOV-B", "range_max", "03-20", "03-24", "03-24", 13000000, 13100000, 1, 1),  # across the holiday
-    # 03-25 .. 03-27 missing (3 > 2): the gap closes the episode above and the increase after it starts a new one
-    ("SINOV-B", "range_max", "03-24", "03-28", "03-28", 13100000, 13200000, 1, 3),
+    # 03-25 .. 03-27 missing (3 > 2): the gap closes the episode above, and the rise across it (03-24 -> 03-28) is in
+    # no episode (review B-1, price_episode v3)
     ("SINOV-B", "range_min", "03-05", "03-06", "03-06", 12500000, 12600000, 1, 0),
 }
 
@@ -86,10 +86,8 @@ def test_fixture_is_accepted_whole_with_the_hand_computed_episodes(converted) ->
     }
     assert got == EXPECTED_EPISODES
     assert out.episodes_total == len(EXPECTED_EPISODES)
-    # only the last one is still open: it ends on the file's last day
-    assert [(e.entity_label, _md(e.start_date)) for e in out.episodes if e.status == "ongoing"] == [
-        ("SINOV-B", "03-28")
-    ]
+    # none is open: the only rise on the file's last day comes across the 3-day gap, which opens no episode (B-1)
+    assert [(e.entity_label, _md(e.start_date)) for e in out.episodes if e.status == "ongoing"] == []
     # two sellers are too few for a market benchmark (it excludes the entity): no deviation signal is invented
     assert not [s for s in out.signals if s.kind == "abnormal_market_deviation"]
 
@@ -189,7 +187,7 @@ def test_rounding_jitter_is_not_painted_at_the_default_floor(converted) -> None:
         assert "below_min_move" in c.flags and not painted & set(c.flags), (c.date, c.flags)
         assert c.change_abs is not None and c.change_abs != 0  # the exact change is still shown
     below = next(i for i in resp.legend if i.flag == "below_min_move")
-    assert "0.01 %" in below.condition and "price_episode v2" in below.condition and below.tone == "neutral"
+    assert "0.01 %" in below.condition and "price_episode v3" in below.condition and below.tone == "neutral"
 
     raw_resp, raw_cells = _seller_a_max_matrix(converted, 0.0)
     by_date = {c.date: c for c in raw_cells}
