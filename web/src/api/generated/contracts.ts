@@ -884,6 +884,7 @@ export interface EpisodeQuery {
   entity_id?: string[];
   status?: ("ongoing" | "closed") | null;
   min_cumulative_pct?: number | null;
+  scope?: "all" | "social_basket";
   date_from?: string | null;
   date_to?: string | null;
   limit?: number;
@@ -905,6 +906,7 @@ export interface SignalQuery {
    */
   entity_id?: string[];
   tier?: ("high" | "medium" | "low" | "info") | null;
+  scope?: "all" | "social_basket";
   date_from?: string | null;
   date_to?: string | null;
   limit?: number;

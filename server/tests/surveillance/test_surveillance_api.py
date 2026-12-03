@@ -773,3 +773,115 @@ def test_market_watch_shows_the_counts_through_datas_registry(engine, current_sn
     assert expected and out.providers[0].cells_filled == 2 * len(expected)
     for r in rows:
         assert (r.episodes, r.signals) == expected.get(r.row_id, (None, None))
+
+
+def _fresh_run(engine) -> None:  # type: ignore[no-untyped-def]
+    from xray.modules.surveillance.runner import run_datasets
+
+    service.clear_cache()
+    assert run_datasets(engine, [DS])["runs"][0]["status"] == "succeeded"
+
+
+def test_summary_states_its_scope_and_counts_with_units(client, users, engine, current_snapshot) -> None:  # type: ignore[no-untyped-def]
+    """Directive 12 §5.1: every count says its scope and whether it counts events or rows; data limits are counted
+    apart from rule signals, so the old unfiltered total is never read as leads."""
+    _fresh_run(engine)
+    users.login(client, ["analyst"])
+    out = client.get(f"{BASE}/summary", params={"dataset_id": DS})
+    assert out.status_code == 200, out.text
+    body = out.json()
+    assert (body["scope"], body["scope_label"]) == ("all", "Barcha birja shartnomalari") and body[
+        "scope_basis"
+    ]
+    assert (
+        body["run_id"]
+        and body["as_of"] == DAYS[-1].isoformat()
+        and body["series"] == 8
+        and body["products"] == 1
+    )
+    counts = {c["key"]: c for c in body["counts"]}
+    assert {k: c["unit"] for k, c in counts.items()} == {
+        "events_open": "event",
+        "signals_open": "row",
+        "events_ongoing": "event",
+        "episodes_ongoing": "row",
+        "data_limits": "row",
+    }
+    signals = client.get(f"{BASE}/signals", params={"dataset_id": DS, "limit": 500}).json()["items"]
+    rule = [s for s in signals if s["kind"] != "insufficient_data"]
+    assert counts["signals_open"]["value"] + counts["data_limits"]["value"] <= len(signals)
+    assert counts["signals_open"]["value"] <= len(rule)
+    ongoing = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS, "status": "ongoing"}).json()[
+        "total"
+    ]
+    assert counts["episodes_ongoing"]["value"] == ongoing
+    # sugar is in registry B: the social basket holds the same rows, under its own label and basis
+    basket = client.get(f"{BASE}/summary", params={"dataset_id": DS, "scope": "social_basket"}).json()
+    assert (basket["scope_label"], basket["series"]) == ("Ijtimoiy savat", 8) and "VMQ-716" in basket[
+        "scope_basis"
+    ]
+    assert [c["value"] for c in basket["counts"]] == [c["value"] for c in body["counts"]]
+    # a product family narrows it; a product without series counts nothing (never the dataset's total)
+    sugar = client.get(f"{BASE}/summary", params={"dataset_id": DS, "product_id": "sugar"}).json()
+    assert sugar["products"] == 1 and sugar["product_id"] == "sugar"
+    cement = client.get(f"{BASE}/summary", params={"dataset_id": DS, "product_id": "cement"}).json()
+    assert (cement["products"], cement["series"], cement["as_of"]) == (0, 0, None)
+    assert all(c["value"] == 0 for c in cement["counts"])
+    assert client.get(f"{BASE}/summary", params={"dataset_id": DS, "scope": "everything"}).status_code == 422
+    users.login(client, ["admin"])  # no signals.read
+    assert client.get(f"{BASE}/summary", params={"dataset_id": DS}).status_code == 403
+
+
+def test_events_keep_min_and_max_of_one_contract_and_every_signal(
+    client, users, engine, current_snapshot
+) -> None:  # type: ignore[no-untyped-def]
+    """Directive 12 §5.1: one contract's min and max episodes over one window are one event, and every rule signal of
+    the run is kept in exactly one event, with its rule id and version."""
+    _fresh_run(engine)
+    users.login(client, ["analyst"])
+    page = client.get(f"{BASE}/events", params={"dataset_id": DS, "limit": 200})
+    assert page.status_code == 200, page.text
+    items = page.json()["items"]
+    assert page.json()["total"] == len(items) > 0
+    signals = client.get(f"{BASE}/signals", params={"dataset_id": DS, "limit": 500}).json()["items"]
+    rule_keys = sorted(s["signal_key"] for s in signals if s["kind"] != "insufficient_data")
+    kept = sorted(s["signal_key"] for e in items for s in e["signals"] if s["kind"] != "insufficient_data")
+    assert kept == rule_keys  # each exactly once
+    assert all(s["rule_id"] and s["rule_version"] and s["kind_label"] for e in items for s in e["signals"])
+    episodes = client.get(f"{BASE}/price-episodes", params={"dataset_id": DS, "limit": 500}).json()["items"]
+    assert sorted(m["episode_key"] for e in items for m in e["members"]) == sorted(
+        x["episode_key"] for x in episodes
+    )
+    paired = [e for e in items if {m["price_type"] for m in e["members"]} == {"range_min", "range_max"}]
+    assert paired, "the fixture's persistent rise moves both bounds"
+    for e in paired:
+        assert (
+            len({m["series_key"].replace("range_min", "*").replace("range_max", "*") for m in e["members"]})
+            == 1
+        )
+        rule = [s for s in e["signals"] if s["kind"] != "insufficient_data"]
+        assert e["start_date"] == min(x["start_date"] for x in e["members"] + rule)
+        assert (
+            e["unit_label"] == "so‘m/t"
+            and e["product_label"]
+            and e["entity_label"].startswith("Sinov korxona")
+        )
+        assert e["source_pages"] == [] and e["contract_ids"] == []  # the fixture stores no page URL
+    tiers = ["high", "medium", "low", "info", "none"]
+    assert [tiers.index(e["priority_tier"]) for e in items] == sorted(
+        tiers.index(e["priority_tier"]) for e in items
+    )
+    open_page = client.get(f"{BASE}/events", params={"dataset_id": DS, "status": "open"}).json()
+    assert all(e["open"] for e in open_page["items"])
+    ongoing = client.get(f"{BASE}/events", params={"dataset_id": DS, "status": "ongoing"}).json()
+    assert all(e["status"] == "ongoing" for e in ongoing["items"])
+    none = client.get(f"{BASE}/events", params={"dataset_id": DS, "product_id": "cement"}).json()
+    assert (none["items"], none["total"]) == ([], 0)
+
+
+def test_signals_and_episodes_take_a_scope(client, users, engine, current_snapshot) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    for path in ("signals", "price-episodes"):
+        everything = client.get(f"{BASE}/{path}", params={"dataset_id": DS, "limit": 1}).json()["total"]
+        basket = client.get(f"{BASE}/{path}", params={"dataset_id": DS, "limit": 1, "scope": "social_basket"})
+        assert basket.status_code == 200 and basket.json()["total"] == everything  # sugar is registry B
