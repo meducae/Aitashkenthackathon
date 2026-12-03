@@ -1,6 +1,6 @@
 // The budget guard for Mezon's model (decision 74, f2-plan): the committed GLB built by scripts/build-mezon.mjs has the
-// separate parts the engine needs, at most 15 000 triangles and 1.5 MB, and needs no decoder.
-import { readFileSync } from 'node:fs'
+// separate parts the engine needs, at most 15 000 triangles and 1.5 MB, and needs no decoder; the posters exist.
+import { readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -54,5 +54,13 @@ describe('mezon.glb', () => {
     expect(gltf.extensionsUsed ?? []).not.toContain('KHR_draco_mesh_compression')
     expect(gltf.extensionsUsed ?? []).not.toContain('KHR_texture_basisu')
     expect(gltf.buffers.every((b) => b.uri === undefined)).toBe(true)
+  })
+
+  it('has both posters, rendered from the model, and they are small', () => {
+    for (const file of ['poster-kutish.webp', 'poster-dalil.webp']) {
+      const bytes = statSync(resolve(DIR, file)).size
+      expect(bytes).toBeGreaterThan(1000)
+      expect(bytes).toBeLessThan(100_000)
+    }
   })
 })
