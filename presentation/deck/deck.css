@@ -171,6 +171,10 @@ body {
   text-transform: none;
 }
 
+.proof span {
+  white-space: nowrap;
+}
+
 .proof::before {
   content: 'MANBA';
   color: var(--ink);

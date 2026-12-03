@@ -33,6 +33,24 @@ const overflow = await page.evaluate(() =>
       .map((e) => `${s.dataset.slide}: ${e.tagName.toLowerCase()} «${e.textContent.trim().slice(0, 40)}»`)
   }),
 )
+// The proof line owns the bottom band: report any text that reaches into it, and any proof line wider than its slide.
+const collisions = await page.evaluate(() =>
+  [...document.querySelectorAll('section.slide')].flatMap((s) => {
+    const proof = s.querySelector('.proof')
+    if (!proof) return []
+    const p = proof.getBoundingClientRect()
+    const wide = proof.scrollWidth > proof.clientWidth + 1 ? [`${s.dataset.slide}: proof line wider than the slide`] : []
+    return wide.concat(
+      [...s.querySelectorAll('h1,h2,p,span,li,td,th,dd,dt,figcaption,small')]
+        .filter((e) => !proof.contains(e))
+        .filter((e) => {
+          const r = e.getBoundingClientRect()
+          return r.width > 0 && r.bottom > p.top - 8 && r.top < p.bottom && r.right > p.left && r.left < p.right
+        })
+        .map((e) => `${s.dataset.slide}: ${e.tagName.toLowerCase()} «${e.textContent.trim().slice(0, 40)}» reaches the proof line`),
+    )
+  }),
+)
 await page.pdf({ path: resolve(out, `${name}.pdf`), width: '1920px', height: '1080px', printBackground: true, preferCSSPageSize: true })
 await browser.close()
-console.log(JSON.stringify({ slides: count, pdf: `exports/${name}/${name}.pdf`, overflow }))
+console.log(JSON.stringify({ slides: count, pdf: `exports/${name}/${name}.pdf`, overflow, collisions }))
