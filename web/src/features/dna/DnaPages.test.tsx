@@ -199,6 +199,13 @@ describe('EntityPage', () => {
     )
   })
 
+  it('names the source its terms require on the unit page (decision 54)', async () => {
+    const uzex = [{ ...DATASETS[0], source_url: 'https://www.uzex.uz/Trade/OffersMonitoring' }, ...DATASETS.slice(1)]
+    stubApi((url) => (url.pathname.endsWith('/observations/datasets') ? { body: uzex } : routes(url)))
+    renderAt(path)
+    expect((await screen.findByRole('link', { name: 'www.uzex.uz' })).getAttribute('href')).toBe('https://www.uzex.uz/Trade/OffersMonitoring')
+  })
+
   it('traces a decision to its original rows through lineage', async () => {
     const calls = stubApi(routes)
     renderAt(path)

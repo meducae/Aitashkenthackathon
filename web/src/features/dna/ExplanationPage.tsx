@@ -22,9 +22,9 @@ import { Kpi, KpiStrip, PageGrid, Panel, Region } from '../../design-system/layo
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { FactorWaterfallBlock, ObservedExpectedBlock, fromExplanation } from '../hypotheses/blocks'
 import { HypothesisEntry } from '../hypotheses/entry'
-import { DataClassBadge, NonObservedNotice } from '../shared/DataClassBadge'
+import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
 import { OBSERVED_FAMILY } from '../shared/dataClass'
-import { isForbidden, useExplanation, type ExplanationOut } from './api'
+import { isForbidden, useExplanation, useObservationDatasets, type ExplanationOut } from './api'
 import {
   benchmarkView,
   comparisonRows,
@@ -283,6 +283,7 @@ export default function ExplanationPage() {
   const [params] = useSearchParams()
   const synthetic = params.get('eval') === '1'
   const runQ = useExplanation(explanationId)
+  const datasetsQ = useObservationDatasets() // the run's dataset, for the source its terms require (decision 54)
   const ex = runQ.data
   const back = `/narx-izohi${synthetic ? '?eval=1' : ''}`
   const shown = ex !== undefined && classAllowed(ex.context.provenance, synthetic)
@@ -382,6 +383,7 @@ export default function ExplanationPage() {
         {ex.context.demo && <DemoBadge />}
         <span>{ex.context.dataset_label}</span>
         {ex.unit_label && <span>narx birligi: {ex.unit_label}</span>}
+        <SourceLink url={datasetsQ.data?.find((d) => d.dataset_id === ex.context.dataset_id)?.source_url} />
       </p>
       <NonObservedNotice value={dataClass} datasetLabel={ex.context.dataset_label} />
       <KeyFigures ex={ex} />

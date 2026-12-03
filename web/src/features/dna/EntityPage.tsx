@@ -24,7 +24,7 @@ import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { HypothesisEntry } from '../hypotheses/entry'
 import { ObservedExpectedBlock } from '../hypotheses/blocks'
 import { AsOf } from '../shared/AsOf'
-import { DataClassBadge, NonObservedNotice } from '../shared/DataClassBadge'
+import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
 import { OBSERVED_FAMILY } from '../shared/dataClass'
 import { EvidencePanel } from '../shared/EvidencePanel'
 import { useLineages } from '../shared/sourcesApi'
@@ -604,6 +604,7 @@ export default function EntityPage() {
             </Badge>
             {h.owner_id && <Badge size="sm">Egasi: {h.owner_id} · tasdiqlangan</Badge>}
             <AsOf date={h.as_of} stale={h.stale} />
+            <SourceLink url={ds?.source_url} />
           </span>
         }
       />
