@@ -183,6 +183,12 @@ class MatchRef(ApiModel):
     spec_notes: list[str] = Field(default_factory=list)
     decided_at: datetime | None = None
 
+    @model_validator(mode="after")
+    def _no_verdict(self) -> MatchRef:
+        for text in (self.basis_uz, *self.spec_notes):
+            verdict_free(text)
+        return self
+
 
 class BenchmarkComparison(ApiModel):
     comparison_id: str  # sha256 prefix of the inputs: equal inputs, equal id
@@ -241,6 +247,11 @@ class PendingMatch(ApiModel):
     status: MatchStatus
     reason_uz: str
 
+    @model_validator(mode="after")
+    def _no_verdict(self) -> PendingMatch:
+        verdict_free(self.reason_uz)
+        return self
+
 
 class IntlSourceInfo(ApiModel):
     dataset_id: str
@@ -269,7 +280,7 @@ class IntlBenchmarkOut(ApiModel):
 
     @model_validator(mode="after")
     def _no_verdict(self) -> IntlBenchmarkOut:
-        for text in self.limitations:
+        for text in (*self.limitations, *(m.reason_uz for m in self.pending_review)):
             verdict_free(text)
         return self
 
@@ -282,8 +293,15 @@ class IntlMatchListRequest(StrictModel):
 
 
 class MatchDecisionIn(StrictModel):
+    """An analyst's reason is shown with the match in every benchmark, so it is held to the same rule (422)."""
+
     decision: MatchStatus
     reason_uz: str = Field(min_length=10, max_length=2000)
+
+    @model_validator(mode="after")
+    def _no_verdict(self) -> MatchDecisionIn:
+        verdict_free(self.reason_uz)
+        return self
 
 
 class MatchDecisionOut(ApiModel):

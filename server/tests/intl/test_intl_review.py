@@ -171,3 +171,25 @@ def test_decision_is_audited_and_needs_entities_review(  # type: ignore[no-untyp
             {"m": rice["match_id"]},
         ).scalar_one()
     assert status == "approved"
+
+
+def test_an_analysts_reason_is_held_to_the_verdict_rule(
+    api: TestClient, users, seeded: dict[str, Any]
+) -> None:  # type: ignore[no-untyped-def]
+    users.login(api, ["data_operator"])
+    match = api.get(f"{API}/matches", params={"product_id": "beef"}).json()[0]
+    resp = api.post(
+        f"{API}/matches/{match['match_id']}/decisions",
+        json={
+            "decision": "needs_review",
+            "reason_uz": "Ichki narx haddan tashqari yuqori, tekshirish kerak.",
+        },
+    )
+    assert resp.status_code == 422
+    assert (
+        api.post(
+            f"{API}/matches/{uuid.uuid4()}/decisions",
+            json={"decision": "approved", "reason_uz": "Bir xil nav va birlik."},
+        ).status_code
+        == 404
+    )

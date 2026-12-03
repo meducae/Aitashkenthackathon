@@ -194,3 +194,42 @@ def test_comparison_id_is_reproducible() -> None:
     assert engine.compute(inputs()).comparison_id == engine.compute(inputs()).comparison_id
     other = inputs(foreign=side("foreign", published_price=Decimal(440)))
     assert engine.compute(other).comparison_id != engine.compute(inputs()).comparison_id
+
+
+def test_the_table_alone_reproduces_every_figure() -> None:
+    """Each step's output is its input × factor rounded to cents, and the difference comes from the shown figures."""
+    vat = {**VAT, "KZ": engine.VatInput("KZ", Decimal(12), "verified", "test")}
+    for c in (
+        engine.compute(
+            inputs(fx=engine.FxInput("KZT", Decimal("24.1612345"), 31, OCT, date(2026, 10, 31), "x"))
+        ),
+        engine.compute(
+            inputs(
+                domestic=side("domestic", vat_inclusion="stated_included"),
+                foreign=side("foreign", vat_inclusion="stated_included"),
+                vat=vat,
+            )
+        ),
+    ):
+        for s in c.steps:
+            if s.status == "applied" and s.factor is not None and s.input_value is not None:
+                assert s.output_value == (s.input_value * s.factor).quantize(Decimal("0.01")), s.kind
+        last_domestic = [s for s in c.steps if s.side == "domestic" and s.output_value is not None][
+            -1
+        ].output_value
+        assert c.foreign_price_uzs is not None and last_domestic is not None
+        assert c.difference_uzs == last_domestic - c.foreign_price_uzs
+
+
+def test_vat_note_names_a_missing_rate_as_a_reason() -> None:
+    vat = {**VAT, "KZ": engine.VatInput("KZ", Decimal(12), "verified", "test")}
+    c = engine.compute(
+        inputs(
+            domestic=side("domestic", vat_inclusion="stated_included"),
+            foreign=side("foreign", vat_inclusion="stated_included"),
+            vat=vat,
+            fx=None,
+        )
+    )
+    note = step(c, "vat").note_uz or ""
+    assert "oy kursi yo‘q" in note and "Sabab: ." not in note

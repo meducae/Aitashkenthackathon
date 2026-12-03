@@ -39,13 +39,21 @@ _ITEM_UNITS: tuple[tuple[re.Pattern[str], str, Decimal | None, Decimal], ...] = 
     # (pattern, comparison unit, fixed quantity or None for the captured number, multiplier for the captured number)
     (re.compile(r",\s*литр\.?$", re.I), "l", Decimal(1), Decimal(1)),
     (re.compile(r",\s*десяток\.?$", re.I), "pcs", Decimal(10), Decimal(1)),
-    (re.compile(r",\s*(\d+(?:[.,]\d+)?)\s*(?:грамм|г)\.?$", re.I), "kg", None, Decimal("0.001")),
+    (re.compile(r",\s*(\d+(?:[.,]\d+)?)\s*(?:грамм\w*|гр|г)\.?$", re.I), "kg", None, Decimal("0.001")),
     (re.compile(r",\s*(\d+(?:[.,]\d+)?)\s*(?:килограмм|кг)\.?$", re.I), "kg", None, Decimal(1)),
-    (re.compile(r",\s*(\d+(?:[.,]\d+)?)\s*(?:мл|миллилитр)\.?$", re.I), "l", None, Decimal("0.001")),
+    (re.compile(r",\s*(\d+(?:[.,]\d+)?)\s*(?:мл|миллилитр\w*)\.?$", re.I), "l", None, Decimal("0.001")),
+    (re.compile(r",\s*(\d+(?:[.,]\d+)?)\s*(?:литр\w*|л)\.?$", re.I), "l", None, Decimal(1)),
 )
 # Names whose trailing comma part states a unit we do not convert (tonnes of coal, cubic metres of firewood, capsules,
 # tablets): such an item has no comparison unit.
 _UNCONVERTIBLE = re.compile(r",\s*(тонн\w*|куб\s*м\w*|\d+\s*(капсул|таблет)\w*.*|\d+\s*мг.*)$", re.I)
+# The last ", "-separated part of a name that looks like a unit (a number, or a unit or pack word) but matched no rule
+# above: the item states its own unit and we cannot read it, so the table's unit is not assumed. A decimal comma
+# ("2,5%") has no space after it and is not a separator.
+_UNREAD_UNIT = re.compile(
+    r"\d|\b(л|литр\w*|мл|г|гр|грамм\w*|кг|шт\w*|штук\w*|бутыл\w*|пачк\w*|упаков\w*|банк\w*|пакет\w*|коробк\w*)\b\.?",
+    re.I,
+)
 
 
 def table_unit(header_text: str) -> StatedUnit | None:
@@ -68,6 +76,9 @@ def item_unit(item: str, table: StatedUnit | None) -> StatedUnit | None:
         if quantity <= 0:
             return None
         return StatedUnit(unit, quantity, found.group(0).lstrip(", ").strip())
+    parts = re.split(r",\s+", text)
+    if len(parts) > 1 and _UNREAD_UNIT.search(parts[-1]):
+        return None
     return table
 
 

@@ -64,6 +64,11 @@ def test_grid_rejects_unknown_geography_and_bad_values() -> None:
     assert table.rows == []
 
 
+def test_non_finite_cells_are_invalid_values() -> None:
+    table = kz_stat.parse_grid(grid(["Сахар-песок", "nan", "Infinity", float("inf")]))
+    assert [e.code for e in table.errors] == ["invalid_value"] * 3 and table.rows == []
+
+
 def test_grid_without_title_or_period_is_a_file_error() -> None:
     assert [e.code for e in kz_stat.parse_grid([["Другая таблица"]]).errors] == ["missing_title"]
     no_period = [[TITLE.replace("в октябре 2026 года", "")]]
@@ -78,6 +83,10 @@ def test_grid_without_title_or_period_is_a_file_error() -> None:
         ("Кофе растворимый, 350 грамм", ("kg", Decimal("0.350"))),
         ("Мука, 2 кг", ("kg", Decimal(2))),
         ("Кефир, 900 мл", ("l", Decimal("0.900"))),
+        ("Сок яблочный, 1 л", ("l", Decimal(1))),
+        ("Сыр твердый, 900 гр", ("kg", Decimal("0.900"))),
+        ("Молоко 2,2-2,5% жирности, литр", ("l", Decimal(1))),
+        ("Кефир 2,5% жирности", ("kg", Decimal(1))),  # a decimal comma is not a unit separator
         ("Сахар-песок", ("kg", Decimal(1))),  # the table's unit
     ],
 )
@@ -87,7 +96,15 @@ def test_item_units(item: str, expected: tuple[str, Decimal]) -> None:
 
 
 @pytest.mark.parametrize(
-    "item", ["Уголь, тонна", "Дрова, куб м", "Парацетамол, 10 таблеток", "Витамин, 500 мг"]
+    "item",
+    [
+        "Уголь, тонна",
+        "Дрова, куб м",
+        "Парацетамол, 10 таблеток",
+        "Витамин, 500 мг",
+        "Вода, бутылка",
+        "Чай, 25 пакетиков",
+    ],
 )
 def test_unconvertible_units_are_not_guessed(item: str) -> None:
     assert units.item_unit(item, units.table_unit("в теңге за килограмм")) is None

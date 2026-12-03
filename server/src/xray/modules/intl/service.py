@@ -469,6 +469,9 @@ def benchmarks(
         demo = _demo_comparison(con, req.product_id, product[0], country, period, used)
         if demo is not None:
             out.comparisons.append(demo)
+        else:
+            when = f"{period:%m.%Y} uchun" if period else "bu mahsulot uchun"
+            out.limitations.append(f"{COUNTRY_LABELS_UZ[country]}: {when} taqqoslash hisoblanmadi.")
     out.comparisons.sort(key=lambda c: (c.demo, c.country, c.foreign.geography_id))
     out.sources = [_source_info(d) for _, d in sorted(used.items())]
     if any(not c.eligible for c in out.comparisons):

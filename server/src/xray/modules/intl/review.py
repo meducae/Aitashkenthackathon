@@ -77,9 +77,10 @@ def list_matches(conn: Connection, req: IntlMatchListRequest) -> list[ProductMat
 
 def get_match(conn: Connection, match_id: UUID) -> ProductMatchOut:
     row = conn.execute(select(t.product_matches).where(t.product_matches.c.id == match_id)).mappings().first()
-    if row is None:
+    history = _history(conn, [match_id])[match_id] if row is not None else []
+    if row is None or not history:  # a definition is always stored with its first decision
         raise NotFound("Moslashtirish topilmadi.")
-    return _out(row, _history(conn, [match_id])[match_id])
+    return _out(row, history)
 
 
 def decide(

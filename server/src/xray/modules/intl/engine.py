@@ -192,7 +192,7 @@ def compute(inputs: ComparisonInputs) -> BenchmarkComparison:
         source=f.source_url,
         note_uz=f"{f.dataset_label}; {f.period:%m.%Y}.",
     )
-    foreign_unit_price = f.per_unit
+    foreign_unit_price = money(f.per_unit)  # every later step starts from the figure the table shows
     add(
         kind="unit_normalization",
         side="foreign",
@@ -207,7 +207,7 @@ def compute(inputs: ComparisonInputs) -> BenchmarkComparison:
     # Currency at the observation month.
     foreign_uzs: Decimal | None = None
     if inputs.fx is not None and inputs.fx.uzs_per_unit > 0:
-        foreign_uzs = foreign_unit_price * inputs.fx.uzs_per_unit
+        foreign_uzs = money(foreign_unit_price * rate(inputs.fx.uzs_per_unit))
         add(
             kind="currency_conversion",
             side="foreign",
@@ -243,7 +243,7 @@ def compute(inputs: ComparisonInputs) -> BenchmarkComparison:
         source=d.source_url,
         note_uz=f"{d.dataset_label}; {d.period:%m.%Y}; {d.observations} ta kuzatuv.",
     )
-    domestic_unit_price = d.per_unit
+    domestic_unit_price = money(d.per_unit)
     add(
         kind="unit_normalization",
         side="domestic",
@@ -270,7 +270,7 @@ def compute(inputs: ComparisonInputs) -> BenchmarkComparison:
             label_uz=f"QQSsiz narx: {fmt(vd.rate)}% chiqarildi",
             input_value=money(domestic_unit_price),
             factor=rate(fd),
-            output_value=money(domestic_unit_price * fd),
+            output_value=money(domestic_unit_price * rate(fd)),
             unit=f"so‘m/{unit_uz}",
             source=vd.source_url,
             note_uz=vd.legal_reference,
@@ -282,14 +282,17 @@ def compute(inputs: ComparisonInputs) -> BenchmarkComparison:
             label_uz=f"QQSsiz narx: {fmt(vf.rate)}% chiqarildi",
             input_value=money(foreign_uzs),
             factor=rate(ff),
-            output_value=money(foreign_uzs * ff),
+            output_value=money(foreign_uzs * rate(ff)),
             unit=f"so‘m/{unit_uz}",
             source=vf.source_url,
             note_uz=vf.legal_reference,
         )
-        domestic_unit_price, foreign_uzs = domestic_unit_price * fd, foreign_uzs * ff
+        domestic_unit_price = money(domestic_unit_price * rate(fd))
+        foreign_uzs = money(foreign_uzs * rate(ff))
     else:
         why = []
+        if foreign_uzs is None:
+            why.append("xorijiy narx so‘mga o‘tkazilmadi (oy kursi yo‘q)")
         if not both_stated:
             why.append("manbalar narx QQSni o‘z ichiga olishini ikkala tomonda ham aytmaydi")
         if not both_verified:

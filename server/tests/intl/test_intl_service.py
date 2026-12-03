@@ -119,6 +119,12 @@ def test_demo_generator_is_deterministic(tmp_path: Path) -> None:
     assert all(r[1] == "synthetic_evaluation" and r[2] is True for r in first)
 
 
+def test_a_country_without_any_comparison_is_stated(intl_world: AnalyticsContextImpl) -> None:
+    out = run(intl_world, "sugar", period=date(2024, 1, 1), country=["KG"])
+    assert out.comparisons == []
+    assert out.limitations == ["Qirg‘iziston: 01.2024 uchun taqqoslash hisoblanmadi."]
+
+
 def test_snapshot_before_the_layer_has_a_stated_empty_state(no_intl_layer: AnalyticsContextImpl) -> None:
     out = run(no_intl_layer, "sugar")
     assert out.comparisons == [] and out.pending_review == []

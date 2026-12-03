@@ -93,14 +93,20 @@ def _decimal(value: Any) -> Decimal | None:
     if value is None:
         return None
     if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return Decimal(str(value))
+        number = Decimal(str(value))
+        if not number.is_finite():
+            raise ValueError(str(value))
+        return number
     text = str(value).strip().replace(" ", "").replace(" ", "").replace(",", ".")
     if text in MISSING or not text:
         return None
     try:
-        return Decimal(text)
+        value = Decimal(text)
     except InvalidOperation:
         raise ValueError(text) from None
+    if not value.is_finite():
+        raise ValueError(text)
+    return value
 
 
 def parse_workbook(data: bytes) -> ParsedTable:
