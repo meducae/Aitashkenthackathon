@@ -80,10 +80,17 @@ function WatchRow({ row, current, onSelect }: { row: MarketWatchRow; current: bo
         aria-current={current || undefined}
         data-current={current || undefined}
         onClick={() => !current && onSelect(row)}
-        title={`${row.product_label} · ${row.dataset_label} · ${row.price_type_label}`}
+        title={[row.product_label, row.spec_label ?? row.source_label, row.dataset_label, row.price_type_label].filter(Boolean).join(' · ')}
       >
-        <span className={styles.watchName}>{row.product_label}</span>
-        <span className={styles.watchPrice}>{priceText(row.latest)}</span>
+        {/* What tells rows of one product apart (a contract, a seller's specification), and the unit as the API gives
+            it, never derived (narx06 W1, W3). */}
+        <span className={styles.watchLabel}>
+          <span className={styles.watchName}>{row.product_label}</span>
+          {(row.spec_label ?? row.source_label) && <span className={styles.watchSpec}>{row.spec_label ?? row.source_label}</span>}
+        </span>
+        <span className={styles.watchPrice}>
+          {priceText(row.latest)} <span className={styles.watchUnit}>{row.unit ?? 'birlik ko‘rsatilmagan'}</span>
+        </span>
         {change && direction ? (
           <span className={styles.change} data-direction={direction}>
             {changeText(change)}

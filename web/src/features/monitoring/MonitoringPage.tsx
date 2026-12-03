@@ -7,6 +7,7 @@
  * sample through the same services, each marked "Namuna maʼlumot" (README decision 53); no panel mixes the two.
  */
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import type { DataFreshnessOut } from '../../api/generated/openapi'
 import { useAuth } from '../../app/auth'
@@ -40,6 +41,9 @@ import { LazyMarketHeatmap, LazyMarketWatchPanel } from '../intl'
 import { LazyMonitoringMap3D } from '../local/spatial/LazyMonitoringMap3D'
 import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
+import { Observation } from './Observation'
+import { Queue } from './Queue'
+import { SelectionRow } from './SelectionRow'
 import {
   FRESHNESS_STATUS,
   daysBefore,
@@ -47,11 +51,13 @@ import {
   freshnessStatus,
   lastObservation,
   monitoringSelection,
+  SCOPE_LABEL,
   sampleCases,
   seriesLabel,
   signalHref,
   surveillancePool,
   type MonitoringParams,
+  type SurveillanceScope,
 } from './model'
 import styles from './MonitoringPage.module.css'
 import { useTerminalState } from '../../workspace/terminal'
@@ -84,6 +90,9 @@ export default function MonitoringPage() {
   // One state for the page and its map (decision 62); legacy keys (`dataset`, `eval`, `product`) are read as theirs.
   const [terminal, updateTerminal] = useTerminalState()
   const filters = monitoringSelection(terminal)
+  // The scope the queue counts (and the KPIs and ranking): page-local, «Barcha birja shartnomalari» by default.
+  const [search] = useSearchParams()
+  const scope: SurveillanceScope = search.get('scope') === 'social_basket' ? 'social_basket' : 'all'
   const update = (change: Partial<MonitoringParams>) =>
     updateTerminal(
       {
@@ -107,57 +116,39 @@ export default function MonitoringPage() {
     document.title = 'Monitoring markazi'
   }, [])
 
-  let surveillancePanels: ReactNode
+  // The surveillance side: its queue sits beside the map, its episodes under «Batafsil». One state for both.
+  let surveillanceState: ReactNode = null
   if (datasetsQ.isPending) {
-    surveillancePanels = (
-      <Region span={7}>
-        <div role="status" aria-label="Kuzatuv maʼlumotlari yuklanmoqda">
-          <Skeleton shape="block" height="22rem" />
-        </div>
-      </Region>
+    surveillanceState = (
+      <div role="status" aria-label="Kuzatuv maʼlumotlari yuklanmoqda">
+        <Skeleton shape="block" height="22rem" />
+      </div>
     )
   } else if (datasetsQ.isError && isNoSnapshot(datasetsQ.error)) {
-    surveillancePanels = (
-      <Region span={7}>
-        <EmptyState
+    surveillanceState = (
+      <EmptyState
           icon="layer"
           title="Tahliliy snapshot hali qurilmagan"
           description={`${problemMessage(datasetsQ.error)} Hodisalar va epizodlar snapshot qurilib, kuzatuv hisoblangach shu yerda ko‘rinadi.`}
           action={<Link href="/uzex?tab=csv">CSV faylni tekshirish</Link>}
-        />
-      </Region>
+      />
     )
   } else if (datasetsQ.isError) {
-    surveillancePanels = (
-      <Region span={7}>
-        <ErrorState
-          title="Kuzatuv to‘plamlari yuklanmadi"
-          description={problemMessage(datasetsQ.error)}
-          onRetry={() => datasetsQ.refetch()}
-          isRetrying={datasetsQ.isFetching}
-        />
-      </Region>
+    surveillanceState = (
+      <ErrorState
+        title="Kuzatuv to‘plamlari yuklanmadi"
+        description={problemMessage(datasetsQ.error)}
+        onRetry={() => datasetsQ.refetch()}
+        isRetrying={datasetsQ.isFetching}
+      />
     )
   } else if (!surveillance) {
-    surveillancePanels = (
-      <Region span={7}>
-        <EmptyState
-          icon="layer"
-          title="Kuzatuv to‘plami ulanmagan"
-          description="Joriy snapshotda birja kuzatuvi uchun to‘plam yo‘q. Birja va chakana narxlar yuqoridagi panellarda."
-        />
-      </Region>
-    )
-  } else {
-    surveillancePanels = (
-      <>
-        <Region span={7}>
-          <EpisodesPanel surveillance={surveillance} freshness={freshness} />
-        </Region>
-        <Region span={5}>
-          <LeadsPanel surveillance={surveillance} />
-        </Region>
-      </>
+    surveillanceState = (
+      <EmptyState
+        icon="layer"
+        title="Kuzatuv to‘plami ulanmagan"
+        description="Joriy snapshotda birja kuzatuvi uchun to‘plam yo‘q. Birja va chakana narxlar xarita ostidagi panellarda."
+      />
     )
   }
 
@@ -185,39 +176,65 @@ export default function MonitoringPage() {
         }
       />
       {dataset && <StaleNotice freshness={freshness} label={dataset.label} />}
+      {/* The first screen (directive 15 §13): the selection, then the 3D map as the dominant canvas with the queue
+          beside it. Everything else follows under «Batafsil». */}
+      <SelectionRow />
+      <Observation />
+      <div className={styles.hero}>
+        <section className={styles.heroMap} aria-label="Hududlar xaritasi">
+          <Suspense fallback={<Skeleton shape="block" height="28rem" />}>
+            <LazyMonitoringMap3D />
+          </Suspense>
+        </section>
+        <div className={styles.heroQueue}>
+          {surveillance ? (
+            <Queue dataset={surveillance.dataset} demo={surveillance.demo} scope={scope} scopeLabel={SCOPE_LABEL[scope]} />
+          ) : (
+            surveillanceState
+          )}
+        </div>
+      </div>
       <StatusStrip
         surveillance={surveillance}
         surveillancePending={datasetsQ.isPending}
         dataFreshness={canSources ? dataFreshnessQ : null}
       />
-      <Suspense fallback={null}>
-        <TopMovers />
-      </Suspense>
-      {surveillance && <FocusCards surveillance={surveillance} />}
-      <PageGrid>
-        {/* The dominant canvas (the user's 13:12 order): the 3D market map of Uzbekistan, the product heatmap beside it. */}
-        <Region span={8}>
-          <Suspense fallback={<Skeleton shape="block" height="22rem" />}>
-            <LazyMonitoringMap3D />
-          </Suspense>
-        </Region>
-        <Region span={4}>
-          <LazyMarketHeatmap />
-        </Region>
-        <MarketPanels productKey={filters.product} onProductChange={(product) => update({ product })} />
-        <Region span={12}>
-          <LazyMarketWatchPanel />
-        </Region>
-        {surveillancePanels}
-        {canSources && (
-          <Region span={8}>
-            <FreshnessPanel query={dataFreshnessQ} />
+      <section className={styles.details} aria-labelledby="monitoring-details">
+        <h2 id="monitoring-details" className={styles.detailsTitle}>
+          Batafsil
+        </h2>
+        <Suspense fallback={null}>
+          <TopMovers />
+        </Suspense>
+        {surveillance && <FocusCards surveillance={surveillance} />}
+        <PageGrid>
+          <Region span={12}>
+            <LazyMarketHeatmap />
           </Region>
-        )}
-        <Region span={4}>
-          <EconomyPanel />
-        </Region>
-      </PageGrid>
+          <MarketPanels productKey={filters.product} onProductChange={(product) => update({ product })} productSelect={false} />
+          <Region span={12}>
+            <LazyMarketWatchPanel />
+          </Region>
+          {surveillance && (
+            <>
+              <Region span={7}>
+                <EpisodesPanel surveillance={surveillance} freshness={freshness} />
+              </Region>
+              <Region span={5}>
+                <LeadsPanel surveillance={surveillance} />
+              </Region>
+            </>
+          )}
+          {canSources && (
+            <Region span={8}>
+              <FreshnessPanel query={dataFreshnessQ} />
+            </Region>
+          )}
+          <Region span={4}>
+            <EconomyPanel />
+          </Region>
+        </PageGrid>
+      </section>
     </div>
   )
 }

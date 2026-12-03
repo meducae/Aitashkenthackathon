@@ -318,7 +318,7 @@
   position: absolute;
   inset: 0;
   margin: auto;
-  border-radius: 1px;
+  border-radius: var(--tz-radius-pill); /* the splitter line has round ends */
   background: var(--tz-color-primary);
   opacity: 0;
   transition: opacity var(--tz-motion-hover) var(--tz-ease-standard);

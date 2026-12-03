@@ -122,6 +122,7 @@ const routes: Handler = (url) => {
     // The catalogue (no product filter) and a product's datasets (ProductDynamics) come from the same endpoint.
     return { body: url.searchParams.get('product_id') ? [QUOTES, NARXSTAT] : [QUOTES, NARXSTAT] }
   }
+  if (p.endsWith('/surveillance/events')) return { body: { items: [], total: 0, limit: 5, offset: 0 } }
   if (p.endsWith('/observations/regions')) return { body: REGIONS }
   if (p.endsWith('/observations/series')) return { body: seriesResult() }
   if (p.endsWith('/sources/data-freshness')) return { body: DATA_FRESHNESS }
@@ -360,6 +361,93 @@ describe('MonitoringPage', () => {
       expect(calls.filter((u) => u.pathname.endsWith('/price-episodes')).at(-1)?.searchParams.get('dataset_id')).toBe('uzex_registry_sample'),
     )
     expect(calls.some((u) => u.pathname.endsWith('/price-episodes') && u.searchParams.get('dataset_id') === 'uzex_sugar')).toBe(false)
+  })
+
+  it('opens map-first: the selection, then the map with the investigation queue beside it, and the rest under «Batafsil»', async () => {
+    stubApi(routes)
+    renderAt('/monitoring')
+    const map = await screen.findByRole('region', { name: 'Hududlar xaritasi' })
+    const queue = await screen.findByRole('region', { name: 'Tekshiruv navbati' })
+    const details = screen.getByRole('region', { name: 'Batafsil' })
+    // The rule signals with their cases stay under «Batafsil».
+    expect(details.contains(await screen.findByRole('region', { name: 'Tekshiruv ustuvorliklari' }))).toBe(true)
+    const selection = screen.getByRole('group', { name: 'Tanlov' })
+    const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(before(selection, map)).toBe(true)
+    expect(before(map, queue) && !details.contains(queue)).toBe(true)
+    expect(before(queue, details)).toBe(true)
+    // The market panels, the market watch and the episodes sit under «Batafsil».
+    expect(details.contains(await screen.findByRole('region', { name: 'Hududlar bo‘yicha narx: Shakar' }))).toBe(true)
+    expect(details.contains(screen.getByRole('region', { name: 'Davom etayotgan o‘sish epizodlari' }))).toBe(true)
+  })
+
+  it('chooses the product and the region in the selection row, into the shared state the map and panels read', async () => {
+    const user = userEvent.setup()
+    const calls = stubApi(routes)
+    renderAt('/monitoring')
+    const selection = await screen.findByRole('group', { name: 'Tanlov' })
+    await user.click(within(selection).getByRole('button', { name: /Mahsulot/ }))
+    await user.click(await screen.findByRole('option', { name: 'Olma' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?product_key=apples%7E53b11850'))
+    await waitFor(() =>
+      expect(calls.filter((u) => u.pathname.endsWith('/observations/regions')).at(-1)?.searchParams.get('product_key')).toBe('apples~53b11850'),
+    )
+    await user.click(within(selection).getByRole('button', { name: /Hudud/ }))
+    await user.click(await screen.findByRole('option', { name: 'Toshkent shahri' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?product_key=apples%7E53b11850&region=1726'))
+    // The chosen series opens in the price terminal with its region (directive 14 §9).
+    const href = new URL(within(selection).getByRole('link', { name: 'Narx terminalida ochish' }).getAttribute('href')!, 'http://x')
+    expect(href.pathname).toBe('/grafik')
+    expect(Object.fromEntries(href.searchParams)).toEqual({
+      product_key: 'apples~53b11850',
+      region: '1726',
+      dataset_id: 'narxstat_weekly',
+      price_type: 'average_market',
+    })
+  })
+
+  it('states the main observation for the chosen region: its value and unit, the change, cadence, date and source', async () => {
+    stubApi(routes)
+    renderAt('/monitoring?region=1726')
+    const obs = await screen.findByRole('region', { name: 'Asosiy kuzatuv' })
+    const text = plain(obs.textContent ?? '')
+    expect(text).toContain('Shakar · Toshkent shahri')
+    expect(text).toMatch(/15 913 136 so‘m\/t/)
+    expect(text).toContain('16.11.2026 ga nisbatan')
+    expect(text).toContain('Haftalik · 23 noy · ')
+  })
+
+  it('never shows the previous product’s value under the new name while the new one loads', async () => {
+    const user = userEvent.setup()
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    stubApi(async (url) => {
+      if (url.pathname.endsWith('/observations/regions') && url.searchParams.get('product_key') === 'apples~53b11850') await held
+      return routes(url)
+    })
+    renderAt('/monitoring?region=1726')
+    expect(await screen.findByRole('region', { name: 'Asosiy kuzatuv' })).toBeTruthy()
+    const selection = screen.getByRole('group', { name: 'Tanlov' })
+    await user.click(within(selection).getByRole('button', { name: /Mahsulot/ }))
+    await user.click(await screen.findByRole('option', { name: 'Olma' }))
+    // The old figure is gone while the new product loads; only a labelled skeleton stands in.
+    expect(await screen.findByRole('status', { name: 'Olma: kuzatuv yuklanmoqda' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Asosiy kuzatuv' })).toBeNull()
+    release()
+    const obs = await screen.findByRole('region', { name: 'Asosiy kuzatuv' })
+    expect(plain(obs.textContent ?? '')).toContain('Olma · Toshkent shahri')
+  })
+
+  it('never carries another context’s keys to the price terminal: the sample mode or an enterprise stay behind', async () => {
+    stubApi(routes)
+    renderAt('/monitoring?eval=1&entity=E1')
+    const link = await within(await screen.findByRole('group', { name: 'Tanlov' })).findByRole('link', { name: 'Narx terminalida ochish' })
+    const params = new URL(link.getAttribute('href')!, 'http://x').searchParams
+    expect(params.get('product_key')).toBe('sugar~25740219')
+    expect(params.has('origin')).toBe(false)
+    expect(params.has('entity')).toBe(false)
   })
 
   it('never shows the previous dataset’s rows or totals as the next one’s while it loads', async () => {

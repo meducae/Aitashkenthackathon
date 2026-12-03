@@ -215,3 +215,15 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* A compact watch row's label: the product, then what tells its rows apart (a contract or specification). */
+.watchLabel {
+  display: grid;
+  min-width: 0;
+}
+
+.watchUnit {
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+  font-weight: var(--tz-weight-regular);
+}

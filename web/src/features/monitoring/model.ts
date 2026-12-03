@@ -3,6 +3,8 @@
  * sources and regulatory APIs; this module only picks datasets, builds links and reads the last row of a series.
  */
 import type { AnalyticResult } from '../../api/generated/contracts'
+import type { components } from '../../api/generated/openapi'
+import { formatMonth } from '../../lib/format'
 import type { BadgeTone } from '../../design-system/components'
 import type { IconName } from '../../design-system/icons/registry'
 import type { TerminalState } from '../../workspace/terminal/state'
@@ -35,6 +37,56 @@ export function sampleCases(page: { total: number; items?: readonly { demo: bool
  */
 export function monitoringSelection(state: Pick<TerminalState, 'dataset_id' | 'origin' | 'product_key'>): MonitoringParams {
   return { dataset: state.dataset_id, synthetic: state.origin === 'synthetic', product: state.product_key }
+}
+
+/** "2026-11-23" → "23 noy", a card's date (directive 12 §1: «Haftalik · 25 noy · Manba»). */
+export function shortDay(iso: string): string {
+  return `${Number(iso.slice(8, 10))} ${formatMonth(iso).split(' ')[0]}`
+}
+
+/** The scope the KPIs, ranking and queue count (GET /surveillance/*?scope=, directive 12 §5.1). */
+export type SurveillanceScope = 'all' | 'social_basket'
+
+/** The scopes' names as GET /surveillance/summary states them (scope_label). */
+export const SCOPE_LABEL: Record<SurveillanceScope, string> = {
+  all: 'Barcha birja shartnomalari',
+  social_basket: 'Ijtimoiy savat',
+}
+
+type SurveillanceEvent = components['schemas']['SurveillanceEvent']
+type EventMember = components['schemas']['EventMember']
+
+/** A queue event as GET /surveillance/events serves it: only the fields the Monitoring queue reads. */
+export type QueueEvent = Pick<
+  SurveillanceEvent,
+  | 'event_key'
+  | 'dataset_id'
+  | 'entity_id'
+  | 'entity_label'
+  | 'product_key'
+  | 'product_label'
+  | 'unit_label'
+  | 'contract_ids'
+  | 'start_date'
+  | 'end_date'
+  | 'status'
+  | 'priority_tier'
+> & { members: Pick<EventMember, 'price_type' | 'price_type_label' | 'episode_key' | 'cumulative_pct' | 'status'>[] }
+
+/** The member an event opens on: its largest cumulative increase (R), the one the queue states first. */
+export function leadMember(event: QueueEvent): QueueEvent['members'][number] | undefined {
+  return [...event.members].sort((a, b) => b.cumulative_pct - a.cumulative_pct)[0]
+}
+
+/** The evidence of an event: its lead member's series with the episode chosen (the UZEX signal and evidence page). */
+export function eventHref(event: QueueEvent, synthetic: boolean): string | null {
+  const lead = leadMember(event)
+  if (!lead) return null
+  return seriesPath(
+    event.entity_id,
+    { dataset: event.dataset_id, product: event.product_key, price_type: lead.price_type, episode: lead.episode_key },
+    synthetic,
+  )
 }
 
 /** Shared with /uzex: observed surveillance data, or the organizer's sample as labelled demo data (decision 53). */

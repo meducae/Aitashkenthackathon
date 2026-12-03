@@ -55,6 +55,8 @@ const row = (product_key: string, product_label: string, pct: number, value: str
   district: null,
   product_key,
   product_label,
+  spec_label: product_key === 'sugar' ? 'shartnoma 463665' : null,
+  source_label: null,
   price_type: 'range_min',
   price_type_label: 'Minimal narx',
   unit: 'so‘m/t',
@@ -262,7 +264,8 @@ describe('Price terminal (/grafik)', () => {
     expect(items[0].getAttribute('aria-pressed')).toBe('true')
     expect(items[0].textContent).toContain('02.01–03.01')
     // The quote above the chart: the row's latest price, unit and change, coloured by direction.
-    const quote = (await screen.findByText('so‘m/t', { selector: 'span' })).closest('p')!
+    // The quote is the paragraph above the chart (the watch rows print their units too).
+    const quote = (await screen.findAllByText('so‘m/t', { selector: 'span' })).map((u) => u.closest('p')).find(Boolean)!
     expect(quote.querySelector('[data-direction="up"]')).not.toBeNull()
     await user.click(items[2])
     await waitFor(() => expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|flour|range_min|null'))
@@ -270,6 +273,9 @@ describe('Price terminal (/grafik)', () => {
     const watch = screen.getByRole('list', { name: 'Kuzatilgan narxlar: narxlar' })
     const rows = within(watch).getAllByRole('button')
     expect(rows).toHaveLength(3)
+    // Each row states the unit the API gives, and what tells rows of one product apart (narx06 W1, W3).
+    expect(rows.find((r) => r.textContent?.startsWith('Shakar'))?.textContent).toContain('so‘m/t')
+    expect(rows.find((r) => r.textContent?.startsWith('Shakar'))?.textContent).toContain('shartnoma 463665')
     expect(rows.find((r) => r.getAttribute('aria-current') === 'true')?.textContent).toContain('Un')
     await user.click(rows.find((r) => r.textContent?.startsWith('Tuz'))!)
     await waitFor(() => expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|salt|range_min|null'))

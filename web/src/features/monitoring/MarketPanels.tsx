@@ -22,9 +22,11 @@ export interface MarketPanelsProps {
   /** The product key in the URL; null opens the default product. */
   productKey: string | null
   onProductChange: (productKey: string) => void
+  /** Its own product select; off where the page's selection row already chooses the product (/monitoring). */
+  productSelect?: boolean
 }
 
-export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps) {
+export function MarketPanels({ productKey, onProductChange, productSelect = true }: MarketPanelsProps) {
   const catalogueQ = useObservationCatalogue()
   const source = regionalSource(catalogueQ.data ?? [])
   const key = source ? pickProductKey(source.dataset, productKey) : undefined
@@ -116,6 +118,7 @@ export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps)
               : undefined
           }
           actions={
+            productSelect && (
             <Select
               label="Tovar"
               options={options}
@@ -127,6 +130,7 @@ export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps)
               }}
               className={styles.productSelect}
             />
+            )
           }
           footer={
             result ? (
