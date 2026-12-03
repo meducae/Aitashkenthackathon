@@ -29,7 +29,6 @@
   border: 0;
   border-radius: var(--tz-radius-dialog);
   background: var(--tz-color-surface);
-  box-shadow: var(--tz-shadow-overlay);
   outline: none;
   overflow: hidden;
 }

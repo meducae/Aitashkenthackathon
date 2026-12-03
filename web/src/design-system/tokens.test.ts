@@ -20,7 +20,9 @@ describe('workspace tokens (directive 08)', () => {
     expect(px('--tz-radius-composer')).toBe('28')
     expect(root).toMatch(/--tz-radius-panel:\s*var\(--tz-radius-xl\)/)
     expect(root).toMatch(/--tz-radius-dialog:\s*var\(--tz-radius-xl\)/)
-    expect(root).toMatch(/--tz-radius-button:\s*var\(--tz-radius-md\)/)
+    // Buttons keep 12 px, now through the control role (directive 15 §11): button → control → md.
+    expect(root).toMatch(/--tz-radius-button:\s*var\(--tz-radius-control\)/)
+    expect(root).toMatch(/--tz-radius-control:\s*var\(--tz-radius-md\)/)
     expect(block("html[data-surface='workspace']")).not.toMatch(/--tz-radius-/)
   })
 
@@ -94,6 +96,13 @@ describe('token contrast (WCAG 2.2 AA, the ratios recorded in docs/design/DESIGN
     ['--tz-shell-text-2', '--tz-shell-bg'],
     ['--tz-shell-text-2', '--tz-shell-hover'],
     ['--tz-shell-text-2', '--tz-shell-active'],
+    // The role colours of directive 15 §11: the second surface and the interactive states.
+    ['--tz-color-ink', '--tz-color-surface-2'],
+    ['--tz-color-ink-3', '--tz-color-surface-2'],
+    ['--tz-color-ink-3', '--tz-color-hover'],
+    ['--tz-color-ink-3', '--tz-color-pressed'],
+    ['--tz-color-ink', '--tz-color-selected'],
+    ['--tz-color-primary', '--tz-color-selected'],
   ]
   it.each(TEXT)('%s on %s reaches 4.5:1', (fg, bg) => {
     expect(contrast(resolve(fg, root), resolve(bg, root))).toBeGreaterThanOrEqual(4.5)
@@ -104,11 +113,46 @@ describe('token contrast (WCAG 2.2 AA, the ratios recorded in docs/design/DESIGN
     ['--tz-color-border-strong', '--tz-color-canvas'],
     ['--tz-color-border-strong', '--tz-color-surface-sunken'],
     ['--tz-color-border-hover', '--tz-color-surface'],
+    // The Notice glyph on its tint, with no tile behind it (directive 15 §4); the other tones are text pairs above.
+    ['--tz-color-info', '--tz-color-info-soft'],
     ['--tz-shell-accent', '--tz-shell-bg'],
     ['--tz-shell-accent', '--tz-shell-active'],
   ]
   it.each(NON_TEXT)('%s on %s reaches 3:1 (control edges, focus and markers)', (fg, bg) => {
     expect(contrast(resolve(fg, root), resolve(bg, root))).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('role tokens (directive 15 §11, agreed with simweb on 2026-12-04)', () => {
+  const root = block(':root')
+  const exchange = block("[data-surface='exchange']")
+  const RADII = ['floating', 'control', 'inspector', 'tag', 'dialog', 'table', 'chart']
+  const COLOURS = ['--tz-color-surface-2', '--tz-color-hover', '--tz-color-pressed', '--tz-color-selected', '--tz-color-separator']
+
+  it.each(RADII)('defines --tz-radius-%s', (role) => {
+    expect(root).toMatch(new RegExp(`\\n\\s*--tz-radius-${role}:`))
+  })
+
+  it('keeps the older names as aliases with their values', () => {
+    for (const old of ['button', 'input', 'search']) expect(root).toMatch(new RegExp(`--tz-radius-${old}: var\\(--tz-radius-control\\);`))
+    expect(root).toMatch(/--tz-radius-control: var\(--tz-radius-md\);/)
+    expect(resolve('--tz-color-surface-sunken', root)).toBe(resolve('--tz-color-surface-2', root))
+    expect(resolve('--tz-color-surface-hover', root)).toBe(resolve('--tz-color-hover', root))
+    expect(resolve('--tz-color-border-subtle', root)).toBe(resolve('--tz-color-separator', root))
+  })
+
+  // A custom property inherits its computed value: an alias declared only on :root would carry the light value into
+  // the dark exchange scope, so that scope declares every role colour itself.
+  it.each(COLOURS)('declares %s again in the dark exchange scope', (name) => {
+    expect(exchange).toMatch(new RegExp(`\\n\\s*${name}:`))
+  })
+
+  it.each([
+    ['--tz-color-ink-3', '--tz-color-hover'],
+    ['--tz-color-ink-3', '--tz-color-pressed'],
+    ['--tz-color-primary', '--tz-color-selected'],
+  ])('%s on %s reaches 4.5:1 in the dark exchange scope', (fg, bg) => {
+    expect(contrast(resolve(fg, exchange), resolve(bg, exchange))).toBeGreaterThanOrEqual(4.5)
   })
 })
 

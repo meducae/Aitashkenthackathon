@@ -19,17 +19,14 @@ Owners follow platform/v1's merge history and `var/directives/f2-plan.md`.
 | card-like container |  |  | 88 |  |
 | drop shadow | 2 |  |  |  |
 | fade mask |  |  |  | 1 |
-| glow (radial gradient) | 1 |  |  |  |
-| gradient token | 1 |  |  |  |
 | halo ring |  |  | 1 |  |
-| icon background | 1 |  |  |  |
 | inset rule |  |  |  | 6 |
 | large figure |  |  | 2 |  |
 | pattern |  |  |  | 2 |
-| pill |  |  | 17 |  |
-| raw radius |  | 5 |  |  |
-| shadow token (renders none) |  | 6 |  |  |
-| **all** | **5** | **11** | **145** | **9** |
+| pill |  |  | 16 |  |
+| raw radius |  | 4 |  |  |
+| shadow token (renders none) |  | 2 |  |  |
+| **all** | **2** | **6** | **144** | **9** |
 
 | Owner | violation | cleanup | review | functional |
 |---|---:|---:|---:|---:|
@@ -40,10 +37,10 @@ Owners follow platform/v1's merge history and `var/directives/f2-plan.md`.
 | fiscal |  |  | 11 |  |
 | hypweb |  |  | 24 | 2 |
 | intl |  |  | 2 |  |
-| landing | 3 | 5 | 53 | 2 |
-| simweb |  | 2 | 18 | 1 |
+| landing |  |  | 52 | 2 |
+| simweb |  | 1 | 17 |  |
 | surveillance |  |  | 1 |  |
-| web |  | 1 | 8 |  |
+| web |  | 2 | 9 | 1 |
 
 ## Corner tokens in use (§11 shape hierarchy)
 
@@ -53,14 +50,14 @@ Owners follow platform/v1's merge history and `var/directives/f2-plan.md`.
 | `--tz-radius-panel` | 33 |
 | `--tz-radius-sm` | 27 |
 | `--tz-radius-md` | 23 |
-| `--tz-radius-round` | 14 |
+| `--tz-radius-round` | 13 |
 | `--tz-radius-card` | 8 |
 | `--tz-radius-lg` | 6 |
 | `--tz-radius-input` | 5 |
 | `--tz-radius-dialog` | 4 |
+| `--tz-radius-none` | 4 |
 | `--tz-radius-pill` | 4 |
 | `--tz-radius-xl` | 4 |
-| `--tz-radius-none` | 3 |
 | `--tz-radius-tag` | 3 |
 | `--tz-radius-1` | 2 |
 | `--tz-radius-button` | 2 |
@@ -232,25 +229,7 @@ Owners follow platform/v1's merge history and `var/directives/f2-plan.md`.
 
 ## landing
 
-### violation (3)
-
-| Where | Rule | Selector | Value |
-|---|---|---|---|
-| `design-system/components/Notice/Notice.module.css:36` | icon background | `.icon` | `background: var(--notice-accent)` |
-| `design-system/tokens.css:119` | gradient token | `:root` | `--tz-gradient-brand: linear-gradient(to bottom, var(--tz-brand-green) 0 50%, var(--tz-brand-blue) 50% 100%)` |
-| `features/mezon/Mezon.module.css:20` | glow (radial gradient) | `.model` | `radial-gradient(closest-side, var(--mezon-light), transparent)` |
-
-### cleanup (5)
-
-| Where | Rule | Selector | Value |
-|---|---|---|---|
-| `components/SiteChrome.css:98` | raw radius | `.public-light .eyebrow::before` | `1px` |
-| `design-system/components/Dialog/Dialog.module.css:32` | shadow token (renders none) | `.modal` | `var(--tz-shadow-overlay)` |
-| `design-system/components/Field/Listbox.module.css:35` | shadow token (renders none) | `.popover` | `var(--tz-shadow-overlay)` |
-| `design-system/components/Toaster/Toaster.module.css:37` | shadow token (renders none) | `.toast` | `var(--tz-shadow-overlay)` |
-| `design-system/components/VisuallyHidden/VisuallyHidden.module.css:25` | shadow token (renders none) | `.focusable:focus, .focusable:focus-within` | `var(--tz-shadow-overlay)` |
-
-### review (53)
+### review (52)
 
 | Where | Rule | Selector | Value |
 |---|---|---|---|
@@ -259,12 +238,11 @@ Owners follow platform/v1's merge history and `var/directives/f2-plan.md`.
 | `design-system/components/Button/Button.module.css:7` | card-like container | `.button` | `var(--button-bg) · var(--tz-border-width) solid var(--button-border) · var(--tz-radius-md)` |
 | `design-system/components/Checkbox/Checkbox.module.css:11` | card-like container | `.box` | `var(--tz-color-surface) · 1.5px solid var(--tz-color-border-strong) · var(--tz-radius-xs)` |
 | `design-system/components/ChoiceChips/ChoiceChips.module.css:23` | card-like container | `.chip` | `var(--tz-color-surface-sunken) · var(--tz-border-width) solid var(--tz-color-border) · var(--tz-radius-chip)` |
-| `design-system/components/Dialog/Dialog.module.css:135` | pill | `.emblem` | `var(--tz-radius-round)` |
-| `design-system/components/Dialog/Dialog.module.css:157` | pill | `.header > button:last-child` | `var(--tz-radius-round)` |
+| `design-system/components/Dialog/Dialog.module.css:134` | pill | `.emblem` | `var(--tz-radius-round)` |
+| `design-system/components/Dialog/Dialog.module.css:156` | pill | `.header > button:last-child` | `var(--tz-radius-round)` |
 | `design-system/components/Field/Field.module.css:43` | card-like container | `.input, .group` | `var(--tz-color-surface) · var(--tz-border-width) solid var(--tz-color-border-strong) · var(--tz-radius-md)` |
 | `design-system/components/Field/Listbox.module.css:29` | card-like container | `.popover` | `var(--tz-color-surface) · var(--tz-border-width) solid var(--tz-color-border) · var(--tz-radius-lg)` |
-| `design-system/components/Notice/Notice.module.css:2` | card-like container | `.notice` | `var(--notice-soft) · var(--tz-border-width) solid color-mix(in srgb, var(--notice-accent) 18%, transparent) · ` |
-| `design-system/components/Notice/Notice.module.css:35` | pill | `.icon` | `var(--tz-radius-round)` |
+| `design-system/components/Notice/Notice.module.css:5` | card-like container | `.notice` | `var(--notice-soft) · var(--tz-border-width) solid color-mix(in srgb, var(--notice-accent) 18%, transparent) · ` |
 | `design-system/components/PageHeader/PageHeader.module.css:28` | pill | `.eyebrow` | `var(--tz-radius-pill)` |
 | `design-system/components/PermissionDenied/PermissionDenied.module.css:2` | card-like container | `.schematic` | `var(--tz-color-surface-sunken) · var(--tz-border-width) solid var(--tz-color-border) · var(--tz-radius-md)` |
 | `design-system/components/PermissionDenied/PermissionDenied.module.css:32` | card-like container | `.lock` | `var(--tz-color-surface) · var(--tz-border-width) solid var(--tz-color-border-strong) · var(--tz-radius-round)` |
@@ -317,14 +295,13 @@ Owners follow platform/v1's merge history and `var/directives/f2-plan.md`.
 
 ## simweb
 
-### cleanup (2)
+### cleanup (1)
 
 | Where | Rule | Selector | Value |
 |---|---|---|---|
-| `workspace/terminal/TerminalLayout.module.css:321` | raw radius | `.splitter::after` | `1px` |
 | `workspace/WorkspaceLayout.module.css:206` | raw radius | `.navMarker` | `1px` |
 
-### review (18)
+### review (17)
 
 | Where | Rule | Selector | Value |
 |---|---|---|---|
@@ -341,17 +318,10 @@ Owners follow platform/v1's merge history and `var/directives/f2-plan.md`.
 | `features/simulator/Simulator.module.css:854` | card-like container | `.scenarioControls` | `var(--tz-color-surface) · 1px solid var(--tz-color-border) · var(--tz-radius-md)` |
 | `features/simulator/Simulator.module.css:919` | auto-fill tile grid | `.summaryFigures` | `repeat(auto-fit, minmax(11rem, 1fr))` |
 | `workspace/RouteError.module.css:1` | card-like container | `.root` | `var(--tz-color-surface) · 1px solid var(--tz-color-border) · var(--tz-radius-sm)` |
-| `workspace/terminal/TerminalLayout.module.css:171` | card-like container | `.panel` | `var(--tz-color-surface) · var(--tz-border-width) solid var(--tz-color-border) · var(--tz-radius-sm)` |
 | `workspace/WorkspaceHome.module.css:23` | card-like container | `.panel` | `var(--tz-color-surface) · 1px solid var(--tz-color-border) · var(--tz-radius-panel)` |
 | `workspace/WorkspaceLayout.module.css:354` | card-like container | `.menuButton` | `var(--tz-color-surface) · 1px solid var(--tz-color-border-strong) · var(--tz-radius-md)` |
 | `workspace/WorkspaceLayout.module.css:371` | card-like container | `.accountButton` | `var(--tz-color-surface) · 1px solid var(--tz-color-border-strong) · var(--tz-radius-md)` |
 | `workspace/WorkspaceLayout.module.css:393` | card-like container | `.accountMenu` | `var(--tz-color-surface) · 1px solid var(--tz-color-border-strong) · var(--tz-radius-popover)` |
-
-### functional (1)
-
-| Where | Rule | Selector | Value |
-|---|---|---|---|
-| `workspace/terminal/TerminalLayout.module.css:149` | inset rule | `.mode[data-current]` | `inset 0 -2px 0 var(--tz-color-primary)` |
 
 ## surveillance
 
@@ -363,13 +333,14 @@ Owners follow platform/v1's merge history and `var/directives/f2-plan.md`.
 
 ## web
 
-### cleanup (1)
+### cleanup (2)
 
 | Where | Rule | Selector | Value |
 |---|---|---|---|
 | `charts/price/PriceChart.module.css:85` | raw radius | `.swatch` | `1px` |
+| `workspace/terminal/TerminalLayout.module.css:321` | raw radius | `.splitter::after` | `1px` |
 
-### review (8)
+### review (9)
 
 | Where | Rule | Selector | Value |
 |---|---|---|---|
@@ -381,3 +352,10 @@ Owners follow platform/v1's merge history and `var/directives/f2-plan.md`.
 | `features/monitoring/MonitoringPage.module.css:187` | auto-fill tile grid | `.focusList` | `repeat(auto-fill, minmax(18rem, 1fr))` |
 | `features/monitoring/MonitoringPage.module.css:194` | card-like container | `.focusCard` | `var(--tz-color-surface) · var(--tz-border-width) solid var(--tz-color-border) · var(--tz-radius-sm)` |
 | `features/terminal/ChartsTerminal.module.css:130` | card-like container | `.mover` | `var(--tz-color-surface) · 1px solid var(--tz-color-border) · var(--tz-radius-xs)` |
+| `workspace/terminal/TerminalLayout.module.css:171` | card-like container | `.panel` | `var(--tz-color-surface) · var(--tz-border-width) solid var(--tz-color-border) · var(--tz-radius-sm)` |
+
+### functional (1)
+
+| Where | Rule | Selector | Value |
+|---|---|---|---|
+| `workspace/terminal/TerminalLayout.module.css:149` | inset rule | `.mode[data-current]` | `inset 0 -2px 0 var(--tz-color-primary)` |

@@ -31,6 +31,7 @@ const OWNERS = [
   ['features/method/', 'landing'],
   ['features/proof/', 'landing'],
   ['workspace/', 'simweb'],
+  ['workspace/terminal/', 'web'], // the exchange terminal's layout (simweb, 2026-12-04)
   ['features/simulator/', 'simweb'],
   ['features/admin/', 'simweb'],
   ['features/monitoring/', 'web'],

@@ -1,7 +1,9 @@
-/* A notice is a soft tinted card: the tone tints the block and fills a round glyph, the text stays ink. */
+/*
+ * A notice is a soft tinted block: the tone tints it and colours its glyph, the text stays ink. The glyph has no
+ * filled tile behind it (directive 15 §4: no icon backgrounds).
+ */
 .notice {
   --notice-accent: var(--tz-color-info);
-  --notice-on-accent: var(--tz-color-on-primary);
   --notice-soft: var(--tz-color-info-soft);
 
   display: grid;
@@ -29,12 +31,8 @@
 }
 
 .icon {
-  box-sizing: content-box;
-  margin: var(--tz-space-3) 0 var(--tz-space-3) var(--tz-space-3);
-  padding: 0.375rem;
-  border-radius: var(--tz-radius-round);
-  background: var(--notice-accent);
-  color: var(--notice-on-accent);
+  margin: var(--tz-space-3) 0 var(--tz-space-3) var(--tz-space-4);
+  color: var(--notice-accent);
 }
 
 .body {

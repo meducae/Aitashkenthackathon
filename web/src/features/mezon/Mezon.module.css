@@ -1,7 +1,8 @@
 /*
  * Mezon's row: the model's square box and, in Dalil tayyor, the «Dalilni ochish» button beside it. Tokens only. The
- * box reserves its exact square so nothing shifts when the 3D scene takes over from the poster. Its soft cobalt light
- * is the "blue light of the mascot's area" of directive 12 §1, a little stronger when the evidence is ready.
+ * box reserves its exact square so nothing shifts when the 3D scene takes over from the poster. It has no background:
+ * directive 15 §4 removed the soft radial light (a glow) that sat behind the model; the model's own lit parts show
+ * its state.
  */
 .mezon {
   display: inline-flex;
@@ -11,20 +12,12 @@
 }
 
 .model {
-  --mezon-light: color-mix(in oklab, var(--tz-color-primary) 10%, transparent);
   position: relative;
   flex: none;
   width: var(--mezon-size);
   height: var(--mezon-size);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--mezon-light), transparent);
   pointer-events: none;
   user-select: none;
-  transition: background var(--tz-motion-panel) var(--tz-ease-standard);
-}
-
-.mezon[data-mezon-state='dalil_tayyor'] .model {
-  --mezon-light: color-mix(in oklab, var(--tz-color-primary) 18%, transparent);
 }
 
 .poster,
