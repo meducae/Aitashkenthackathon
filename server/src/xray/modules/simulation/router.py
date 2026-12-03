@@ -40,6 +40,7 @@ from xray.modules.simulation.results import (
     observations_page,
     run_cards,
     run_paths,
+    run_price_unit,
     run_results,
 )
 from xray.modules.simulation.runs import RunList, ScenarioSpecIn, ScenarioWithMechanisms
@@ -146,7 +147,8 @@ def get_results(
     _: Principal = Depends(require(READ)),
     conn: Connection = DB,
 ) -> AnalyticResult:
-    return run_results(runs.get_run_row(conn, run_id), q)
+    row = runs.get_run_row(conn, run_id)
+    return run_results(row, q, unit=run_price_unit(conn, row))
 
 
 class PathsQuery(StrictModel):
@@ -187,7 +189,7 @@ def compare(
     req: CompareRequest, _: Principal = Depends(require(READ)), conn: Connection = DB
 ) -> AnalyticResult:
     base, scen = runs.runs_for_compare(conn, _uuid(req.baseline_run_id), _uuid(req.scenario_run_id))
-    return compare_runs(base, scen, req)
+    return compare_runs(base, scen, req, unit=run_price_unit(conn, scen))
 
 
 @router.get("/simulation/runs/{run_id}/consumer-impact", response_model=AnalyticResult)
@@ -200,7 +202,7 @@ def get_consumer_impact(
     scenario, baseline = runs.pair_rows(conn, run_id)
     if scenario["status"] != "succeeded" or (baseline is not None and baseline["status"] != "succeeded"):
         baseline = None
-    return consumer_impact(scenario, baseline, q)
+    return consumer_impact(scenario, baseline, q, unit=run_price_unit(conn, scenario))
 
 
 @router.get("/simulation/parameters", response_model=ParameterSetOut)

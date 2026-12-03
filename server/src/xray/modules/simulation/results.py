@@ -13,7 +13,7 @@ from uuid import UUID
 import numpy as np
 import pandas as pd
 from pydantic import Field
-from sqlalchemy import Connection
+from sqlalchemy import Connection, select
 
 from xray.contracts.analytics import StrictModel
 from xray.contracts.results import (
@@ -29,6 +29,7 @@ from xray.contracts.simulation import ScenarioSpecV1
 from xray.core.errors import UnprocessableData
 from xray.core.schemas import ApiModel, DataContext, Eligibility, Provenance
 from xray.core.timeutil import utcnow
+from xray.db.schema import sim
 from xray.modules.screening.signals.common import col, table
 from xray.modules.simulation.artifacts import open_artifact
 from xray.modules.simulation.runs import get_run_row, get_scenario_row, scenario_for_baseline, split_spec
@@ -141,6 +142,55 @@ RUN_METHOD = MethodInfo(
 )
 
 
+GENERIC_PRICE_UNIT = "so‘m/birlik"
+
+
+def _summary_unit(run_row: dict[str, Any]) -> str | None:
+    unit = (run_row.get("summary") or {}).get("unit")
+    return unit if isinstance(unit, str) and unit else None
+
+
+def row_unit(run_row: dict[str, Any]) -> str:
+    """The price unit a run records in its summary (the showcase does), else so‘m/birlik. Labels only."""
+    return _summary_unit(run_row) or GENERIC_PRICE_UNIT
+
+
+def unit_for_products(records: list[dict[str, Any]], products: list[str]) -> str:
+    """The one unit that a parameter set gives the price levels of all the products (price_level:<product>, else the
+    generic price_level), else so‘m/birlik when they differ."""
+    by_name = {r.get("name"): r.get("unit") for r in records if isinstance(r, dict)}
+    generic = by_name.get("price_level") or GENERIC_PRICE_UNIT
+    units = {by_name.get(f"price_level:{p}") or generic for p in products}
+    return units.pop() if len(units) == 1 else GENERIC_PRICE_UNIT
+
+
+def run_price_unit(conn: Connection, run_row: dict[str, Any]) -> str:
+    """The unit of a run's prices, for labels only: the summary's unit, else the unit its parameter set gives the
+    price levels of its products (a calibrated set carries so‘m/kg), else so‘m/birlik."""
+    recorded = _summary_unit(run_row)
+    if recorded:
+        return recorded
+    set_id = (run_row.get("summary") or {}).get("parameter_set_id")
+    if not set_id:
+        return GENERIC_PRICE_UNIT
+    records = conn.execute(
+        select(sim.parameter_sets.c.parameters).where(sim.parameter_sets.c.id == UUID(str(set_id)))
+    ).scalar_one_or_none()
+    stored = conn.execute(
+        select(sim.scenarios.c.spec).where(sim.scenarios.c.id == run_row["scenario_id"])
+    ).scalar_one_or_none()
+    if not records or stored is None:
+        return GENERIC_PRICE_UNIT
+    spec, _ = split_spec(stored)
+    return unit_for_products(list(records), list(spec.products))
+
+
+def quantity_unit(price_unit: str) -> str:
+    """The quantity unit that goes with a price unit: so‘m/kg → kg; otherwise birlik."""
+    head, _, tail = price_unit.partition("/")
+    return tail if head == "so‘m" and tail else "birlik"
+
+
 def _require_artifact(row: dict[str, Any]) -> str:
     if row["status"] != "succeeded" or not row.get("artifact_key"):
         raise UnprocessableData("Hisob hali tugallanmagan.", code="run_not_ready")
@@ -221,7 +271,7 @@ def _per_replicate(frame: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
+def run_results(run_row: dict[str, Any], q: ResultsQuery, unit: str | None = None) -> AnalyticResult:
     key = _require_artifact(run_row)
     frame, meta = _product_day(key, q.product_key)
     frame = _period(frame, q.freq)
@@ -246,7 +296,8 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
                 int(part["replicate"].nunique()),
             ]
         )
-    unit = "so‘m/birlik"
+    unit = unit or row_unit(run_row)
+    qunit = quantity_unit(unit)
     columns = [
         col("product_key", ColumnType.string, ColumnRole.identifier, "Mahsulot"),
         col("period", ColumnType.date, ColumnRole.dimension, "Hafta" if q.freq == "week" else "Kun"),
@@ -257,7 +308,7 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
         col("price_wavg_hi", ColumnType.number, ColumnRole.measure, "Narx — 97,5% (replikatsiyalar)", unit),
         col("price_p10", ColumnType.number, ColumnRole.measure, "Agentlar narxi — 10-persentil", unit),
         col("price_p90", ColumnType.number, ColumnRole.measure, "Agentlar narxi — 90-persentil", unit),
-        col("sales", ColumnType.number, ColumnRole.measure, "Simulyatsiya savdosi", "birlik"),
+        col("sales", ColumnType.number, ColumnRole.measure, "Simulyatsiya savdosi", qunit),
         col("expenditure", ColumnType.number, ColumnRole.measure, "Simulyatsiya xarajati", "so‘m"),
         col("cost_mean", ColumnType.number, ColumnRole.measure, "O‘rtacha tannarx", unit),
         col("price_changes", ColumnType.number, ColumnRole.measure, "Narx o‘zgarishlari", "agent-kun"),
@@ -318,7 +369,7 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
         col("price_mean_lo", ColumnType.number, ColumnRole.measure, "Hudud narxi — 2,5%", unit),
         col("price_mean_hi", ColumnType.number, ColumnRole.measure, "Hudud narxi — 97,5%", unit),
         col("n_active", ColumnType.number, ColumnRole.measure, "Faol agentlar", "agent"),
-        col("sales", ColumnType.number, ColumnRole.measure, "Simulyatsiya savdosi", "birlik"),
+        col("sales", ColumnType.number, ColumnRole.measure, "Simulyatsiya savdosi", qunit),
     ]
     crows, ccols = _chain_table(frame, meta["wholesale"], q.freq, unit)
     checks = {r["name"]: r for r in meta["checks"].to_dict("records")}
@@ -335,13 +386,13 @@ def run_results(run_row: dict[str, Any], q: ResultsQuery) -> AnalyticResult:
             name="min_quantity",
             label_uz="Eng kichik miqdor (tekshiruv)",
             value=_num(checks, "min_quantity", "lo"),
-            unit="birlik",
+            unit=qunit,
         ),
         Fact(
             name="inventory_identity_residual",
             label_uz="Zaxira balansi qoldig‘i (max)",
             value=_num(checks, "max_inventory_identity_residual", "hi"),
-            unit="birlik",
+            unit=qunit,
         ),
         Fact(
             name="price_change_frequency",
@@ -461,7 +512,9 @@ def comparability_differences(base_row: dict[str, Any], scen_row: dict[str, Any]
     return out + [f"spec.{k}" for k in SPEC_FIELDS_EQUAL if b.get(k) != s.get(k)]
 
 
-def compare_runs(base_row: dict[str, Any], scen_row: dict[str, Any], req: CompareRequest) -> AnalyticResult:
+def compare_runs(
+    base_row: dict[str, Any], scen_row: dict[str, Any], req: CompareRequest, unit: str | None = None
+) -> AnalyticResult:
     """Scenario minus baseline per product and period, paired by replicate (common random numbers)."""
     for row in (base_row, scen_row):
         _require_artifact(row)
@@ -514,7 +567,7 @@ def compare_runs(base_row: dict[str, Any], scen_row: dict[str, Any], req: Compar
                 int(part["replicate"].nunique()),
             ]
         )
-    unit = "so‘m/birlik"
+    unit = unit or row_unit(scen_row)
     columns = [
         col("product_key", ColumnType.string, ColumnRole.identifier, "Mahsulot"),
         col("period", ColumnType.date, ColumnRole.dimension, "Davr"),
@@ -787,7 +840,7 @@ def run_paths(
         artifact_sha256=row["artifact_sha256"],
         freq=freq,
         base_period=base_period,
-        unit="so‘m/birlik",
+        unit=run_price_unit(conn, row),
         interval_label=interval_label(replicates),
         notes=[NOTE_VIRTUAL, NOTE_NOT_FORECAST, NOTE_MONTE_CARLO],
         paths=points,
