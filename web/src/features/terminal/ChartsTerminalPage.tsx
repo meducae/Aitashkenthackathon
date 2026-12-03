@@ -17,6 +17,7 @@ import { useObservationSeries } from '../goods/api'
 import { FREQ, MARKET_TYPE, seriesRequest, seriesUnit } from '../goods/model'
 import { useObservationCatalogue } from '../monitoring/api'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
+import { episodeNote, useEpisodeMarkers } from '../shared/episodeMarkers'
 import { ResultLimitations } from '../shared/ResultLimitations'
 import { priceRange, priceSeries } from '../shared/seriesChart'
 import { changeText, dateText, directionOf, intervalText, latestChange, MARKET_WATCH_PATH, priceText, TICKER_REGISTRY, tickerGroups, useMarketWatch } from '../ticker/api'
@@ -78,6 +79,11 @@ export default function ChartsTerminalPage() {
       price_type: r.price_type,
       origin: r.group === 'observed' ? null : 'synthetic',
     })
+
+  // The enterprises' increase episodes of this product, as dated events; choosing one selects its enterprise (the
+  // DNA inspector reads it) and the episode.
+  const episodes = useEpisodeMarkers({ datasetId: dataset?.dataset_id, productKey: key?.product_key, priceType, freq: dataset?.freq })
+  const episodesText = episodeNote(episodes.status, episodes.markers.length)
 
   const request = dataset && key && priceType ? seriesRequest(dataset.dataset_id, key.product_key, priceType) : null
   const seriesQ = useObservationSeries(request)
@@ -182,9 +188,15 @@ export default function ChartsTerminalPage() {
           to={state.to}
           onIntervalChange={(range) => update({ range, from: null, to: null })}
           frame={state.frame}
+          markers={episodes.markers}
+          onMarkerSelect={(m) => {
+            const e = episodes.byMarker.get(m.id)
+            if (e) update({ event: m.id, entity: e.entity_id })
+          }}
           height={360}
         />
         <div className={styles.dock}>
+          {episodesText && <p className={styles.muted}>{episodesText}</p>}
           <ResultLimitations result={result} />
           <Disclosure title="Usul" headingLevel={3}>
             <p className={styles.muted}>{result.method.description_uz}</p>

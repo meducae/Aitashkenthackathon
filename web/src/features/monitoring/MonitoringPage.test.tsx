@@ -19,6 +19,9 @@ vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permiss
 vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
+vi.mock('../../charts/PriceChart', () => ({
+  PriceChart: ({ title }: { title: string }) => <div role="img" aria-label={title} />,
+}))
 
 beforeAll(() => installLayoutStubs())
 beforeEach(() => {

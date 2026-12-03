@@ -4,13 +4,16 @@
  * the product key and price type the dataset offers. Nothing is averaged across datasets, price types or classes.
  */
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { problemMessage } from '../../api/client'
 import { PriceChart } from '../../charts/PriceChart'
 import { ResultChart } from '../../charts/ResultChart'
 import { Disclosure, ErrorState, Notice, Select, Skeleton } from '../../design-system/components'
 import { formatDate } from '../../lib/format'
 import type { ChartKind, Range } from '../../workspace/terminal/state'
+import { episodeNote, useEpisodeMarkers } from '../shared/episodeMarkers'
 import { priceRange, priceSeries } from '../shared/seriesChart'
+import { episodeHref } from '../monitoring/model'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
 import { ResultLimitations } from '../shared/ResultLimitations'
 import { HypothesisEntry } from '../hypotheses/entry'
@@ -42,8 +45,12 @@ export function ProductSeries({ dataset, compact = false }: { dataset: Observati
   const seriesQ = useObservationSeries(request)
   const result = seriesQ.data
   const chart = result ? seriesChart(result, `${dataset.dataset_id}:${productKey}:${priceType}`) : null
-  const lines = result && !compact ? priceSeries(result) : null
-  const band = result && !compact ? priceRange(result) : []
+  const lines = result ? priceSeries(result) : null
+  const band = result ? priceRange(result) : []
+  // The enterprises' increase episodes of this product (surveillance datasets only), each opening its series on /uzex.
+  const episodes = useEpisodeMarkers({ datasetId: dataset.dataset_id, productKey, priceType, freq: dataset.freq })
+  const episodesText = episodeNote(episodes.status, episodes.markers.length)
+  const navigate = useNavigate()
   // The unit of the series drawn (its price column); the dataset-level label is null when its keys differ in unit.
   const unit = seriesUnit(result, dataset.price_unit_label)
   // keepPreviousData: the previous series stays while the next one loads; it is dimmed and marked busy meanwhile.
@@ -92,7 +99,12 @@ export function ProductSeries({ dataset, compact = false }: { dataset: Observati
             onKindChange={setKind}
             interval={interval}
             onIntervalChange={setInterval}
-            height={300}
+            markers={episodes.markers}
+            onMarkerSelect={(m) => {
+              const e = episodes.byMarker.get(m.id)
+              if (e) navigate(episodeHref(e, dataset.data_class === 'synthetic_evaluation'))
+            }}
+            height={compact ? 220 : 300}
           />
         ) : (
           <ResultChart descriptor={chart.descriptor} table={chart.table} height={compact ? 200 : 260} />
@@ -104,6 +116,7 @@ export function ProductSeries({ dataset, compact = false }: { dataset: Observati
         ) : (
           <SeriesFacts result={result} />
         )}
+        {episodesText && <p className={styles.muted}>{episodesText}</p>}
         <ResultLimitations result={result} />
       </div>
     )

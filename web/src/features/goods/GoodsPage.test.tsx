@@ -282,9 +282,9 @@ describe('ProductSeries', () => {
 
   it('folds the figures and method in the compact card and keeps the limitations visible', async () => {
     renderCard(true)
-    // The command center's compact card keeps its small ECharts line.
+    // The command center's compact card draws on PriceChart too, shorter.
     expect(await screen.findByRole('img', { name: /Shakar · minimal narx/ })).toBeTruthy()
-    expect(document.querySelector('[data-price-chart]')).toBeNull()
+    expect(priceCharts.at(-1)?.height).toBe(220)
     const toggle = await screen.findByRole('button', { name: 'Usul va ko‘rsatkichlar' })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     // The caveat a reader needs to read the figure stays in view.
