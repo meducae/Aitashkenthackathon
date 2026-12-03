@@ -38,6 +38,7 @@ import { isNoSnapshot, useDatasets, useEpisodes, useOpenCasesForSignals, useSign
 import { PRIORITY } from '../uzex/present'
 import type { Episode, EpisodeQuery, SignalQuery, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
 import { LazyMarketHeatmap, LazyMarketWatchPanel } from '../intl'
+import { LazyMonitoringMap3D } from '../local/spatial/LazyMonitoringMap3D'
 import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
 import {
@@ -187,7 +188,13 @@ export default function MonitoringPage() {
       </Suspense>
       {surveillance && <FocusCards surveillance={surveillance} />}
       <PageGrid>
-        <Region span={12}>
+        {/* The dominant canvas (the user's 13:12 order): the 3D market map of Uzbekistan, the product heatmap beside it. */}
+        <Region span={8}>
+          <Suspense fallback={<Skeleton shape="block" height="22rem" />}>
+            <LazyMonitoringMap3D />
+          </Suspense>
+        </Region>
+        <Region span={4}>
           <LazyMarketHeatmap />
         </Region>
         <MarketPanels productKey={filters.product} onProductChange={(product) => update({ product })} />
