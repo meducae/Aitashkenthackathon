@@ -447,6 +447,25 @@ describe('EntityPage', () => {
     expect(screen.getByText(/USD\/UZS: uzoq muddatli ta’sir \(Σβ\): baholanmadi \(kurs o‘zgarmagan\)/)).toBeTruthy()
   })
 
+  it('states each parameter’s required sample under its observation count', async () => {
+    const profile = {
+      entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
+      window_start: '2025-01-02', window_end: '2025-06-24',
+      parameters: [
+        {
+          parameter_id: 'price_change_frequency', component: 'price_behavior', label_uz: 'Narx o‘zgarishi chastotasi',
+          value: 0.4, unit: 'ulush', method: 'o‘zgargan / yaroqli intervallar', source_dataset: 'retail_shelf',
+          period_start: '2025-01-02', period_end: '2025-06-24', n_obs: 120, coverage: 1,
+          uncertainty: { ci_low: 0.3, ci_high: 0.5 }, validation: {}, model_version: 'market_dna/1.1.0',
+          status: 'observed', note_uz: null, min_n: 10, min_n_basis: 'yaroqli ketma-ket interval',
+        },
+      ],
+    }
+    stubApi((url) => (url.pathname.endsWith('/market-dna/E1') ? { body: [profile] } : routes(url)))
+    renderAt(path)
+    expect(await screen.findByText('kamida 10 ta yaroqli ketma-ket interval')).toBeTruthy()
+  })
+
   it('marks the profile with the history’s stale flag and says when its window is older', async () => {
     const profile = {
       entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',

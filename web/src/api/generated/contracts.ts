@@ -1082,6 +1082,8 @@ export interface DnaParameterOut {
   model_version: string;
   status: "observed" | "estimated" | "assumed_for_simulation" | "not_identifiable";
   note_uz?: string | null;
+  min_n?: number | null;
+  min_n_basis?: string | null;
 }
 export interface Uncertainty {
   se?: number | null;

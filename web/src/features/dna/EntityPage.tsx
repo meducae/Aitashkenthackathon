@@ -408,7 +408,14 @@ function Profile({ profile, h }: { profile: DnaProfileOut | undefined; h: Decisi
                     : '—'}
                 </td>
                 <td>{PARAMETER_STATUS_LABEL[p.status]}</td>
-                <td className={styles.num}>{formatNumber(p.n_obs)}</td>
+                <td className={styles.num}>
+                  {formatNumber(p.n_obs)}
+                  {p.min_n != null && (
+                    <div className={styles.muted}>
+                      kamida {formatNumber(p.min_n)} ta {p.min_n_basis ?? ''}
+                    </div>
+                  )}
+                </td>
                 <td className={styles.wrap}>{p.note_uz ?? ''}</td>
               </tr>
             ))}
