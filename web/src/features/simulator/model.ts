@@ -626,3 +626,50 @@ export function parseVariant(name: string): { base: string; param: string; value
   const m = NAME.exec(name)
   return m ? { base: m[1], param: m[2], value: Number(m[3]) } : null
 }
+
+/**
+ * The observed series a run's calibration took its price level from (calibration/targets.py price_level): the monthly
+ * average market price of the run's observed product, in the dataset the target cites. Null when the run names no
+ * observed product or its calibration has no such target: nothing is guessed. The server keeps those targets under
+ * `targets.levels` (calibration/service.py).
+ */
+export interface ObservedSource {
+  dataset_id: string
+  product_key: string
+  price_type: 'average_market'
+}
+
+export function observedSourceOf(run: RunList, calibration: CalibrationRun | null): ObservedSource | null {
+  const sources = summaryOf(run).observed_sources
+  const key = sources && typeof sources === 'object' ? (sources as Record<string, unknown>).price_level : null
+  if (typeof key !== 'string' || !calibration) return null
+  const targets = (calibration.targets ?? {}) as Record<string, unknown>
+  for (const split of ['levels', 'calibration', 'validation']) {
+    const group = targets[split]
+    const records = group && typeof group === 'object' ? Object.values(group as Record<string, unknown>) : []
+    for (const record of records) {
+      const r = (record ?? {}) as { name?: unknown; dataset_ids?: unknown }
+      const dataset = Array.isArray(r.dataset_ids) ? r.dataset_ids[0] : null
+      if (r.name === `price_level:${key}` && typeof dataset === 'string') return { dataset_id: dataset, product_key: key, price_type: 'average_market' }
+    }
+  }
+  return null
+}
+
+/** A result table's column as dated points (a missing or non-finite value is a gap), for PriceChart. */
+export function pointsOf(
+  table: ResultTable | undefined,
+  time: string,
+  value: string,
+  product: string | null = null,
+): { time: string; value: number | null }[] {
+  if (!table) return []
+  const hasProduct = table.columns.some((c) => c.name === 'product_key')
+  return table.rows
+    .filter((row) => !product || !hasProduct || cellOf(table, row, 'product_key') === product)
+    .map((row) => {
+      const v = cellOf(table, row, value)
+      const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
+      return { time: String(cellOf(table, row, time)).slice(0, 10), value: Number.isFinite(n) ? n : null }
+    })
+}
