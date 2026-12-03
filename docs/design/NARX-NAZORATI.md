@@ -207,6 +207,48 @@ Findings (none blocks a check):
   alone scrolls the checked week into view, instantly, never the page. Re-checked in the browser: scrollLeft 341, with
   «25-noyabr» at the track's right edge. Tested in `DateStrip.test.tsx`.
 
+### 9.2 Live run: the public demo, 2026-12-03 13:08–13:14
+
+The demo was https://xray.86-106-181-114.sslip.io/hududlar, signed in with one tap as «Tahlilchi (hakam)» from
+/kirish. The browser was headless Chrome with reduced motion, at 1440×1000 and 390×900. Screenshots are
+`var/design/accept06/L1.png` and `live-*.png`.
+
+| Check | Live result | Evidence |
+|---|---|---|
+| −83 recomputed from the source rows | **fail: no data** | `?region=1726&district=1726290` shows «Tuman darajasidagi kuzatuv yo‘q» and «Joriy snapshotda narx.stat.uz haftalik tuman narxlari yo‘q…». `GET /api/v1/observations/datasets` lists only `siat_3780` and `uzex_registry_sample`. `GET /api/v1/sources/freshness` gives `narxstat_weekly` status `never`. `GET /api/v1/geographic-markets/observations?dataset_id=narxstat_weekly…` answers 422 `unknown_dataset` (request_id ed2ac1597ebe4ec99a4da2af9e86b3d0). |
+| Another district (Chilonzor) | **fail: no data** | Same cause: no district rows, so there is no map, table or evidence sheet. |
+| Mismatched periods shown openly | **not reachable** | The SIAT panel belongs to the region level, which needs the district rows. |
+| Keyboard only | **not reachable** | The empty state has no product picker, map, strip or table. Tab goes from the navigation to nothing on the page. |
+| Width 390 and 1440 | **pass (empty state only)** | No horizontal page overflow: scrollWidth equals innerWidth (390, 1440). |
+| Data classes | **pass** | The synthetic `uzex_registry_sample` is not shown on /hududlar. |
+
+What fails on live but passes on the session's own stack: every district check. The code is the same (`platform/v1`). The
+live snapshot never received `narxstat_weekly`. The nine narx.stat.uz downloads (§1, `docs/data/NARXSTAT.md`) are not
+in git, and they were never ingested on the server. The fix is a data step on the live stack, which needs the user's
+approval for the live demo: ingest each file with `xray sources ingest <file> --source narxstat_weekly`, then run
+`xray snapshot build --wait`. The page itself behaves as designed without the data: it states what is missing and
+where it comes from.
+
+#### Rerun at 13:16–13:19 after the data step: **all checks pass on live**
+
+The supervisor reported the nine files ingested on the server and snapshot `snp_20261203T081427_e94ec9` built at about
+13:16. `/sources/freshness` then gave `narxstat_weekly` status `fresh`, coverage end 2026-11-23. Same browser and the
+same judge sign-in.
+
+| Check | Live result | Evidence |
+|---|---|---|
+| −83 recomputed from the source rows | **pass** | `?region=1726&district=1726290`: 12 917 so‘m/kg. «Aniq farq: −83.333333333334 so‘m/kg (manba qatorlaridan qayta hisoblangan)». Current row: `narxtahlil-2026-11-25.csv` line 4515, sha256 6da1e8441ca08dd5…. Previous row: `narxtahlil-2026-11-18.csv` line 4522, 943c22bc6791072d…. Both verbatim rows open (`narx_som` 12916.666666666666 and 13000), and the sheet reads «Farq shu ikki manba satridan olingan: 4515-satr 12916.666666666666 − 4522-satr 13000 = −83.333333333334 so‘m/kg». The same lines and hashes as on the session's own stack and in the files. `LY.png` |
+| Another district (Chilonzor) | **pass** | By keyboard, ← on the date strip and then Chilonzor gave `?region=1726&district=1726294&frame=2026-11-16`: 12 400 so‘m/kg, ▼ −200. Current row: `narxtahlil-2026-11-18.csv` line 4523, 943c22bc6791072d…. Previous row: `narxtahlil-2026-11-11.csv` line 4528, 6b814ec2fbefc63c…. Value, file, line and hash changed together. `LK-chilonzor.png` |
+| Mismatched periods shown openly | **pass** | «Davrlar mos emas: bu manba oylik (oxirgi oy okt 2026), tuman narxlari haftalik (tanlangan kuzatuv: 25-noyabr 2026)…». «Davr: manba sanasi 25.11.2026; tahlilda 23.11.2026 dan boshlanadigan hafta». |
+| Keyboard only, reduced motion | **pass** | `prefers-reduced-motion: reduce` true. From `/hududlar`: 28 × Tab to «Toshkent shahri», then Enter. Then 3 × Tab to «Yashnobod: 12 917 so‘m/kg, pasayish, −83 so‘m/kg», then Enter. Then 15 × Tab to the date strip, ←. Then 13 × Shift+Tab to Chilonzor, then Enter. Then 16 × Tab to «Manbadagi satr (o‘zgartirilmagan)», then Enter, which opened it. |
+| Widths 390 and 1440 | **pass** | No horizontal page overflow at either width (scrollWidth = innerWidth). The checked week «25-noyabr» is visible on the date strip at both. `live-390-data.png` |
+| Synthetic label (`?eval=1`) | **pass** | Rewritten to `origin=synthetic`. «Sintetik baholash rejimi» stands above the content, with the district evidence beside it, unmixed. `live-1440-eval2.png` |
+| No external request | **pass** | The Yashnobod and keyboard runs requested nothing outside the demo's own host. |
+
+Noted: one run at about 13:18:30 got a burst of 502s for API calls and the `choropleth` CSS chunk, while the notice still
+rendered. A rerun 30 s later had none. This looks like a short restart on the server, not a page fault. Frame 4
+(«Birjada shakar») stays hidden on live, as designed, because the live snapshot holds no uzex.uz data.
+
 ## 10. 48-hour order (riskiest dependency first)
 
 1. District geometry: done. OSM accepted; COD-AB and geoBoundaries rejected for misfit.

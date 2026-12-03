@@ -339,6 +339,7 @@ describe('block registry', () => {
         <BlockActionsProvider value={{ ask: () => {}, canAsk: true }}>
           <BlockView block={{ type: 'key_metric', label: 'Namunadagi kuzatuvlar', ref: { result_id: 'demo-1', path: 'facts.observations' }, value: 508, format: 'integer', unit: 'kuzatuv', quality_notes: ['Kunlar orasida bo‘shliqlar bor.'] }} />
           <BlockView block={{ type: 'key_metric', label: 'Kuzatuvlar soni', ref: { result_id: SERIES_ID, path: 'facts.observations' }, value: 508, format: 'integer' }} />
+          <BlockView block={{ type: 'key_metric', label: 'Oxirgi narx', ref: { result_id: SERIES_ID, path: 'facts.observations' }, value: 11_920_000, comparison: { result_id: SERIES_ID, path: 'facts.observations' }, comparison_value: 11_895_000, format: 'integer' }} />
         </BlockActionsProvider>
       </QueryClientProvider>,
     )
@@ -346,6 +347,9 @@ describe('block registry', () => {
     expect(within(within(flagged).getByRole('list', { name: 'Ma’lumot sifati' })).getByText('Kunlar orasida bo‘shliqlar bor.')).toBeTruthy()
     expect(within(flagged).getByText('Namuna maʼlumot')).toBeTruthy()
     expect(within(flagged).getByText('Sintetik baholash')).toBeTruthy()
+    // market colours: a comparison gives the value its direction, as an arrow with its label
+    const rising = screen.getByRole('region', { name: 'Oxirgi narx' })
+    expect(within(rising).getByRole('img', { name: 'o‘sdi' })).toBeTruthy()
     const real = screen.getByRole('region', { name: 'Kuzatuvlar soni' })
     await waitFor(() => expect(within(real).getByText('Kuzatilgan · ochiq manba')).toBeTruthy())
     expect(within(real).queryByText('Namuna maʼlumot')).toBeNull()

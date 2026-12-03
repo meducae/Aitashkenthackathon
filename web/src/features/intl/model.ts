@@ -2,6 +2,8 @@
  * Display helpers of the market-watch panel (directive 11 §8, 11.WATCH). Every figure comes from data's read model
  * (GET /observations/market-watch) and the intl benchmark provider; these functions only filter and format.
  */
+import { formatPercent } from '../../lib/format'
+import { EMPTY_TERMINAL_STATE, terminalHref } from '../../workspace/terminal'
 import type { MarketWatchQuery, MarketWatchRow } from '../ticker/types'
 
 export type RegistryChoice = 'all' | 'essential_goods' | 'exchange_listed'
@@ -74,7 +76,52 @@ export function hasBenchmark(rows: readonly MarketWatchRow[]): boolean {
   return rows.some((r) => r.benchmark !== null && r.benchmark !== undefined)
 }
 
+/** The precision a change is shown at (lib/format's formatPercent default). */
+export const PCT_DECIMALS = 1
+
+/** A change whose magnitude rounds to zero at the shown precision ("0,0%") is flat: no colour and no sign. */
+export function isFlat(pct: number): boolean {
+  return Number(Math.abs(pct).toFixed(PCT_DECIMALS)) === 0
+}
+
 /** The direction of a computed change, for the up and down market colours (the sign is printed too: never colour alone). */
 export function direction(pct: number): 'up' | 'down' | 'flat' {
-  return pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat'
+  return isFlat(pct) ? 'flat' : pct > 0 ? 'up' : 'down'
+}
+
+/** A change as shown: signed, or "0,0%" with no sign when it rounds to zero (never "−0,0%"). */
+export function formatChange(pct: number): string {
+  return formatPercent(isFlat(pct) ? 0 : pct, PCT_DECIMALS)
+}
+
+/** One tile per product in a group: its curated primary row when it has one, else its first row. */
+export function oneRowPerProduct(rows: readonly MarketWatchRow[]): MarketWatchRow[] {
+  const byProduct = new Map<string, MarketWatchRow>()
+  for (const row of rows) {
+    const kept = byProduct.get(row.product_id)
+    if (!kept || (!kept.primary && row.primary)) byProduct.set(row.product_id, row)
+  }
+  return [...byProduct.values()]
+}
+
+export const HEAT_STEPS = 4
+
+/**
+ * The colour step of a change, 1 to HEAT_STEPS, relative to the largest absolute change on screen (the scale comes
+ * from the data shown, not from a fixed threshold); 0 for no change.
+ */
+export function heatStep(pct: number, maxAbs: number): number {
+  if (isFlat(pct) || maxAbs <= 0) return 0
+  return Math.min(HEAT_STEPS, Math.max(1, Math.ceil((HEAT_STEPS * Math.abs(pct)) / maxAbs)))
+}
+
+/** The /grafik link of a tile: the terminal's keys for its product, dataset and price type. */
+export function tileHref(row: MarketWatchRow): string {
+  return terminalHref('/grafik', EMPTY_TERMINAL_STATE, {
+    product_id: row.product_id,
+    product_key: row.product_key,
+    dataset_id: row.dataset_id,
+    price_type: row.price_type,
+    market: row.market_type === 'retail' ? 'retail' : 'exchange',
+  })
 }

@@ -1,12 +1,13 @@
 /**
  * A table of a retail analytics result with the server's own column labels and units. Codes (availability states,
  * relations, methods, events, promotion outcomes, signals) get their Uzbek labels; money stays the server's exact
- * value, only grouped for reading.
+ * value, only grouped for reading. Availability states are status badges; the server's price changes (change_pct,
+ * increase_pct) read in the market colours, with the sign and an arrow printed so colour is never the only cue.
  */
-import { useState } from 'react'
-import { Pagination, Table, type TableColumn } from '../../../design-system/components'
+import { useState, type ReactNode } from 'react'
+import { Badge, Pagination, Table, type TableColumn } from '../../../design-system/components'
 import { formatNumber } from '../../../lib/format'
-import { label, type ResultTableData } from './model'
+import { label, STATE, type ResultTableData } from './model'
 import styles from './RetailPage.module.css'
 
 type Row = unknown[]
@@ -22,6 +23,34 @@ function display(name: string, type: string, value: unknown): string {
   }
   if (typeof value === 'number') return formatNumber(value, Number.isInteger(value) ? 0 : 2)
   return String(value)
+}
+
+const STATE_COLUMNS = new Set(['availability_status', 'from_state', 'to_state'])
+/** Price changes the server computed (per cent); nothing is computed here. */
+const CHANGE_COLUMNS = new Set(['change_pct', 'increase_pct'])
+
+function render(name: string, type: string, value: unknown): ReactNode {
+  if (value !== null && value !== undefined && value !== '') {
+    const state = STATE_COLUMNS.has(name) ? STATE[String(value)] : undefined
+    if (state)
+      return (
+        <Badge tone={state.tone} size="sm">
+          {state.label}
+        </Badge>
+      )
+    const n = Number(value)
+    if (CHANGE_COLUMNS.has(name) && Number.isFinite(n) && n !== 0) {
+      const up = n > 0
+      return (
+        <span className={up ? styles.up : styles.down}>
+          <span aria-hidden="true">{up ? '▲' : '▼'} </span>
+          {up ? '+' : '−'}
+          {formatNumber(Math.abs(n), Number.isInteger(n) ? 0 : 1)}
+        </span>
+      )
+    }
+  }
+  return display(name, type, value)
 }
 
 /** Long results page on the client (the rows are already loaded, so the counts are exact). */
@@ -45,7 +74,7 @@ export function RetailTable({
       header: c.unit ? `${c.label_uz}, ${c.unit}` : c.label_uz,
       numeric: c.type === 'integer' || c.type === 'number' || c.type === 'decimal',
       isRowHeader: n === 0,
-      cell: (row: Row) => display(c.name, c.type, row[i]),
+      cell: (row: Row) => render(c.name, c.type, row[i]),
     }))
   const all = rows ?? (table.rows as Row[])
   const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE))

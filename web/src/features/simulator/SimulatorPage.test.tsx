@@ -109,7 +109,10 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     // Each run in the rail says its horizon, replicates and parameter origin in one line.
     const list = screen.getByRole('list', { name: 'Simulyatsiya hisoblari' })
     expect(within(list).getAllByText(/^\d+ kun · \d+ replikatsiya · (kalibrlangan|farazlar)$/).length).toBeGreaterThan(0)
-    // The bench's market response adds the paired difference and the drivers; the price paths are the playback's alone.
+    // The bench opens on observed against simulated; its market response adds the paired difference and the drivers,
+    // and the price paths are the playback's alone.
+    expect(screen.getByRole('tab', { name: 'Kuzatilgan va hisoblangan' }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByRole('tab', { name: 'Bozor javobi' }))
     const response = screen.getByRole('tabpanel')
     expect(await within(response).findByText('Ssenariy − bazaviy narx farqi')).toBeTruthy()
     expect(within(response).queryByText(/narx yo‘li/i)).toBeNull()
@@ -300,7 +303,8 @@ describe('SimulatorPage (recorded calibrated run)', () => {
       return { body: 'items' in body ? { ...body, items: body.items.map(judge) } : judge(body) }
     })
     renderPage()
-    expect(await screen.findByText(label)).toBeTruthy()
+    // The notice and the bench's verdict line both say it.
+    expect((await screen.findAllByText(label)).length).toBeGreaterThan(0)
     expect(screen.getByText(reason)).toBeTruthy()
     expect(screen.getByText('Kalibrlangan to‘plam · eskirgan')).toBeTruthy()
     const list = screen.getByRole('list', { name: 'Simulyatsiya hisoblari' })
@@ -482,6 +486,20 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     expect(observed.textContent).toContain('Kuzatilgan narx: 2 · so‘m/t')
     const q = calls.find((c) => c.url.pathname.endsWith('/observations/series'))!.url.searchParams
     expect([q.get('dataset_id'), q.get('product_key'), q.get('price_type'), q.get('freq')]).toEqual(['siat_3780', 'sugar~62e875a1', 'average_market', 'month'])
+  })
+
+  it('opens on the calibrated showcase when the link names no run, even when a newer run exists', async () => {
+    const showcase = REC.runs.items.filter((r) => r.id === SCENARIO_RUN || r.id === BASELINE_RUN)
+    const newerFirst = { ...REC.runs, items: [...REC.runs.items.filter((r) => !showcase.includes(r)), ...showcase] }
+    stubApi((call) => {
+      const answer = recorded(call)
+      if (!answer || call.method !== 'GET' || !call.url.pathname.endsWith('/simulation/runs') || call.url.searchParams.get('calibrated') === 'true') return answer
+      const page = answer.body as typeof REC.runs
+      const order = newerFirst.items.map((r) => r.id)
+      return { body: { ...page, items: [...page.items].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)) } }
+    })
+    renderPage('/simulyator')
+    expect(await screen.findByRole('region', { name: scenarioName })).toBeTruthy()
   })
 
   it('says so when the run in the link is not listed', async () => {

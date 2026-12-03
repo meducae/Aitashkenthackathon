@@ -330,7 +330,8 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
   const products = runProducts(run)
   const [product, setProduct] = useState<string | null>(products[0] ?? null)
   const [freq, setFreq] = useState<Freq>('week')
-  const [tab, setTab] = useState('response')
+  // Observed against baseline and scenario first: the run's result in context.
+  const [tab, setTab] = useState('observed')
   const [inspecting, setInspecting] = useState(false)
   const baselineId = baseline === 'ready' && pair.baseline ? pair.baseline.id : null
   const runId = done ? run.id : null
@@ -429,6 +430,21 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
               onSelectionChange={setTab}
               items={[
                 {
+                  id: 'observed',
+                  label: 'Kuzatilgan va hisoblangan',
+                  content: (
+                    <ObservedVsSimulated
+                      run={run}
+                      calibration={calibration}
+                      standing={standing}
+                      scenario={sRes.data}
+                      baseline={baselineId ? (bRes.data ?? null) : null}
+                      product={product}
+                      freq={freq}
+                    />
+                  ),
+                },
+                {
                   id: 'response',
                   label: 'Bozor javobi',
                   content: (
@@ -442,21 +458,6 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
                       )}
                       <Limitations notes={sRes.data?.quality?.limitations ?? []} />
                     </div>
-                  ),
-                },
-                {
-                  id: 'observed',
-                  label: 'Kuzatilgan va hisoblangan',
-                  content: (
-                    <ObservedVsSimulated
-                      run={run}
-                      calibration={calibration}
-                      standing={standing}
-                      scenario={sRes.data}
-                      baseline={baselineId ? (bRes.data ?? null) : null}
-                      product={product}
-                      freq={freq}
-                    />
                   ),
                 },
                 { id: 'impact', label: 'Iste’molchiga ta’sir', content: <ImpactPanel scenarioRunId={run.id} hasBaseline={baselineId !== null} /> },

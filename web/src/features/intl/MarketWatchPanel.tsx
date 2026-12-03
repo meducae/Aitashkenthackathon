@@ -18,10 +18,9 @@ import { Panel } from '../../design-system/layout'
 import { formatDate, formatDecimalString, formatPercent } from '../../lib/format'
 import { UZBEKISTAN_REGIONS, regionBySoato } from '../local/regions'
 import { DataClassBadge } from '../shared/DataClassBadge'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { getJson, problemMessage } from '../../api/client'
-import { MARKET_WATCH_PATH } from '../ticker/api'
-import type { MarketWatchOut, MarketWatchQuery } from '../ticker/types'
+import { problemMessage } from '../../api/client'
+import type { MarketWatchQuery } from '../ticker/types'
+import { useWatch } from './api'
 import type { MarketWatchGroup, MarketWatchRow } from '../ticker/types'
 import {
   DEFAULT_FILTERS,
@@ -33,6 +32,7 @@ import {
   type WatchFilters,
   direction,
   firstChange,
+  formatChange,
   hasBenchmark,
   matchesSearch,
   watchQuery,
@@ -122,19 +122,6 @@ export function MarketWatchBody({ filters, onFilters, extraQuery, ...rowProps }:
       )}
     </div>
   )
-}
-
-/**
- * The read model under the ticker's cache key (one request per view), keeping the previous rows on screen while a new
- * filter or selection is fetched, so the list never flashes empty.
- */
-function useWatch(query: MarketWatchQuery) {
-  return useQuery({
-    queryKey: ['observations', 'market-watch', query],
-    queryFn: () => getJson<MarketWatchOut>(MARKET_WATCH_PATH, { ...query }),
-    staleTime: 60_000,
-    placeholderData: keepPreviousData,
-  })
 }
 
 /** The body with its own filters (a page outside the terminal): a row's product goes to `onSelectProduct`. */
@@ -275,7 +262,7 @@ function Row({
       <td className={styles.num}>
         {change ? (
           <span className={styles.change} data-direction={direction(change.pct)}>
-            {formatPercent(change.pct)}
+            {formatChange(change.pct)}
           </span>
         ) : (
           '—'

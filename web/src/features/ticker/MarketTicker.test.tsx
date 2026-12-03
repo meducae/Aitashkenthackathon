@@ -47,6 +47,20 @@ describe('MarketTickerView', () => {
     expect(item(/^Un \(Bug‘doy uni \(oliy nav\)\): /)).toBeTruthy()
   })
 
+  it('dims a row whose source stopped reporting, says so, and puts it after the current ones', () => {
+    const data = structuredClone(retail)
+    const rows = data.groups[0].rows.filter((r) => r.primary)
+    const sugar = rows.find((r) => r.product_label === 'Shakar')!
+    sugar.coverage = { ...sugar.coverage, stale: true, note: 'oxirgi kuzatuv 2021' }
+    render(<MarketTickerView data={data} onSelect={() => undefined} />)
+    const stale = item(/^Shakar: /)
+    expect(stale.closest('li')!.hasAttribute('data-stale')).toBe(true)
+    expect(stale.textContent).toContain('eskirgan')
+    expect(stale.getAttribute('title')).toContain('Eskirgan: manba yangi kuzatuv bermayapti (oxirgi kuzatuv 2021).')
+    expect(items().at(-1)).toBe(stale)
+    expect(document.querySelectorAll('li[data-stale]')).toHaveLength(1) // only that row
+  })
+
   it('shows a selected dataset’s rows instead, at their own grain', () => {
     render(<MarketTickerView data={retail} datasetId="siat_3780" onSelect={() => undefined} />)
     expect(items()).toHaveLength(10)

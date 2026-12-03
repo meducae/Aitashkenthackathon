@@ -88,6 +88,8 @@ describe('HypothesesPage', () => {
     const matrix = await screen.findByRole('region', { name: 'Gipotezalar jadvali' }, WAIT)
     const rows = within(matrix).getAllByRole('row').slice(1)
     expect(rows).toHaveLength(5)
+    // The event's rise carries the market's up colour; the sign stays in the text.
+    expect(screen.getAllByText('+12,00%').every((e) => e.getAttribute('data-direction') === 'up')).toBe(true)
     const h03 = rows.find((r) => r.textContent?.includes('H03')) as HTMLElement
     expect(within(h03).getByText('Ma’lumot yetarli emas')).toBeTruthy()
     // No assessment for a hypothesis that was not evaluated: missing data is not evidence against it.

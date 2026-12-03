@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RunEvent } from '../../api/generated/contracts'
 import recorded from './fixtures/real_stack.sse?raw'
-import { blockResultIds, connectionFailed, reduceRun, startRun, turnResultIds } from './model'
+import { blockResultIds, connectionFailed, metricDirection, reduceRun, startRun, turnResultIds } from './model'
 import { parseSse, toRunEvent } from './sse'
 
 async function* chunks(text: string, sizes: number[]): AsyncGenerator<string> {
@@ -118,5 +118,15 @@ describe('blockResultIds', () => {
         factors: [{ factor: 'kurs', status: 'tested', text: '...', refs: [{ result_id: 'd' }, { result_id: 'd' }] }],
       }),
     ).toEqual(['d'])
+  })
+})
+
+describe('a key metric’s direction (market colours)', () => {
+  it('compares the two server-resolved values and derives no number', () => {
+    expect(metricDirection('11920000', '11895000')).toBe('up')
+    expect(metricDirection(9.5, 10)).toBe('down')
+    expect(metricDirection(3, 3)).toBe('flat')
+    expect(metricDirection(null, 3)).toBeNull()
+    expect(metricDirection('n/a', 3)).toBeNull()
   })
 })

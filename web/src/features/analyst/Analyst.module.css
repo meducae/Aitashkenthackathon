@@ -309,9 +309,21 @@
 }
 
 .metricValue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
   color: var(--tz-color-ink);
   font: var(--tz-type-stat);
   font-family: var(--tz-font-numeric);
+}
+
+/* Market colours: the direction against the comparison, with the arrow and its label (never colour alone). */
+.metricValue[data-direction='up'] {
+  color: var(--tz-color-up-text);
+}
+
+.metricValue[data-direction='down'] {
+  color: var(--tz-color-down-text);
 }
 
 .metricComparison {
