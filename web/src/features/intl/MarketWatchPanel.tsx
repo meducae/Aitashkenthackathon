@@ -112,9 +112,7 @@ export function MarketWatchBody({ filters, onFilters, extraQuery, ...rowProps }:
       )}
       {query.data && (
         <p className={styles.foot}>
-          Snapshot {query.data.snapshot_id} · usul {query.data.method.method_id}
-          {query.data.method.version ? ` v${query.data.method.version}` : ''} · hisoblangan{' '}
-          {formatDate(query.data.computed_at)}
+          Snapshot {query.data.snapshot_id} · {query.data.method.method_id} · hisoblangan {formatDate(query.data.computed_at)}
         </p>
       )}
     </div>

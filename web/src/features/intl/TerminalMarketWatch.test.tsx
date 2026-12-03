@@ -60,12 +60,7 @@ describe('TerminalMarketWatch (11.SYNC)', () => {
     expect(screen.queryByText(/Tovar tanlanmagan/)).toBeNull()
     expect(getJson).toHaveBeenCalledWith(
       '/api/v1/observations/market-watch',
-      expect.objectContaining({
-        market: 'retail',
-        region: '1726',
-        origin: 'observed',
-        registry: 'essential_goods',
-      }),
+      expect.objectContaining({ market: 'retail', region: '1726', origin: 'observed', registry: 'essential_goods' }),
     )
   })
 
