@@ -1,5 +1,5 @@
-/* Status tags: soft pills (E-Birja's tinted badges). A tinted wash, a strong label, a glyph and a word, so hue is
-   never alone. */
+/* Status tags (E-Birja's tinted badges): a tinted wash, a strong label, a glyph and a word, so hue is never alone.
+   Their corner is the tag role's, not a pill (directive 15 §4: no repetitive pill-shaped components). */
 .badge {
   --badge-bg: var(--tz-color-surface-sunken);
   --badge-fg: var(--tz-color-ink-2);
@@ -12,7 +12,7 @@
   min-height: 1.5rem;
   padding: 0 var(--tz-space-2);
   border: var(--tz-border-width) solid var(--badge-border);
-  border-radius: var(--tz-radius-pill);
+  border-radius: var(--tz-radius-tag);
   background: var(--badge-bg);
   color: var(--badge-fg);
   font-size: var(--tz-text-xs);

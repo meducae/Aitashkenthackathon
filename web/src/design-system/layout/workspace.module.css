@@ -276,7 +276,7 @@
   min-width: 0;
   border: var(--tz-border-width) solid var(--tz-panel-inspector-border);
   border-top: 2px solid var(--tz-panel-inspector-rule);
-  border-radius: var(--tz-radius-panel);
+  border-radius: var(--tz-radius-inspector);
   background: var(--tz-panel-inspector-bg);
 }
 

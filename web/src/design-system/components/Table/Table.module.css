@@ -23,7 +23,7 @@
   border: var(--tz-border-width) solid var(--tz-color-border);
   border-collapse: separate;
   border-spacing: 0;
-  border-radius: var(--tz-radius-md);
+  border-radius: var(--tz-radius-table);
   background: var(--tz-color-surface);
 }
 
@@ -48,11 +48,11 @@
 
 /* The header band follows the frame's corners (the frame's radius less its hairline). */
 .th:first-child {
-  border-start-start-radius: calc(var(--tz-radius-md) - var(--tz-border-width));
+  border-start-start-radius: calc(var(--tz-radius-table) - var(--tz-border-width));
 }
 
 .th:last-child {
-  border-start-end-radius: calc(var(--tz-radius-md) - var(--tz-border-width));
+  border-start-end-radius: calc(var(--tz-radius-table) - var(--tz-border-width));
 }
 
 .wrapper[data-sticky-header] .th {
@@ -107,11 +107,11 @@ th.cell {
 }
 
 .row:last-child .cell:first-child {
-  border-end-start-radius: calc(var(--tz-radius-md) - var(--tz-border-width));
+  border-end-start-radius: calc(var(--tz-radius-table) - var(--tz-border-width));
 }
 
 .row:last-child .cell:last-child {
-  border-end-end-radius: calc(var(--tz-radius-md) - var(--tz-border-width));
+  border-end-end-radius: calc(var(--tz-radius-table) - var(--tz-border-width));
 }
 
 .wrapper[data-sticky-column] .th:first-child,

@@ -147,6 +147,19 @@ describe('role tokens (directive 15 §11, agreed with simweb on 2026-12-04)', ()
     expect(exchange).toMatch(new RegExp(`\\n\\s*${name}:`))
   })
 
+  it('is taken up by the shared components (D3: tags not pills, near-square tables, inspector corners)', () => {
+    const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
+    const badge = read('./components/Badge/Badge.module.css')
+    expect(badge).toMatch(/border-radius: var\(--tz-radius-tag\);/)
+    expect(badge).not.toMatch(/--tz-radius-(pill|round)/)
+    const table = read('./components/Table/Table.module.css')
+    expect(table).toMatch(/\n\.table \{[^}]*border-radius: var\(--tz-radius-table\);/)
+    expect(table).not.toMatch(/calc\(var\(--tz-radius-md\) - var\(--tz-border-width\)\)/)
+    expect(read('./layout/workspace.module.css')).toMatch(/\n\.inspector \{[^}]*border-radius: var\(--tz-radius-inspector\);/)
+    expect(read('./components/Dialog/Dialog.module.css')).toMatch(/\n\.emblem \{[^}]*\}/)
+    expect(read('./components/Dialog/Dialog.module.css').match(/\n\.emblem \{[^}]*\}/)![0]).not.toMatch(/background|border-radius/)
+  })
+
   it.each([
     ['--tz-color-ink-3', '--tz-color-hover'],
     ['--tz-color-ink-3', '--tz-color-pressed'],
