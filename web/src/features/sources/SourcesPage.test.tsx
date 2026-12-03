@@ -75,14 +75,15 @@ describe('SourcesPage', () => {
   it('lists sources with class, integration state and freshness; the fiscal source is a prerequisite with no data', async () => {
     stubApi()
     renderAt('/manbalar')
-    const fiscal = (await screen.findByText('Soliq: fiskal cheklar')).closest('tr') as HTMLElement
+    const table = await screen.findByRole('table', { name: 'Ma’lumot manbalari' })
+    const fiscal = within(table).getByText('Soliq: fiskal cheklar').closest('tr') as HTMLElement
     expect(within(fiscal).getByText('Ruxsat kutilmoqda')).toBeTruthy()
     expect(within(fiscal).getByText(/GAPS 01\.F7, 01\.D6/)).toBeTruthy()
     expect(within(fiscal).getByText('Ma’lumot yo‘q')).toBeTruthy()
     expect(within(fiscal).getByText('Joriy snapshotda bu manbadan kuzatuv yo‘q.')).toBeTruthy()
     expect(within(fiscal).getByText('0 fayl')).toBeTruthy()
 
-    const cbu = screen.getByText('MB rasmiy kursi').closest('tr') as HTMLElement
+    const cbu = within(table).getByText('MB rasmiy kursi').closest('tr') as HTMLElement
     expect(within(cbu).getByText('Eskirgan')).toBeTruthy()
     expect(within(cbu).getByText('16.10.2026 gacha · 47 kun oldin · kunlik')).toBeTruthy()
     expect(within(cbu).getByText('Muvaffaqiyatli')).toBeTruthy()
@@ -91,6 +92,22 @@ describe('SourcesPage', () => {
     // The note two sources share is shown once, above the table, not in each row.
     expect(screen.getAllByText('Jonli yangilash o‘chirilgan (sinov): ma’lumot saqlangan fayllardan.')).toHaveLength(1)
     expect(screen.getByText('2 manba uchun')).toBeTruthy()
+  })
+
+  it('shows each source’s freshness as a compact row, stale sources first, with its date, cadence and age', async () => {
+    stubApi()
+    renderAt('/manbalar')
+    const board = await screen.findByRole('region', { name: 'Manbalar yangiligi' })
+    const rows = within(board).getAllByRole('listitem')
+    expect(rows[0].getAttribute('data-status')).toBe('stale')
+    expect(within(rows[0]).getByText('MB rasmiy kursi')).toBeTruthy()
+    expect(within(rows[0]).getByText('16.10.2026')).toBeTruthy()
+    expect(within(rows[0]).getByText('kunlik')).toBeTruthy()
+    expect(within(rows[0]).getByText('47 kun')).toBeTruthy()
+    expect(within(rows[0]).getByText('Eskirgan')).toBeTruthy()
+    expect(rows.at(-1)?.getAttribute('data-status')).toBe('never')
+    const stale = rows.filter((r) => r.getAttribute('data-status') === 'stale').length
+    expect(board.querySelector('[data-status="stale"]')?.textContent).toBe(`Eskirgan: ${stale}`)
   })
 
   it('shows the snapshot inventory and a dataset’s quality report in a drawer', async () => {
