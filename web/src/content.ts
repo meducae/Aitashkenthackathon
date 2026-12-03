@@ -2,6 +2,11 @@
 // State Emblem. PRODUCT_NAME is a working title; change it here and it updates everywhere. Copy carries no figures.
 export const PRODUCT_NAME = 'Narxlar skriningi'
 
+/** The product in one sentence, as agreed with the user (docs/PRODUCT.md, 3 Dec 2026). Shown on the sign-in page. */
+export const definition =
+  'Raqobat tahlilchisi uchun ish maydoni: O‘zbekiston tovar bozorlaridagi (birja va chakana) narx harakatini kuzatadi, ' +
+  'iqtisodiy omillar bilan izohlaydi va izohlanmay qolgan, tekshiruvga loyiq holatlarni ustuvorlik tartibida ko‘rsatadi.'
+
 export const nav = [
   { label: 'Metodologiya', href: '/manbalar?tab=usul' },
   { label: 'Ish maydoni', href: '/ish' },

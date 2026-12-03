@@ -5,8 +5,9 @@ import { useAuth } from '../app/auth'
 import { cameFromIntro, FROM_INTRO, FROM_SIGN_IN } from '../app/introHandover'
 import { preloadWorkspace } from '../app/workspaceLoader'
 import { RAIL_COLLAPSED_KEY } from '../workspace/railPrefs'
-import { footer, PRODUCT_NAME } from '../content'
+import { definition, footer, PRODUCT_NAME } from '../content'
 import { prefersReducedMotion } from '../design-system/motion'
+import { DATA_CLASS_LABELS_UZ } from '../features/shared/dataClass'
 import { homeFor } from '../workspace/nav'
 import { EmblemRest } from './EmblemRest'
 import styles from './LoginPage.module.css'
@@ -172,6 +173,13 @@ export function LoginPage() {
         <h1 id="login-title" className={styles.title}>
           Ish maydoniga kirish
         </h1>
+        <p className={styles.definition}>{definition}</p>
+        {/* The three data classes with the labels every screen shows (docs/PRODUCT.md): never mixed in one analysis. */}
+        <p className={styles.classes} data-testid="data-classes">
+          {DATA_CLASS_LABELS_UZ.observed_public} (uzex.uz, narx.stat.uz, SIAT, MB kursi) ·{' '}
+          {DATA_CLASS_LABELS_UZ.synthetic_evaluation} (tashkilotchi namunasi va sinov ma’lumoti) ·{' '}
+          {DATA_CLASS_LABELS_UZ.simulation_output} (raqamli egizak). Sinflar aralashtirilmaydi.
+        </p>
         <p className={styles.lede}>Faqat vakolatli tahlilchi va xodimlar uchun. Har bir kirish audit jurnaliga yoziladi.</p>
         {judges.length > 0 && (
           <section className={styles.judges} aria-labelledby="judges-title">

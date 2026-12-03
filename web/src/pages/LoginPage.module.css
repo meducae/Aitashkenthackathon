@@ -85,6 +85,19 @@
   font: var(--tz-type-h2);
 }
 
+/* What the product is (docs/PRODUCT.md) and its data classes, under the title. */
+.definition {
+  margin: var(--tz-space-3) 0 0;
+  font: var(--tz-type-body);
+  color: var(--tz-color-ink-2);
+}
+
+.classes {
+  margin: var(--tz-space-2) 0 0;
+  font: var(--tz-type-caption);
+  color: var(--tz-color-ink-3);
+}
+
 .lede {
   margin: var(--tz-space-2) 0 var(--tz-space-6);
   font: var(--tz-type-caption);
