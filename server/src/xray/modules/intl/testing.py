@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import random
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -18,7 +19,6 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
-import numpy as np
 
 from xray.modules.intl import demo, seed, snapshot
 from xray.modules.intl.adapters import kz_stat
@@ -132,9 +132,9 @@ class FakeDemoContext:
     anchor: date
     seed: int = 20261203
 
-    def rng(self, *parts: str) -> np.random.Generator:
+    def rng(self, *parts: str) -> random.Random:  # as data's DemoContext.rng (warehouse/build/demo.py)
         digest = hashlib.sha256("|".join((str(self.seed), *parts)).encode()).digest()
-        return np.random.default_rng(int.from_bytes(digest[:8], "big"))
+        return random.Random(int.from_bytes(digest[:8], "big"))  # noqa: S311
 
 
 def _base(con: duckdb.DuckDBPyConnection, domestic: dict[str, dict[date, Decimal]]) -> None:
