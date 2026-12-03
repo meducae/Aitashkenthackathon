@@ -103,6 +103,17 @@ const BASE: PriceChartProps = {
 const primary = () => lc.series.find((s) => s.def !== 'Line' || s.opts.lineVisible !== false)!
 
 describe('PriceChart', () => {
+  it('labels the price axis in the Uzbek number format: a narrow space between thousands, a decimal comma', () => {
+    const { unmount } = render(<PriceChartView {...BASE} />)
+    const axis = (lc.options as { localization: { priceFormatter: (p: number) => string } }).localization.priceFormatter
+    expect(axis(12222712)).toBe('12\u202f222\u202f712')
+    expect(axis(12222712)).toBe(formatNumber(12222712, 0))
+    unmount()
+    render(<PriceChartView {...BASE} decimals={2} />)
+    const precise = (lc.options as { localization: { priceFormatter: (p: number) => string } }).localization.priceFormatter
+    expect(precise(1234.5)).toBe('1\u202f234,50')
+  })
+
   it('unmounts without touching the removed chart (the live crash when the price type changed)', () => {
     const { unmount } = render(<PriceChartView {...BASE} />)
     expect(() => unmount()).not.toThrow()

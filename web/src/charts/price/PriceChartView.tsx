@@ -188,6 +188,8 @@ export default function PriceChartView({
     if (!param.sourceEvent) return
     setTerminalHover(date ? { source: hoverId, date } : null)
   })
+  // The price axis and crosshair labels read as every other number here: a narrow space between thousands, a comma.
+  const priceLabel = useEffectEvent((price: number) => formatNumber(price, decimals))
   const onClick = useEffectEvent((param: MouseEventParams<Time>) => {
     const id = typeof param.hoveredObjectId === 'string' ? param.hoveredObjectId : null
     const marker = id ? markers.find((m) => m.id === id) : undefined
@@ -230,6 +232,7 @@ export default function PriceChartView({
       localization: {
         locale: 'uz-Latn-UZ',
         timeFormatter: (time: Time) => formatDate(toIso(time)),
+        priceFormatter: (price: number) => priceLabel(price),
       },
       kineticScroll: { mouse: false, touch: !reduced },
     })
