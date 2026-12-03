@@ -690,6 +690,16 @@ export interface Episode {
   last_observation_date?: string | null;
   stale?: boolean;
   signal_ids?: string[];
+  source_pages?: SourcePage[];
+}
+/**
+ * The source's own page for one contract over given days (uzex.uz /home/monitoring?contractid=…&start=…&end=…,
+ * end exclusive), from the observation's stored page URL (surveillance/sources.py). Absent where no page URL with a
+ * contract id is stored.
+ */
+export interface SourcePage {
+  contract_id: string;
+  url: string;
 }
 
 export interface SurveillanceSignal {
@@ -757,6 +767,11 @@ export interface RejectedRow {
   reason: string;
   column?: string | null;
 }
+/**
+ * The source's own page for one contract over given days (uzex.uz /home/monitoring?contractid=…&start=…&end=…,
+ * end exclusive), from the observation's stored page URL (surveillance/sources.py). Absent where no page URL with a
+ * contract id is stored.
+ */
 /**
  * Data class (directive 04). Carried by every record, dataset, analysis, API response, chart and export.
  *
@@ -831,6 +846,11 @@ export interface EnterpriseSeries {
   episodes: Episode[];
   signals: SurveillanceSignal[];
 }
+/**
+ * The source's own page for one contract over given days (uzex.uz /home/monitoring?contractid=…&start=…&end=…,
+ * end exclusive), from the observation's stored page URL (surveillance/sources.py). Absent where no page URL with a
+ * contract id is stored.
+ */
 export interface MatrixRequest {
   dataset_id: string;
   registry_id?: ("exchange_listed" | "essential_goods") | null;
@@ -864,6 +884,7 @@ export interface EpisodeQuery {
   entity_id?: string[];
   status?: ("ongoing" | "closed") | null;
   min_cumulative_pct?: number | null;
+  scope?: "all" | "social_basket";
   date_from?: string | null;
   date_to?: string | null;
   limit?: number;
@@ -885,6 +906,7 @@ export interface SignalQuery {
    */
   entity_id?: string[];
   tier?: ("high" | "medium" | "low" | "info") | null;
+  scope?: "all" | "social_basket";
   date_from?: string | null;
   date_to?: string | null;
   limit?: number;

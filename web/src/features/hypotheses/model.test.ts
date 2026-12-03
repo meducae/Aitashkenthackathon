@@ -154,6 +154,7 @@ describe('method and model names', () => {
 
   it('names a model and a methodology by their version number only', () => {
     expect(modelLabel('price_explanation/1.1.0')).toBe('Narx izohi modeli 1.1.0')
+    expect(modelLabel('market_dna/1.1.0')).toBe('Bozor DNKsi modeli 1.1.0')
     expect(modelLabel('other_model')).toBe('Model')
     expect(methodologyVersion('hypotheses/1.0.0')).toBe('1.0.0')
   })

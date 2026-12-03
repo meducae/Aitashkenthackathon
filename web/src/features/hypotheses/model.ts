@@ -74,7 +74,7 @@ export function methodLabel(method: string): string {
   return METHOD_UZ[method.split('@')[0]] ?? 'Tahliliy usul'
 }
 
-const MODEL_UZ: Record<string, string> = { price_explanation: 'Narx izohi modeli' }
+const MODEL_UZ: Record<string, string> = { price_explanation: 'Narx izohi modeli', market_dna: 'Bozor DNKsi modeli' }
 
 /** A model version's Uzbek name with its version number ("price_explanation/1.1.0" → "Narx izohi modeli 1.1.0"). */
 export function modelLabel(model: string): string {

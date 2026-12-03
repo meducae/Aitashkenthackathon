@@ -45,6 +45,8 @@ describe('AdminPage (recorded /admin responses)', () => {
     permissions.clear()
     renderPage()
     expect(screen.getByText('Boshqaruv: ruxsat yo‘q')).toBeTruthy()
+    // the page heading stays, the denial under it
+    expect(screen.getByRole('heading', { level: 1, name: 'Boshqaruv' })).toBeTruthy()
   })
 
   it('changes roles only after a confirmation that says the user’s sessions are revoked', async () => {
