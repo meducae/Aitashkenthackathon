@@ -5,9 +5,15 @@
  * analyst is not configured. The 3D engine loads in Mezon's lazy chunk (docs/design/MASCOT.md).
  */
 import { Mascot } from '../mascot'
+import styles from './Analyst.module.css'
 import { type AnalystMascotInput, analystMascotState } from './mascotState'
 
-/** Small at every width, so the header keeps the height of its text (docs/design/MASCOT.md: never beside charts). */
+/** Small, so the header keeps the height of its text, and hidden on one-column screens, where it would take a row
+ * above the question (docs/design/MASCOT.md: decorative, never beside charts). */
 export function AnalystMascot(props: AnalystMascotInput) {
-  return <Mascot state={analystMascotState(props)} size="sm" />
+  return (
+    <span className={styles.headerMascot}>
+      <Mascot state={analystMascotState(props)} size="sm" />
+    </span>
+  )
 }

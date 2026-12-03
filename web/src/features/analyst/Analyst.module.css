@@ -655,3 +655,14 @@
   flex-wrap: wrap;
   gap: var(--tz-space-2);
 }
+
+/* Mezon in the header (AnalystMascot): decorative, so one-column screens keep the row for the question. */
+.headerMascot {
+  display: inline-flex;
+}
+
+@media (max-width: 760px) {
+  .headerMascot {
+    display: none;
+  }
+}
