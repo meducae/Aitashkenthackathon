@@ -268,18 +268,6 @@ def _register(
     return datasets
 
 
-def intl_generate(con: duckdb.DuckDBPyConnection, ctx: DemoContext) -> list[DemoOut]:
-    """The entry for intl's benchmark demo (xray.modules.intl.demo.write_demo, which returns a record, not DemoOut)."""
-    from xray.modules.intl import demo as intl_demo
-
-    out = intl_demo.write_demo(con, ctx)  # type: ignore[arg-type]  # its Protocol declares anchor settable
-    return [
-        DemoOut(
-            out["dataset_id"], out["rows"], out["coverage_start"], out["coverage_end"], tuple(out["notes"])
-        )
-    ]
-
-
 # ----------------------------------------------------------------------------------------------------------- readers
 def has_demo_table(con: duckdb.DuckDBPyConnection) -> bool:
     row = con.execute(

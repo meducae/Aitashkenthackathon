@@ -76,23 +76,8 @@ DEMO_GENERATORS: tuple[DemoGenerator, ...] = (
             ),
         ),
     ),
-    DemoGenerator(
-        id="intl.benchmark_demo",
-        version="1",
-        seed="intl-demo-2026-12",
-        entry="xray.warehouse.build.demo:intl_generate",
-        owner="intl",
-        description="Xalqaro taqqoslash namunasi: tasdiqlangan xorijiy narxlar hali yo‘q.",
-        datasets=(
-            Dataset(
-                "intl_demo",
-                "Xalqaro taqqoslash: namuna ma’lumot (generatsiya qilingan, haqiqiy narx emas)",
-                "intl_price_observations",
-                "month",
-                demo=True,
-            ),
-        ),
-    ),
+    # intl.benchmark_demo was removed for the final (PRODUCT.md: synthetic demo data only for simulation and
+    # evaluation); without intl_demo the international comparison answers that it was not computed.
 )
 
 

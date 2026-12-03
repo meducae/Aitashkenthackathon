@@ -366,7 +366,7 @@ def test_data_freshness_and_exchange_coverage(
         assert (c["datasets"], c["rows"]) == (len(members), sum(d["rows"] for d in members))
         assert c["overdue"] == sum(1 for d in members if d["overdue"])
     # decision 53: the builder's demo datasets are flagged, so screens can leave them out without naming ids
-    assert {k for k, d in ds.items() if d["demo"]} == {"demo_retail", "intl_demo"}
+    assert {k for k, d in ds.items() if d["demo"]} == {"demo_retail"}
     assert ds["demo_retail"]["data_class"] == "synthetic_evaluation"
 
     cov = client.get("/api/v1/sources/exchange-coverage").json()
