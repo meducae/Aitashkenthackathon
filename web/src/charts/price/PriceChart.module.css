@@ -82,7 +82,7 @@
 .swatch {
   width: 8px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--tz-radius-pill); /* a 2 px line with round ends, as the chart draws its series */
 }
 
 .caption {
