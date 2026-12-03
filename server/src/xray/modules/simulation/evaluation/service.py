@@ -322,8 +322,10 @@ def execute_evaluation(
                     detectors=lambda con: run_detectors_on_artifact(con, detectors),
                 )
             except BaseException as exc:
-                status = "cancelled" if type(exc).__name__ == "JobCancelled" else "failed"
-                runs.mark_finished(engine, scenario_run, status, {"reason": type(exc).__name__})
+                if type(exc).__name__ == "JobCancelled":
+                    runs.mark_finished(engine, scenario_run, "cancelled", {"reason": "cancelled"})
+                else:
+                    runs.mark_finished(engine, scenario_run, "failed", runs.failure_error(exc))
                 raise
             pairs.append((value, scenario_run))
             done += 1

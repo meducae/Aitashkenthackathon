@@ -219,6 +219,9 @@ def test_a_failed_attempt_is_recorded_and_the_retry_succeeds(analyst, engine, mo
     assert drain(engine, "simulation.run") == ["retry"]
     failed = runs_of(analyst, job["job_id"])["scenario"]
     assert failed["status"] == "failed" and failed["error"]["type"] == "RuntimeError"
+    # the simulator shows error.reason («Xato: …»): an Uzbek sentence; the type and message stay for diagnosis
+    assert failed["error"]["reason"] == "Hisob xato bilan tugadi." and failed["error"]["code"] == "exception"
+    assert failed["error"]["message"] == "disk full"
     with engine.begin() as conn:
         conn.execute(
             update(ops.jobs).where(ops.jobs.c.id == job["job_id"]).values(run_after=ops.jobs.c.created_at)

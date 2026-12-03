@@ -561,6 +561,20 @@ def execute_runs(
     return {"run_ids": [str(i) for i in ids.values()], "seconds": round(total_seconds, 3)}
 
 
+FAILED_REASON_UZ = "Hisob xato bilan tugadi."
+
+
+def failure_error(exc: BaseException) -> dict[str, Any]:
+    """What a failed run records: the reason in Uzbek, which the simulator shows, and the exception's type and message
+    for diagnosis."""
+    return {
+        "reason": FAILED_REASON_UZ,
+        "code": "exception",
+        "type": type(exc).__name__,
+        "message": str(exc)[:500],
+    }
+
+
 def mark_finished(engine: Engine, scenario_run_id: UUID, status: str, error: dict[str, Any]) -> None:
     with engine.begin() as conn:
         row = get_run_row(conn, scenario_run_id)
