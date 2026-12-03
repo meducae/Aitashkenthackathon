@@ -253,10 +253,11 @@ describe('ExplanationPage', () => {
     expect(screen.getByRole('table', { name: 'Kuzatilgan va kutilgan yo‘l' })).toBeTruthy() // the expected path stays
   })
 
-  it('marks a run on generated demo data with the demo badge', async () => {
+  it('withholds a run on generated demo data: it serves simulation and evaluation only', async () => {
     stubApi(api(explanationRun({ context: { dataset_id: 'demo_retail', dataset_label: 'Namuna chakana', provenance: 'synthetic_evaluation', demo: true } })))
     renderAt('/narx-izohi/run-1?eval=1')
-    expect(await screen.findByText('Namuna maʼlumot')).toBeTruthy()
+    expect(await screen.findByText('Sintetik demo maʼlumotlar faqat simulyatsiya va baholashda ishlatiladi.')).toBeTruthy()
+    expect(screen.queryByText('Kuzatilgan o‘zgarish')).toBeNull()
   })
 
   it('keeps the earlier skill line for runs stored before the comparison', async () => {

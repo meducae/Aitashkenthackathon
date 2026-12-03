@@ -172,6 +172,14 @@ describe('EntityPage', () => {
     expect(await screen.findByText(/41 ta qaror · eng katta 12 tasi belgilangan; hammasi jadvalda/)).toBeTruthy()
   })
 
+  it('refuses a link into a generated demo dataset without requesting it', async () => {
+    const demo = dataset({ dataset_id: 'demo_retail', label: 'Namuna chakana', data_class: 'synthetic_evaluation', demo: true })
+    const calls = stubApi((url) => (url.pathname.endsWith('/observations/datasets') ? { body: [...DATASETS, demo] } : routes(url)))
+    renderAt('/korxonalar/E1?dataset=demo_retail&product=sugar&eval=1')
+    expect(await screen.findByText('Sintetik demo maʼlumotlar faqat simulyatsiya va baholashda ishlatiladi.')).toBeTruthy()
+    expect(calls.some((u) => u.pathname.includes('/market-dna/') && u.searchParams.get('dataset_id') === 'demo_retail')).toBe(false)
+  })
+
   it('names the unit as the list does, with the dataset’s class, before its history loads', async () => {
     stubApi((url) => (url.pathname.endsWith('/decision-history') ? { status: 500, body: { title: 'x', status: 500 } } : routes(url)))
     renderAt(path)

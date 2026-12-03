@@ -433,7 +433,8 @@ export default function EntityPage() {
   const ds = datasetsQ.data?.find((d) => d.dataset_id === datasetId)
   // The dataset's class is checked against the mode before any request, and a dataset the list does not name is never
   // fetched; the class of every answer is checked again below.
-  const blockedClass = ds && !classAllowed(ds.data_class, mode.synthetic) ? ds.data_class : null
+  const demoData = ds?.demo === true // generated demo data: simulation and evaluation only, never requested here
+  const blockedClass = ds && (demoData || !classAllowed(ds.data_class, mode.synthetic)) ? ds.data_class : null
   const listed = datasetsQ.isSuccess && ds !== undefined
   const allowed = listed && blockedClass === null
   // The rail lists the units of the dataset and product in view (the mode's first when the link names another).
@@ -535,6 +536,16 @@ export default function EntityPage() {
         {heading}
         <Notice tone="warning" title="Maʼlumotlar to‘plami topilmadi">
           «{datasetId}» joriy snapshotda yo‘q. <Link href={scopeHref({ dataset: null, product: null, eval: mode.synthetic })}>Birliklar ro‘yxati</Link>
+        </Notice>
+      </>,
+    )
+  }
+  if (demoData) {
+    return frame(
+      <>
+        {heading}
+        <Notice tone="warning" title="Bu bo‘limda ko‘rsatilmaydi">
+          Sintetik demo maʼlumotlar faqat simulyatsiya va baholashda ishlatiladi.
         </Notice>
       </>,
     )

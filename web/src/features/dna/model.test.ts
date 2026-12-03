@@ -120,12 +120,12 @@ describe('parameterIntervals', () => {
 
 describe('chooseMode', () => {
   const d = (id: string, demo = false) => ({ id, demo })
-  it('stands the generated demo datasets in when nothing is observed, and keeps evaluation for the organizer sample', () => {
+  it('shows the organizer sample in evaluation and when nothing is observed, never the generated demo datasets', () => {
     const sample = [d('organizer'), d('demo_retail', true)]
-    expect(chooseMode([], sample, false)).toEqual({ datasets: [d('demo_retail', true)], synthetic: true, demo: true })
-    expect(chooseMode([], [d('organizer')], false).datasets.map((x) => x.id)).toEqual(['organizer']) // no demo set
-    expect(chooseMode([d('real')], sample, true).datasets.map((x) => x.id)).toEqual(['organizer', 'demo_retail'])
+    expect(chooseMode([], sample, false)).toEqual({ datasets: [d('organizer')], synthetic: true, demo: true })
+    expect(chooseMode([d('real')], sample, true).datasets.map((x) => x.id)).toEqual(['organizer'])
     expect(chooseMode([d('real')], sample, false)).toEqual({ datasets: [d('real')], synthetic: false, demo: false })
+    expect(chooseMode([], [d('demo_retail', true)], false)).toEqual({ datasets: [], synthetic: false, demo: false }) // demo alone: nothing
   })
 
   it('names the source of a unit’s series: the organizer sample by name, demo data and observed datasets by label', () => {

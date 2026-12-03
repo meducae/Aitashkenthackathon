@@ -287,7 +287,7 @@ export default function ExplanationPage() {
   const ex = runQ.data
   const back = `/narx-izohi${synthetic ? '?eval=1' : ''}`
   // The run's class is its output class: estimated_parameters for a run on observed prices.
-  const shown = ex !== undefined && runShown(ex.context.provenance, synthetic)
+  const shown = ex !== undefined && runShown(ex.context.provenance, synthetic) && !ex.context.demo
   const who = ex && shown ? (ex.entity_label ?? 'Bozor medianasi') : ''
 
   useEffect(() => {
@@ -335,7 +335,11 @@ export default function ExplanationPage() {
       <div className={styles.page}>
         {crumbs}
         <PageHeader title="Narx izohi" />
-        {dataClass === 'synthetic_evaluation' ? (
+        {ex.context.demo ? (
+          <Notice tone="warning" title="Bu bo‘limda ko‘rsatilmaydi">
+            Sintetik demo maʼlumotlar faqat simulyatsiya va baholashda ishlatiladi.
+          </Notice>
+        ) : dataClass === 'synthetic_evaluation' ? (
           <Notice tone="warning" title="Sintetik baholash maʼlumoti">
             Bu izoh faqat baholash rejimida ko‘rsatiladi. <Link href={`${run}?eval=1`}>Baholash rejimida ochish</Link>
           </Notice>

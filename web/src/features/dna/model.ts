@@ -36,20 +36,17 @@ export function resolveMode(all: readonly ObservationDatasetOut[], synthetic: bo
   return chooseMode(datasetsForMode(all, false), datasetsForMode(all, true), synthetic)
 }
 
-/** Decided by the snapshot, not the URL (a demo stays a demo after its links add eval=1): with no observed dataset,
- * the generated demo datasets (contract 2.5.0 `demo`) stand in, else the organizer's sample; evaluation mode lists
- * every synthetic dataset, the organizer's sample first, so a link into a demo dataset finds it in the rail. */
+/** Decided by the snapshot, not the URL (a stand-in stays one after its links add eval=1): evaluation mode, and a
+ * snapshot with no observed dataset, show the organizer's sample. Generated demo datasets (contract 2.5.0 `demo`)
+ * never appear here: synthetic demo data serves simulation and evaluation only (PRODUCT.md, final round). */
 export function chooseMode<T extends { demo?: boolean }>(
   observed: T[],
   sample: T[],
   synthetic: boolean,
 ): { datasets: T[]; synthetic: boolean; demo: boolean } {
-  const demos = sample.filter((d) => d.demo)
   const organizer = sample.filter((d) => !d.demo)
-  if (observed.length === 0 && sample.length > 0) {
-    return { datasets: demos.length > 0 ? demos : organizer, synthetic: true, demo: true }
-  }
-  return { datasets: synthetic ? [...organizer, ...demos] : observed, synthetic, demo: false }
+  if (observed.length === 0 && organizer.length > 0) return { datasets: organizer, synthetic: true, demo: true }
+  return { datasets: synthetic ? organizer : observed, synthetic, demo: false }
 }
 
 /**
