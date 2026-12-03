@@ -169,7 +169,7 @@ export function countsInOrder(counts: Record<string, number>, order: Record<stri
   return [...known, ...rest].map((key) => ({ key, label: order[key] ?? key, count: counts[key] }))
 }
 
-export const TABS = ['manbalar', 'toplamlar', 'yuklash', 'hujjatlar', 'metod', 'snapshot'] as const
+export const TABS = ['manbalar', 'toplamlar', 'yuklash', 'hujjatlar', 'metod', 'usul', 'snapshot'] as const
 export type Tab = (typeof TABS)[number]
 
 /** Run filters from the URL; an unknown status or a malformed offset falls back to all runs, first page. */
