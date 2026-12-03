@@ -427,4 +427,27 @@ describe('MonitoringPage', () => {
     expect(await screen.findByRole('list', { name: 'Ustuvor signallar' })).toBeTruthy()
     expect(await screen.findByRole('region', { name: 'Hududlar bo‘yicha narx: Shakar' })).toBeTruthy()
   })
+  it('labels the open-case figure from each case: the sample badge when every case is the organizer’s, a note when some are', async () => {
+    const withCases = (items: { demo: boolean }[]) =>
+      stubApi((url) =>
+        url.pathname.endsWith('/cases') && !url.searchParams.has('signal_key')
+          ? { body: { items, total: items.length, limit: 200, offset: 0 } }
+          : routes(url),
+      )
+    const strip = async () => {
+      const s = await screen.findByLabelText('Monitoring holati')
+      return within(s).getByText('Ochiq tekshiruvlar').parentElement!
+    }
+    const calls = withCases([{ demo: true }, { demo: true }, { demo: true }])
+    const first = renderAt('/monitoring')
+    await waitFor(async () => expect(within(await strip()).getByText('Namuna maʼlumot')).toBeTruthy())
+    expect(calls.find((u) => u.pathname.endsWith('/cases') && !u.searchParams.has('signal_key'))!.searchParams.get('limit')).toBe('200')
+    first.unmount()
+    vi.unstubAllGlobals()
+
+    withCases([{ demo: true }, { demo: false }])
+    renderAt('/monitoring')
+    await waitFor(async () => expect(within(await strip()).getByText(/1 tasi namuna maʼlumot/)).toBeTruthy())
+    expect(within(await strip()).queryByText('Namuna maʼlumot')).toBeNull()
+  })
 })
