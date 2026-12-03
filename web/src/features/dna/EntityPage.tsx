@@ -436,6 +436,7 @@ export default function EntityPage() {
         product={railProduct}
         unitsQ={unitsQ}
         selected={entityId ?? null}
+        district={params.get('district')}
         onScope={(s) => navigate(scopeHref(s))}
       />
     ) : null
@@ -619,6 +620,10 @@ export default function EntityPage() {
           icon="history"
           title="Bu do‘kon uchun kuzatuv yuklanmagan"
           description="Do‘kon narx tarixi faqat uning o‘z e’lon qilingan narxlaridan tuziladi."
+          action={
+            // Retail prices are uploaded on the retail page (session fiscal), others on the sources page.
+            <Link href={ds?.market_type === 'retail' ? '/chakana?yuklash=1' : '/manbalar'}>Narx kuzatuvlarini yuklash</Link>
+          }
         />
       ) : (
         <>

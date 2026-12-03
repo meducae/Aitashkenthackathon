@@ -9,7 +9,7 @@ import { Panel } from '../../design-system/layout'
 import { formatDate, formatNumber } from '../../lib/format'
 import { OBSERVED_FAMILY } from '../shared/dataClass'
 import type { ObservationDatasetOut, ObservationProductKey, useUnits } from './api'
-import { factValue, tableRecords, unitHref, type Mode, type Scope } from './model'
+import { factValue, inDistrict, scopeHref, tableRecords, unitHref, type Mode, type Scope } from './model'
 import styles from './DnaPage.module.css'
 
 export function UnitRail({
@@ -19,6 +19,7 @@ export function UnitRail({
   unitsQ,
   selected,
   onScope,
+  district = null,
 }: {
   mode: Mode
   dataset: ObservationDatasetOut
@@ -26,8 +27,9 @@ export function UnitRail({
   unitsQ: ReturnType<typeof useUnits>
   selected: string | null
   onScope: (scope: Scope) => void
+  district?: string | null
 }) {
-  const units = tableRecords(unitsQ.data, 'units')
+  const units = inDistrict(tableRecords(unitsQ.data, 'units'), district)
   const left = Number(factValue(unitsQ.data, 'aggregates_left_out') ?? 0)
   const owners = OBSERVED_FAMILY.has(dataset.data_class) // sample and simulated sellers appear as codes alone
   return (
@@ -38,6 +40,14 @@ export function UnitRail({
     >
       <div className={styles.railControls}>
         {dataset.demo && <DemoBadge />}
+        {district && (
+          <p className={styles.meta}>
+            <span>Tuman: {district}</span>
+            <Link href={scopeHref({ dataset: dataset.dataset_id, product: product.product_key, eval: mode.synthetic })}>
+              Barcha tumanlar
+            </Link>
+          </p>
+        )}
         <Switch
           isSelected={mode.synthetic}
           isDisabled={mode.demo}
@@ -71,7 +81,7 @@ export function UnitRail({
               return (
                 <li key={id} data-current={current || undefined}>
                   <Link
-                    href={unitHref(id, dataset.dataset_id, product.product_key, mode.synthetic)}
+                    href={unitHref(id, dataset.dataset_id, product.product_key, mode.synthetic, district)}
                     aria-current={current ? 'page' : undefined}
                   >
                     {String(u.entity_label)}
