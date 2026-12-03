@@ -24,7 +24,7 @@ import {
 import { formatDate } from '../../lib/format'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
 import { isForbidden, isNoSnapshot, useCreateExplanation, useObservationDatasets, useUnits } from './api'
-import { DRIVER_OPTIONS, draftFromParams, draftProblem, explanationDatasets, requestBody, type Driver } from './explanation'
+import { DRIVER_OPTIONS, draftFromParams, draftProblem, explanationMode, requestBody, type Driver } from './explanation'
 import { offeredPriceTypes, tableRecords } from './model'
 import styles from './DnaPage.module.css'
 
@@ -37,7 +37,8 @@ export default function ExplanationRequestPage() {
   const navigate = useNavigate()
   const synthetic = params.get('eval') === '1'
   const datasetsQ = useObservationDatasets()
-  const datasets = explanationDatasets(datasetsQ.data ?? [], synthetic)
+  const mode = explanationMode(datasetsQ.data ?? [], synthetic)
+  const datasets = mode.datasets
   const draft = draftFromParams(params)
   const dataset = datasets.find((d) => d.dataset_id === draft.dataset_id) ?? datasets[0]
   const product = dataset?.product_keys.find((k) => k.product_key === draft.product_key) ?? dataset?.product_keys[0]
@@ -62,10 +63,11 @@ export default function ExplanationRequestPage() {
   const header = (
     <PageHeader
       title="Narx izohi"
-      description="Kuzatilgan narx o‘zgarishi hodisagacha bo‘lgan maʼlumotda o‘qitilgan model kutgan o‘zgarish bilan solishtiriladi. Tushuntirilmagan qoldiq — mavjud maʼlumot izohlamagan qism: u noqonuniy ustama yoki kelishuv ehtimoli emas."
+      description="Kuzatilgan o‘zgarish model kutgani bilan solishtiriladi; tushuntirilmagan qoldiq ustama emas."
       actions={
         <Switch
-          isSelected={synthetic}
+          isSelected={mode.synthetic}
+          isDisabled={mode.demo}
           onChange={(on) => update({ eval: on ? '1' : null, dataset: null, product: null, entity: null, price_type: null })}
         >
           Sintetik baholash rejimi
@@ -109,9 +111,9 @@ export default function ExplanationRequestPage() {
         {header}
         <EmptyState
           icon="layer"
-          title={synthetic ? 'Sintetik baholash to‘plami yo‘q' : 'Kuzatilgan narx to‘plami yo‘q'}
+          title={mode.synthetic ? 'Sintetik baholash to‘plami yo‘q' : 'Kuzatilgan narx to‘plami yo‘q'}
           description={
-            synthetic
+            mode.synthetic
               ? 'Joriy snapshotda sintetik baholash to‘plami yo‘q.'
               : 'Joriy snapshotda kuzatilgan narx to‘plami yo‘q. Narxlar yuklangach izoh shu yerda hisoblanadi.'
           }
@@ -133,7 +135,7 @@ export default function ExplanationRequestPage() {
   const submit = () => {
     if (problem) return
     create.mutate(requestBody(resolved), {
-      onSuccess: (run) => navigate(`/narx-izohi/${encodeURIComponent(run.id)}${synthetic ? '?eval=1' : ''}`),
+      onSuccess: (run) => navigate(`/narx-izohi/${encodeURIComponent(run.id)}${mode.synthetic ? '?eval=1' : ''}`),
     })
   }
 
@@ -149,7 +151,7 @@ export default function ExplanationRequestPage() {
       </p>
       <NonObservedNotice value={dataset.data_class} datasetLabel={dataset.label} />
 
-      <Section title="Qaysi narx harakati izohlanadi" description="Model faqat hodisa boshlanishidan oldingi davrlarda o‘qitiladi (kelajak maʼlumoti ishlatilmaydi).">
+      <Section title="Qaysi narx harakati izohlanadi" description="Model faqat hodisagacha bo‘lgan davrlarda o‘qitiladi.">
         <form
           className={styles.form}
           onSubmit={(event) => {
