@@ -74,6 +74,50 @@ So no detector time or memory at 300 × 30 × 730 is known, and none is claimed.
 quiet machine under the gate lock. The detector path's memory use is the thing to fix before that number means
 anything.
 
-## Measured: the detector stage at a smaller size
+## Measured: the detector stage at 30 agents × 30 products × 730 days
 
-Pending: the run at the stated smaller size, under the gate lock.
+The same command with `--agents 30`: 657,000 agent-product-days per replicate and variant, which is one tenth of the
+full size with the full horizon. 3 replicates, all four detectors, both variants. It ran under the shared gate lock,
+so no other full test gate ran at the same time. It finished (`"complete": true`) in **310.3 s** in total
+(`/usr/bin/time`: 311.4 s wall, 265.4 s user, 25.4 s sys). Peak RSS was **3,275 MB** (`/usr/bin/time`, the Python
+process) and 3,123 MB as the benchmark recorded it.
+
+| Stage | Seconds | Max RSS after |
+|---|---|---|
+| plan + artefact_setup | 0.092 | 146.1 MB |
+| engine, 3 replicates | 0.971 | |
+| persistence, 3 replicates × 2 variants | 6.086 | |
+| replicates stage total | 7.057 | 870.3 MB |
+| detectors, baseline (3 observation replicates) | 161.323 | 3,123.4 MB |
+| detectors, scenario (3 observation replicates) | 141.703 | 3,123.4 MB |
+| store (2 DuckDB files: 58.2 MB and 62.9 MB, 1,971,000 rows each) | 0.156 | 3,123.4 MB |
+
+Per observation replicate (657,000 rows), seconds, as the range over the 6 variant-replicates:
+
+| Step | Min | Max |
+|---|---|---|
+| `load_observations` | 0.812 | 2.560 |
+| `naive_comovement` | 0.283 | 1.188 |
+| `exchange_weekly_sync` | 1.360 | 3.634 |
+| `retail_daily_sync` | 5.372 | 8.554 |
+| `daily_surveillance` (900 series, under the 2,000 cap) | 32.467 | 59.338 |
+
+**What this shows.**
+- At this size the detectors take 97.6 % of the run (303.0 of 310.3 s).
+- `daily_surveillance` alone takes 72–85 % of each replicate's detector time (load excluded).
+- At full size (300 agents × 30 products = 9,000 series) `daily_surveillance` is over the series cap, so the job and
+  the benchmark skip it and record the reason.
+- Memory grows across observation replicates. In the baseline, max RSS after the last detector was 1,680 MB after
+  replicate 0, 2,440 MB after the third detector of replicate 1 and 3,123 MB in replicate 1's surveillance step. RSS
+  is a high-water mark, so each rise means more memory was live at that point than ever before.
+- The detector path keeps more than one replicate's working set alive, or does not return it to the system. That fits
+  the full-size diagnosis above.
+
+**Not claimed.**
+- No full-size detector time and no rate per agent, product or day: these are measurements at one size on one
+  machine.
+- Card counts in the JSON are a by-product of the timing run. Detection quality is measured by the detector
+  evaluation (DETECTORS_AND_EVALUATION.md), not here.
+
+The measured JSON is written by `--out`. This run's sha256 values for the two artefacts are `8a3f836a…` (baseline) and
+`dd99632e…` (scenario).

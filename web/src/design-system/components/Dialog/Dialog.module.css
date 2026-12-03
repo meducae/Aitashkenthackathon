@@ -27,7 +27,7 @@
   width: 100%;
   max-height: calc(100dvh - 2 * var(--tz-gutter));
   border: 0;
-  border-radius: var(--tz-radius-2xl);
+  border-radius: var(--tz-radius-dialog);
   background: var(--tz-color-surface);
   box-shadow: var(--tz-shadow-overlay);
   outline: none;
@@ -62,7 +62,7 @@
 
 .modal[data-placement='side'] {
   max-height: 88dvh;
-  border-radius: var(--tz-radius-2xl) var(--tz-radius-2xl) 0 0;
+  border-radius: var(--tz-radius-dialog) var(--tz-radius-dialog) 0 0;
 }
 
 .modal[data-placement='side'][data-entering] {
@@ -84,7 +84,7 @@
     width: min(30rem, 100vw);
     max-height: none;
     height: calc(100dvh - 2 * var(--tz-space-2));
-    border-radius: var(--tz-radius-2xl);
+    border-radius: var(--tz-radius-dialog);
   }
 
   .modal[data-placement='side'][data-size='lg'] {

@@ -100,8 +100,19 @@ export default function MonitoringPage() {
     main = (
       <EmptyState
         icon="layer"
-        title={filters.synthetic ? 'Sintetik baholash to‘plami yo‘q' : 'Kuzatuv maʼlumotlari hali yuklanmagan'}
-        description="Joriy snapshotda narx kuzatuvi bor to‘plam topilmadi. Manbalar yuklanib, kuzatuv hisoblangach hodisalar shu yerda ko‘rinadi."
+        title={filters.synthetic ? 'Sintetik baholash to‘plami yo‘q' : 'Kunlik birja kuzatuvi hali yo‘q'}
+        description={
+          filters.synthetic
+            ? 'Joriy snapshotda sintetik baholash maʼlumotlari yo‘q.'
+            : 'Joriy snapshotda korxonalar bo‘yicha kunlik birja narx qatori yo‘q, shuning uchun epizod va signallar hisoblanmadi. Haftalik birja kotirovkalari va chakana narxlar «Muhim tovarlar» bo‘limida.'
+        }
+        action={
+          filters.synthetic ? undefined : (
+            <Link variant="standalone" href="/tovarlar">
+              Muhim tovarlarga o‘tish
+            </Link>
+          )
+        }
       />
     )
   } else {

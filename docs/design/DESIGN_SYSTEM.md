@@ -2,22 +2,120 @@
 
 The rules every NEXUS screen follows since the redesign of 8 November 2026. The evidence and reasoning behind each rule
 are in [DESIGN_REFERENCE_AUDIT.md](DESIGN_REFERENCE_AUDIT.md). The values live in one file,
-[`web/src/shared/design-system/tokens.css`](../web/src/shared/design-system/tokens.css). Components read tokens and never
-hold raw colours, sizes or durations.
+[`web/src/design-system/tokens.css`](../../web/src/design-system/tokens.css). Components read tokens and never hold raw
+colours, sizes or durations.
+
+**Directive 08 (2026-12-02) retunes the values; section 0 below supersedes sections 2 and 4 where they disagree.** The
+`--tz-*` names are unchanged (README decisions 27–29, 36).
+
+## 0. Directive 08 retune
+
+### Palette source
+
+The palette is derived from the FairTech hackathon site, inspected live: **https://hackaton.fairtech.uz/** (HTTP 200,
+title "AI Competition & Consumer Protection Challenge 2026 — Respublika Hakatoni", face Montserrat), light theme
+retrieved **2026-12-02T15:56:20Z** and again 20:18:42Z, dark theme **2026-12-02T20:18:30Z**. The site is a small SPA
+shell; it sets `html[data-theme]` from `prefers-color-scheme` (stored as `acc-theme`), so with no preference it opens
+**dark**. It declares no CSS custom properties; its colours were read as computed styles in Chrome (Playwright,
+`colorScheme` dark, light and no-preference) from text, backgrounds, borders and gradients, weighted by text length and
+area. It is a source of tone, not a template: no layout, imagery or type is copied. The organiser's announcement is on
+raqobat.gov.uz; the product is not presented as theirs.
+
+The workspace uses the light theme's values for the analytical canvas (directive 08: clean light surfaces) and the
+dark theme's values for the navy shell.
+
+| Site colour (computed) | Where the site uses it | Token it informs |
+|---|---|---|
+| #05152B rgb(5,21,43) | dark: page | (reference; the rail uses the panel fill) |
+| #081E3A rgb(8,30,58) | dark: panels | `--tz-brand-navy-deep`, `--tz-shell-bg` |
+| #11315A → #091F3C | dark: surface gradient | `--tz-shell-hover` (its start) |
+| #EEF5FF / #AEC6E6 rgb(174,198,230) | dark: text / secondary text | `--tz-shell-text-2`, `--tz-color-on-inverse-2` |
+| #A3CBFF rgb(163,203,255) | dark: accent text | `--tz-shell-accent` |
+| #274975 rgb(39,73,117) | dark: hairlines | `--tz-shell-rule` |
+| #93C2FF → #A2CAFF → #F6C6A4 | dark: highlight gradient | not used (decorative) |
+| #122C4D rgb(18,44,77) | page ink | `--tz-brand-navy`, `--tz-text-primary` |
+| #4B6586 rgb(75,101,134) | secondary text | `--tz-text-secondary` |
+| #1D3F6B rgb(29,63,107) | deep headings | `--tz-brand-blue-deep` |
+| #1F63B8 rgb(31,99,184) | accent text | `--tz-brand-blue-text`, `--tz-color-info` |
+| #1F4FD0 → #005CA9 | primary gradient | `--tz-brand-blue` (cobalt), `--tz-brand-blue-institutional` |
+| #A9541F rgb(169,84,31) | highlight | `--tz-brand-copper`, caution only |
+| #F6FAFF, #F1F6FC | page and alternate bands | `--tz-surface-secondary` (canvas), `--tz-color-surface-sunken` |
+| #D6E3F3 | hairlines | `--tz-border-default` |
+
+### Tokens and contrast (WCAG 2.2 relative luminance)
+
+| Token | Value | Basis | Contrast |
+|---|---|---|---|
+| `--tz-text-primary` (`--tz-brand-navy`) | #122C4D | site | 14.06:1 on white, 13.42:1 on the canvas |
+| `--tz-color-ink-2` | #2B4364 | derived | 10.05:1 on white |
+| `--tz-text-secondary` (`--tz-color-ink-3`) | #4B6586 | site | 5.99:1 on white, 5.72:1 on the canvas, 5.37:1 on the simulation tint |
+| `--tz-brand-primary` (`--tz-brand-blue`) | #1F4FD0 | site | white on it 6.80:1; on white 6.80:1, on the canvas 6.49:1 |
+| `--tz-brand-hover` / `--tz-brand-pressed` | #1A43B3 / #163A9C | derived | white on them 8.41:1 / 9.91:1 |
+| `--tz-brand-subtle` (`--tz-color-primary-soft`) | #EAF0FC | derived | the primary on it 5.95:1 |
+| `--tz-brand-secondary` | #005CA9 | site | white on it 6.77:1 |
+| `--tz-color-info` | #1F63B8 | site | 5.94:1 on white |
+| `--tz-color-ai` (`--tz-brand-cyan`) | #0B6E8A | derived | 5.81:1 on white, 5.21:1 on `--tz-color-ai-soft` #E6F5FA |
+| `--tz-color-warning` (`--tz-brand-copper`) | #A9541F | site | 5.28:1 on white, 4.76:1 on `--tz-color-warning-soft` #FDF1E6 |
+| `--tz-color-warning-fill` | #E8964A | derived | chart bands and dots only, never text |
+| `--tz-color-critical` (`--tz-status-negative`) | #C8102E | kept | 5.88:1 on white, 5.18:1 on its soft #FCEDEF |
+| `--tz-status-positive` | #00774A | kept | 5.62:1 on white, 5.02:1 on its soft #E9F5EF |
+| `--tz-surface-secondary` (canvas) | #F6FAFF | site | |
+| `--tz-color-surface-sunken` | #F1F6FC | site | |
+| `--tz-border-default` | #D6E3F3 | site | hairlines (non-text, decorative) |
+| `--tz-border-strong` | #768CA9 | derived | 3.45:1 on white, 3.29:1 on the canvas (WCAG 1.4.11 for control edges) |
+| `--tz-color-sim-surface` / `-border` / `-text` | #F4F1FB / #CFC4EA / #5B3FA0 | derived | label 7.07:1 and ink 12.61:1 on the tint |
+| `--tz-chart-sim` | #6E4FC4 | derived | 5.87:1 on white; simulated series, always dashed |
+| `--tz-shell-bg` (`--tz-brand-navy-deep`) | #081E3A | site, dark | white on it 16.70:1, `--tz-shell-text-2` #AEC6E6 9.56:1, `--tz-shell-accent` #A3CBFF 9.98:1 |
+| `--tz-shell-hover` / `--tz-shell-active` | #11315A / #1B3D6B | site, dark / derived | white 13.04:1 / 10.90:1; secondary 7.46:1 / 6.24:1 |
+
+Roles (decision 29): red marks genuine alerts only; amber (copper) caution and unresolved states; blue the action and
+selection; cyan active analysis and the analyst; violet only simulation output; green rises and supporting evidence.
+The call to action is the primary blue (it was the UZEX green). The UZEX brandbook colours stay in `tokens.css` as
+`--tz-ref-uzex-*` reference values; `--tz-brand-green` remains for the rising chart line.
+
+### Workspace geometry and surfaces
+
+- Radii inside the workspace (`html[data-surface='workspace']`, decision 28): 6 px controls, tags and badges; 8 px
+  panels, tables, cards and popovers; 12 px dialogs and drawers; nothing larger. Circles keep `--tz-radius-round`. The
+  landing and the intro keep their own shapes.
+- Four flat panel levels, by fill and rule, never shadow (`--tz-panel-*`): **primary** (the dominant analysis, white),
+  **secondary** (supporting, #FBFDFF on a subtle hairline), **utility** (filters, toolbars, strips: the sunken fill, no
+  frame) and **inspector** (evidence beside the analysis: white with a 2 px navy top rule).
+- Simulation output sits on the violet simulation surface with a visible "Simulyatsiya" tag (`<Panel simulated>`), and
+  simulated chart series (`role: 'scenario'`) draw dashed in `--tz-chart-sim`.
+- The shell: a deep navy rail (`--tz-shell-*`) with white and blue-grey text and a slim accent bar on the current item,
+  beside the light canvas; a 48 px top bar (`--tz-ws-topbar-height`). The phone drawer uses the same navy.
+
+### Type for analysis
+
+`--tz-type-headline` (28/32, 600) for a screen's key headline or figure, `--tz-type-kpi` (24/26, 600, tabular) for KPI
+values, `--tz-type-kpi-label` (12, 500), `--tz-type-panel-title` (14, 600) and `--tz-type-meta` (12, 400) for as-of
+dates, sources and counts. Tabular figures are set on the whole workspace surface, dialogs and toasts included.
+
+### Layout primitives (`web/src/design-system/layout`)
+
+| Primitive | Use |
+|---|---|
+| `PageGrid` + `Region span rows fill` | 12 columns from 1024 px (6 from 768, 1 below). Unequal spans (8 + 4, 9 + 3, 7 + 5) give each screen one dominant region; heights follow content. |
+| `Panel level title meta actions footer flush simulated` | The dense panel: a 44 px head, a hairline, the content; `flush` for edge-to-edge tables and charts. |
+| `KpiStrip` + `Kpi` | Key figures in one hairline strip: label, value with unit, a worded trend with an arrow, a meta line; `loading` and `unavailable` states, never an invented value; `alert` adds a red leading rule. |
+| `WithInspector` + `Inspector` | The evidence inspector beside the analysis from 1280 px (sticky, its own scroll), after it below that. |
+| `Drawer` | Detail on demand: a side sheet, a bottom sheet under 768 px (re-exported from components). |
 
 ## 1. Principles
 
-1. **UZEX first.** Brand values come from the official brandbook and nowhere else. Anything the brandbook does not
-   define is marked "proposed" and is derived from the brand colours.
+1. **A recorded palette.** Since directive 08 the values come from the FairTech site as inspected live (§0), and
+   nowhere else; every derived value says so. The UZEX brandbook colours remain as reference values only.
 2. **Light and flat.** White panels on a cool grey canvas. Layers are separated by colour and hairlines. There are no
    shadows, glows, blur or decorative gradients.
-3. **One geometry.** Five radii, each mapped to components. 44 px controls.
+3. **One geometry per surface.** The workspace uses 6/8/12 px (§0); the public pages keep the radii in §4. 44 px
+   controls, 36 px in compact density.
 4. **The data leads.** Prices are the strongest line, figures are tabular, and nothing is shown that the API does not
    send.
 5. **A marketplace and a trading desk in one system.** The catalogue is easy to read; the terminal and tables are dense
    and precise. Both share the tokens.
 
-## 2. Colour
+## 2. Colour (before directive 08: superseded by §0, kept as the record of the UZEX-brandbook values)
 
 ### Brand (official, verified)
 
@@ -92,7 +190,7 @@ Rules:
 - No text under 12 px. Body text is at least 14 px (the brandbook's web minimum is 11 pt).
 - Prices print with their unit ("905 029 soʻm/t").
 
-## 4. Geometry
+## 4. Geometry (public pages; the workspace uses §0)
 
 | Radius | Value | Components |
 |---|---|---|

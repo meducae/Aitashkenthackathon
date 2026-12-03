@@ -1,7 +1,8 @@
 /**
- * Investigation hypotheses workspace (directive 07, `<frontend_investigation_workspace>`; route decision 16): the
- * event, observed against expected price, the hypothesis matrix, the evidence inspector, the factor explanation, the
- * counterfactual laboratory and the action queue of one case. Every value comes from the hypotheses API over the
+ * Investigation hypotheses workspace (directive 07, `<frontend_investigation_workspace>`; route decision 16; layout
+ * directive 08): the event as a top strip; observed against expected price with the hypothesis matrix under it beside
+ * the sticky evidence inspector (which opens the counterfactual laboratory as a separate drawer); the factor
+ * explanation and the action queue below. Every value comes from the hypotheses API over the
  * current snapshot. The selected event, run and hypothesis live in the URL (?hodisa=&run=&gipoteza=).
  */
 import { useMemo, useState } from 'react'
@@ -25,7 +26,6 @@ import {
   type CaseRef,
 } from './api'
 import type { MarketEvent } from './contract.draft'
-import { CounterfactualLab } from './CounterfactualLab'
 import { EventSummary } from './EventSummary'
 import { EvidenceInspector } from './EvidenceInspector'
 import { FactorRegion } from './FactorRegion'
@@ -224,7 +224,7 @@ function EventWorkspace({ caseRef, event, canWrite }: { caseRef: CaseRef; event:
   const evaluate = useEvaluate(caseRef.id)
   const requests = useMemo(() => new Map((actionsQ.data?.evidence_requests ?? []).map((r) => [r.request_id, r])), [actionsQ.data])
   const selectedId = params.get('gipoteza')
-  const selectedRow = matrixQ.data?.rows.find((r) => r.hypothesis_id === selectedId)
+  const selectedRow = matrixQ.data?.rows.find((r) => r.hypothesis_id === selectedId) ?? null
   const [announce, setAnnounce] = useState('')
   const select = (id: string) => {
     setParams((p) => {
@@ -232,47 +232,61 @@ function EventWorkspace({ caseRef, event, canWrite }: { caseRef: CaseRef; event:
       return p
     })
     setAnnounce(`${id} tanlandi`)
-    document.getElementById('dalillar')?.scrollIntoView?.({ block: 'start' })
+    // Bring the inspector into view only when it is not: beside the matrix it is sticky, but not from the lower band.
+    const inspector = document.getElementById('dalillar')
+    const top = inspector?.getBoundingClientRect?.().top
+    if (inspector && top !== undefined && (top < 0 || top > window.innerHeight)) inspector.scrollIntoView?.({ block: 'start' })
   }
   return (
     <>
       <EventSummary event={event} caseRef={caseRef} run={run} />
-      <div className={styles.pair}>
-        <QueryBlock q={oeQ} label="Narx qatori" height="20rem">
-          {(oe) => <ObservedExpectedRegion event={event} oe={oe} explanation={explanationQ.data} />}
-        </QueryBlock>
-        <FactorRegion explanationId={explanationId} q={explanationQ} />
-      </div>
-      <QueryBlock q={matrixQ} label="Gipotezalar matritsasi" height="20rem">
-        {(matrix) =>
-          matrix.run === null ? (
-            <Region id="gipotezalar" no={3} title="Gipotezalar matritsasi">
-              <p className={styles.text}>Bu hodisa uchun gipotezalar hali baholanmagan.</p>
-              {canWrite ? (
-                <div className={styles.actions}>
-                  <Button variant="primary" size="sm" isLoading={evaluate.isPending} onPress={() => evaluate.mutate({ event_id: event.event_id })}>
-                    Gipotezalarni baholash
-                  </Button>
-                </div>
+      <div className={styles.workspace}>
+        <div className={styles.main}>
+          <QueryBlock q={oeQ} label="Narx qatori" height="22rem">
+            {(oe) => <ObservedExpectedRegion event={event} oe={oe} />}
+          </QueryBlock>
+          <QueryBlock q={matrixQ} label="Gipotezalar matritsasi" height="20rem">
+            {(matrix) =>
+              matrix.run === null ? (
+                <Region id="gipotezalar" no={3} title="Gipotezalar matritsasi">
+                  <p className={styles.text}>Bu hodisa uchun gipotezalar hali baholanmagan.</p>
+                  {canWrite ? (
+                    <div className={styles.actions}>
+                      <Button variant="primary" size="sm" isLoading={evaluate.isPending} onPress={() => evaluate.mutate({ event_id: event.event_id })}>
+                        Gipotezalarni baholash
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className={styles.muted}>Baholashni tekshiruvni tahrirlash huquqi bor a’zo boshlaydi.</p>
+                  )}
+                  {evaluate.error && (
+                    <Notice tone="critical" title="Baholash bajarilmadi">
+                      {problemMessage(evaluate.error)}
+                    </Notice>
+                  )}
+                </Region>
               ) : (
-                <p className={styles.muted}>Baholashni tekshiruvni tahrirlash huquqi bor a’zo boshlaydi.</p>
-              )}
-              {evaluate.error && (
-                <Notice tone="critical" title="Baholash bajarilmadi">
-                  {problemMessage(evaluate.error)}
-                </Notice>
-              )}
-            </Region>
-          ) : (
-            <div className={styles.inspect}>
-              <HypothesisMatrixRegion matrix={matrix} requests={requests} selectedId={selectedId} onSelect={select} />
-              <EvidenceInspector caseId={caseRef.id} evaluationId={selectedRow?.evaluation_id ?? null} graph={graphQ.data} canWrite={canWrite} onSelectHypothesis={select} />
-            </div>
-          )
-        }
-      </QueryBlock>
-      <CounterfactualLab row={selectedRow} canRun={can('simulation.run')} />
-      <ActionQueue caseId={caseRef.id} event={event} run={run} q={actionsQ} canWrite={canWrite} onSelectHypothesis={select} />
+                <HypothesisMatrixRegion matrix={matrix} requests={requests} selectedId={selectedId} onSelect={select} />
+              )
+            }
+          </QueryBlock>
+        </div>
+        <div className={styles.aside}>
+          <EvidenceInspector
+            caseId={caseRef.id}
+            evaluated={Boolean(run)}
+            row={selectedRow}
+            graph={graphQ.data}
+            canWrite={canWrite}
+            canSimulate={can('simulation.run')}
+            onSelectHypothesis={select}
+          />
+        </div>
+      </div>
+      <div className={styles.lower}>
+        <FactorRegion explanationId={explanationId} q={explanationQ} retrospective={run?.retrospective ? (run.retrospective_reasons_uz ?? []) : null} />
+        <ActionQueue caseId={caseRef.id} event={event} run={run} q={actionsQ} canWrite={canWrite} onSelectHypothesis={select} attachments={caseRef.evidence ?? []} />
+      </div>
       <VisuallyHidden as="p" role="status" aria-live="polite">
         {announce}
       </VisuallyHidden>

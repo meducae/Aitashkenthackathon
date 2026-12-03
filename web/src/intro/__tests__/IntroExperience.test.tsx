@@ -127,6 +127,16 @@ describe('IntroExperience', () => {
     }
   })
 
+  it('offers skip as an icon-only button named for screen readers, without visible text (decision 49)', async () => {
+    stubWebGL(true)
+    await mountHome()
+    await waitFor(() => expect(html().dataset.intro).toBe('playing'))
+    const button = screen.getByRole('button', { name: 'O‘tkazib yuborish' })
+    expect(button.textContent).toBe('')
+    expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(button.getAttribute('title')).toBe('O‘tkazib yuborish (Esc)')
+  })
+
   it('renders the final frame without animation for a returning session', async () => {
     stubWebGL(true)
     sessionStorage.setItem('intro:v1:played', '1')

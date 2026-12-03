@@ -116,6 +116,8 @@ describe('UploadPanel', () => {
       ...RESULT,
       episodes: Array.from({ length: 14 }, (_, i) => episode({ id: `ep${i}`, episode_key: `k${i}`, observation_ids: [`line:${i + 2}`] })),
       signals: Array.from({ length: 7 }, (_, i) => signal({ id: `s${i}`, signal_key: `sk${i}`, title: `Signal ${i}` })),
+      episodes_total: 14,
+      signals_total: 7,
     }
     vi.stubGlobal('fetch', vi.fn(async (input: string) => (isDatasets(input) ? json(DATASETS) : json(many))))
     renderPanel()
@@ -129,5 +131,29 @@ describe('UploadPanel', () => {
     expect(screen.queryByText('Signal 6')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Barcha 7 signalni ko‘rsatish/ }))
     expect(screen.getByText('Signal 6')).toBeTruthy()
+    // Nothing was capped by the server, so no "first N of M" note.
+    expect(screen.queryByText(/birinchi .* tasini qaytardi/)).toBeNull()
+  })
+
+  it('counts by the server totals when it caps a list, says so, and shows the server limitations', async () => {
+    const capped: UploadVerification = {
+      ...RESULT,
+      episodes: Array.from({ length: 3 }, (_, i) => episode({ id: `ep${i}`, episode_key: `k${i}`, observation_ids: [`line:${i + 2}`] })),
+      episodes_total: 1250,
+      signals_total: 1,
+      rejected_total: 640,
+      limitations: ['Signallar tahlil uchun yo‘nalish, huquqbuzarlik emas.', 'Savdo taqvimi kuzatilgan faollikdan olingan.'],
+    }
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => (isDatasets(input) ? json(DATASETS) : json(capped))))
+    renderPanel()
+    fireEvent.change(screen.getByLabelText('Fayl'), { target: { files: [new File(['x'], 'big.csv')] } })
+    declareClass('observed_public')
+    fireEvent.click(screen.getByRole('button', { name: 'Tekshirish' }))
+    expect(await screen.findByRole('table', { name: /Epizodlar \(1\s?250\)/ })).toBeTruthy()
+    expect(screen.getByText('Server jami 1 250 ta epizoddan birinchi 3 tasini qaytardi.')).toBeTruthy()
+    expect(screen.getByText('Server jami 640 ta rad etilgan qatordan birinchi 1 tasini qaytardi.')).toBeTruthy()
+    expect(screen.getByRole('table', { name: /Rad etilgan qatorlar \(640\)/ })).toBeTruthy()
+    const limits = screen.getByRole('list', { name: 'Cheklovlar' })
+    expect(within(limits).getAllByRole('listitem').map((li) => li.textContent)).toEqual(capped.limitations)
   })
 })

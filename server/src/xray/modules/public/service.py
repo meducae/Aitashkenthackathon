@@ -615,6 +615,33 @@ def _targets(stored: dict[str, Any]) -> list[str]:
     return out
 
 
+_OBS_TABLES = ("price_observations", "supply_observations", "factor_observations")
+
+
+def sources_admissible(con: Any, stored: dict[str, Any]) -> bool:
+    """Whether every observed dataset the run's calibration targets cite has rows in the current snapshot inside that
+    target's window. A run calibrated on removed or quarantined rows is not shown on the public page, whatever its
+    label says. A target without datasets or a window cannot be checked and makes the run inadmissible."""
+    used = [t for t in stored.get("calibration", []) if t.get("status") == "ok"]
+    if not used:
+        return False
+    for target in used:
+        window = target.get("window") or {}
+        start, end, datasets = window.get("start"), window.get("end"), target.get("dataset_ids") or []
+        if not (start and end and datasets):
+            return False
+        for dataset in datasets:
+            if not any(
+                con.execute(
+                    f"SELECT 1 FROM obs.{table} WHERE dataset_id = ? AND obs_date BETWEEN ? AND ? LIMIT 1",
+                    [dataset, start, end],
+                ).fetchone()
+                for table in _OBS_TABLES
+            ):
+                return False
+    return True
+
+
 def simulation_teaser(conn: Connection, run: dict[str, Any]) -> PublicSimulationTeaser | None:
     """The teaser of a calibrated run, or None. The section is optional on a public page: when the run's stored
     results are missing from this server's object store, it is left out (and logged) rather than answering 500."""

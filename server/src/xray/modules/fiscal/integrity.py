@@ -6,7 +6,8 @@ data is not stored at all). An unusual price on an otherwise valid receipt stays
 sensitivity view (/fiscal/impact) can show results with and without it.
 
 State, in order of precedence:
-  1. an analyst's latest review decision (unless it is `restore`) sets the state, with its rationale;
+  1. an analyst's latest review decision (unless it is `restore`) sets the state, with its rationale. A manual
+     transcription is at best accepted_with_limitations: `accept` on it gives accepted_with_limitations;
   2. a correction of the receipt -> corrected; refunds covering its total -> reversed;
   3. a high-severity validation failure -> rejected;
   4. a medium validation failure, or a medium/high consistency conflict -> quarantined;
@@ -337,7 +338,10 @@ DECISION_STATE = {
 def state_for(r: EvalReceipt, signals: list[Signal], decision: str | None) -> tuple[str, str]:
     """(reliability state, reason code) by the precedence in the module docstring."""
     if decision and decision != "restore":
-        return DECISION_STATE[decision], f"review_{decision}"
+        state = DECISION_STATE[decision]
+        if r.manual and state == "accepted":  # a transcription is never more than accepted_with_limitations
+            return "accepted_with_limitations", "review_accept_manual"
+        return state, f"review_{decision}"
     if r.corrected_by:
         return "corrected", "corrected_by_receipt"
     if r.receipt_kind == "sale" and r.refunded_amount > 0 and r.refunded_amount + TOLERANCE >= r.total_amount:

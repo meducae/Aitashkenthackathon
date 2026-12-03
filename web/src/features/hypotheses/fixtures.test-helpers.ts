@@ -47,7 +47,7 @@ export const EVENT: MarketEvent = {
   event_id: 'ev-1',
   case_id: 'case-1',
   event_type: 'sudden_price_increase',
-  source: { origin: 'surveillance_signal', signal_id: 'sig-1', signal_key: 'sk1' },
+  source: { origin: 'signal', engine: 'surveillance', signal_id: 'sig-1', signal_key: 'sk1' },
   mode: 'observed',
   product_id: 'p1',
   product_key: 'test~product',
@@ -78,6 +78,7 @@ export const EVENT: MarketEvent = {
   source_dataset_versions: [{ dataset_id: 'test_dataset', data_class: 'observed_public', snapshot_id: 'snp-1' }],
   source_observation_ids: ['o1', 'o2', 'o3'],
   source_observation_count: 3,
+  source_observation_set_sha256: SHA,
   data_origin: 'observed_public',
   data_quality_status: 'passed',
   data_quality_notes: [],
@@ -102,6 +103,10 @@ export const RUN: HypothesisRunSummary = {
   status: 'succeeded',
   stale: false,
   stale_reasons_uz: [],
+  retrospective: false,
+  source_dataset_versions: [],
+  code_version: 'test',
+  method_versions: {},
   created_by: USER,
   created_at: '2026-12-01T10:00:00Z',
 }
@@ -127,6 +132,7 @@ export function row(overrides: Partial<MatrixRow>): MatrixRow {
     gated_by: [],
     next_request_id: null,
     data_origin: 'observed_public',
+    retrospective: false,
     ...overrides,
   }
 }
@@ -186,7 +192,7 @@ export const GRAPH: EvidenceGraph = {
   nodes: [],
   relationships: [],
   evidence: [EVIDENCE],
-  shared_evidence: [{ evidence_id: 'evd-1', hypothesis_ids: ['H01', 'H02'], note_uz: 'bitta dalil' }],
+  shared_evidence: [{ evidence_id: 'evd-1', hypothesis_ids: ['H01', 'H02'], linked_evidence_ids: ['evd-1'], note_uz: 'bitta dalil' }],
 }
 
 export const EVALUATION: HypothesisEvaluation = {
@@ -209,7 +215,7 @@ export const EVALUATION: HypothesisEvaluation = {
   required_data: [],
   available_data: [],
   missing_data: [],
-  supporting_evidence: [{ evidence_id: 'evd-1', relationship: 'SUPPORTS', shared_with: ['H02'], independent: false }],
+  supporting_evidence: [{ evidence_id: 'evd-1', relationship: 'SUPPORTS', shared_with: ['H02'], dependent_via: ['evd-1'], independent: false }],
   contradicting_evidence: [],
   consistent_evidence: [],
   unresolved_evidence: [],
@@ -234,6 +240,7 @@ export const EVALUATION: HypothesisEvaluation = {
   execution_timestamp: '2026-12-01T10:00:00Z',
   result_sha256: SHA,
   reviews: [],
+  retrospective: false,
 }
 
 export function oe(expected: boolean): ObservedExpected {
@@ -255,6 +262,7 @@ export function oe(expected: boolean): ObservedExpected {
       ? {
           base_date: '2026-11-02',
           end_date: '2026-11-04',
+          observed_change_pct: 12,
           expected_change_pct: 2,
           interval: { ci_low: -1, ci_high: 5, level: 0.95 },
           residual_change_pct: 9.8,

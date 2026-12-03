@@ -139,6 +139,27 @@ class FactorOut(ApiModel):
     details: dict[str, float | str | int | None]
 
 
+class PathContribution(ApiModel):
+    factor: str
+    log: float  # cumulative from the base period
+    se: float | None  # None where the term carries no standard error
+
+
+class ExplanationPathStep(ApiModel):
+    """One grid period from the base to the end period, every value cumulative from the base (price ≈
+    P_base · exp(value)). A missing period keeps observed_log null, never filled; expected values are null when the
+    decomposition is not valid."""
+
+    period: date
+    observed_log: float | None
+    expected_log: float | None  # trend + drivers + seasonality + common shock up to this step
+    expected_low_log: float | None  # 95 %: the end-point variance (k·σ² + parameters) applied at step k
+    expected_high_log: float | None
+    contributions: list[PathContribution]
+    residual_log: float | None  # observed − expected
+    n_obs: int  # observations behind the period
+
+
 class ExplanationOut(ApiModel):
     id: str
     context: DataContext
@@ -157,6 +178,9 @@ class ExplanationOut(ApiModel):
     diagnostics: dict[str, float | str | None]
     model_version: str
     limitations: list[str]
+    path: list[ExplanationPathStep] = []  # base to end period; runs stored before it carry none
+    base_price: float | None = None  # the base period's price: path values map to prices as base · e^log
+    unit_label: str | None = None  # the series' price unit
 
 
 class MarketsQuery(StrictModel):

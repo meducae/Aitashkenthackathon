@@ -1,0 +1,421 @@
+{
+ "$defs": {
+  "EvidenceRequestTemplate": {
+   "description": "Registry data from which the action planner derives requests. A request exists only when its prerequisite is\nunmet or its test is unresolved for a concrete event; nothing is generated because it sounds convincing.",
+   "properties": {
+    "template_id": {
+     "title": "Template Id",
+     "type": "string"
+    },
+    "requirement_id": {
+     "title": "Requirement Id",
+     "type": "string"
+    },
+    "requested_evidence_uz": {
+     "title": "Requested Evidence Uz",
+     "type": "string"
+    },
+    "reason_uz": {
+     "title": "Reason Uz",
+     "type": "string"
+    },
+    "expected_value_uz": {
+     "title": "Expected Value Uz",
+     "type": "string"
+    },
+    "distinguishes": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Distinguishes",
+     "type": "array"
+    },
+    "default_availability": {
+     "enum": [
+      "available_in_snapshot",
+      "public_source_not_ingested",
+      "requires_authorization",
+      "analyst_can_provide",
+      "not_in_platform"
+     ],
+     "title": "Default Availability",
+     "type": "string"
+    },
+    "operational_relevance": {
+     "maximum": 3,
+     "minimum": 1,
+     "title": "Operational Relevance",
+     "type": "integer"
+    },
+    "practical_availability": {
+     "maximum": 3,
+     "minimum": 1,
+     "title": "Practical Availability",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "template_id",
+    "requirement_id",
+    "requested_evidence_uz",
+    "reason_uz",
+    "expected_value_uz",
+    "distinguishes",
+    "default_availability",
+    "operational_relevance",
+    "practical_availability"
+   ],
+   "title": "EvidenceRequestTemplate",
+   "type": "object"
+  },
+  "HypothesisVersionOut": {
+   "properties": {
+    "hypothesis_id": {
+     "pattern": "^H[0-9]{2}$",
+     "title": "Hypothesis Id",
+     "type": "string"
+    },
+    "version": {
+     "title": "Version",
+     "type": "string"
+    },
+    "methodology_version": {
+     "title": "Methodology Version",
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "active",
+      "retired"
+     ],
+     "title": "Status",
+     "type": "string"
+    },
+    "family": {
+     "title": "Family",
+     "type": "string"
+    },
+    "title_uz": {
+     "title": "Title Uz",
+     "type": "string"
+    },
+    "title_en": {
+     "title": "Title En",
+     "type": "string"
+    },
+    "mechanism_uz": {
+     "title": "Mechanism Uz",
+     "type": "string"
+    },
+    "applicable_event_types": {
+     "items": {
+      "enum": [
+       "sudden_price_increase",
+       "persistent_price_increase",
+       "structural_change_point",
+       "repeated_parallel_movement",
+       "sharp_price_swing",
+       "abnormal_benchmark_deviation",
+       "offered_supply_reduction",
+       "unusual_auction_premium",
+       "regional_price_divergence",
+       "wholesale_retail_divergence",
+       "unusual_price_decrease",
+       "data_integrity_anomaly",
+       "analyst_interval",
+       "simulated_scenario"
+      ],
+      "type": "string"
+     },
+     "title": "Applicable Event Types",
+     "type": "array"
+    },
+    "applicable_market_types": {
+     "items": {
+      "enum": [
+       "exchange",
+       "wholesale",
+       "retail"
+      ],
+      "type": "string"
+     },
+     "title": "Applicable Market Types",
+     "type": "array"
+    },
+    "required_observations": {
+     "items": {
+      "$ref": "#/$defs/RequirementSpec"
+     },
+     "title": "Required Observations",
+     "type": "array"
+    },
+    "minimum_data_requirements": {
+     "items": {
+      "$ref": "#/$defs/RequirementSpec"
+     },
+     "title": "Minimum Data Requirements",
+     "type": "array"
+    },
+    "time_granularity": {
+     "items": {
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ],
+      "type": "string"
+     },
+     "title": "Time Granularity",
+     "type": "array"
+    },
+    "expected_implications_uz": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Expected Implications Uz",
+     "type": "array"
+    },
+    "method_id": {
+     "title": "Method Id",
+     "type": "string"
+    },
+    "method_version": {
+     "title": "Method Version",
+     "type": "string"
+    },
+    "testing_methodology_uz": {
+     "title": "Testing Methodology Uz",
+     "type": "string"
+    },
+    "supporting_conditions_uz": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Supporting Conditions Uz",
+     "type": "array"
+    },
+    "contradicting_conditions_uz": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Contradicting Conditions Uz",
+     "type": "array"
+    },
+    "known_confounders_uz": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Known Confounders Uz",
+     "type": "array"
+    },
+    "alternative_hypothesis_ids": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Alternative Hypothesis Ids",
+     "type": "array"
+    },
+    "falsification_conditions_uz": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Falsification Conditions Uz",
+     "type": "array"
+    },
+    "applicability_restrictions_uz": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Applicability Restrictions Uz",
+     "type": "array"
+    },
+    "evidence_request_templates": {
+     "items": {
+      "$ref": "#/$defs/EvidenceRequestTemplate"
+     },
+     "title": "Evidence Request Templates",
+     "type": "array"
+    },
+    "counterfactual_mechanism": {
+     "anyOf": [
+      {
+       "enum": [
+        "usd_uzs",
+        "inflation",
+        "wholesale_price",
+        "offered_supply",
+        "import_cost",
+        "fuel_transport",
+        "tax_tariff",
+        "seasonal_demand",
+        "local_demand",
+        "competitor_entry",
+        "competitor_exit",
+        "pricing_behavior"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Counterfactual Mechanism"
+    },
+    "gates": {
+     "items": {
+      "pattern": "^H[0-9]{2}$",
+      "type": "string"
+     },
+     "title": "Gates",
+     "type": "array"
+    },
+    "content_sha256": {
+     "pattern": "^[0-9a-f]{64}$",
+     "title": "Content Sha256",
+     "type": "string"
+    },
+    "created_at": {
+     "anyOf": [
+      {
+       "format": "date-time",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Created At"
+    }
+   },
+   "required": [
+    "hypothesis_id",
+    "version",
+    "methodology_version",
+    "status",
+    "family",
+    "title_uz",
+    "title_en",
+    "mechanism_uz",
+    "applicable_event_types",
+    "applicable_market_types",
+    "required_observations",
+    "minimum_data_requirements",
+    "time_granularity",
+    "expected_implications_uz",
+    "method_id",
+    "method_version",
+    "testing_methodology_uz",
+    "supporting_conditions_uz",
+    "contradicting_conditions_uz",
+    "known_confounders_uz",
+    "alternative_hypothesis_ids",
+    "falsification_conditions_uz",
+    "applicability_restrictions_uz",
+    "evidence_request_templates",
+    "counterfactual_mechanism",
+    "content_sha256"
+   ],
+   "title": "HypothesisVersionOut",
+   "type": "object"
+  },
+  "RequirementSpec": {
+   "properties": {
+    "requirement_id": {
+     "title": "Requirement Id",
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "observation",
+      "history",
+      "factor",
+      "entity",
+      "ownership",
+      "document",
+      "location",
+      "calendar"
+     ],
+     "title": "Kind",
+     "type": "string"
+    },
+    "label_uz": {
+     "title": "Label Uz",
+     "type": "string"
+    },
+    "rule_uz": {
+     "title": "Rule Uz",
+     "type": "string"
+    },
+    "parameters": {
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": "Parameters",
+     "type": "object"
+    }
+   },
+   "required": [
+    "requirement_id",
+    "kind",
+    "label_uz",
+    "rule_uz"
+   ],
+   "title": "RequirementSpec",
+   "type": "object"
+  }
+ },
+ "properties": {
+  "hypothesis_id": {
+   "pattern": "^H[0-9]{2}$",
+   "title": "Hypothesis Id",
+   "type": "string"
+  },
+  "family": {
+   "title": "Family",
+   "type": "string"
+  },
+  "title_uz": {
+   "title": "Title Uz",
+   "type": "string"
+  },
+  "current_version": {
+   "title": "Current Version",
+   "type": "string"
+  },
+  "versions": {
+   "items": {
+    "$ref": "#/$defs/HypothesisVersionOut"
+   },
+   "title": "Versions",
+   "type": "array"
+  }
+ },
+ "required": [
+  "hypothesis_id",
+  "family",
+  "title_uz",
+  "current_version",
+  "versions"
+ ],
+ "title": "HypothesisDefinitionOut",
+ "type": "object"
+}

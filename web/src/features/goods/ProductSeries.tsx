@@ -10,11 +10,12 @@ import { ErrorState, Notice, Select, Skeleton } from '../../design-system/compon
 import { formatDate } from '../../lib/format'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
 import { ResultLimitations } from '../shared/ResultLimitations'
+import { HypothesisEntry } from '../hypotheses/entry'
 import { useObservationSeries } from './api'
 import {
   ENTITY_LEVEL,
   FREQ,
-  GEOGRAPHY,
+  geographyLabel,
   MARKET_TYPE,
   primaryPriceType,
   seriesChart,
@@ -36,6 +37,9 @@ export function ProductSeries({ dataset }: { dataset: ObservationDatasetOut }) {
   // keepPreviousData: the previous series stays while the next one loads; it is dimmed and marked busy meanwhile.
   const updating = seriesQ.isPlaceholderData
   const key = dataset.product_keys.find((k) => k.product_key === productKey)
+  // The period the series covers as computed (its request parameters), for an investigation's scope.
+  const shownFrom = typeof result?.params?.date_from === 'string' ? result.params.date_from : null
+  const shownTo = typeof result?.params?.date_to === 'string' ? result.params.date_to : null
   const titleId = `series-${dataset.dataset_id}`
 
   let body: React.ReactNode
@@ -90,7 +94,7 @@ export function ProductSeries({ dataset }: { dataset: ObservationDatasetOut }) {
       <div className={styles.seriesHead}>
         <div>
           <p className={styles.eyebrow}>
-            {MARKET_TYPE[dataset.market_type]} · {GEOGRAPHY[dataset.geography]} · {FREQ[dataset.freq]}
+            {MARKET_TYPE[dataset.market_type]} · {geographyLabel(dataset.geography)} · {FREQ[dataset.freq]}
           </p>
           <h3 id={titleId} className={styles.cardTitle}>
             {dataset.label}
@@ -101,7 +105,24 @@ export function ProductSeries({ dataset }: { dataset: ObservationDatasetOut }) {
             {ENTITY_LEVEL[dataset.entity_level]}
           </p>
         </div>
-        <DataClassBadge value={dataset.data_class} size="sm" />
+        <div className={styles.seriesHeadSide}>
+          <DataClassBadge value={dataset.data_class} size="sm" />
+          {key && (
+            <HypothesisEntry
+              scope={{
+                title: `${key.label} · ${dataset.label}`,
+                summary: `${MARKET_TYPE[dataset.market_type]} · ${geographyLabel(dataset.geography)} · ${FREQ[dataset.freq]} narx qatori${
+                  shownFrom && shownTo ? `, ${formatDate(shownFrom)} – ${formatDate(shownTo)}` : ''
+                }.`,
+                dataset_id: dataset.dataset_id,
+                product_key: key.product_key,
+                period_start: shownFrom,
+                period_end: shownTo,
+                data_class: dataset.data_class,
+              }}
+            />
+          )}
+        </div>
       </div>
       <NonObservedNotice value={dataset.data_class} datasetLabel={dataset.label} />
       {(dataset.product_keys.length > 1 || dataset.price_types.length > 1) && (

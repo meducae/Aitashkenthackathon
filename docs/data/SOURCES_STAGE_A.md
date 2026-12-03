@@ -83,8 +83,9 @@ recomputes them from stored text.
   - A public listing of contract ids exists: `/Trade/ContractsSumNew` (see the follow-up below). The monitoring page
     itself states no unit; the listing does.
   - Fuels, oils, polymers, cotton products and sugar have moved to the spot system (`spot.uzex.uz`, not yet checked).
-  - Current repository data: contracts 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags, 2024
-    (`data/reference/uzex-shakar-2024.csv`).
+  - Configured contracts: 17065 (Angren Shakar) and 2374 (Xorazm Shakar), TS-2 sugar in 50 kg bags.
+  - Only the open 4-week window is used. The 2024 file fetched on 2026-12-02 left the repository on 2026-12-03
+    (README decision 13, `data/reference/SOURCES.md`).
 - **Weekly quotes** `uzex.uz/WeeklyQuotes`:
   - Product, current price, change and % change, per week, domestic and export; paginated, with a PDF per import.
   - The price unit is not stated in the table header.
@@ -123,7 +124,11 @@ Each item below was read from the live page or from a copy saved during the chec
     `(kg)`); every other row is stored as "birlik ko‘rsatilmagan" and is never converted. The sample page gave 10 rows,
     some in litres, the rest without a unit;
   - stored as price type `exchange_quote`, product level, never mixed with seller ranges. Adapter
-    `parse_weekly_quotes_html`.
+    `parse_weekly_quotes_html`;
+  - **name key:** a quoted name is keyed without spaces or punctuation (`spec_key_text`; a decimal separator between
+    digits stays `.`), so a cosmetic respacing keeps one series. From 02.11.2026 uzex.uz wrote "Bug‘doy uni2 nаv" for
+    "Bug‘doy uni 2 nаv" and "univitaminli" for "uni vitaminli" (1 nav, 1 nav Forvard, 2 nav). The label stays the
+    verbatim name of each week.
 - **spot.uzex.uz:** the home page and robots.txt both answered `502 Bad Gateway` (nginx) on two attempts, and robots.txt
   again at 15:33 (third check). No adapter is
   written; sugar and the other goods that moved there have no observed seller-level series after the move (contract

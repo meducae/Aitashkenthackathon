@@ -4,9 +4,11 @@
  */
 import type { ExplanationOut } from '../../api/generated/contracts'
 import type { CaseRef } from './api'
+import { isMarketId } from './marketId'
 import type { Decomposition, EventMarker, MovementComparison } from './charts'
-import type { EvidenceRequest, HypothesisMatrix, MarketEvent, MarketEventSource, MatrixRow, ObservedExpected } from './contract.draft'
-import { isUnresolved, type EvidenceAssessment } from './status'
+import type { MatrixRowView } from './blocks/types'
+import type { EvidenceRequest, MarketEvent, MarketEventSource, MatrixRow, ObservedExpected } from './contract.draft'
+import { assessmentOf, EVALUATION_STATUS, isUnresolved, type EvidenceAssessment, type StatusPresentation } from './status'
 
 export type Availability = EvidenceRequest['current_availability']
 export type ReviewStatus = EvidenceRequest['review_status']
@@ -28,6 +30,7 @@ export const EVENT_TYPE_UZ: Record<MarketEvent['event_type'], string> = {
   persistent_price_increase: 'Davomli narx o‘sishi',
   structural_change_point: 'Tuzilmaviy o‘zgarish nuqtasi',
   repeated_parallel_movement: 'Takroriy parallel harakat',
+  sharp_price_swing: 'Keskin narx tebranishi',
   abnormal_benchmark_deviation: 'Benchmarkdan g‘ayrioddiy chetlanish',
   offered_supply_reduction: 'Taklif hajmining qisqarishi',
   unusual_auction_premium: 'G‘ayrioddiy auksion ustamasi',
@@ -63,9 +66,8 @@ export const OWNER_VERIFICATION_UZ: Record<MarketEvent['owner_verification'], st
 }
 
 export const ORIGIN_UZ: Record<MarketEvent['source']['origin'], string> = {
-  surveillance_signal: 'Kuzatuv signali',
+  signal: 'Signal',
   surveillance_episode: 'O‘sish epizodi',
-  screening_signal: 'Skrining signali',
   analyst_interval: 'Tahlilchi oralig‘i',
   simulation_run: 'Simulyatsiya',
 }
@@ -126,19 +128,11 @@ export const EPISTEMIC_UZ: Record<string, string> = {
   simulation: 'Simulyatsiya',
 }
 
-/** Economic factors of the explanation engine (contracts/dna.py Driver); an unknown id is shown as it is. */
-const FACTOR_UZ: Record<string, string> = {
-  usd_uzs: 'USD/UZS kursi',
-  wholesale_price: 'Ulgurji narx',
-  seasonality: 'Mavsumiylik',
-  common_market_shock: 'Umumiy bozor shoki',
-  retail_benchmark: 'Chakana benchmark',
-  inflation: 'Inflyatsiya',
-  fuel: 'Yoqilg‘i narxi',
-}
-
-export function factorLabel(id: string): string {
-  return FACTOR_UZ[id] ?? id
+/** The factors in the timeline, each once, with the explanation engine's own label. */
+export function factorsOf(oe: ObservedExpected): { id: string; label: string }[] {
+  const seen = new Map<string, string>()
+  for (const p of oe.factor_timeline) if (!seen.has(p.factor)) seen.set(p.factor, p.label_uz)
+  return [...seen].map(([id, label]) => ({ id, label }))
 }
 
 /** The event's markers for the price chart, in the API's words. */
@@ -152,13 +146,13 @@ export function eventMarkers(oe: ObservedExpected): EventMarker[] {
  * Observed against expected change over the explanation's window. Observed comes from the explanation run (the same
  * window as its expected change), so the two are comparable; without a fitted model there is nothing to compare.
  */
-export function movementOf(oe: ObservedExpected, explanation: ExplanationOut | undefined): MovementComparison | null {
+export function movementOf(oe: ObservedExpected): MovementComparison | null {
   const e = oe.expected
-  if (!e || !explanation) return null
+  if (!e) return null
   const { ci_low, ci_high, level } = e.interval
   if (ci_low == null || ci_high == null || level == null) return null
   return {
-    observed_pct: explanation.observed_change_pct,
+    observed_pct: e.observed_change_pct,
     expected_pct: e.expected_change_pct,
     low_pct: ci_low,
     high_pct: ci_high,
@@ -174,7 +168,7 @@ const logPoints = (pct: number) => 100 * Math.log1p(pct / 100)
  * add up exactly with the residual to the observed change (the engine's own identity). Not drawn when the API says the
  * decomposition is not valid.
  */
-export function decompositionOf(ex: ExplanationOut): Decomposition | null {
+export function decompositionOf(ex: Pick<ExplanationOut, 'decomposition_valid' | 'residual_change_pct' | 'factors' | 'observed_change_pct'>): Decomposition | null {
   if (!ex.decomposition_valid || ex.residual_change_pct == null) return null
   const contributions = ex.factors
     .filter((f) => f.contribution_log != null && f.evidence_state !== 'not_evaluated')
@@ -198,36 +192,37 @@ export type AssessmentFilter = 'all' | 'unresolved' | EvidenceAssessment | 'no_a
 export type DataFilter = 'all' | 'complete' | 'missing'
 
 /** Matrix filters: by assessment (or "unresolved", or no assessment at all) and by evidence availability. */
-export function filterRows(rows: readonly MatrixRow[], assessment: AssessmentFilter, data: DataFilter): MatrixRow[] {
+export function filterRows<R extends MatrixRowView>(rows: readonly R[], assessment: AssessmentFilter, data: DataFilter): R[] {
   return rows.filter((r) => {
-    if (data === 'complete' && r.missing_data.some((m) => !m.met)) return false
-    if (data === 'missing' && !r.missing_data.some((m) => !m.met)) return false
+    if (data === 'complete' && r.missing.some((m) => !m.met)) return false
+    if (data === 'missing' && !r.missing.some((m) => !m.met)) return false
     if (assessment === 'all') return true
-    if (assessment === 'unresolved') return isUnresolved(r.evaluation_status, r.evidence_assessment)
-    if (assessment === 'no_assessment') return r.evaluation_status !== 'EVALUATED'
-    return r.evaluation_status === 'EVALUATED' && r.evidence_assessment === assessment
+    if (assessment === 'unresolved') return isUnresolved(r.status, r.assessment)
+    if (assessment === 'no_assessment') return r.status !== 'EVALUATED'
+    return r.status === 'EVALUATED' && r.assessment === assessment
   })
 }
 
 /** Counts per assessment for the filter chips (evaluated rows only; the rest have no assessment). */
-export function assessmentCounts(rows: readonly MatrixRow[]): Record<string, number> {
+export function assessmentCounts(rows: readonly MatrixRowView[]): Record<string, number> {
   const out: Record<string, number> = { all: rows.length, unresolved: 0, no_assessment: 0 }
   for (const r of rows) {
-    if (isUnresolved(r.evaluation_status, r.evidence_assessment)) out['unresolved'] += 1
-    if (r.evaluation_status !== 'EVALUATED') out['no_assessment'] += 1
-    else if (r.evidence_assessment) out[r.evidence_assessment] = (out[r.evidence_assessment] ?? 0) + 1
+    if (isUnresolved(r.status, r.assessment)) out['unresolved'] += 1
+    if (r.status !== 'EVALUATED') out['no_assessment'] += 1
+    else if (r.assessment) out[r.assessment] = (out[r.assessment] ?? 0) + 1
   }
   return out
 }
 
 /** Several hypotheses are supported at once: the workspace says so instead of picking one explanation. */
-export function supportedTogether(matrix: HypothesisMatrix): string[] {
-  return matrix.rows.filter((r) => r.evaluation_status === 'EVALUATED' && r.evidence_assessment === 'SUPPORTING_EVIDENCE').map((r) => r.hypothesis_id)
+export function supportedTogether(rows: readonly MatrixRowView[]): string[] {
+  return rows.filter((r) => r.status === 'EVALUATED' && r.assessment === 'SUPPORTING_EVIDENCE').map((r) => r.id)
 }
 
 /** Signals of the case that can become a market event (origin by the engine that produced them). */
-export function eventSourceOf(signal: CaseRef['signals'][number]): { origin: 'surveillance_signal' | 'screening_signal'; signal_id: string } {
-  return { origin: signal.engine === 'surveillance' ? 'surveillance_signal' : 'screening_signal', signal_id: signal.signal_id }
+/** A case signal as an event source; the server records the producing engine itself. */
+export function eventSourceOf(signal: CaseRef['signals'][number]): MarketEventSource {
+  return { origin: 'signal', signal_id: signal.signal_id }
 }
 
 /**
@@ -245,6 +240,8 @@ export function scopeEventOf(c: CaseRef): MarketEventSource | null {
     observation_start: c.period_start,
     observation_end: c.period_end,
     entity_ids: c.entity_ids ?? [],
+    // A malformed id never reaches the event (the case stores it as opaque text); the server then derives the area.
+    market_id: c.market_id && isMarketId(c.market_id) ? c.market_id : null,
     mode: c.data_classes.includes('synthetic_evaluation') ? 'synthetic_evaluation' : 'observed',
   }
 }
@@ -252,4 +249,16 @@ export function scopeEventOf(c: CaseRef): MarketEventSource | null {
 /** A long id shortened for display (the full id stays in the API and the report). */
 export function shortId(id: string) {
   return id.length > 10 ? id.slice(0, 8) : id
+}
+
+/** Rows by what they show: the assessment when evaluated, otherwise the evaluation status; in first-seen order. */
+export function stateTally(rows: readonly MatrixRow[]): { p: StatusPresentation; ids: string[] }[] {
+  const out = new Map<string, { p: StatusPresentation; ids: string[] }>()
+  for (const r of rows) {
+    const p = r.evaluation_status === 'EVALUATED' ? assessmentOf(r.evaluation_status, r.evidence_assessment) : EVALUATION_STATUS[r.evaluation_status]
+    const entry = out.get(p.label) ?? { p, ids: [] }
+    entry.ids.push(r.hypothesis_id)
+    out.set(p.label, entry)
+  }
+  return [...out.values()]
 }

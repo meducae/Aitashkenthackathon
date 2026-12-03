@@ -22,6 +22,7 @@ import {
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { AsOf } from '../shared/AsOf'
 import { DataClassBadge, NonObservedNotice } from '../shared/DataClassBadge'
+import { HypothesisEntry } from '../hypotheses/entry'
 import { EvidencePanel } from '../shared/EvidencePanel'
 import { useLineages } from '../shared/sourcesApi'
 import {
@@ -455,12 +456,32 @@ export default function EntityPage() {
   }
 
   const posted = h.series_kind === 'posted'
+  const productName = productLabel?.spec_label ?? productLabel?.label ?? h.product_key
+  const caseParam = params.get('case')
+  // Decision 16: an entry into the hypotheses workspace. A view opened from a case links back to it; otherwise a case
+  // is opened only after the entry's confirmation, fixed to this history's data class and observed period.
+  const hypotheses = caseParam ? (
+    <HypothesisEntry caseId={caseParam} />
+  ) : h.observations > 0 ? (
+    <HypothesisEntry
+      scope={{
+        title: `${h.entity_label} · ${productName}: narx DNK`,
+        summary: `${h.entity_label} narx xulq-atvori (${formatDate(h.first_date)} – ${formatDate(h.last_date)}) bo‘yicha gipotezalarni tekshirish.`,
+        dataset_id: h.context.dataset_id,
+        product_key: h.product_key,
+        period_start: h.first_date,
+        period_end: h.last_date,
+        data_class: h.context.provenance,
+      }}
+    />
+  ) : undefined
   return (
     <div className={styles.page}>
       {crumbs}
       <PageHeader
         title={h.entity_label}
-        eyebrow={`${productLabel?.spec_label ?? productLabel?.label ?? h.product_key}${h.price_type ? ` · ${h.price_type}` : ''}${h.unit_label ? ` · ${h.unit_label}` : ''}`}
+        actions={hypotheses}
+        eyebrow={`${productName}${h.price_type ? ` · ${h.price_type}` : ''}${h.unit_label ? ` · ${h.unit_label}` : ''}`}
         description="Narx qarorlari tarixi joriy snapshot bo‘yicha: har bir qaror asl qatorlari bilan. Bir vaqtli harakatlar — tekshiriladigan savol, kelishuv yoki qoidabuzarlik xulosasi emas."
         meta={
           <span className={styles.meta}>

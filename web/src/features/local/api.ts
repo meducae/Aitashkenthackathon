@@ -20,7 +20,7 @@ export const DEFAULT_PRODUCT_ID = 'sugar'
 export const localKeys = {
   datasets: ['local', 'datasets'] as const,
   productDatasets: (productId: string) => ['local', 'datasets', productId] as const,
-  observations: (datasetId: string, productKey: string, priceType: string) => ['local', 'observations', datasetId, productKey, priceType] as const,
+  observations: (datasetId: string, productKey: string) => ['local', 'observations', datasetId, productKey] as const,
   series: (datasetId: string, productKey: string, priceType: string, from: string | null) => ['local', 'series', datasetId, productKey, priceType, from] as const,
 }
 
@@ -71,20 +71,24 @@ export interface DistrictObservations {
   result: AnalyticResult
 }
 
-export function useDistrictObservations(datasetId: string | null, productKey: string | null, priceType: string | null) {
+/**
+ * The district rows of one product. No price type is sent: a dataset's primary type is its region level (narx.stat.uz:
+ * average_market), and the service itself uses the one type that has district rows (several give 422
+ * price_type_required, shown as an error, never guessed here).
+ */
+export function useDistrictObservations(datasetId: string | null, productKey: string | null) {
   return useQuery({
-    queryKey: localKeys.observations(datasetId ?? '', productKey ?? '', priceType ?? ''),
+    queryKey: localKeys.observations(datasetId ?? '', productKey ?? ''),
     queryFn: async (): Promise<DistrictObservations> => {
       const result = await getJson<AnalyticResult>(`${MARKETS}/observations`, {
         dataset_id: datasetId,
         product_key: productKey,
-        price_type: priceType,
         region_id: MAP_REGION_ID,
       })
       return { rows: parseObservations(result), result }
     },
     // No placeholder from another product or dataset: their rows must never show under this one's name.
-    enabled: Boolean(datasetId && productKey && priceType),
+    enabled: Boolean(datasetId && productKey),
     staleTime: 5 * 60_000,
   })
 }

@@ -23,7 +23,7 @@ from xray.modules.sources.adapters.common import (
     PriceRecord,
     RecordError,
     price_per_normalized_unit,
-    spec_text,
+    spec_key_text,
 )
 from xray.modules.sources.catalog import PRICE_CSV_V1
 
@@ -177,7 +177,7 @@ def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
         # regions is two observations, never a duplicate or a conflict. The region joins the key only when the row
         # states one, so observation ids of files without regions stay as they were.
         key: tuple[str, ...] = (
-            values["date"], values["entity"], values["product"], spec_text(values["spec"]), values["unit"],
+            values["date"], values["entity"], values["product"], spec_key_text(values["spec"]), values["unit"],
             values["price_type"], *((region_id,) if region_id else ()),
         )  # fmt: skip
         if price is not None and price in seen_prices.get(key, {}):
@@ -220,7 +220,7 @@ def parse_price_csv(data: bytes, data_class: str, received_on: date) -> Parsed:
                 product_id=values["product"],
                 product_name=catalog.BY_ID[values["product"]].uz,
                 spec_label=values["spec"] or catalog.BY_ID[values["product"]].uz,
-                spec_key=spec_text(values["spec"]),
+                spec_key=spec_key_text(values["spec"]),
                 unit=unit,
                 price_type=values["price_type"],
                 price=norm_price,
