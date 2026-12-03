@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { ApiProblem, problemMessage } from '../../api/client'
-import type { ChartSelection } from '../../api/generated/openapi'
+import type { AnalystContext, ChartSelection } from '../../api/generated/openapi'
 import { cancelRun } from './api'
 import { type LiveRun, type Mode, connectionFailed, isActive, reduceRun, startRun } from './model'
 import { streamTurn } from './sse'
@@ -44,6 +44,7 @@ export async function runQuestion(
   question: string,
   mode: Mode,
   selection?: ChartSelection,
+  context?: AnalystContext | null,
 ): Promise<LiveRun> {
   current?.controller.abort()
   const controller = new AbortController()
@@ -55,7 +56,7 @@ export async function runQuestion(
     publish(entry)
   }
   try {
-    await streamTurn(sessionId, { text: question, mode, selection: selection ?? null, state: null }, (event) => update((run) => reduceRun(run, event)), controller.signal)
+    await streamTurn(sessionId, { text: question, mode, selection: selection ?? null, state: null, context: context ?? null }, (event) => update((run) => reduceRun(run, event)), controller.signal)
     update((run) => connectionFailed(run, 'Javob oqimi yakunlanmasdan uzildi.'))
   } catch (error) {
     const aborted = error instanceof Error && error.name === 'AbortError'

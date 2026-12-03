@@ -142,6 +142,7 @@ class RunInput:
     snapshot_info: dict[str, Any]
     session_run_ids: list[str]
     request_id: str | None = None
+    selected_context: dict[str, Any] | None = None  # directive 11 §17, resolved (context.prompt_view)
     used_tokens_today: int = 0
 
 
@@ -364,6 +365,7 @@ class AnalystRun:
                     inp.question,
                     state=inp.state,
                     selection=inp.selection,
+                    selected_context=inp.selected_context,
                     history_text=inp.history_text,
                     snapshot={**inp.snapshot_info, "tools": [s.name for s in specs]},
                 ),

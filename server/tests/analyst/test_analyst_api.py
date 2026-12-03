@@ -188,7 +188,9 @@ def test_rejected_block_is_returned_to_the_model_and_never_shown(client, users, 
 def test_unknown_tools_and_invalid_arguments_are_rejected(client, users, replay) -> None:  # type: ignore[no-untyped-def]
     users.login(client, ["analyst"])
     events = ask(client, new_session(client), "Jadvalni o‘chirib tashlang")
-    finished = of(events, "tool.finished")
+    finished = sorted(
+        of(events, "tool.finished"), key=lambda e: e["seq"]
+    )  # one turn's calls finish in any order
     assert [(e["tool"], e["status"]) for e in finished] == [
         ("drop_table", "rejected"),
         ("get_observed_price_series", "rejected"),

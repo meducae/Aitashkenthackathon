@@ -22,7 +22,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, StringConstraints
+from pydantic import ConfigDict, Field, StringConstraints
 
 from xray.contracts.blocks import Block
 from xray.contracts.results import ResultColumn, SourceRef
@@ -109,11 +109,65 @@ class ChartSelection(ApiModel):
     ] = "custom"
 
 
+ContextKind = Literal[
+    "price_movement", "product", "region", "increase_episode", "dna_profile", "simulation_run"
+]
+_Id = Annotated[str, StringConstraints(min_length=1, max_length=120, pattern=r"^[\w.~:\-]+$")]
+
+
+class AnalystContext(ApiModel):
+    """Where a question is asked from (directive 11 §17): a view's selection, named with the terminal state keys
+    (decision 62; `from`/`to` are date_from/date_to here). The server resolves it under the asking user's permissions
+    before the model sees it, and refuses what does not resolve; the model gets the resolved labels, never this text."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True, populate_by_name=True)
+
+    kind: ContextKind
+    dataset_id: _Id | None = None
+    product_key: _Id | None = None
+    price_type: _Id | None = None
+    region: Annotated[str, StringConstraints(pattern=r"^\d{4}$")] | None = None  # SOATO region code
+    district: Annotated[str, StringConstraints(pattern=r"^\d{7}$")] | None = None  # SOATO district code
+    entity: _Id | None = None
+    event: (
+        Annotated[str, StringConstraints(max_length=300, pattern=r"^(episode|signal|event):[\w.~:\-]+$")]
+        | None
+    ) = None
+    run: _Id | None = None  # simulation run id
+    range: Literal["1W", "1M", "3M", "6M", "1Y", "ALL"] | None = None
+    date_from: date | None = None  # overrides range
+    date_to: date | None = None
+
+
+class ContextItem(ApiModel):
+    key: str  # the AnalystContext field it resolves
+    label_uz: str
+    value: str
+
+
+class ResolvedContext(ApiModel):
+    """A context as the server resolved it: the chip, its labelled parts, the data class and the questions offered."""
+
+    context: (
+        AnalystContext  # normalised: a district sets its region; the period comes from range or the dates
+    )
+    title_uz: str
+    items: list[ContextItem]
+    data_class: str | None = None
+    data_class_label_uz: str | None = None
+    demo: bool = False  # README decision 53: a demo dataset carries the "Namuna maʼlumot" badge
+    questions: list[str] = Field(default_factory=list)
+    # the selection in the analyst tools' own argument names and values (entity_id, region_id as the snapshot's
+    # region slug, date_from/date_to, baseline_run_id or scenario_run_id); what the model is told to use
+    tool_args: dict[str, str] = Field(default_factory=dict)
+
+
 class TurnCreate(ApiModel):
     text: Annotated[str, StringConstraints(min_length=1, max_length=4000)]
     mode: Mode = "standard"
     state: SessionState | None = None  # composer scope changes, merged into the session state
     selection: ChartSelection | None = None
+    context: AnalystContext | None = None  # directive 11 §17: the view the question is asked from
 
 
 class Usage(ApiModel):

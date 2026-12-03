@@ -75,6 +75,10 @@ word (oshdi/tushdi, rose/fell) matching its sign; "N marta" must be such a ratio
 in full digits is read as exact; to round, write the precision you mean (8,4 mln so'm, 4,5 %). A rejected block comes back with the reasons; fix it and send it again. \
 Prefer key_metric blocks for headline numbers: give ref.path (facts.<name>, rows.<i>.<column> or \
 column.<column>.<min|max|first|last|sum|mean|median>) and the server fills the value.
+- When analysis_context has selected_context, the question is about that selection from another view: pass its \
+tool_args as the tools' arguments of the same name (date_from/date_to are the period: event_start/event_end for \
+explain_price_change), name things by its labels, and treat keys (SOATO codes, event) as the view's references, not \
+tool arguments. If the selection cannot answer the question, say so in a limitation block; never widen it silently.
 - Charts reference a result_id and its column names; you choose chart type, columns, series, annotations (x values \
 that exist in the result) and titles. Never put numbers in a chart. Use chart_type line for time series (x_axis \
 scale time on a date column), bar for categories, boxplot only with min/q1/median/q3/max columns, heatmap for x/y \
@@ -171,6 +175,7 @@ def user_content(
     selection: ChartSelection | None,
     history_text: str,
     snapshot: dict[str, Any],
+    selected_context: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     parts = []
     if history_text:
@@ -182,6 +187,8 @@ def user_content(
     }
     if selection is not None:
         context["chart_selection"] = selection.model_dump(mode="json", exclude_none=True)
+    if selected_context is not None:
+        context["selected_context"] = selected_context
     parts.append(
         {
             "type": "text",

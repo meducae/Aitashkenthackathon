@@ -1893,6 +1893,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analyst/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ko‘rinishdan berilgan kontekst: tekshirilgan nomlar, ma’lumot sinfi va taklif qilinadigan savollar */
+        get: operations["get_context_api_v1_analyst_context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analyst/runs/{run_id}/cancel": {
         parameters: {
             query?: never;
@@ -2737,6 +2754,41 @@ export interface components {
             /** Refs */
             refs?: components["schemas"]["ResultRef"][];
         };
+        /**
+         * AnalystContext
+         * @description Where a question is asked from (directive 11 §17): a view's selection, named with the terminal state keys
+         *     (decision 62; `from`/`to` are date_from/date_to here). The server resolves it under the asking user's permissions
+         *     before the model sees it, and refuses what does not resolve; the model gets the resolved labels, never this text.
+         */
+        AnalystContext: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "price_movement" | "product" | "region" | "increase_episode" | "dna_profile" | "simulation_run";
+            /** Dataset Id */
+            dataset_id?: string | null;
+            /** Product Key */
+            product_key?: string | null;
+            /** Price Type */
+            price_type?: string | null;
+            /** Region */
+            region?: string | null;
+            /** District */
+            district?: string | null;
+            /** Entity */
+            entity?: string | null;
+            /** Event */
+            event?: string | null;
+            /** Run */
+            run?: string | null;
+            /** Range */
+            range?: ("1W" | "1M" | "3M" | "6M" | "1Y" | "ALL") | null;
+            /** Date From */
+            date_from?: string | null;
+            /** Date To */
+            date_to?: string | null;
+        };
         /** AnalystStatus */
         AnalystStatus: {
             /** Configured */
@@ -3429,6 +3481,15 @@ export interface components {
             text: string;
             /** Refs */
             refs?: components["schemas"]["ResultRef"][];
+        };
+        /** ContextItem */
+        ContextItem: {
+            /** Key */
+            key: string;
+            /** Label Uz */
+            label_uz: string;
+            /** Value */
+            value: string;
         };
         /**
          * CoordinationTest
@@ -6940,6 +7001,32 @@ export interface components {
             /** Document Slug */
             document_slug: string;
         };
+        /**
+         * ResolvedContext
+         * @description A context as the server resolved it: the chip, its labelled parts, the data class and the questions offered.
+         */
+        ResolvedContext: {
+            context: components["schemas"]["AnalystContext"];
+            /** Title Uz */
+            title_uz: string;
+            /** Items */
+            items: components["schemas"]["ContextItem"][];
+            /** Data Class */
+            data_class?: string | null;
+            /** Data Class Label Uz */
+            data_class_label_uz?: string | null;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /** Questions */
+            questions?: string[];
+            /** Tool Args */
+            tool_args?: {
+                [key: string]: string;
+            };
+        };
         /** ResultColumn */
         ResultColumn: {
             /** Name */
@@ -8162,6 +8249,7 @@ export interface components {
             mode: "standard" | "deep";
             state?: components["schemas"]["SessionState"] | null;
             selection?: components["schemas"]["ChartSelection"] | null;
+            context?: components["schemas"]["AnalystContext"] | null;
         };
         /** TurnOut */
         TurnOut: {
@@ -8382,6 +8470,7 @@ export type AdminUserPatch = components['schemas']['AdminUserPatch'];
 export type AgentOut = components['schemas']['AgentOut'];
 export type AgentPage = components['schemas']['AgentPage'];
 export type AlternativeExplanationBlock = components['schemas']['AlternativeExplanationBlock'];
+export type AnalystContext = components['schemas']['AnalystContext'];
 export type AnalystStatus = components['schemas']['AnalystStatus'];
 export type AnalyticResult = components['schemas']['AnalyticResult'];
 export type Annotation = components['schemas']['Annotation'];
@@ -8418,6 +8507,7 @@ export type ColumnRole = components['schemas']['ColumnRole'];
 export type ColumnType = components['schemas']['ColumnType'];
 export type CompareRequest = components['schemas']['CompareRequest'];
 export type ContextFactor = components['schemas']['ContextFactor'];
+export type ContextItem = components['schemas']['ContextItem'];
 export type CoordinationTest = components['schemas']['CoordinationTest'];
 export type DataContext = components['schemas']['DataContext'];
 export type DataFreshnessOut = components['schemas']['DataFreshnessOut'];
@@ -8576,6 +8666,7 @@ export type RejectedRow = components['schemas']['RejectedRow'];
 export type Reliability = components['schemas']['Reliability'];
 export type ReportOut = components['schemas']['ReportOut'];
 export type RequirementOut = components['schemas']['RequirementOut'];
+export type ResolvedContext = components['schemas']['ResolvedContext'];
 export type ResultColumn = components['schemas']['ResultColumn'];
 export type ResultRef = components['schemas']['ResultRef'];
 export type ResultTable = components['schemas']['ResultTable'];
@@ -12508,6 +12599,48 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_context_api_v1_analyst_context_get: {
+        parameters: {
+            query: {
+                kind: "price_movement" | "product" | "region" | "increase_episode" | "dna_profile" | "simulation_run";
+                dataset_id?: string | null;
+                product_key?: string | null;
+                price_type?: string | null;
+                region?: string | null;
+                district?: string | null;
+                entity?: string | null;
+                event?: string | null;
+                run?: string | null;
+                range?: ("1W" | "1M" | "3M" | "6M" | "1Y" | "ALL") | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedContext"];
                 };
             };
             /** @description Validation Error */
