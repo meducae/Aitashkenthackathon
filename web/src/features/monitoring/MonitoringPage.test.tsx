@@ -10,6 +10,10 @@ import { DATASETS, episode, signal } from '../uzex/fixtures.test-helpers'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import MonitoringPage from './MonitoringPage'
 
+// The 3D market map has its own tests (features/local/spatial); here its no-WebGL fallback would add a table and
+// requests of its own to the page under test.
+vi.mock('../local/spatial/LazyMonitoringMap3D', () => ({ LazyMonitoringMap3D: () => null }))
+
 const permissions = new Set<string>()
 vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
 vi.mock('../../charts/Chart', () => ({
