@@ -199,6 +199,10 @@ The example to show, the one-day jump of 26.06.2026 (event …b0bb7, run `01a23b
   - Its out-of-sample skill is −0.0056, and the residuals are autocorrelated (Ljung–Box p < 0.001).
   - So the explanation `01a23b3c-1b86-7cb8-afa1-89eb760b5012` has `attribution_defensible: false` and withholds the
     driver attribution with its reason: «Model izohlay olmasa, izoh bermaydi». The residual is not a finding.
+  - **Do not quote z = 5.49, or the interval, as an anomaly score.** All three sugar models have autocorrelated
+    residuals (Ljung–Box p < 0.001) and no out-of-sample skill (about −0.006), so the interval is too narrow and the
+    z overstates the surprise. xray-hypweb's independent pull at 09:45 UTC agrees with every figure here
+    (`var/presentation/raw/hypotheses-live-sugar-2026-12-03T0945Z.json`).
 - **Market DNA by id:** «Bozor DNKsi parametrlari: S-39b7d036 (yo‘q)», «Bu birlik va mahsulot uchun 26.06.2026
   holatiga saqlangan DNK parametrlari yo‘q». The run records that no parameter set was known by the event start.
 
