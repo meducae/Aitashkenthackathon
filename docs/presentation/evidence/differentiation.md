@@ -4,8 +4,11 @@ Owner: xray-intl. The Uzbek and retail references (NarxStat, FAIR PRICE, PosoKan
 fiscal rows of our product are in xray-fiscal's file, [`differentiation-fiscal.md`](differentiation-fiscal.md). Read
 both.
 
-Checked on 2026-12-03 between 14:10 and 14:40:
-- the code: platform/v1 at `628ab53`, read-only;
+Checked on 2026-12-03, read-only:
+- the code: platform/v1 at `628ab53` (first committed at 14:18 as `0f5f039`); section 4 rechecked on `751c610`;
+- the live server, for section 4: https://xray.86-106-181-114.sslip.io at 14:24.
+  - Signed in as the analyst judge persona (`hakam-analyst`), through the public one-tap path of decision 51.
+  - Snapshot `snp_20261203T092100_4b0329`.
 - the sources: the official pages and documents listed under each reference.
 
 Nothing here was tested hands-on in a competitor's product.
@@ -106,7 +109,7 @@ Read each cell with its mark.
 | Validating the screen against a hidden ground truth | NV. HCC [R] says false positives are inevitable. | **C**: calibration "with validation" (vendor) | NV | **OV**: precision@5 and recall@20 on synthetic scenarios, **never** real accuracy | `POST /api/v1/detector-evaluations` (`simulation/router.py:227`); `simulation/evaluation/scoring.py:161–189`. The metric values are in the twin evidence file. |
 | Data class carried by every record and result (observed, aggregated, synthetic, estimated, simulated) | NV | NV | NV | **OV**: 6 classes, never mixed in one analysis | `server/src/xray/core/schemas.py:23` (`Provenance`): observed_public, observed_authorized, aggregated_observations, estimated_parameters, synthetic_evaluation, simulation_output |
 | AI assistance over the computed results | NV | **C**: AI Evidence Cards, CoPilots (vendor) | NV | **OV**: the analyst calls our engines through tools; the numbers come from the engines | Route `/ai-analyst`. Tools and independence are in the analyst evidence file. |
-| International price benchmark (Tashkent against Astana and Almaty) | NV | not applicable | not applicable | **OP**: built and tested, not in the live snapshot | See section 4 |
+| International price benchmark (Tashkent against Astana and Almaty) | NV | not applicable | not applicable | **OV, namuna ma’lumot**: live on the deployed snapshot over the labelled demo dataset only. The real Kazakhstan side is **OP**: its files are committed and tested but not yet ingested on the server. | `GET /api/v1/intl/benchmarks?product_id=sugar` and `GET /api/v1/intl/benchmarks/overview?country=KZ` on `snp_20261203T092100_4b0329`; section 4 |
 
 ## 3. The integrated workflow (§19's intended differentiator), one proof per hop
 
@@ -131,7 +134,7 @@ product these are linked screens that keep the subject (product, enterprise or c
 - Allowed: "In the official material we read, none of these references describes hypothesis evaluation, simulation and detector validation in one workflow."
 - Not allowed: "first", "only", "unique".
 
-## 4. Our international benchmark: implemented, not live
+## 4. Our international benchmark: live on the labelled demo dataset, the real side not yet ingested
 
 - **Built** (session intl):
   - `GET /api/v1/intl/benchmarks`, `/intl/benchmarks/overview` and `/intl/benchmarks/series`, all `market.read`;
@@ -146,15 +149,42 @@ product these are linked screens that keep the subject (product, enterprise or c
   - World Bank PPP.
 
   See `data/reference/SOURCES.md` and `docs/research/international-benchmark.md`.
-- **Not live:** no build step on platform/v1 628ab53 imports the builder hook `xray.modules.intl.snapshot`. So the deployed snapshot has no `intl` layer:
-  - the endpoints answer that the layer arrives with the next build;
-  - the market-watch benchmark column stays hidden;
-  - the quality feed reports `no_datasets`.
-
-  **Mark: OP.** Show no benchmark screenshot.
+- **Live, on the labelled demo dataset only. Mark: OV, namuna ma’lumot.**
+  - Round 2 wired the layer into the build on platform/v1:
+    - the builder hook, `server/src/xray/warehouse/build/snapshot.py:46`;
+    - the demo generator `intl.benchmark_demo`, `server/src/xray/modules/sources/catalog.py:80–83`, with its entry at `server/src/xray/warehouse/build/demo.py:270`.
+  - The supervisor's rebuild made `snp_20261203T092100_4b0329`, built at 14:20 Tashkent. Its `intl` layer holds (build log `var/deploy/snapshot-r2.log`):
+    - 1 dataset;
+    - 1,260 price rows;
+    - 19 product matches;
+    - 1,460 FX rates;
+    - 5 VAT rates;
+    - 55 PPP factors.
+  - Read on the live server at 14:24, as the analyst judge persona:
+    - `GET /api/v1/intl/benchmarks/overview?country=KZ` gives 21 rows, all in the demo group and none observed.
+      - Every row has class `synthetic_evaluation`, `demo: true`, dataset `intl_demo`, the place "Astana (namuna ma’lumot)" and the period 11.2026.
+      - `country=KG` has the same shape: 21 demo rows, 0 observed.
+    - `GET /api/v1/intl/benchmarks?product_id=sugar` gives 4 comparisons, all demo, for 11.2026.
+      - Shakar (sugar) against Kazakhstan +8.28 %, Kyrgyzstan +22.37 %, Russia −13.48 % and Tajikistan +5.55 %.
+      - These are synthetic numbers that show the method, not prices.
+    - `GET /api/v1/observations/market-watch?registry=essential_goods` gives 246 observed rows and no "Xalqaro farq" cell.
+      - This is by design: the column takes observed rows (`server/src/xray/modules/intl/providers.py:42`) and non-demo comparisons only (line 46).
+      - So the column stays hidden.
+- **The real Kazakhstan side is not live. Mark: OP.**
+  - The layer's one dataset is the demo.
+  - The three committed stat.gov.kz files are not ingested on the server: `data/reference/intl/kz-stat-t15-03-m-2026-{08,09,10}.xlsx`, source `kz_stat_retail`.
+  - The service compares only non-demo foreign prices (`server/src/xray/modules/intl/service.py:459`), so no real comparison exists.
+  - Making it live is a server data step for the supervisor and the lead, not a deck change:
+    1. ingest each file: `xray sources ingest <file> --source kz_stat_retail` (`server/src/xray/modules/sources/cli.py:249`);
+    2. rebuild the snapshot.
+  - A real comparison also needs the official CBU KZT rate for its month. Without it, the comparison shows no difference and says why (`service.py:488`).
+- **No screen of its own.**
+  - No web route calls `/intl/benchmarks*` on platform/v1.
+  - Its only UI surface is the market-watch column, hidden while no observed comparison exists.
+  - So take no benchmark screenshot. A slide that shows the benchmark quotes the endpoint with its demo label and calls the numbers namuna ma’lumot, never real prices.
 - **Still waiting on:**
   - data's `kzt_uzs` rates, for the hand-checked sugar comparison;
-  - the user's decision on Kyrgyzstan's data, licensed CC BY-NC-SA, non-commercial. Until then Kyrgyzstan, Russia and Tajikistan appear only as the labelled demo dataset.
+  - the user's decision on Kyrgyzstan's data, licensed CC BY-NC-SA, non-commercial. Until then Kyrgyzstan, Russia and Tajikistan have no real source. On the deployed snapshot all four countries, Kazakhstan included, appear only as the labelled demo dataset.
 
 ## 5. Screenshot states worth capturing
 
@@ -169,6 +199,8 @@ evidence files.
 | Replay | `/qayta-korish` | One replayed frame of observed prices |
 | Data classes | `/monitoring` | The heatmap and the market watch: groups apart, each with its data-class badge |
 
+The international benchmark has no screen to capture (section 4).
+
 ## 6. What a juror could raise
 
 - **"The Greek competition authority already does this."** Partly, and we say so.
@@ -180,7 +212,9 @@ evidence files.
   - Our detector metrics come from synthetic scenarios with a known ground truth.
   - No real case outcome exists for our system.
   - Real data serves as context and as leads, never as findings.
-- **"Is the international comparison live?"** No. It is built and tested, and it waits for the build hook (section 4).
+- **"Is the international comparison live?"** Only on a labelled demo dataset (namuna ma’lumot).
+  - The method and the endpoints run on the deployed server.
+  - The real Kazakhstan statistics are committed and tested, but not yet ingested there (section 4).
 - **"Did you test these products?"** No. We used official pages and documents only, and vendor statements are marked as such.
 - **Reading limits:**
   - the HCC report items are [R], not re-verified;
@@ -196,6 +230,10 @@ evidence files.
 | 14 hypotheses | the H*.json files in `server/src/xray/modules/hypotheses/registry/definitions/` |
 | 6 data classes | `server/src/xray/core/schemas.py:23` |
 | 79 intl tests | `pytest tests/intl` on session/intl 8e3e056 |
+| 21 demo rows and 0 observed, in each of the KZ and KG overviews | live `GET /api/v1/intl/benchmarks/overview?country=KZ` and `?country=KG`, snapshot `snp_20261203T092100_4b0329`, 14:24 |
+| 4 sugar comparisons, all demo: KZ +8.28 %, KG +22.37 %, RU −13.48 %, TJ +5.55 % (synthetic) | live `GET /api/v1/intl/benchmarks?product_id=sugar`, same snapshot |
+| 246 observed market-watch rows, 0 benchmark cells | live `GET /api/v1/observations/market-watch?registry=essential_goods`, same snapshot |
+| The intl layer: 1 dataset, 1,260 price rows, 19 matches, 1,460 FX rates, 5 VAT rates, 55 PPP factors | `var/deploy/snapshot-r2.log`, the snapshot build at 09:20:57 UTC (14:20:57 Tashkent) |
 | HCC "thousands of products" | HCC's own wording (S1) |
 | Nasdaq "70+ alerts" | the vendor's own wording |
 | BRIAS "since 2006" | KFTC, through the OECD Korea note [X] |
