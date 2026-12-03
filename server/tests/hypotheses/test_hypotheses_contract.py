@@ -256,6 +256,9 @@ def test_values_cannot_carry_probabilities_or_scores() -> None:
         "robust_z_score",
         "confidence interval",
         "Robust z-baho",
+        "95% ишонч оралиғи",
+        "Суюлтирилган газ баллонлари нархи",
+        "ишончли манба сони",
     ],
 )
 def test_legitimate_wording_is_allowed(text: str) -> None:
@@ -276,6 +279,16 @@ def test_legitimate_wording_is_allowed(text: str) -> None:
         "cartel_flag",
         "guilty",
         "likelihood_ratio",
+        "Келишув эҳтимоли",
+        "эхтимоллик",
+        "Вероятность сговора",
+        "Хавф балли",
+        "балл",
+        "Картел белгиси",
+        "картельный сговор",
+        "Ишонч даражаси",
+        "ишонч",
+        "Айбдорлик",
     ],
 )
 def test_score_like_names_are_refused(text: str) -> None:

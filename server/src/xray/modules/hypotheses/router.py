@@ -13,6 +13,9 @@ from xray.contracts.hypotheses import (
     AnalystEvidenceCreate,
     AnalystEvidenceOut,
     AnalystEvidenceWithdraw,
+    CounterfactualCompareRequest,
+    CounterfactualComparison,
+    CounterfactualSpec,
     EvaluateRequest,
     EvaluationReview,
     EvidenceGraph,
@@ -26,13 +29,14 @@ from xray.contracts.hypotheses import (
     HypothesisRunSummary,
     MarketEvent,
     MarketEventSource,
+    ObservedExpected,
     RecalculateRequest,
     RecommendedActions,
 )
 from xray.core.db import DB
 from xray.core.errors import NotFound
 from xray.core.schemas import JobRef, Page
-from xray.modules.hypotheses import service
+from xray.modules.hypotheses import counterfactual, observed, service
 from xray.modules.iam.deps import client_ip, require
 from xray.modules.iam.service import Principal
 from xray.modules.investigations.api import Actor, actor_for
@@ -76,11 +80,12 @@ def get_registry_item(
 @router.post("/market-events/normalize", response_model=MarketEvent, summary="Voqeani oldindan ko‘rish")
 def post_normalize(
     body: MarketEventSource,
+    request: Request,
     principal: Principal = Depends(require("market.read")),
     ctx: AnalyticsContextImpl = Depends(analytics_context),
     conn: Connection = DB,
 ) -> MarketEvent:
-    return service.preview_event(conn, ctx, body)
+    return service.preview_event(conn, _actor(principal, request), ctx, body)
 
 
 @router.post(
@@ -107,6 +112,22 @@ def get_events(
     conn: Connection = DB,
 ) -> Page[MarketEvent]:
     return service.list_events(conn, _actor(principal, request), _case(case_id), limit, offset)
+
+
+@router.get(
+    "/cases/{case_id}/market-events/{event_id}/observed-expected",
+    response_model=ObservedExpected,
+    summary="Kuzatilgan va kutilgan harakat",
+)
+def get_observed_expected(
+    case_id: str,
+    event_id: str,
+    request: Request,
+    run_id: OptionalId = None,
+    principal: Principal = Depends(require("cases.read")),
+    conn: Connection = DB,
+) -> ObservedExpected:
+    return observed.observed_expected(conn, _actor(principal, request), _case(case_id), event_id, run_id)
 
 
 @router.post(
@@ -164,10 +185,11 @@ def get_report(
     case_id: str,
     request: Request,
     run_id: OptionalId = None,
+    event_id: OptionalId = None,
     principal: Principal = Depends(require("cases.read")),
     conn: Connection = DB,
 ) -> HypothesisReport:
-    return service.report(conn, _actor(principal, request), _case(case_id), run_id)
+    return service.report(conn, _actor(principal, request), _case(case_id), run_id, event_id)
 
 
 @router.get(
@@ -234,10 +256,11 @@ def get_graph(
     case_id: str,
     request: Request,
     run_id: OptionalId = None,
+    event_id: OptionalId = None,
     principal: Principal = Depends(require("cases.read")),
     conn: Connection = DB,
 ) -> EvidenceGraph:
-    return service.evidence_graph(conn, _actor(principal, request), _case(case_id), run_id)
+    return service.evidence_graph(conn, _actor(principal, request), _case(case_id), run_id, event_id)
 
 
 @router.get(
@@ -249,10 +272,11 @@ def get_missing(
     case_id: str,
     request: Request,
     run_id: OptionalId = None,
+    event_id: OptionalId = None,
     principal: Principal = Depends(require("cases.read")),
     conn: Connection = DB,
 ) -> list[EvidenceRequest]:
-    return service.missing_evidence(conn, _actor(principal, request), _case(case_id), run_id)
+    return service.missing_evidence(conn, _actor(principal, request), _case(case_id), run_id, event_id)
 
 
 @router.get(
@@ -264,10 +288,11 @@ def get_actions(
     case_id: str,
     request: Request,
     run_id: OptionalId = None,
+    event_id: OptionalId = None,
     principal: Principal = Depends(require("cases.read")),
     conn: Connection = DB,
 ) -> RecommendedActions:
-    return service.recommended_actions(conn, _actor(principal, request), _case(case_id), run_id)
+    return service.recommended_actions(conn, _actor(principal, request), _case(case_id), run_id, event_id)
 
 
 @router.post(
@@ -345,3 +370,34 @@ def post_evaluation_review(
     conn: Connection = DB,
 ) -> HypothesisEvaluation:
     return service.review_evaluation(conn, _actor(principal, request), evaluation_id, body)
+
+
+@router.post(
+    "/hypothesis-evaluations/{evaluation_id}/counterfactual",
+    response_model=CounterfactualSpec,
+    status_code=201,
+    summary="Kontrfaktual senariy",
+)
+def post_counterfactual(
+    evaluation_id: str,
+    request: Request,
+    principal: Principal = Depends(require("cases.edit")),
+    conn: Connection = DB,
+) -> CounterfactualSpec:
+    return counterfactual.issue_spec(conn, _actor(principal, request), evaluation_id)
+
+
+@router.post(
+    "/hypothesis-evaluations/{evaluation_id}/counterfactual/compare",
+    response_model=CounterfactualComparison,
+    status_code=201,
+    summary="Kontrfaktual taqqoslash",
+)
+def post_counterfactual_compare(
+    evaluation_id: str,
+    body: CounterfactualCompareRequest,
+    request: Request,
+    principal: Principal = Depends(require("cases.edit")),
+    conn: Connection = DB,
+) -> CounterfactualComparison:
+    return counterfactual.compare_runs(conn, _actor(principal, request), evaluation_id, body)

@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import Connection, RowMapping, and_, func, or_, select
+from sqlalchemy import Connection, RowMapping, and_, exists, func, or_, select, text
 
 from xray.contracts.hypotheses import (
     AnalystEvidenceCreate,
@@ -42,13 +43,13 @@ from xray.contracts.hypotheses import (
     RecommendedActions,
     RequestEventOut,
 )
-from xray.core.errors import Conflict, NotFound, TooManyRequests, UnprocessableData
+from xray.core.errors import Conflict, NotFound, ServiceUnavailable, TooManyRequests, UnprocessableData
 from xray.core.ids import uuid7
 from xray.core.schemas import JobRef, Page, Provenance
 from xray.core.timeutil import TASHKENT, tashkent_today, utcnow
 from xray.db.schema import ana, hyp, ops, ref
 from xray.modules.explanation import service as explanation_service
-from xray.modules.hypotheses import asof, context, engine, store
+from xray.modules.hypotheses import asof, context, engine, sources, store
 from xray.modules.hypotheses.canonical import sha256_of
 from xray.modules.hypotheses.evaluators.base import RecordIn
 from xray.modules.hypotheses.events import NormalizedEvent, ResolvedSource, normalize
@@ -126,7 +127,40 @@ def _snapshot_path(conn: Connection, snapshot_id: str) -> str:
     ).first()
     if row is None or row.path is None:
         raise NotFound("Snapshot topilmadi yoki tayyor emas.", code="snapshot_not_found")
+    if not Path(str(row.path)).exists():
+        raise ServiceUnavailable("Tahliliy snapshot fayli topilmadi.", code="snapshot_missing")
     return str(row.path)
+
+
+def _case_of(
+    conn: Connection,
+    actor: Actor,
+    case_id: UUID,
+    need: Literal["read", "edit"],
+    *,
+    what: str,
+    code: str,
+    lock: bool = False,
+) -> None:
+    """Case access for an object reached by its own id: a case the actor may not see answers with the object's own
+    404, so the object's existence is not disclosed (security review)."""
+    try:
+        api.require_case(conn, actor, case_id, need, lock=lock)
+    except NotFound as exc:
+        if exc.code != "case_not_found":
+            raise
+        raise NotFound(f"{what} topilmadi.", code=code) from None
+
+
+def _lock(conn: Connection, key: str) -> None:
+    """A transaction-scoped advisory lock. The order is the same on every path: the user's limit lock, then the
+    event lock, then case rows (investigations.api), so two transactions never wait on each other in reverse."""
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": key})
+
+
+def _event_lock(conn: Connection, event_id: UUID) -> None:
+    """Serialises the runs of one event: the latest-run check of a recalculation and the run order."""
+    _lock(conn, f"hyp.event:{event_id}")
 
 
 def _actor_ref(conn: Connection, actor: Actor) -> Any:
@@ -159,11 +193,19 @@ def _known_hypotheses(registry: Registry, ids: list[str]) -> None:
 # ------------------------------------------------------------------------------------------------------ events
 
 
-def resolve_source(conn: Connection, req: MarketEventSource) -> ResolvedSource:
-    """The event's source, resolved by its owner. Analyst intervals carry everything themselves."""
-    if req.origin != "analyst_interval":
+def resolve_source(
+    conn: Connection, actor: Actor, case_id: UUID | None, req: MarketEventSource
+) -> ResolvedSource:
+    """The event's source, resolved from its owner's stored record (a signal or a surveillance episode); an analyst
+    interval carries everything itself."""
+    if req.origin == "signal":
+        return sources.from_signal(conn, actor, case_id, req)
+    if req.origin == "surveillance_episode":
+        return sources.from_episode(conn, actor, req)
+    if req.origin == "simulation_run":
+        # Not built: a simulated path is not stored as observations a snapshot can normalize (reported to the lead).
         raise UnprocessableData(
-            "Signal va epizoddan voqea yaratish keyingi bosqichda; hozircha tahlilchi oralig‘ini kiriting.",
+            "Simulyatsiya runidan voqea yaratish hali qurilmagan; tahlilchi oralig‘ini kiriting.",
             code="event_origin_not_available",
         )
     assert req.dataset_id and req.product_key and req.observation_start and req.observation_end  # validator
@@ -180,6 +222,20 @@ def resolve_source(conn: Connection, req: MarketEventSource) -> ResolvedSource:
         mode=req.mode,
         market_id=req.market_id,
         note=req.note,
+    )
+
+
+def _demo(con: Any, dataset_id: str) -> bool:
+    """Decision 53: the dataset is labelled demo data when the snapshot lists it in meta.dataset_demo (contract
+    2.5.0); an older snapshot has no such table and no demo data."""
+    has = con.execute(
+        "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'meta' AND table_name = 'dataset_demo'"
+    ).fetchone()[0]
+    if not has:
+        return False
+    return (
+        con.execute("SELECT count(*) FROM meta.dataset_demo WHERE dataset_id = ?", [dataset_id]).fetchone()[0]
+        > 0
     )
 
 
@@ -201,21 +257,32 @@ def _publication(con: Any, dataset_id: str) -> dict[str, Any]:
 
 
 def _normalize(ctx: Any, src: ResolvedSource, event_id: str, case_id: str | None) -> NormalizedEvent:
-    return normalize(ctx, src, event_id=event_id, case_id=case_id, **_publication(ctx.duck(), src.dataset_id))
+    out = normalize(ctx, src, event_id=event_id, case_id=case_id, **_publication(ctx.duck(), src.dataset_id))
+    if _demo(ctx.duck(), src.dataset_id):
+        return NormalizedEvent(
+            out.event.model_copy(update={"demo": True}), out.observation_ids, out.available_from
+        )
+    return out
 
 
-def preview_event(conn: Connection, ctx: Any, req: MarketEventSource) -> MarketEvent:
+def preview_event(conn: Connection, actor: Actor, ctx: Any, req: MarketEventSource) -> MarketEvent:
     """The event as it would be stored on the current snapshot (nothing is stored)."""
-    return _normalize(ctx, resolve_source(conn, req), "preview", None).event
+    return _normalize(ctx, resolve_source(conn, actor, None, req), "preview", None).event
 
 
 def create_event(
     conn: Connection, actor: Actor, ctx: Any, case_id: UUID, req: MarketEventSource
 ) -> MarketEvent:
-    api.require_case(conn, actor, case_id, "edit")
-    normalized = _normalize(ctx, resolve_source(conn, req), str(uuid7()), str(case_id))
+    case = api.require_case(conn, actor, case_id, "edit")
+    normalized = _normalize(ctx, resolve_source(conn, actor, case_id, req), str(uuid7()), str(case_id))
     event_class = normalized.event.data_origin.value
     api.check_family(api.case_classes(conn, case_id), [event_class])
+    if normalized.event.demo and not case.get("demo", False):
+        # Decision 53: demo data lives only in seeded demo cases, never next to a real investigation's data.
+        raise UnprocessableData(
+            "Namuna ma’lumot (demo) voqeasi faqat namuna tekshiruvga qo‘shiladi.",
+            code="demo_event_on_real_case",
+        )
     created_at = utcnow()
     event = normalized.event.model_copy(
         update={"created_by": _actor_ref(conn, actor), "created_at": created_at}
@@ -239,6 +306,8 @@ def create_event(
             "period": [stored.observation_start, stored.observation_end],
             "observations": stored.source_observation_count,
             "data_class": event_class,
+            "origin": req.origin,
+            "demo": stored.demo,
         },
     )
     return stored
@@ -262,6 +331,9 @@ def list_events(conn: Connection, actor: Actor, case_id: UUID, limit: int, offse
 
 
 def check_limits(conn: Connection, user_id: UUID, *, background: bool) -> None:
+    """At most MAX_ACTIVE_JOBS queued or running jobs and MAX_RUNS_PER_HOUR runs per user. The user's lock is held to
+    the end of the transaction, so concurrent requests count one after another (security review)."""
+    _lock(conn, f"hyp.limit:{user_id}")
     J = ops.jobs
     active = conn.execute(
         select(func.count())
@@ -458,15 +530,18 @@ def run_evaluation(
     reason: str | None = None,
     job_id: UUID | None = None,
 ) -> HypothesisRunOut:
+    _event_lock(conn, ev["id"])  # runs of one event are ordered: created_at order is commit order
     registry = load_registry()
     store.seed_registry(conn, registry)
     case_id: UUID = ev["case_id"]
     event = store.event_out(ev)
     path = _snapshot_path(conn, snapshot_id)
+    run_id = uuid7()
+    created_at = (
+        utcnow()
+    )  # before the records are read: a record entered meanwhile reads as a change since the run
     records = _active_records(conn, ev["id"])
     links = frozen_links(conn, as_of, event.baseline_period.start, event.observation_end)
-    run_id = uuid7()
-    created_at = utcnow()
     view = asof.build_view(
         path,
         snapshot_id,
@@ -553,9 +628,11 @@ def _changed_records(conn: Connection, run: RowMapping) -> tuple[set[str], list[
     (the hypotheses they name, the record ids)."""
     A = hyp.analyst_records
     E = hyp.analyst_record_events
-    added = conn.execute(
+    added = conn.execute(  # a record added and already withdrawn or superseded since changes nothing
         select(A.c.id, A.c.hypothesis_ids).where(
-            A.c.event_id == run["event_id"], A.c.created_at > run["created_at"]
+            A.c.event_id == run["event_id"],
+            A.c.created_at > run["created_at"],
+            ~exists().where(E.c.record_id == A.c.id),
         )
     ).all()
     used = [UUID(i) for i in run["analyst_record_ids"]]
@@ -578,6 +655,10 @@ def recalculate(conn: Connection, actor: Actor, case_id: UUID, req: RecalculateR
     evaluation id; the parent and its evidence are never changed."""
     api.require_case(conn, actor, case_id, "edit")
     parent = _run(conn, case_id, req.run_id)
+    registry = load_registry()
+    _known_hypotheses(registry, list(req.hypothesis_ids))
+    check_limits(conn, actor.user_id, background=False)
+    _event_lock(conn, parent["event_id"])  # no other run of the event can start until this one commits
     latest = store.latest_run_row(conn, parent["event_id"])
     if latest is not None and latest["id"] != parent["id"]:
         raise Conflict(
@@ -585,32 +666,46 @@ def recalculate(conn: Connection, actor: Actor, case_id: UUID, req: RecalculateR
             code="run_superseded_input",
             extra={"latest_run_id": str(latest["id"])},
         )
-    registry = load_registry()
-    _known_hypotheses(registry, list(req.hypothesis_ids))
-    check_limits(conn, actor.user_id, background=False)
     ev = _event(conn, case_id, parent["event_id"])
     affected, _ = _changed_records(conn, parent)
     E = hyp.hypothesis_evaluations
-    parent_evaluations = dict(
-        conn.execute(select(E.c.hypothesis_id, E.c.id).where(E.c.run_id == parent["id"])).tuples().all()
-    )
+    parent_evaluations = {
+        r.hypothesis_id: r.id
+        for r in conn.execute(select(E.c.hypothesis_id, E.c.id).where(E.c.run_id == parent["id"]))
+    }
     evaluated_before = {**dict(parent["inherited_from"]), **parent_evaluations}
-    wanted = list(req.hypothesis_ids) or sorted(affected & set(evaluated_before)) or sorted(evaluated_before)
+    # The version each hypothesis was last evaluated with, inherited ones included (code review 7).
+    used_versions = {
+        r.hypothesis_id: r.hypothesis_version
+        for r in conn.execute(
+            select(E.c.hypothesis_id, E.c.hypothesis_version).where(
+                E.c.id.in_(list(evaluated_before.values()))
+            )
+        )
+    }
+    newer = {
+        h for h, v in used_versions.items() if h in registry.definitions and registry.active(h).version != v
+    }
+    default = affected | newer if req.registry == "current" else affected
+    wanted = list(req.hypothesis_ids) or sorted(default & set(evaluated_before)) or sorted(evaluated_before)
     if req.snapshot == "current":
         snapshot_id = current_snapshot_id()
         if snapshot_id is None:
             raise NotFound("Joriy snapshot yo‘q.", code="snapshot_not_found")
     else:
         snapshot_id = parent["snapshot_id"]
+    chosen = engine.selection(registry, wanted)
     if snapshot_id != parent["snapshot_id"]:
         trigger = "snapshot_update"
+    elif req.registry == "current" and newer & set(chosen):
+        trigger = "registry_update"
     elif affected:
         trigger = "evidence_update"
     else:
         trigger = "recalculate"
-    chosen = engine.selection(registry, wanted)
     inherited = {h: e for h, e in evaluated_before.items() if h not in chosen}
-    pinned = {h: v for h, v in dict(parent["registry_versions"]).items() if h in chosen}
+    # "parent": every recalculated hypothesis keeps the version it was evaluated with; "current": the active ones.
+    pinned = {} if req.registry == "current" else {h: v for h, v in used_versions.items() if h in chosen}
     return run_evaluation(
         conn,
         actor,
@@ -642,16 +737,28 @@ def _stale_reasons(conn: Connection, row: RowMapping, registry: Registry, curren
         if h in registry.definitions and registry.active(h).version != v
     )
     if newer:
-        reasons.append(f"Registrda yangi versiya: {', '.join(newer)}.")
+        reasons.append(
+            f"Registrda yangi versiya: {', '.join(newer)} (joriy registr bilan qayta hisoblash mumkin)."
+        )
     if current is not None and current != row["snapshot_id"]:
         reasons.append(f"Joriy snapshot boshqa ({current}); bu run {row['snapshot_id']} ustida.")
     return reasons
 
 
-def _summary(conn: Connection, row: RowMapping, registry: Registry | None = None) -> HypothesisRunSummary:
+def _event_demo(conn: Connection, event_id: UUID) -> bool:
+    ev = store.event_row(conn, event_id)
+    return bool(ev is not None and ev["event"].get("demo", False))
+
+
+def _summary(
+    conn: Connection, row: RowMapping, registry: Registry | None = None, demo: bool | None = None
+) -> HypothesisRunSummary:
     people = store.users(conn, [row["created_by"]])
     return store.run_summary(
-        row, people, _stale_reasons(conn, row, registry or load_registry(), current_snapshot_id())
+        row,
+        people,
+        _stale_reasons(conn, row, registry or load_registry(), current_snapshot_id()),
+        demo=_event_demo(conn, row["event_id"]) if demo is None else demo,
     )
 
 
@@ -664,31 +771,53 @@ def list_runs(
     if event_id is not None:
         where.append(H.c.event_id == _event(conn, case_id, event_id)["id"])
     total = conn.execute(select(func.count()).select_from(H).where(*where)).scalar_one()
-    rows = conn.execute(
-        select(H).where(*where).order_by(H.c.created_at.desc(), H.c.id.desc()).limit(limit).offset(offset)
-    ).mappings()
+    rows = list(
+        conn.execute(
+            select(H).where(*where).order_by(H.c.created_at.desc(), H.c.id.desc()).limit(limit).offset(offset)
+        ).mappings()
+    )
     registry = load_registry()
-    return _page([_summary(conn, r, registry) for r in rows], total, limit, offset)
+    demo = {e: _event_demo(conn, e) for e in {r["event_id"] for r in rows}}  # one lookup per event
+    return _page([_summary(conn, r, registry, demo[r["event_id"]]) for r in rows], total, limit, offset)
+
+
+def _resolve(
+    conn: Connection, case_id: UUID, event_id: str | None, run_id: str | None
+) -> tuple[RowMapping | None, RowMapping | None]:
+    """The event and run a case read shows, one rule for the matrix, graph, requests, actions and report (code
+    review 5): the named run, which must belong to event_id when both are given; otherwise the latest run of the
+    event, by default the case's latest event. (None, None) when the case has no event."""
+    if run_id is not None:
+        run = _run(conn, case_id, run_id)
+        if event_id is not None and _event(conn, case_id, event_id)["id"] != run["event_id"]:
+            raise NotFound("Baholash bu voqeaga tegishli emas.", code="hypothesis_run_not_found")
+        return _event(conn, case_id, run["event_id"]), run
+    if event_id is not None:
+        ev: RowMapping | None = _event(conn, case_id, event_id)
+    else:
+        M = hyp.market_events
+        ev = (
+            conn.execute(
+                select(M)
+                .where(M.c.case_id == case_id)
+                .order_by(M.c.created_at.desc(), M.c.id.desc())
+                .limit(1)
+            )
+            .mappings()
+            .first()
+        )
+    if ev is None:
+        return None, None
+    return ev, store.latest_run_row(conn, ev["id"])
 
 
 def _target_run(
     conn: Connection, case_id: UUID, run_id: str | None, event_id: str | None = None
 ) -> RowMapping:
-    """The named run, or the latest run of the event (by default the case's latest event)."""
-    if run_id is not None:
-        return _run(conn, case_id, run_id)
-    H = hyp.hypothesis_runs
-    where = [H.c.case_id == case_id]
-    if event_id is not None:
-        where.append(H.c.event_id == _event(conn, case_id, event_id)["id"])
-    row = (
-        conn.execute(select(H).where(*where).order_by(H.c.created_at.desc(), H.c.id.desc()).limit(1))
-        .mappings()
-        .first()
-    )
-    if row is None:
-        raise NotFound("Bu tekshiruvda baholash hali yo‘q.", code="hypothesis_run_not_found")
-    return row
+    _, run = _resolve(conn, case_id, event_id, run_id)
+    if run is None:
+        raise NotFound("Bu voqea hali baholanmagan.", code="hypothesis_run_not_found")
+    return run
 
 
 def _matrix_evaluations(conn: Connection, run: RowMapping) -> list[HypothesisEvaluation]:
@@ -749,6 +878,7 @@ def _rows(
                 gated_by=list(e.gated_by),
                 next_request_id=requests[0] if requests else None,
                 data_origin=e.data_origin,
+                demo=e.demo,
                 retrospective=e.retrospective,
             )
         )
@@ -759,29 +889,9 @@ def matrix(
     conn: Connection, actor: Actor, case_id: UUID, event_id: str | None, run_id: str | None
 ) -> HypothesisMatrix:
     api.require_case(conn, actor, case_id, "read")
-    if run_id is not None:
-        run: RowMapping | None = _run(conn, case_id, run_id)
-        assert run is not None
-        ev = _event(conn, case_id, run["event_id"])
-    else:
-        if event_id is not None:
-            ev = _event(conn, case_id, event_id)
-        else:
-            M = hyp.market_events
-            latest_event = (
-                conn.execute(
-                    select(M)
-                    .where(M.c.case_id == case_id)
-                    .order_by(M.c.created_at.desc(), M.c.id.desc())
-                    .limit(1)
-                )
-                .mappings()
-                .first()
-            )
-            if latest_event is None:
-                raise NotFound("Bu tekshiruvda voqea yo‘q.", code="market_event_not_found")
-            ev = latest_event
-        run = store.latest_run_row(conn, ev["id"])
+    ev, run = _resolve(conn, case_id, event_id, run_id)
+    if ev is None:
+        raise NotFound("Bu tekshiruvda voqea yo‘q.", code="market_event_not_found")
     if run is None:
         return HypothesisMatrix(
             case_id=str(case_id), event=store.event_out(ev), run=None, rows=[], note_uz=NO_RUN_NOTE_UZ
@@ -827,7 +937,7 @@ def _evaluation(
     row = store.evaluation_row(conn, evaluation_id)
     if row is None:
         raise NotFound("Baho topilmadi.", code="hypothesis_evaluation_not_found")
-    api.require_case(conn, actor, row["case_id"], need)
+    _case_of(conn, actor, row["case_id"], need, what="Baho", code="hypothesis_evaluation_not_found")
     return row
 
 
@@ -866,9 +976,11 @@ def evaluation_evidence(conn: Connection, actor: Actor, evaluation_id: str) -> E
     return _graph(run, conn, row["hypothesis_id"])
 
 
-def evidence_graph(conn: Connection, actor: Actor, case_id: UUID, run_id: str | None) -> EvidenceGraph:
+def evidence_graph(
+    conn: Connection, actor: Actor, case_id: UUID, run_id: str | None, event_id: str | None = None
+) -> EvidenceGraph:
     api.require_case(conn, actor, case_id, "read")
-    return _graph(_target_run(conn, case_id, run_id), conn)
+    return _graph(_target_run(conn, case_id, run_id, event_id), conn)
 
 
 def _requests(conn: Connection, run: RowMapping) -> list[EvidenceRequest]:
@@ -927,21 +1039,21 @@ def _requests(conn: Connection, run: RowMapping) -> list[EvidenceRequest]:
 
 
 def missing_evidence(
-    conn: Connection, actor: Actor, case_id: UUID, run_id: str | None
+    conn: Connection, actor: Actor, case_id: UUID, run_id: str | None, event_id: str | None = None
 ) -> list[EvidenceRequest]:
     api.require_case(conn, actor, case_id, "read")
     return [
         r
-        for r in _requests(conn, _target_run(conn, case_id, run_id))
+        for r in _requests(conn, _target_run(conn, case_id, run_id, event_id))
         if r.current_availability != "available_in_snapshot"
     ]
 
 
 def recommended_actions(
-    conn: Connection, actor: Actor, case_id: UUID, run_id: str | None
+    conn: Connection, actor: Actor, case_id: UUID, run_id: str | None, event_id: str | None = None
 ) -> RecommendedActions:
     api.require_case(conn, actor, case_id, "read")
-    run = _target_run(conn, case_id, run_id)
+    run = _target_run(conn, case_id, run_id, event_id)
     actions: dict[tuple[str, str], AnalyticalAction] = {}
     for e in store.evaluations_of(conn, run["id"]):
         for a in e.recommended_analytical_actions:
@@ -960,9 +1072,11 @@ def recommended_actions(
     )
 
 
-def report(conn: Connection, actor: Actor, case_id: UUID, run_id: str | None) -> HypothesisReport:
+def report(
+    conn: Connection, actor: Actor, case_id: UUID, run_id: str | None, event_id: str | None = None
+) -> HypothesisReport:
     api.require_case(conn, actor, case_id, "read")
-    run = _target_run(conn, case_id, run_id)
+    run = _target_run(conn, case_id, run_id, event_id)
     ev = _event(conn, case_id, run["event_id"])
     evaluations = _matrix_evaluations(conn, run)
     evidence = store.evidence_of(conn, run["id"])
@@ -1111,7 +1225,9 @@ def _transition(
 def create_record(
     conn: Connection, actor: Actor, case_id: UUID, req: AnalystEvidenceCreate
 ) -> AnalystEvidenceOut:
-    api.require_case(conn, actor, case_id, "edit")
+    # The case row first, as review_request and withdraw_record take it: one lock order (no deadlock with a review of
+    # the same request), and a supersede serialised with a withdraw of the same record (code review 2, 3).
+    api.require_case(conn, actor, case_id, "edit", lock=True)
     ev = _event(conn, case_id, req.event_id)
     _known_hypotheses(load_registry(), list(req.hypothesis_ids))
     api.check_family(api.case_classes(conn, case_id), [req.data_class.value])
@@ -1234,7 +1350,7 @@ def withdraw_record(
     )
     if row is None:
         raise NotFound("Yozuv topilmadi.", code="analyst_record_not_found")
-    api.require_case(conn, actor, row["case_id"], "edit", lock=True)
+    _case_of(conn, actor, row["case_id"], "edit", what="Yozuv", code="analyst_record_not_found", lock=True)
     _active_record(conn, row["case_id"], row["id"], None)
     conn.execute(
         hyp.analyst_record_events.insert().values(
@@ -1267,7 +1383,7 @@ def review_request(
     )
     if found is None:
         raise NotFound("So‘rov topilmadi.", code="evidence_request_not_found")
-    api.require_case(conn, actor, found, "edit", lock=True)
+    _case_of(conn, actor, found, "edit", what="So‘rov", code="evidence_request_not_found", lock=True)
     request = _request(conn, found, request_id, lock=True)
     record = _active_record(conn, found, req.evidence_id, request["event_id"]) if req.evidence_id else None
     _transition(

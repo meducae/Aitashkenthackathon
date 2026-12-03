@@ -9675,6 +9675,74 @@
     }
    }
   },
+  "/api/v1/cases/{case_id}/market-events/{event_id}/observed-expected": {
+   "get": {
+    "tags": [
+     "hypotheses"
+    ],
+    "summary": "Kuzatilgan va kutilgan harakat",
+    "operationId": "get_observed_expected_api_v1_cases__case_id__market_events__event_id__observed_expected_get",
+    "parameters": [
+     {
+      "name": "case_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Case Id"
+      }
+     },
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Event Id"
+      }
+     },
+     {
+      "name": "run_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ObservedExpected"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/cases/{case_id}/hypotheses/evaluate": {
    "post": {
     "tags": [
@@ -9895,6 +9963,23 @@
         }
        ],
        "title": "Run Id"
+      }
+     },
+     {
+      "name": "event_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Event Id"
       }
      }
     ],
@@ -10212,6 +10297,23 @@
        ],
        "title": "Run Id"
       }
+     },
+     {
+      "name": "event_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Event Id"
+      }
      }
     ],
     "responses": {
@@ -10270,6 +10372,23 @@
         }
        ],
        "title": "Run Id"
+      }
+     },
+     {
+      "name": "event_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Event Id"
       }
      }
     ],
@@ -10333,6 +10452,23 @@
         }
        ],
        "title": "Run Id"
+      }
+     },
+     {
+      "name": "event_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Event Id"
       }
      }
     ],
@@ -10614,6 +10750,100 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/HypothesisEvaluation"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/hypothesis-evaluations/{evaluation_id}/counterfactual": {
+   "post": {
+    "tags": [
+     "hypotheses"
+    ],
+    "summary": "Kontrfaktual senariy",
+    "operationId": "post_counterfactual_api_v1_hypothesis_evaluations__evaluation_id__counterfactual_post",
+    "parameters": [
+     {
+      "name": "evaluation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Evaluation Id"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CounterfactualSpec"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/hypothesis-evaluations/{evaluation_id}/counterfactual/compare": {
+   "post": {
+    "tags": [
+     "hypotheses"
+    ],
+    "summary": "Kontrfaktual taqqoslash",
+    "operationId": "post_counterfactual_compare_api_v1_hypothesis_evaluations__evaluation_id__counterfactual_compare_post",
+    "parameters": [
+     {
+      "name": "evaluation_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Evaluation Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CounterfactualCompareRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CounterfactualComparison"
         }
        }
       }
@@ -12752,6 +12982,64 @@
      "label"
     ],
     "title": "Annotation"
+   },
+   "AssumptionOut": {
+    "properties": {
+     "path": {
+      "type": "string",
+      "title": "Path"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "observed",
+       "estimated",
+       "assumption"
+      ],
+      "title": "Source"
+     },
+     "evidence_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence Id"
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "path",
+     "value",
+     "source",
+     "evidence_id",
+     "note_uz"
+    ],
+    "title": "AssumptionOut"
    },
    "AuditEventOut": {
     "properties": {
@@ -14923,6 +15211,220 @@
      "change_pct"
     ],
     "title": "CostRecord"
+   },
+   "CounterfactualCompareRequest": {
+    "properties": {
+     "run_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Run Ids"
+     },
+     "product_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Key"
+     },
+     "tolerance_pp": {
+      "type": "number",
+      "maximum": 50.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Tolerance Pp",
+      "default": 1.0
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "run_ids"
+    ],
+    "title": "CounterfactualCompareRequest",
+    "description": "Simulation run ids only: the server loads each run's paths and stored spec from the simulation service. A run\nbelongs when its spec equals a spec issued for this event except for shock values, and its shock targets are\nissued mechanisms (a baseline run has none); otherwise 422 counterfactual_spec_mismatch."
+   },
+   "CounterfactualComparison": {
+    "properties": {
+     "comparison_id": {
+      "type": "string",
+      "title": "Comparison Id"
+     },
+     "evaluation_id": {
+      "type": "string",
+      "title": "Evaluation Id"
+     },
+     "observed_event_id": {
+      "type": "string",
+      "title": "Observed Event Id"
+     },
+     "base_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Base Date"
+     },
+     "observed": {
+      "items": {
+       "prefixItems": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array",
+       "maxItems": 2,
+       "minItems": 2
+      },
+      "type": "array",
+      "title": "Observed"
+     },
+     "spec_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Spec Ids"
+     },
+     "paths": {
+      "items": {
+       "$ref": "#/components/schemas/SimulatedPath"
+      },
+      "type": "array",
+      "title": "Paths"
+     },
+     "fits": {
+      "items": {
+       "$ref": "#/components/schemas/MechanismFit"
+      },
+      "type": "array",
+      "title": "Fits"
+     },
+     "equivalent_groups": {
+      "items": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "type": "array",
+      "title": "Equivalent Groups"
+     },
+     "identification_limited": {
+      "type": "boolean",
+      "title": "Identification Limited"
+     },
+     "note_uz": {
+      "type": "string",
+      "title": "Note Uz"
+     },
+     "data_class": {
+      "type": "string",
+      "const": "simulation_output",
+      "title": "Data Class",
+      "default": "simulation_output"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "comparison_id",
+     "evaluation_id",
+     "observed_event_id",
+     "base_date",
+     "observed",
+     "spec_ids",
+     "paths",
+     "fits",
+     "equivalent_groups",
+     "identification_limited",
+     "note_uz",
+     "created_at"
+    ],
+    "title": "CounterfactualComparison"
+   },
+   "CounterfactualSpec": {
+    "properties": {
+     "spec_id": {
+      "type": "string",
+      "title": "Spec Id"
+     },
+     "evaluation_id": {
+      "type": "string",
+      "title": "Evaluation Id"
+     },
+     "hypothesis_id": {
+      "type": "string",
+      "pattern": "^H[0-9]{2}$",
+      "title": "Hypothesis Id"
+     },
+     "mechanism": {
+      "type": "string",
+      "enum": [
+       "usd_uzs",
+       "inflation",
+       "wholesale_price",
+       "offered_supply",
+       "import_cost",
+       "fuel_transport",
+       "tax_tariff",
+       "seasonal_demand",
+       "local_demand",
+       "competitor_entry",
+       "competitor_exit",
+       "pricing_behavior"
+      ],
+      "title": "Mechanism"
+     },
+     "spec": {
+      "$ref": "#/components/schemas/ScenarioSpecV1"
+     },
+     "spec_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Spec Sha256"
+     },
+     "assumptions": {
+      "items": {
+       "$ref": "#/components/schemas/AssumptionOut"
+      },
+      "type": "array",
+      "title": "Assumptions"
+     },
+     "identification_note_uz": {
+      "type": "string",
+      "title": "Identification Note Uz"
+     },
+     "data_class": {
+      "type": "string",
+      "const": "simulation_output",
+      "title": "Data Class",
+      "default": "simulation_output"
+     }
+    },
+    "type": "object",
+    "required": [
+     "spec_id",
+     "evaluation_id",
+     "hypothesis_id",
+     "mechanism",
+     "spec",
+     "spec_sha256",
+     "assumptions",
+     "identification_note_uz"
+    ],
+    "title": "CounterfactualSpec"
    },
    "DataContext": {
     "properties": {
@@ -17626,6 +18128,37 @@
     ],
     "title": "EvaluationReviewOut"
    },
+   "EventMarker": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "baseline",
+       "start",
+       "end",
+       "signal",
+       "as_of"
+      ],
+      "title": "Kind"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "kind",
+     "label_uz"
+    ],
+    "title": "EventMarker"
+   },
    "EventOriginRef": {
     "properties": {
      "origin": {
@@ -19004,6 +19537,109 @@
     ],
     "title": "ExchangeCoverageOut"
    },
+   "ExpectedMovement": {
+    "properties": {
+     "base_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Base Date"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date"
+     },
+     "observed_change_pct": {
+      "type": "number",
+      "title": "Observed Change Pct"
+     },
+     "expected_change_pct": {
+      "type": "number",
+      "title": "Expected Change Pct"
+     },
+     "interval": {
+      "$ref": "#/components/schemas/Uncertainty"
+     },
+     "residual_change_pct": {
+      "type": "number",
+      "title": "Residual Change Pct"
+     },
+     "residual_z": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Residual Z"
+     },
+     "model": {
+      "$ref": "#/components/schemas/ModelReference"
+     }
+    },
+    "type": "object",
+    "required": [
+     "base_date",
+     "end_date",
+     "observed_change_pct",
+     "expected_change_pct",
+     "interval",
+     "residual_change_pct",
+     "residual_z",
+     "model"
+    ],
+    "title": "ExpectedMovement",
+    "description": "Event-level expected change from the base to the end date (the explanation run's model)."
+   },
+   "ExpectedPathPoint": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "observed": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed"
+     },
+     "expected": {
+      "type": "number",
+      "title": "Expected"
+     },
+     "expected_low": {
+      "type": "number",
+      "title": "Expected Low"
+     },
+     "expected_high": {
+      "type": "number",
+      "title": "Expected High"
+     },
+     "n_obs": {
+      "type": "integer",
+      "title": "N Obs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "observed",
+     "expected",
+     "expected_low",
+     "expected_high",
+     "n_obs"
+    ],
+    "title": "ExpectedPathPoint",
+    "description": "One grid period of the explanation run's own path (ExplanationOut.path), cumulative from the base period and\nconverted to price with the run's base_price: price = base_price * exp(log). The last point reproduces the\nevent-level decomposition. Only periods the engine published are returned; nothing is interpolated. A period\nwhose expected values are null (no valid decomposition) is left out."
+   },
    "ExplanationOut": {
     "properties": {
      "id": {
@@ -19616,6 +20252,59 @@
      "details"
     ],
     "title": "FactorOut"
+   },
+   "FactorPoint": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "factor": {
+      "type": "string",
+      "title": "Factor"
+     },
+     "label_uz": {
+      "type": "string",
+      "title": "Label Uz"
+     },
+     "factor_class": {
+      "type": "string",
+      "enum": [
+       "external",
+       "internal",
+       "competition"
+      ],
+      "title": "Factor Class"
+     },
+     "value": {
+      "type": "number",
+      "title": "Value"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "factor",
+     "label_uz",
+     "factor_class",
+     "value",
+     "unit",
+     "dataset_id",
+     "data_class"
+    ],
+    "title": "FactorPoint"
    },
    "FactorStatus": {
     "type": "string",
@@ -20514,6 +21203,11 @@
      "data_origin": {
       "$ref": "#/components/schemas/Provenance"
      },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
+     },
      "mode": {
       "type": "string",
       "enum": [
@@ -20775,6 +21469,11 @@
      "data_origin": {
       "$ref": "#/components/schemas/Provenance"
      },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
+     },
      "retrospective": {
       "type": "boolean",
       "title": "Retrospective"
@@ -20929,6 +21628,11 @@
        "simulation"
       ],
       "title": "Mode"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
      },
      "snapshot_id": {
       "type": "string",
@@ -21105,6 +21809,11 @@
        "simulation"
       ],
       "title": "Mode"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
      },
      "snapshot_id": {
       "type": "string",
@@ -23119,6 +23828,11 @@
      "data_origin": {
       "$ref": "#/components/schemas/Provenance"
      },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
+     },
      "data_quality_status": {
       "type": "string",
       "enum": [
@@ -23769,6 +24483,51 @@
      "episodes_in_window"
     ],
     "title": "MatrixRow"
+   },
+   "MechanismFit": {
+    "properties": {
+     "mechanism": {
+      "type": "string",
+      "title": "Mechanism"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "rmse_pp": {
+      "type": "number",
+      "title": "Rmse Pp"
+     },
+     "end_change_diff_pp": {
+      "type": "number",
+      "title": "End Change Diff Pp"
+     },
+     "timing_diff_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timing Diff Days"
+     },
+     "within_tolerance": {
+      "type": "boolean",
+      "title": "Within Tolerance"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mechanism",
+     "run_id",
+     "rmse_pp",
+     "end_change_diff_pp",
+     "timing_diff_days",
+     "within_tolerance"
+    ],
+    "title": "MechanismFit"
    },
    "MemberAdd": {
     "properties": {
@@ -24790,6 +25549,114 @@
      "label"
     ],
     "title": "ObservationProductKey"
+   },
+   "ObservedExpected": {
+    "properties": {
+     "case_id": {
+      "type": "string",
+      "title": "Case Id"
+     },
+     "event_id": {
+      "type": "string",
+      "title": "Event Id"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     },
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "freq": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ],
+      "title": "Freq"
+     },
+     "data_class": {
+      "$ref": "#/components/schemas/Provenance"
+     },
+     "observed": {
+      "items": {
+       "$ref": "#/components/schemas/SeriesPoint"
+      },
+      "type": "array",
+      "title": "Observed"
+     },
+     "event_markers": {
+      "items": {
+       "$ref": "#/components/schemas/EventMarker"
+      },
+      "type": "array",
+      "title": "Event Markers"
+     },
+     "expected": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ExpectedMovement"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "expected_unavailable_reason_uz": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Unavailable Reason Uz"
+     },
+     "expected_path": {
+      "items": {
+       "$ref": "#/components/schemas/ExpectedPathPoint"
+      },
+      "type": "array",
+      "title": "Expected Path"
+     },
+     "factor_timeline": {
+      "items": {
+       "$ref": "#/components/schemas/FactorPoint"
+      },
+      "type": "array",
+      "title": "Factor Timeline"
+     }
+    },
+    "type": "object",
+    "required": [
+     "case_id",
+     "event_id",
+     "run_id",
+     "price_type",
+     "unit",
+     "freq",
+     "data_class",
+     "observed",
+     "event_markers",
+     "expected",
+     "expected_unavailable_reason_uz",
+     "factor_timeline"
+    ],
+    "title": "ObservedExpected"
    },
    "OpenRef": {
     "properties": {
@@ -27687,6 +28554,15 @@
       "title": "Snapshot",
       "default": "parent"
      },
+     "registry": {
+      "type": "string",
+      "enum": [
+       "parent",
+       "current"
+      ],
+      "title": "Registry",
+      "default": "parent"
+     },
      "reason": {
       "type": "string",
       "maxLength": 20000,
@@ -30259,6 +31135,37 @@
     "type": "object",
     "title": "ScreeningRunRequest"
    },
+   "SeriesPoint": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "value": {
+      "type": "number",
+      "title": "Value"
+     },
+     "observation_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observation Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "value",
+     "observation_id"
+    ],
+    "title": "SeriesPoint"
+   },
    "SeriesRole": {
     "type": "string",
     "enum": [
@@ -31180,6 +32087,113 @@
      "source_line"
     ],
     "title": "SimObservation"
+   },
+   "SimulatedPath": {
+    "properties": {
+     "mechanism": {
+      "type": "string",
+      "title": "Mechanism"
+     },
+     "run_id": {
+      "type": "string",
+      "title": "Run Id"
+     },
+     "scenario_id": {
+      "type": "string",
+      "title": "Scenario Id"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "baseline",
+       "scenario"
+      ],
+      "title": "Role"
+     },
+     "spec_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Spec Sha256"
+     },
+     "artifact_sha256": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Artifact Sha256"
+     },
+     "points": {
+      "items": {
+       "prefixItems": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array",
+       "maxItems": 2,
+       "minItems": 2
+      },
+      "type": "array",
+      "title": "Points"
+     },
+     "low": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Low"
+     },
+     "high": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "High"
+     },
+     "interval_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Interval Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mechanism",
+     "run_id",
+     "scenario_id",
+     "role",
+     "spec_sha256",
+     "artifact_sha256",
+     "points"
+    ],
+    "title": "SimulatedPath"
    },
    "SnapshotBuildIn": {
     "properties": {

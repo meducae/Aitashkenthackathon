@@ -772,6 +772,11 @@
     "data_origin": {
      "$ref": "#/$defs/Provenance"
     },
+    "demo": {
+     "default": false,
+     "title": "Demo",
+     "type": "boolean"
+    },
     "mode": {
      "enum": [
       "observed",
@@ -1255,6 +1260,11 @@
    ],
    "title": "Mode",
    "type": "string"
+  },
+  "demo": {
+   "default": false,
+   "title": "Demo",
+   "type": "boolean"
   },
   "snapshot_id": {
    "title": "Snapshot Id",

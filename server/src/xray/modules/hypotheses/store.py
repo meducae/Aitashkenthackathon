@@ -427,7 +427,7 @@ def latest_run_row(conn: Connection, event_id: UUID) -> RowMapping | None:
 
 
 def run_summary(
-    row: RowMapping, people: dict[UUID, UserRef], stale_reasons: list[str]
+    row: RowMapping, people: dict[UUID, UserRef], stale_reasons: list[str], *, demo: bool = False
 ) -> HypothesisRunSummary:
     return HypothesisRunSummary(
         run_id=str(row["id"]),
@@ -436,6 +436,7 @@ def run_summary(
         parent_run_id=str(row["parent_run_id"]) if row["parent_run_id"] else None,
         trigger=row["trigger"],
         mode=row["mode"],
+        demo=demo,
         snapshot_id=row["snapshot_id"],
         as_of=row["as_of"],
         retrospective=row["retrospective"],

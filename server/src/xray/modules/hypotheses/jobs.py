@@ -32,4 +32,5 @@ def _requester(conn: Connection, user_id: UUID) -> Actor:
 def run_evaluation(job: JobContext) -> dict[str, Any]:
     with job.engine.begin() as conn:
         run = run_job(conn, _requester(conn, UUID(job.payload["user_id"])), job.payload, job.job_id)
-    return {"run_id": run.run_id, "case_id": run.case_id, "status": run.status}
+    # No case id in the result: a job's result is readable through /ops/jobs (security review).
+    return {"run_id": run.run_id, "status": run.status}

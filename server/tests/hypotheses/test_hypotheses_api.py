@@ -4,19 +4,33 @@ exactly as computed: a second run of the same inputs has the same result hashes.
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
+from uuid import UUID
 
+import duckdb
 import pytest
 from sqlalchemy import insert, select, text, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 import xray.modules.hypotheses.jobs  # noqa: F401  (registers the job handler)
-from xray.db.schema import ana, hyp
+from xray.contracts.hypotheses import MarketEventSource, ModelReference
+from xray.core.errors import NotFound, TooManyRequests, UnprocessableData
+from xray.db.schema import ana, hyp, iam, ops
+from xray.modules.hypotheses import demo, observed, service, sources
+from xray.modules.hypotheses.observed import NO_FACTORS_UZ
 from xray.modules.hypotheses.service import JOB_KIND, MAX_ACTIVE_JOBS
 from xray.modules.hypotheses.testing import EVENTS, build_hypothesis_world
+from xray.modules.iam.permissions import permissions_for
+from xray.modules.investigations import api as inv_api
+from xray.modules.investigations.api import Actor
 from xray.modules.ops import jobs
+from xray.modules.surveillance import service as surveillance_service
+from xray.modules.surveillance.runner import run_datasets
 from xray.warehouse.access import invalidate_cache
 
 BASE = "/api/v1"
@@ -28,16 +42,21 @@ SPEC = EVENTS["idiosyncratic"]
 def hyp_snapshot(engine: Any, tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     path: Path = tmp_path_factory.mktemp("hyp_api") / "world.duckdb"
     build_hypothesis_world(path)
-    with engine.begin() as conn:
+    with (
+        engine.begin() as conn
+    ):  # another module importing this fixture re-registers its own copy of the world
         conn.execute(update(ana.snapshots).where(ana.snapshots.c.is_current).values(is_current=False))
+        stmt = pg_insert(ana.snapshots).values(
+            id=SNAPSHOT_ID,
+            status="ready",
+            code_version="test",
+            inputs={"fixture": "hypotheses"},
+            path=str(path),
+            is_current=True,
+        )
         conn.execute(
-            insert(ana.snapshots).values(
-                id=SNAPSHOT_ID,
-                status="ready",
-                code_version="test",
-                inputs={"fixture": "hypotheses"},
-                path=str(path),
-                is_current=True,
+            stmt.on_conflict_do_update(
+                index_elements=[ana.snapshots.c.id], set_={"path": str(path), "is_current": True}
             )
         )
     invalidate_cache()
@@ -98,6 +117,9 @@ def test_an_event_is_evaluated_stored_and_read_back(
     run = first.json()
     assert run["trigger"] == "initial" and run["status"] == "succeeded" and run["snapshot_id"] == hyp_snapshot
     assert len(run["evaluations"]) == 14
+    assert (
+        run["demo"] is False and not [e for e in run["evaluations"] if e["demo"]] and event["demo"] is False
+    )
     assert not [e["hypothesis_id"] for e in run["evaluations"] if e["evaluation_status"] == "FAILED"]
     assert run["source_dataset_versions"][0]["dataset_id"] == "hyp_world"
     assert run["source_dataset_versions"][0]["source_files"]
@@ -107,15 +129,13 @@ def test_an_event_is_evaluated_stored_and_read_back(
         e["hypothesis_id"]: e["result_sha256"] for e in run["evaluations"]
     }
     with engine.connect() as conn:
-        stored = dict(
-            conn.execute(
-                select(
-                    hyp.hypothesis_evaluations.c.hypothesis_id, hyp.hypothesis_evaluations.c.result_sha256
-                ).where(hyp.hypothesis_evaluations.c.run_id == run["run_id"])
+        E = hyp.hypothesis_evaluations
+        stored = {
+            r.hypothesis_id: r.result_sha256
+            for r in conn.execute(
+                select(E.c.hypothesis_id, E.c.result_sha256).where(E.c.run_id == run["run_id"])
             )
-            .tuples()
-            .all()
-        )
+        }
     assert stored == {e["hypothesis_id"]: e["result_sha256"] for e in run["evaluations"]}
 
     matrix = client.get(f"{BASE}/cases/{case_id}/hypotheses").json()
@@ -344,8 +364,548 @@ def test_background_evaluation_runs_as_a_job_within_limits(
     assert jobs.run_one(engine, row) == "succeeded"
     runs = client.get(f"{BASE}/cases/{case_id}/hypothesis-runs").json()["items"]
     assert len(runs) == 1 and runs[0]["snapshot_id"] == hyp_snapshot
-    with engine.connect() as conn:
+    with engine.begin() as conn:
         job_id = conn.execute(
             select(hyp.hypothesis_runs.c.job_id).where(hyp.hypothesis_runs.c.id == runs[0]["run_id"])
         ).scalar_one()
+        result = conn.execute(select(ops.jobs.c.result).where(ops.jobs.c.id == job_id)).scalar_one()
+        # the other queued jobs are cancelled, so no later test claims them
+        conn.execute(
+            update(ops.jobs)
+            .where(ops.jobs.c.kind == JOB_KIND, ops.jobs.c.status == "queued")
+            .values(status="cancelled")
+        )
     assert str(job_id) == queued.json()["job_id"]
+    assert result == {"run_id": runs[0]["run_id"], "status": "succeeded"}  # no case id in a job result
+
+
+# ------------------------------------------------------------------------------------------------ review follow-ups
+
+
+def _record(client: Any, case_id: str, event_id: str, **overrides: Any) -> dict[str, Any]:
+    cost = {
+        "kind": "cost",
+        "entity_id": SPEC.entity_ids[0],
+        "product_key": SPEC.product_key,
+        "cost_item": "procurement",
+        "period_start": (SPEC.start - timedelta(days=28)).isoformat(),
+        "period_end": SPEC.end.isoformat(),
+        "change_pct": 9.0,
+    }
+    body = {
+        "event_id": event_id,
+        "title": "Xarid xarajati hujjati",
+        "data_class": "synthetic_evaluation",
+        "hypothesis_ids": ["H12"],
+        "records": [cost],
+        "verified": True,
+        **overrides,
+    }
+    resp = client.post(f"{BASE}/cases/{case_id}/hypothesis-records", json=body)
+    assert resp.status_code == 201, resp.text
+    return dict(resp.json())
+
+
+def test_objects_in_a_case_the_actor_cannot_see_answer_with_their_own_404(
+    client: Any, users: Any, hyp_snapshot: str
+) -> None:
+    users.login(client, ["analyst"])
+    case_id = _case(client)
+    event = _event(client, case_id)
+    run = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H12"]).json()
+    h12 = next(e for e in run["evaluations"] if e["hypothesis_id"] == "H12")
+    record = _record(client, case_id, event["event_id"])
+    users.login(client, ["analyst"])  # another analyst, not a member
+    seen = client.get(f"{BASE}/hypothesis-evaluations/{h12['evaluation_id']}")
+    assert seen.status_code == 404 and seen.json()["code"] == "hypothesis_evaluation_not_found"
+    reviewed = client.post(
+        f"{BASE}/evidence-requests/{h12['recommended_evidence_requests'][0]}/review", json={"to": "requested"}
+    )
+    assert reviewed.status_code == 404 and reviewed.json()["code"] == "evidence_request_not_found"
+    withdrawn = client.post(f"{BASE}/hypothesis-records/{record['record_id']}/withdraw", json={"reason": "x"})
+    assert withdrawn.status_code == 404 and withdrawn.json()["code"] == "analyst_record_not_found"
+
+
+def test_case_reads_share_one_default_and_check_the_event(client: Any, users: Any, hyp_snapshot: str) -> None:
+    users.login(client, ["analyst"])
+    case_id = _case(client)
+    first = _event(client, case_id)
+    run = _evaluate(client, case_id, first["event_id"], hypothesis_ids=["H11"]).json()
+    second = _event(client, case_id)  # the case's latest event, not evaluated yet
+    matrix = client.get(f"{BASE}/cases/{case_id}/hypotheses").json()
+    assert matrix["event"]["event_id"] == second["event_id"] and matrix["run"] is None
+    for path in ("evidence-graph", "missing-evidence", "recommended-actions", "hypotheses/report"):
+        default = client.get(f"{BASE}/cases/{case_id}/{path}")
+        assert default.status_code == 404 and default.json()["code"] == "hypothesis_run_not_found", path
+        named = client.get(f"{BASE}/cases/{case_id}/{path}", params={"event_id": first["event_id"]})
+        assert named.status_code == 200, (path, named.text)
+    graph = client.get(
+        f"{BASE}/cases/{case_id}/evidence-graph", params={"event_id": first["event_id"]}
+    ).json()
+    assert graph["run_id"] == run["run_id"]
+    mismatch = client.get(
+        f"{BASE}/cases/{case_id}/hypotheses", params={"event_id": second["event_id"], "run_id": run["run_id"]}
+    )
+    assert mismatch.status_code == 404 and mismatch.json()["code"] == "hypothesis_run_not_found"
+
+
+def test_recalculation_pins_inherited_versions_and_moves_the_registry_only_on_request(
+    client: Any, users: Any, hyp_snapshot: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    users.login(client, ["analyst"])
+    case_id = _case(client)
+    event = _event(client, case_id)
+    run = _evaluate(client, case_id, event["event_id"]).json()
+    pins: list[dict[str, str] | None] = []
+    real = service.engine.evaluate
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        pins.append(kwargs.get("pinned_versions"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(service.engine, "evaluate", spy)
+
+    def recalc(parent: str, **body: Any) -> dict[str, Any]:
+        resp = client.post(
+            f"{BASE}/cases/{case_id}/hypotheses/recalculate",
+            json={"run_id": parent, "reason": "sinov", **body},
+        )
+        assert resp.status_code == 201, resp.text
+        return dict(resp.json())
+
+    first = recalc(run["run_id"], hypothesis_ids=["H12"])
+    assert "H11" in first["inherited_from"]
+    second = recalc(
+        first["run_id"], hypothesis_ids=["H11"]
+    )  # H11 was inherited by `first`, evaluated by `run`
+    h11 = next(e for e in run["evaluations"] if e["hypothesis_id"] == "H11")
+    assert pins[-1] is not None and pins[-1]["H11"] == h11["hypothesis_version"]
+    assert second["registry_versions"]["H11"] == h11["hypothesis_version"]
+    moved = recalc(second["run_id"], registry="current")
+    assert pins[-1] == {} and moved["trigger"] == "recalculate"  # no newer version: nothing to call an update
+
+
+def test_a_record_added_and_withdrawn_since_a_run_leaves_it_current(
+    client: Any, users: Any, hyp_snapshot: str
+) -> None:
+    users.login(client, ["analyst"])
+    case_id = _case(client)
+    event = _event(client, case_id)
+    run = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H12"]).json()
+    record = _record(client, case_id, event["event_id"])
+    assert client.get(f"{BASE}/cases/{case_id}/hypothesis-runs").json()["items"][0]["stale"]
+    withdrawn = client.post(
+        f"{BASE}/hypothesis-records/{record['record_id']}/withdraw", json={"reason": "xato"}
+    )
+    assert withdrawn.status_code == 200, withdrawn.text
+    listed = client.get(f"{BASE}/cases/{case_id}/hypothesis-runs").json()["items"][0]
+    assert listed["run_id"] == run["run_id"] and not listed["stale"], listed["stale_reasons_uz"]
+
+
+def test_event_window_is_capped(client: Any, users: Any, hyp_snapshot: str) -> None:
+    users.login(client, ["analyst"])
+    long = client.post(
+        f"{BASE}/market-events/normalize",
+        json=_source(observation_start=(SPEC.end - timedelta(days=400)).isoformat()),
+    )
+    assert long.status_code == 422 and long.json()["code"] == "invalid_event_window"
+    far = client.post(
+        f"{BASE}/market-events/normalize",
+        json=_source(baseline_start=(SPEC.start - timedelta(days=400)).isoformat()),
+    )
+    assert far.status_code == 422 and far.json()["code"] == "invalid_event_window"
+    simulated = client.post(
+        f"{BASE}/market-events/normalize",
+        json={"origin": "simulation_run", "simulation_run_id": "x", "mode": "simulation"},
+    )
+    assert simulated.status_code == 422 and simulated.json()["code"] == "event_origin_not_available"
+
+
+def test_a_snapshot_whose_file_is_gone_is_503(
+    client: Any, users: Any, engine: Any, hyp_snapshot: str, tmp_path: Path
+) -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            insert(ana.snapshots).values(
+                id="snp_hypotheses_gone",
+                status="ready",
+                code_version="test",
+                inputs={"fixture": "hypotheses"},
+                path=str(tmp_path / "gone.duckdb"),
+                is_current=False,
+            )
+        )
+    users.login(client, ["analyst"])
+    case_id = _case(client)
+    event = _event(client, case_id)
+    gone = _evaluate(client, case_id, event["event_id"], snapshot_id="snp_hypotheses_gone")
+    assert gone.status_code == 503 and gone.json()["code"] == "snapshot_missing"
+
+
+def test_concurrent_limit_checks_count_one_after_another(engine: Any, users: Any) -> None:
+    username = users.create(["analyst"])
+    with engine.begin() as conn:
+        user_id = conn.execute(select(iam.users.c.id).where(iam.users.c.username == username)).scalar_one()
+        for _ in range(MAX_ACTIVE_JOBS - 1):
+            jobs.enqueue(conn, JOB_KIND, {"probe": True}, created_by=user_id, max_attempts=1)
+    outcome: dict[str, str] = {}
+
+    def second() -> None:
+        try:
+            with engine.begin() as conn:
+                service.check_limits(conn, user_id, background=True)
+            outcome["second"] = "passed"
+        except TooManyRequests:
+            outcome["second"] = "limited"
+
+    try:
+        with engine.begin() as conn:  # the first request: checked and enqueued, not yet committed
+            service.check_limits(conn, user_id, background=True)
+            jobs.enqueue(conn, JOB_KIND, {"probe": True}, created_by=user_id, max_attempts=1)
+            waiter = threading.Thread(target=second)
+            waiter.start()
+            waiter.join(timeout=1.0)
+            assert waiter.is_alive()  # the second request waits on the user's lock instead of counting early
+        waiter.join(timeout=30)
+        assert outcome == {"second": "limited"}  # it counted the first request's job
+    finally:
+        with engine.begin() as conn:
+            conn.execute(update(ops.jobs).where(ops.jobs.c.created_by == user_id).values(status="cancelled"))
+
+
+# ------------------------------------------------------------------------------------------------ event sources
+
+
+@pytest.fixture(scope="module")
+def hyp_surveillance(engine: Any, hyp_snapshot: str) -> dict[str, Any]:
+    """A real surveillance run on the scenario world: one stored signal and one stored price episode."""
+    surveillance_service.clear_cache()
+    result = run_datasets(engine, ["hyp_world"])
+    run_id = result["runs"][0]["run_id"]
+    with engine.connect() as conn:
+        signal = (
+            conn.execute(
+                select(ana.signals)
+                .where(ana.signals.c.run_id == run_id, ana.signals.c.kind == "persistent_price_increase")
+                .order_by(ana.signals.c.priority_rank)
+                .limit(1)
+            )
+            .mappings()
+            .one()
+        )
+        episode = (
+            conn.execute(
+                select(ana.price_episodes)
+                .where(ana.price_episodes.c.run_id == run_id)
+                .order_by(ana.price_episodes.c.cumulative_pct.desc())
+                .limit(1)
+            )
+            .mappings()
+            .one()
+        )
+    return {"signal": dict(signal), "episode": dict(episode)}
+
+
+def test_signals_and_episodes_become_events(
+    client: Any, users: Any, engine: Any, hyp_snapshot: str, hyp_surveillance: dict[str, Any]
+) -> None:
+    signal, episode = hyp_surveillance["signal"], hyp_surveillance["episode"]
+    from_signal = {"origin": "signal", "signal_id": str(signal["id"]), "mode": "synthetic_evaluation"}
+    # admin: market.read without signals.read, and no case: the signal is hidden
+    users.login(client, ["admin"])
+    hidden = client.post(f"{BASE}/market-events/normalize", json=from_signal)
+    assert hidden.status_code == 404 and hidden.json()["code"] == "signal_not_found"
+    me = users.login(client, ["analyst"])["user"]
+    resp = client.post(
+        f"{BASE}/cases",
+        json={
+            "title": "Signal bo‘yicha tekshiruv",
+            "summary": "Signaldan voqea.",
+            "data_class": "synthetic_evaluation",
+            "signal_ids": [str(signal["id"])],
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    case_id = resp.json()["id"]
+    created = client.post(f"{BASE}/cases/{case_id}/market-events", json=from_signal)
+    assert created.status_code == 201, created.text
+    event = created.json()
+    subjects = sorted({e["entity_id"] for e in signal["entities"] if e["role"] == "subject"})
+    assert event["source"]["origin"] == "signal" and event["source"]["signal_id"] == str(signal["id"])
+    assert event["event_type"] == "persistent_price_increase" and event["enterprise_ids"] == subjects
+    assert event["observation_start"] == signal["period_start"].isoformat()
+    assert event["detection_configuration"]["signal_kind"] == "persistent_price_increase"
+
+    # A case member without signals.read reads the signal through the case it is linked to, and only there.
+    member = Actor(
+        user_id=UUID(me["id"]),
+        username=me["username"],
+        permissions=frozenset({"cases.read", "cases.edit", "market.read"}),
+    )
+    unlinked = _case(client)
+    source = MarketEventSource.model_validate(from_signal)
+    with engine.connect() as conn:
+        assert sources.from_signal(conn, member, UUID(case_id), source).origin.signal_id == str(signal["id"])
+        with pytest.raises(NotFound) as caught:
+            sources.from_signal(conn, member, UUID(unlinked), source)
+    assert caught.value.code == "signal_not_found"
+    # The request may narrow what the signal names, never widen it.
+    later = (signal["period_end"] + timedelta(days=3)).isoformat()
+    wider = client.post(f"{BASE}/market-events/normalize", json={**from_signal, "observation_end": later})
+    assert wider.status_code == 422 and wider.json()["code"] == "invalid_event_window"
+    stranger = client.post(
+        f"{BASE}/market-events/normalize", json={**from_signal, "entity_ids": ["NOT_NAMED"]}
+    )
+    assert stranger.status_code == 422 and stranger.json()["code"] == "event_untraceable"
+
+    from_episode = {
+        "origin": "surveillance_episode",
+        "episode_id": str(episode["id"]),
+        "mode": "synthetic_evaluation",
+    }
+    made = client.post(f"{BASE}/cases/{case_id}/market-events", json=from_episode)
+    assert made.status_code == 201, made.text
+    ep = made.json()
+    assert ep["source"]["episode_id"] == str(episode["id"]) and ep["enterprise_ids"] == [episode["entity_id"]]
+    assert ep["baseline_period"]["start"] == episode["before_date"].isoformat()
+    assert ep["price_type"] == episode["price_type"] and ep["event_type"] == "persistent_price_increase"
+    unknown = client.post(
+        f"{BASE}/market-events/normalize",
+        json={**from_episode, "episode_id": "01a23898-872c-7ba3-89e8-9f112b7cf2c3"},
+    )
+    assert unknown.status_code == 404 and unknown.json()["code"] == "price_episode_not_found"
+
+    assert client.post(f"{BASE}/market-events/normalize", json=from_signal).status_code == 200  # signals.read
+
+
+def test_signal_kinds_that_are_not_price_events_are_refused() -> None:
+    assert sources.event_type_for("abnormal_market_deviation", "up") == "abnormal_benchmark_deviation"
+    for kind in ("matrix_view", "no_such_kind"):
+        with pytest.raises(UnprocessableData) as caught:
+            sources.event_type_for(kind, None)
+        assert caught.value.code == "signal_kind_not_an_event"
+
+
+# ------------------------------------------------------------------------------------------------ region 2
+
+
+def test_observed_expected_shows_the_series_and_the_runs_explanation(
+    client: Any, users: Any, hyp_snapshot: str
+) -> None:
+    users.login(client, ["analyst"])
+    case_id = _case(client)
+    event = _event(client, case_id)
+    url = f"{BASE}/cases/{case_id}/market-events/{event['event_id']}/observed-expected"
+    before = client.get(url).json()
+    assert (
+        before["run_id"] is None and before["expected"] is None and before["expected_unavailable_reason_uz"]
+    )
+    assert [m["kind"] for m in before["event_markers"]] == ["baseline", "start", "end"]
+    assert before["expected_path"] == [] and before["factor_timeline"] == []
+    observed = before["observed"]
+    assert observed and all(
+        p["observation_id"] for p in observed
+    )  # one enterprise: the observations themselves
+    assert observed[0]["date"] < event["baseline_period"]["start"] <= event["observation_end"]
+    assert max(p["date"] for p in observed) <= event["observation_end"]
+
+    _evaluate(
+        client, case_id, event["event_id"], hypothesis_ids=["H14"]
+    )  # evaluated, but no factor hypothesis
+    no_factors = client.get(url).json()
+    assert no_factors["run_id"] is not None and no_factors["expected"] is None
+    assert no_factors["expected_unavailable_reason_uz"] == NO_FACTORS_UZ
+
+    run = _evaluate(client, case_id, event["event_id"], hypothesis_ids=["H01"]).json()
+    after = client.get(url).json()
+    assert after["run_id"] == run["run_id"] and after["event_markers"][-1]["kind"] == "as_of"
+    expected = after["expected"]
+    assert expected["model"]["kind"] == "price_explanation" and expected["interval"]["level"] == 0.95
+    path = after["expected_path"]
+    assert path[0]["date"] == expected["base_date"] and path[-1]["date"] == expected["end_date"]
+    first, last = path[0], path[-1]
+    assert abs(100 * (last["expected"] / first["expected"] - 1) - expected["expected_change_pct"]) < 1e-3
+    assert abs(100 * (last["observed"] / first["observed"] - 1) - expected["observed_change_pct"]) < 1e-3
+    assert all(p["expected_low"] <= p["expected"] <= p["expected_high"] for p in path)
+    assert "usd_uzs" in {f["factor"] for f in after["factor_timeline"]}
+    assert all(f["data_class"] == "synthetic_evaluation" for f in after["factor_timeline"])
+
+    partial = client.post(  # H01 is inherited by the new run: its explanation still shows
+        f"{BASE}/cases/{case_id}/hypotheses/recalculate",
+        json={"run_id": run["run_id"], "hypothesis_ids": ["H14"], "reason": "qisman"},
+    ).json()
+    assert "H01" in partial["inherited_from"]
+    inherited = client.get(url).json()
+    assert inherited["run_id"] == partial["run_id"] and inherited["expected"] == expected
+
+    other = _event(client, case_id)
+    foreign = client.get(
+        f"{BASE}/cases/{case_id}/market-events/{other['event_id']}/observed-expected",
+        params={"run_id": run["run_id"]},
+    )
+    assert foreign.status_code == 404 and foreign.json()["code"] == "hypothesis_run_not_found"
+
+
+# ------------------------------------------------------------------------------------------------ demo data
+
+
+@pytest.fixture(scope="module")
+def demo_snapshot(engine: Any, tmp_path_factory: pytest.TempPathFactory, hyp_snapshot: str) -> str:
+    """The scenario world with its dataset listed as demo data (meta.dataset_demo, contract 2.5.0)."""
+    path: Path = tmp_path_factory.mktemp("hyp_demo") / "world.duckdb"
+    build_hypothesis_world(path)
+    con = duckdb.connect(str(path))
+    try:
+        con.execute(
+            "CREATE TABLE meta.dataset_demo (dataset_id VARCHAR, generator VARCHAR, generator_version VARCHAR,"
+            " seed BIGINT)"
+        )
+        con.execute("INSERT INTO meta.dataset_demo VALUES ('hyp_world', 'hypotheses.testing', '1', 7)")
+    finally:
+        con.close()
+    with engine.begin() as conn:
+        conn.execute(
+            insert(ana.snapshots).values(
+                id="snp_hypotheses_demo",
+                status="ready",
+                code_version="test",
+                inputs={"fixture": "hypotheses-demo"},
+                path=str(path),
+                is_current=False,
+            )
+        )
+    return "snp_hypotheses_demo"
+
+
+def _make_current(engine: Any, snapshot_id: str) -> None:
+    with engine.begin() as conn:
+        conn.execute(update(ana.snapshots).where(ana.snapshots.c.is_current).values(is_current=False))
+        conn.execute(update(ana.snapshots).where(ana.snapshots.c.id == snapshot_id).values(is_current=True))
+    invalidate_cache()
+
+
+def test_demo_events_are_labelled_and_stay_in_demo_cases(
+    client: Any,
+    users: Any,
+    engine: Any,
+    hyp_snapshot: str,
+    demo_snapshot: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    users.login(client, ["analyst"])
+    real_case = _case(client)
+    real = _event(client, real_case)
+    real_run = _evaluate(client, real_case, real["event_id"], hypothesis_ids=["H11"]).json()
+    assert real["demo"] is False and real_run["demo"] is False
+    assert not [e for e in real_run["evaluations"] if e["demo"]]
+    _make_current(engine, demo_snapshot)
+    try:
+        assert client.post(f"{BASE}/market-events/normalize", json=_source()).json()["demo"] is True
+        refused = client.post(f"{BASE}/cases/{real_case}/market-events", json=_source())
+        assert refused.status_code == 422 and refused.json()["code"] == "demo_event_on_real_case"
+
+        demo_case = _case(client)
+        real_require = inv_api.require_case
+
+        def demo_require(*args: Any, **kwargs: Any) -> Any:  # the case flag xray-surveillance's seed will set
+            return MappingProxyType({**real_require(*args, **kwargs), "demo": True})
+
+        monkeypatch.setattr(inv_api, "require_case", demo_require)
+        event = _event(client, demo_case)
+        assert event["demo"] is True and event["snapshot_id"] == demo_snapshot
+        run = _evaluate(client, demo_case, event["event_id"], hypothesis_ids=["H11"]).json()
+        assert run["demo"] is True and run["evaluations"] and all(e["demo"] for e in run["evaluations"])
+        matrix = client.get(f"{BASE}/cases/{demo_case}/hypotheses").json()
+        assert matrix["run"]["demo"] is True and all(r["demo"] for r in matrix["rows"])
+    finally:
+        _make_current(engine, hyp_snapshot)
+
+
+def test_expected_path_leaves_gaps_unfilled_and_skips_periods_without_a_decomposition() -> None:
+    model = ModelReference(
+        kind="price_explanation", id="x", model_version="v", fit_window=None, diagnostics={}
+    )
+    step = {
+        "observed_log": 0.0,
+        "expected_log": 0.0,
+        "expected_low_log": 0.0,
+        "expected_high_log": 0.0,
+        "n_obs": 1,
+    }
+    results = {
+        "event_start": "2025-01-06",
+        "event_end": "2025-01-27",
+        "observed_change_pct": 5.0,
+        "expected_change_pct": 1.0,
+        "residual_change_pct": 4.0,
+        "prediction_interval": {"se": 0.01, "ci_low": -1.0, "ci_high": 3.0, "level": 0.95, "method": "m"},
+        "diagnostics": {"base_period": "2025-01-06", "end_period": "2025-01-27"},
+        "base_price": 100.0,
+        "path": [
+            {**step, "period": "2025-01-06"},
+            {**step, "period": "2025-01-13", "observed_log": None, "expected_log": 0.01},  # no observation
+            {**step, "period": "2025-01-20", "expected_log": None},  # no valid decomposition
+            {**step, "period": "2025-01-27", "observed_log": 0.04879},
+        ],
+    }
+    movement, path = observed._expected({"results": results}, model)  # type: ignore[arg-type]
+    assert movement is not None and [p.date.isoformat() for p in path] == [
+        "2025-01-06",
+        "2025-01-13",
+        "2025-01-27",
+    ]
+    assert path[1].observed is None and path[1].expected == pytest.approx(100 * 1.01005, rel=1e-4)
+    assert path[2].observed == pytest.approx(105.0, rel=1e-4)
+    none, empty = observed._expected({"results": {**results, "residual_change_pct": None}}, model)  # type: ignore[arg-type]
+    assert none is None and empty == []
+
+
+def test_the_demo_seed_fills_demo_cases_from_their_signals_and_nothing_else(
+    client: Any,
+    users: Any,
+    engine: Any,
+    hyp_snapshot: str,
+    hyp_surveillance: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with (
+        engine.connect() as conn
+    ):  # another signal than the one the source test links (one open case per signal)
+        signal = (
+            conn.execute(
+                select(ana.signals.c.id).where(
+                    ana.signals.c.run_id == hyp_surveillance["signal"]["run_id"],
+                    ana.signals.c.kind == "sudden_price_increase",
+                )
+            )
+            .scalars()
+            .first()
+        )
+    me = users.login(client, ["analyst"])["user"]
+    resp = client.post(
+        f"{BASE}/cases",
+        json={
+            "title": "Namuna ma’lumot: keskin o‘sish",
+            "summary": "Namuna tekshiruv.",
+            "data_class": "synthetic_evaluation",
+            "signal_ids": [str(signal)],
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    case_id = UUID(resp.json()["id"])
+    actor = Actor(user_id=UUID(me["id"]), username=me["username"], permissions=permissions_for({"analyst"}))
+    [real] = demo.seed_demo(engine, actor, [case_id])
+    assert real.events == [] and real.skipped == ["tekshiruv namuna (demo) tekshiruvi emas"]
+    real_require = inv_api.require_case
+
+    def demo_require(*args: Any, **kwargs: Any) -> Any:  # the case flag xray-surveillance's seed will set
+        return MappingProxyType({**real_require(*args, **kwargs), "demo": True})
+
+    monkeypatch.setattr(inv_api, "require_case", demo_require)
+    [seeded] = demo.seed_demo(engine, actor, [case_id])
+    assert len(seeded.events) == 1 and len(seeded.runs) == 1, seeded.skipped
+    [again] = demo.seed_demo(engine, actor, [case_id])
+    assert again.events == [] and again.skipped == ["tekshiruvda voqealar bor"]
+    matrix = client.get(f"{BASE}/cases/{case_id}/hypotheses").json()
+    assert matrix["event"]["source"]["signal_id"] == str(signal) and len(matrix["rows"]) == 14
+    assert matrix["run"]["run_id"] == seeded.runs[0]
