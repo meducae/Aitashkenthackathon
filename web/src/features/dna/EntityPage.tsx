@@ -55,6 +55,7 @@ import {
   seriesPoints,
   tableRecords,
 } from './model'
+import { DecisionBars } from './DecisionBars'
 import { ParameterIntervals } from './ParameterIntervals'
 import { UnitRail } from './UnitRail'
 import styles from './DnaPage.module.css'
@@ -85,9 +86,29 @@ function KeyFigures({ h }: { h: DecisionHistoryOut }) {
         value={`${formatDate(h.first_date)} – ${formatDate(h.last_date)}`}
         meta={`${formatNumber(h.observations)} ta kuzatuv`}
       />
-      <Kpi label="Narx o‘zgarishlari" value={formatNumber(h.changes)} meta={`▲ ${formatNumber(h.ups)} · ▼ ${formatNumber(h.downs)}`} />
-      <Kpi label="Oshish chastotasi" value={up.text} meta={up.note} status={up.text ? 'ready' : 'unavailable'} unavailableText="—" />
-      <Kpi label="Pasayish chastotasi" value={down.text} meta={down.note} status={down.text ? 'ready' : 'unavailable'} unavailableText="—" />
+      <Kpi
+        label="Narx o‘zgarishlari"
+        value={formatNumber(h.changes)}
+        meta={
+          <>
+            <span className={styles.up}>▲ {formatNumber(h.ups)}</span> · <span className={styles.down}>▼ {formatNumber(h.downs)}</span>
+          </>
+        }
+      />
+      <Kpi
+        label="Oshish chastotasi"
+        value={up.text ? <span className={styles.up}>{up.text}</span> : null}
+        meta={up.note}
+        status={up.text ? 'ready' : 'unavailable'}
+        unavailableText="—"
+      />
+      <Kpi
+        label="Pasayish chastotasi"
+        value={down.text ? <span className={styles.down}>{down.text}</span> : null}
+        meta={down.note}
+        status={down.text ? 'ready' : 'unavailable'}
+        unavailableText="—"
+      />
       <Kpi
         label="Odatiy qadam"
         value={h.typical_step_pct == null ? null : formatPercent(h.typical_step_pct, 2, false)}
@@ -208,7 +229,7 @@ function Decisions({
                   <td className={styles.num}>
                     {price(d.previous_price)} → {price(d.price)}
                   </td>
-                  <td className={styles.num}>
+                  <td className={`${styles.num} ${d.direction === 'up' ? styles.up : styles.down}`}>
                     {d.direction === 'up' ? '▲' : '▼'} {pct(d.change_pct)}
                   </td>
                   <td className={styles.num}>
@@ -671,7 +692,10 @@ export default function EntityPage() {
             {h.decisions.length === 0 ? (
               <p className={styles.muted}>Ikki qo‘shni davr orasida narx o‘zgarmagan.</p>
             ) : (
-              <Decisions h={h} at={at} onSelect={(date) => set('at', date)} synthetic={mode.synthetic} />
+              <>
+                <DecisionBars decisions={h.decisions} />
+                <Decisions h={h} at={at} onSelect={(date) => set('at', date)} synthetic={mode.synthetic} />
+              </>
             )}
           </Panel>
           {h.events.length > 0 && (
