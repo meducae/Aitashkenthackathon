@@ -7,6 +7,7 @@ import { Badge, Notice, Table, type TableColumn } from '../../design-system/comp
 import { formatDateTime, formatNumber } from '../../lib/format'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
 import { useSources, type SourceOut } from './api'
+import { FreshnessBoard } from './FreshnessBoard'
 import { FRESHNESS, INTEGRATION, RUN_STATUS, freshnessText, look, sharedNotes } from './model'
 import { queryState } from './QueryState'
 import styles from './SourcesPage.module.css'
@@ -96,6 +97,7 @@ export function SourcesPanel() {
   const shared = sharedNotes(sources)
   return (
     <div className={styles.stack}>
+      <FreshnessBoard sources={sources} />
       {shared.map((note) => (
         <Notice key={note} tone="info" title={`${formatNumber(sources.filter((s) => s.integration_note === note).length)} manba uchun`}>
           {note}
