@@ -5,7 +5,6 @@
 import type { AnalyticResult } from '../../api/generated/contracts'
 import type { BadgeTone } from '../../design-system/components'
 import type { IconName } from '../../design-system/icons/registry'
-import { eligibleDatasets } from '../uzex/filters'
 import type { Episode, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
 
 export interface MonitoringParams {
@@ -38,15 +37,8 @@ export function toMonitoringParams(p: MonitoringParams): URLSearchParams {
   return out
 }
 
-/**
- * The surveillance datasets the panels may use (README decision 53): the observed ones; without any, or on purpose
- * with eval=1, the organizer's synthetic sample as labelled demo data. Never both.
- */
-export function surveillancePool(all: readonly SurveillanceDataset[], synthetic: boolean): { pool: SurveillanceDataset[]; demo: boolean } {
-  const observed = eligibleDatasets(all, false)
-  const demo = synthetic || observed.length === 0
-  return { pool: demo ? eligibleDatasets(all, true) : observed, demo }
-}
+/** Shared with /uzex: observed surveillance data, or the organizer's sample as labelled demo data (decision 53). */
+export { surveillancePool } from '../uzex/filters'
 
 /** A dataset's schedule state from GET /sources/data-freshness: overdue, on time, or no schedule to judge by. */
 export type FreshnessStatus = 'overdue' | 'on_time' | 'unscheduled'

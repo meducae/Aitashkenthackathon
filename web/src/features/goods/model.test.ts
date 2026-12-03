@@ -16,8 +16,7 @@ import {
   todayIso,
   toGoodsParams,
   visibleCoverage,
-  visibleEntries,
-} from './model'
+  visibleEntries, coverageTags, sourceName } from './model'
 
 const plain = (s: string) => s.replace(/ | /g, ' ')
 
@@ -150,6 +149,30 @@ describe('observed product series', () => {
     expect(chart.descriptor.series.map((s) => [s.y_column, s.role])).toEqual([
       ['value_min', 'primary'],
       ['value_max', 'group'],
+    ])
+  })
+})
+
+describe('coverage tags', () => {
+  it('names a source by its domain, else by the part before a colon or dash', () => {
+    expect(sourceName('narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)')).toBe('narx.stat.uz')
+    expect(sourceName('uzex.uz haftalik kotirovkalari (mahsulot darajasi)')).toBe('uzex.uz')
+    expect(sourceName('SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)')).toBe('SIAT')
+    expect(sourceName('Sintetik baholash — tashkilotchi namunasi')).toBe('Sintetik baholash')
+    expect(sourceName('Tashkilotchi namunasi')).toBe('Tashkilotchi namunasi')
+  })
+
+  it('groups datasets by source within one class and never merges two classes', () => {
+    const tags = coverageTags([
+      { dataset_id: 'a', data_class: 'observed_public', label: 'uzex.uz narx darajalari' },
+      { dataset_id: 'b', data_class: 'aggregated_observations', label: 'narx.stat.uz: hududlar' },
+      { dataset_id: 'c', data_class: 'observed_public', label: 'uzex.uz haftalik kotirovkalari' },
+      { dataset_id: 'd', data_class: 'synthetic_evaluation', label: 'uzex.uz namunasi' },
+    ])
+    expect(tags).toEqual([
+      { source: 'uzex.uz', dataClass: 'observed_public', labels: ['uzex.uz narx darajalari', 'uzex.uz haftalik kotirovkalari'] },
+      { source: 'narx.stat.uz', dataClass: 'aggregated_observations', labels: ['narx.stat.uz: hududlar'] },
+      { source: 'uzex.uz', dataClass: 'synthetic_evaluation', labels: ['uzex.uz namunasi'] },
     ])
   })
 })

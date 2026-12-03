@@ -49,7 +49,7 @@ const routes: Handler = (url) => {
   if (p.endsWith('/regulatory/registries')) return { body: REGISTRIES }
   if (p.endsWith('/regulatory/products')) {
     const id = url.searchParams.get('registry_id')
-    const essential = [entry({ id: 'eg-1', registry_id: 'essential_goods', position: '1', name_uz: 'Un', official_name: 'Ун', document_slug: 'vmq-716', applicability: 'retail', coverage: [] })]
+    const essential = [entry({ id: 'eg-1', registry_id: 'essential_goods', position: '1', name_uz: 'Un', official_name: 'Ун', document_slug: 'vmq-716', applicability: 'retail', classification_code: null, units: [], coverage: [] })]
     return { body: id === 'essential_goods' ? essential : id ? ENTRIES : [...ENTRIES, ...essential] }
   }
   if (p.endsWith('/regulatory/documents')) return { body: DOCUMENTS }
@@ -105,8 +105,13 @@ describe('GoodsPage', () => {
     // Act order by position: 1, 2, 10 (numeric, not lexical).
     expect(within(table).getAllByRole('link').map((a) => a.textContent)).toEqual(['Цемент', 'Shakar', 'G‘alla'])
     expect(within(table).getByRole('link', { name: 'Shakar' }).getAttribute('href')).toBe('/tovarlar/el-2')
-    // Coverage: the observed dataset only, never the synthetic sample outside its mode.
-    expect(within(table).getByText('uzex.uz shakar')).toBeTruthy()
+    // Coverage: the observed dataset only, never the synthetic sample outside its mode, as a short source tag whose
+    // full name and class are its text for assistive technology and its title.
+    expect(within(table).getByText('uzex.uz')).toBeTruthy()
+    const full = within(table).getByText(/^uzex\.uz shakar \(/)
+    expect(full.closest('li')?.getAttribute('title')).toBe(full.textContent)
+    // This registry has codes, so its code column stays.
+    expect(within(table).getByRole('columnheader', { name: 'Kod' })).toBeTruthy()
     expect(within(table).queryByText('Tashkilotchi namunasi')).toBeNull()
     // Legal source from /regulatory/documents, with its lex.uz link.
     expect(screen.getByRole('heading', { name: DOCUMENTS[0].title })).toBeTruthy()
@@ -119,7 +124,17 @@ describe('GoodsPage', () => {
     renderAt('/tovarlar?registry=essential_goods&as_of=2025-01-10')
     expect(await screen.findByRole('heading', { name: 'sharp_price_swing_30d' })).toBeTruthy()
     expect(plain((await screen.findByText(/% yillik/)).textContent)).toBe('14,00% yillik')
-    expect(screen.getByText('narxlarning keskin o‘zgarishi')).toBeTruthy()
+    // The criterion's own words and the threshold stay in view; the full wording and parameters open on request.
+    expect(screen.getByText('narxlarning keskin o‘zgarishi').closest('[hidden]')).toBeNull()
+    const more = screen.getByRole('button', { name: 'Nizom matni va parametrlar' })
+    expect(more.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(more)
+    await waitFor(() => expect(more.getAttribute('aria-expanded')).toBe('true'))
+    expect(screen.getByText('30 kungacha davrda narx o‘sishi asosiy stavkadan kam bo‘lmasa.')).toBeTruthy()
+    // No position of this registry has a code or a unit: those columns are left out, not a row of dashes.
+    const table = await screen.findByRole('table')
+    expect(within(table).queryByRole('columnheader', { name: 'Kod' })).toBeNull()
+    expect(within(table).queryByRole('columnheader', { name: 'O‘lchov birligi' })).toBeNull()
   })
 
   it('filters by search and coverage through the URL, with a way back from an empty result', async () => {
