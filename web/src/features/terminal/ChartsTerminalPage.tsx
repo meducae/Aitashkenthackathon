@@ -321,7 +321,7 @@ export default function ChartsTerminalPage() {
           : undefined
       }
       inspector={{
-        title: 'Bozor DNKsi',
+        title: 'Market DNA',
         subject: state.entity ? undefined : 'korxona tanlanmagan',
         idle: !state.entity,
         content: <MarketDnaPanel />,

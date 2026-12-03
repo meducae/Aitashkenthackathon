@@ -141,6 +141,9 @@ describe('Price terminal (/grafik)', () => {
     await waitFor(() => expect(nav.search).toBe('?product_key=sugar&dataset_id=uzex_sugar&price_type=range_min'))
     // The synthetic sample is not offered under the observed origin.
     expect(charts.at(-1)).toMatchObject({ unit: 'so‘m/t', disclosure: { source: 'uzex.uz shakar savdolari', frequency: 'kunlik' } })
+    // The inspector has one name, the navigation's («Market DNA»).
+    expect(screen.getAllByText('Market DNA').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Bozor DNKsi')).toBeNull()
   })
 
   it('syncs a product picked in the watch list and the chart’s interval to every panel, and Back restores them', async () => {
