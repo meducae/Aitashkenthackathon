@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -20,14 +21,18 @@ beforeEach(() => localStorage.clear())
 afterEach(() => auth.denied.clear())
 
 function renderAt(path: string) {
+  // The simulator routes mount the run's nav context, which reads the API (main.tsx provides the client).
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route element={<WorkspaceLayout />}>
-          <Route path="*" element={<p>Sahifa</p>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<WorkspaceLayout />}>
+            <Route path="*" element={<p>Sahifa</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 

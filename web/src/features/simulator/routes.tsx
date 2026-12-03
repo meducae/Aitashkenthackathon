@@ -8,11 +8,12 @@ import { PriceScenarioRoute, SimulatorRoute } from './pages'
 export const ready = true
 
 /**
- * /simulyator/bir-oylik (directive 06 frame 5) is not verified yet: it needs a dataset with per-seller daily prices in
- * a snapshot (the six-store synthetic test, then the open uzex.uz window). Until then it is routed and linked only in
- * development builds; elsewhere the path falls through to the simulator's run route.
+ * /simulyator/bir-oylik (directive 06 frame 5) is routed and linked in every build since the user's order of 2026-12-03
+ * (everything working locally must work on the server). Its endpoint was checked on the live dev data by xray-simulation
+ * (the per-seller daily dataset, a chosen entity: eligible, with the entity's observed days); where a snapshot has no
+ * dataset with per-seller daily prices the page shows its labelled empty state (checked on simweb's stack).
  */
-export const PRICE_SCENARIO_READY = false
+export const PRICE_SCENARIO_READY = true
 
 export const simulatorRoutes: RouteObject[] = [
   { path: 'simulyator', element: <SimulatorRoute /> },

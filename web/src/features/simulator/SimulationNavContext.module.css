@@ -1,12 +1,15 @@
+/* The context sits on the workspace rail: the shell's text colours, the simulation violet for its label. */
 /* Simulation context in the workspace navigation (directive 10 §04): text lines only, no surface of its own; the
    sidebar gives the frame. Each line stays within the 15rem rail at the 12 px size. */
 .context {
   display: grid;
   gap: var(--tz-space-1);
   min-width: 0;
+  /* aligned with the rail's destination labels, clear of its spine (the shell's own simulation line does the same) */
+  padding: var(--tz-space-1) var(--tz-space-2) var(--tz-space-1) calc(var(--rail-icon, 18px) + 20px + var(--tz-space-3));
   font-size: var(--tz-text-xs);
   line-height: 1.35;
-  color: var(--tz-color-ink-2);
+  color: var(--tz-shell-text-2);
 }
 
 .label {
@@ -25,7 +28,7 @@
 
 .scenario {
   overflow: hidden;
-  color: var(--tz-color-ink);
+  color: var(--tz-shell-text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
