@@ -3,6 +3,104 @@
 Name confirmed by the user on 2026-12-03 ("maskot nomi Mezon bo'lsin"). Decisions 30 and 31 (`docs/directives/README.md`),
 directive 08 `<3d_mascot_requirement>` and directive 09 §15 apply. Code: `web/src/features/mascot/`.
 
+## The optical instrument (decision 74, directive 12 §4)
+
+Decision 74 gives Mezon a new form: a **small optical instrument** that helps check a price. The name stays. Code:
+`web/src/features/mezon/`. The voxel robot described in the sections after this one remains only until its last
+hosts have switched (analyst, and the simulator guide, which simweb removes). After that it is deleted, together with
+those sections.
+
+**Form.** A glazed white body (a rounded box), a cobalt half-ring passing along its right side, and two cobalt focus
+points under a smoked glass visor on the front. The parts are separate meshes:
+
+| Node | Material | Role |
+|---|---|---|
+| `body` | `glaze`: white, clearcoat | the shell |
+| `glass` | `smoked_glass`: ink, alpha blend | the visor; it clears in Dalil tayyor |
+| `focus_l`, `focus_r` | `focus`: cobalt, emissive | the two focus points under the glass |
+| `ring` | `cobalt`: clearcoat | the focus ring; it turns about the optical axis in Tanlash |
+
+Seen from the side, the visor stands out from the body and the ring stands clear of it, so the depth shows.
+
+**Files.**
+- `web/public/mezon/mezon.glb`, the model, is served from the same origin, with no CDN and no decoder.
+- `poster-kutish.webp` and `poster-dalil.webp` are the smoked-lens and clear-lens posters.
+
+**Build.** Run from `web/`, and rerun both scripts after a change to the design tokens:
+- `node scripts/build-mezon.mjs` builds the model in plain three.js and exports it with three's `GLTFExporter`, so no
+  new dependency is needed.
+  - Colours come from the tokens `--tz-color-surface`, `--tz-color-primary` and `--tz-color-ink`.
+  - The script fails if the model breaks the budget.
+  - The same inputs give the same bytes.
+- `node scripts/build-mezon-posters.mjs <dev-server-url>` renders the posters.
+  - It uses the runtime engine itself, through the lab's still mode, in Chrome with SwiftShader.
+  - It writes 400 px WebP, twice the largest box.
+  - Its output also reproduces byte for byte.
+
+| File | Size | sha256 |
+|---|---|---|
+| `mezon.glb` | 178 888 bytes, 9 280 triangles (budget 1.5 MB and 15 000) | `bd5a69cc18025ed0a5eb597a93b231413f1fc687ebc14367fd5fca157fe0b4e0` |
+| `poster-kutish.webp` | 10 140 bytes | `2ab7bef94a639e62244b1ac6609929170f4c546a4c612677b51d53306bb4192e` |
+| `poster-dalil.webp` | 8 878 bytes | `865578a61842e83f3f5889d31ea69132dfeb86cbbbd1cfc23cb76253c0f86894` |
+
+**API.**
+
+```tsx
+import { Mezon, type MezonState } from '../mezon'
+<Mezon state={'kutish' | 'tanlash' | 'dalil_tayyor'} onOpenEvidence={…} selectionKey={…} size="compact" | "md" | "lg" />
+```
+
+| State | Motion (`motion.ts`) | The host sets it |
+|---|---|---|
+| Kutish | One breath of 2.4 s on arrival, then rest | at the start, while loading, after an error, an empty result or a refusal |
+| Tanlash | Held. The ring turns once in 1.1 s on arrival, and once more for each new `selectionKey` | when a district, signal or block is chosen |
+| Dalil tayyor | The lens clears in 0.6 s and the focus points brighten. «Dalilni ochish» appears beside the model | only after real data has loaded, never on an error or an empty result |
+
+- **The button.** «Dalilni ochish» is the design system's `Button`.
+  - It is keyboard-operable and never takes focus by itself.
+  - It works the same over the poster.
+  - Without `onOpenEvidence` there is no button.
+- **Accessibility.** The model is decorative (`aria-hidden`). A visually hidden `role="status"` says «Dalil tayyor».
+- **Sizes.** The model's box is 64 px (`compact`, for a header row), 120 px (`md`) or 200 px (`lg`).
+- **Hosts (agreed 2026-12-03).** Mezon is never placed over a map, chart or table:
+  - web: the Monitoring queue, beside the chosen event;
+  - atlas: `/hududlar`, in the source sheet's header;
+  - analyst: `/ai-analyst`, in the header's actions slot.
+  - The simulator has no evidence to open, so it has no Mezon.
+
+**Loading and fallbacks.**
+- **Loading order.** The wrapper adds about 2 kB to its host's chunk. three.js, `GLTFLoader` and the engine come in a
+  lazy chunk, only after the page has loaded and is idle. The GLB is then fetched at low priority, so the prices come
+  first.
+- **When 3D runs.** Only on a screen at least 640 px wide, with motion allowed, WebGL present and one of three engine
+  slots free.
+- **Posters.** Otherwise, the poster for the state shows: on a phone, under reduced motion, without WebGL, when the
+  slots are taken, after a lost context until it is restored, and after a failure, for good.
+- **Drawing.** The engine draws only while a motion runs or after a resize. It draws nothing at rest, off screen or in
+  a hidden tab.
+- **Never:** sound, an automatic chat, an endless spin, or text and numbers in the model.
+
+**Measured.** Chrome with the GPU, the lab at 1440 × 900, three engines:
+- 0 frames in 2 s at rest, after the breath;
+- 0 frames after a ring turn has ended;
+- a new selection draws again;
+- 0 frames off screen while the state changes;
+- no console errors.
+
+Proof images: `var/f2/mezon/` (three-quarter and side views, the states at every size).
+
+**Tests.**
+- `motion.test.ts`: the timelines.
+- `Mezon.test.tsx`: the button only in Dalil tayyor and only with a handler; the lazy hand-over; the posters for every
+  fallback.
+- `glb.test.ts` is the budget guard in the default suite. It checks the GLB's size, triangle count, separate meshes,
+  that no decoder is needed, and that the posters exist.
+
+**Lab.** The dev server serves it at `/src/features/mezon/lab/index.html`:
+- every state at every size, a new-selection button and the frame counter;
+- `?still=<state>&px=400[&yaw=-1.45]` gives one still render on a transparent page, used for the posters and the side
+  view.
+
 ## Provenance
 
 The team's earlier project, UZEX-final, has an animated mascot, KUBI (`~/Desktop/UZEX-final/web/src/features/mascot/`,
