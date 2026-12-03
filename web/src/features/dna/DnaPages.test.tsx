@@ -199,6 +199,26 @@ describe('EntityPage', () => {
     expect(calls.some((u) => u.pathname.includes('/market-dna/') && u.searchParams.get('dataset_id') === 'demo_retail')).toBe(false)
   })
 
+  it('says the enterprise is not found for a link without its dataset and product, with the way back', async () => {
+    stubApi(routes)
+    renderAt('/korxonalar/does-not-exist')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Korxona topilmadi' })).toBeTruthy()
+    expect(screen.queryByText('Narx qatori tanlanmagan')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Birliklar ro‘yxati' }).getAttribute('href')).toBe('/korxonalar')
+  })
+
+  it('says the enterprise is not found when the dataset does not have it, not a load error', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/decision-history')
+        ? { status: 422, body: { title: 'x', status: 422, detail: '«E9» birligi «retail_shelf» to‘plamida yo‘q.', code: 'unknown_entity' } }
+        : routes(url),
+    )
+    renderAt('/korxonalar/E9?dataset=retail_shelf&product=sugar')
+    expect(await screen.findByText('Korxona topilmadi')).toBeTruthy()
+    expect(screen.queryByText('Narx qarorlari tarixi yuklanmadi')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Birliklar ro‘yxati' }).getAttribute('href')).toBe('/korxonalar?dataset=retail_shelf&product=sugar')
+  })
+
   it('names the unit as the list does, with the dataset’s class, before its history loads', async () => {
     stubApi((url) => (url.pathname.endsWith('/decision-history') ? { status: 500, body: { title: 'x', status: 500 } } : routes(url)))
     renderAt(path)

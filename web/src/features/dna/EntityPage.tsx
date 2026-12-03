@@ -6,7 +6,7 @@
  */
 import { type ReactNode, useEffect, useMemo } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { problemMessage } from '../../api/client'
+import { ApiProblem, problemMessage } from '../../api/client'
 import {
   Badge,
   Button,
@@ -515,7 +515,13 @@ export default function EntityPage() {
 
   if (!entityId || !datasetId || !productKey) {
     return frame(
-      <EmptyState headingLevel={1} icon="layer" title="Narx qatori tanlanmagan" description="Birlikni chapdagi ro‘yxatdan tanlang." />,
+      <EmptyState
+        headingLevel={1}
+        icon="layer"
+        title="Korxona topilmadi"
+        description="Havolada maʼlumotlar to‘plami yoki tovar ko‘rsatilmagan: korxonani ro‘yxatdan tanlang."
+        action={<Link href="/korxonalar">Birliklar ro‘yxati</Link>}
+      />,
     )
   }
   const heading = (
@@ -602,6 +608,21 @@ export default function EntityPage() {
       <>
         {heading}
         <Skeleton shape="block" height="16rem" />
+      </>,
+    )
+  }
+  if (historyQ.error instanceof ApiProblem && historyQ.error.code === 'unknown_entity') {
+    return frame(
+      <>
+        {heading}
+        <EmptyState
+          icon="layer"
+          title="Korxona topilmadi"
+          description={problemMessage(historyQ.error)}
+          action={
+            <Link href={scopeHref({ dataset: datasetId, product: productKey, eval: mode.synthetic })}>Birliklar ro‘yxati</Link>
+          }
+        />
       </>,
     )
   }
