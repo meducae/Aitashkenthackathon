@@ -32,6 +32,8 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
   const cov = event.observation_coverage
   const quality = QUALITY_UZ[event.data_quality_status]
   const spec = typeof event.product_specification['spec_label'] === 'string' ? event.product_specification['spec_label'] : null
+  // A rise or a fall in the market's up/down colours (the sign stays in the text; colour is never the only cue).
+  const direction = event.percentage_change > 0 ? 'up' : event.percentage_change < 0 ? 'down' : undefined
   return (
     <section id="hodisa" aria-labelledby="hodisa-h" className={styles.summary}>
       <div className={styles.strip}>
@@ -41,7 +43,9 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
           </Badge>
           <span>{event.product_label}</span>
         </h2>
-        <span className={styles.stripFigure}>{formatPercent(event.percentage_change, 2)}</span>
+        <span className={styles.stripFigure} data-direction={direction}>
+          {formatPercent(event.percentage_change, 2)}
+        </span>
         <span className={styles.muted}>
           {formatDate(event.observation_start)} – {formatDate(event.observation_end)} · {formatNumber(event.duration_days)} kun
         </span>
@@ -98,7 +102,9 @@ export function EventSummary({ event, caseRef, run }: { event: MarketEvent; case
         <div>
           <dt>Kuzatilgan o‘zgarish</dt>
           <dd>
-            <span className={styles.figure}>{formatPercent(event.percentage_change, 2)}</span>
+            <span className={styles.figure} data-direction={direction}>
+              {formatPercent(event.percentage_change, 2)}
+            </span>
             <span className={styles.muted}>
               {' '}
               {price(event.price_before)} → {price(event.price_after)} {event.price_unit_label} ({event.absolute_change.startsWith('-') || Number(event.absolute_change) === 0 ? '' : '+'}
