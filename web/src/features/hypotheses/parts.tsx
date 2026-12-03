@@ -1,7 +1,7 @@
 /** Shared pieces of the workspace regions: the region frame, status badges and the loading/error states. */
 import type { ReactNode } from 'react'
 import { ApiProblem, problemMessage } from '../../api/client'
-import { isServiceMissing } from './api'
+import { isServiceMissing, useDatasetLabels } from './api'
 import { formatNumber } from '../../lib/format'
 import { Badge, Button, Notice, Skeleton } from '../../design-system/components'
 import { EVALUATION_STATUS, assessmentOf, type EvaluationStatus, type EvidenceAssessment, type StatusPresentation } from './status'
@@ -150,4 +150,13 @@ export function RetrospectiveLabel({ reasons, compact = false }: { reasons?: rea
       </details>
     </Notice>
   )
+}
+
+/**
+ * A dataset by its catalogue label with the id as a tooltip (directive 14 §15: a reference names its dataset). Until
+ * the catalogue answers, or when it is refused, the id itself is shown as the reference.
+ */
+export function DatasetName({ id }: { id: string }) {
+  const label = useDatasetLabels().get(id)
+  return label ? <span title={id}>{label}</span> : <code className={styles.code}>{id}</code>
 }

@@ -207,3 +207,21 @@
   align-items: center;
   gap: var(--tz-space-2) var(--tz-space-4);
 }
+
+/* One part of a section (the episodes, the selected episode, the series' signals), one after the other. */
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  min-width: 0;
+}
+
+.sourcePages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}

@@ -2,7 +2,9 @@
  * Hypotheses API (contract hypotheses.v1, /api/v1; types generated from the server's models) and the case it belongs to (investigations module). Reads need
  * case membership or cases.read_all; writes need cases.edit and membership; a closed case answers 409 case_closed.
  */
+import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useDatasets as useSourceDatasets } from '../sources/api'
 import { ApiProblem, getJson, rawFetch } from '../../api/client'
 import type { ReplayLike } from './blocks/types'
 import type { AnalystEvidenceCreate, AnalystEvidenceOut, AnalystEvidenceWithdraw, CounterfactualCompareRequest, CounterfactualComparison, CounterfactualSpec, EvaluationReview, EvidenceGraph, EvidenceRequest, EvidenceRequestReview, ExplanationOut, HypothesisDefinitionOut, HypothesisEvaluation, HypothesisMatrix, HypothesisRunOut, HypothesisRunSummary, MarketEvent, MarketEventSource, ObservedExpected, RecalculateRequest, RecommendedActions } from '../../api/generated/contracts'
@@ -286,3 +288,9 @@ export function useCounterfactualCompare() {
 }
 
 export const reportPath = (caseId: string, runId: string) => `${V1}/cases/${enc(caseId)}/hypotheses/report?run_id=${enc(runId)}`
+
+/** Dataset labels from the sources catalogue (GET /sources/datasets), by dataset id; empty while unknown or refused. */
+export function useDatasetLabels(): ReadonlyMap<string, string> {
+  const q = useSourceDatasets()
+  return useMemo(() => new Map((q.data ?? []).map((d) => [d.dataset_id, d.label])), [q.data])
+}

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type React from 'react'
 import { configure, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -136,7 +137,8 @@ describe('/qayta-korish', () => {
   it('names the missing keys and asks for nothing', () => {
     const calls = stubReplay()
     renderAt('/qayta-korish?product_key=sugar')
-    expect(screen.getByText(/Manzilda dataset_id, price_type yo‘q/)).toBeTruthy()
+    expect(screen.getByText(/Havolada ma’lumotlar to‘plami, narx turi ko‘rsatilmagan/)).toBeTruthy()
+    expect(screen.queryByText(/dataset_id|price_type/)).toBeNull()
     expect(calls).toHaveLength(0)
   })
 
@@ -176,25 +178,64 @@ describe('/qayta-korish', () => {
   })
 })
 
+/** The strip in a router with a fresh query client: its dataset names come from the sources catalogue. */
+const inStrip = (ui: React.ReactNode) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter>{ui}</MemoryRouter>
+  </QueryClientProvider>
+)
+
 describe('the event strip while the replay is hidden', () => {
   it('links nowhere to /qayta-korish, so no core screen leads to a hidden area (docs/PRODUCT.md)', () => {
-    const { container } = render(
-      <MemoryRouter>
-        <EventSummary event={EVENT} caseRef={CASE} run={null} />
-      </MemoryRouter>,
-    )
+    const { container } = render(inStrip(<EventSummary event={EVENT} caseRef={CASE} run={null} />))
     expect(screen.queryByRole('link', { name: 'Bozorni takrorlash' })).toBeNull()
     expect(container.querySelector('a[href*="qayta-korish"]')).toBeNull()
   })
 
   it('gives the detector and the methodology by version number, not by their ids', () => {
-    const { container } = render(
-      <MemoryRouter>
-        <EventSummary event={{ ...EVENT, detector_version: 'uzex_daily_surveillance/1' }} caseRef={CASE} run={{ ...RUN, methodology_version: 'hypotheses/1.0.0' }} />
-      </MemoryRouter>,
-    )
+    const { container } = render(inStrip(<EventSummary event={{ ...EVENT, detector_version: 'uzex_daily_surveillance/1' }} caseRef={CASE} run={{ ...RUN, methodology_version: 'hypotheses/1.0.0' }} />))
     expect(container.textContent).toMatch(/detektor 1 · snapshot/)
     expect(container.textContent).toMatch(/metodika 1\.0\.0/)
     expect(container.textContent).not.toMatch(/uzex_daily_surveillance|hypotheses\//)
+  })
+
+  it('carries the event’s own context onward, built from the event alone, so nothing stale carries over (directive 14 §9)', () => {
+    const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href') ?? ''
+    const query = (url: string) => Object.fromEntries(new URLSearchParams(url.split('?')[1]))
+    const { rerender } = render(inStrip(<EventSummary event={EVENT} caseRef={CASE} run={null} />))
+    expect(href('Narx qatori')).toBe('/uzex/E1?dataset=test_dataset&product=test%7Eproduct&price_type=range_min&date=2026-11-04')
+    expect(query(href('Narx izohi'))).toEqual({ dataset: 'test_dataset', product: 'test~product', entity: 'E1', price_type: 'range_min', start: '2026-11-03', end: '2026-11-04' })
+    expect(href('AI tahlilchidan so‘rash').startsWith('/ai-analyst?')).toBe(true)
+    expect(query(href('AI tahlilchidan so‘rash'))).toMatchObject({ ask: 'price_movement', dataset_id: 'test_dataset', product_key: 'test~product', event: 'event:ev-1' })
+    // Another event: only its own keys, none of the first one's.
+    rerender(inStrip(<EventSummary event={{ ...EVENT, event_id: 'ev-2', enterprise_ids: ['E2'], source_dataset_ids: ['ds_2'], data_origin: 'synthetic_evaluation' }} caseRef={CASE} run={null} />))
+    for (const name of ['Narx qatori', 'Narx izohi', 'AI tahlilchidan so‘rash']) expect(href(name)).not.toMatch(/E1|test_dataset|ev-1/)
+    expect(query(href('Narx qatori'))).toMatchObject({ dataset: 'ds_2', eval: '1' })
+    expect(query(href('Narx izohi'))).toMatchObject({ dataset: 'ds_2', entity: 'E2', eval: '1' })
+    // Several datasets or enterprises: no link pins a series that does not exist.
+    rerender(inStrip(<EventSummary event={{ ...EVENT, source_dataset_ids: ['a', 'b'] }} caseRef={CASE} run={null} />))
+    expect(screen.queryByRole('link', { name: 'Narx qatori' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Narx izohi' })).toBeNull()
+    rerender(inStrip(<EventSummary event={{ ...EVENT, enterprise_ids: ['E1', 'E2'] }} caseRef={CASE} run={null} />))
+    expect(screen.queryByRole('link', { name: 'Narx qatori' })).toBeNull()
+    expect(query(href('Narx izohi')).entity).toBeUndefined()
+  })
+
+  it('names the dataset by its catalogue label, the registry status and the calendar in words; ids only as tooltips (directive 14 §15)', async () => {
+    vi.stubGlobal('fetch', async (input: string) =>
+      String(input).includes('/api/v1/sources/datasets')
+        ? new Response(JSON.stringify([{ dataset_id: 'test_dataset', label: 'Sinov to‘plami' }]), { status: 200, headers: { 'content-type': 'application/json' } })
+        : new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } }),
+    )
+    const event = {
+      ...EVENT,
+      regulatory_entries: [{ registry_id: 'essential_goods', entry_id: 'e-9', position: '9', official_name: 'Шакар', entry_status: 'verified_from_source', document_version_id: 'd-1' }],
+      observation_coverage: { ...EVENT.observation_coverage, calendar_basis: 'trading_calendar:test_dataset:observed' },
+    }
+    const { container } = render(inStrip(<EventSummary event={event} caseRef={CASE} run={null} />))
+    expect((await screen.findByText('Sinov to‘plami')).getAttribute('title')).toBe('test_dataset')
+    expect(screen.getByText('(manbadan tasdiqlangan)').getAttribute('title')).toBe('verified_from_source')
+    expect(screen.getByTitle('trading_calendar:test_dataset:observed').textContent).toMatch(/savdo kalendari, kuzatilgan savdo kunlari/)
+    expect(container.textContent).not.toMatch(/verified_from_source|trading_calendar|test_dataset/)
   })
 })

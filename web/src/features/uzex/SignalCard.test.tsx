@@ -8,15 +8,14 @@ import { SignalCard } from './SignalCard'
 const ids = Array.from({ length: 10 }, (_, i) => `17065:2024-04-${String(i + 10)}:range_min`)
 
 describe('SignalCard', () => {
-  it('shows the evidence count and the first ids, and every id on request', () => {
+  it('shows the evidence count in words and the observation ids only on request (directive 14 §15)', () => {
     render(<SignalCard signal={signal({ evidence_observation_ids: ids })} showEvidence />)
-    const line = screen.getByText(/Dalil qatorlari \(10\)/)
-    expect(line.textContent).toContain(ids[5])
-    expect(line.textContent).not.toContain(ids[6])
-    fireEvent.click(screen.getByRole('button', { name: 'Barchasini ko‘rsatish (10)' }))
-    expect(screen.getByText(/Dalil qatorlari \(10\)/).textContent).toContain(ids[9])
-    fireEvent.click(screen.getByRole('button', { name: 'Qisqartirish' }))
-    expect(screen.getByText(/Dalil qatorlari \(10\)/).textContent).not.toContain(ids[9])
+    const line = screen.getByText(/Dalil qatorlari: 10 ta kuzatuv/)
+    expect(line.textContent).not.toContain(ids[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Kuzatuv identifikatorlari' }))
+    expect(screen.getByText(/Dalil qatorlari: 10 ta kuzatuv/).textContent).toContain(ids[9])
+    fireEvent.click(screen.getByRole('button', { name: 'Identifikatorlarni yashirish' }))
+    expect(screen.getByText(/Dalil qatorlari: 10 ta kuzatuv/).textContent).not.toContain(ids[0])
   })
 
   it('names the rule, the keys and the coded values in Uzbek, and keeps an unknown key as its code', () => {
@@ -42,13 +41,13 @@ describe('SignalCard', () => {
     expect(screen.getByText('Ma’lumot sifati')).toBeTruthy()
   })
 
-  it('shows no toggle for a short list and keeps an upload\'s line ranges as given', () => {
-    const { unmount } = render(<SignalCard signal={signal({ evidence_observation_ids: ids.slice(0, 3) })} showEvidence />)
-    expect(screen.getByText(/Dalil qatorlari \(3\)/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Barchasini/ })).toBeNull()
+  it('says when a signal cites no observation and keeps an upload\'s line ranges as given', () => {
+    const { unmount } = render(<SignalCard signal={signal({ evidence_observation_ids: [] })} showEvidence />)
+    expect(screen.getByText('Dalil qatorlari: –')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Kuzatuv identifikatorlari' })).toBeNull()
     unmount()
     render(<SignalCard signal={signal({ evidence_observation_ids: ids })} lineage="3–7, 12" />)
     expect(screen.getByText('3–7, 12')).toBeTruthy()
-    expect(screen.queryByText(/Dalil qatorlari \(/)).toBeNull()
+    expect(screen.queryByText(/ta kuzatuv/)).toBeNull()
   })
 })

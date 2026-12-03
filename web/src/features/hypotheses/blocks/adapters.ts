@@ -16,7 +16,7 @@ import type {
   ObservedExpected,
   RecommendedActions,
 } from '../../../api/generated/contracts'
-import { AVAILABILITY_UZ, EPISTEMIC_UZ, RECORD_STATUS, RELATIONSHIP_UZ, REVIEW_KIND_UZ, type Relationship as LinkRelationship } from '../model'
+import { AVAILABILITY_UZ, EPISTEMIC_UZ, modelLabel, modelRefLabel, RECORD_STATUS, RELATIONSHIP_UZ, REVIEW_KIND_UZ, type Relationship as LinkRelationship } from '../model'
 import type { ExpectedEndPoint, ExpectedPathStep, EvidenceView, FlowStep, InspectorView, MatrixRowView, NoteView, QualityMarkerLike, Relationship, RequestView, SeriesPoint } from './types'
 
 export function matrixRows(rows: readonly HypothesisMatrixRow[], requests?: ReadonlyMap<string, EvidenceRequest>): MatrixRowView[] {
@@ -175,12 +175,6 @@ interface ExpectedPathPointLike {
   n_obs: number
 }
 
-/** The model's name once: its version string when it already names the kind (price_explanation/1.1.0), else both. */
-function modelName(kind: string, version: string | null | undefined): string {
-  if (!version) return kind
-  return version.startsWith(kind) ? version : `${kind} ${version}`
-}
-
 /** The additive observed-expected fields of xray-hypotheses 882d87f (directive 11); absent on older servers. */
 interface ObservedExpectedChartFields {
   expected_path?: readonly ExpectedPathPointLike[]
@@ -204,7 +198,8 @@ export function observedExpectedProps(oe: ObservedExpected & ObservedExpectedCha
         residualZ: e.residual_z,
         baseDate: e.base_date,
         endDate: e.end_date,
-        model: modelName(e.model.kind, e.model.model_version),
+        model: modelRefLabel(e.model.kind, e.model.model_version),
+        modelRef: e.model.model_version ?? e.model.kind,
         // Only fit_window.end (the base period, where training stops) and the row count are the training's own.
         training: e.model.fit_window?.end
           ? { end: e.model.fit_window.end, periods: typeof e.model.diagnostics?.training_rows === 'number' ? e.model.diagnostics.training_rows : null }
@@ -411,7 +406,8 @@ export function fromExplanation(ex: ExplanationLike) {
           residualPct: ex.residual_change_pct,
           baseDate: path[0]?.period ?? ex.event_start,
           endDate: path.at(-1)?.period ?? ex.event_end,
-          model: ex.model_version,
+          model: ex.model_version ? modelLabel(ex.model_version) : null,
+          modelRef: ex.model_version,
         }
   return {
     dataClass: ex.context.provenance,
