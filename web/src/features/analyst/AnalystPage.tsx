@@ -8,7 +8,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { problemMessage } from '../../api/client'
+import { ApiProblem, problemMessage } from '../../api/client'
 import type { SessionState, TurnOut } from '../../api/generated/contracts'
 import type { ChartSelection, Suggestion } from '../../api/generated/openapi'
 import {
@@ -21,6 +21,7 @@ import {
   IconButton,
   Notice,
   PageHeader,
+  PermissionDenied,
   SegmentedControl,
   Skeleton,
   TextArea,
@@ -36,6 +37,7 @@ import {
   useObservationDatasets,
   useSession,
   useSessions,
+  useStoredResults,
   useSuggestions,
 } from './api'
 import { BlockActionsProvider } from './blocks'
@@ -45,7 +47,8 @@ import { ContextChip } from './ContextChip'
 import { contextFromSearch, withoutContext } from './context'
 import { Inspector } from './Inspector'
 import { clearLiveRun, runQuestion, stopRun, useLiveRun } from './liveRun'
-import { type Block, type LiveRun, type Mode, MODE_LABELS, isActive, scopeNames } from './model'
+import { evidenceState } from './mascotState'
+import { type Block, EVIDENCE_PANEL_ID, type LiveRun, type Mode, MODE_LABELS, isActive, scopeNames, turnResultIds } from './model'
 import { ToolRows } from './ToolRows'
 import styles from './Analyst.module.css'
 
@@ -341,6 +344,16 @@ export default function AnalystPage() {
     return [...persisted, streamed]
   }, [exchanges, live])
   const shown = items.find((item) => item.key === current.turn) ?? items[items.length - 1] ?? null
+  // Mezon's «Dalil tayyor» needs the answer's cited results loaded with rows (the inspector reads the same queries)
+  const citedIds = useMemo(() => turnResultIds(shown?.blocks ?? []), [shown?.blocks])
+  const evidence = evidenceState(useStoredResults(citedIds))
+  const openEvidence = useCallback(() => {
+    pickBlock(null)
+    const panel = document.getElementById(EVIDENCE_PANEL_ID)
+    const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    panel?.scrollIntoView?.({ block: 'start', behavior: still ? 'auto' : 'smooth' })
+    panel?.focus({ preventScroll: true })
+  }, [pickBlock])
 
   const ask = useCallback(
     async (question: string, selection?: ChartSelection) => {
@@ -367,12 +380,35 @@ export default function AnalystPage() {
     [askContext, client, configured, create, mode, navigate, params, running, sessionId],
   )
 
+  // A role without the analyst permission that opens the page by its URL (the menu hides it): one clear state, with no
+  // composer, sessions, suggestions or retry, since asking again cannot succeed.
+  if (status.error instanceof ApiProblem && status.error.status === 403) {
+    return (
+      <div className={styles.page}>
+        <PageHeader title="AI tahlilchi" />
+        <PermissionDenied
+          title="AI tahlilchidan foydalanishga ruxsatingiz yo‘q"
+          description="Bu bo‘lim AI tahlilchi ruxsati bor rollar uchun. Ruxsat kerak bo‘lsa, administratorga murojaat qiling."
+        />
+      </div>
+    )
+  }
+
   return (
     <div className={styles.page}>
       <PageHeader
         title="AI tahlilchi"
         description="Har bir raqam saqlangan natijaga havola qiladi; statistik signal qoidabuzarlik isboti emas."
-        actions={<AnalystMascot configured={status.data?.configured ?? true} run={live} blocks={shown?.blocks ?? []} />}
+        actions={
+          <AnalystMascot
+            configured={status.data?.configured ?? true}
+            run={isActive(live) ? live : (shown?.live ?? null)}
+            blocks={shown?.blocks ?? []}
+            evidence={evidence}
+            inspected={current.block}
+            onOpenEvidence={openEvidence}
+          />
+        }
       />
       <VisuallyHidden>
         <div role="status" aria-live="polite">
@@ -417,7 +453,9 @@ export default function AnalystPage() {
           {railOpen ? <SessionList activeId={sessionId} /> : null}
         </div>
 
-        <main className={styles.workspace} aria-label="Tahlil maydoni">
+        {/* a named region inside the shell's one <main> (WorkspaceLayout): a nested <main> is invalid and the
+            accessibility tree drops it, so the page had no main landmark at all */}
+        <section className={styles.workspace} aria-label="Tahlil maydoni">
           {session.isError ? <ErrorState title="Sessiya ochilmadi" description={problemMessage(session.error)} onRetry={() => void session.refetch()} /> : null}
           {sessionId && session.isLoading ? <Skeleton lines={6} /> : null}
           <TurnNav items={items} current={shown?.key ?? ''} onPick={pickTurn} />
@@ -490,7 +528,7 @@ export default function AnalystPage() {
             </div>
             {mode === 'deep' ? <p className={styles.muted}>Muqobil izohlar va sezgirlik ham tekshiriladi; ko‘proq vaqt oladi.</p> : null}
           </form>
-        </main>
+        </section>
 
         <Inspector blocks={shown?.blocks ?? []} selected={current.block} runId={shown?.runId ?? null} onClear={() => pickBlock(null)} />
       </div>

@@ -10,7 +10,8 @@ Rules (contracts/blocks.py, contracts/charts.py):
     ratios have separate pools (numbers.py). Years, dates and ordinals such as "5-hafta" are exempt. This is a
     consistency check, not verification: whether the sentence attributes a number to the right seller or period
     is left to the reader, who sees the cited results in the evidence panel;
-  * text is plain: no HTML and no markdown links or images.
+  * text is plain: no HTML and no markdown links or images;
+  * text never states a cartel, collusion or guilt as fact (a negated, questioned or hypothetical mention is fine).
 Charts get their server fields (chart_id, run id, dataset, units, currency, source references, quality notes) from the
 referenced result. Reasons are written for the model, which receives them as a tool error and may retry."""
 
@@ -114,6 +115,16 @@ class BlockScope:
 
 _HTML = re.compile(r"<\s*/?\s*[a-zA-Z!][^>]*>")
 _MD_LINK = re.compile(r"!?\[[^\]]*\]\([^)]*\)")
+# Directive 14 §16 and docs/PRODUCT.md: a signal is a place in the investigation queue, never a verdict. A sentence that
+# names a cartel, collusion or guilt passes only when it negates it, asks it or frames it as a hypothesis to check, after
+# the term (Uzbek puts the negation at the clause end: «… kartel ekanini isbotlamaydi»).
+_VERDICT = re.compile(r"kartel|til\s+biriktir|aybdor|cartel|collusion|guilty", re.IGNORECASE)
+_VERDICT_HEDGE = re.compile(
+    r"\b(emas|yo[‘'’ʻ]?q|bo[‘'’ʻ]?lmaydi|isbotlanmagan|aniqlanmagan|tasdiqlanmagan|isbotlamaydi|anglatmaydi|"
+    r"bildirmaydi|ko[‘'’ʻ]?rsatmaydi|topilmaydi|demaydi|aytmaydi|gipoteza\w*|tekshir\w*|ehtimol\w*|not|no|never)\b",
+    re.IGNORECASE,
+)
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 
 def plain_text_problems(value: str) -> list[str]:
@@ -123,6 +134,25 @@ def plain_text_problems(value: str) -> list[str]:
     if _MD_LINK.search(value):
         problems.append("text must be plain: markdown links and images are not allowed")
     return problems
+
+
+def verdict_sentences(text: str) -> list[str]:
+    """Sentences that state a cartel, collusion or guilt as fact: the term with no negation, question or hypothesis
+    after it in the same sentence."""
+    found = []
+    for sentence in _SENTENCE.split(text):
+        hit = _VERDICT.search(sentence)
+        if hit and not sentence.rstrip().endswith("?") and not _VERDICT_HEDGE.search(sentence[hit.start() :]):
+            found.append(sentence.strip())
+    return found
+
+
+def verdict_problems(value: str) -> list[str]:
+    return [
+        "a screening result is never a verdict: do not state a cartel, collusion or guilt as fact; say what the "
+        f"evidence shows and that the investigation decides ({s[:80]!r})"
+        for s in verdict_sentences(value)
+    ]
 
 
 def check_text(
@@ -137,6 +167,7 @@ def check_text(
     if not value:
         return
     problems.extend(f"{label}: {p}" for p in plain_text_problems(value))
+    problems.extend(f"{label}: {p}" for p in verdict_problems(value))
     problems.extend(problems_in(label, value, pool, has_refs=has_refs, source=source))
 
 
