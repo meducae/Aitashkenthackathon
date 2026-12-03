@@ -279,6 +279,20 @@ describe('CasePage', () => {
     }
   })
 
+  it('says a permission denial plainly, with no retry that could never succeed', async () => {
+    stubApi({ '/api/v1/cases/c-1': problem(403, 'forbidden', 'Bu amal uchun ruxsatingiz yo‘q.') })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tekshiruv: ruxsat yo‘q' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Qayta urinish/ })).toBeNull()
+  })
+
+  it('offers a retry on a server error, under the page h1', async () => {
+    stubApi({ '/api/v1/cases/c-1': problem(503, 'unavailable', 'Xizmat vaqtincha ishlamayapti.') })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tekshiruv yuklanmadi' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Qayta urinish/ })).toBeTruthy()
+  })
+
   it('says a case the user cannot see does not exist', async () => {
     stubApi({ '/api/v1/cases/does-not-exist': problem(404, 'case_not_found', 'Tekshiruv topilmadi.') })
     renderPage('/tekshiruvlar/does-not-exist')

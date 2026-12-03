@@ -14,12 +14,13 @@ import {
   NotFoundState,
   Notice,
   PageHeader,
+  PermissionDenied,
   Section,
   Skeleton,
 } from '../../design-system/components'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { useDatasets } from '../uzex/api'
-import { isNotFound, useCase } from './api'
+import { isForbidden, isNotFound, useCase } from './api'
 import { EvidencePanel } from './EvidencePanel'
 import { CLOSED_STATUSES, DEMO_CASE_DESCRIPTION, PRIORITY, STATUS } from './model'
 import { NotesPanel } from './NotesPanel'
@@ -89,8 +90,16 @@ export default function CasePage() {
         backHref="/tekshiruvlar"
         backLabel="Tekshiruvlar navbati"
       />
+    ) : isForbidden(query.error) ? (
+      // a permission denial cannot succeed on retry: no «Qayta urinish» (review, directive 14 §3)
+      <PermissionDenied
+        headingLevel={1}
+        title="Tekshiruv: ruxsat yo‘q"
+        description="Tekshiruvni ko‘rish uchun “cases.read” huquqi kerak."
+      />
     ) : (
       <ErrorState
+        headingLevel={1}
         title="Tekshiruv yuklanmadi"
         description={problemMessage(query.error)}
         onRetry={() => query.refetch()}
