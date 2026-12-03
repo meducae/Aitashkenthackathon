@@ -62,7 +62,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Hakam hisoblari (to‘qima shaxslar, faqat yoqilgan joylashuvda) */
+        /** Hakam hisoblari (faqat yoqilgan joylashuvda) */
         get: operations["list_judges_api_v1_auth_judges_get"];
         put?: never;
         post?: never;

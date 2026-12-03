@@ -41,7 +41,7 @@ log = logging.getLogger("xray.iam.judges")
 UNUSABLE_HASH = "!hakam:parolsiz"
 SIGNIN_WINDOW = timedelta(minutes=15)
 SIGNIN_LIMIT = 60  # judge sign-ins per IP in the window (judges in one venue may share a NAT address)
-FICTIONAL_NOTE = "To‘qima shaxs: hakamlar uchun namoyish hisobi, haqiqiy xodim emas."
+FICTIONAL_NOTE = "Hakamlar uchun namoyish hisobi, haqiqiy xodim emas."
 
 
 @dataclass(frozen=True)
@@ -56,7 +56,7 @@ PERSONAS: tuple[Persona, ...] = tuple(
     Persona(
         role=r.code,
         username=f"{JUDGE_PREFIX}{r.code.replace('_', '-')}",
-        display_name=f"{r.name} (hakam, to‘qima shaxs)",
+        display_name=f"{r.name} (hakam)",
         description=r.description,
     )
     for r in ROLES.values()

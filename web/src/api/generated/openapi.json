@@ -100,7 +100,7 @@
     "tags": [
      "auth"
     ],
-    "summary": "Hakam hisoblari (to‘qima shaxslar, faqat yoqilgan joylashuvda)",
+    "summary": "Hakam hisoblari (faqat yoqilgan joylashuvda)",
     "operationId": "list_judges_api_v1_auth_judges_get",
     "responses": {
      "200": {
