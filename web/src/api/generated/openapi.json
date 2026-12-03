@@ -3395,6 +3395,309 @@
     }
    }
   },
+  "/api/v1/surveillance/summary": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Ko‘lam bo‘yicha hisoblar: har biri o‘z birligi bilan (hodisa yoki qator)",
+    "operationId": "get_summary_api_v1_surveillance_summary_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "all",
+        "social_basket"
+       ],
+       "type": "string",
+       "default": "all",
+       "title": "Scope"
+      }
+     },
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "title": "Product Key"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SurveillanceSummary"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/events": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Hodisalar: bir shartnomaning min va maks epizodlari va signallari bitta davr ostida",
+    "operationId": "get_events_api_v1_surveillance_events_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "all",
+        "social_basket"
+       ],
+       "type": "string",
+       "default": "all",
+       "title": "Scope"
+      }
+     },
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 20,
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "open",
+          "ongoing"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_SurveillanceEvent_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/surveillance/movers": {
+   "get": {
+    "tags": [
+     "surveillance"
+    ],
+    "summary": "Eng ko‘p oshgan va pasaygan qatorlar: bitta taqqoslanadigan davr",
+    "operationId": "get_movers_api_v1_surveillance_movers_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "all",
+        "social_basket"
+       ],
+       "type": "string",
+       "default": "all",
+       "title": "Scope"
+      }
+     },
+     {
+      "name": "product_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 20,
+       "minimum": 1,
+       "default": 5,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SurveillanceMovers"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/surveillance/price-episodes": {
    "get": {
     "tags": [
@@ -3472,6 +3775,20 @@
         }
        ],
        "title": "Min Cumulative Pct"
+      }
+     },
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "all",
+        "social_basket"
+       ],
+       "type": "string",
+       "default": "all",
+       "title": "Scope"
       }
      },
      {
@@ -3632,6 +3949,20 @@
         }
        ],
        "title": "Tier"
+      }
+     },
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "all",
+        "social_basket"
+       ],
+       "type": "string",
+       "default": "all",
+       "title": "Scope"
       }
      },
      {
@@ -21416,6 +21747,13 @@
       },
       "type": "array",
       "title": "Signal Ids"
+     },
+     "source_pages": {
+      "items": {
+       "$ref": "#/components/schemas/SourcePage"
+      },
+      "type": "array",
+      "title": "Source Pages"
      }
     },
     "type": "object",
@@ -21935,6 +22273,86 @@
     ],
     "title": "EventMarker"
    },
+   "EventMember": {
+    "properties": {
+     "episode_id": {
+      "type": "string",
+      "title": "Episode Id"
+     },
+     "episode_key": {
+      "type": "string",
+      "title": "Episode Key"
+     },
+     "series_key": {
+      "type": "string",
+      "title": "Series Key"
+     },
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "price_type_label": {
+      "type": "string",
+      "title": "Price Type Label"
+     },
+     "before_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Before Date"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date"
+     },
+     "before_price": {
+      "type": "string",
+      "title": "Before Price"
+     },
+     "end_price": {
+      "type": "string",
+      "title": "End Price"
+     },
+     "cumulative_pct": {
+      "type": "number",
+      "title": "Cumulative Pct"
+     },
+     "increases": {
+      "type": "integer",
+      "title": "Increases"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "ongoing",
+       "closed"
+      ],
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "episode_id",
+     "episode_key",
+     "series_key",
+     "price_type",
+     "price_type_label",
+     "before_date",
+     "start_date",
+     "end_date",
+     "before_price",
+     "end_price",
+     "cumulative_pct",
+     "increases",
+     "status"
+    ],
+    "title": "EventMember"
+   },
    "EventOriginRef": {
     "properties": {
      "origin": {
@@ -22041,6 +22459,83 @@
      "origin"
     ],
     "title": "EventOriginRef"
+   },
+   "EventSignal": {
+    "properties": {
+     "signal_id": {
+      "type": "string",
+      "title": "Signal Id"
+     },
+     "signal_key": {
+      "type": "string",
+      "title": "Signal Key"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "kind_label": {
+      "type": "string",
+      "title": "Kind Label"
+     },
+     "rule_id": {
+      "type": "string",
+      "title": "Rule Id"
+     },
+     "rule_version": {
+      "type": "string",
+      "title": "Rule Version"
+     },
+     "price_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Type"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "priority_tier": {
+      "type": "string",
+      "title": "Priority Tier"
+     },
+     "state": {
+      "type": "string",
+      "title": "State"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date"
+     }
+    },
+    "type": "object",
+    "required": [
+     "signal_id",
+     "signal_key",
+     "kind",
+     "kind_label",
+     "rule_id",
+     "rule_version",
+     "price_type",
+     "title",
+     "priority_tier",
+     "state",
+     "start_date",
+     "end_date"
+    ],
+    "title": "EventSignal"
    },
    "EventSourceFile": {
     "properties": {
@@ -31097,6 +31592,128 @@
     ],
     "title": "MonitoringRule"
    },
+   "MoverRow": {
+    "properties": {
+     "series_key": {
+      "type": "string",
+      "title": "Series Key"
+     },
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "product_label": {
+      "type": "string",
+      "title": "Product Label"
+     },
+     "price_type": {
+      "type": "string",
+      "title": "Price Type"
+     },
+     "price_type_label": {
+      "type": "string",
+      "title": "Price Type Label"
+     },
+     "unit_label": {
+      "type": "string",
+      "title": "Unit Label"
+     },
+     "contract_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Contract Ids"
+     },
+     "from_date": {
+      "type": "string",
+      "format": "date",
+      "title": "From Date"
+     },
+     "to_date": {
+      "type": "string",
+      "format": "date",
+      "title": "To Date"
+     },
+     "from_price": {
+      "type": "string",
+      "title": "From Price"
+     },
+     "to_price": {
+      "type": "string",
+      "title": "To Price"
+     },
+     "pct": {
+      "type": "number",
+      "title": "Pct"
+     }
+    },
+    "type": "object",
+    "required": [
+     "series_key",
+     "entity_id",
+     "entity_label",
+     "product_key",
+     "product_label",
+     "price_type",
+     "price_type_label",
+     "unit_label",
+     "contract_ids",
+     "from_date",
+     "to_date",
+     "from_price",
+     "to_price",
+     "pct"
+    ],
+    "title": "MoverRow"
+   },
+   "MoversWindow": {
+    "properties": {
+     "from_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "From Date"
+     },
+     "to_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To Date"
+     },
+     "basis": {
+      "type": "string",
+      "title": "Basis"
+     }
+    },
+    "type": "object",
+    "required": [
+     "from_date",
+     "to_date",
+     "basis"
+    ],
+    "title": "MoversWindow"
+   },
    "MxikMappingOut": {
     "properties": {
      "code": {
@@ -33194,6 +33811,54 @@
      "limit"
     ],
     "title": "Page[SourceProductOut]"
+   },
+   "Page_SurveillanceEvent_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SurveillanceEvent"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[SurveillanceEvent]"
    },
    "Page_SurveillanceSignal_": {
     "properties": {
@@ -40207,6 +40872,25 @@
     ],
     "title": "SourceOut"
    },
+   "SourcePage": {
+    "properties": {
+     "contract_id": {
+      "type": "string",
+      "title": "Contract Id"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "contract_id",
+     "url"
+    ],
+    "title": "SourcePage",
+    "description": "The source's own page for one contract over given days (uzex.uz /home/monitoring?contractid=…&start=…&end=…,\nend exclusive), from the observation's stored page URL (surveillance/sources.py). Absent where no page URL with a\ncontract id is stored."
+   },
    "SourceProductOut": {
     "properties": {
      "id": {
@@ -40803,6 +41487,45 @@
     ],
     "title": "SummaryBlock"
    },
+   "SummaryCount": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "enum": [
+       "events_open",
+       "signals_open",
+       "events_ongoing",
+       "episodes_ongoing",
+       "data_limits"
+      ],
+      "title": "Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "unit": {
+      "type": "string",
+      "enum": [
+       "event",
+       "row"
+      ],
+      "title": "Unit"
+     },
+     "value": {
+      "type": "integer",
+      "title": "Value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "label",
+     "unit",
+     "value"
+    ],
+    "title": "SummaryCount"
+   },
    "SurveillanceDataset": {
     "properties": {
      "dataset_id": {
@@ -40891,6 +41614,218 @@
      "source_url"
     ],
     "title": "SurveillanceDataset"
+   },
+   "SurveillanceEvent": {
+    "properties": {
+     "event_key": {
+      "type": "string",
+      "title": "Event Key"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "entity_id": {
+      "type": "string",
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "type": "string",
+      "title": "Entity Label"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "product_label": {
+      "type": "string",
+      "title": "Product Label"
+     },
+     "unit_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Label"
+     },
+     "contract_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Contract Ids"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Start Date"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date",
+      "title": "End Date"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "ongoing",
+       "closed"
+      ],
+      "title": "Status"
+     },
+     "open": {
+      "type": "boolean",
+      "title": "Open"
+     },
+     "priority_tier": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low",
+       "info",
+       "none"
+      ],
+      "title": "Priority Tier"
+     },
+     "members": {
+      "items": {
+       "$ref": "#/components/schemas/EventMember"
+      },
+      "type": "array",
+      "title": "Members"
+     },
+     "signals": {
+      "items": {
+       "$ref": "#/components/schemas/EventSignal"
+      },
+      "type": "array",
+      "title": "Signals"
+     },
+     "source_pages": {
+      "items": {
+       "$ref": "#/components/schemas/SourcePage"
+      },
+      "type": "array",
+      "title": "Source Pages"
+     }
+    },
+    "type": "object",
+    "required": [
+     "event_key",
+     "dataset_id",
+     "data_class",
+     "entity_id",
+     "entity_label",
+     "product_key",
+     "product_label",
+     "unit_label",
+     "contract_ids",
+     "start_date",
+     "end_date",
+     "status",
+     "open",
+     "priority_tier",
+     "members",
+     "signals",
+     "source_pages"
+    ],
+    "title": "SurveillanceEvent",
+    "description": "One contract's move over one window: its min and max episodes and every signal on them (events.py)."
+   },
+   "SurveillanceMovers": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "all",
+       "social_basket"
+      ],
+      "title": "Scope"
+     },
+     "scope_label": {
+      "type": "string",
+      "title": "Scope Label"
+     },
+     "scope_basis": {
+      "type": "string",
+      "title": "Scope Basis"
+     },
+     "window": {
+      "$ref": "#/components/schemas/MoversWindow"
+     },
+     "ranked": {
+      "type": "integer",
+      "title": "Ranked"
+     },
+     "left_out": {
+      "type": "integer",
+      "title": "Left Out"
+     },
+     "guarded": {
+      "type": "integer",
+      "title": "Guarded"
+     },
+     "rises": {
+      "items": {
+       "$ref": "#/components/schemas/MoverRow"
+      },
+      "type": "array",
+      "title": "Rises"
+     },
+     "falls": {
+      "items": {
+       "$ref": "#/components/schemas/MoverRow"
+      },
+      "type": "array",
+      "title": "Falls"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "data_class",
+     "as_of",
+     "scope",
+     "scope_label",
+     "scope_basis",
+     "window",
+     "ranked",
+     "left_out",
+     "guarded",
+     "rises",
+     "falls"
+    ],
+    "title": "SurveillanceMovers",
+    "description": "GET /surveillance/movers: rises and falls on one comparable window (movers.py)."
    },
    "SurveillanceOverview": {
     "properties": {
@@ -41236,6 +42171,110 @@
      "priority_tier"
     ],
     "title": "SurveillanceSignal"
+   },
+   "SurveillanceSummary": {
+    "properties": {
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "snapshot_id": {
+      "type": "string",
+      "title": "Snapshot Id"
+     },
+     "run_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Run Id"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "all",
+       "social_basket"
+      ],
+      "title": "Scope"
+     },
+     "scope_label": {
+      "type": "string",
+      "title": "Scope Label"
+     },
+     "scope_basis": {
+      "type": "string",
+      "title": "Scope Basis"
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
+     },
+     "product_key": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Product Key"
+     },
+     "products": {
+      "type": "integer",
+      "title": "Products"
+     },
+     "series": {
+      "type": "integer",
+      "title": "Series"
+     },
+     "counts": {
+      "items": {
+       "$ref": "#/components/schemas/SummaryCount"
+      },
+      "type": "array",
+      "title": "Counts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dataset_id",
+     "data_class",
+     "snapshot_id",
+     "run_id",
+     "as_of",
+     "scope",
+     "scope_label",
+     "scope_basis",
+     "products",
+     "series",
+     "counts"
+    ],
+    "title": "SurveillanceSummary",
+    "description": "GET /surveillance/summary: the counts of one dataset's latest run in one scope, each with its unit."
    },
    "SweepSpec": {
     "properties": {

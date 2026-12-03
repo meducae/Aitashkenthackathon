@@ -5,6 +5,7 @@
 import type { AnalyticResult } from '../../api/generated/contracts'
 import type { BadgeTone } from '../../design-system/components'
 import type { IconName } from '../../design-system/icons/registry'
+import type { TerminalState } from '../../workspace/terminal/state'
 import type { Episode, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
 
 export interface MonitoringParams {
@@ -16,9 +17,6 @@ export interface MonitoringParams {
   product: string | null
 }
 
-const ID = /^[\w.:-]{1,128}$/
-const PRODUCT_KEY = /^[a-z0-9_]+~[0-9a-f]{8}$/
-
 /**
  * How many counted cases come from the organizer's sample (each case says so: `demo`), and whether all of them do. "All"
  * needs every counted case on the page; a page that lists fewer than its total never claims it.
@@ -29,22 +27,14 @@ export function sampleCases(page: { total: number; items?: readonly { demo: bool
   return { count, all: page !== undefined && page.total > 0 && items.length === page.total && count === page.total }
 }
 
-export function parseMonitoringParams(params: URLSearchParams): MonitoringParams {
-  const dataset = params.get('dataset')
-  const product = params.get('product')
-  return {
-    dataset: dataset && ID.test(dataset) ? dataset : null,
-    synthetic: params.get('eval') === '1',
-    product: product && PRODUCT_KEY.test(product) ? product : null,
-  }
-}
-
-export function toMonitoringParams(p: MonitoringParams): URLSearchParams {
-  const out = new URLSearchParams()
-  if (p.dataset) out.set('dataset', p.dataset)
-  if (p.synthetic) out.set('eval', '1')
-  if (p.product) out.set('product', p.product)
-  return out
+/**
+ * /monitoring's selection, read from the terminal state (decision 62): the surveillance dataset (`dataset_id`, legacy
+ * `dataset`), the organizer's sample on purpose (`origin=synthetic`, legacy `eval=1`) and the market panels' product
+ * (`product_key`, legacy `product`). The page and its map read one state, so a deep link survives the terminal state's
+ * migration of legacy keys (the map's mount used to rewrite `?dataset=…&eval=1` into keys this page never read).
+ */
+export function monitoringSelection(state: Pick<TerminalState, 'dataset_id' | 'origin' | 'product_key'>): MonitoringParams {
+  return { dataset: state.dataset_id, synthetic: state.origin === 'synthetic', product: state.product_key }
 }
 
 /** Shared with /uzex: observed surveillance data, or the organizer's sample as labelled demo data (decision 53). */

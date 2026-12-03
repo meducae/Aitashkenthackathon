@@ -3,18 +3,21 @@ as-of day in Tashkent, not retracted by then, valid in the event's period)."""
 
 from __future__ import annotations
 
+import json
 import secrets
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
 from sqlalchemy import func, insert, select
+from test_hypothesis_registry import superseding
 
 from xray.core.ids import uuid7
 from xray.core.timeutil import TASHKENT
 from xray.db.schema import hyp, iam, ref
 from xray.modules.hypotheses import service, store
-from xray.modules.hypotheses.registry import Registry, load_registry
+from xray.modules.hypotheses.registry import Registry, load_from, load_registry
 
 
 def _with_version(registry: Registry, hypothesis_id: str, **update: Any) -> Registry:
@@ -36,6 +39,36 @@ def test_seeding_is_idempotent_and_refuses_drift(engine: Any) -> None:
         store.seed_registry(conn, _with_version(registry, "H08", content_sha256="0" * 64))
     with pytest.raises(store.RegistryMismatch, match="code 1.0.0"), engine.begin() as conn:
         store.seed_registry(conn, _with_version(registry, "H08", method_version="9.9.9"))
+
+
+def test_seeding_a_superseding_version_over_the_live_registry(engine: Any, tmp_path: Path) -> None:
+    """Final round, the live upgrade: the database holds the published registry; files where H14 9.0.0 supersedes
+    the published version seed cleanly (twice), keep the published row and hash, and record the retirement. A
+    changed published entry is still refused."""
+    live = load_registry()
+    published = live.active("H14")
+    with engine.begin() as conn:
+        store.seed_registry(conn, live)
+    base = superseding(tmp_path, "H14", "9.0.0")
+    new = load_from(tmp_path)
+    V, R = hyp.hypothesis_versions, hyp.hypothesis_version_retirements
+    with engine.begin() as conn:
+        store.seed_registry(conn, new)
+        store.seed_registry(conn, new)
+        stored = dict(
+            conn.execute(select(V.c.version, V.c.content_sha256).where(V.c.hypothesis_id == "H14")).all()
+        )
+        retired = conn.execute(select(R.c.version).where(R.c.hypothesis_id == "H14")).scalars().all()
+    assert stored[published.version] == published.content_sha256 and "9.0.0" in stored
+    assert published.version in retired
+    raw = json.loads((tmp_path / "H14.json").read_text(encoding="utf-8"))
+    raw["versions"] = [
+        v if v["version"] != published.version else {**base, "title_uz": base["title_uz"] + " (o‘zgargan)"}
+        for v in raw["versions"]
+    ]
+    (tmp_path / "H14.json").write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(store.RegistryMismatch, match=f"H14 {published.version}"), engine.begin() as conn:
+        store.seed_registry(conn, load_from(tmp_path))
 
 
 def _at(day: int, hour: int, minute: int = 0) -> datetime:

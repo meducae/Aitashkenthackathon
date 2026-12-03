@@ -162,9 +162,13 @@ product these are linked screens that keep the subject (product, enterprise or c
     - The three committed stat.gov.kz files are `data/reference/intl/kz-stat-t15-03-m-2026-{08,09,10}.xlsx`, source `kz_stat_retail`.
     - The service compares only non-demo foreign prices (`server/src/xray/modules/intl/service.py:459`).
   - **Making it live is a next stage:**
-    1. ingest each file with `xray sources ingest <file> --source kz_stat_retail` (`server/src/xray/modules/sources/cli.py:249`);
-    2. load the CBU KZT rates for those months. Without a rate, a comparison shows no difference and says why (`service.py:488`);
-    3. rebuild the snapshot.
+    1. register the source, a code change in data's `server/src/xray/modules/sources/catalog.py`:
+       - `catalog.SOURCES` must list `SOURCE_SPECS` from `server/src/xray/modules/intl/sources.py`;
+       - nothing does today, although the comment at `intl/sources.py:112` says `catalog.py` appends it;
+       - until it does, ingestion stops with «Manba topilmadi» (`server/src/xray/modules/sources/ingest.py:260–262`);
+    2. ingest each file with `xray sources ingest <file> --source kz_stat_retail` (`server/src/xray/modules/sources/cli.py:249`);
+    3. load the CBU KZT rates for those months. Without a rate, a comparison shows no difference and says why (`service.py:488`);
+    4. rebuild the snapshot.
 - **No screen of its own:**
   - no web route calls `/intl/benchmarks*`;
   - the market-watch "Xalqaro farq" column fills only from observed comparisons (`server/src/xray/modules/intl/providers.py`), so it stays hidden.
