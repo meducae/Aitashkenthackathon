@@ -14,6 +14,6 @@ export const nav = [
 
 export const footer = {
   disclaimer:
-    'Mustaqil tahliliy vosita. Davlat organlari tomonidan tasdiqlanmagan va ularning rasmiy xizmati emas.',
+    'Mustaqil tahliliy vosita: davlat organlari yoki UZEX tomonidan tasdiqlanmagan va ularning rasmiy xizmati emas.',
   emblemCredit: 'Davlat gerbi tasviri: Wikimedia Commons, jamoat mulki.',
 }
