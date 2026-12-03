@@ -240,3 +240,106 @@ One page, one selection (§5), three levels. The link decides the level: neither
   `tuman` outside the shown region gets the district notice (§11, `selection.ts`) and no district is selected.
 - SIAT 3780 (Tashkent city months) shows on Toshkent shahri only.
 - Mahalla level: points only, labelled demo data in its own panel (decision 53), after session data's demo interface.
+
+## 13. The spatial map (directive 11, row atlas)
+
+`web/src/features/local/spatial/` holds the workspace's only map (directive 11 §4). /hududlar shows it at full size;
+other views embed it (§13.4). Its steps: one instance, camera and controls (this section); the layer registry and
+extrusions; the embed; the terminal state keys. Each step is committed with its own checks.
+
+### 13.1 One instance
+
+- `SpatialMap` is the host: the fallback, tooltip and legend. `SpatialCanvas` is a lazy chunk: MapLibre through `engine.ts`.
+- On /hududlar the page owns the map. The republic, a region and a district change its sources and camera and never
+  remount it: one WebGL context, and the regions file is read and checked once.
+- The levels (`useRepublicLevel`, `useRegionLevel`) give the page:
+  - their map input;
+  - the panel beside the map (the ranked regions table, or the evidence sheet);
+  - the content under it.
+- Sources:
+  - `regions`: the 14 units, always loaded.
+  - `districts`: the opened region's file, loaded and checked when the region opens; empty at the republic.
+- A district file that fails, or doesn't match its sha256, leaves the regions on the map and says so over it.
+- Each area has one fill (feature state `fill`):
+  - `value`: the layer's class.
+  - `none`: observed absent; hatched, «kuzatuv yo‘q».
+  - `neutral`: no claim. The area is loading or failed, or the product isn't published at this level (fuels at the republic).
+  - `context`: the other regions while one is open. Quiet, with no value; a click opens that region.
+- The opened region gets a strong outline. Selection, hover and focus are drawn as in §4.
+- Level of detail:
+  - district geometry only inside an opened region;
+  - the republic shows regions only;
+  - no enterprise or point layer at national zoom. A layer's resolution (§13.3) decides where it is offered.
+
+### 13.2 Camera, controls, labels, size
+
+- Each level has a framing: the national bounds, or the opened region's bounds. Padding is 16 px on phones and 40 px from 768 px.
+- Opening a region or going back moves the camera there in 900 ms. Under reduced motion the move is instant (MapLibre's
+  rule for non-essential moves).
+- Choosing a district doesn't move the camera. Reset returns to the level's framing.
+- 2D: pitch 0 and no rotation.
+- 3D: pitch 45° at a framing. To rotate and tilt, drag with the right button or with Ctrl, use two fingers, or press
+  Shift + arrows. The compass shows the bearing and turns the map back to north.
+- The 2D or 3D choice is kept per browser. 2D is the default until a layer extrudes; then 3D is the default from 768 px.
+- Controls sit over the map at the top right. They are design-system buttons with `<Icon>`:
+  - zoom in and zoom out;
+  - north (3D only);
+  - «2D | 3D»;
+  - reset;
+  - fullscreen (the map with its legend). It is hidden where the browser has no element fullscreen.
+- The canvas is focusable: arrows pan, and + and − zoom.
+- Labels are HTML buttons, as in §4, at both levels:
+  - at the republic, the 14 regions (name, value and change); Enter opens the region;
+  - inside an opened region, its districts.
+  The collapse rule of §4 applies to both.
+- Size on /hududlar:
+  - from 1024 px, the map fills the viewport under the page header (`100dvh − 14rem`, at least 28rem);
+  - from 1280 px, the panel sits beside it;
+  - 26rem at 768 px, 22rem on phones.
+- Mapping to web's TerminalLayout, once it lands:
+  - canvas: the map;
+  - watch: the table;
+  - inspector: the evidence sheet;
+  - dock: the date strip.
+- Without WebGL the map says so once, and the tables carry every value and choice.
+- The frame carries `data-level`, `data-zoom`, `data-pitch` and `data-bearing`, rounded and updated after each move,
+  for the browser checks.
+
+### 13.3 Layer registry (decision 65)
+
+A layer is a typed entry. Fields:
+- id, owner, title;
+- method (one line), unit, source;
+- period (the observation period shown);
+- resolution (region, district) and coverage;
+- scale: sequential for prices, diverging for changes, warning for signals. Unavailable areas are hatched;
+- extrusion: a scale function and a height range in metres. None when the values are signed;
+- missing-data behaviour, and the legend drawn from these fields.
+
+Each layer gets its values from a provider hook, which returns:
+- the values by SOATO code, with their texts;
+- the unit, the period, the data class and the source;
+- the domain.
+
+The domain:
+- One domain per layer and level, over every period of the series. That way a value gets the same colour and height in
+  every region and week, and in hypweb's replay.
+- It comes from data's series facts on `/observations/regions` (asked on 2026-12-03). Until they land, the legend says
+  the scale covers the shown week.
+- Heights start at zero, as bars do: a 5 % price difference is a 5 % height difference, and the colour classes carry
+  the spread.
+
+First layers:
+- `data.price_level`: sequential, extruded.
+- `data.price_change`: diverging on `change_pct`, flat.
+- `intl.benchmark_deviation`: diverging, flat, Toshkent shahri only, demo rows with their badge.
+- Surveillance and fiscal layers once their endpoints are named.
+
+### 13.4 Embedding
+
+Embedders pass `region`, `district`, `layer` and `frame` and get the selection back. They never pass their own
+geometry or scale.
+- /monitoring: the overview canvas, replacing `RegionMap`. Its props go to web before anything web mounts changes.
+- /issiqlik: landing's regional tab.
+- /qayta-korish: hypweb's replay. Frame-driven, on the fixed domain.
+- Analyst's `regional_map` block.
