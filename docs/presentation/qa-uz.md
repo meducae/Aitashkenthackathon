@@ -2,7 +2,8 @@
 
 Muallif: xray-review. Direktiva 12, §31. Manba: `docs/presentation/evidence/*.md` fayllari, review'ning o‘z tekshiruvlari
 (matritsa, round 4–13) va deployed demo (https://xray.86-106-181-114.sslip.io, snapshot `snp_20261203T082107_8e42ed`,
-hakam rollari orqali, faqat o‘qish). Holat: 2026-12-03, 14:30 dagi qoralama. Round 2 deploy'dan keyin raqamlar
+hakam rollari orqali, faqat o‘qish). Holat: 2026-12-03, v2: 10 ta evidence fayli (analyst.md hali kelmagan; 12- va
+13-savollar shunga qadar review tekshiruviga tayanadi). Round 2 deploy'dan keyin raqamlar
 `claims.md` da qayta tekshiriladi; farq bo‘lsa, `claims.md` dagi qiymat to‘g‘ri.
 
 **Har bir javobning tuzilishi:**
@@ -52,8 +53,18 @@ ish) saqlab, keyingisiga o‘tadi. Har bir raqam snapshot, manba fayli va sha256
 faqat o‘z sanasigacha («as of») e’lon qilingan ma’lumotdan foydalanadi; narx izohi modeli faqat hodisadan oldingi
 ma’lumotda o‘qitiladi.
 
+Gipoteza dvigateli «qayerga qarash kerak»dan keyingi savolga javob beradi: «keyin qaysi dalil kerak». Har bir hodisa
+14 ta gipoteza bo‘yicha ikki alohida natija oladi: baholash holati va dalil bahosi. Bitta umumiy ball yo‘q. Avval
+ma’lumot yaxlitligi (H14) va mahsulot taqqoslanuvchanligi (H07) tekshiriladi; muammo bo‘lsa, iqtisodiy talqin
+to‘xtatiladi. Yetishmayotgan dalil aniq so‘rovga aylanadi: namuna ishlaridagi 6 ta hodisada 64 ta so‘rov (36 tasi hali
+olinmagan ochiq manbadan, 23 tasi ruxsat talab qiladi, 5 tasini tahlilchi bera oladi).
+
 **Dalil.**
 - Zanjirning har bir bo‘g‘ini: `evidence/differentiation.md` §3 (har bir o‘tish uchun fayl va endpoint).
+- `/tekshiruvlar/{case}/gipotezalar`: matritsa, dalillar inspektori, «Keyingi qadam»; `evidence/hypotheses.md` §1–4,
+  159 ta test.
+- Bitta URL holati (19 ta kalit) barcha panellarni bog‘laydi: `/grafik` da tanlov xarita, grafik va ro‘yxatni birga
+  o‘zgartiradi, «Orqaga» tugmasi oldingi holatni qaytaradi (`evidence/terminal.md`).
 - Review tekshiruvi (round 4): hodisadan keyin e’lon qilingan ma’lumot natijani o‘zgartirmaydi; 154 ta holatdan 154 tasi.
 - Ruxsat etilgan ibora: «O‘qigan rasmiy materiallarimizda bu tizimlarning hech biri gipotezalarni baholash, simulyatsiya
   va detektor tekshiruvini bitta jarayonda tasvirlamaydi».
@@ -71,8 +82,13 @@ hodisa 14 ta gipoteza bilan baholanadi, yakuniy xulosa esa Raqobat qo‘mitasi t
 - Signal kartasi: «statistik signal — qoidabuzarlik dalili emas».
 - Gipotezalar sahifasi: «Bu qonunbuzarlik yo‘qligini ham, borligini ham bildirmaydi»; hech qayerda ehtimollik yo‘q.
 - `evidence/screening.md` §6: kodda yozilgan sabablar.
+- Sarlavha, matn va qiymatlarda «kartel», «ehtimol», «aybdor», «score» kabi so‘zlar o‘zbek (lotin va kirill), rus va
+  ingliz tillarida testlar bilan taqiqlangan (`contracts/hypotheses.py`, `test_hypotheses_contract.py`).
+- Bitta manba bir nechta gipotezani qo‘llasa, u mustaqil tasdiq sifatida qayta sanalmaydi.
 
-**Cheklov.** Ball — bu navbat tartibi, ehtimollik emas.
+**Cheklov.** Ball — bu navbat tartibi, ehtimollik emas. «Qo‘llab-quvvatlovchi dalil bor» degani mexanizm mavjud
+ma’lumotga mos kelishini bildiradi; bir xil harakatni bir nechta mexanizm berishi mumkin va matritsa ularni yonma-yon
+ko‘rsatadi.
 
 ## 5. Qanday real ma’lumot bor?
 
@@ -98,8 +114,9 @@ Ro‘yxatda 12 ta manba, ulardan 6 tasida joriy snapshotda qatorlar bor. Haqiqiy
 
 **Javob.** Tashkilotchi bergan 500 000 ta birja bitimi (`uzex_registry_sample`) — to‘qima ma’lumot. Har bir ekranda
 «Sintetik baholash» deb belgilangan va hech qachon chakana narx deb atalmaydi. Namuna tekshiruv ishlari, chakana va
-fiskal namunalar «Namuna ma’lumot» belgisi bilan. Signallar ham alohida sanaladi: haqiqiy uzex monitoringda 510, sintetik
-namunada 60 931. Ular hech qachon qo‘shilmaydi.
+fiskal namunalar «Namuna ma’lumot» belgisi bilan. Signallar ham alohida sanaladi: haqiqiy uzex monitoringda 510 ta,
+sintetik namunadagilar esa alohida sinfda. Ular hech qachon qo‘shilmaydi. (Sintetik namuna signallari soni har snapshotda
+qayta hisoblanadi; aniq sonni `claims.md` dan oling.)
 
 **Dalil.**
 - `/surveillance/overview`: ikki sinf alohida.
@@ -258,7 +275,12 @@ chakana tarmoqlar va birja bilan ma’lumot almashish kelishuvi.
 - **Taqqoslash guruhi yo‘q.** Ochiq uzex.uz oynasida har bir spetsifikatsiya bo‘yicha bittadan sotuvchi bor, shuning
   uchun haqiqiy ma’lumotda bozor bilan taqqoslash va sinxron harakat skriningi hali ko‘rsatilmaydi.
 - **Do‘kon va chek ma’lumoti yo‘q.** Do‘kon darajasidagi chakana narx va fiskal chek yo‘q; ruxsat kerak.
-- **Sintetik namunalar.** Gipotezalar namunasi va boy DNA profillari sintetik namunada.
+- **Sintetik namunalar.** Gipotezalar namunasi va boy DNA profillari sintetik namunada; haqiqiy ma’lumotda tekshiruv
+  ishi hali yaratilmagan.
+- **Narx izohi modeli.** Namuna ishlarida u oddiy «o‘zgarmaydi» prognozidan yaxshi emas (out-of-sample skill −0,03),
+  shuning uchun omillarga bo‘lish (atributsiya) berilmaydi; kutilgan yo‘l faqat shu izoh bilan ko‘rsatiladi.
+- **H14 birja bitimlarida ehtiyotkor.** Bir sotuvchining bir kundagi turli narxdagi bitimlarini ziddiyat deb sanaydi va
+  6 ta hodisadan 3 tasida H10 va H11 ni to‘xtatgan. Tuzatish (H14 1.1.0) rejalashtirilgan.
 - **Detektor metrikalari.** Deployed serverda saqlanmagan [yoki: faqat sintetik stsenariyda].
 - **Shakar.** Ochiq birja oynasida shakar savdosi yo‘q; simulyatsiyadagi +10 % — faraz.
 - **Xalqaro taqqoslash** qurilgan va testlangan, lekin jonli snapshotda yo‘q.
