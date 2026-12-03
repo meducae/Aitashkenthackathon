@@ -40,3 +40,20 @@ def test_the_stage_registers_every_demo_dataset_as_labelled_synthetic_data() -> 
     assert set(demo.demo_datasets(con)) == ids
     classes = con.execute("SELECT DISTINCT data_class FROM obs.price_observations").fetchall()
     assert classes in ([], [(DEMO_CLASS,)])  # never mixed with observed data
+
+
+def test_every_context_of_a_demo_dataset_carries_the_demo_flag() -> None:
+    """Decision 53: the flag comes from the dataset, so a module that builds its own context (retail, DNA, explanation,
+    observations) cannot leave a demo dataset unbadged. Never set for observed data or the organizer's sample."""
+    from xray.core.schemas import DataContext, Provenance
+
+    def ctx(dataset_id: str, provenance: Provenance) -> DataContext:
+        return DataContext(dataset_id=dataset_id, dataset_label=dataset_id, provenance=provenance)
+
+    synthetic = Provenance.synthetic_evaluation
+    for d in (d for g in DEMO_GENERATORS for d in g.datasets):
+        assert ctx(d.id, synthetic).demo, d.id
+    assert ctx("demo_fiscal", synthetic).demo  # fiscal's /cheklar sample
+    assert not ctx("uzex_registry_sample", synthetic).demo
+    assert not ctx("demo_retail", Provenance.observed_public).demo  # never on observed data
+    assert not ctx("retail_authorized_export", Provenance.observed_authorized).demo
