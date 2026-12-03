@@ -183,7 +183,7 @@ function Map3DView({ dataset, productKey, onProduct, selected }: Map3DViewProps)
             <i className={styles.swatch} style={{ background: 'var(--tz-color-surface)' }} /> kuzatuv yo‘q: balandliksiz
           </span>
         </div>
-        <p>Usul: manbaning o‘z hudud qatoridagi o‘zgarish (change_pct), oldingi kuzatilgan haftaga nisbatan; bu yerda hisoblanmaydi va to‘ldirilmaydi.</p>
+        <p>Usul: manbaning o‘z hudud qatoridagi o‘zgarish, % (oldingi kuzatilgan haftaga nisbatan); bu yerda hisoblanmaydi va to‘ldirilmaydi.</p>
         <p>
           Balandlik: |o‘zgarish| noldan chiziqli, eng baland ustun = {maxAbs > 0 ? formatPercent(maxAbs, 2, false) : '0%'}; manfiy balandlik yo‘q, yo‘nalishni rang
           ko‘rsatadi. Shkala faqat shu hafta bo‘yicha.

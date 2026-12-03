@@ -103,7 +103,7 @@ export const PRICE_CHANGE_LAYER: MapLayerDefinition = {
   id: 'data.price_change',
   owner: 'data',
   title: 'O‘zgarish',
-  method: 'Oldingi kuzatilgan davrga nisbatan o‘zgarish, %: xizmatning change_pct qiymati; bu yerda hisoblanmaydi.',
+  method: 'Oldingi kuzatilgan davrga nisbatan o‘zgarish, %: manbaning o‘z hudud qatoridagi qiymati; bu yerda hisoblanmaydi.',
   coverage: '14 hudud',
   resolution: ['region'],
   scale: 'diverging',
