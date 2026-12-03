@@ -3,9 +3,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { MEZON_GLB_URL } from '../assets'
 import { Mezon } from '../Mezon'
 import MezonCanvas from '../MezonCanvas'
-import { MEZON_STATES, type MezonState } from '../motion'
+import { MEZON_STATES, type MezonPose, type MezonState } from '../motion'
 
-export function Still({ state, px, yaw }: { state: MezonState; px: number; yaw?: number }) {
+export function Still({ state, px, yaw, fixedPose }: { state: MezonState; px: number; yaw?: number; fixedPose?: MezonPose }) {
   const onReady = useCallback(() => {
     document.body.dataset.ready = '1'
   }, [])
@@ -14,7 +14,7 @@ export function Still({ state, px, yaw }: { state: MezonState; px: number; yaw?:
   }, [])
   return (
     <div data-testid="still" style={{ position: 'relative', width: px, height: px }}>
-      <MezonCanvas url={MEZON_GLB_URL} state={state} still yaw={yaw} onReady={onReady} onContextLost={onFatal} onFatal={onFatal} />
+      <MezonCanvas url={MEZON_GLB_URL} state={state} still yaw={yaw} fixedPose={fixedPose} onReady={onReady} onContextLost={onFatal} onFatal={onFatal} />
     </div>
   )
 }

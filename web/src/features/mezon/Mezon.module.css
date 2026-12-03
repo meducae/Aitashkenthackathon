@@ -63,9 +63,12 @@
   border: 0;
 }
 
-/* The button arrives with a short fade, so the eye sees what changed (none under reduced motion: the token is 0). */
+/*
+ * The button arrives with a short fade just after the evidence point lights, so the eye sees what changed. Under reduced
+ * motion the token is 0 ms, so it is there at once. It is in the document (and reachable by keyboard) from the start.
+ */
 .action {
-  animation: mezon-arrive var(--tz-motion-panel) var(--tz-ease-standard);
+  animation: mezon-arrive var(--tz-motion-panel) var(--tz-ease-standard) var(--tz-motion-panel) both;
 }
 
 @keyframes mezon-arrive {

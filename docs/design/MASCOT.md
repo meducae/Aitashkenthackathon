@@ -6,8 +6,9 @@ directive 08 `<3d_mascot_requirement>` and directive 09 §15 apply. Code: `web/s
 ## The optical instrument (decision 74, directive 12 §4)
 
 Decision 74 gives Mezon a new form: a **small optical instrument** that helps check a price. The name stays. Code:
-`web/src/features/mezon/`. The user's order of 4 December 2026 requires that it read as this project's price
-screening. The voxel robot described in the sections after this one remains only until its last
+`web/src/features/mezon/`. The user's order of 4 December 2026 adds two requirements: the instrument must read as this
+project's price screening, and it must move with the quality of the team's earlier mascot, KUBI in UZEX-final. KUBI
+was the reference for the motion only; none of its code or assets was copied. The voxel robot described in the sections after this one remains only until its last
 hosts have switched (analyst, and the simulator guide, which simweb removes). After that it is deleted, together with
 those sections.
 
@@ -25,7 +26,7 @@ The parts are separate meshes:
 |---|---|---|
 | `body` | `glaze`: white, clearcoat | the shell |
 | `glass` | `smoked_glass`: ink, alpha blend | the visor; it clears in Dalil tayyor |
-| `focus_l`, `focus_r` | `focus`: cobalt, emissive | the two focus points under the glass |
+| `focus_l`, `focus_r` | `focus`: cobalt, emissive | the two focus points; they look along the trace and lock on |
 | `trace` | `trace`: cobalt, emissive | the price line under the glass |
 | `mark` | `mark`: cobalt, emissive | the evidence point at the top of the step, shown only in Dalil tayyor |
 | `ring` | `cobalt`: clearcoat | the focus ring with its scale; it turns about the optical axis in Tanlash |
@@ -41,7 +42,8 @@ Seen from the side, the visor stands out from the body and the ring stands clear
 **Build.** Run from `web/`, and rerun both scripts after a change to the design tokens:
 - `node scripts/build-mezon.mjs` builds the model in plain three.js and exports it with three's `GLTFExporter`, so no
   new dependency is needed.
-  - The shape's numbers live in `src/features/mezon/shape.ts`, which the script imports (Node strips the types).
+  - The shape's numbers live in `src/features/mezon/shape.ts`, which the script imports (Node strips the types). The
+    motion uses the same module, so the focus points look exactly where the trace is.
   - Colours come from the tokens `--tz-color-surface`, `--tz-color-primary` and `--tz-color-ink`.
   - The script fails if the model breaks the budget.
   - The same inputs give the same bytes.
@@ -54,7 +56,7 @@ Seen from the side, the visor stands out from the body and the ring stands clear
 |---|---|---|
 | `mezon.glb` | 223 380 bytes, 11 180 triangles (budget 1.5 MB and 15 000) | `07a1ee3d9322393fedba3a956b93c4bee431ec4e3a4e9e9c4a2b5e6a8998c8b2` |
 | `poster-kutish.webp` | 12 062 bytes | `b47a741bed6e81b48d5a8f036d00f92b42d661c5351e72195603d2f561c54c7a` |
-| `poster-dalil.webp` | 10 820 bytes | `3a837aa7af17033153938ce3313aefe5d7dfc58ff6c23b3138f8f9b97c36e936` |
+| `poster-dalil.webp` | 10 758 bytes | `47237e0e3514ad343acbbf4eea845a9aff92858ac27982f20028483389c1484d` |
 
 **API.**
 
@@ -65,9 +67,23 @@ import { Mezon, type MezonState } from '../mezon'
 
 | State | Motion (`motion.ts`) | The host sets it |
 |---|---|---|
-| Kutish | One breath of 2.4 s on arrival, then rest | at the start, while loading, after an error, an empty result or a refusal |
-| Tanlash | Held. The ring turns once in 1.1 s on arrival, and once more for each new `selectionKey` | when a district, signal or block is chosen |
-| Dalil tayyor | The lens clears in 0.6 s and the focus points brighten. «Dalilni ochish» appears beside the model | only after real data has loaded, never on an error or an empty result |
+| Kutish | A breath, then the focus points scan the trace once, left to right, and blink. Rest by about 3.4 s | at the start, while loading, after an error, an empty result or a refusal |
+| Tanlash | Held. The ring winds back, the body leans back and the points widen. Then one turn with overshoot, the body thrown forward, and the points lock on. A new `selectionKey` repeats it | when a district, signal or block is chosen |
+| Dalil tayyor | The lens clears with a short cobalt pulse, the evidence point pops on, and the points turn to it. «Dalilni ochish» then fades in beside the model | only after real data has loaded, never on an error or an empty result |
+
+**Motion craft** (`motion.ts`, pure and tested).
+- Every pose value is a damped spring (stiffness and damping ratio) stepped at 240 Hz. Below critical damping, a
+  spring overshoots and settles.
+- **Anticipation:** velocity kicks before a move. The ring winds back before its turn, and the body leans back
+  before it is thrown forward.
+- **Secondary motion:** the body squashes and stretches (keeping its volume) and leans as the ring moves.
+- **Eyes:** the focus points look along the trace, lock on (smaller and closer), and blink.
+- **Timed curves:** the breath, the blink and the pulse.
+- **Endings:** each state's events and springs end, and the motion reports `busy() === false`. The engine then stops
+  drawing.
+- **Long gaps:** after more than 600 ms (off screen, a hidden tab), the motion jumps to where it would be instead of
+  simulating the gap.
+- **Still pose:** under reduced motion the still pose is each state's rest pose. The posters are those poses.
 
 - **The button.** «Dalilni ochish» is the design system's `Button`.
   - It is keyboard-operable and never takes focus by itself.
@@ -94,16 +110,28 @@ import { Mezon, type MezonState } from '../mezon'
 - **Never:** sound, an automatic chat, an endless spin, or text and numbers in the model.
 
 **Measured.** Chrome with the GPU, the lab at 1440 × 900, three engines:
-- 0 frames in 2 s at rest, after the breath;
+- every state comes to rest within 4.5 s (tested);
+- 0 frames in 2 s at rest, after the breath and the scan;
 - 0 frames after a ring turn has ended;
 - a new selection draws again;
 - 0 frames off screen while the state changes;
 - no console errors.
 
-Proof images: `var/f2/mezon/` (three-quarter and side views, the states at every size).
+Proof images: `var/f2/mezon/v2/`:
+- three-quarter and side views;
+- a strip of ten exact frames per state;
+- the component at every size.
+
+The first form is in `var/f2/mezon/`.
 
 **Tests.**
-- `motion.test.ts`: the timelines.
+- `motion.test.ts`: the motion.
+  - The scan's order and its blink.
+  - Anticipation, overshoot and lock-on in Tanlash.
+  - The pulse comes before the point in Dalil tayyor.
+  - Every state rests within 4.5 s.
+  - The jump after a gap.
+  - Each state's still pose is its rest pose.
 - `Mezon.test.tsx`: the button only in Dalil tayyor and only with a handler; the lazy hand-over; the posters for every
   fallback.
 - `glb.test.ts` is the budget guard in the default suite. It checks the GLB's size, triangle count, separate meshes,
@@ -112,7 +140,9 @@ Proof images: `var/f2/mezon/` (three-quarter and side views, the states at every
 **Lab.** The dev server serves it at `/src/features/mezon/lab/index.html`:
 - every state at every size, a new-selection button and the frame counter;
 - `?still=<state>&px=400[&yaw=-1.45]` gives one still render on a transparent page, used for the posters and the side
-  view.
+  view;
+- `&at=<ms>[&from=kutish|none]` draws that render at the motion's exact pose that many milliseconds after the state was
+  set (`lab/strip.ts`), for the frame strips.
 
 ## Provenance
 

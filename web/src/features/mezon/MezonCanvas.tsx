@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { MezonEngine, type EngineStats } from './engine'
-import type { MezonState } from './motion'
+import type { MezonPose, MezonState } from './motion'
 import styles from './Mezon.module.css'
 
 export interface MezonCanvasProps {
@@ -13,12 +13,14 @@ export interface MezonCanvasProps {
   selectionKey?: unknown
   still?: boolean
   yaw?: number
+  /** Lab only (see EngineOptions.fixedPose). */
+  fixedPose?: MezonPose
   onReady: () => void
   onContextLost: () => void
   onFatal: () => void
 }
 
-export default function MezonCanvas({ url, state, selectionKey, still = false, yaw, onReady, onContextLost, onFatal }: MezonCanvasProps) {
+export default function MezonCanvas({ url, state, selectionKey, still = false, yaw, fixedPose, onReady, onContextLost, onFatal }: MezonCanvasProps) {
   const host = useRef<HTMLDivElement>(null)
   const current = useRef({ state, selectionKey })
   const engine = useRef<MezonEngine | null>(null)
@@ -35,6 +37,7 @@ export default function MezonCanvas({ url, state, selectionKey, still = false, y
       url,
       still,
       yaw,
+      fixedPose,
       getState: () => current.current.state,
       getSelectionKey: () => current.current.selectionKey,
       onReady,
@@ -50,7 +53,7 @@ export default function MezonCanvas({ url, state, selectionKey, still = false, y
       made.dispose()
       engine.current = null
     }
-  }, [url, still, yaw, onReady, onContextLost, onFatal])
+  }, [url, still, yaw, fixedPose, onReady, onContextLost, onFatal])
 
   return <div ref={host} className={styles.canvas} aria-hidden="true" />
 }

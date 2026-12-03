@@ -32,6 +32,8 @@ export interface EngineOptions {
   still: boolean
   /** The view's turn about the vertical axis in radians; the default shows the ring side in three-quarter. */
   yaw?: number
+  /** Lab only, with `still`: draw this pose instead of the state's rest pose (the motion's frame strips). */
+  fixedPose?: MezonPose
   getState: () => MezonState
   getSelectionKey: () => unknown
   onReady: () => void
@@ -48,6 +50,7 @@ export const DEFAULT_YAW = -0.5
 const TILT = 0.14
 const SMOKED_OPACITY = 0.76
 const CLEAR_OPACITY = 0.14
+
 /** A lit part drawn after the glass: its own material (so its glow can change) and its base place and size. */
 interface Lit {
   mesh: Mesh
@@ -83,7 +86,9 @@ function findParts(model: Object3D): Parts {
   }
   byName('body')
   const glass = glassMesh.material as MeshPhysicalMaterial
-  return { root: model, ring: byName('ring'), glass, eyes: [lit('focus_l'), lit('focus_r')], trace: lit('trace'), mark: lit('mark') }
+  const ring = byName('ring') as Mesh
+  glass.emissive.copy((ring.material as MeshStandardMaterial).color) // the pulse tints the lens cobalt
+  return { root: model, ring, glass, eyes: [lit('focus_l'), lit('focus_r')], trace: lit('trace'), mark: lit('mark') }
 }
 
 export class MezonEngine {
@@ -199,7 +204,8 @@ export class MezonEngine {
     this.frame = 0
     if (this.disposed || !this.parts) return
     try {
-      const pose = this.options.still ? stillPose(this.options.getState()) : this.motion.poseAt(now)
+      const { still, fixedPose } = this.options
+      const pose = still ? (fixedPose ?? stillPose(this.options.getState())) : this.motion.advance(now)
       this.apply(this.parts, pose)
       this.renderer.render(this.scene, this.camera)
       this.stats.frames += 1
@@ -207,27 +213,34 @@ export class MezonEngine {
         this.ready = true
         this.options.onReady()
       }
-      if (!this.options.still && this.motion.busyAt(now)) this.request()
+      if (!this.options.still && this.motion.busy()) this.request()
     } catch (error) {
       this.fail(error)
     }
   }
 
   private apply(parts: Parts, pose: MezonPose): void {
+    // The body: the breath lifts it, the squash spring stretches it (volume kept), the lean spring tips it.
+    const stretch = 0.02 * pose.breath + 0.25 * pose.squash
     parts.root.position.y = 0.03 * pose.breath
-    parts.root.scale.set(1 - 0.008 * pose.breath, 1 + 0.02 * pose.breath, 1 - 0.008 * pose.breath)
+    parts.root.scale.set(1 - 0.45 * stretch, 1 + stretch, 1 - 0.45 * stretch)
+    parts.root.rotation.x = 0.6 * pose.lean
     parts.ring.rotation.z = pose.ring
     parts.glass.opacity = SMOKED_OPACITY + (CLEAR_OPACITY - SMOKED_OPACITY) * pose.clarity
-    for (const eye of parts.eyes) {
-      eye.material.emissiveIntensity = 2.2 + 1.4 * pose.clarity
+    parts.glass.emissiveIntensity = 0.35 * pose.pulse
+    parts.eyes.forEach((eye, i) => {
+      const side = i === 0 ? -1 : 1
+      eye.mesh.position.set(eye.base.x + pose.gazeX + side * pose.spread, eye.base.y + pose.gazeY, eye.base.z)
+      eye.mesh.scale.set(pose.focus, pose.focus * (1 - 0.85 * pose.blink), pose.focus)
+      eye.material.emissiveIntensity = 2.2 + 1.4 * pose.clarity + 2 * pose.pulse
       eye.material.opacity = 0.72 + 0.28 * pose.clarity
-    }
-    // As the lens clears, the trace dims and the evidence point at the top of its step lights.
-    parts.trace.material.opacity = 0.78 - 0.42 * pose.clarity
-    parts.trace.material.emissiveIntensity = 2.2 - 0.9 * pose.clarity
-    parts.mark.mesh.visible = pose.clarity > 0.01
-    parts.mark.mesh.scale.setScalar(pose.clarity)
-    parts.mark.material.emissiveIntensity = 3.6
+    })
+    parts.trace.material.opacity = 0.18 + 0.6 * pose.trace
+    parts.trace.material.emissiveIntensity = 0.9 + 1.3 * pose.trace
+    const mark = Math.max(0, pose.mark)
+    parts.mark.mesh.visible = mark > 0.01
+    parts.mark.mesh.scale.setScalar(mark)
+    parts.mark.material.emissiveIntensity = 3.6 + 2 * pose.pulse
   }
 
   private readonly onVisibility = (): void => this.request()
