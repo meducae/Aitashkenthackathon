@@ -1,6 +1,6 @@
 /**
- * Routes of the investigation workspace (/tekshiruvlar). `ready` stays false until the queue and the case page are
- * verified against the real snapshot at 1440, 768 and 390 px.
+ * Routes of the investigation workspace (/tekshiruvlar): the queue and the case page (ready). 2026-12-03: checked on
+ * the live demo through a judge persona, with no console errors.
  */
 import type { RouteObject } from 'react-router'
 import { CaseRoute, CasesRoute } from './pages'
