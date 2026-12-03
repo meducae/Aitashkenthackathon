@@ -8,6 +8,7 @@ import { useEffect, useMemo } from 'react'
 import { useLocation, useParams, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import { Chart } from '../../charts/Chart'
+import { DATE_LABEL_HALF, xAxisLabelDensity } from '../../charts/axisLabels'
 import {
   Badge,
   Breadcrumbs,
@@ -63,9 +64,9 @@ function SeriesChart({
       height={320}
       ariaLabel={`${series.entity_label}: ${observed} ta kuzatilgan narx, ${series.episodes.length} ta o‘sish epizodi. Batafsil qiymatlar quyidagi jadvallarda.`}
       deps={[data, seriesName, series.episodes, selected?.episode_key, series.signals, zoom?.startValue, zoom?.endValue]}
-      build={(theme, base) => ({
+      build={(theme, base, size) => ({
         ...base,
-        grid: { left: 72, right: 16, top: 28, bottom: 64 },
+        grid: { left: 72, right: DATE_LABEL_HALF, top: 28, bottom: 64 },
         tooltip: {
           ...(base as { tooltip: object }).tooltip,
           trigger: 'axis',
@@ -75,7 +76,13 @@ function SeriesChart({
           id: 'x:date',
           type: 'time',
           axisLine: { lineStyle: { color: theme.axis } },
-          axisLabel: { color: theme.textMuted, hideOverlap: true, formatter: (v: number) => formatDate(new Date(v).toISOString().slice(0, 10)) },
+          // About one date per 88 px of chart width, edge labels kept inside (charts/axisLabels.ts).
+          splitNumber: size.labelSlots,
+          axisLabel: {
+            ...xAxisLabelDensity('time', 0, size.labelSlots).axisLabel,
+            color: theme.textMuted,
+            formatter: (v: number) => formatDate(new Date(v).toISOString().slice(0, 10)),
+          },
           splitLine: { show: false },
         },
         yAxis: {
@@ -442,7 +449,8 @@ export default function SeriesPage() {
       <PageHeader
         title={series.entity_label}
         eyebrow={`${series.spec_label} · ${priceTypeLabel} · ${series.price_unit_label}`}
-        description="Kunlik narx qatori, o‘sish epizodlari va ularning dalillari. Signallar tahlil uchun yo‘nalish, huquqbuzarlik xulosasi emas."
+        description="Kunlik narx qatori, o‘sish epizodlari va dalillari."
+        details={<p>Signallar tahlil uchun yo‘nalish, huquqbuzarlik xulosasi emas.</p>}
         meta={
           <span className={styles.meta}>
             <DataClassBadge value={series.context.provenance} />

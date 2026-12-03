@@ -643,6 +643,7 @@ def execute_calibration(
     chosen: list[msm.GridPoint] = []
     msm_note = None
     regions, agents_per_region = 0, 0
+    position: dict[str, Any] = {}
     if dispersion.status == "ok" and dispersion.value is not None and dispersion.se:
         regions, agents_per_region = msm.population_size(
             int(dispersion.extra.get("districts", msm.MIN_REGIONS)), req.agents_per_district
@@ -657,8 +658,11 @@ def execute_calibration(
             check=check_cancelled,
         )
         chosen = msm.plausible_sets(grid)
+        position = msm.target_position(
+            grid, dispersion.value, dispersion.se, agents_per_region=agents_per_region
+        )
         if not chosen:
-            msm_note = (
+            msm_note = position["note_uz"] or (
                 "Panjarada maqsadga yaqin nuqta topilmadi: dispersiya parametrlari bu kalibrlashda baholanmadi "
                 "(qiymat va manbasi — parameter_origins da)"
             )
@@ -765,6 +769,9 @@ def execute_calibration(
                 "observed_districts": dispersion.extra.get("districts"),
                 "virtual_regions": regions if grid else None,
                 "agents_per_virtual_region": agents_per_region if grid else None,
+                # the range of moments the grid attains, and where the target lies against it
+                "attainable_cv": position.get("attainable_cv"),
+                "target_position": position.get("position"),
                 **(msm.summary(grid) if grid else {}),
                 "note_uz": msm_note,
             },

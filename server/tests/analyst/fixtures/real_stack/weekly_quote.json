@@ -49,7 +49,7 @@
      "name": "get_observed_price_series",
      "input": {
       "dataset_id": "uzex_weekly_quotes",
-      "product_key": "sugar~3d8a3875",
+      "product_key": "{{lookup:product_key:uzex_weekly_quotes:TS-2}}",
       "price_type": "exchange_quote",
       "freq": "week"
      }

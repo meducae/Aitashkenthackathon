@@ -6358,6 +6358,23 @@
        ],
        "title": "Price Type"
       }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
      }
     ],
     "responses": {
@@ -10743,51 +10760,6 @@
      }
     }
    }
-  },
-  "/api/v1/public/registry-coverage": {
-   "get": {
-    "tags": [
-     "public"
-    ],
-    "summary": "Ijtimoiy ahamiyatga ega mahsulotlar (VMQ-716, 1-ilova) va ularning kuzatuv qamrovi",
-    "operationId": "get_registry_coverage_api_v1_public_registry_coverage_get",
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/PublicRegistryCoverage"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v1/public/simulation-teaser": {
-   "get": {
-    "tags": [
-     "public"
-    ],
-    "summary": "Simulyatsiya natijasi (kuzatuv emas): oxirgi kalibrlangan hisob",
-    "operationId": "get_simulation_teaser_api_v1_public_simulation_teaser_get",
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/PublicSimulationTeaser"
-        }
-       }
-      }
-     },
-     "204": {
-      "description": "Kalibrlangan simulyatsiya hisobi hali yo‘q"
-     }
-    }
-   }
   }
  },
  "components": {
@@ -13509,6 +13481,11 @@
       },
       "type": "array",
       "title": "Notes"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
      }
     },
     "type": "object",
@@ -14401,6 +14378,30 @@
       },
       "type": "array",
       "title": "Limitations"
+     },
+     "requested_as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Requested As Of"
+     },
+     "retrospective": {
+      "type": "boolean",
+      "title": "Retrospective",
+      "default": false
+     },
+     "retrospective_reasons_uz": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Retrospective Reasons Uz"
      }
     },
     "type": "object",
@@ -20052,6 +20053,11 @@
      "data_class": {
       "$ref": "#/components/schemas/Provenance"
      },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
+     },
      "market_type": {
       "type": "string",
       "enum": [
@@ -22604,141 +22610,6 @@
      "items"
     ],
     "title": "PublicHighlights"
-   },
-   "PublicRegistryCoverage": {
-    "properties": {
-     "registry_id": {
-      "type": "string",
-      "title": "Registry Id"
-     },
-     "title_uz": {
-      "type": "string",
-      "title": "Title Uz"
-     },
-     "legal_basis": {
-      "type": "string",
-      "title": "Legal Basis"
-     },
-     "source_url": {
-      "type": "string",
-      "title": "Source Url"
-     },
-     "snapshot_id": {
-      "type": "string",
-      "title": "Snapshot Id"
-     },
-     "items": {
-      "items": {
-       "$ref": "#/components/schemas/PublicRegistryItem"
-      },
-      "type": "array",
-      "title": "Items"
-     }
-    },
-    "type": "object",
-    "required": [
-     "registry_id",
-     "title_uz",
-     "legal_basis",
-     "source_url",
-     "snapshot_id",
-     "items"
-    ],
-    "title": "PublicRegistryCoverage"
-   },
-   "PublicRegistryItem": {
-    "properties": {
-     "entry_id": {
-      "type": "string",
-      "title": "Entry Id"
-     },
-     "position": {
-      "type": "integer",
-      "title": "Position"
-     },
-     "name_uz": {
-      "type": "string",
-      "title": "Name Uz"
-     },
-     "coverage": {
-      "type": "string",
-      "enum": [
-       "observed",
-       "not_observed"
-      ],
-      "title": "Coverage"
-     },
-     "datasets": {
-      "items": {
-       "type": "string"
-      },
-      "type": "array",
-      "title": "Datasets"
-     },
-     "latest_observation": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Latest Observation"
-     }
-    },
-    "type": "object",
-    "required": [
-     "entry_id",
-     "position",
-     "name_uz",
-     "coverage",
-     "datasets",
-     "latest_observation"
-    ],
-    "title": "PublicRegistryItem"
-   },
-   "PublicSimulationTeaser": {
-    "properties": {
-     "data_class": {
-      "type": "string",
-      "const": "simulation_output",
-      "title": "Data Class"
-     },
-     "label_uz": {
-      "type": "string",
-      "title": "Label Uz"
-     },
-     "run_id": {
-      "type": "string",
-      "title": "Run Id"
-     },
-     "scenario_label": {
-      "type": "string",
-      "title": "Scenario Label"
-     },
-     "calibration_targets": {
-      "items": {
-       "type": "string"
-      },
-      "type": "array",
-      "title": "Calibration Targets"
-     },
-     "result": {
-      "$ref": "#/components/schemas/AnalyticResult"
-     }
-    },
-    "type": "object",
-    "required": [
-     "data_class",
-     "label_uz",
-     "run_id",
-     "scenario_label",
-     "calibration_targets",
-     "result"
-    ],
-    "title": "PublicSimulationTeaser"
    },
    "QualityReport": {
     "properties": {
@@ -26722,6 +26593,17 @@
        }
       ],
       "title": "Columns"
+     },
+     "received_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Received By"
      }
     },
     "type": "object",

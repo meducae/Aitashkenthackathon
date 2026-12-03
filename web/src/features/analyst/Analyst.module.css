@@ -3,26 +3,55 @@
   gap: var(--tz-space-4);
 }
 
+/* identifiers on workspace surfaces; the global code style belongs to the intro's dark theme */
+.page code {
+  padding: 0 var(--tz-space-1);
+  color: var(--tz-color-ink-2);
+  font-family: var(--tz-font-mono);
+  background: var(--tz-color-surface-sunken);
+  border-radius: var(--tz-radius-tag);
+}
+
+/* rail | canvas | inspector. The rail collapses to its toggle; below 1200 px the inspector moves under the canvas and
+   below 760 px everything is one column. */
 .layout {
   display: grid;
-  grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr) minmax(16rem, 22rem);
+  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr) minmax(18rem, 22rem);
   gap: var(--tz-space-4);
   align-items: start;
 }
 
+.layout[data-rail='closed'] {
+  grid-template-columns: 2rem minmax(0, 1fr) minmax(18rem, 22rem);
+}
+
 @media (max-width: 1200px) {
-  .layout {
+  .layout,
+  .layout[data-rail='closed'] {
     grid-template-columns: minmax(12rem, 14rem) minmax(0, 1fr);
+  }
+  .layout[data-rail='closed'] {
+    grid-template-columns: 2rem minmax(0, 1fr);
   }
   .evidencePanel {
     grid-column: 1 / -1;
+    position: static;
+    max-height: none;
   }
 }
 
 @media (max-width: 760px) {
-  .layout {
+  .layout,
+  .layout[data-rail='closed'] {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.rail {
+  display: grid;
+  gap: var(--tz-space-2);
+  align-content: start;
+  min-width: 0;
 }
 
 .muted {
@@ -97,40 +126,100 @@
 
 /* ---------------------------------------------------------------- conversation */
 
-.conversation {
+/* ---------------------------------------------------------------- canvas column */
+
+.workspace {
   display: grid;
-  gap: var(--tz-space-4);
+  gap: var(--tz-space-3);
   min-width: 0;
 }
 
-.exchange {
-  display: grid;
-  gap: var(--tz-space-3);
-  padding-bottom: var(--tz-space-4);
-  border-bottom: var(--tz-border-width) solid var(--tz-color-border-subtle);
+.turnNav {
+  display: flex;
+  gap: var(--tz-space-1);
+  margin: 0;
+  padding: 0 0 var(--tz-space-1);
+  overflow-x: auto;
+  list-style: none;
 }
 
-.question {
+.turnTab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-2);
+  max-width: 18rem;
+  padding: var(--tz-space-1) var(--tz-space-2);
+  color: var(--tz-color-ink-2);
+  font: inherit;
+  font-size: var(--tz-text-sm);
+  background: none;
+  border: var(--tz-border-width) solid var(--tz-color-border-subtle);
+  border-radius: var(--tz-radius-tag);
+  cursor: pointer;
+}
+
+.turnTab:hover {
+  color: var(--tz-color-ink);
+  border-color: var(--tz-color-border);
+}
+
+.turnTab:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+/* the current question is told by weight and a heavier underline as well as colour */
+.turnTab[aria-current='true'] {
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-semibold);
+  background: var(--tz-color-surface);
+  border-color: var(--tz-color-ai);
+  box-shadow: inset 0 calc(-2 * var(--tz-border-width)) 0 var(--tz-color-ai);
+}
+
+.turnNumber {
+  color: var(--tz-color-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.turnText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.turn {
+  display: grid;
+  gap: var(--tz-space-3);
+  min-width: 0;
+}
+
+.turnHead {
   display: grid;
   gap: var(--tz-space-1);
-  justify-self: end;
-  max-width: 80%;
+}
+
+.turnQuestion {
   margin: 0;
-  padding: var(--tz-space-3);
-  background: var(--tz-color-surface-sunken);
-  border-radius: var(--tz-radius-card);
   color: var(--tz-color-ink);
-  font-size: var(--tz-text-md);
+  font-size: var(--tz-text-lg);
+  font-weight: var(--tz-weight-semibold);
+  line-height: 1.35;
+  max-width: 80ch;
 }
 
-.answer {
+.hero {
   display: grid;
-  gap: var(--tz-space-3);
+  gap: var(--tz-space-4);
+  padding: var(--tz-space-4) 0;
 }
 
-.answerActions {
+.inspectorScope {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tz-space-2);
 }
 
 .runMeta {
@@ -143,6 +232,7 @@
 
 .block {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a chart or table never widens its block beyond the column */
   gap: var(--tz-space-2);
   padding: var(--tz-space-3) var(--tz-space-4);
   background: var(--tz-color-surface);
@@ -182,7 +272,12 @@
 .blockMeta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--tz-space-2);
+}
+
+.inspect {
+  margin-inline-start: auto;
 }
 
 .blockMeta:empty {
@@ -259,6 +354,7 @@
 
 .figure {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* the chart follows the column width instead of keeping its last size */
   gap: var(--tz-space-2);
   margin: 0;
 }
@@ -322,9 +418,11 @@
 
 /* ---------------------------------------------------------------- tools */
 
+/* the run's tool steps as a strip: each step's left edge carries its state */
 .tools {
   display: grid;
-  gap: var(--tz-space-1);
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--tz-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -332,19 +430,31 @@
 
 .tool {
   display: grid;
-  grid-template-columns: 1.25rem minmax(0, auto) auto 1fr;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
   align-items: center;
-  gap: var(--tz-space-2);
-  padding: var(--tz-space-1) var(--tz-space-2);
+  column-gap: var(--tz-space-2);
+  row-gap: 2px;
+  padding: var(--tz-space-2);
   color: var(--tz-color-ink-2);
   font-size: var(--tz-text-sm);
   background: var(--tz-color-surface-sunken);
+  border-left: 2px solid var(--tz-color-ai);
   border-radius: var(--tz-radius-xs);
+}
+
+.tool[data-status='succeeded'] {
+  border-left-color: var(--tz-color-success);
 }
 
 .tool[data-status='failed'],
 .tool[data-status='timeout'] {
   color: var(--tz-color-critical);
+  border-left-color: var(--tz-color-critical);
+}
+
+.tool[data-status='rejected'],
+.tool[data-status='cancelled'] {
+  border-left-color: var(--tz-color-border);
 }
 
 .toolIcon {
@@ -357,14 +467,20 @@
 }
 
 .toolName {
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0;
   color: var(--tz-color-ink-3);
   font-family: var(--tz-font-mono);
   font-size: var(--tz-text-xs);
+  background: none;
 }
 
 .toolMeta {
-  justify-self: end;
+  grid-column: 2;
   font-size: var(--tz-text-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .toolMessage {
@@ -374,23 +490,47 @@
 
 /* ---------------------------------------------------------------- composer */
 
+/* the command bar, docked under the canvas */
 .composer {
   display: grid;
   gap: var(--tz-space-2);
   position: sticky;
   bottom: 0;
-  padding: var(--tz-space-3);
+  z-index: 1;
+  padding: var(--tz-space-2) var(--tz-space-3);
   background: var(--tz-color-surface);
   border: var(--tz-border-width) solid var(--tz-color-border);
-  border-radius: var(--tz-radius-panel);
+  border-radius: var(--tz-radius-composer);
+  box-shadow: var(--tz-shadow-raised);
+}
+
+/* the question beside its controls; the box grows with the text (field-sizing) up to a cap */
+.composerRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--tz-space-2);
+}
+
+.composerRow textarea {
+  min-height: 2.5rem;
+  max-height: 9rem;
+  field-sizing: content;
+  resize: none;
 }
 
 .composerBar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--tz-space-2);
+}
+
+@media (max-width: 760px) {
+  .composerRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .scope {

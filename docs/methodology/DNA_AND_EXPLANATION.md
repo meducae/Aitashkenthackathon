@@ -179,8 +179,21 @@ price decisions on the current snapshot. Nothing is stored, so the history alway
   * In the test world, where every store moves almost every week, three independent peers moving together is chance
     and nothing is reported.
 * **Staleness** (directive 05 item 7): `as_of` is the last observation. `stale` when it is older than 2 × cadence
-  + 7 days (day 1, week 7, month 31) at the snapshot's build date, with the reason in Uzbek. Without a build date a
-  limitation says staleness was not assessed.
+  + 7 days (day 1, week 7, month 31) at the snapshot's build date (at the cutoff when `as_of` is asked), with the
+  reason in Uzbek. Without either date a limitation says staleness was not assessed.
+* **Cutoff** (`as_of`, directive 07 scenario 13): only rows available by that date are read, for the unit, its peers
+  (parallel moves) and the USD/UZS context alike, and the price type and frequency are chosen on them. Availability
+  is `xray.warehouse.asof`, the one definition every reader uses: obs_date + the stated or observed lag of
+  `meta.dataset_publication`, otherwise the end of the observation's own period. With no stated lag, a daily row is
+  known from the next day, so `as_of=D` reads daily rows up to D − 1, and a weekly or monthly row once its week or
+  month has ended (the limitation states the rule that applied: the stated lag, or the period end); the reference app's
+  "up to the selected day" corresponds to `as_of=D+1` there. A snapshot without `meta.dataset_publication` (before
+  2.4.0) reads every lag as unknown, never as zero. The answer echoes `requested_as_of`. It is `retrospective`, with
+  `retrospective_reasons_uz`, when availability rests on the period-end fallback or a lower-bound lag, or when a file
+  used was received after the cutoff (`meta.source_file_receipts`; a file without a receipt is not flagged). The
+  existence of the product and of a requested price type is checked on the whole snapshot, so a misspelt key or type
+  is still a 422; this reveals only that the key or type exists, never a value. Without a requested type, the choice
+  (and the 422 `price_type_required`) is made on the rows known by the cutoff.
 * **Owners**: a verified owner is named (`owner_id`) for observed sources only; synthetic samples and simulated sellers
   appear as codes alone. The same rule holds in the units list. `model_version` names the Market DNA model used.
 

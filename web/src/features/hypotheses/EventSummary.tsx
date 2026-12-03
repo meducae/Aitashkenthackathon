@@ -7,7 +7,7 @@ import { Badge } from '../../design-system/components'
 import { formatDate, formatDecimalString, formatNumber, formatPercent } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import type { CaseRef } from './api'
-import type { HypothesisRunSummary, MarketEvent } from './contract.draft'
+import type { HypothesisRunSummary, MarketEvent } from '../../api/generated/contracts'
 import {
   CASE_STATUS_UZ,
   EVENT_TYPE_UZ,

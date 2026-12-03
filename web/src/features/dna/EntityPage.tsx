@@ -13,6 +13,7 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  Link,
   Notice,
   PageHeader,
   Section,
@@ -24,6 +25,7 @@ import { AsOf } from '../shared/AsOf'
 import { DataClassBadge, NonObservedNotice } from '../shared/DataClassBadge'
 import { HypothesisEntry } from '../hypotheses/entry'
 import { EvidencePanel } from '../shared/EvidencePanel'
+import { explainHref } from './explanation'
 import { useLineages } from '../shared/sourcesApi'
 import {
   type DecisionHistoryOut,
@@ -124,7 +126,17 @@ function DecisionLineage({ decision, datasetId, modelVersion }: { decision: Pric
   )
 }
 
-function Decisions({ h, selected, onSelect }: { h: DecisionHistoryOut; selected: string | null; onSelect: (date: string) => void }) {
+function Decisions({
+  h,
+  selected,
+  onSelect,
+  synthetic,
+}: {
+  h: DecisionHistoryOut
+  selected: string | null
+  onSelect: (date: string) => void
+  synthetic: boolean
+}) {
   const newestFirst = [...h.decisions].reverse()
   const chosen = h.decisions.find((d) => d.obs_date === selected)
   return (
@@ -173,13 +185,30 @@ function Decisions({ h, selected, onSelect }: { h: DecisionHistoryOut; selected:
                     {d.usd_uzs?.change_pct != null ? pct(d.usd_uzs.change_pct) : <span className={styles.muted}>kuzatuv yo‘q</span>}
                   </td>
                   <td>
-                    {isSelected ? (
-                      <span className={styles.muted}>Tanlangan</span>
-                    ) : (
-                      <Button size="sm" variant="tertiary" aria-label={`Dalil: ${formatDate(d.obs_date)}`} onPress={() => onSelect(d.obs_date)}>
-                        Dalil
-                      </Button>
-                    )}
+                    <span className={styles.actions}>
+                      {isSelected ? (
+                        <span className={styles.muted}>Tanlangan</span>
+                      ) : (
+                        <Button size="sm" variant="tertiary" aria-label={`Dalil: ${formatDate(d.obs_date)}`} onPress={() => onSelect(d.obs_date)}>
+                          Dalil
+                        </Button>
+                      )}
+                      {/* The decision's own period as the event: the base is the previous observed period. */}
+                      <Link
+                        href={explainHref({
+                          dataset_id: h.context.dataset_id,
+                          product_key: h.product_key,
+                          entity_id: h.entity_id,
+                          price_type: h.price_type,
+                          start: d.obs_date,
+                          end: d.obs_date,
+                          synthetic,
+                        })}
+                        aria-label={`Izohlash: ${formatDate(d.obs_date)}`}
+                      >
+                        Izohlash
+                      </Link>
+                    </span>
                   </td>
                 </tr>
               )
@@ -519,7 +548,7 @@ export default function EntityPage() {
             {h.decisions.length === 0 ? (
               <p className={styles.muted}>Kuzatilgan davrda ikki qo‘shni davr orasida narx o‘zgarmagan.</p>
             ) : (
-              <Decisions h={h} selected={params.get('decision')} onSelect={(date) => set('decision', date)} />
+              <Decisions h={h} selected={params.get('decision')} onSelect={(date) => set('decision', date)} synthetic={synthetic} />
             )}
           </Section>
           <Section title={`Hujjatlangan hodisalar (${formatNumber(h.events.length)})`}>

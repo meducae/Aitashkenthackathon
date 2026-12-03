@@ -93,6 +93,11 @@
      },
      "title": "Notes",
      "type": "array"
+    },
+    "demo": {
+     "default": false,
+     "title": "Demo",
+     "type": "boolean"
     }
    },
    "required": [

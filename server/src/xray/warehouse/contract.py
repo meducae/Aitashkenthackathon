@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import duckdb
 
-CONTRACT_VERSION = "2.4.0"
+CONTRACT_VERSION = "2.5.0"
 
 SCHEMAS = ("meta", "raw", "norm", "ana", "ref", "retail", "fiscal", "obs")
 
@@ -59,6 +59,11 @@ DDL: tuple[str, ...] = (
     #            unknown      publication_lag_days NULL; readers wait for the end of the period
     # publication_lag_days counts calendar days from obs_date (the period's first day). NULL is unknown, never 0. A
     # dataset without a row reads as unknown. basis: Uzbek text, what the value rests on.
+    # 2.5.0 (README decision 53): generated demo datasets. A dataset listed here is synthetic_evaluation demo data from
+    # a documented, seeded generator; a dataset without a row is not demo. Readers guard on the table existing
+    # (older snapshots have none, so nothing is demo there).
+    """CREATE TABLE meta.dataset_demo (dataset_id VARCHAR PRIMARY KEY, generator VARCHAR NOT NULL,
+        generator_version VARCHAR NOT NULL, seed VARCHAR NOT NULL)""",
     """CREATE TABLE meta.dataset_publication (dataset_id VARCHAR PRIMARY KEY, publication_lag_days INTEGER,
         lag_kind VARCHAR NOT NULL, basis VARCHAR NOT NULL)""",
     """CREATE TABLE meta.quality_rules (rule_id VARCHAR NOT NULL, dataset_id VARCHAR NOT NULL, title VARCHAR NOT NULL,
