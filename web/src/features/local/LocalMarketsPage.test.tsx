@@ -181,7 +181,7 @@ describe('LocalMarketsPage', () => {
     // Seen: «▼ −83 so‘m · oldingi kuzatuv 18-noyabr 2026»; heard: «pasayish, −83 so‘m/kg».
     expect(plain(change.textContent)).toBe('▼ −83 so‘mpasayish, −83 so‘m/kg · oldingi kuzatuv 18-noyabr 2026')
     expect(plain(within(sheet).getByText(/Aniq farq/).textContent)).toBe(
-      'Aniq farq: −83.333333333334 so‘m/kg (manba qatorlaridan qayta hisoblangan); butun so‘mgacha yaxlitlangan, yarmi juft songa.',
+      'Aniq farq: −83,333333333334 so‘m/kg (manba qatorlaridan qayta hisoblangan); butun so‘mgacha yaxlitlangan, yarmi juft songa.',
     )
     // Both stored rows: file, line, sha256 and the verbatim narx_som text.
     await within(sheet).findByText('narxtahlil-2026-11-25.csv')
@@ -354,7 +354,7 @@ describe('LocalMarketsPage', () => {
     expect({ ...body, summary: plain(String(body.summary)) }).toEqual({
       title: 'Yashnobod · Shakar: mahalliy narx',
       summary:
-        'Yashnobod tumani, Shakar: 13 000 → 12 917 so‘m/kg, 18-noyabr 2026 → 25-noyabr 2026; farq −83 so‘m/kg (aniq −83.333333333334). Manba: ' +
+        'Yashnobod tumani, Shakar: 13 000 → 12 917 so‘m/kg, 18-noyabr 2026 → 25-noyabr 2026; farq −83 so‘m/kg (aniq −83,333333333334). Manba: ' +
         NARXSTAT.label +
         '.',
       dataset_id: 'narxstat_weekly',
