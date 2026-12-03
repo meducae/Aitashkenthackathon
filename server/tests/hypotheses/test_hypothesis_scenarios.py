@@ -15,7 +15,7 @@ from uuid import UUID
 
 import duckdb
 import pytest
-from hypothesis_world import EVENTS, EventSpec, location_rows
+from hypothesis_world import EVENTS, EventSpec, location_rows, weekday
 
 from xray.contracts.hypotheses import LocationRecord
 from xray.core.errors import ApiError
@@ -292,7 +292,7 @@ E1_ON = (
 )
 
 
-def _auction_copy(world: Path, tmp_path: Path, *statements: tuple[str, list[Any]]) -> Path:
+def _world_copy(world: Path, tmp_path: Path, *statements: tuple[str, list[Any]]) -> Path:
     path = tmp_path / "world.duckdb"
     shutil.copy(world, path)
     con = duckdb.connect(str(path))
@@ -311,7 +311,7 @@ def test_several_deals_of_one_seller_on_one_day_are_not_conflicting_prices(
     different prices; that is no data conflict, so H10 and H11 are not held back by it."""
     spec = EVENTS["auction"]
     key = [spec.product_key, spec.price_type, spec.start]
-    path = _auction_copy(
+    path = _world_copy(
         world,
         tmp_path,
         (
@@ -332,7 +332,7 @@ def test_a_quality_finding_that_names_the_deal_counts_for_h14(
     H14 sees it."""
     spec = EVENTS["auction"]
     key = [spec.product_key, spec.price_type, spec.start]
-    path = _auction_copy(
+    path = _world_copy(
         world,
         tmp_path,
         (
@@ -352,6 +352,49 @@ def test_a_quality_finding_that_names_the_deal_counts_for_h14(
     )
     h14 = evaluate(path, spec, run_id="run-finding").get("H14")
     assert "sifat qoidasi topilmalari: 1" in h14.status_reason_uz, h14.status_reason_uz
+
+
+LEADER_DAYS = "dataset_id = 'hyp_world' AND product_key = ? AND price_type = ? AND obs_date"
+
+
+def test_h10_names_the_evidence_it_lacks_when_no_day_to_day_change_exists(
+    world: Path, evaluate: Evaluate, tmp_path: Path
+) -> None:
+    """Directive 14, section 13 (H10 1.1.0): with no observations on consecutive trading days in the window no change
+    can be computed (a gap is never filled): INSUFFICIENT_DATA that says so and names the next evidence, never «no unit
+    changed its price»."""
+    spec = EVENTS["leadership"]
+    path = _world_copy(
+        world,
+        tmp_path,
+        (
+            f"DELETE FROM obs.price_observations WHERE {LEADER_DAYS} IN (?, ?)",
+            [spec.product_key, spec.price_type, weekday(49), weekday(51)],
+        ),
+    )
+    h10 = evaluate(path, spec, run_id="run-gaps").get("H10")
+    assert h10.evaluation_status == "INSUFFICIENT_DATA" and "ketma-ket savdo kunlari" in h10.status_reason_uz
+    assert h10.recommended_evidence_requests, "the analyst must see the evidence needed next"
+
+
+def test_h10_is_inconclusive_when_day_to_day_changes_exist_but_none_passes_the_threshold(
+    world: Path, evaluate: Evaluate, tmp_path: Path
+) -> None:
+    """Directive 14, section 13 (H10 1.1.0): the data are there but flat, so H10 is evaluated and inconclusive."""
+    spec = EVENTS["leadership"]
+    path = _world_copy(
+        world,
+        tmp_path,
+        (
+            f"UPDATE obs.price_observations SET price = 100, price_value = 100 WHERE {LEADER_DAYS} BETWEEN ? AND ?",
+            [spec.product_key, spec.price_type, weekday(49), weekday(52)],
+        ),
+    )
+    h10 = evaluate(path, spec, run_id="run-flat").get("H10")
+    assert h10.evaluation_status == "EVALUATED" and h10.evidence_assessment == "INCONCLUSIVE", (
+        h10.status_reason_uz
+    )
+    assert "o‘zgarmagan" in h10.status_reason_uz
 
 
 def test_a_not_applicable_reason_names_labels_not_codes(world: Path, evaluate: Evaluate) -> None:
