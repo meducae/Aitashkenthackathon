@@ -14,7 +14,11 @@ import './index.css'
 import './workspace/workspace.css'
 import { ApiProblem } from './api/client'
 import { AuthProvider } from './app/auth'
+import { installPreloadRecovery } from './app/preloadRecovery'
 import { createAppRouter } from './app/router'
+
+// A tab from before a deploy reloads once when the old build's chunks are gone (vite:preloadError).
+installPreloadRecovery()
 
 const queryClient = new QueryClient({
   defaultOptions: {
