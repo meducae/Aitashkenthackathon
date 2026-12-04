@@ -293,7 +293,6 @@ function StoredRuns({ datasets, synthetic }: { datasets: readonly ObservationDat
               <tr>
                 <th scope="col">Tovar</th>
                 <th scope="col">Birlik</th>
-                <th scope="col">Ma’lumotlar to‘plami</th>
                 <th scope="col">Davr</th>
                 <th scope="col" className={styles.num}>
                   Kuzatilgan
@@ -307,13 +306,13 @@ function StoredRuns({ datasets, synthetic }: { datasets: readonly ObservationDat
             <tbody>
               {runs.map((r) => (
                 <tr key={r.id}>
-                  <th scope="row">
+                  <th scope="row" className={styles.wrapCell}>
                     <Link href={`/narx-izohi/${encodeURIComponent(r.id)}${synthetic ? '?eval=1' : ''}`}>
                       {product(r.dataset_id, r.product_key)}
                     </Link>
+                    <span className={styles.cellNote}>{r.dataset_label ?? r.dataset_id}</span>
                   </th>
                   <td>{r.entity_label ?? 'Bozor qatori'}</td>
-                  <td>{r.dataset_label ?? r.dataset_id}</td>
                   <td>
                     {formatDate(r.event_start)} – {formatDate(r.event_end)}
                   </td>

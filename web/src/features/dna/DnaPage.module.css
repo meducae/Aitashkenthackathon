@@ -130,6 +130,19 @@
   text-align: right;
 }
 
+/* A stored run's product with its dataset beneath: the one cell that wraps, so the figures stay in view at 1440. */
+.table .wrapCell {
+  white-space: normal;
+  min-width: 16rem;
+}
+
+.cellNote {
+  display: block;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-sm);
+  font-weight: normal;
+}
+
 /* A group of rows of one kind (directive 14 §11: descriptive statistics apart from estimates). */
 .table .group {
   background: var(--tz-color-surface-sunken);
