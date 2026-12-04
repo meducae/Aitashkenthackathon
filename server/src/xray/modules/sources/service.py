@@ -7,8 +7,10 @@ import csv
 import io
 import json
 import re
+from collections import OrderedDict
 from collections.abc import Iterable, Mapping
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -30,6 +32,7 @@ from xray.core.schemas import Provenance, is_demo_dataset
 from xray.core.timeutil import tashkent_today, utcnow
 from xray.db.schema import ana, iam, ops, src
 from xray.modules.sources import catalog, ingest, products
+from xray.modules.sources.adapters import uzex
 from xray.modules.sources.catalog import REGISTRY_DEALS
 from xray.modules.sources.schemas import (
     CalendarBrief,
@@ -730,6 +733,8 @@ def lineage(
         and file.name.endswith(".csv")
     ):
         raw = _csv_line(conn, file_uuid, row[9])
+    elif file is not None and file.name.startswith("monitoring_") and file.name.endswith(".html"):
+        raw = _monitoring_row(conn, file_uuid, file.name, (row[1], row[4], row[5]))
     return LineageOut(
         dataset_id=dataset_id,
         data_class=Provenance(data_class),
@@ -748,6 +753,68 @@ def lineage(
         raw=raw,
         snapshot_id=snapshot_id,
     )
+
+
+MONITORING_PAGE_MAX_BYTES = (
+    2_000_000  # a monitoring page is ~100 KB; anything larger is not parsed on a request
+)
+_MONITORING_FILE = re.compile(r"^monitoring_(\d+)_")
+
+
+_PAGE_ROWS: OrderedDict[str, dict[tuple[str, str], tuple[str, str, str]]] = OrderedDict()
+_PAGE_ROWS_MAX = 512
+
+
+def _monitoring_page_rows(
+    sha256: str, data: bytes, contract_id: str
+) -> dict[tuple[str, str], tuple[str, str, str]]:
+    """(obs_date ISO, price_type) -> (page value text, page value, page URL) of one stored monitoring page, parsed once
+    per file (sha256) and process (a small LRU). Parsed without the contracts listing: the page's own lot prices."""
+    cached = _PAGE_ROWS.get(sha256)
+    if cached is not None:
+        _PAGE_ROWS.move_to_end(sha256)
+        return cached
+    parsed = uzex.parse_monitoring_html(data, contract_id, uzex.monitoring_page(contract_id), None)
+    rows = {
+        (r.obs_date.isoformat(), r.price_type): (str(r.raw_value or ""), format(r.price.normalize(), "f"),
+                                                 r.source_url or "")
+        for r in parsed.prices
+    }  # fmt: skip
+    _PAGE_ROWS[sha256] = rows
+    while len(_PAGE_ROWS) > _PAGE_ROWS_MAX:
+        _PAGE_ROWS.popitem(last=False)
+    return rows
+
+
+def _monitoring_row(
+    conn: Connection, file_id: UUID | None, name: str, observation: tuple[Any, ...]
+) -> dict[str, str] | None:
+    """The uzex.uz monitoring page's row behind this observation, read from the stored page only (never fetched, never
+    the 176-page contracts listing: that took 36–86 s per request). The page's own date, price type and value are
+    returned. 'narx' (which the screen compares with the stored value) is given only when the page value is the stored
+    value: a lot of one unit, as contract 424896. Where the build converted a lot price per unit, the conversion
+    cannot be re-checked from the page alone, so the row is shown without 'narx' and stays «tekshirilmagan». No row
+    for that date and type: None, never a guess."""
+    obs_date, price_type, value = observation
+    m = _MONITORING_FILE.match(name)
+    if file_id is None or m is None:
+        return None
+    try:
+        row = ingest.get_file(conn, file_id)
+        if row.bytes and row.bytes > MONITORING_PAGE_MAX_BYTES:
+            return None
+        data = ingest.read_bytes(row, LocalObjectStore(get_settings().objects_dir))
+    except (NotFound, UnprocessableData, OSError):
+        return None
+    found = _monitoring_page_rows(row.sha256, data, m.group(1)).get((obs_date.isoformat(), str(price_type)))
+    if found is None:
+        return None
+    text, page_value, url = found
+    raw = {"sana": obs_date.isoformat(), "narx_turi": str(price_type), "sahifadagi_qiymat": text,
+           "manba": row.origin_ref or url}  # fmt: skip
+    if value is not None and Decimal(page_value) == Decimal(str(value)):
+        raw["narx"] = page_value
+    return raw
 
 
 def _csv_line(conn: Connection, file_id: UUID | None, line: int) -> dict[str, str] | None:

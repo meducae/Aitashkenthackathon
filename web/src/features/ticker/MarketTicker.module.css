@@ -298,7 +298,7 @@ button.body:focus-visible {
 }
 
 /* The moving strip: a viewport that clips, and a track of two identical copies moved by half its width, so the loop
-   has no seam. It pauses while the pointer is over it, while focus is inside it, and with its pause button. */
+   has no seam. It pauses while the pointer is over it and while focus is inside it. */
 .viewport {
   flex: 1;
   min-width: 0;
@@ -321,8 +321,7 @@ button.body:focus-visible {
 }
 
 .viewport:hover .marquee,
-.viewport:focus-within .marquee,
-.marquee[data-paused] {
+.viewport:focus-within .marquee {
   animation-play-state: paused;
 }
 
@@ -383,4 +382,12 @@ button.body:focus-visible {
 .ticker[data-placement='topbar'] .price {
   font: var(--tz-type-label);
   font-variant-numeric: tabular-nums;
+}
+
+/* On phones the shell hides the top-bar slot (visibility: hidden, which does not stop animations) and the page runs
+   its own strip under the bar: the top-bar copy is not displayed at all, so nothing in it animates (review, 390 px). */
+@media (max-width: 767.98px) {
+  .ticker[data-placement='topbar'] {
+    display: none;
+  }
 }

@@ -1,8 +1,10 @@
 /**
  * Mezon's 3D engine in plain three.js (decision 74), loaded only in the lazy chunk. It parses the model built by
  * scripts/build-mezon.mjs (public/mezon/mezon.glb), lights it with a neutral room and one cobalt rim light, and draws
- * on demand: a frame only while a motion runs (motion.ts) or after a resize, never at rest, never off screen or in a
- * hidden tab. A failure at any point is reported once through onFatal; the wrapper then keeps the poster.
+ * the motion (motion.ts) every frame while it is on screen: the idle loop never stops, so the model is never a still
+ * picture. Nothing is drawn off screen or in a hidden tab (an IntersectionObserver and visibilitychange stop the loop),
+ * and under reduced motion the wrapper never mounts it. On a desktop the gaze follows the pointer. A failure at any
+ * point is reported once through onFatal; the wrapper then keeps the poster.
  */
 import {
   Color,
@@ -23,7 +25,7 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { MezonMotion, stillPose, type MezonPose, type MezonState } from './motion'
+import { MezonMotion, stillPose, type Cue, type MezonPose, type MezonState } from './motion'
 
 export interface EngineOptions {
   /** The GLB's URL (same origin). */
@@ -105,6 +107,7 @@ export class MezonEngine {
   private disposed = false
   private ready = false
   private readonly observers: { disconnect: () => void }[] = []
+  private fine = false
   private readonly host: HTMLElement
   private readonly options: EngineOptions
 
@@ -149,15 +152,48 @@ export class MezonEngine {
       this.observers.push(watcher)
     }
     document.addEventListener('visibilitychange', this.onVisibility)
+    // The gaze follows a mouse or a pen (not a touch: there is no hover), from anywhere on the page.
+    this.fine = typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    if (this.fine && !options.still) {
+      window.addEventListener('pointermove', this.onPointer, { passive: true })
+      document.documentElement.addEventListener('pointerleave', this.onPointerLeave)
+    }
     void this.load()
   }
 
-  /** The host changed the state or the selection: start its motion and draw until it ends. */
+  /** The host changed the state or the selection: start its motion. */
   wake(): void {
     if (!this.parts || this.disposed) return
-    this.motion.enter(this.options.getState(), performance.now(), this.options.getSelectionKey())
+    this.enterState()
     this.request()
   }
+
+  private enterState(): void {
+    const state = this.options.getState()
+    // In Dalil tayyor it leans toward «Dalilni ochish», wherever the host's layout puts it.
+    const toward = state === 'dalil_tayyor' ? this.cueOf(this.host.closest('[data-mezon-state]')?.querySelector('button') ?? null) : null
+    this.motion.enter(state, performance.now(), this.options.getSelectionKey(), toward)
+  }
+
+  /** The direction from the model's centre to an element's centre or a point, each axis about -1..1. */
+  private cueOf(target: Element | { x: number; y: number } | null): Cue | null {
+    if (!target) return null
+    const box = this.host.getBoundingClientRect()
+    if (!box.width) return null
+    const point = target instanceof Element ? target.getBoundingClientRect() : null
+    const x = point ? point.left + point.width / 2 : (target as { x: number }).x
+    const y = point ? point.top + point.height / 2 : (target as { y: number }).y
+    const reachX = point ? box.width : Math.max(box.width, window.innerWidth / 2)
+    const reachY = point ? box.height : Math.max(box.height, window.innerHeight / 2)
+    return { x: (x - (box.left + box.width / 2)) / reachX, y: (y - (box.top + box.height / 2)) / reachY }
+  }
+
+  private readonly onPointer = (event: PointerEvent): void => {
+    if (event.pointerType === 'touch') return
+    this.motion.setPointer(this.cueOf({ x: event.clientX, y: event.clientY }))
+  }
+
+  private readonly onPointerLeave = (): void => this.motion.setPointer(null)
 
   private buildEnvironment(): void {
     const pmrem = new PMREMGenerator(this.renderer)
@@ -180,7 +216,7 @@ export class MezonEngine {
       if (this.disposed) return
       this.parts = findParts(gltf.scene)
       this.stage.add(gltf.scene)
-      this.motion.enter(this.options.getState(), performance.now(), this.options.getSelectionKey())
+      this.enterState()
       this.request()
     } catch (error) {
       this.fail(error)
@@ -213,26 +249,29 @@ export class MezonEngine {
         this.ready = true
         this.options.onReady()
       }
-      if (!this.options.still && this.motion.busy()) this.request()
+      if (!this.options.still) this.request() // the idle loop: the next frame, until off screen or hidden
     } catch (error) {
       this.fail(error)
     }
   }
 
   private apply(parts: Parts, pose: MezonPose): void {
-    // The body: the breath lifts it, the squash spring stretches it (volume kept), the lean spring tips it.
-    const stretch = 0.02 * pose.breath + 0.25 * pose.squash
-    parts.root.position.y = 0.03 * pose.breath
+    // The body: the float and the breaths lift and stretch it, the squash spring stretches it (volume kept), the lean
+    // spring tips it, and the look-around, the pointer and the turns toward things turn and tilt it.
+    const { idle } = pose
+    const stretch = 0.02 * pose.breath + 0.03 * idle.breath + 0.25 * pose.squash
+    parts.root.position.set(idle.shift, 0.03 * pose.breath + idle.bob, 0)
     parts.root.scale.set(1 - 0.45 * stretch, 1 + stretch, 1 - 0.45 * stretch)
-    parts.root.rotation.x = 0.6 * pose.lean
-    parts.ring.rotation.z = pose.ring
+    parts.root.rotation.set(0.6 * pose.lean + idle.pitch, idle.yaw, idle.roll)
+    parts.ring.rotation.z = pose.ring + idle.spin
     parts.glass.opacity = SMOKED_OPACITY + (CLEAR_OPACITY - SMOKED_OPACITY) * pose.clarity
-    parts.glass.emissiveIntensity = 0.35 * pose.pulse
+    parts.glass.emissiveIntensity = 0.35 * pose.pulse + 0.16 * idle.glint
+    const blink = Math.max(pose.blink, idle.blink)
     parts.eyes.forEach((eye, i) => {
       const side = i === 0 ? -1 : 1
-      eye.mesh.position.set(eye.base.x + pose.gazeX + side * pose.spread, eye.base.y + pose.gazeY, eye.base.z)
-      eye.mesh.scale.set(pose.focus, pose.focus * (1 - 0.85 * pose.blink), pose.focus)
-      eye.material.emissiveIntensity = 2.2 + 1.4 * pose.clarity + 2 * pose.pulse
+      eye.mesh.position.set(eye.base.x + pose.gazeX + idle.eyeX + side * pose.spread, eye.base.y + pose.gazeY - idle.eyeY, eye.base.z)
+      eye.mesh.scale.set(pose.focus, pose.focus * (1 - 0.85 * blink), pose.focus)
+      eye.material.emissiveIntensity = 2.2 + 1.4 * pose.clarity + 2 * pose.pulse + 1.2 * idle.glint
       eye.material.opacity = 0.72 + 0.28 * pose.clarity
     })
     parts.trace.material.opacity = 0.18 + 0.6 * pose.trace
@@ -274,6 +313,8 @@ export class MezonEngine {
     cancelAnimationFrame(this.frame)
     for (const observer of this.observers) observer.disconnect()
     document.removeEventListener('visibilitychange', this.onVisibility)
+    window.removeEventListener('pointermove', this.onPointer)
+    document.documentElement.removeEventListener('pointerleave', this.onPointerLeave)
     const canvas = this.renderer.domElement
     canvas.removeEventListener('webglcontextlost', this.onLost)
     canvas.removeEventListener('webglcontextrestored', this.onRestored)

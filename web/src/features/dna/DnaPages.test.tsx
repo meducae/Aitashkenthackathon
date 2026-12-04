@@ -219,6 +219,19 @@ describe('EntityPage', () => {
     expect(screen.getByRole('link', { name: 'Birliklar ro‘yxati' }).getAttribute('href')).toBe('/korxonalar?dataset=retail_shelf&product=sugar')
   })
 
+  it('says the product is not in the current snapshot for an old link’s product key, not a load error', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/decision-history')
+        ? { status: 422, body: { title: 'x', status: 422, detail: '«sugar~old» mahsuloti «retail_shelf» to‘plamida yo‘q.', code: 'unknown_product_key' } }
+        : routes(url),
+    )
+    renderAt('/korxonalar/E1?dataset=retail_shelf&product=sugar~old')
+    expect(await screen.findByText('Tovar joriy snapshotda yo‘q')).toBeTruthy()
+    expect(screen.queryByText('Narx qarorlari tarixi yuklanmadi')).toBeNull()
+    // The way back drops the stale key: the units list opens the dataset's current first product.
+    expect(screen.getByRole('link', { name: 'Birliklar ro‘yxati' }).getAttribute('href')).toBe('/korxonalar?dataset=retail_shelf')
+  })
+
   it('names the profile’s model, with the raw id only as its tooltip', async () => {
     const profile = {
       entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
@@ -302,6 +315,22 @@ describe('EntityPage', () => {
         'E1:2025-03-31',
       ]),
     )
+  })
+
+  it('names the product by its Uzbek label on the unit page, never the source’s own text', async () => {
+    const spec = 'Аммиачная селитра марки «Б», в мешках'
+    const uzex = [
+      {
+        ...DATASETS[0],
+        product_keys: [{ product_key: 'sugar', label: 'Ammiak selitrasi · marki «B», v meshkax', spec_label: spec, source_label: spec, label_basis: 'transliteration' }],
+      },
+      ...DATASETS.slice(1),
+    ]
+    stubApi((url) => (url.pathname.endsWith('/observations/datasets') ? { body: uzex } : routes(url)))
+    renderAt(path)
+    await loaded('Do‘kon 1')
+    expect(screen.getAllByText(/Ammiak selitrasi · marki «B», v meshkax/).length).toBeGreaterThan(0)
+    expect(screen.queryAllByText(/Аммиачная селитра/)).toEqual([])
   })
 
   it('names the source its terms require on the unit page (decision 54)', async () => {

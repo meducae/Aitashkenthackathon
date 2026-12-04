@@ -21,7 +21,7 @@ function Probe() {
 }
 
 /** The regional endpoint's answer, with the series' largest weekly |change| as the service states it, or without. */
-function mount(url: string, seriesBound: number | null = null, districtOnly = false) {
+function mount(url: string, seriesBound: number | null = null, districtOnly = false, compactHeader = false) {
   const calls: URL[] = []
   vi.stubGlobal(
     'fetch',
@@ -47,7 +47,7 @@ function mount(url: string, seriesBound: number | null = null, districtOnly = fa
   const element = (
     <QueryClientProvider client={client}>
       <Suspense fallback={null}>
-        <LazyMonitoringMap3D />
+        <LazyMonitoringMap3D compactHeader={compactHeader} />
       </Suspense>
       <Probe />
     </QueryClientProvider>
@@ -109,6 +109,24 @@ describe('MonitoringMap (the Monitoring screen’s map)', () => {
     expect(href.searchParams.has('layer')).toBe(false)
     const list = screen.getByRole('list', { name: 'Hududlar' })
     expect(within(list).getByRole('link', { name: /^Toshkent shahri/ }).getAttribute('aria-current')).toBe('true')
+  })
+
+  it('with compactHeader, says the product, week and coverage in one small line and moves the hint to the legend', async () => {
+    mount(`/monitoring?product_key=${encodeURIComponent(NARXSTAT_KEY)}`, 1.8, false, true)
+    const line = (await screen.findByText('14/14 hudud')).closest('p')!
+    expect(within(line).getByText('Shakar')).toBeTruthy()
+    expect(line.getAttribute('title')).toBe(NARXSTAT.label)
+    expect(screen.queryByText('O‘zbekiston · Shakar')).toBeNull()
+    expect(screen.getByText(/Hududni xaritada yoki quyidagi ro‘yxatda tanlang: tumanlari/)).toBeTruthy()
+  })
+
+  it('with compactHeader, keeps a chosen region’s figures and its link on that one line', async () => {
+    mount(`/monitoring?product_key=${encodeURIComponent(NARXSTAT_KEY)}&region=1726`, 1.8, false, true)
+    const open = await screen.findByRole('link', { name: 'Mahalliy bozorlarda ochish' })
+    const line = open.closest('p')!
+    expect(within(line).getByText('Toshkent shahri')).toBeTruthy()
+    expect((line.textContent ?? '').replace(/[\u202f\u00a0]/g, ' ')).toContain('12 419 so‘m/kg')
+    expect(new URL(open.getAttribute('href')!, 'http://localhost').searchParams.get('region')).toBe('1726')
   })
 
   it('says when the scale is the shown week’s, because the service states no series bound', async () => {

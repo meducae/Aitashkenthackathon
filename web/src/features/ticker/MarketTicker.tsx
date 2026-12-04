@@ -155,10 +155,9 @@ export function MarketTickerView({ data, datasetId, selected, onSelect, placemen
   const empty = groups.length === 0 && data.unavailable.length === 0
 
   // The strip moves on its own (the user's order): a seamless loop of two identical copies, the second hidden from
-  // assistive technology and the keyboard. It pauses on hover, on focus inside and with its button (WCAG 2.2.2);
-  // under reduced motion the strip stays still with its arrows, as before.
+  // assistive technology and the keyboard. It pauses on hover and on focus inside (no pause button: the user's order of
+  // 2026-12-04); under reduced motion the strip stays still with its arrows, as before.
   const reduced = useReducedMotion()
-  const [paused, setPaused] = useState(false)
   const loop = useRef<HTMLDivElement>(null)
   const [duration, setDuration] = useState(60)
   useEffect(() => {
@@ -198,7 +197,7 @@ export function MarketTickerView({ data, datasetId, selected, onSelect, placemen
     return (
       <section className={styles.ticker} aria-label={LABEL} data-marquee="" data-placement={placement}>
         <div className={styles.viewport}>
-          <div className={styles.marquee} data-paused={paused || undefined} style={{ '--marquee-duration': `${duration}s` } as CSSProperties}>
+          <div className={styles.marquee} style={{ '--marquee-duration': `${duration}s` } as CSSProperties}>
             <div ref={loop} className={styles.copy}>
               {items}
             </div>
@@ -207,13 +206,6 @@ export function MarketTickerView({ data, datasetId, selected, onSelect, placemen
             </div>
           </div>
         </div>
-        <IconButton
-          label={paused ? 'Lentani davom ettirish' : 'Lentani to‘xtatish'}
-          icon={paused ? 'play' : 'pause'}
-          size="sm"
-          aria-pressed={paused}
-          onPress={() => setPaused(!paused)}
-        />
       </section>
     )
   }

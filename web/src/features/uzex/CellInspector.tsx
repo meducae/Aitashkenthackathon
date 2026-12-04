@@ -19,13 +19,15 @@ export interface CellInspectorProps {
   legend: LegendMap
   /** The dataset's Uzbek name of the price type ("Minimal narx"). */
   priceTypeLabel?: string
+  /** The catalogue's Uzbek product name by product key; the exchange's own spec then stays in the title. */
+  productLabel?: (productKey: string) => string | undefined
   onOpenEpisode: (row: MatrixRow, date: string | null) => void
   onOpenSeries: (row: MatrixRow) => void
 }
 
 const SHOWN_IDS = 6
 
-export function CellInspector({ row, date, cell, inEpisode, legend, priceTypeLabel, onOpenEpisode, onOpenSeries }: CellInspectorProps) {
+export function CellInspector({ row, date, cell, inEpisode, legend, priceTypeLabel, onOpenEpisode, onOpenSeries, productLabel }: CellInspectorProps) {
   if (!row) {
     return (
       <aside className={styles.inspector} aria-label="Tanlangan katak">
@@ -47,8 +49,8 @@ export function CellInspector({ row, date, cell, inEpisode, legend, priceTypeLab
       <Swap swapKey={`${row.series_key}@${date ?? ''}`} className={styles.inspectorBody} token="control" distance={0}>
       <div>
         <h2 className={styles.inspectorTitle}>{row.entity_label}</h2>
-        <p className={styles.muted}>
-          {row.spec_label} · {row.product_key}
+        <p className={styles.muted} title={productLabel?.(row.product_key) ? `Manba matni: ${row.spec_label}` : undefined}>
+          {productLabel?.(row.product_key) ?? row.spec_label} · {row.product_key}
         </p>
         <p className={styles.inspectorMeta}>
           <Badge size="sm" icon={row.owner_verified ? 'verified' : 'question'}>

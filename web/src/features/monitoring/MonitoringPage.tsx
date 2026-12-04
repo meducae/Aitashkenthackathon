@@ -39,7 +39,8 @@ import { PRIORITY } from '../uzex/present'
 import type { Episode, EpisodeQuery, SignalQuery, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
 import { LazyMarketHeatmap, LazyMarketWatchPanel } from '../intl'
 import { LazyMonitoringMap3D } from '../local/spatial/LazyMonitoringMap3D'
-import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
+import { pickProductKey, regionalSource } from './regions'
+import { useDataFreshness, useFactor, useObservationCatalogue, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
 import { Observation } from './Observation'
 import { ExchangeMovers } from './ExchangeMovers'
@@ -53,6 +54,8 @@ import {
   freshnessStatus,
   lastObservation,
   monitoringSelection,
+  productLabelOf,
+  signalLine,
   SCOPE_LABEL,
   sampleCases,
   seriesLabel,
@@ -95,6 +98,10 @@ export default function MonitoringPage() {
   // One state for the page and its map (decision 62); legacy keys (`dataset`, `eval`, `product`) are read as theirs.
   const [terminal, updateTerminal] = useTerminalState()
   const filters = monitoringSelection(terminal)
+  // The chosen product's name for the queue's note (the catalogue the selection row reads; cached, no second request).
+  const catalogueQ = useObservationCatalogue()
+  const regional = regionalSource(catalogueQ.data ?? [])
+  const productLabel = regional ? pickProductKey(regional.dataset, filters.product)?.label : undefined
   // The scope the queue counts (and the KPIs and ranking): page-local, «Barcha birja shartnomalari» by default.
   const [search] = useSearchParams()
   const scope: SurveillanceScope = search.get('scope') === 'social_basket' ? 'social_basket' : 'all'
@@ -174,7 +181,7 @@ export default function MonitoringPage() {
       </div>
       <PageHeader
         title="Monitoring markazi"
-        meta={built ? <span className={styles.meta}>Joriy snapshot: {formatDateTime(built)}</span> : undefined}
+        meta={built ? <span className={styles.snapshotChip}>Joriy snapshot: {formatDateTime(built)}</span> : undefined}
         actions={
           pool.length > 1 ? (
             <Select
@@ -190,23 +197,36 @@ export default function MonitoringPage() {
       {dataset && <StaleNotice freshness={freshness} label={dataset.label} />}
       {/* The first screen (directive 15 §13): the selection, then the 3D map as the dominant canvas with the queue
           beside it. Everything else follows under «Batafsil». */}
-      <SelectionRow />
-      <Observation />
+      {/* Two columns on wide screens (F2h): the controls with the map straight under them, and the headline KPI card
+          over the queue, so the card never pushes the map down. On phones one column in the order selection, main
+          observation, map, queue. */}
       <div className={styles.hero}>
-        <section className={styles.heroMap} aria-label="Hududlar xaritasi">
-          <Suspense fallback={<Skeleton shape="block" height="28rem" />}>
-            <LazyMonitoringMap3D />
-          </Suspense>
-          <Suspense fallback={null}>
-            <WeekStrip />
-          </Suspense>
-        </section>
-        <div className={styles.heroQueue}>
+        <div className={styles.heroMain}>
+          <SelectionRow />
+          <section className={styles.heroMap} aria-label="Hududlar xaritasi">
+            <Suspense fallback={<Skeleton shape="block" height="28rem" />}>
+              <LazyMonitoringMap3D compactHeader />
+            </Suspense>
+            <Suspense fallback={null}>
+              <WeekStrip />
+            </Suspense>
+          </section>
+        </div>
+        <div className={styles.heroSide}>
+          <Observation />
+          <div className={styles.heroQueue}>
           {surveillance ? (
-            <Queue dataset={surveillance.dataset} demo={surveillance.demo} scope={scope} scopeLabel={SCOPE_LABEL[scope]} />
+            <Queue
+              dataset={surveillance.dataset}
+              demo={surveillance.demo}
+              scope={scope}
+              scopeLabel={SCOPE_LABEL[scope]}
+              productLabel={productLabel}
+            />
           ) : (
             surveillanceState
           )}
+          </div>
         </div>
       </div>
       {/* One compact scope line instead of the key-figure cards (directive 12 §5.1); the cards follow under «Batafsil». */}
@@ -358,6 +378,7 @@ const FOCUS = 3
  */
 function FocusCards({ surveillance }: { surveillance: Surveillance }) {
   const { dataset, demo } = surveillance
+  const labelOf = productLabelOf(useObservationCatalogue().data, dataset.dataset_id)
   const { can } = useAuth()
   const canSignals = can('signals.read')
   const episodesQ = useEpisodes(episodesQuery(dataset))
@@ -388,8 +409,8 @@ function FocusCards({ surveillance }: { surveillance: Surveillance }) {
             <Link href={episodeHref(e, demo)} className={styles.clamp}>
               <span title={e.entity_label}>{e.entity_label}</span>
             </Link>
-            <span className={styles.mutedClamp} title={seriesLabel(dataset, e.product_key, e.price_type)}>
-              {seriesLabel(dataset, e.product_key, e.price_type)}
+            <span className={styles.mutedClamp} title={seriesLabel(dataset, e.product_key, e.price_type, labelOf(e.product_key))}>
+              {seriesLabel(dataset, e.product_key, e.price_type, labelOf(e.product_key))}
             </span>
             <span className={styles.focusMeta}>
               <span className={styles.focusR} data-direction={e.cumulative_pct > 0 ? 'up' : e.cumulative_pct < 0 ? 'down' : undefined}>
@@ -402,6 +423,8 @@ function FocusCards({ surveillance }: { surveillance: Surveillance }) {
         {!leadsReady && <li className={styles.focusCard} aria-busy="true"><Skeleton shape="block" height="4.5rem" /></li>}
         {leads.map((s) => {
           const href = signalHref(s, dataset.dataset_id, demo)
+          // Built from the signal's own fields, not its stored title (web9).
+          const line = signalLine(s, labelOf(s.product_key))
           return (
             <li key={`s-${s.id}`} className={styles.focusCard} data-kind="signal">
               <span className={styles.focusKind}>
@@ -411,11 +434,11 @@ function FocusCards({ surveillance }: { surveillance: Surveillance }) {
               </span>
               {href ? (
                 <Link href={href} className={styles.clamp2}>
-                  <span title={s.title}>{s.title}</span>
+                  <span title={line}>{line}</span>
                 </Link>
               ) : (
-                <span className={styles.clamp2} title={s.title}>
-                  {s.title}
+                <span className={styles.clamp2} title={line}>
+                  {line}
                 </span>
               )}
               <span className={styles.focusMeta}>
@@ -458,6 +481,7 @@ function uzexHref({ dataset, demo }: Surveillance): string {
 
 function EpisodesPanel({ surveillance, freshness }: { surveillance: Surveillance; freshness: FreshnessOut | undefined }) {
   const { dataset, demo } = surveillance
+  const labelOf = productLabelOf(useObservationCatalogue().data, dataset.dataset_id)
   const stale = freshness?.status === 'stale'
   const episodesQ = useEpisodes(episodesQuery(dataset))
   const columns: TableColumn<Episode>[] = [
@@ -470,8 +494,8 @@ function EpisodesPanel({ surveillance, freshness }: { surveillance: Surveillance
           <Link href={episodeHref(e, demo)} className={styles.clamp}>
             <span title={e.entity_label}>{e.entity_label}</span>
           </Link>
-          <span className={styles.mutedClamp} title={seriesLabel(dataset, e.product_key, e.price_type)}>
-            {seriesLabel(dataset, e.product_key, e.price_type)}
+          <span className={styles.mutedClamp} title={seriesLabel(dataset, e.product_key, e.price_type, labelOf(e.product_key))}>
+            {seriesLabel(dataset, e.product_key, e.price_type, labelOf(e.product_key))}
           </span>
         </span>
       ),
@@ -540,6 +564,7 @@ function EpisodesPanel({ surveillance, freshness }: { surveillance: Surveillance
 
 function LeadsPanel({ surveillance }: { surveillance: Surveillance }) {
   const { dataset, demo } = surveillance
+  const labelOf = productLabelOf(useObservationCatalogue().data, dataset.dataset_id)
   const { can } = useAuth()
   const allowed = can('signals.read')
   const leadsQ = useSignals(allowed ? leadsQuery(dataset) : null)
@@ -579,15 +604,16 @@ function LeadsPanel({ surveillance }: { surveillance: Surveillance }) {
           {leads.map((s) => {
             const href = signalHref(s, dataset.dataset_id, demo)
             const open = cases.byKey.get(s.signal_key)
+            const line = signalLine(s, labelOf(s.product_key))
             return (
               <li key={s.id} className={styles.lead}>
                 {href ? (
                   <Link href={href} className={styles.clamp2}>
-                    <span title={s.title}>{s.title}</span>
+                    <span title={line}>{line}</span>
                   </Link>
                 ) : (
-                  <span className={styles.clamp2} title={s.title}>
-                    {s.title}
+                  <span className={styles.clamp2} title={line}>
+                    {line}
                   </span>
                 )}
                 <span className={styles.leadMeta}>

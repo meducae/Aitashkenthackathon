@@ -657,6 +657,21 @@ export default function EntityPage() {
       </>,
     )
   }
+  if (historyQ.error instanceof ApiProblem && historyQ.error.code === 'unknown_product_key') {
+    // An old link (a bookmark, a shared URL) can carry a product key from an earlier snapshot: the source re-keyed its
+    // products (uzex.uz moved to contract-level keys), so this unit has no rows under that key now. Not a load error.
+    return frame(
+      <>
+        {heading}
+        <EmptyState
+          icon="layer"
+          title="Tovar joriy snapshotda yo‘q"
+          description="Havola eski snapshotdagi tovar kalitiga olib keladi: bu korxonaning shu tovar bo‘yicha qatorlari joriy maʼlumotlarda yo‘q. Tovarni birliklar ro‘yxatidan qayta tanlang."
+          action={<Link href={scopeHref({ dataset: datasetId, product: null, eval: mode.synthetic })}>Birliklar ro‘yxati</Link>}
+        />
+      </>,
+    )
+  }
   if (historyQ.isError || !h) {
     return frame(
       <>
@@ -673,7 +688,7 @@ export default function EntityPage() {
 
   const posted = h.series_kind === 'posted'
   const productLabel = ds?.product_keys.find((k) => k.product_key === productKey)
-  const productName = productLabel?.spec_label ?? productLabel?.label ?? h.product_key
+  const productName = productLabel?.label ?? h.product_key // Uzbek Latin; spec_label is the source's own text
   const caseParam = params.get('case')
   // Decision 16: an entry into the hypotheses workspace. A view opened from a case links back to it; otherwise a case
   // is opened only after the entry's confirmation, fixed to this history's data class and observed period.

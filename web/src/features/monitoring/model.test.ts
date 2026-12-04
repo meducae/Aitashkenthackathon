@@ -8,6 +8,7 @@ import {
   lastObservation,
   freshnessStatus,
   monitoringSelection,
+  signalLine,
   seriesLabel,
   signalHref,
   surveillancePool,
@@ -71,5 +72,42 @@ describe('monitoring model', () => {
     expect(seriesLabel(ds, product.product_key, price.price_type)).toBe(`${product.label} · ${price.label_uz}`)
     expect(seriesLabel(ds, 'unknown', null)).toBe('unknown')
     expect(seriesLabel(ds, null)).toBe('')
+  })
+
+  it('builds a signal’s line from its own fields: kind, price type, measure with its span, seller and Uzbek product (web9)', () => {
+    const stored = 'Keskin narx o‘sishi 34,93% — TRIMARD BIZNES МЧЖ · Сжиженный газ углеродный марки ПБТ · maksimal narx'
+    const base = { ...signal(), title: stored, entity_label: 'TRIMARD BIZNES МЧЖ', price_type: 'range_max', product_key: 'lpg~1d230f7a' }
+    const label = 'Suyultirilgan gaz · uglerodniy marki PBT (propan-butan texnicheskiy)'
+    const sudden = (previous: string) =>
+      signalLine(
+        { ...base, kind: 'sudden_price_increase', start_date: '2026-11-17', end_date: '2026-11-17', observed: { change_pct: 34.9327, previous_date: previous } },
+        label,
+      )
+    // One day between the compared dates: «bir kunda»; across a weekend: the dates themselves.
+    expect(sudden('2026-11-16')).toBe(`Keskin narx o‘sishi, maksimal narx +34,93% bir kunda — TRIMARD BIZNES МЧЖ · ${label}`)
+    expect(sudden('2026-11-14')).toBe(`Keskin narx o‘sishi, maksimal narx +34,93% 14.11.2026–17.11.2026 — TRIMARD BIZNES МЧЖ · ${label}`)
+    const persistent = signalLine(
+      {
+        ...base,
+        kind: 'persistent_price_increase',
+        entity_label: 'ООО " INTERNEFT"',
+        start_date: '2026-11-27',
+        end_date: '2026-12-01',
+        observed: { increases: 3, cumulative_pct: 26.3987, before_date: '2026-11-26' },
+      },
+      'Suyultirilgan gaz · propan-butan texnicheskiy',
+    )
+    expect(persistent).toBe('Barqaror narx o‘sishi, maksimal narx 3 marta, jami +26,40%, 26.11.2026–01.12.2026 — ООО " INTERNEFT" · Suyultirilgan gaz · propan-butan texnicheskiy')
+    // The stored title (the source's Russian product label) never shows.
+    expect(sudden('2026-11-16')).not.toContain('Сжиженный')
+  })
+
+  it('names an episode’s product with the catalogue’s Uzbek label when it has one, else the dataset’s own (web9)', () => {
+    const dataset = DATASETS[0]
+    const key = dataset.products[0].product_key
+    const own = dataset.products[0].label
+    expect(seriesLabel(dataset, key, null, 'Shakar · TS-2')).toBe('Shakar · TS-2')
+    expect(seriesLabel(dataset, key, null)).toBe(own)
+    expect(seriesLabel(dataset, key, null, undefined)).toBe(own)
   })
 })
