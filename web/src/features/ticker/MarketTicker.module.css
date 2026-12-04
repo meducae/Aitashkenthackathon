@@ -11,7 +11,7 @@
   padding: var(--tz-space-1);
   background: var(--tz-color-surface);
   border: var(--tz-border-width) solid var(--tz-color-border);
-  border-radius: var(--tz-radius-sm); /* a panel of the terminal layout (TerminalLayout .panel) */
+  border-radius: var(--tz-radius-lg); /* rounder than a panel: the strip is one object of its own (the user's order) */
   font-variant-numeric: tabular-nums;
 }
 
@@ -129,9 +129,24 @@ button.body:focus-visible {
 }
 
 .price {
+  display: inline-block;
   font: var(--tz-type-numeric);
   color: var(--tz-color-ink);
   border-radius: var(--tz-radius-xs);
+  /* The value eases in when it first renders or changes (a new key), once, never looping. */
+  animation: priceIn var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+@keyframes priceIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .unit {
@@ -141,7 +156,9 @@ button.body:focus-visible {
 
 /* A new observation (latest.ref changed): one restrained tint in and out, nothing under reduced motion. */
 .price[data-new] {
-  animation: newObservation var(--tz-motion-chart) var(--tz-ease-standard) 2 alternate;
+  animation:
+    priceIn var(--tz-motion-panel) var(--tz-ease-standard),
+    newObservation var(--tz-motion-chart) var(--tz-ease-standard) 2 alternate;
 }
 
 @keyframes newObservation {
@@ -195,6 +212,16 @@ button.body:focus-visible {
   stroke: var(--tz-chart-line);
   stroke-width: 1.25;
   stroke-linejoin: round;
+  /* Drawn in once from its start (pathLength 1), then still. */
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: sparkDraw var(--tz-motion-chart) var(--tz-ease-standard) forwards;
+}
+
+@keyframes sparkDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .band {
@@ -268,4 +295,56 @@ button.body:focus-visible {
   border: var(--tz-border-width) solid var(--tz-color-border);
   border-radius: var(--tz-radius-sm);
   color: var(--tz-color-ink-2);
+}
+
+/* The moving strip: a viewport that clips, and a track of two identical copies moved by half its width, so the loop
+   has no seam. It pauses while the pointer is over it, while focus is inside it, and with its pause button. */
+.viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.marquee {
+  display: flex;
+  width: max-content;
+  animation: tickerLoop var(--marquee-duration, 60s) linear infinite;
+}
+
+.viewport:hover .marquee,
+.viewport:focus-within .marquee,
+.marquee[data-paused] {
+  animation-play-state: paused;
+}
+
+.copy {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: var(--tz-space-4);
+  padding-inline-end: var(--tz-space-4);
+}
+
+@keyframes tickerLoop {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee,
+  .price,
+  .price[data-new],
+  .line {
+    animation: none;
+  }
+
+  .line {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
 }
