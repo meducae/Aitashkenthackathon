@@ -4,7 +4,7 @@
  * (GET /market-dna/decision-history, directive 06 frame 4) and its latest DNA profiles (GET /market-dna/{entity_id}).
  * Every figure on the screens comes from these responses; the client only formats.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiProblem, getJson, rawFetch } from '../../api/client'
 import type { components } from '../../api/generated/openapi'
 
@@ -115,16 +115,17 @@ export function useExplanation(id: string | undefined) {
   })
 }
 
-/** GET /price-explanations: a dataset's stored runs, newest first (read-only, market.read). */
-export function useStoredExplanations(datasetId: string | null) {
-  return useQuery({
-    queryKey: dnaKeys.storedExplanations(datasetId ?? ''),
-    queryFn: () =>
-      getJson<{ items: ExplanationSummaryOut[]; total: number | null }>(
-        `/api/v1/price-explanations?${new URLSearchParams({ dataset_id: datasetId ?? '', limit: '10' })}`,
-      ),
-    enabled: Boolean(datasetId),
-    retry,
+/** GET /price-explanations: each dataset's stored runs, newest first (read-only, market.read). */
+export function useStoredExplanations(datasetIds: readonly string[]) {
+  return useQueries({
+    queries: datasetIds.map((datasetId) => ({
+      queryKey: dnaKeys.storedExplanations(datasetId),
+      queryFn: () =>
+        getJson<{ items: ExplanationSummaryOut[]; total: number | null }>(
+          `/api/v1/price-explanations?${new URLSearchParams({ dataset_id: datasetId, limit: '10' })}`,
+        ),
+      retry,
+    })),
   })
 }
 
