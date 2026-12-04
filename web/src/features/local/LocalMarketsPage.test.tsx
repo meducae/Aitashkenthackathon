@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ObservationDatasetOut } from '../../api/generated/contracts'
@@ -16,8 +17,33 @@ configure({ asyncUtilTimeout: 5000 })
 
 // jsdom has no canvas; the chart host renders its accessible name only. jsdom has no WebGL either, so the map area
 // takes its no-WebGL path and the dated table carries the selection (the fallback under test).
+// The chart's option is built (with a neutral theme) so each data point with a period becomes a button that calls the
+// chart's click handler, as a click on that point would.
 vi.mock('../../charts/Chart', () => ({
-  Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
+  Chart: ({
+    ariaLabel,
+    build,
+    events,
+  }: {
+    ariaLabel: string
+    build?: (theme: unknown, base: object, size: unknown) => { series?: { data?: unknown[] }[] }
+    events?: { click?: (params: unknown) => void }
+  }) => {
+    const theme = { textMuted: '', axis: '', grid: '', text: '', roles: { primary: '' } }
+    const data = build?.(theme, {}, { width: 600, height: 200 })?.series?.[0]?.data ?? []
+    const points = data.filter((d): d is { period: string } => typeof d === 'object' && d !== null && 'period' in d)
+    return (
+      <div role="img" aria-label={ariaLabel}>
+        {events?.click
+          ? points.map((d) => (
+              <button key={d.period} type="button" onClick={() => events.click?.({ data: d })}>
+                {`nuqta ${d.period}`}
+              </button>
+            ))
+          : null}
+      </div>
+    )
+  },
 }))
 
 // The hypotheses entry in the evidence sheet reads permissions; none by default (the entry stays hidden).
@@ -171,6 +197,26 @@ describe('LocalMarketsPage', () => {
     expect(calls.filter((u) => u.pathname.endsWith('/sources/lineage')).every((u) => u.searchParams.get('dataset_id') === 'narxstat_weekly')).toBe(true)
   })
 
+  it('keeps the exact difference in a tooltip beside the rounded one, and a chart point opens that week', async () => {
+    stubApi(api())
+    renderAt('/hududlar?tuman=1726290')
+    const sheet = await screen.findByRole('article', { name: 'Shakar, Yashnobod' })
+    const line = within(sheet).getByText(/^Farq:/)
+    const rounded = within(line).getByText('−83')
+    // By keyboard, as a reader would reach it: from Mezon's «Dalilni ochish» in the sheet's header, Tab to the figure.
+    const user = userEvent.setup()
+    const open = await within(sheet).findByRole('button', { name: 'Dalilni ochish' })
+    act(() => open.focus())
+    for (let i = 0; i < 6 && document.activeElement !== rounded; i++) await user.tab()
+    expect(document.activeElement).toBe(rounded)
+    expect((await screen.findByRole('tooltip')).textContent).toContain('Aniq: −83,333333333334 so‘m/kg')
+    await user.keyboard('{Escape}')
+    // A point of the chart chooses its week, as the date strip does: the frame moves and the evidence follows.
+    fireEvent.click(within(sheet).getByRole('button', { name: 'nuqta 2026-11-16' }))
+    await waitFor(() => expect(where().get('frame')).toBe('2026-11-16'))
+    await waitFor(() => expect(plain(within(screen.getByRole('article', { name: 'Shakar, Yashnobod' })).getByText('13 000', { exact: false }).textContent)).toBe('13 000'))
+  })
+
   it('opens Yashnobod’s evidence: −83 so‘m from the service, checked against both source rows', async () => {
     stubApi(api())
     renderAt('/hududlar?tuman=1726290')
@@ -180,8 +226,9 @@ describe('LocalMarketsPage', () => {
     const change = within(sheet).getByText(/oldingi kuzatuv 18-noyabr 2026/).closest('p')!
     // Seen: «▼ −83 so‘m · oldingi kuzatuv 18-noyabr 2026»; heard: «pasayish, −83 so‘m/kg».
     expect(plain(change.textContent)).toBe('▼ −83 so‘mpasayish, −83 so‘m/kg · oldingi kuzatuv 18-noyabr 2026')
-    expect(plain(within(sheet).getByText(/Aniq farq/).textContent)).toBe(
-      'Aniq farq: −83,333333333334 so‘m/kg (manba qatorlaridan qayta hisoblangan); butun so‘mgacha yaxlitlangan, yarmi juft songa.',
+    // One rule across the sheet: whole so‘m, half to even (lib/format); the exact text is in the tooltip.
+    expect(plain(within(sheet).getByText(/^Farq:/).textContent)).toBe(
+      'Farq: −83 so‘m/kg (manba qatorlaridan qayta hisoblangan); butun so‘mgacha yaxlitlangan, yarmi juft songa.',
     )
     // Both stored rows: file, line, sha256 and the verbatim narx_som text.
     await within(sheet).findByText('narxtahlil-2026-11-25.csv')
@@ -192,7 +239,7 @@ describe('LocalMarketsPage', () => {
     const check = within(sheet).getByText(/Farq shu ikki manba satridan olingan/).closest('p')!
     expect(check.dataset.agrees).toBe('true')
     expect(plain(check.textContent)).toBe(
-      'Farq shu ikki manba satridan olingan: 4515-satr 12916.666666666666 − 4522-satr 13000 = −83.333333333334 so‘m/kg.',
+      'Farq shu ikki manba satridan olingan: 4515-satr 12916.666666666666 − 4522-satr 13000 = −83 so‘m/kg.',
     )
     const chart = within(sheet).getAllByRole('img').find((el) => el.getAttribute('aria-label')?.startsWith('Shakar, Yashnobod'))
     expect(plain(chart?.getAttribute('aria-label'))).toBe('Shakar, Yashnobod: 11-noyabr 13 000, 18-noyabr 13 000, 25-noyabr 12 917 so‘m/kg')

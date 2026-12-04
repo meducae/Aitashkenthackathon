@@ -48,14 +48,6 @@ export function exactText(value: string): string {
   return m ? formatDecimalString(value, m[1]?.length ?? 0) : value.replace(/^-/, '−')
 }
 
-/**
- * An exact decimal in the notation of the source rows it is computed from, for an equation beside their verbatim text:
- * every digit and the point kept; only the minus sign is typographic.
- */
-export function sourceText(value: string): string {
-  return value.replace(/^-/, '−')
-}
-
 export const DIRECTION_MARK: Record<DisplayChange['direction'], string> = { up: '▲', down: '▼', flat: '=' }
 export const DIRECTION_WORD: Record<DisplayChange['direction'], string> = { up: 'o‘sish', down: 'pasayish', flat: 'o‘zgarmagan' }
 

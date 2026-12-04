@@ -205,6 +205,7 @@ export function RegionLevel({
               series={series}
               period={period}
               sourceUrl={dataset.source_url}
+              onSelectPeriod={onSelectPeriod}
             />
             <DemoPath productKey={productKey} productLabel={shortProduct} />
           </aside>
