@@ -474,11 +474,24 @@
 
 /* ---------------------------------------------------------------- tools */
 
-/* the run's tool steps as a strip: each step's left edge carries its state */
+/* the run's activity (directive 15 §18): the live status, then a compact timeline of the real steps that folds to
+   its heading; each step's left edge carries its state */
+.activity {
+  display: grid;
+  gap: var(--tz-space-1);
+}
+
+.activityPhase {
+  min-height: 1.25rem; /* the line keeps its height when the run ends, so the canvas does not move */
+  margin: 0;
+  color: var(--tz-color-ai);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+}
+
 .tools {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--tz-space-2);
+  gap: var(--tz-space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -486,16 +499,24 @@
 
 .tool {
   display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr);
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
   align-items: center;
   column-gap: var(--tz-space-2);
   row-gap: 2px;
-  padding: var(--tz-space-2);
+  padding: var(--tz-space-1) var(--tz-space-2);
   color: var(--tz-color-ink-2);
   font-size: var(--tz-text-sm);
-  background: var(--tz-color-surface-sunken);
   border-left: 2px solid var(--tz-color-ai);
-  border-radius: var(--tz-radius-xs);
+}
+
+.toolPhase {
+  color: var(--tz-color-ink-3);
+}
+
+.toolSource {
+  grid-column: 2 / -1;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
 }
 
 .tool[data-status='succeeded'] {
@@ -523,7 +544,7 @@
 }
 
 .toolName {
-  grid-column: 2;
+  grid-column: 2 / -1;
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 0;
@@ -534,7 +555,8 @@
 }
 
 .toolMeta {
-  grid-column: 2;
+  grid-column: 3;
+  grid-row: 1;
   font-size: var(--tz-text-xs);
   font-variant-numeric: tabular-nums;
 }

@@ -219,11 +219,7 @@ function RunFooter({ run }: { run: LiveRun }) {
       </p>
     )
   }
-  return (
-    <p className={styles.runMeta} role="status">
-      {run.status === 'connecting' ? 'So‘rov yuborilmoqda…' : `Tahlil davom etmoqda${run.model ? ` (${run.model})` : ''}…`}
-    </p>
-  )
+  return null // while the run is active its status line is the activity timeline's (ToolRows)
 }
 
 function ScopeLine({ state }: { state: SessionState | undefined }) {
@@ -465,7 +461,7 @@ export default function AnalystPage() {
                 <span className={styles.muted}>{shown.mode === 'deep' ? MODE_LABELS.deep : 'Savol'}</span>
                 <h2 className={styles.turnQuestion}>{shown.question}</h2>
               </header>
-              {shown.live ? <ToolRows tools={shown.live.tools} /> : null}
+              {shown.live ? <ToolRows run={shown.live} /> : null}
               <BlockActionsProvider value={{ ask: (q, sel) => void ask(q, sel), canAsk }}>
                 {shown.blocks.length > 0 ? (
                   <Canvas blocks={shown.blocks} selected={current.block} onSelect={pickBlock} streaming={shown.live ? isActive(shown.live) : false} />
