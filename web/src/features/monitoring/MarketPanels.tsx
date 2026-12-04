@@ -11,6 +11,7 @@ import { Disclosure, ErrorState, Notice, Select, Skeleton } from '../../design-s
 import { Panel, Region } from '../../design-system/layout'
 import { formatDate } from '../../lib/format'
 import { ProductDynamics } from '../goods/ProductDynamics'
+import { useRegionPriceType } from '../local/api'
 import { RegionMap } from '../local/RegionMap'
 import { productIdOf } from '../local/model'
 import { ResultLimitations } from '../shared/ResultLimitations'
@@ -38,8 +39,10 @@ export function MarketPanels({ productKey, onProductChange, productSelect = true
   useEffect(() => {
     if (missing && key) rewrite(key.product_key)
   }, [missing, key])
+  // The product's own region price type: a product published by district only is never asked for region rows (no 422).
+  const own = useRegionPriceType(source?.dataset, key?.product_key ?? null)
   const regionsQ = useRegions(
-    source && key ? { dataset_id: source.dataset.dataset_id, product_key: key.product_key, price_type: source.priceType } : null,
+    source && key && own.priceType ? { dataset_id: source.dataset.dataset_id, product_key: key.product_key, price_type: own.priceType } : null,
   )
 
   if (catalogueQ.isPending) {
@@ -74,7 +77,13 @@ export function MarketPanels({ productKey, onProductChange, productSelect = true
   const sourceName = key.source_label && key.source_label !== key.label ? key.source_label : null
 
   let map: React.ReactNode
-  if (regionsQ.isPending) {
+  if (!own.pending && !own.priceType) {
+    map = (
+      <Notice tone="info" title="Faqat tuman darajasida">
+        Manba bu mahsulotni hududlar bo‘yicha emas, faqat tumanlar bo‘yicha e’lon qiladi: hududlar xaritasi yo‘q.
+      </Notice>
+    )
+  } else if (own.pending || regionsQ.isPending) {
     map = <Skeleton shape="block" height="26rem" />
   } else if (regionsQ.isError && !result) {
     map = (
