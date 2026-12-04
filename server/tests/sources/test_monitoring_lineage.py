@@ -4,11 +4,15 @@ monitoring page now gives its row back, parsed again from the stored page (never
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import duckdb
 import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from xray.core.objectstore import LocalObjectStore
 from xray.modules.sources import ingest
@@ -27,7 +31,9 @@ PAGE = (
 
 
 @pytest.fixture(scope="module")
-def built(engine: Any) -> Any:
+def built(engine: Any) -> Iterator[Any]:
+    """The page is ingested and a snapshot built for this module only: both are removed afterwards, so the shared test
+    database's later builds (test_observations_api and others) never see the synthetic contract."""
     settings = get_settings().model_copy(update={"registry_dir": None})
     store = LocalObjectStore(settings.objects_dir)
     with engine.begin() as conn:
@@ -37,7 +43,24 @@ def built(engine: Any) -> Any:
         )
         if created or row.status == "received":
             ingest.ingest_file(conn, store, row.id)
-    return build_snapshot(engine, promote=False, settings=settings)
+    result = build_snapshot(engine, promote=False, settings=settings)
+    try:
+        yield result
+    finally:
+        with engine.begin() as conn:
+            params = {"id": row.id}
+            conn.execute(text("DELETE FROM src.ingestion_errors WHERE source_file_id = :id"), params)
+            conn.execute(text("DELETE FROM src.ingestion_runs WHERE :id = ANY(file_ids)"), params)
+            conn.execute(text("DELETE FROM src.source_files WHERE id = :id"), params)
+        try:
+            with engine.begin() as conn:
+                conn.execute(
+                    text("DELETE FROM ana.snapshots WHERE id = :s AND NOT is_current"),
+                    {"s": result.snapshot_id},
+                )
+        except IntegrityError:
+            pass  # referenced elsewhere: a non-current snapshot no later build reads
+        Path(result.path).unlink(missing_ok=True)
 
 
 def test_a_monitoring_observation_gives_back_its_page_row(engine: Any, built: Any) -> None:
