@@ -3,18 +3,22 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+import duckdb
 from sqlalchemy import Connection, select
 
 from xray.contracts.analytics import AnalyticsContext
 from xray.contracts.dna import ExplanationOut, ExplanationRequest, FactorOut
-from xray.core.errors import NotFound, UnprocessableData
+from xray.core.errors import NotFound, ServiceUnavailable, UnprocessableData
 from xray.core.ids import uuid7
 from xray.db.schema import ana
 from xray.modules.explanation.engine import Explanation, explain
 from xray.modules.market_dna.service import parameter_set
+from xray.modules.observations.units import published_units, to_published
+from xray.warehouse.access import current_snapshot, open_snapshot
 
 R = ana.explanation_runs
 F = ana.explanation_factors
@@ -71,8 +75,22 @@ def create(
 ) -> ExplanationOut:
     e = explain(ctx, req)
     e.out.dna_parameter_set_id = _dna_set(conn, ctx, req, e)
-    store(conn, e, created_by)
-    return e.out
+    store(conn, e, created_by)  # stored as computed, in the snapshot's unit
+    return in_published_unit(e.out, ctx.duck())
+
+
+def in_published_unit(out: ExplanationOut, con: duckdb.DuckDBPyConnection | None) -> ExplanationOut:
+    """The run as screens show it: a retail series in its source's own unit (observations/units.py), the same unit as
+    /monitoring and /tovarlar. Only base_price and unit_label change: the path is in log terms and every level on the
+    page is base_price · e^log. The stored run, the engine and exchange series are untouched."""
+    if con is None or out.base_price is None:
+        return out
+    dataset_id = out.context.dataset_id
+    unit = published_units(con, [dataset_id]).get((dataset_id, out.product_key))
+    shown = to_published(Decimal(repr(out.base_price)), unit) if unit else None
+    if unit is None or shown is None:
+        return out
+    return out.model_copy(update={"base_price": float(shown), "unit_label": unit.label})
 
 
 def _dna_set(conn: Connection, ctx: AnalyticsContext, req: ExplanationRequest, e: Explanation) -> str | None:
@@ -119,4 +137,14 @@ def get(conn: Connection, run_id: UUID) -> ExplanationOut:
         )
         for f in factors
     ]
-    return ExplanationOut.model_validate(body)
+    out = ExplanationOut.model_validate(body)
+    try:  # the current snapshot says which unit the series' source publishes; without one the run reads as stored
+        snapshot_id, path = current_snapshot()
+        con = open_snapshot(snapshot_id, path) if snapshot_id and path else None
+    except ServiceUnavailable:
+        con = None
+    try:
+        return in_published_unit(out, con)
+    finally:
+        if con is not None:
+            con.close()
