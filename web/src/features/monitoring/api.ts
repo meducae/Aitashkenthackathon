@@ -91,6 +91,16 @@ export function useSurveillanceSummary(request: { dataset_id: string; scope: Sur
   })
 }
 
+/** Exchange contracts ranked on one comparable window, the dataset's last two trading days (GET /surveillance/movers). */
+export function useSurveillanceMovers(request: { dataset_id: string; scope: SurveillanceScope; limit: number } | null) {
+  return useQuery({
+    queryKey: ['surveillance', 'movers', request] as const,
+    queryFn: () => getJson<components['schemas']['SurveillanceMovers']>('/api/v1/surveillance/movers', { ...request }),
+    enabled: request !== null,
+    staleTime: 60_000,
+  })
+}
+
 /** How fresh each dataset of the current snapshot is, per data class (GET /sources/data-freshness; sources.read). */
 export function useDataFreshness(enabled: boolean) {
   return useQuery({

@@ -124,6 +124,24 @@ const routes: Handler = (url) => {
     return { body: url.searchParams.get('product_id') ? [QUOTES, NARXSTAT] : [QUOTES, NARXSTAT] }
   }
   if (p.endsWith('/surveillance/events')) return { body: { items: [], total: 0, limit: 5, offset: 0 } }
+  if (p.endsWith('/surveillance/movers')) {
+    return {
+      body: {
+        dataset_id: url.searchParams.get('dataset_id'),
+        data_class: 'observed_public',
+        as_of: '2026-12-02',
+        scope: 'all',
+        scope_label: 'Barcha birja shartnomalari',
+        scope_basis: 'Joriy oynadagi barcha shartnomalar',
+        window: { from_date: null, to_date: null, basis: 'Oxirgi ikki savdo kuni' },
+        ranked: 0,
+        left_out: 0,
+        guarded: 0,
+        rises: [],
+        falls: [],
+      },
+    }
+  }
   if (p.endsWith('/surveillance/summary')) {
     const basket = url.searchParams.get('scope') === 'social_basket'
     return {

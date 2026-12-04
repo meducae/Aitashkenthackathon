@@ -42,6 +42,7 @@ import { LazyMonitoringMap3D } from '../local/spatial/LazyMonitoringMap3D'
 import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
 import { Observation } from './Observation'
+import { ExchangeMovers } from './ExchangeMovers'
 import { Queue } from './Queue'
 import { ScopeLine } from './ScopeLine'
 import { SelectionRow } from './SelectionRow'
@@ -214,6 +215,8 @@ export default function MonitoringPage() {
         <Suspense fallback={null}>
           <TopMovers />
         </Suspense>
+        {/* Exchange contracts ranked on their own one window (surveillance), beside the read model's movers above. */}
+        {surveillance && <ExchangeMovers dataset={surveillance.dataset} demo={surveillance.demo} scope={scope} />}
         {surveillance && <FocusCards surveillance={surveillance} />}
         <PageGrid>
           <Region span={12}>

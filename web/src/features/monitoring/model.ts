@@ -78,6 +78,11 @@ export function leadMember(event: QueueEvent): QueueEvent['members'][number] | u
   return [...event.members].sort((a, b) => b.cumulative_pct - a.cumulative_pct)[0]
 }
 
+/** A ranked contract's series on the UZEX page (its seller, product and price type). */
+export function moverHref(row: { entity_id: string; product_key: string; price_type: string }, datasetId: string, synthetic: boolean): string {
+  return seriesPath(row.entity_id, { dataset: datasetId, product: row.product_key, price_type: row.price_type }, synthetic)
+}
+
 /** The evidence of an event: its lead member's series with the episode chosen (the UZEX signal and evidence page). */
 export function eventHref(event: QueueEvent, synthetic: boolean): string | null {
   const lead = leadMember(event)
