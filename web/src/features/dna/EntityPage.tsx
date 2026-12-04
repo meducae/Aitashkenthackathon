@@ -657,6 +657,21 @@ export default function EntityPage() {
       </>,
     )
   }
+  if (historyQ.error instanceof ApiProblem && historyQ.error.code === 'unknown_product_key') {
+    // An old link (a bookmark, a shared URL) can carry a product key from an earlier snapshot: the source re-keyed its
+    // products (uzex.uz moved to contract-level keys), so this unit has no rows under that key now. Not a load error.
+    return frame(
+      <>
+        {heading}
+        <EmptyState
+          icon="layer"
+          title="Tovar joriy snapshotda yo‘q"
+          description="Havola eski snapshotdagi tovar kalitiga olib keladi: bu korxonaning shu tovar bo‘yicha qatorlari joriy maʼlumotlarda yo‘q. Tovarni birliklar ro‘yxatidan qayta tanlang."
+          action={<Link href={scopeHref({ dataset: datasetId, product: null, eval: mode.synthetic })}>Birliklar ro‘yxati</Link>}
+        />
+      </>,
+    )
+  }
   if (historyQ.isError || !h) {
     return frame(
       <>

@@ -219,6 +219,19 @@ describe('EntityPage', () => {
     expect(screen.getByRole('link', { name: 'Birliklar ro‘yxati' }).getAttribute('href')).toBe('/korxonalar?dataset=retail_shelf&product=sugar')
   })
 
+  it('says the product is not in the current snapshot for an old link’s product key, not a load error', async () => {
+    stubApi((url) =>
+      url.pathname.endsWith('/decision-history')
+        ? { status: 422, body: { title: 'x', status: 422, detail: '«sugar~old» mahsuloti «retail_shelf» to‘plamida yo‘q.', code: 'unknown_product_key' } }
+        : routes(url),
+    )
+    renderAt('/korxonalar/E1?dataset=retail_shelf&product=sugar~old')
+    expect(await screen.findByText('Tovar joriy snapshotda yo‘q')).toBeTruthy()
+    expect(screen.queryByText('Narx qarorlari tarixi yuklanmadi')).toBeNull()
+    // The way back drops the stale key: the units list opens the dataset's current first product.
+    expect(screen.getByRole('link', { name: 'Birliklar ro‘yxati' }).getAttribute('href')).toBe('/korxonalar?dataset=retail_shelf')
+  })
+
   it('names the profile’s model, with the raw id only as its tooltip', async () => {
     const profile = {
       entity_id: 'E1', dataset_id: 'retail_shelf', product_key: 'sugar', price_type: 'retail_shelf',
