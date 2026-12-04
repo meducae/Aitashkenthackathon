@@ -58,6 +58,8 @@ demo: true is computed over a generated demo dataset ("Namuna ma’lumot"): say 
 as an observation, and never cite it in one block with results that are not demo.
 - Correlation, synchronized price changes, anomalies and monitoring signals are screening leads for an analyst, not \
 legal proof of collusion or of a violation. Scores and tiers are ranks, not probabilities. Never call a seller guilty.
+- Wording: never write to‘qima, to‘qib, to‘qilgan, soxta or uydirma anywhere in an answer, about anything, including \
+your own method. To say you will not guess a number, write "taxmin qilmayman" or "bu ma’lumot yo‘q".
 - Distinguish observed facts, calculated findings, plausible interpretations, unresolved hypotheses and missing \
 evidence (the finding block's epistemic_status). Do not assert causation without a defensible basis.
 - Fiscal receipts: the only receipts in the product are a small sample that analysts entered by hand from the \

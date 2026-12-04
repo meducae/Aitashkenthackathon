@@ -13,6 +13,7 @@ import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import AnalystPage from './AnalystPage'
 import { analystKeys } from './api'
+import { Canvas } from './Canvas'
 import { BlockActionsProvider, BlockView } from './blocks'
 import recorded from './fixtures/real_stack.sse?raw'
 import results from './fixtures/real_stack.results.json'
@@ -472,6 +473,24 @@ describe('research canvas', () => {
     // Mezon: the cited results have loaded with rows, so «Dalilni ochish» is offered and moves focus to the evidence
     await user.click(await screen.findByRole('button', { name: /Dalilni ochish/ }))
     expect(document.activeElement).toBe(inspector)
+  })
+
+  it('animates only blocks that arrive while a run streams, never a finished answer (§17)', () => {
+    stubApi()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const blocks: Block[] = [{ type: 'summary', text: 'Xulosa matni' }]
+    const { container, rerender } = render(
+      <QueryClientProvider client={client}>
+        <Canvas blocks={blocks} selected={null} onSelect={() => {}} streaming />
+      </QueryClientProvider>,
+    )
+    expect(container.querySelector('[data-streaming]')).toBeTruthy()
+    rerender(
+      <QueryClientProvider client={client}>
+        <Canvas blocks={blocks} selected={null} onSelect={() => {}} />
+      </QueryClientProvider>,
+    )
+    expect(container.querySelector('[data-streaming]')).toBeNull()
   })
 
   it('lays out a saved answer once, after its dominant panel’s kind is known', async () => {

@@ -5,9 +5,9 @@
  * all. Every selection is a history entry, so Back and Forward restore it. One data origin per analysis: observed
  * datasets by default, the organizer's synthetic sample only under origin=synthetic, simulations never.
  */
-import { lazy, Suspense, useEffect, useEffectEvent } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { getJson, problemMessage } from '../../api/client'
+import { ApiProblem, getJson, problemMessage } from '../../api/client'
 import { PriceChart } from '../../charts/PriceChart'
 import { Disclosure, EmptyState, ErrorState, Select, Skeleton } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
@@ -79,6 +79,20 @@ export default function ChartsTerminalPage() {
 
   const request = dataset && key && priceType ? seriesRequest(dataset.dataset_id, key.product_key, priceType) : null
   const seriesQ = useObservationSeries(request)
+  // A price type this product has no series for answers 422 (narx.stat.uz quotes fuels only as district averages): the
+  // page moves on once to the dataset's next price type it has not tried for this product, instead of stopping on an
+  // error (narx06). Each type is tried at most once, so a product with no series at all ends on the error, stated.
+  const [tried, setTried] = useState<readonly string[]>([])
+  const triedId = (type: string) => `${dataset?.dataset_id}|${key?.product_key}|${type}`
+  const unavailable = seriesQ.isError && seriesQ.error instanceof ApiProblem && seriesQ.error.status === 422
+  if (unavailable && priceType && !tried.includes(triedId(priceType))) setTried([...tried, triedId(priceType)])
+  const nextType = unavailable
+    ? dataset?.price_types.find((p) => p.price_type !== priceType && !tried.includes(triedId(p.price_type)))?.price_type
+    : undefined
+  const moveOn = useEffectEvent((next: string) => update({ price_type: next }, { history: 'replace' }))
+  useEffect(() => {
+    if (nextType) moveOn(nextType)
+  }, [nextType])
   const result = seriesQ.data
   const lines = result ? priceSeries(result) : null
   // A reported minimum and maximum are a band (the default view of such a series), never candles.
@@ -143,6 +157,8 @@ export default function ChartsTerminalPage() {
       />
     )
   } else if (seriesQ.isPending) {
+    canvas = <Skeleton shape="block" height="24rem" />
+  } else if (unavailable && nextType) {
     canvas = <Skeleton shape="block" height="24rem" />
   } else if (seriesQ.isError && !result) {
     canvas = (

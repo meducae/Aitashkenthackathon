@@ -49,13 +49,16 @@ export interface MonitoringMapCanvasProps {
   onSelect: (soato: string) => void
   onHover: (soato: string | null, point: { x: number; y: number } | null) => void
   onFailure: (reason: string) => void
+  /** The words for a region without a value (the host's: «kuzatuv yo‘q», or «faqat tuman darajasida» for a product
+   * the source publishes by district only). */
+  missingLabel?: string
 }
 
 function reducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 }
 
-function labelElement(name: string, region: Region3D | undefined, callout: [number, number] | null): HTMLElement {
+function labelElement(name: string, region: Region3D | undefined, callout: [number, number] | null, missingLabel: string): HTMLElement {
   const el = document.createElement('div')
   el.className = styles.label
   el.setAttribute('aria-hidden', 'true')
@@ -75,7 +78,7 @@ function labelElement(name: string, region: Region3D | undefined, callout: [numb
   if (!region) {
     const missing = document.createElement('span')
     missing.className = styles.missing
-    missing.textContent = 'kuzatuv yo‘q'
+    missing.textContent = missingLabel
     el.append(missing)
     return el
   }
@@ -89,7 +92,15 @@ function labelElement(name: string, region: Region3D | undefined, callout: [numb
   return el
 }
 
-export default function MonitoringMapCanvas({ regions, selected, resetKey, onSelect, onHover, onFailure }: MonitoringMapCanvasProps) {
+export default function MonitoringMapCanvas({
+  regions,
+  selected,
+  resetKey,
+  onSelect,
+  onHover,
+  onFailure,
+  missingLabel = 'kuzatuv yo‘q',
+}: MonitoringMapCanvasProps) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const features = useRef<BoundaryFeature[]>([])
@@ -267,7 +278,7 @@ export default function MonitoringMapCanvas({ regions, selected, resetKey, onSel
       const key = regionByRelation(feature.properties.osm_id)
       if (!key) return []
       const callout = key.soato === CALLOUT ? calloutOffset(container.current?.clientWidth ?? 0) : null
-      const element = labelElement(key.label, regions.get(key.soato), callout)
+      const element = labelElement(key.label, regions.get(key.soato), callout, missingLabel)
       element.addEventListener('click', () => select(key.soato))
       labels.current.set(key.soato, element)
       areas.current.set(key.soato, planarArea(feature.geometry))
@@ -275,7 +286,7 @@ export default function MonitoringMapCanvas({ regions, selected, resetKey, onSel
       return [marker.setLngLat(labelPoint(feature.geometry)).addTo(current)]
     })
     layout()
-  }, [regions, loaded])
+  }, [regions, loaded, missingLabel])
 
   useEffect(() => {
     if (loaded) layout()

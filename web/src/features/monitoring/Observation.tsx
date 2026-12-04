@@ -9,6 +9,7 @@ import { Skeleton } from '../../design-system/components'
 import { formatDate } from '../../lib/format'
 import { useTerminalState } from '../../workspace/terminal'
 import { FREQ } from '../goods/model'
+import { useRegionPriceType } from '../local/api'
 import { regionBySoato, UZBEKISTAN_REGIONS } from '../local/regions'
 import { SourceLink } from '../shared/DataClassBadge'
 import { useObservationCatalogue, useRegions } from './api'
@@ -21,12 +22,25 @@ export function Observation() {
   const catalogueQ = useObservationCatalogue()
   const source = regionalSource(catalogueQ.data ?? [])
   const key = source ? pickProductKey(source.dataset, state.product_key) : undefined
+  // The product's own region price type (its own dataset listing): a product published by district only (the
+  // narx.stat.uz fuels) is never asked for region rows, so nothing answers 422 (directive 14 §10).
+  const own = useRegionPriceType(source?.dataset, key?.product_key ?? null)
   const regionsQ = useRegions(
-    source && key ? { dataset_id: source.dataset.dataset_id, product_key: key.product_key, price_type: source.priceType } : null,
+    source && key && own.priceType ? { dataset_id: source.dataset.dataset_id, product_key: key.product_key, price_type: own.priceType } : null,
   )
   // The market panels below state why there is nothing to show (no catalogue, no regional dataset, a failed request).
   if (!source || !key || regionsQ.isError) return null
-  if (regionsQ.isPending || regionsQ.isPlaceholderData) {
+  if (!own.pending && !own.priceType) {
+    return (
+      <section className={styles.observation} aria-label="Asosiy kuzatuv">
+        <p className={styles.observationHead}>
+          <span className={styles.observationProduct}>{key.label}</span> · faqat tuman darajasida
+        </p>
+        <p>Manba bu mahsulotni hududlar bo‘yicha emas, faqat tumanlar bo‘yicha e’lon qiladi: hudud narxi yo‘q.</p>
+      </section>
+    )
+  }
+  if (own.pending || regionsQ.isPending || regionsQ.isPlaceholderData) {
     return (
       <div className={styles.observation} role="status" aria-busy="true" aria-label={`${key.label}: kuzatuv yuklanmoqda`}>
         <Skeleton shape="text" width="18rem" />
