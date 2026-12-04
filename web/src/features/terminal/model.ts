@@ -87,6 +87,14 @@ export function largestMove({ rises, falls }: { rises: readonly Mover[]; falls: 
   return top ? { product_key: top.row.product_key, price_type: top.row.price_type } : null
 }
 
+/**
+ * The unit a row's price is in, as the read model states it (price_unit_label: «so‘m/kg»); `unit` is the physical unit
+ * alone («kg») and never a price unit. A lot price without one says so rather than guessing.
+ */
+export function priceUnitText(row: Pick<MarketWatchRow, 'price_unit_label'>): string {
+  return row.price_unit_label ?? 'so‘m (birlik ko‘rsatilmagan)'
+}
+
 /** The read model's row of the series on the chart. */
 export function rowFor(rows: readonly MarketWatchRow[], productKey: string | undefined, priceType: string | undefined) {
   return rows.find((r) => r.product_key === productKey && r.price_type === priceType) ?? null
