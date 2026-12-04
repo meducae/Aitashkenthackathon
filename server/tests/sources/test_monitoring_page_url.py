@@ -9,6 +9,9 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import uuid4
 
+import pytest
+
+from xray.core.errors import UnprocessableData
 from xray.modules.sources import ingest
 
 
@@ -50,3 +53,13 @@ def test_a_collected_page_keeps_the_url_it_was_fetched_from() -> None:
     fetched = "https://uzex.uz/home/monitoring?contractid=424896&start=2026-11-05&end=2026-12-04"
     parsed = ingest.parse_stored(_row(fetched), PAGE)
     assert {p.source_url for p in parsed.prices} == {fetched}
+
+
+def test_a_name_without_a_contract_gives_no_page_and_no_rows() -> None:
+    """Nothing is invented: without an origin_ref and without a contract in the name there is no page to cite, and
+    the file is refused as before (contract_id_missing), so no row carries a made-up URL."""
+    row = _row(None)
+    row = row.__class__(**{**row.__dict__, "original_name": "monitoring_page.html"})
+    with pytest.raises(UnprocessableData) as refused:
+        ingest.parse_stored(row, PAGE)
+    assert refused.value.code == "contract_id_missing"
