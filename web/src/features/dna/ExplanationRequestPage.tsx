@@ -194,7 +194,9 @@ export default function ExplanationRequestPage() {
             />
             <Select
               label="Mahsulot"
-              options={dataset.product_keys.map((k) => ({ id: k.product_key, label: k.spec_label ?? k.label }))}
+              // The Uzbek Latin label (catalogue, source or transliteration), as the stored runs name it; spec_label
+              // keeps the source's own text (Russian on uzex.uz) and is never an option's name.
+              options={dataset.product_keys.map((k) => ({ id: k.product_key, label: k.label }))}
               selectedKey={product.product_key}
               onSelectionChange={(key) => update({ product: String(key), entity: null, price_type: null })}
             />

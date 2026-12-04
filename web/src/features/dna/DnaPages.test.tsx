@@ -304,6 +304,22 @@ describe('EntityPage', () => {
     )
   })
 
+  it('names the product by its Uzbek label on the unit page, never the source’s own text', async () => {
+    const spec = 'Аммиачная селитра марки «Б», в мешках'
+    const uzex = [
+      {
+        ...DATASETS[0],
+        product_keys: [{ product_key: 'sugar', label: 'Ammiak selitrasi · marki «B», v meshkax', spec_label: spec, source_label: spec, label_basis: 'transliteration' }],
+      },
+      ...DATASETS.slice(1),
+    ]
+    stubApi((url) => (url.pathname.endsWith('/observations/datasets') ? { body: uzex } : routes(url)))
+    renderAt(path)
+    await loaded('Do‘kon 1')
+    expect(screen.getAllByText(/Ammiak selitrasi · marki «B», v meshkax/).length).toBeGreaterThan(0)
+    expect(screen.queryAllByText(/Аммиачная селитра/)).toEqual([])
+  })
+
   it('names the source its terms require on the unit page (decision 54)', async () => {
     const uzex = [{ ...DATASETS[0], source_url: 'https://www.uzex.uz/Trade/OffersMonitoring' }, ...DATASETS.slice(1)]
     stubApi((url) => (url.pathname.endsWith('/observations/datasets') ? { body: uzex } : routes(url)))
