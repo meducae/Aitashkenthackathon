@@ -21,6 +21,7 @@ export type DnaParameterOut = Schemas['DnaParameterOut']
 export type HistoryPeriod = Schemas['HistoryPeriod']
 export type ObservationProductKey = Schemas['ObservationProductKey']
 export type ExplanationOut = Schemas['ExplanationOut']
+export type ExplanationSummaryOut = Schemas['ExplanationSummaryOut']
 export type ExplanationRequest = Schemas['ExplanationRequest']
 
 export interface HistoryQuery {
@@ -60,6 +61,7 @@ export const dnaKeys = {
   history: (q: HistoryQuery) => ['market-dna', 'decision-history', q] as const,
   profiles: (entityId: string, datasetId: string) => ['market-dna', 'profiles', entityId, datasetId] as const,
   explanation: (id: string) => ['price-explanations', id] as const,
+  storedExplanations: (datasetId: string) => ['price-explanations', 'list', datasetId] as const,
   parameters: (q: ParametersQuery) => ['market-dna', 'parameters', q] as const,
 }
 
@@ -109,6 +111,19 @@ export function useExplanation(id: string | undefined) {
     queryFn: () => getJson<ExplanationOut>(`/api/v1/price-explanations/${encodeURIComponent(id ?? '')}`),
     enabled: Boolean(id),
     staleTime: Infinity,
+    retry,
+  })
+}
+
+/** GET /price-explanations: a dataset's stored runs, newest first (read-only, market.read). */
+export function useStoredExplanations(datasetId: string | null) {
+  return useQuery({
+    queryKey: dnaKeys.storedExplanations(datasetId ?? ''),
+    queryFn: () =>
+      getJson<{ items: ExplanationSummaryOut[]; total: number | null }>(
+        `/api/v1/price-explanations?${new URLSearchParams({ dataset_id: datasetId ?? '', limit: '10' })}`,
+      ),
+    enabled: Boolean(datasetId),
     retry,
   })
 }

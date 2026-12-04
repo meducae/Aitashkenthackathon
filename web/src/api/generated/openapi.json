@@ -7361,14 +7361,14 @@
     "summary": "Explain a price change",
     "operationId": "create_explanation_api_v1_price_explanations_post",
     "requestBody": {
+     "required": true,
      "content": {
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/ExplanationRequest"
        }
       }
-     },
-     "required": true
+     }
     },
     "responses": {
      "200": {
@@ -7377,6 +7377,92 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/ExplanationOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "explanation"
+    ],
+    "summary": "Stored price explanations, newest first (read-only)",
+    "operationId": "list_explanations_api_v1_price_explanations_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "product_key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Product Key"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_ExplanationSummaryOut_"
         }
        }
       }
@@ -24323,6 +24409,164 @@
     ],
     "title": "ExplanationRequest"
    },
+   "ExplanationSummaryOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "dataset_id": {
+      "type": "string",
+      "title": "Dataset Id"
+     },
+     "dataset_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dataset Label"
+     },
+     "data_class": {
+      "type": "string",
+      "title": "Data Class"
+     },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo"
+     },
+     "product_key": {
+      "type": "string",
+      "title": "Product Key"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "entity_label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Label"
+     },
+     "price_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Type"
+     },
+     "event_start": {
+      "type": "string",
+      "format": "date",
+      "title": "Event Start"
+     },
+     "event_end": {
+      "type": "string",
+      "format": "date",
+      "title": "Event End"
+     },
+     "observed_change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Observed Change Pct"
+     },
+     "expected_change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Change Pct"
+     },
+     "decomposition_valid": {
+      "type": "boolean",
+      "title": "Decomposition Valid"
+     },
+     "attribution_defensible": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Attribution Defensible"
+     },
+     "snapshot_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Snapshot Id"
+     },
+     "model_version": {
+      "type": "string",
+      "title": "Model Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "created_at",
+     "dataset_id",
+     "dataset_label",
+     "data_class",
+     "demo",
+     "product_key",
+     "entity_id",
+     "entity_label",
+     "price_type",
+     "event_start",
+     "event_end",
+     "observed_change_pct",
+     "expected_change_pct",
+     "decomposition_valid",
+     "attribution_defensible",
+     "snapshot_id",
+     "model_version"
+    ],
+    "title": "ExplanationSummaryOut",
+    "description": "A stored price explanation as a list row (GET /price-explanations): enough to find a run and open it."
+   },
    "ExportConfig": {
     "properties": {
      "formats": {
@@ -33113,6 +33357,54 @@
      "limit"
     ],
     "title": "Page[Episode]"
+   },
+   "Page_ExplanationSummaryOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ExplanationSummaryOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset",
+      "default": 0
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "limit"
+    ],
+    "title": "Page[ExplanationSummaryOut]"
    },
    "Page_HypothesisEvaluation_": {
     "properties": {

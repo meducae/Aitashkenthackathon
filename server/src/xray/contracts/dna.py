@@ -24,7 +24,7 @@ counting correlated drivers; every alternative explanation gets one evidence sta
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import Field
@@ -183,6 +183,29 @@ class ExplanationPathStep(ApiModel):
     contributions: list[PathContribution]
     residual_log: float | None  # observed − expected
     n_obs: int  # observations behind the period
+
+
+class ExplanationSummaryOut(ApiModel):
+    """A stored price explanation as a list row (GET /price-explanations): enough to find a run and open it."""
+
+    id: str
+    created_at: datetime
+    dataset_id: str
+    dataset_label: str | None
+    data_class: str
+    demo: bool
+    product_key: str
+    entity_id: str | None  # null: the market series
+    entity_label: str | None
+    price_type: str | None
+    event_start: date
+    event_end: date
+    observed_change_pct: float | None
+    expected_change_pct: float | None
+    decomposition_valid: bool
+    attribution_defensible: bool | None
+    snapshot_id: str | None
+    model_version: str
 
 
 class ExplanationOut(ApiModel):
