@@ -180,6 +180,14 @@ describe('Price terminal (/grafik)', () => {
     expect(charts.some((c) => c.title === 'sugar · range_min')).toBe(false)
   })
 
+  it('keeps the change chip in a narrow watch: the price may shrink and its unit sits under it (narx06)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/features/terminal/ChartsTerminal.module.css', 'utf8')
+    expect(css).toMatch(/\.watchQuote \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, max-content\) auto;/)
+    expect(css).toMatch(/\.watchPrice \{[^}]*min-width: 0;/)
+    expect(css).toMatch(/\.watchUnit \{[^}]*display: block;/)
+  })
+
   it('opens on the first product when nothing in the dataset moved', async () => {
     stubApi(watchOf(row('sugar', 'Shakar', 0, '9050000'), row('flour', 'Un', 0.002, '4100000')))
     renderAt('/grafik')
