@@ -99,7 +99,9 @@ describe('Monitoring queue', () => {
     // A contract the label already names is not repeated.
     expect(row.textContent?.match(/424896/g)).toHaveLength(1)
     expect(row.textContent).toContain('13.11.2026–17.11.2026')
-    expect(row.textContent).toMatch(/Maksimal narx: R \+34,93%/)
+    // The change as badges per price type («maks +34,93%», «min +0,43%»), and the period as a chip.
+    expect(row.textContent).toMatch(/maks\+34,93%/)
+    expect(row.textContent).toMatch(/min\+0,43%/)
     expect(row.textContent).toContain('O‘rta ustuvorlik')
     const asked = calls.find((u) => u.pathname.endsWith('/surveillance/events'))!
     expect(Object.fromEntries(asked.searchParams)).toEqual({ dataset_id: dataset.dataset_id, scope: 'all', status: 'open', product_id: 'lpg', limit: '5' })
