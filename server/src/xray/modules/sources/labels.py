@@ -102,6 +102,32 @@ def transliterate(text: str) -> str:
     return _WORD.sub(word, text)
 
 
+def _catalogue_title(product: catalog.Product | None, text: str) -> Label | None:
+    """A source text that opens with the product's Russian or Uzbek Cyrillic catalogue name whose transliteration is
+    not the Uzbek name («Пшеница 3 класс» would read «Pshenitsa»): the Uzbek catalogue name leads and the rest of the
+    text follows, transliterated: «Bug‘doy · 3 klass». No word is translated beyond the catalogue's own name; a name
+    that transliterates to the Uzbek one («Портландцемент», «Карбамид») is left as it was."""
+    if product is None:
+        return None
+    for name in (product.ru, product.uz_cyr):
+        head = text[: len(name)]
+        if (
+            not name
+            or head.casefold() != name.casefold()
+            or (len(text) > len(name) and text[len(name)].isalpha())
+        ):
+            continue
+        if transliterate(typeset_apostrophes(name)).strip().casefold() == product.uz.casefold():
+            return None
+        rest = transliterate(typeset_apostrophes(text[len(name) :])).strip(" ,-–—:;")
+        return (
+            Label(f"{product.uz} · {rest}", "transliteration", text)
+            if rest
+            else Label(product.uz, "catalogue", text)
+        )
+    return None
+
+
 def display_label(product_id: str | None, source_text: str | None) -> Label:
     """The Latin label of one source text; with no text, the product's catalogue name."""
     text = (source_text or "").strip()
@@ -111,6 +137,9 @@ def display_label(product_id: str | None, source_text: str | None) -> Label:
     if text in CATALOGUE:
         return Label(CATALOGUE[text], "catalogue", text)
     if _CYR.search(text):
+        titled = _catalogue_title(product, text)
+        if titled is not None:
+            return titled
         # apostrophes first, so that the ’ a transliterated ъ gives is not read as one
         latin = transliterate(typeset_apostrophes(text)).strip()
         if not latin:

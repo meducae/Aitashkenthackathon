@@ -28,6 +28,15 @@ from xray.modules.sources.labels import display_label, transliterate, typeset_ap
         ("cement", "Портландцемент PS II/A-O 42,5H (qoplarda)", "Portlandsement PS II/A-O 42,5H (qoplarda)",
          "transliteration"),
         ("rebar", "Арматура 12mm A400", "Armatura 12mm A400", "transliteration"),
+        # a Russian catalogue name at the start reads as the Uzbek catalogue name; the rest is transliterated after it
+        ("wheat", "Пшеница 3 класс Саттор Эшчон ф/х", "Bug‘doy · 3 klass Sattor Eshchon f/x", "transliteration"),
+        ("ammonium_nitrate", "Аммиачная селитра марки «Б», в мешках", "Ammiak selitrasi · marki «B», v meshkax",
+         "transliteration"),
+        ("lpg", "Сжиженный газ", "Suyultirilgan gaz", "catalogue"),
+        # a name that already transliterates to the Uzbek one is left as it was
+        ("urea", "Карбамид Б маркали", "Karbamid B markali", "transliteration"),
+        # not at the start: no catalogue title is guessed
+        ("wheat", "Твердая пшеница", "Tverdaya pshenitsa", "transliteration"),
         ("poultry", "Товуқ гўшти", "Tovuq go‘shti", "transliteration"),
         # a Cyrillic look-alike inside a Latin word becomes the Latin letter it looks like
         ("gasoline", "Аvtobenzin А-92 K5", "Avtobenzin A-92 K5", "transliteration"),
