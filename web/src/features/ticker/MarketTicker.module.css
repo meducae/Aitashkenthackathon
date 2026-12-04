@@ -303,6 +303,15 @@ button.body:focus-visible {
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  /* The loop's ends fade over ~24 px, so an item entering or leaving is never cut hard at the edge. The mask reads only
+     the gradient's alpha (currentColor is opaque), so no colour is set here. */
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    currentColor var(--tz-space-6),
+    currentColor calc(100% - var(--tz-space-6)),
+    transparent
+  );
 }
 
 .marquee {

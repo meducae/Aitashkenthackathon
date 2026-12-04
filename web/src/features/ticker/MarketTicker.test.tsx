@@ -239,6 +239,28 @@ describe('MarketTickerView in motion (the user’s order)', () => {
     }
   })
 
+  it('fades the moving strip’s ends instead of cutting items hard at the edge', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/features/ticker/MarketTicker.module.css', 'utf8')
+    expect(css).toMatch(/\.viewport \{[^}]*mask-image: linear-gradient\(\s*to right,\s*transparent,\s*currentColor var\(--tz-space-6\)/)
+  })
+
+  it('keeps each price’s source and date in its title and accessible name in the compact top-bar strip', () => {
+    motion.reduced = false
+    try {
+      const { container } = render(<MarketTickerView data={retail} onSelect={() => undefined} placement="topbar" />)
+      const first = within(container.querySelector('[class*="copy"]') as HTMLElement).getAllByRole('button')[0]
+      const title = first.getAttribute('title') ?? ''
+      expect(title).toMatch(/Manba: /)
+      expect(title).toMatch(/\d{2}\.\d{2}\.\d{4}/)
+      // The same text is the button's accessible name, so every price names its source for assistive technology too.
+      expect(first.textContent).toContain(title.slice(0, 40))
+      expect(container.querySelector('[data-placement="topbar"]')).not.toBeNull()
+    } finally {
+      motion.reduced = true
+    }
+  })
+
   it('stays still under reduced motion: one copy and the arrows, no loop and no pause button', () => {
     const { container } = render(<MarketTickerView data={retail} onSelect={() => undefined} />)
     expect(container.querySelectorAll('[class*="copy"]')).toHaveLength(0)
