@@ -559,8 +559,11 @@
     --ws-bottom-inset: calc(var(--ws-bar-h) + 2 * var(--tz-space-3) + env(safe-area-inset-bottom));
   }
 
+  /* A page wider than the screen must not widen the document: a phone would zoom the page out and the fixed bar would
+     slip below the screen. Clipped, not scrolled, so the sticky top bar still sticks. */
   .column {
     padding-bottom: var(--ws-bottom-inset);
+    overflow-x: clip;
   }
 }
 

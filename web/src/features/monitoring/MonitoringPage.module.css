@@ -436,7 +436,7 @@
 .queueNote {
   margin: 0;
   color: var(--tz-color-ink-2);
-  font: var(--tz-type-body);
+  font: var(--tz-type-meta);
 }
 
 .queueSubhead {

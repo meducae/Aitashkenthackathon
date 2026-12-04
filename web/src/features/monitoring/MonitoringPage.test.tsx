@@ -13,6 +13,7 @@ import MonitoringPage from './MonitoringPage'
 // The 3D market map has its own tests (features/local/spatial); here its no-WebGL fallback would add a table and
 // requests of its own to the page under test.
 vi.mock('../local/spatial/LazyMonitoringMap3D', () => ({ LazyMonitoringMap3D: () => null }))
+vi.mock('../local/spatial/WeekStrip', () => ({ default: () => null }))
 
 const permissions = new Set<string>()
 vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))

@@ -242,7 +242,8 @@ export function RegionLevel({
     <>
       {head(
         <>
-          <strong>{shortProduct}</strong> · {shownDay ? formatDayUz(shownDay) : '–'}
+          {/* The measure and its unit come first: the district map shows price levels, not the republic's % change. */}
+          <strong>{shortProduct}</strong> · narx darajasi{range?.unit ? `, ${range.unit}` : ''} · {shownDay ? formatDayUz(shownDay) : '–'}
         </>,
       )}
       {body}
