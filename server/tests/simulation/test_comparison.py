@@ -7,10 +7,15 @@ import copy
 import json
 from typing import Any
 
+import numpy as np
 import pytest
 
+from xray.contracts.simulation import ScenarioSpecV1
+from xray.modules.simulation.engine import simulate_replicate
 from xray.modules.simulation.evaluation import comparison
-from xray.modules.simulation.evaluation.detect import VERSIONS
+from xray.modules.simulation.evaluation.detect import THRESHOLD_MIN_MOVE, VERSIONS
+from xray.modules.simulation.plan import compile_plan
+from xray.modules.simulation.population import STRATEGY_CODE, build_population
 from xray.modules.simulation.seeds import split_seed
 
 
@@ -51,6 +56,40 @@ def test_every_scenario_builds_a_valid_spec_from_implemented_mechanisms() -> Non
     )
     stored, stored_mech = comparison.build_scenario("mixed_stored", spec, mech, params)
     assert stored == spec and stored_mech == mech  # the stored evaluation's design, unchanged
+
+
+def test_the_same_owner_scenario_moves_whole_chains_by_the_minimum_move() -> None:
+    """Regression (scenario 6): a centrally priced chain's branches share one price, but the calibrated chains adjust
+    gradually. Without a cost change, and with a +10 % wholesale shock, no multi-branch chain moved by production's
+    3 % minimum in a day, so no method was exposed to the scenario. With +15 % whole chains cross it together."""
+    spec, mech, params = comparison.base_inputs(comparison.load_base())
+    built, built_mech = comparison.build_scenario("same_owner", spec, mech, params)
+    assert [(s.target, s.value, s.start_day) for s in built.shocks] == [("wholesale_price", 15.0, 30)]
+    assert built.population.strategy_mix == {"partial_adjustment": 0.5, "central_chain": 0.5}
+    assert (
+        built_mech is not None
+        and built_mech.ownership_disclosed_share == 0.5
+        and not built.coordination_tests
+    )
+
+    def whole_chain_days(run_spec: ScenarioSpecV1) -> int:
+        """Days on which every branch of a multi-branch central chain moved by at least the minimum move."""
+        population = build_population(run_spec, params, built_mech)
+        plan = compile_plan(run_spec, params, built_mech, population, with_baseline=True)
+        price = simulate_replicate(plan, 0, trace=True).trace.price[:, plan.variants.index("scenario"), :, 0]
+        moved = np.abs(100.0 * (price[1:] / price[:-1] - 1.0)) >= THRESHOLD_MIN_MOVE
+        chains = np.unique(population.owner_idx[population.strategy == STRATEGY_CODE["central_chain"]])
+        days = 0
+        for owner in chains:
+            members = np.flatnonzero(population.owner_idx == owner)
+            if len(members) > 1:
+                days += int(moved[:, members].all(axis=1).sum())
+        return days
+
+    seed = split_seed(spec.seed, "development", 0)  # the driver's first development run
+    at_ten = comparison._spec(built, seed=seed, shocks=[comparison._shock("wholesale_price", 10.0)])
+    assert whole_chain_days(at_ten) == 0
+    assert whole_chain_days(built.model_copy(update={"seed": seed})) >= 1
 
 
 def test_scored_events_keep_the_read_truth_order() -> None:

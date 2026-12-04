@@ -72,6 +72,12 @@ ROLES = {
 EPISODE_OWNERS, EPISODE_DAYS, EPISODE_MOVE_PCT = 4, 14, 8.0  # the stored evaluation's hidden episode
 EPISODE_STARTS = (100, 140)  # two episodes per run in the coordination scenarios: the P@5 ceiling is 2/5
 SHOCK_DAY = 30
+# Scenario 6's wholesale shock. A central chain's branches share one price, but the calibrated chains adjust gradually.
+# With no cost change no agent moved by production's 3 % minimum in a day (baseline A, which flags single movers, made
+# no card in three development runs); with +10 % no multi-branch chain did either (0, 0 and 0 chain agent-days in the
+# same three runs), so no method was exposed. +15 % is the smallest tested size at which they cross it in every run
+# (14, 20 and 12; +20 %: 17, 31 and 23). Sized from engine output only, before the test split ran; no threshold changed.
+SAME_OWNER_SHOCK_PCT = 15.0
 Builder = Callable[
     [ScenarioSpecV1, EvaluationMechanisms | None], tuple[ScenarioSpecV1, EvaluationMechanisms | None]
 ]
@@ -150,10 +156,13 @@ def _anomaly(
 def _same_owner(
     base: ScenarioSpecV1, _: EvaluationMechanisms | None
 ) -> tuple[ScenarioSpecV1, EvaluationMechanisms]:
+    """Half of the owners price centrally, and half of the multi-branch owners are disclosed. The common wholesale
+    shock (SAME_OWNER_SHOCK_PCT) is what moves a chain's branches together by at least the minimum move."""
     spec = _with(
         base,
-        "Benchmark: bir egalikdagi markaziy narx",
+        "Benchmark: bir egalikdagi markaziy narx (ulgurji narx zarbasidan keyin)",
         population=_mix(base, {"partial_adjustment": 0.5, "central_chain": 0.5}),
+        shocks=[_shock("wholesale_price", SAME_OWNER_SHOCK_PCT)],
     )
     return spec, EvaluationMechanisms(ownership_disclosed_share=0.5)
 
@@ -195,7 +204,10 @@ SCENARIOS: dict[str, Scenario] = {
         5, "Individual enterprise anomalies (independent 8 % jumps)", False, _anomaly
     ),
     "same_owner": Scenario(
-        6, "Centralised same-owner pricing (half of ownership disclosed)", False, _same_owner
+        6,
+        "Centralised same-owner pricing after a wholesale shock (+15 % from day 30; half of ownership disclosed)",
+        False,
+        _same_owner,
     ),
     "promotions": Scenario(7, "Promotions with synchronised ends", False, _promotions),
     "sparse": Scenario(8, "Coordination with sparse and contaminated observations", True, _sparse),
