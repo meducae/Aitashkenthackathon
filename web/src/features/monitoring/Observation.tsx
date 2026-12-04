@@ -42,9 +42,11 @@ export function Observation() {
   }
   if (own.pending || regionsQ.isPending || regionsQ.isPlaceholderData) {
     return (
-      <div className={styles.observation} role="status" aria-busy="true" aria-label={`${key.label}: kuzatuv yuklanmoqda`}>
-        <Skeleton shape="text" width="18rem" />
-        <Skeleton shape="text" width="12rem" />
+      // The card's own frame and rows while it loads, so nothing under it moves when the figure arrives.
+      <div className={styles.kpi} role="status" aria-busy="true" aria-label={`${key.label}: kuzatuv yuklanmoqda`}>
+        <Skeleton shape="text" width="10rem" />
+        <Skeleton shape="block" width="16rem" height="1.75rem" />
+        <Skeleton shape="text" width="14rem" />
       </div>
     )
   }

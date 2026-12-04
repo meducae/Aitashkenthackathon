@@ -36,9 +36,11 @@ export interface QueueProps {
   scope: SurveillanceScope
   /** «Ijtimoiy savat» or «Barcha birja shartnomalari», as the summary states it. */
   scopeLabel: string
+  /** The chosen product's name («Shakar»), for the one-line note when it has no open event. */
+  productLabel?: string
 }
 
-export function Queue({ dataset, demo, scope, scopeLabel }: QueueProps) {
+export function Queue({ dataset, demo, scope, scopeLabel, productLabel }: QueueProps) {
   const [state, update] = useTerminalState()
   // The events need signals.read (the administrator role reads no signals, by design): without it nothing is asked.
   const allowed = useAuth().can('signals.read')
@@ -108,15 +110,17 @@ export function Queue({ dataset, demo, scope, scopeLabel }: QueueProps) {
     const items = top.data?.items ?? []
     body = (
       <>
-        <p className={styles.queueNote}>Tanlangan mahsulot bo‘yicha ochiq hodisa yo‘q ({dataset.label}).</p>
-        {items.length > 0 ? (
-          <>
-            <h3 className={styles.queueSubhead}>{scopeLabel} bo‘yicha</h3>
-            <Rows items={items} selected={selected} onSelect={select} mezon={mezon} />
-          </>
-        ) : (
-          <p className={styles.queueNote}>Bu qamrovda ochiq hodisa yo‘q.</p>
-        )}
+        {/* One short muted line; the full explanation is its title (F2h). */}
+        <p
+          className={styles.qNote}
+          title={`${productLabel ?? 'Tanlangan mahsulot'} bo‘yicha ochiq hodisa yo‘q (${dataset.label}). ${
+            items.length > 0 ? `Quyida ${scopeLabel} bo‘yicha eng yuqori ${items.length} tasi.` : 'Bu qamrovda ham ochiq hodisa yo‘q.'
+          }`}
+        >
+          {productLabel ?? 'Tanlangan mahsulot'} bo‘yicha ochiq hodisa yo‘q ·{' '}
+          {items.length > 0 ? `${scope === 'all' ? 'barcha shartnomalar' : 'ijtimoiy savat'} ko‘rsatilmoqda` : 'bu qamrovda ham yo‘q'}
+        </p>
+        {items.length > 0 && <Rows items={items} selected={selected} onSelect={select} mezon={mezon} />}
       </>
     )
   } else {

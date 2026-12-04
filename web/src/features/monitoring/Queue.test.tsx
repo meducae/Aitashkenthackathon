@@ -130,8 +130,9 @@ describe('Monitoring queue', () => {
     )
     renderAt('/monitoring')
     const queue = await screen.findByRole('region', { name: 'Tekshiruv navbati' })
-    expect(await within(queue).findByText(/Tanlangan mahsulot bo‘yicha ochiq hodisa yo‘q/)).toBeTruthy()
-    expect(within(queue).getByRole('heading', { name: 'Barcha birja shartnomalari bo‘yicha' })).toBeTruthy()
+    // One short muted line; the full explanation (the dataset, the scope, how many follow) is its title.
+    const note = await within(queue).findByText(/Tanlangan mahsulot bo‘yicha ochiq hodisa yo‘q · barcha shartnomalar ko‘rsatilmoqda/)
+    expect(note.getAttribute('title')).toContain('Barcha birja shartnomalari bo‘yicha eng yuqori 2 tasi')
     expect(within(queue).getAllByRole('button')).toHaveLength(2)
     const top = calls.filter((u) => u.pathname.endsWith('/surveillance/events')).at(-1)!
     expect(top.searchParams.has('product_id')).toBe(false)

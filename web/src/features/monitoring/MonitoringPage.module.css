@@ -613,24 +613,49 @@
   min-width: 0;
 }
 
-/* F2h, the compact top: the controls and the headline KPI card share one row on wide screens. */
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--tz-space-3) var(--tz-space-6);
+/* F2h: each hero column stacks its own parts, so the KPI card over the queue never pushes the map down. */
+.heroMain,
+.heroSide {
+  display: grid;
+  align-content: start;
+  gap: var(--tz-space-3);
+  min-width: 0;
 }
 
-.top .selection {
-  flex: 1 1 30rem;
+/* Phones and tablets: one column, in the order selection, main observation, map, queue. */
+@media (max-width: 1023.98px) {
+  .hero {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .heroMain,
+  .heroSide {
+    display: contents;
+  }
+
+  .heroMain > :first-child {
+    order: 1;
+  }
+
+  .heroSide > :first-child {
+    order: 2;
+  }
+
+  .heroMap {
+    order: 3;
+  }
+
+  .heroQueue {
+    order: 4;
+  }
 }
 
-.top .selectionField {
+.heroMain .selectionField {
   min-width: 12rem;
 }
 
 .kpi {
-  flex: 0 1 27rem;
   display: grid;
   gap: var(--tz-space-1);
   min-width: 0;
@@ -705,8 +730,13 @@
 }
 
 /* A small quiet chip: the snapshot beside the title, and a figure's coverage, cadence, date and source. */
-.chip,
+/* The snapshot under the title: quiet text on the title's left edge, no chip padding. */
 .snapshotChip {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+}
+
+.chip {
   display: inline-flex;
   align-items: center;
   gap: var(--tz-space-1);
@@ -877,4 +907,11 @@
   .qItem {
     animation: none;
   }
+}
+
+/* The queue's one short note when the product has no open event: muted, the explanation in its title. */
+.qNote {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
 }
