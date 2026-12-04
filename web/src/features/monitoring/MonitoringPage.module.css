@@ -325,9 +325,24 @@
   color: var(--tz-color-ink);
 }
 
-.selectionLink {
-  align-self: center;
-  padding-block: var(--tz-space-2);
+/* «Narx terminalida ochish»: a link that looks like the secondary button it acts as (F2h). */
+.selection .selectionButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  height: var(--tz-control-height);
+  padding: 0 var(--tz-space-3);
+  border: var(--tz-border-width) solid var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-button);
+  background: var(--tz-color-surface);
+  color: var(--tz-color-ink);
+  font: var(--tz-type-button);
+  text-decoration: none;
+  transition: background-color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.selection .selectionButton:hover {
+  background: var(--tz-color-surface-hover);
 }
 
 /* The main observation: one line of figures under the selection, no card (directive 15 §4). */
@@ -596,4 +611,307 @@
 
 .moversColumn {
   min-width: 0;
+}
+
+/* F2h: each hero column stacks its own parts, so the KPI card over the queue never pushes the map down. */
+.heroMain,
+.heroSide {
+  display: grid;
+  align-content: start;
+  gap: var(--tz-space-3);
+  min-width: 0;
+}
+
+/* Phones and tablets: one column, in the order selection, main observation, map, queue. */
+@media (max-width: 1023.98px) {
+  .hero {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .heroMain,
+  .heroSide {
+    display: contents;
+  }
+
+  .heroMain > :first-child {
+    order: 1;
+  }
+
+  .heroSide > :first-child {
+    order: 2;
+  }
+
+  .heroMap {
+    order: 3;
+  }
+
+  .heroQueue {
+    order: 4;
+  }
+}
+
+.heroMain .selectionField {
+  min-width: 12rem;
+}
+
+.kpi {
+  display: grid;
+  gap: var(--tz-space-1);
+  min-width: 0;
+  padding: var(--tz-space-3) var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-lg);
+  background: var(--tz-color-surface);
+}
+
+.kpiLabel,
+.kpiFigure,
+.kpiChips,
+.kpiEmpty {
+  margin: 0;
+}
+
+.kpiLabel {
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-label);
+}
+
+.kpiProduct {
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.kpiFigure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--tz-space-2);
+}
+
+.kpiValue {
+  color: var(--tz-color-ink);
+  font: var(--tz-type-kpi);
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--tz-radius-xs);
+}
+
+.kpiValue[data-fresh] {
+  animation: observation-fresh var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.kpiUnit {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+}
+
+.kpiChange {
+  font: var(--tz-type-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiChange[data-direction='up'] {
+  color: var(--tz-color-up-text);
+}
+
+.kpiChange[data-direction='down'] {
+  color: var(--tz-color-down-text);
+}
+
+.kpiEmpty {
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-body);
+}
+
+.kpiChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-1);
+}
+
+/* A small quiet chip: the snapshot beside the title, and a figure's coverage, cadence, date and source. */
+/* The snapshot under the title: quiet text on the title's left edge, no chip padding. */
+.snapshotChip {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  padding: 2px var(--tz-space-2);
+  border-radius: var(--tz-radius-pill);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-meta);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpiValue[data-fresh] {
+    animation: none;
+  }
+}
+
+/* F2h, the investigation queue: a header with its count and Mezon's slot, then one card per event. */
+.qHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--tz-space-3);
+}
+
+.qHeaderText {
+  display: grid;
+  gap: var(--tz-space-1);
+  min-width: 0;
+}
+
+.qCount {
+  margin-inline-start: var(--tz-space-2);
+  padding: 0 var(--tz-space-2);
+  border-radius: var(--tz-radius-pill);
+  background: var(--tz-color-primary-soft);
+  color: var(--tz-color-ink);
+  font: var(--tz-type-label);
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+.qHint {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+}
+
+.qMezon,
+.qMezonSelected {
+  flex: none;
+}
+
+.qList {
+  display: grid;
+  gap: var(--tz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qItem {
+  display: grid;
+  gap: var(--tz-space-2);
+  animation: queueIn var(--tz-motion-panel) var(--tz-ease-standard) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+.qCard {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--tz-space-1);
+  width: 100%;
+  min-width: 0;
+  padding: var(--tz-space-3);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-md);
+  background: var(--tz-color-surface);
+  cursor: pointer;
+  transition:
+    border-color var(--tz-motion-hover) var(--tz-ease-standard),
+    background-color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.qCard:hover {
+  border-color: var(--tz-color-border-hover);
+  background: var(--tz-color-surface-hover);
+}
+
+.qCard:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
+.qItem[data-selected] .qCard {
+  border-color: var(--tz-color-primary);
+  background: var(--tz-color-primary-soft);
+}
+
+.qTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--tz-space-2);
+}
+
+.qEntity {
+  color: var(--tz-color-ink);
+  font: var(--tz-type-body);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.qProduct {
+  overflow: hidden;
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-meta);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.qChips,
+.qMoves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-1);
+}
+
+.qMove {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--tz-space-2);
+  border-radius: var(--tz-radius-xs);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.qMove[data-direction='up'] {
+  background: var(--tz-color-up-soft);
+  color: var(--tz-color-up-text);
+}
+
+.qMove[data-direction='down'] {
+  background: var(--tz-color-down-soft);
+  color: var(--tz-color-down-text);
+}
+
+.qUnit {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+}
+
+@keyframes queueIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qItem {
+    animation: none;
+  }
+}
+
+/* The queue's one short note when the product has no open event: muted, the explanation in its title. */
+.qNote {
+  margin: 0;
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
 }

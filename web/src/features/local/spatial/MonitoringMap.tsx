@@ -38,9 +38,12 @@ const MonitoringMapCanvas = lazy(() => import('./MonitoringMapCanvas'))
 export interface MonitoringMapProps {
   /** The map frame's height (a CSS length), for web's slot. */
   height?: string
+  /** One small line above the map instead of the card, when the host's own KPI card already names the product, week
+   * and coverage (web's Monitoring layout): the map starts higher. The hint goes to the legend; the source stays there. */
+  compactHeader?: boolean
 }
 
-export default function MonitoringMap({ height }: MonitoringMapProps) {
+export default function MonitoringMap({ height, compactHeader = false }: MonitoringMapProps) {
   const [state] = useTerminalState()
   const chosen = useMapProduct()
   if (chosen.status === 'pending') return <Skeleton shape="block" height={height ?? '28rem'} />
@@ -58,7 +61,7 @@ export default function MonitoringMap({ height }: MonitoringMapProps) {
     )
   }
   if (chosen.status === 'empty') return <EmptyState icon="location" title="Bu to‘plamda mahsulot yo‘q" description="Kuzatuvlar so‘ralmadi." />
-  return <MonitoringMapView dataset={chosen.dataset} productKey={chosen.productKey} frame={state.frame} selected={state.region} height={height} />
+  return <MonitoringMapView dataset={chosen.dataset} productKey={chosen.productKey} frame={state.frame} selected={state.region} height={height} compact={compactHeader} />
 }
 
 interface ViewProps {
@@ -67,6 +70,7 @@ interface ViewProps {
   frame: string | null
   selected: string | null
   height?: string
+  compact: boolean
 }
 
 interface Hover {
@@ -78,7 +82,7 @@ interface Hover {
   height: number
 }
 
-function MonitoringMapView({ dataset, productKey, frame, selected, height }: ViewProps) {
+function MonitoringMapView({ dataset, productKey, frame, selected, height, compact }: ViewProps) {
   const navigate = useNavigate()
   const { priceType, pending } = useRegionPriceType(dataset, productKey)
   const result = useRegionObservations(dataset.dataset_id, productKey, priceType, frame)
@@ -124,7 +128,44 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
   }
 
   const selectedRegion = selectedKey ? regions.get(selectedKey.soato) : undefined
-  const card = (
+  // Compact (web's layout, whose KPI card names the product, week and coverage): one small line, the region's own
+  // figures when one is chosen; the full source name is the line's title.
+  const compactLine = (
+    <p className={styles.compact} data-selected={Boolean(selectedKey) || undefined} aria-live="polite" title={dataset.label}>
+      {loading ? (
+        <span>{short}: hafta yuklanmoqda…</span>
+      ) : selectedKey ? (
+        <>
+          <strong>{selectedKey.statName}</strong>
+          {selectedRegion ? (
+            <span className={styles.compactValue}>
+              {selectedRegion.valueText}
+              {selectedRegion.changeText && selectedRegion.sign !== 'none' ? (
+                <span data-direction={selectedRegion.sign}>
+                  {' '}
+                  · {DIRECTION_MARK[selectedRegion.sign]} {selectedRegion.changeText}
+                  {selectedRegion.amountText ? ` (${selectedRegion.amountText})` : ''}
+                </span>
+              ) : null}
+            </span>
+          ) : (
+            <span>bu haftada kuzatuv yo‘q</span>
+          )}
+          <span>{week ?? '–'}</span>
+          <Link to={hududlarHref(productKey, selectedKey.soato)}>Mahalliy bozorlarda ochish</Link>
+        </>
+      ) : (
+        <>
+          <strong>{short}</strong>
+          <span>{week ?? '–'}</span>
+          {coverage?.units ? <span>{`${coverage.units_with_data ?? 0}/${coverage.units} hudud`}</span> : null}
+        </>
+      )}
+    </p>
+  )
+  const card = compact ? (
+    compactLine
+  ) : (
     <div className={styles.card} data-selected={Boolean(selectedKey) || undefined} aria-live="polite">
       {loading ? (
         <span className={styles.cardMeta}>{short}: hafta yuklanmoqda…</span>
@@ -248,7 +289,7 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
           ) : null}
         </div>
       )}
-      <Legend bound={shown.bound} boundSource={shown.boundSource} dataset={dataset} week={week} missing={missing} />
+      <Legend bound={shown.bound} boundSource={shown.boundSource} dataset={dataset} week={week} missing={missing} hint={compact} />
       <ul className={styles.list} aria-label="Hududlar">
         {[...UZBEKISTAN_REGIONS]
           .sort((a, b) => Math.abs(regions.get(b.soato)?.pct ?? 0) - Math.abs(regions.get(a.soato)?.pct ?? 0) || a.statName.localeCompare(b.statName, 'uz'))
@@ -284,12 +325,15 @@ function Legend({
   dataset,
   week,
   missing,
+  hint,
 }: {
   bound: number | null
   boundSource: 'series' | 'week' | null
   dataset: ObservationDatasetOut
   week: string | null
   missing: string
+  /** The compact header's hint, said here instead. */
+  hint: boolean
 }) {
   const edges = bound ? stepBounds(bound) : []
   const pct = (v: number) => formatPercent(v, 2, false).replace('%', '')
@@ -314,6 +358,7 @@ function Legend({
         {boundSource === 'series' ? 'seriyadagi eng katta haftalik o‘zgarish, barcha haftalar uchun bir xil' : 'shu haftadagi eng katta o‘zgarish: seriya shkalasi berilmagan'}
         ); manfiy balandlik yo‘q, yo‘nalishni rang ko‘rsatadi. Asos qalinligi ma’lumot emas: har bir hudud bir xil asosda turadi.
       </p>
+      {hint ? <p>Hududni xaritada yoki quyidagi ro‘yxatda tanlang: tumanlari Mahalliy bozorlarda ochiladi.</p> : null}
       <p>Usul: manbaning o‘z hudud qatoridagi o‘zgarish, % (oldingi kuzatilgan haftaga nisbatan); bu yerda hisoblanmaydi va to‘ldirilmaydi.</p>
       <p>
         <DataClassBadge value={dataset.data_class} size="sm" /> Manba: {dataset.label}

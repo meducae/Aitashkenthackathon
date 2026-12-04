@@ -39,7 +39,8 @@ import { PRIORITY } from '../uzex/present'
 import type { Episode, EpisodeQuery, SignalQuery, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
 import { LazyMarketHeatmap, LazyMarketWatchPanel } from '../intl'
 import { LazyMonitoringMap3D } from '../local/spatial/LazyMonitoringMap3D'
-import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
+import { pickProductKey, regionalSource } from './regions'
+import { useDataFreshness, useFactor, useObservationCatalogue, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
 import { Observation } from './Observation'
 import { ExchangeMovers } from './ExchangeMovers'
@@ -95,6 +96,10 @@ export default function MonitoringPage() {
   // One state for the page and its map (decision 62); legacy keys (`dataset`, `eval`, `product`) are read as theirs.
   const [terminal, updateTerminal] = useTerminalState()
   const filters = monitoringSelection(terminal)
+  // The chosen product's name for the queue's note (the catalogue the selection row reads; cached, no second request).
+  const catalogueQ = useObservationCatalogue()
+  const regional = regionalSource(catalogueQ.data ?? [])
+  const productLabel = regional ? pickProductKey(regional.dataset, filters.product)?.label : undefined
   // The scope the queue counts (and the KPIs and ranking): page-local, «Barcha birja shartnomalari» by default.
   const [search] = useSearchParams()
   const scope: SurveillanceScope = search.get('scope') === 'social_basket' ? 'social_basket' : 'all'
@@ -174,7 +179,7 @@ export default function MonitoringPage() {
       </div>
       <PageHeader
         title="Monitoring markazi"
-        meta={built ? <span className={styles.meta}>Joriy snapshot: {formatDateTime(built)}</span> : undefined}
+        meta={built ? <span className={styles.snapshotChip}>Joriy snapshot: {formatDateTime(built)}</span> : undefined}
         actions={
           pool.length > 1 ? (
             <Select
@@ -190,23 +195,36 @@ export default function MonitoringPage() {
       {dataset && <StaleNotice freshness={freshness} label={dataset.label} />}
       {/* The first screen (directive 15 §13): the selection, then the 3D map as the dominant canvas with the queue
           beside it. Everything else follows under «Batafsil». */}
-      <SelectionRow />
-      <Observation />
+      {/* Two columns on wide screens (F2h): the controls with the map straight under them, and the headline KPI card
+          over the queue, so the card never pushes the map down. On phones one column in the order selection, main
+          observation, map, queue. */}
       <div className={styles.hero}>
-        <section className={styles.heroMap} aria-label="Hududlar xaritasi">
-          <Suspense fallback={<Skeleton shape="block" height="28rem" />}>
-            <LazyMonitoringMap3D />
-          </Suspense>
-          <Suspense fallback={null}>
-            <WeekStrip />
-          </Suspense>
-        </section>
-        <div className={styles.heroQueue}>
+        <div className={styles.heroMain}>
+          <SelectionRow />
+          <section className={styles.heroMap} aria-label="Hududlar xaritasi">
+            <Suspense fallback={<Skeleton shape="block" height="28rem" />}>
+              <LazyMonitoringMap3D compactHeader />
+            </Suspense>
+            <Suspense fallback={null}>
+              <WeekStrip />
+            </Suspense>
+          </section>
+        </div>
+        <div className={styles.heroSide}>
+          <Observation />
+          <div className={styles.heroQueue}>
           {surveillance ? (
-            <Queue dataset={surveillance.dataset} demo={surveillance.demo} scope={scope} scopeLabel={SCOPE_LABEL[scope]} />
+            <Queue
+              dataset={surveillance.dataset}
+              demo={surveillance.demo}
+              scope={scope}
+              scopeLabel={SCOPE_LABEL[scope]}
+              productLabel={productLabel}
+            />
           ) : (
             surveillanceState
           )}
+          </div>
         </div>
       </div>
       {/* One compact scope line instead of the key-figure cards (directive 12 §5.1); the cards follow under «Batafsil». */}

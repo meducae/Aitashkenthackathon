@@ -5,6 +5,7 @@
  * «Narx terminalida ochish» opens the chosen series on /grafik with this context (directive 14 §9).
  */
 import { Link, Select } from '../../design-system/components'
+import { Icon } from '../../design-system/icons/Icon'
 import { terminalHref, useTerminalState } from '../../workspace/terminal'
 import { UZBEKISTAN_REGIONS } from '../local/regions'
 import { pickProductKey, regionalSource } from './regions'
@@ -58,8 +59,9 @@ export function SelectionRow() {
             case: null,
             run: null,
           })}
-          className={styles.selectionLink}
+          className={styles.selectionButton}
         >
+          <Icon name="chart" size={16} />
           Narx terminalida ochish
         </Link>
       )}

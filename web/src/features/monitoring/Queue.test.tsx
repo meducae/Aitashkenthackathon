@@ -99,7 +99,9 @@ describe('Monitoring queue', () => {
     // A contract the label already names is not repeated.
     expect(row.textContent?.match(/424896/g)).toHaveLength(1)
     expect(row.textContent).toContain('13.11.2026–17.11.2026')
-    expect(row.textContent).toMatch(/Maksimal narx: R \+34,93%/)
+    // The change as badges per price type («maks +34,93%», «min +0,43%»), and the period as a chip.
+    expect(row.textContent).toMatch(/maks\+34,93%/)
+    expect(row.textContent).toMatch(/min\+0,43%/)
     expect(row.textContent).toContain('O‘rta ustuvorlik')
     const asked = calls.find((u) => u.pathname.endsWith('/surveillance/events'))!
     expect(Object.fromEntries(asked.searchParams)).toEqual({ dataset_id: dataset.dataset_id, scope: 'all', status: 'open', product_id: 'lpg', limit: '5' })
@@ -128,8 +130,9 @@ describe('Monitoring queue', () => {
     )
     renderAt('/monitoring')
     const queue = await screen.findByRole('region', { name: 'Tekshiruv navbati' })
-    expect(await within(queue).findByText(/Tanlangan mahsulot bo‘yicha ochiq hodisa yo‘q/)).toBeTruthy()
-    expect(within(queue).getByRole('heading', { name: 'Barcha birja shartnomalari bo‘yicha' })).toBeTruthy()
+    // One short muted line; the full explanation (the dataset, the scope, how many follow) is its title.
+    const note = await within(queue).findByText(/Tanlangan mahsulot bo‘yicha ochiq hodisa yo‘q · barcha shartnomalar ko‘rsatilmoqda/)
+    expect(note.getAttribute('title')).toContain('Barcha birja shartnomalari bo‘yicha eng yuqori 2 tasi')
     expect(within(queue).getAllByRole('button')).toHaveLength(2)
     const top = calls.filter((u) => u.pathname.endsWith('/surveillance/events')).at(-1)!
     expect(top.searchParams.has('product_id')).toBe(false)
