@@ -5,10 +5,17 @@
   min-width: 0;
 }
 
-/* The ticker's strip keeps its height while it loads, so nothing under it moves. */
+/* The ticker under the top bar: on phones only, where the bar hides its slot; wider screens carry it in the bar. The
+   strip keeps its height while it loads, so nothing under it moves. */
 .ticker {
   min-height: 4.5rem;
   min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .ticker {
+    display: none;
+  }
 }
 
 .meta {

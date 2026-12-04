@@ -9,6 +9,9 @@ import { DATASETS } from '../uzex/fixtures.test-helpers'
 import type { QueueEvent } from './model'
 import { Queue } from './Queue'
 
+const granted = vi.hoisted(() => new Set<string>(['signals.read']))
+vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => granted.has(p) }) }))
+
 // Mezon draws with WebGL; here its contract is what matters: its state, and the one evidence button it renders.
 vi.mock('../mezon', () => ({
   Mezon: ({ state, onOpenEvidence }: { state: string; onOpenEvidence?: () => void }) => (
@@ -133,6 +136,20 @@ describe('Monitoring queue', () => {
     expect(top.searchParams.get('limit')).toBe('3')
     // The default product is sugar, the worked example (the open uzex window has no sugar trades).
     expect(calls[0].searchParams.get('product_id')).toBe('sugar')
+  })
+
+  it('asks nothing for an account without signals.read (the administrator) and says whose queue it is', async () => {
+    granted.delete('signals.read')
+    try {
+      const calls = stub(() => ({ items: [], total: 0 }))
+      renderAt('/monitoring')
+      const queue = await screen.findByRole('region', { name: 'Tekshiruv navbati' })
+      expect(within(queue).getByText('Signallar navbati Tahlilchi, Tergovchi va Nazoratchi rollari uchun.')).toBeTruthy()
+      expect(within(queue).queryByRole('heading', { name: 'Tekshiruv navbati yuklanmadi' })).toBeNull()
+      expect(calls).toHaveLength(0)
+    } finally {
+      granted.add('signals.read')
+    }
   })
 
   it('states a failed request with a retry instead of an empty queue', async () => {

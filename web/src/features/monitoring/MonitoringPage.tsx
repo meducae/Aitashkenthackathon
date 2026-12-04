@@ -63,6 +63,7 @@ import {
 } from './model'
 import styles from './MonitoringPage.module.css'
 import { useTerminalState } from '../../workspace/terminal'
+import { TopbarPortal } from '../../workspace/TopbarPortal'
 
 // The market ticker (directive 11 §8), loaded on its own so the page's chunk does not carry it; read only here.
 const MarketTicker = lazy(() => import('../ticker/MarketTicker').then((m) => ({ default: m.MarketTickerStandalone })))
@@ -159,6 +160,13 @@ export default function MonitoringPage() {
   const built = dataFreshnessQ.data?.built_at
   return (
     <div className={styles.page} data-density="compact">
+      {/* The market ticker sits in the shell's top bar, as high as it goes (the user's order); on phones, where the bar
+          has no room and hides its slot, it runs right under the bar instead. */}
+      <TopbarPortal>
+        <Suspense fallback={null}>
+          <MarketTicker placement="topbar" />
+        </Suspense>
+      </TopbarPortal>
       <div className={styles.ticker}>
         <Suspense fallback={null}>
           <MarketTicker />

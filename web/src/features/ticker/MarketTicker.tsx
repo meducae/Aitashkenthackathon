@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { problemMessage } from '../../api/client'
 import { Badge, Button, DemoBadge, IconButton, Skeleton, VisuallyHidden } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
-import { prefersReducedMotion } from '../../design-system/motion'
+import { prefersReducedMotion, useReducedMotion } from '../../design-system/motion'
 import { useTerminalState } from '../../workspace/terminal'
 import {
   changeText,
@@ -63,15 +63,28 @@ const DEFAULT_QUERY: MarketWatchQuery = { registry: TICKER_REGISTRY }
  * The ticker outside the terminal (the monitoring page): the curated default, read only. It neither reads nor writes
  * the terminal state, so the page's own query keys (product, dataset, eval) are never rewritten as legacy keys.
  */
-export function MarketTickerStandalone() {
-  return <TickerOver query={DEFAULT_QUERY} />
+/** Where the strip sits: in the page, or in the shell's top bar (/monitoring, the user's order), one compact line. */
+export type TickerPlacement = 'page' | 'topbar'
+
+export function MarketTickerStandalone({ placement = 'page' }: { placement?: TickerPlacement }) {
+  return <TickerOver query={DEFAULT_QUERY} placement={placement} />
 }
 
-function TickerOver({ query, selected, onSelect }: { query: MarketWatchQuery; selected?: TickerSelection; onSelect?: (row: MarketWatchRow) => void }) {
+function TickerOver({
+  query,
+  selected,
+  onSelect,
+  placement = 'page',
+}: {
+  query: MarketWatchQuery
+  selected?: TickerSelection
+  onSelect?: (row: MarketWatchRow) => void
+  placement?: TickerPlacement
+}) {
   const q = useMarketWatch(query)
   if (q.isPending) {
     return (
-      <section className={styles.ticker} aria-label={LABEL} aria-busy="true">
+      <section className={styles.ticker} aria-label={LABEL} aria-busy="true" data-placement={placement}>
         <div className={styles.track}>
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} width="12rem" height="2.75rem" shape="block" />
@@ -95,6 +108,7 @@ function TickerOver({ query, selected, onSelect }: { query: MarketWatchQuery; se
   }
   return (
     <MarketTickerView
+      placement={placement}
       data={q.data}
       datasetId={query.dataset_id}
       selected={selected}
@@ -108,10 +122,11 @@ export interface MarketTickerViewProps {
   datasetId?: string | null
   selected?: TickerSelection
   onSelect?: (row: MarketWatchRow) => void
+  placement?: TickerPlacement
 }
 
 /** The ticker over one read-model response. */
-export function MarketTickerView({ data, datasetId, selected, onSelect }: MarketTickerViewProps) {
+export function MarketTickerView({ data, datasetId, selected, onSelect, placement = 'page' }: MarketTickerViewProps) {
   const groups = useMemo(() => tickerGroups(data, datasetId), [data, datasetId])
   const fresh = useNewObservations(data)
   const track = useRef<HTMLDivElement>(null)
@@ -139,37 +154,76 @@ export function MarketTickerView({ data, datasetId, selected, onSelect }: Market
   const showGroupLabels = groups.length > 1 || groups.some((g) => g.group.group !== 'observed')
   const empty = groups.length === 0 && data.unavailable.length === 0
 
+  // The strip moves on its own (the user's order): a seamless loop of two identical copies, the second hidden from
+  // assistive technology and the keyboard. It pauses on hover, on focus inside and with its button (WCAG 2.2.2);
+  // under reduced motion the strip stays still with its arrows, as before.
+  const reduced = useReducedMotion()
+  const [paused, setPaused] = useState(false)
+  const loop = useRef<HTMLDivElement>(null)
+  const [duration, setDuration] = useState(60)
+  useEffect(() => {
+    const el = loop.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => setDuration(Math.max(20, Math.round(el.scrollWidth / MARQUEE_PX_PER_S))))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [groups, reduced])
+
+  const items = (
+    <>
+      {groups.map((g) => (
+        <Group key={g.group.group} entry={g} showLabel={showGroupLabels}>
+          {g.rows.map((row) => (
+            <TickerItem key={row.row_id} row={row} isNew={fresh.has(row.row_id)} isSelected={isSelected(row, selected)} onSelect={onSelect} />
+          ))}
+        </Group>
+      ))}
+      {data.unavailable.length > 0 && (
+        <div className={styles.group} role="group" aria-label="Narx yo‘q">
+          <ul className={styles.list}>
+            {data.unavailable.map((gap) => (
+              <li key={gap.product_id} className={styles.gap} title={gap.reason}>
+                <span className={styles.product}>{gap.product_label}</span>
+                <span className={styles.meta}>narx yo‘q</span>
+                <VisuallyHidden>: {gap.reason}</VisuallyHidden>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  )
+
+  if (!reduced && !empty) {
+    return (
+      <section className={styles.ticker} aria-label={LABEL} data-marquee="" data-placement={placement}>
+        <div className={styles.viewport}>
+          <div className={styles.marquee} data-paused={paused || undefined} style={{ '--marquee-duration': `${duration}s` } as CSSProperties}>
+            <div ref={loop} className={styles.copy}>
+              {items}
+            </div>
+            <div className={styles.copy} aria-hidden="true" inert>
+              {items}
+            </div>
+          </div>
+        </div>
+        <IconButton
+          label={paused ? 'Lentani davom ettirish' : 'Lentani to‘xtatish'}
+          icon={paused ? 'play' : 'pause'}
+          size="sm"
+          aria-pressed={paused}
+          onPress={() => setPaused(!paused)}
+        />
+      </section>
+    )
+  }
+
   return (
-    <section className={styles.ticker} aria-label={LABEL}>
+    <section className={styles.ticker} aria-label={LABEL} data-placement={placement}>
       <IconButton label="Oldingi mahsulotlar" icon="chevron-left" size="sm" isDisabled={edges.start} onPress={() => scroll(-1)} />
       <div ref={track} className={styles.track} onScroll={measure}>
         {empty && <p className={styles.message}>Tanlangan doirada kuzatilgan narx yo‘q.</p>}
-        {groups.map((g) => (
-          <Group key={g.group.group} entry={g} showLabel={showGroupLabels}>
-            {g.rows.map((row) => (
-              <TickerItem
-                key={row.row_id}
-                row={row}
-                isNew={fresh.has(row.row_id)}
-                isSelected={isSelected(row, selected)}
-                onSelect={onSelect}
-              />
-            ))}
-          </Group>
-        ))}
-        {data.unavailable.length > 0 && (
-          <div className={styles.group} role="group" aria-label="Narx yo‘q">
-            <ul className={styles.list}>
-              {data.unavailable.map((gap) => (
-                <li key={gap.product_id} className={styles.gap} title={gap.reason}>
-                  <span className={styles.product}>{gap.product_label}</span>
-                  <span className={styles.meta}>narx yo‘q</span>
-                  <VisuallyHidden>: {gap.reason}</VisuallyHidden>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {items}
       </div>
       <IconButton label="Keyingi mahsulotlar" icon="chevron-right" size="sm" isDisabled={edges.end} onPress={() => scroll(1)} />
     </section>
@@ -299,6 +353,9 @@ function TickerItem({
   )
 }
 
+/** The loop's speed: about 50 px a second, whatever the strip's length. */
+const MARQUEE_PX_PER_S = 50
+
 const SPARK_W = 56
 const SPARK_H = 20
 
@@ -309,7 +366,7 @@ function Sparkline({ points, direction }: { points: MarketWatchPoint[]; directio
   return (
     <svg className={styles.spark} data-sparkline="" data-direction={direction ?? undefined} width={SPARK_W} height={SPARK_H} viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} aria-hidden="true">
       {shapes.band && <path className={styles.band} d={shapes.band} />}
-      {shapes.line && <path className={styles.line} d={shapes.line} />}
+      {shapes.line && <path className={styles.line} d={shapes.line} pathLength={1} />}
     </svg>
   )
 }

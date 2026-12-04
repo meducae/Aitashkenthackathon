@@ -8,11 +8,16 @@ import '../../design-system/testing/render'
 import { RATES, REQUIREMENTS, dataset, seriesResult } from '../goods/fixtures.test-helpers'
 import { DATASETS, episode, signal } from '../uzex/fixtures.test-helpers'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
+import { TopbarSlotContext } from '../../workspace/topbarSlot'
 import MonitoringPage from './MonitoringPage'
 
 // The 3D market map has its own tests (features/local/spatial); here its no-WebGL fallback would add a table and
 // requests of its own to the page under test.
 vi.mock('../local/spatial/LazyMonitoringMap3D', () => ({ LazyMonitoringMap3D: () => null }))
+// The ticker is tested on its own; here only where it is placed.
+vi.mock('../ticker/MarketTicker', () => ({
+  MarketTickerStandalone: ({ placement = 'page' }: { placement?: string }) => <p data-testid={`ticker-${placement}`}>Bozor tikeri</p>,
+}))
 vi.mock('../local/spatial/WeekStrip', () => ({ default: () => null }))
 
 const permissions = new Set<string>()
@@ -505,6 +510,43 @@ describe('MonitoringPage', () => {
     expect(last('/surveillance/summary').searchParams.get('scope')).toBe('social_basket')
     await waitFor(() => expect(last('/surveillance/events').searchParams.get('scope')).toBe('social_basket'))
     expect(screen.queryByText(/Jami signallar/)).toBeNull()
+  })
+
+  it('puts the market ticker in the shell’s top bar, and keeps a copy under it for phones (the user’s order)', async () => {
+    stubApi(routes)
+    const slot = document.createElement('div')
+    document.body.append(slot)
+    try {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      render(
+        <QueryClientProvider client={client}>
+          <TopbarSlotContext.Provider value={slot}>
+            <MemoryRouter initialEntries={['/monitoring']}>
+              <MonitoringPage />
+            </MemoryRouter>
+          </TopbarSlotContext.Provider>
+        </QueryClientProvider>,
+      )
+      await waitFor(() => expect(slot.querySelector('[data-testid="ticker-topbar"]')).not.toBeNull())
+      // The page's own copy is the phones' (its wrapper hides it from 768 px up).
+      expect(await screen.findByTestId('ticker-page')).toBeTruthy()
+    } finally {
+      slot.remove()
+    }
+  })
+
+  it('shows the administrator a calm note instead of a 403 card: no queue or summary request without signals.read', async () => {
+    permissions.delete('signals.read')
+    const calls = stubApi(routes)
+    renderAt('/monitoring')
+    const queue = await screen.findByRole('region', { name: 'Tekshiruv navbati' })
+    expect(within(queue).getByText('Signallar navbati Tahlilchi, Tergovchi va Nazoratchi rollari uchun.')).toBeTruthy()
+    const line = await screen.findByRole('region', { name: 'Qamrov' })
+    expect(within(line).getByText('Qamrov hisoblari Tahlilchi, Tergovchi va Nazoratchi rollari uchun.')).toBeTruthy()
+    expect(screen.queryByText(/ruxsatingiz yo‘q/)).toBeNull()
+    // The exchange movers need market data only, and are still asked.
+    await waitFor(() => expect(calls.some((u) => u.pathname.endsWith('/surveillance/movers'))).toBe(true))
+    expect(calls.some((u) => /\/surveillance\/(events|summary)$/.test(u.pathname))).toBe(false)
   })
 
   it('never shows the previous dataset’s rows or totals as the next one’s while it loads', async () => {
