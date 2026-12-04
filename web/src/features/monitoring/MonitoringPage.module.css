@@ -325,9 +325,24 @@
   color: var(--tz-color-ink);
 }
 
-.selectionLink {
-  align-self: center;
-  padding-block: var(--tz-space-2);
+/* «Narx terminalida ochish»: a link that looks like the secondary button it acts as (F2h). */
+.selection .selectionButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  height: var(--tz-control-height);
+  padding: 0 var(--tz-space-3);
+  border: var(--tz-border-width) solid var(--tz-color-border-strong);
+  border-radius: var(--tz-radius-button);
+  background: var(--tz-color-surface);
+  color: var(--tz-color-ink);
+  font: var(--tz-type-button);
+  text-decoration: none;
+  transition: background-color var(--tz-motion-hover) var(--tz-ease-standard);
+}
+
+.selection .selectionButton:hover {
+  background: var(--tz-color-surface-hover);
 }
 
 /* The main observation: one line of figures under the selection, no card (directive 15 §4). */
@@ -597,3 +612,114 @@
 .moversColumn {
   min-width: 0;
 }
+
+/* F2h, the compact top: the controls and the headline KPI card share one row on wide screens. */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tz-space-3) var(--tz-space-6);
+}
+
+.top .selection {
+  flex: 1 1 30rem;
+}
+
+.top .selectionField {
+  min-width: 12rem;
+}
+
+.kpi {
+  flex: 0 1 27rem;
+  display: grid;
+  gap: var(--tz-space-1);
+  min-width: 0;
+  padding: var(--tz-space-3) var(--tz-space-4);
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-lg);
+  background: var(--tz-color-surface);
+}
+
+.kpiLabel,
+.kpiFigure,
+.kpiChips,
+.kpiEmpty {
+  margin: 0;
+}
+
+.kpiLabel {
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-label);
+}
+
+.kpiProduct {
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.kpiFigure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--tz-space-2);
+}
+
+.kpiValue {
+  color: var(--tz-color-ink);
+  font: var(--tz-type-kpi);
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--tz-radius-xs);
+}
+
+.kpiValue[data-fresh] {
+  animation: observation-fresh var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.kpiUnit {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+}
+
+.kpiChange {
+  font: var(--tz-type-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiChange[data-direction='up'] {
+  color: var(--tz-color-up-text);
+}
+
+.kpiChange[data-direction='down'] {
+  color: var(--tz-color-down-text);
+}
+
+.kpiEmpty {
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-body);
+}
+
+.kpiChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-1);
+}
+
+/* A small quiet chip: the snapshot beside the title, and a figure's coverage, cadence, date and source. */
+.chip,
+.snapshotChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  padding: 2px var(--tz-space-2);
+  border-radius: var(--tz-radius-pill);
+  background: var(--tz-color-surface-sunken);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-meta);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpiValue[data-fresh] {
+    animation: none;
+  }
+}
+

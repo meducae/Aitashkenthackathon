@@ -174,7 +174,7 @@ export default function MonitoringPage() {
       </div>
       <PageHeader
         title="Monitoring markazi"
-        meta={built ? <span className={styles.meta}>Joriy snapshot: {formatDateTime(built)}</span> : undefined}
+        meta={built ? <span className={styles.snapshotChip}>Joriy snapshot: {formatDateTime(built)}</span> : undefined}
         actions={
           pool.length > 1 ? (
             <Select
@@ -190,12 +190,15 @@ export default function MonitoringPage() {
       {dataset && <StaleNotice freshness={freshness} label={dataset.label} />}
       {/* The first screen (directive 15 §13): the selection, then the 3D map as the dominant canvas with the queue
           beside it. Everything else follows under «Batafsil». */}
-      <SelectionRow />
-      <Observation />
+      {/* One compact row on wide screens: the controls, and the headline figure as a KPI card beside them. */}
+      <div className={styles.top}>
+        <SelectionRow />
+        <Observation />
+      </div>
       <div className={styles.hero}>
         <section className={styles.heroMap} aria-label="Hududlar xaritasi">
           <Suspense fallback={<Skeleton shape="block" height="28rem" />}>
-            <LazyMonitoringMap3D />
+            <LazyMonitoringMap3D compactHeader />
           </Suspense>
           <Suspense fallback={null}>
             <WeekStrip />

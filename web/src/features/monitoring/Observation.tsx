@@ -59,42 +59,42 @@ export function Observation() {
   // The value shown, as the key that marks it once when it changes (a new product, region or week).
   const shownKey = `${key.product_key}|${state.region ?? ''}|${view.period ?? ''}`
 
+  const unit = view.unit || 'birlik ko‘rsatilmagan'
+  const value = region ? entry?.text : range ? `${lowText}–${highText}` : undefined
   return (
-    <section className={styles.observation} aria-label="Asosiy kuzatuv">
-      <p className={styles.observationHead}>
-        <span className={styles.observationProduct}>{key.label}</span> · {place}
+    // A compact KPI card: the product and place, the figure (the strongest thing on it, not the page), its unit and
+    // change, and the coverage and source as small chips (F2h, the user's order).
+    <section className={styles.kpi} aria-label="Asosiy kuzatuv">
+      <p className={styles.kpiLabel}>
+        <span className={styles.kpiProduct}>{key.label}</span> · {place}
       </p>
-      {region ? (
-        entry ? (
-          <p className={styles.observationFigure}>
-            <span key={shownKey} className={styles.observationValue} data-fresh>
-              {entry.text} <span className={styles.observationUnit}>{view.unit || 'birlik ko‘rsatilmagan'}</span>
+      {value ? (
+        <p className={styles.kpiFigure}>
+          <span key={shownKey} className={styles.kpiValue} data-fresh>
+            {value} <span className={styles.kpiUnit}>{unit}</span>
+          </span>
+          {region && entry?.changeText && (
+            <span className={styles.kpiChange} data-direction={entry.direction}>
+              {entry.changeText}
             </span>
-            {entry.changeText && (
-              <span className={styles.observationChange} data-direction={entry.direction}>
-                {entry.changeText}
-                {view.previousPeriod ? ` · ${formatDate(view.previousPeriod)} ga nisbatan` : ''}
-              </span>
-            )}
-          </p>
-        ) : (
-          <p className={styles.observationFigure}>Bu hududda shu hafta kuzatuv yo‘q.</p>
-        )
-      ) : range ? (
-        <p className={styles.observationFigure}>
-          <span key={shownKey} className={styles.observationValue} data-fresh>
-            {lowText}–{highText} <span className={styles.observationUnit}>{view.unit || 'birlik ko‘rsatilmagan'}</span>
-          </span>
-          <span className={styles.observationChange}>
-            {view.values.size}/{UZBEKISTAN_REGIONS.length} hududda kuzatuv; respublika narxi manbada yo‘q
-          </span>
+          )}
         </p>
       ) : (
-        <p className={styles.observationFigure}>Shu hafta hech bir hududda kuzatuv yo‘q.</p>
+        <p className={styles.kpiEmpty}>{region ? 'Bu hududda shu hafta kuzatuv yo‘q.' : 'Shu hafta hech bir hududda kuzatuv yo‘q.'}</p>
       )}
-      <p className={styles.observationMeta}>
-        {FREQ[source.dataset.freq]}
-        {view.period ? ` · ${shortDay(view.period)}` : ''} · <SourceLink url={source.dataset.source_url} />
+      <p className={styles.kpiChips}>
+        {region ? (
+          entry?.changeText && view.previousPeriod ? <span className={styles.chip}>{formatDate(view.previousPeriod)} ga nisbatan</span> : null
+        ) : (
+          // The coverage, short; the source publishes no republic price, which the chip's title says.
+          <span className={styles.chip} title="Respublika narxi manbada yo‘q: hududlar bo‘yicha oraliq ko‘rsatilgan">
+            {view.values.size}/{UZBEKISTAN_REGIONS.length} hudud
+          </span>
+        )}
+        <span className={styles.chip}>
+          {FREQ[source.dataset.freq]}
+          {view.period ? ` · ${shortDay(view.period)}` : ''} · <SourceLink url={source.dataset.source_url} />
+        </span>
       </p>
     </section>
   )
