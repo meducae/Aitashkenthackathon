@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../design-system/testing/render'
 import { footer } from '../content'
 import { NAV } from './nav'
+import { TopbarPortal } from './TopbarPortal'
 import { SIDEBAR_KEY } from './useSidebarPrefs'
 import { RAIL_COLLAPSED_KEY, WorkspaceLayout } from './WorkspaceLayout'
 
@@ -283,6 +284,51 @@ describe('WorkspaceLayout phone navigation (directive 15 §9)', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Ko‘proq bo‘limlar' })
     await user.click(within(sheet).getByRole('link', { name: 'Muhim tovarlar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+})
+
+describe('WorkspaceLayout top-bar slot (F2e)', () => {
+  function renderPage(page: React.ReactNode) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/monitoring']}>
+          <Routes>
+            <Route element={<WorkspaceLayout />}>
+              <Route path="*" element={page} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('puts a page’s content into the top bar, before the account menu, and not into the page', async () => {
+    renderPage(
+      <>
+        <TopbarPortal>
+          <span>Bozor tikeri</span>
+        </TopbarPortal>
+        <p>Sahifa</p>
+      </>,
+    )
+    const banner = screen.getByRole('banner')
+    const ticker = await within(banner).findByText('Bozor tikeri')
+    expect(screen.getByRole('main').contains(ticker)).toBe(false)
+    const account = within(banner).getByRole('button', { name: /Web tekshiruv/ })
+    expect(ticker.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('leaves the top bar empty when no page fills it, and renders nothing outside the shell', () => {
+    renderPage(<p>Sahifa</p>)
+    expect(screen.queryByText('Bozor tikeri')).toBeNull()
+    const outside = render(
+      <TopbarPortal>
+        <span>Tashqarida</span>
+      </TopbarPortal>,
+    )
+    expect(outside.container.textContent).toBe('')
+    expect(screen.queryByText('Tashqarida')).toBeNull()
   })
 })
 

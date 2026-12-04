@@ -22,6 +22,7 @@ import { Swap, WorkspaceMotion } from '../design-system/motionPrimitives'
 import { MobileNav } from './MobileNav'
 import { NAV, canSee, isCurrent, isListed } from './nav'
 import { RAIL_COLLAPSED_KEY } from './railPrefs'
+import { TopbarSlotContext } from './topbarSlot'
 import { SIDEBAR_WIDTH, clampWidth, useMedia, useSidebarPrefs } from './useSidebarPrefs'
 import styles from './WorkspaceLayout.module.css'
 
@@ -244,6 +245,8 @@ export function WorkspaceLayout() {
   const tablet = useMedia(TABLET)
   const phone = useMedia(PHONE)
   const collapsed = prefs.collapsed || tablet
+  // The top bar's slot for a page's content (TopbarPortal), published through context once it mounts.
+  const [topbarSlot, setTopbarSlot] = useState<HTMLDivElement | null>(null)
   // While the edge is dragged the width lives here only, as the shell's variable; the preference takes it on release.
   const [live, setLive] = useState<number | null>(null)
   const { pathname } = useLocation()
@@ -252,6 +255,7 @@ export function WorkspaceLayout() {
   return (
     // Motion follows the app's reduced-motion setting as well as the OS one.
     <WorkspaceMotion>
+    <TopbarSlotContext.Provider value={topbarSlot}>
     <div className={styles.shell} data-density="compact" data-folded={collapsed || undefined} data-resizing={live !== null || undefined} style={shellStyle}>
       <a className={styles.skip} href="#ws-main">
         Asosiy mazmunga o‘tish
@@ -291,7 +295,7 @@ export function WorkspaceLayout() {
       <div className={styles.column}>
         <header className={styles.topbar}>
           <span className={styles.topbarBrand}>{PRODUCT_NAME}</span>
-          <div className={styles.topbarSpacer} />
+          <div ref={setTopbarSlot} className={styles.topbarSlot} />
           <AccountMenu />
         </header>
         <main id="ws-main" className={styles.main} tabIndex={-1}>
@@ -309,6 +313,7 @@ export function WorkspaceLayout() {
       {/* Phones: the floating bottom bar and its «Ko‘proq» sheet (directive 15 §9). */}
       {phone && <MobileNav />}
     </div>
+    </TopbarSlotContext.Provider>
     </WorkspaceMotion>
   )
 }
