@@ -55,7 +55,8 @@ describe('MonitoringMapPanel', () => {
     fireEvent.click(within(table).getByRole('button', { name: 'Andijon' }))
     const opened = new URL(seen.path, 'http://localhost')
     expect(opened.pathname).toBe('/hududlar')
-    expect(Object.fromEntries(opened.searchParams)).toEqual({ product_key: NARXSTAT_KEY, region: '1703', layer: 'data.price_change' })
+    // Into a region without the change layer: the district level has none (audit P2).
+    expect(Object.fromEntries(opened.searchParams)).toEqual({ product_key: NARXSTAT_KEY, region: '1703' })
   })
 
   it('maps the terminal state’s product when the map’s dataset has it, and links to the full page', async () => {

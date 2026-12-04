@@ -105,7 +105,6 @@ export function Queue({ dataset, demo, scope, scopeLabel }: QueueProps) {
           {demo && <Badge size="sm">Namuna maʼlumot</Badge>}
         </span>
       </header>
-      {body}
       <div className={styles.queueMezon}>
         <Mezon
           state={mezonState}
@@ -115,6 +114,7 @@ export function Queue({ dataset, demo, scope, scopeLabel }: QueueProps) {
         />
         {!chosen && <span className={styles.queueNote}>Dalilni ochish uchun hodisani tanlang.</span>}
       </div>
+      {body}
       <Link href={demo ? '/uzex?eval=1' : '/uzex'} className={styles.queueAll}>
         Barcha mahsulotlar
       </Link>
@@ -127,7 +127,9 @@ function Rows({ items, selected, onSelect }: { items: QueueEvent[]; selected: st
     <ol className={styles.queueList}>
       {items.map((e) => {
         const isSelected = e.event_key === selected
-        const contracts = e.contract_ids.length ? `shartnoma ${e.contract_ids.join(', ')}` : null
+        // uzex.uz labels already name a single contract («… · shartnoma 424896»); only the others are added.
+        const extra = e.contract_ids.filter((id) => !e.product_label.includes(id))
+        const contracts = extra.length ? `shartnoma ${extra.join(', ')}` : null
         return (
           <li key={e.event_key} className={styles.queueItem} data-selected={isSelected || undefined}>
             <button type="button" className={styles.queueRow} aria-pressed={isSelected} onClick={() => onSelect(e)}>

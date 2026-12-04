@@ -4,6 +4,8 @@ Export every implemented service name in __all__ (see xray.contracts.analytics.S
 from __future__ import annotations
 
 import math
+import threading
+from collections import OrderedDict
 from datetime import timedelta
 from typing import Any
 
@@ -42,7 +44,13 @@ from xray.modules.screening.signals.grouping import (
     Thresholds,
 )
 from xray.modules.screening.signals.methods import METHODS_BY_ID
-from xray.modules.screening.signals.ownership import NOT_VERIFIED, OwnershipView, build_view, fetch_links
+from xray.modules.screening.signals.ownership import (
+    NOT_VERIFIED,
+    OwnershipView,
+    build_view,
+    fetch_links,
+    links_fingerprint,
+)
 from xray.modules.screening.signals.series import RegistryWeeklySource
 
 __all__ = ["price_synchronization", "repeated_parallel_movements", "residual_correlation"]
@@ -81,7 +89,40 @@ def _thresholds(req: SynchronizationRequest) -> Thresholds:
     )
 
 
+SYNC_CACHE_SIZE = 16
+_sync_cache: OrderedDict[tuple[Any, ...], AnalyticResult] = OrderedDict()
+_sync_lock = threading.Lock()
+
+
+def clear_sync_cache() -> None:
+    with _sync_lock:
+        _sync_cache.clear()
+
+
 def price_synchronization(ctx: AnalyticsContext, req: SynchronizationRequest) -> AnalyticResult:
+    """The result of _compute_price_synchronization, cached (review R6: 24 s on uzex_registry_sample, reached by the
+    route, the AI analyst and the hypotheses). It reads the snapshot, the request and the verified ownership links; the
+    key holds the snapshot (id and file), the request and the links' fingerprint, so a repeat is the same result and
+    a new or retracted link computes afresh. computed_at keeps the first computation's time. Each caller gets its own
+    copy. Without a snapshot id, or when the links cannot be read, nothing is cached."""
+    links = links_fingerprint(ctx)
+    if not ctx.snapshot_id or links is None:
+        return _compute_price_synchronization(ctx, req)
+    key = (ctx.snapshot_id, str(getattr(ctx, "path", "")), req.model_dump_json(), links)
+    with _sync_lock:
+        hit = _sync_cache.get(key)
+        if hit is not None:
+            _sync_cache.move_to_end(key)
+            return hit.model_copy(deep=True)
+    out = _compute_price_synchronization(ctx, req)
+    with _sync_lock:
+        _sync_cache[key] = out.model_copy(deep=True)
+        while len(_sync_cache) > SYNC_CACHE_SIZE:
+            _sync_cache.popitem(last=False)
+    return out
+
+
+def _compute_price_synchronization(ctx: AnalyticsContext, req: SynchronizationRequest) -> AnalyticResult:
     """Same-week, same-direction moves by groups of sellers against an independent control (exchange registry)."""
     con = ctx.duck()
     info = require_dataset(con, req.dataset_id)

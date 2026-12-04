@@ -86,6 +86,12 @@
     grid-column: 1 / -1;
     white-space: normal;
   }
+
+  /* The price wraps at its spaces instead of running under the change badge («3 826 000–3 8▲», review at 800 px). */
+  .price {
+    min-width: 0;
+    white-space: normal;
+  }
 }
 
 .price {
