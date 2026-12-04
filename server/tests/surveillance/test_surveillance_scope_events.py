@@ -8,7 +8,7 @@ from typing import Any
 
 import duckdb
 
-from xray.modules.surveillance import events, scope
+from xray.modules.surveillance import data, events, scope
 
 
 def day(n: int) -> date:
@@ -52,6 +52,25 @@ def test_the_social_basket_is_registry_b_and_a_product_id_names_its_family() -> 
     )  # not in registry B
     assert scope.resolve(con, "ds", "all", product_keys=["sugar~b2"]).product_keys == ("sugar~b2",)
     assert not scope.in_family("sugarcane~x", "sugar") and scope.in_family("sugar", "sugar")
+
+
+def test_a_product_is_named_by_its_uzbek_title_and_the_source_text_is_the_fallback() -> None:
+    """F2f (data found it): the queue and the enterprise page showed the source's Russian text as the product name.
+    The label is the catalogue's title, norm.product_keys.label_uz; the source text only where no title is stated,
+    and a snapshot without the catalogue table keeps the source text."""
+    con = _snapshot()
+    con.execute(
+        "UPDATE obs.price_observations SET spec_label = 'Сахар белый ТС-2' WHERE product_key = 'sugar~a1'"
+    )
+    assert {k: label for k, label, _ in data.load_products(con, "ds")}["sugar~a1"] == "Сахар белый ТС-2"
+    con.execute("CREATE SCHEMA norm")
+    con.execute("CREATE TABLE norm.product_keys (product_key VARCHAR PRIMARY KEY, label_uz VARCHAR NOT NULL)")
+    con.executemany(
+        "INSERT INTO norm.product_keys VALUES (?, ?)", [("sugar~a1", "Oq shakar, TS-2"), ("sugar~b2", "")]
+    )
+    labels = {k: label for k, label, _ in data.load_products(con, "ds")}
+    assert labels == {"sugar~a1": "Oq shakar, TS-2", "sugar~b2": "Shakar oq", "cement~c3": "Sement M400"}
+    assert scope.resolve(con, "ds", "all").product_labels == labels  # the queue's and the movers' names
 
 
 def _key(price_type: str, entity: str = "E1") -> str:
