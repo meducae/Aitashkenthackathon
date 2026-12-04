@@ -11,6 +11,7 @@ from sim_helpers import FLAT, QUIET, digest, make_plan, make_spec, run
 
 from xray.contracts.simulation import CoordinationTest, DemandSpec, PopulationSpec, PricingSpec, ShockSpec
 from xray.modules.simulation.engine import IMPACT_FIELDS, PD_FIELDS
+from xray.modules.simulation.evaluation.scoring import attribute
 from xray.modules.simulation.population import STRATEGY_CODE
 
 PW = PD_FIELDS.index("price_wavg")
@@ -349,6 +350,22 @@ def test_promotions_discount_the_shelf_price_and_end_together() -> None:
     assert out.trace.promo[10:15, promo].all() and not out.trace.promo[15, promo].any()
     ends = [e for e in plan.truth["baseline"] if e["mechanism"] == "promotion_end"]
     assert ends and ends[0]["start_day"] == 15
+    # the joint start is a promotion effect too (regression: it was missing from the truth, so a card at the start
+    # was scored as unexplained)
+    starts = [e for e in plan.truth["baseline"] if e["mechanism"] == "promotion_start"]
+    assert [(e["start_day"], e["end_day"], e["product_key"]) for e in starts if e["start_day"] == 10] == [
+        (10, 16, "a"),
+        (10, 16, "b"),
+    ]
+    assert all(e["expected_classification"] == "promotion_effect" for e in starts)
+    members = {plan.population.agent_ids[i] for i in promo}
+    assert set(starts[0]["agents"]) == members and starts == [
+        e for e in plan.truth["scenario"] if e["mechanism"] == "promotion_start"
+    ]
+    regions = sorted(set(plan.population.regions))
+    card = {"product_key": "a", "direction": "down", "regions": regions, "start_day": 10, "end_day": 10}
+    card["agents"] = sorted(members)[:3]
+    assert attribute(card, plan.truth["baseline"]) == "promotion_effect"
 
 
 def test_component_streams_are_distinct_even_with_a_shared_prefix() -> None:

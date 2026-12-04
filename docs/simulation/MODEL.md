@@ -166,7 +166,9 @@ These are behaviours a detector could mistake for coordination, and observation 
 - **Observation model:** missing observations (sparse and in blocks), product mismatch (another pack under the same
   key), contaminated records (unit errors), and how much ownership is disclosed to the detectors.
 
-Each mechanism writes truth events with the classification a correct analysis should reach. The truth table
+Each mechanism writes truth events with the classification a correct analysis should reach. Promotions write both
+moves a calendar makes at once: the start (a cut, `promotion_start`) and the end (a rise, `promotion_end`), each
+`promotion_effect` for 7 days. The truth table
 (`sim.truth_events`, PostgreSQL) is append-only and written in the transaction that marks the run succeeded. Only the
 evaluation service reads it; `tests/simulation/test_truth_boundary.py` fails if a detector module imports it.
 

@@ -464,6 +464,7 @@ def _plan_promotions(
     on = np.zeros((horizon, population.n), dtype=bool)
     owners = sorted({int(population.owner_idx[i]) for i in agents})
     offsets = {o: 0 if promo.synchronized_end else int(rng.integers(0, promo.every_days)) for o in owners}
+    starts: dict[int, list[int]] = {}
     ends: dict[int, list[int]] = {}
     for owner in owners:
         members = np.flatnonzero(population.owner_idx == owner)
@@ -471,25 +472,29 @@ def _plan_promotions(
         while start < horizon:
             end = min(horizon - 1, start + promo.duration_days - 1)
             on[start : end + 1, members] = True
+            starts.setdefault(start, []).extend(int(m) for m in members)
             if end + 1 < horizon:
                 ends.setdefault(end + 1, []).extend(int(m) for m in members)
             start += promo.every_days
     plan.promo_on = on
     plan.promo_discount = promo.discount_pct / 100.0
-    for day, ended in sorted(ends.items()):
-        event = _event(
-            "promotion_end",
-            [population.agent_ids[i] for i in ended],
-            sorted({population.owner_ids[i] for i in ended}),
-            "*",
-            sorted({population.regions[population.region_idx[i]] for i in ended}),
-            day,
-            min(horizon - 1, day + 6),
-            "up",
-        )
-        for product in spec.products:
-            for v in variants:
-                truth[v].append({**event, "product_key": product})
+    # the discount starts (a cut) and ends (a rise) for every member at once: both are promotion effects, written to
+    # the truth so that a card at either is attributed to the promotion and not left unexplained
+    for mechanism, direction, days in (("promotion_start", "down", starts), ("promotion_end", "up", ends)):
+        for day, together in sorted(days.items()):
+            event = _event(
+                mechanism,
+                [population.agent_ids[i] for i in together],
+                sorted({population.owner_ids[i] for i in together}),
+                "*",
+                sorted({population.regions[population.region_idx[i]] for i in together}),
+                day,
+                min(horizon - 1, day + 6),
+                direction,
+            )
+            for product in spec.products:
+                for v in variants:
+                    truth[v].append({**event, "product_key": product})
 
 
 def _plan_structural_truth(
