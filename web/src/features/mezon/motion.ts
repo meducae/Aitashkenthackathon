@@ -1,15 +1,20 @@
 /**
- * Mezon's three states and their motion (decision 74; the user's order of 4 Dec: the motion quality of the team's
- * earlier mascot, KUBI in UZEX-final, without its code). Pure and renderer-free: the engine calls `enter` when the host
- * sets a state, then `advance` each frame until `busy` is false, and then draws nothing at all.
+ * Mezon's three states and their motion (decision 74; the user's orders of 4 Dec: the motion quality of the team's
+ * earlier mascot, KUBI in UZEX-final, without its code, and "a real animated 3D mascot, not a still picture in one
+ * pose"). Pure and renderer-free: the engine calls `enter` when the host sets a state and `advance` every frame
+ * while the model is on screen.
  *
- * The craft, as in KUBI: damped springs for every pose value (an underdamped spring overshoots and settles), velocity
- * kicks for anticipation (a wind-up before the ring turns, a lean back before it throws forward), secondary motion
- * (the body squashes and leans as the ring moves), and eyes that look and focus (the focus points scan the price trace
- * and lock on). Nothing loops: each state's motion ends.
- *   kutish        a breath, then the focus points scan along the trace once and blink, then rest;
- *   tanlash       a wind-up, one ring turn with overshoot, and the focus points lock on (held);
- *   dalil_tayyor  the lens clears with a short pulse, the evidence point lights, the focus points look at it.
+ * Two layers. The idle loop never stops: the body floats and breathes, looks slowly around by a few degrees, the ring
+ * sweeps, the focus points blink and a glint crosses the lens now and then, and on a desktop the gaze follows the
+ * pointer, eased. Over it each state plays its own motion on damped springs (an underdamped spring overshoots and
+ * settles), with velocity kicks for anticipation and secondary motion; `busy` is true until that motion has settled.
+ *   kutish        a breath, then the focus points scan along the trace and blink; entered from tanlash (the host's
+ *                 error or empty result), first a small "hmm" tilt;
+ *   tanlash       turns toward the selection (where the pointer was), a wind-up, one ring turn with overshoot, and
+ *                 the focus points lock on (held), the look-around calmer;
+ *   dalil_tayyor  the lens clears with a short pulse, the evidence point lights and the points look at it, a nod and
+ *                 a lean toward «Dalilni ochish».
+ * Both layers are continuous in time, so a change of state blends and never snaps.
  */
 import { EYES, MARK, TRACE, traceY } from './shape'
 
@@ -20,6 +25,29 @@ export type MezonState = (typeof MEZON_STATES)[number]
 export const SPRING_KEYS = ['squash', 'lean', 'ring', 'gazeX', 'gazeY', 'spread', 'focus', 'clarity', 'trace', 'mark'] as const
 type SpringKey = (typeof SPRING_KEYS)[number]
 
+/** The idle loop and the turns toward things, added to the state's pose. Zero in the still pose. */
+export interface IdlePose {
+  /** The float: the body's height offset, in model units. */
+  bob: number
+  /** 0 to 1, the loop's breath. */
+  breath: number
+  /** The look-around, the pointer and the turns toward a selection or the button, in radians: about the vertical axis
+   * (positive turns the front to the right), the horizontal one (positive looks down) and the view axis (the tilt). */
+  yaw: number
+  pitch: number
+  roll: number
+  /** The body's shift toward what it leans to, in model units. */
+  shift: number
+  /** The ring's sweep, in radians. */
+  spin: number
+  /** 0 to 1: a blink of the loop, a glint across the lens. */
+  blink: number
+  glint: number
+  /** The focus points' share of the look, added to gazeX and gazeY. */
+  eyeX: number
+  eyeY: number
+}
+
 /** What the engine applies to the model. */
 export interface MezonPose extends Record<SpringKey, number> {
   /** 0 at rest, 1 at the top of the breath. */
@@ -28,7 +56,20 @@ export interface MezonPose extends Record<SpringKey, number> {
   blink: number
   /** 0 to 1, the lens's short flash as it clears. */
   pulse: number
+  idle: IdlePose
 }
+
+/** A direction from the model's centre on screen, each axis in -1..1 (x to the right, y down). */
+export interface Cue {
+  x: number
+  y: number
+}
+
+/** The turns and the calm of the idle loop, on springs too, so they blend. Not part of the still pose. */
+const TURN_KEYS = ['turnX', 'turnY', 'tilt', 'lookX', 'lookY', 'calm'] as const
+type TurnKey = (typeof TURN_KEYS)[number]
+type AnyKey = SpringKey | TurnKey
+const ALL_KEYS: readonly AnyKey[] = [...SPRING_KEYS, ...TURN_KEYS]
 
 /** Stiffness (1/s²) and damping ratio; below 1 overshoots. */
 const SPRINGS: Record<SpringKey, { k: number; zeta: number }> = {
@@ -43,6 +84,35 @@ const SPRINGS: Record<SpringKey, { k: number; zeta: number }> = {
   trace: { k: 30, zeta: 1 },
   mark: { k: 170, zeta: 0.38 },
 }
+
+const TURN_SPRINGS: Record<TurnKey, { k: number; zeta: number }> = {
+  turnX: { k: 26, zeta: 0.62 },
+  turnY: { k: 26, zeta: 0.62 },
+  tilt: { k: 30, zeta: 0.5 },
+  lookX: { k: 14, zeta: 0.9 },
+  lookY: { k: 14, zeta: 0.9 },
+  calm: { k: 12, zeta: 1 },
+}
+
+/** The idle loop's shape: periods in seconds, amplitudes in radians or model units. */
+const FLOAT_S = 3.6
+const FLOAT_UNITS = 0.035
+const LOOK_YAW = 0.09
+const LOOK_PITCH = 0.045
+const SWEEP_RAD = 0.32
+/** The pointer and the turns at full strength, in radians (a few degrees). */
+const POINTER_YAW = 0.12
+const POINTER_PITCH = 0.07
+const TURN_YAW = 0.26
+const TURN_PITCH = 0.14
+/** Blinks within a 17.3 s cycle (one double), and a glint every 7.9 s. */
+const BLINK_CYCLE_S = 17.3
+const BLINKS_S = [2.1, 6.4, 6.75, 11.8, 15.2]
+const GLINT_CYCLE_S = 7.9
+const GLINT_AT_S = 4
+const GLINT_S = 0.7
+/** How fully the loop looks around in each state: calmer while it locks on to a selection. */
+const CALM: Record<MezonState, number> = { kutish: 1, tanlash: 0.35, dalil_tayyor: 0.6 }
 
 export const BREATH_MS = 2200
 export const BLINK_MS = 170
@@ -66,6 +136,10 @@ const REST_TARGETS: Record<SpringKey, number> = {
   mark: 0,
 }
 
+const TURN_REST: Record<TurnKey, number> = { turnX: 0, turnY: 0, tilt: 0, lookX: 0, lookY: 0, calm: 1 }
+
+const clampCue = (v: number) => Math.max(-1, Math.min(1, v))
+
 /** The gaze offset of the focus points when they look at a point of the visor (they move a third of the way). */
 export function lookAt(x: number, y: number): { gazeX: number; gazeY: number } {
   const clamp = (v: number) => Math.max(-0.11, Math.min(0.11, v))
@@ -79,9 +153,14 @@ function stateTargets(state: MezonState): Record<SpringKey, number> {
   return { ...REST_TARGETS }
 }
 
+const STILL_IDLE: IdlePose = { bob: 0, breath: 0, yaw: 0, pitch: 0, roll: 0, shift: 0, spin: 0, blink: 0, glint: 0, eyeX: 0, eyeY: 0 }
+
 export function stillPose(state: MezonState): MezonPose {
-  return { ...stateTargets(state), breath: 0, blink: 0, pulse: 0 }
+  return { ...stateTargets(state), breath: 0, blink: 0, pulse: 0, idle: { ...STILL_IDLE } }
 }
+
+/** A blink's lid: shut fast, open slower. `t` is 0 to 1 through the blink. */
+const lid = (t: number) => (t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6)
 
 /** The scan's stops along the trace, left to right (the step is the third). */
 const SCAN_XS = [TRACE[0]![0] + 0.04, -0.1, MARK.x, TRACE[TRACE.length - 1]![0] - 0.04]
@@ -95,9 +174,10 @@ interface Scheduled {
 }
 
 export class MezonMotion {
-  private readonly value = { ...REST_TARGETS }
-  private readonly velocity = Object.fromEntries(SPRING_KEYS.map((k) => [k, 0])) as Record<SpringKey, number>
-  private readonly target = { ...REST_TARGETS }
+  private readonly value: Record<AnyKey, number> = { ...REST_TARGETS, ...TURN_REST }
+  private readonly velocity = Object.fromEntries(ALL_KEYS.map((k) => [k, 0])) as Record<AnyKey, number>
+  private readonly target: Record<AnyKey, number> = { ...REST_TARGETS, ...TURN_REST }
+  private pointer: Cue | null = null
   private events: Scheduled[] = []
   private state: MezonState | null = null
   private key: unknown = undefined
@@ -106,26 +186,45 @@ export class MezonMotion {
   private blinkStart: number | null = null
   private pulseStart: number | null = null
 
-  /** The host set a state (and a selection). Repeating the same state and key changes nothing. */
-  enter(state: MezonState, now: number, selectionKey?: unknown): void {
+  /** The pointer moved (a direction from the model's centre), or left the page (null): the gaze follows, eased. */
+  setPointer(cue: Cue | null): void {
+    this.pointer = cue && { x: clampCue(cue.x), y: clampCue(cue.y) }
+    this.target.lookX = this.pointer?.x ?? 0
+    this.target.lookY = this.pointer?.y ?? 0
+  }
+
+  /**
+   * The host set a state (and a selection). Repeating the same state and key changes nothing. `toward` is where the
+   * state's subject is: for dalil_tayyor the «Dalilni ochish» button; for tanlash the selection, by default the
+   * pointer's place (where the row was chosen).
+   */
+  enter(state: MezonState, now: number, selectionKey?: unknown, toward?: Cue | null): void {
     const first = this.state === null
     const changed = state !== this.state
     const newSelection = !first && state === 'tanlash' && !changed && selectionKey !== this.key
     if (!changed && !newSelection) return
     this.advance(now)
+    const previous = this.state
     this.state = state
     this.key = selectionKey
     this.events = []
     const targets = stateTargets(state)
     const at = (delay: number, run: (time: number) => void) => this.events.push({ at: now + delay, run })
-    const set = (values: Partial<Record<SpringKey, number>>) => Object.assign(this.target, values)
-    const kick = (values: Partial<Record<SpringKey, number>>) => {
-      for (const [k, v] of Object.entries(values) as [SpringKey, number][]) this.velocity[k] += v
+    const set = (values: Partial<Record<AnyKey, number>>) => Object.assign(this.target, values)
+    const kick = (values: Partial<Record<AnyKey, number>>) => {
+      for (const [k, v] of Object.entries(values) as [AnyKey, number][]) this.velocity[k] += v
     }
     const ringRest = Math.round(this.target.ring / TAU) * TAU
+    set({ calm: CALM[state], turnX: 0, turnY: 0, tilt: 0 })
 
     if (state === 'kutish') {
       set({ ...targets, ring: ringRest })
+      if (previous === 'tanlash') {
+        // The host's error or empty result: a small "hmm", the head tilted and lifted a little, then back.
+        set({ tilt: 0.15, turnY: -0.45 })
+        kick({ squash: -0.5 })
+        at(1100, () => set({ tilt: 0, turnY: 0 }))
+      }
       this.breathStart = now
       SCAN_XS.forEach((x, i) => at(SCAN_START_MS + i * SCAN_STEP_MS, () => set(lookAt(x, traceY(x)))))
       const back = SCAN_START_MS + SCAN_XS.length * SCAN_STEP_MS
@@ -137,6 +236,12 @@ export class MezonMotion {
       // Anticipation: the ring winds back, the body leans back and the points widen, then the turn throws it forward.
       set({ clarity: 0, trace: 1, mark: 0, focus: 1.18, spread: 0, gazeX: 0, gazeY: 0 })
       kick({ ring: -2.4, lean: 1.3, squash: -1.1 })
+      // It turns toward the selection, then settles to a smaller turn while it holds.
+      const cue = toward ?? this.pointer
+      if (cue) {
+        set({ turnX: 0.9 * clampCue(cue.x), turnY: 0.5 * clampCue(cue.y) })
+        at(1500, () => set({ turnX: 0.35 * clampCue(cue.x), turnY: 0.2 * clampCue(cue.y) }))
+      }
       at(170, () => {
         set({ ring: ringRest + TAU })
         kick({ lean: -2.2, squash: 1.6 })
@@ -154,6 +259,9 @@ export class MezonMotion {
         set({ mark: 1, gazeX: targets.gazeX, gazeY: targets.gazeY })
         kick({ focus: 1.6 })
       })
+      // A nod, then a lean toward the button (to its side, the top tipped a little that way).
+      at(300, () => kick({ lean: 1.7, squash: -0.8 }))
+      if (toward) at(520, () => set({ turnX: 0.75 * clampCue(toward.x), turnY: 0.4 * clampCue(toward.y), tilt: -0.06 * Math.sign(toward.x) }))
     }
   }
 
@@ -182,7 +290,7 @@ export class MezonMotion {
   /** Whether anything still moves; when not, the engine stops drawing. */
   busy(): boolean {
     if (this.events.length || this.breathStart !== null || this.blinkStart !== null || this.pulseStart !== null) return true
-    return SPRING_KEYS.some((k) => !this.settled(k))
+    return ALL_KEYS.some((k) => !this.settled(k))
   }
 
   private due(t: number): Scheduled[] {
@@ -192,25 +300,25 @@ export class MezonMotion {
   }
 
   private step(dt: number): void {
-    for (const k of SPRING_KEYS) {
+    for (const k of ALL_KEYS) {
       if (this.settled(k)) {
         this.value[k] = this.target[k]
         this.velocity[k] = 0
         continue
       }
-      const { k: stiffness, zeta } = SPRINGS[k]
+      const { k: stiffness, zeta } = k in SPRINGS ? SPRINGS[k as SpringKey] : TURN_SPRINGS[k as TurnKey]
       const damping = 2 * zeta * Math.sqrt(stiffness)
       this.velocity[k] += (stiffness * (this.target[k] - this.value[k]) - damping * this.velocity[k]) * dt
       this.value[k] += this.velocity[k] * dt
     }
   }
 
-  private settled(k: SpringKey): boolean {
+  private settled(k: AnyKey): boolean {
     return Math.abs(this.target[k] - this.value[k]) < EPSILON && Math.abs(this.velocity[k]) < EPSILON
   }
 
   private settleAll(): void {
-    for (const k of SPRING_KEYS) {
+    for (const k of ALL_KEYS) {
       this.value[k] = this.target[k]
       this.velocity[k] = 0
     }
@@ -234,12 +342,36 @@ export class MezonMotion {
     const b = since(this.breathStart)
     const k = since(this.blinkStart)
     const p = since(this.pulseStart)
-    const blinkT = k === null ? 0 : k / BLINK_MS
+    const state = Object.fromEntries(SPRING_KEYS.map((key) => [key, this.value[key]])) as Record<SpringKey, number>
     return {
-      ...this.value,
+      ...state,
       breath: b === null ? 0 : Math.sin((Math.PI * b) / BREATH_MS) ** 2,
-      blink: k === null ? 0 : blinkT < 0.4 ? blinkT / 0.4 : 1 - (blinkT - 0.4) / 0.6,
+      blink: k === null ? 0 : lid(k / BLINK_MS),
       pulse: p === null ? 0 : (1 - p / PULSE_MS) ** 2,
+      idle: this.idle(now),
+    }
+  }
+
+  /** The loop at `now`: a function of time and of the turn springs only, so it never jumps. */
+  private idle(now: number): IdlePose {
+    const s = now / 1000
+    const wave = (period: number, phase = 0) => Math.sin((TAU * s) / period + phase)
+    const { turnX, turnY, tilt, lookX, lookY, calm } = this.value
+    const inCycle = s - Math.floor(s / BLINK_CYCLE_S) * BLINK_CYCLE_S
+    const blinking = BLINKS_S.map((at) => (inCycle - at) * 1000).find((ms) => ms >= 0 && ms < BLINK_MS)
+    const glintMs = (s - Math.floor(s / GLINT_CYCLE_S) * GLINT_CYCLE_S - GLINT_AT_S) * 1000
+    return {
+      bob: FLOAT_UNITS * wave(FLOAT_S),
+      breath: 0.5 + 0.5 * wave(FLOAT_S, -0.6),
+      yaw: calm * (LOOK_YAW * wave(8.3) + 0.4 * LOOK_YAW * wave(3.7, 1.1)) + POINTER_YAW * lookX + TURN_YAW * turnX,
+      pitch: calm * LOOK_PITCH * wave(6.1, 0.4) + POINTER_PITCH * lookY + TURN_PITCH * turnY,
+      roll: calm * 0.02 * wave(9.7, 2) + tilt,
+      shift: 0.05 * turnX,
+      spin: calm * SWEEP_RAD * wave(6.7, 0.8),
+      blink: blinking === undefined ? 0 : lid(blinking / BLINK_MS),
+      glint: glintMs >= 0 && glintMs < GLINT_S * 1000 ? Math.sin((Math.PI * glintMs) / (GLINT_S * 1000)) ** 2 : 0,
+      eyeX: 0.04 * lookX + 0.03 * turnX,
+      eyeY: 0.025 * lookY + 0.015 * turnY,
     }
   }
 }
