@@ -48,6 +48,8 @@ export interface MatrixGridProps {
   onOpenSeries: (row: MatrixRow) => void
   caption: string
   isUpdating?: boolean
+  /** The catalogue's Uzbek product name by product key; the exchange's own spec then stays in the title. */
+  productLabel?: (productKey: string) => string | undefined
 }
 
 /** Directive 08.S2 density: a fine pointer gets the compact 36 px header and 38 px two-line rows; touch keeps 44 px for
@@ -97,6 +99,7 @@ export function MatrixGrid({
   onOpenSeries,
   caption,
   isUpdating = false,
+  productLabel,
 }: MatrixGridProps) {
   const gridId = useId()
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -344,11 +347,11 @@ export function MatrixGrid({
                     style={{ width: entityW }}
                     onClick={() => moveTo(r, 0)}
                     onDoubleClick={() => onOpenSeries(row)}
-                    title={`${row.entity_label} · ${row.spec_label}`}
+                    title={rowTitle(row, productLabel?.(row.product_key))}
                   >
                     <span className={styles.entityLabel}>{row.entity_label}</span>
                     {view === 'both' && (
-                      <span className={styles.entityMeta}>{row.spec_label}</span>
+                      <span className={styles.entityMeta}>{productLabel?.(row.product_key) ?? row.spec_label}</span>
                     )}
                   </div>
                   <div className={styles.dates} style={{ width: datesW }}>
@@ -530,4 +533,9 @@ function Sparkline({ cells }: { cells: (MatrixCell | undefined)[] }) {
       ))}
     </svg>
   )
+}
+
+/** A row's title: the seller and the product's Uzbek name, the exchange's own wording kept as «Manba matni». */
+function rowTitle(row: MatrixRow, uzbek: string | undefined): string {
+  return uzbek ? `${row.entity_label} · ${uzbek} · Manba matni: ${row.spec_label}` : `${row.entity_label} · ${row.spec_label}`
 }

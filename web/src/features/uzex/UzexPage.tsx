@@ -49,6 +49,8 @@ import { UploadPanel } from './UploadPanel'
 import { AsOf, StaleNotice } from '../shared/AsOf'
 import { freshnessOf, useFreshness } from '../shared/sourcesApi'
 import styles from './UzexPage.module.css'
+import { useObservationCatalogue } from '../monitoring/api'
+import { productLabelOf } from '../monitoring/model'
 
 const VIEWS: { id: CellView; label: string }[] = [
   { id: 'both', label: 'Narx va o‘zgarish' },
@@ -71,6 +73,8 @@ export default function UzexPage() {
   const requested = filters.dataset ? datasetsQ.data?.find((d) => d.dataset_id === filters.dataset) : undefined
   const blocked = Boolean(requested && !eligible.includes(requested))
   const dataset = blocked ? undefined : (requested ?? eligible[0])
+  // The catalogue's Uzbek product names (the queue's own); the exchange's Russian spec stays in the titles only.
+  const productLabel = productLabelOf(useObservationCatalogue().data, dataset?.dataset_id ?? '')
   // The source's freshness (GET /sources/freshness): figures from a stale source are flagged with their date.
   const freshnessQ = useFreshness()
   const freshness = freshnessOf(freshnessQ.data, dataset?.dataset_id)
@@ -289,6 +293,7 @@ export default function UzexPage() {
             onOpenSeries={onOpenSeries}
             caption={`Narx matritsasi: ${data.context.dataset_label}`}
             isUpdating={matrixQ.isFetching}
+            productLabel={productLabel}
           />
           <CellInspector
             row={activeRow}
@@ -297,6 +302,7 @@ export default function UzexPage() {
             inEpisode={activeInEpisode}
             legend={legend}
             priceTypeLabel={dataset?.price_types.find((p) => p.price_type === activeRow?.price_type)?.label_uz}
+            productLabel={productLabel}
             onOpenEpisode={onOpenEpisode}
             onOpenSeries={onOpenSeries}
           />

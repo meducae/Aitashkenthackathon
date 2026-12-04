@@ -2,12 +2,13 @@
  * Presentation model of the Monitoring Center (/monitoring). Every figure comes from the surveillance, observations,
  * sources and regulatory APIs; this module only picks datasets, builds links and reads the last row of a series.
  */
-import type { AnalyticResult } from '../../api/generated/contracts'
+import type { AnalyticResult, ObservationDatasetOut } from '../../api/generated/contracts'
 import type { components } from '../../api/generated/openapi'
-import { formatMonth } from '../../lib/format'
+import { formatDate, formatMonth, formatPercent } from '../../lib/format'
 import type { BadgeTone } from '../../design-system/components'
 import type { IconName } from '../../design-system/icons/registry'
 import type { TerminalState } from '../../workspace/terminal/state'
+import { signalKindLabel } from '../uzex/present'
 import type { Episode, SurveillanceDataset, SurveillanceSignal } from '../uzex/types'
 
 export interface MonitoringParams {
@@ -94,6 +95,44 @@ export function eventHref(event: QueueEvent, synthetic: boolean): string | null 
   )
 }
 
+/** A dataset's product names from the observation catalogue (the Uzbek labels the queue shows), by product key. */
+export function productLabelOf(catalogue: readonly ObservationDatasetOut[] | undefined, datasetId: string) {
+  // A response that is not the catalogue (a stub, an error body) names nothing.
+  const list: readonly ObservationDatasetOut[] = Array.isArray(catalogue) ? catalogue : []
+  const keys = list.find((d) => d.dataset_id === datasetId)?.product_keys ?? []
+  const labels = new Map(keys.map((k) => [k.product_key, k.label]))
+  return (productKey: string | null | undefined): string | undefined => (productKey ? labels.get(productKey) : undefined)
+}
+
+const DAY_MS = 86_400_000
+const PRICE_TYPE_SHORT: Record<string, string> = { range_max: 'maksimal narx', range_min: 'minimal narx' }
+
+/**
+ * A signal as one line built from its own fields, never its stored title (which names the product in the source's
+ * Russian and rounds its own measure): the kind, the price type, the measure with its span, the seller and the Uzbek
+ * product label. «bir kunda» only when the compared dates are one day apart; otherwise the dates themselves.
+ */
+export function signalLine(signal: SurveillanceSignal, productLabel: string | undefined): string {
+  const o = signal.observed
+  const span = (from: string, to: string) => (from === to ? formatDate(to) : `${formatDate(from)}–${formatDate(to)}`)
+  let measure: string
+  if (typeof o.change_pct === 'number') {
+    const from = typeof o.previous_date === 'string' ? o.previous_date : null
+    const oneDay = from !== null && Date.parse(signal.end_date) - Date.parse(from) === DAY_MS
+    measure = `${formatPercent(o.change_pct, 2)} ${oneDay ? 'bir kunda' : span(from ?? signal.start_date, signal.end_date)}`
+  } else if (typeof o.cumulative_pct === 'number') {
+    const times = typeof o.increases === 'number' ? `${o.increases} marta, ` : ''
+    const from = typeof o.before_date === 'string' ? o.before_date : signal.start_date
+    measure = `${times}jami ${formatPercent(o.cumulative_pct, 2)}, ${span(from, signal.end_date)}`
+  } else {
+    measure = span(signal.start_date, signal.end_date)
+  }
+  const type = signal.price_type ? PRICE_TYPE_SHORT[signal.price_type] : undefined
+  const head = `${signalKindLabel(signal.kind)}${type ? `, ${type}` : ''} ${measure}`
+  const who = [signal.entity_label, productLabel].filter(Boolean).join(' · ')
+  return who ? `${head} — ${who}` : head
+}
+
 /** Shared with /uzex: observed surveillance data, or the organizer's sample as labelled demo data (decision 53). */
 export { surveillancePool } from '../uzex/filters'
 
@@ -156,8 +195,16 @@ export function daysBefore(today: string, days: number): string {
 }
 
 /** The dataset's names for a product key and a price type (codes when the dataset does not name them). */
-export function seriesLabel(dataset: SurveillanceDataset, productKey: string | null | undefined, priceType?: string | null): string {
-  const product = productKey ? (dataset.products.find((p) => p.product_key === productKey)?.label ?? productKey) : null
+export function seriesLabel(
+  dataset: SurveillanceDataset,
+  productKey: string | null | undefined,
+  priceType?: string | null,
+  /** The observation catalogue's Uzbek product label (productLabelOf), preferred over the surveillance dataset's own. */
+  catalogueLabel?: string,
+): string {
+  const product = productKey
+    ? (catalogueLabel ?? dataset.products.find((p) => p.product_key === productKey)?.label ?? productKey)
+    : null
   const price = priceType ? (dataset.price_types.find((p) => p.price_type === priceType)?.label_uz ?? priceType) : null
   return [product, price].filter(Boolean).join(' · ')
 }
