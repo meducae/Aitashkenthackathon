@@ -10,6 +10,7 @@
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { problemMessage } from '../../api/client'
+import { useAuth } from '../../app/auth'
 import { Badge, ErrorState, Link, Skeleton } from '../../design-system/components'
 import { formatDate, formatPercent } from '../../lib/format'
 import { useTerminalState } from '../../workspace/terminal'
@@ -38,8 +39,12 @@ export interface QueueProps {
 
 export function Queue({ dataset, demo, scope, scopeLabel }: QueueProps) {
   const [state, update] = useTerminalState()
+  // The events need signals.read (the administrator role reads no signals, by design): without it nothing is asked.
+  const allowed = useAuth().can('signals.read')
   const productId = productIdOf(state.product_key) ?? state.product_key ?? DEFAULT_PRODUCT_ID
-  const own = useSurveillanceEvents({ dataset_id: dataset.dataset_id, scope, status: 'open', product_id: productId, limit: SHOWN })
+  const own = useSurveillanceEvents(
+    allowed ? { dataset_id: dataset.dataset_id, scope, status: 'open', product_id: productId, limit: SHOWN } : null,
+  )
   const none = own.isSuccess && own.data.total === 0
   // Only asked when the product has no open event: the scope's own top events.
   const top = useSurveillanceEvents(none ? { dataset_id: dataset.dataset_id, scope, status: 'open', limit: FALLBACK } : null)
@@ -58,7 +63,18 @@ export function Queue({ dataset, demo, scope, scopeLabel }: QueueProps) {
   const mezonState: MezonState = !chosen ? 'kutish' : evidenceQ.isPending ? 'tanlash' : ready ? 'dalil_tayyor' : 'kutish'
 
   let body: ReactNode
-  if (own.isPending || (none && top.isPending)) {
+  if (!allowed) {
+    return (
+      <section className={styles.queue} aria-labelledby="monitoring-queue">
+        <header className={styles.queueHead}>
+          <h2 id="monitoring-queue" className={styles.queueTitle}>
+            Tekshiruv navbati
+          </h2>
+        </header>
+        <p className={styles.queueNote}>Signallar navbati Tahlilchi, Tergovchi va Nazoratchi rollari uchun.</p>
+      </section>
+    )
+  } else if (own.isPending || (none && top.isPending)) {
     body = (
       <div role="status" aria-label="Tekshiruv navbati yuklanmoqda">
         <Skeleton shape="text" lines={4} />

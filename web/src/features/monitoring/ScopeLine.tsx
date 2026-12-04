@@ -6,6 +6,7 @@
  */
 import { useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
+import { useAuth } from '../../app/auth'
 import { Skeleton } from '../../design-system/components'
 import { formatDate, formatNumber } from '../../lib/format'
 import type { SurveillanceDataset } from '../uzex/types'
@@ -18,7 +19,9 @@ const SCOPES: readonly SurveillanceScope[] = ['social_basket', 'all']
 
 export function ScopeLine({ dataset, scope }: { dataset: SurveillanceDataset; scope: SurveillanceScope }) {
   const [, setSearch] = useSearchParams()
-  const summaryQ = useSurveillanceSummary({ dataset_id: dataset.dataset_id, scope })
+  // The counts need signals.read; the administrator role reads no signals (by design), so nothing is asked for it.
+  const allowed = useAuth().can('signals.read')
+  const summaryQ = useSurveillanceSummary(allowed ? { dataset_id: dataset.dataset_id, scope } : null)
   const choose = (next: SurveillanceScope) =>
     setSearch(
       (prev) => {
@@ -40,7 +43,9 @@ export function ScopeLine({ dataset, scope }: { dataset: SurveillanceDataset; sc
           </button>
         ))}
       </div>
-      {summaryQ.isError ? (
+      {!allowed ? (
+        <p className={styles.scopeMeta}>Qamrov hisoblari Tahlilchi, Tergovchi va Nazoratchi rollari uchun.</p>
+      ) : summaryQ.isError ? (
         <p className={styles.scopeMeta}>Qamrov hisoblari yuklanmadi: {problemMessage(summaryQ.error)}</p>
       ) : !summary ? (
         <div role="status" aria-label="Qamrov hisoblari yuklanmoqda">

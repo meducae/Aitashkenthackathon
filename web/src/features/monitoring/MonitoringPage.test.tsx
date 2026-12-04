@@ -507,6 +507,20 @@ describe('MonitoringPage', () => {
     expect(screen.queryByText(/Jami signallar/)).toBeNull()
   })
 
+  it('shows the administrator a calm note instead of a 403 card: no queue or summary request without signals.read', async () => {
+    permissions.delete('signals.read')
+    const calls = stubApi(routes)
+    renderAt('/monitoring')
+    const queue = await screen.findByRole('region', { name: 'Tekshiruv navbati' })
+    expect(within(queue).getByText('Signallar navbati Tahlilchi, Tergovchi va Nazoratchi rollari uchun.')).toBeTruthy()
+    const line = await screen.findByRole('region', { name: 'Qamrov' })
+    expect(within(line).getByText('Qamrov hisoblari Tahlilchi, Tergovchi va Nazoratchi rollari uchun.')).toBeTruthy()
+    expect(screen.queryByText(/ruxsatingiz yo‘q/)).toBeNull()
+    // The exchange movers need market data only, and are still asked.
+    await waitFor(() => expect(calls.some((u) => u.pathname.endsWith('/surveillance/movers'))).toBe(true))
+    expect(calls.some((u) => /\/surveillance\/(events|summary)$/.test(u.pathname))).toBe(false)
+  })
+
   it('never shows the previous dataset’s rows or totals as the next one’s while it loads', async () => {
     const user = userEvent.setup()
     const cement = { ...DATASETS.find((d) => d.dataset_id === 'uzex_sugar')!, dataset_id: 'uzex_cement', label: 'Sement savdolari' }
