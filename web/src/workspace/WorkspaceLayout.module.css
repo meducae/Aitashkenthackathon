@@ -344,8 +344,22 @@
   font-variant-numeric: tabular-nums;
 }
 
-.topbarSpacer {
+/* The slot a page fills through TopbarPortal (the market ticker on /monitoring): it takes the free width, so the account
+   menu stays at the right edge, and may shrink to nothing. */
+.topbarSlot {
+  display: flex;
   flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+/* Phones: the top bar keeps the product name and the account menu, and the slot only spaces them (its content hidden,
+   from sight, focus and screen readers); a page shows its content under the bar instead. */
+@media (max-width: 767px) {
+  .topbarSlot {
+    visibility: hidden;
+    overflow: hidden;
+  }
 }
 
 .menuButton {
