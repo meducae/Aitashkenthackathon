@@ -225,6 +225,10 @@ describe('AnalystPage', () => {
     const tools = screen.getByRole('list', { name: 'Tahlil vositalari' })
     await waitFor(() => expect(within(tools).getAllByText(/^Bajarildi/)).toHaveLength(2))
     expect(within(tools).getByText('get_observed_price_series')).toBeTruthy()
+    // §18: the timeline names each step's phase and the datasets its results come from; its heading sums the steps
+    expect(within(tools).getAllByText('Ma’lumot olinmoqda').length).toBeGreaterThan(0)
+    await waitFor(() => expect(within(tools).getAllByText(/^Manba: /).length).toBeGreaterThan(0))
+    expect(screen.getByRole('button', { name: /^Bajarilgan amallar: 2 ta amal/ })).toBeTruthy()
 
     // The key metric shows the values the server resolved from the stored result (last and first week).
     const metric = screen.getByRole('region', { name: 'Oxirgi haftadagi kotirovka' })
