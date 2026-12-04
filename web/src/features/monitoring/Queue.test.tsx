@@ -30,7 +30,7 @@ const event = (key: string, over: Partial<QueueEvent> = {}): QueueEvent => ({
   entity_id: 'E1',
   entity_label: 'TRIMARD BIZNES МЧЖ',
   product_key: 'lpg~a0f4aa87',
-  product_label: 'Suyultirilgan gaz',
+  product_label: 'Suyultirilgan gaz · shartnoma 424896',
   unit_label: null,
   contract_ids: ['424896'],
   start_date: '2026-11-13',
@@ -93,6 +93,8 @@ describe('Monitoring queue', () => {
     const queue = await screen.findByRole('region', { name: 'Tekshiruv navbati' })
     const row = await within(queue).findByRole('button', { name: /TRIMARD BIZNES/ })
     expect(row.textContent).toContain('shartnoma 424896')
+    // A contract the label already names is not repeated.
+    expect(row.textContent?.match(/424896/g)).toHaveLength(1)
     expect(row.textContent).toContain('13.11.2026–17.11.2026')
     expect(row.textContent).toMatch(/Maksimal narx: R \+34,93%/)
     expect(row.textContent).toContain('O‘rta ustuvorlik')

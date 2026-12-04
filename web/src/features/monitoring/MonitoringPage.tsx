@@ -65,6 +65,8 @@ import { useTerminalState } from '../../workspace/terminal'
 // The market ticker (directive 11 §8), loaded on its own so the page's chunk does not carry it; read only here.
 const MarketTicker = lazy(() => import('../ticker/MarketTicker').then((m) => ({ default: m.MarketTickerStandalone })))
 const TopMovers = lazy(() => import('../ticker/TopMovers').then((m) => ({ default: m.MonitoringTopMovers })))
+// The map's week strip (atlas): its own chunk, like the map, so the page chunk stays small.
+const WeekStrip = lazy(() => import('../local/spatial/WeekStrip'))
 
 // A few rows each (the full lists are one link away on /uzex), so the key figures stay above the fold.
 const EPISODES = 5
@@ -184,6 +186,9 @@ export default function MonitoringPage() {
         <section className={styles.heroMap} aria-label="Hududlar xaritasi">
           <Suspense fallback={<Skeleton shape="block" height="28rem" />}>
             <LazyMonitoringMap3D />
+          </Suspense>
+          <Suspense fallback={null}>
+            <WeekStrip />
           </Suspense>
         </section>
         <div className={styles.heroQueue}>

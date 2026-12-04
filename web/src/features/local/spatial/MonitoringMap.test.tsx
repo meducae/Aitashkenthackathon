@@ -79,7 +79,9 @@ describe('MonitoringMap (the Monitoring screen’s map)', () => {
     const text = (card.textContent ?? '').replace(/[\u202f\u00a0]/g, ' ')
     expect(text).toContain('12 419 so‘m/kg')
     expect(text).toContain('▲ +0,68% (+83 so‘m/kg)')
-    expect(new URL(open.getAttribute('href')!, 'http://localhost').searchParams.get('region')).toBe('1726')
+    const href = new URL(open.getAttribute('href')!, 'http://localhost')
+    expect(href.searchParams.get('region')).toBe('1726')
+    expect(href.searchParams.has('layer')).toBe(false)
     expect(within(list).getByRole('button', { name: /^Toshkent shahri/ }).getAttribute('aria-pressed')).toBe('true')
   })
 

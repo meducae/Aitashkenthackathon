@@ -144,7 +144,8 @@ describe('LocalMarketsPage', () => {
     const calls = stubApi(api())
     renderAt('/hududlar?viloyat=1726')
     const table = await districtTable()
-    expect(plain(screen.getByText(/· 25-noyabr 2026/, { selector: 'p' }).textContent)).toBe('Shakar · 25-noyabr 2026')
+    // The region's headline names the map's measure and unit at once (audit P2).
+    expect(plain(screen.getByText(/· 25-noyabr 2026/, { selector: 'p' }).textContent)).toBe('Shakar · narx darajasi, so‘m/kg · 25-noyabr 2026')
     expect(within(table).getAllByRole('row')).toHaveLength(1 + 12)
     expect(plain(rowOf(table, 'Yashnobod').textContent)).toBe('Yashnobod12 917 so‘m/kg▼ −83pasayish, −83 so‘m/kg18.11.20264515-satr')
     expect(plain(rowOf(table, 'Mirobod').textContent)).toContain('12 250 so‘m/kg= 0')
