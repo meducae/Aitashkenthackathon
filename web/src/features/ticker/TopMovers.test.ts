@@ -68,5 +68,7 @@ describe('TopMovers layout', () => {
     const css = readFileSync(new URL('./TopMovers.module.css', import.meta.url), 'utf8')
     expect(css).toMatch(/\.side \{[^}]*container-type: inline-size;/)
     expect(css).toMatch(/@container \(max-width: 22rem\) \{\s*\.name \{\s*grid-column: 1 \/ -1;\s*white-space: normal;/)
+    // …and the price wraps instead of running under the change badge.
+    expect(css).toMatch(/\.price \{\s*min-width: 0;\s*white-space: normal;\s*\}\s*\}/)
   })
 })
