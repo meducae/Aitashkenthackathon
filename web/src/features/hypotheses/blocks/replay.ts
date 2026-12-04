@@ -9,7 +9,7 @@ import { timeLabel } from '../charts'
 import type { ReplayFrameLike, ReplayLike, ReplaySeriesLike, ReplayValueLike } from './types'
 
 export const REPLAY_LABEL = 'Tarixiy takrorlash — saqlangan kuzatuvlar'
-export const FOCUS_LIMIT = 8
+const FOCUS_LIMIT = 8
 /** One recorded date per step while playing, at 1× speed. */
 export const REPLAY_STEP_MS = 800
 /**
@@ -20,7 +20,7 @@ export const REPLAY_SPEEDS = [0.5, 1, 2] as const
 export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number]
 
 /** xray-surveillance's kind for a data issue on a day (a scale break, or two prices for one series): never a rise. */
-export const DATA_ISSUE_KIND = 'insufficient_data'
+const DATA_ISSUE_KIND = 'insufficient_data'
 export const isDataIssue = (s: { kind: string }) => s.kind === DATA_ISSUE_KIND
 
 /**

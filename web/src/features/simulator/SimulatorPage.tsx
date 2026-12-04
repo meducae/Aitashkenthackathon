@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { problemMessage } from '../../api/client'
 import { useAuth } from '../../app/auth'
-import { Button, EmptyState, ErrorState, Link, Notice, PageHeader, SegmentedControl, Select, Skeleton, Tabs } from '../../design-system/components'
+import { Badge, Button, EmptyState, ErrorState, Link, Notice, PageHeader, SegmentedControl, Select, Skeleton, Tabs } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
 import { Drawer, Panel } from '../../design-system/layout'
 import { formatDate, formatNumber } from '../../lib/format'
@@ -20,7 +20,7 @@ import { useTerminalState } from '../../workspace/terminal/useTerminalState'
 import { NonObservedNotice } from '../shared/DataClassBadge'
 import { useCalibrations, useCancelRun, useCompare, useConsumerImpact, useParameters, useRun, useRunResults, useRuns, useScenarios } from './api'
 import { CalibrationPanel } from './CalibrationPanel'
-import { EvaluationPanel } from './EvaluationPanel'
+import { EVALUATION_TAB, EvaluationPanel } from './EvaluationPanel'
 import { ImpactPanel } from './ImpactPanel'
 import { Inspector } from './Inspector'
 import { ObservedVsSimulated } from './ObservedVsSimulated'
@@ -28,6 +28,7 @@ import {
   calibrationOf,
   calibrationStanding,
   DASHBOARD_PRODUCT,
+  isEvaluationRun,
   pairRuns,
   parameterSetOf,
   pickPair,
@@ -53,20 +54,26 @@ import { SensitivityPanel } from './SensitivityPanel'
 import type { Freq, RunList as Run, Scenario, ScenarioSpecIn } from './types'
 import styles from './Simulator.module.css'
 
+/** The one-month price scenario's path segment (routes.tsx). */
+const ONE_MONTH_SLUG = 'bir-oylik'
+
 export default function SimulatorPage() {
   const { runId: pathRun } = useParams()
   const [search] = useSearchParams()
   // Directive 11 (decision 62): the shown run is the terminal state's `run`, so it holds across the modes. A link to
   // /simulyator/:runId is read at once and rewritten to that key, keeping the other keys.
   const [terminal, updateTerminal] = useTerminalState()
-  const runId = terminal.run ?? pathRun
+  // The one-month page's path, where that page is not routed (PRICE_SCENARIO_READY = false), is no run.
+  const legacyRun = pathRun === ONE_MONTH_SLUG ? undefined : pathRun
+  const runId = terminal.run ?? legacyRun
   const prefill = prefillFromSearch(search)
   const navigate = useNavigate()
   useEffect(() => {
     if (pathRun === undefined) return
     const next = new URLSearchParams(search)
-    next.set('run', pathRun)
-    void navigate({ pathname: '/simulyator', search: `?${next.toString()}` }, { replace: true })
+    if (pathRun !== ONE_MONTH_SLUG) next.set('run', pathRun)
+    const query = next.toString()
+    void navigate({ pathname: '/simulyator', search: query ? `?${query}` : '' }, { replace: true })
   }, [pathRun, search, navigate])
   const { can } = useAuth()
   const canRun = can('simulation.run')
@@ -330,8 +337,10 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
   const products = runProducts(run)
   const [product, setProduct] = useState<string | null>(products[0] ?? null)
   const [freq, setFreq] = useState<Freq>('week')
-  // Observed against baseline and scenario first: the run's result in context.
-  const [tab, setTab] = useState('observed')
+  // Observed against baseline and scenario first: the run's result in context. A link may open another tab (page-local
+  // key `tab`): the detector evaluations' link does.
+  const [search] = useSearchParams()
+  const [tab, setTab] = useState(() => (search.get('tab') === EVALUATION_TAB ? EVALUATION_TAB : 'observed'))
   const [inspecting, setInspecting] = useState(false)
   const baselineId = baseline === 'ready' && pair.baseline ? pair.baseline.id : null
   const runId = done ? run.id : null
@@ -354,6 +363,12 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
             {name}
           </h2>
           <RunStatusBadge status={run.status} />
+          {/* a detector evaluation's run: a synthetic test scenario with hidden ground truth (PRODUCT.md) */}
+          {isEvaluationRun(run) && (
+            <Badge tone="warning" icon="target" size="sm">
+              Sintetik
+            </Badge>
+          )}
         </div>
         <span className={styles.actionsRow}>
           {products.length > 1 && (
@@ -466,7 +481,7 @@ function RunView({ pair: listed, scenario, scenarios, runs, canRun, calibrationL
                   label: 'Kalibrlash',
                   content: <CalibrationPanel calibration={calibration} parameters={parameters} runParameterSetId={parameterSetOf(run)} />,
                 },
-                { id: 'detectors', label: 'Detektor baholash', content: <EvaluationPanel scenarioId={run.scenario_id} canRun={canRun} /> },
+                { id: EVALUATION_TAB, label: 'Detektor baholash', content: <EvaluationPanel scenarioId={run.scenario_id} canRun={canRun} /> },
                 {
                   id: 'sensitivity',
                   label: 'Sezgirlik',

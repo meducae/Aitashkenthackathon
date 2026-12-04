@@ -8,11 +8,11 @@
 import { AttributionControl, Map as MapLibreMap, NavigationControl, setWorkerUrl, type StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import { steps, token } from './colors'
+import { steps } from './colors'
 import { BOUNDARIES_ATTRIBUTION, BOUNDARIES_LICENCE_URL } from './districts'
 import { bounds, type AreaGeometry } from './geometry'
 import { LEVEL_CLASSES } from './model'
-import { RAMP_FALLBACKS, RAMP_TOKENS, SELECTION_TOKEN } from './spatial/ramps'
+import { paintColor, RAMP_TOKENS, SELECTION_TOKEN, type PaintToken } from './spatial/ramps'
 
 setWorkerUrl(workerUrl)
 
@@ -44,7 +44,7 @@ export async function loadBoundaries(url: string, sha256: string): Promise<{ dat
   return { data: JSON.parse(new TextDecoder().decode(bytes)) as Boundaries, verified }
 }
 
-/** An 8 × 8 diagonal hatch in the strong border colour: «ma’lumot yo‘q», quiet. */
+/** An 8 × 8 diagonal hatch in the strong border colour: «kuzatuv yo‘q», quiet. */
 function hatch(color: string): { width: number; height: number; data: Uint8Array } {
   const size = 8
   const data = new Uint8Array(size * size * 4)
@@ -77,8 +77,8 @@ export type FillScale = 'sequential' | 'diverging'
  * class for zero, positive). Unobserved areas keep the paper (and the hatch).
  */
 function fillColor(el: HTMLElement, scale: FillScale): unknown {
-  const paper = token(el, '--tz-color-canvas', '#f4f6f9')
-  const color = (name: string) => token(el, name, RAMP_FALLBACKS[name] ?? paper)
+  const paper = paintColor(el, '--tz-color-canvas')
+  const color = (name: PaintToken) => paintColor(el, name)
   const middle = Math.floor(LEVEL_CLASSES / 2)
   const [neg, mid, pos] = RAMP_TOKENS.diverging.map(color)
   const levels =
@@ -101,9 +101,9 @@ export function setFillScale(map: MapLibreMap, el: HTMLElement, scale: FillScale
  * Feature ids are the OSM relation ids (`promoteId: 'osm_id'`).
  */
 export function createChoropleth(el: HTMLElement, data: Boundaries, options: ChoroplethOptions): MapLibreMap {
-  const paper = token(el, '--tz-color-canvas', '#f4f6f9')
-  const border = token(el, '--tz-color-border-strong', '#c9ced6')
-  const accent = token(el, SELECTION_TOKEN, RAMP_FALLBACKS[SELECTION_TOKEN] ?? '#1f4fd0')
+  const paper = paintColor(el, '--tz-color-canvas')
+  const border = paintColor(el, '--tz-color-border-strong')
+  const accent = paintColor(el, SELECTION_TOKEN)
   const style: StyleSpecification = {
     version: 8,
     sources: { [AREA_SOURCE]: { type: 'geojson', data: data as never, promoteId: 'osm_id', attribution: '' } },

@@ -96,7 +96,7 @@ function RunItem({
           <RunStatusBadge status={run.status} />
           {isEvaluationRun(run) && (
             <Badge tone="neutral" icon="target" size="sm">
-              Baholash
+              Sintetik baholash
             </Badge>
           )}
           <span className={styles.runTime}>{formatDateTime(run.created_at)}</span>

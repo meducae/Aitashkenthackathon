@@ -1,7 +1,7 @@
 /**
  * The 3D map's values (pure): each region's height from |price change| (linear from zero, never negative: §7), the
  * change's sign for the colour, and its label texts. Observed rows only; a region without a row is left out (no
- * height, «ma’lumot yo‘q»).
+ * height, «kuzatuv yo‘q»).
  */
 import { formatPercent } from '../../../lib/format'
 import { DIRECTION_WORD, formatPrice } from '../format'

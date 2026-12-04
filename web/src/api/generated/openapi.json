@@ -19175,6 +19175,11 @@
      "data_class": {
       "$ref": "#/components/schemas/Provenance"
      },
+     "demo": {
+      "type": "boolean",
+      "title": "Demo",
+      "default": false
+     },
      "rows": {
       "type": "integer",
       "title": "Rows"

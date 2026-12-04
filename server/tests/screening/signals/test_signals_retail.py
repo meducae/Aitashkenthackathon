@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from xray.modules.screening.signals.grouping import COMMON_SHOCK, GROUP_SPECIFIC, INSUFFICIENT_CONTROL
-from xray.modules.screening.signals.retail_sync import category_change, detect, export_card
+from xray.modules.screening.signals.retail_sync import detect, export_card
 
 START = date(2026, 3, 1)
 FLAT_DAYS = 20  # days 0..19 at the base price: 19 valid r of history before the move on day 20
@@ -281,17 +281,3 @@ def test_queue_order_puts_larger_gaps_first_then_more_owners() -> None:
         ("t", ("E", "F", "G")),
         ("s", ("A", "B", "D")),
     ]
-
-
-def test_category_change_example_from_the_brief() -> None:
-    change = category_change(
-        29_500,
-        date(2026, 6, 17),
-        29_900,
-        date(2026, 11, 25),
-        label="Kungaboqar yog‘i, 1 litr",
-        source="test",
-        url=None,
-    )
-    assert change["diff"] == 400
-    assert change["diff_pct"] == pytest.approx(100 * 400 / 29_500)

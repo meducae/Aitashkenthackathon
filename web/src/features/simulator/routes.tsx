@@ -8,9 +8,9 @@ import { PriceScenarioRoute, SimulatorRoute } from './pages'
 export const ready = true
 
 /**
- * /simulyator/bir-oylik (directive 06 frame 5) is not verified yet: it needs a dataset with per-seller daily prices in
- * a snapshot (the six-store synthetic test, then the open uzex.uz window). Until then it is routed and linked only in
- * development builds; elsewhere the path falls through to the simulator's run route.
+ * /simulyator/bir-oylik (directive 06 frame 5) is development-only in the final (docs/PRODUCT.md, 2026-12-03 22:35): it is
+ * routed and linked only in development builds, and no core screen links to it. Elsewhere its path opens the lab
+ * without a run (SimulatorPage). The page itself works (checked live in round 1); it is recorded as a next stage.
  */
 export const PRICE_SCENARIO_READY = false
 

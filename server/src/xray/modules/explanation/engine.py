@@ -1366,9 +1366,7 @@ class Explainer:
                 promo_observations=promo,
             )
         else:
-            missing = (
-                "obs.price_observations.promo: hodisa davrida aksiya belgisi kuzatilmagan (manba bermaydi)"
-            )
+            missing = "Narx kuzatuvlaridagi aksiya belgisi: hodisa davrida kuzatilmagan (manba bermaydi)"
             self.factors["promotions"] = _not_evaluated("promotions", "internal", missing)
             self.unavailable.append(
                 {"factor": "promotions", "label_uz": LABELS["promotions"], "missing_source": missing}
@@ -1415,7 +1413,7 @@ class Explainer:
             params.append(entity.entity_id)
         during, before, n = self.con.execute(sql, params).fetchone()  # type: ignore[misc]
         if not n:
-            missing = "obs.supply_observations: bu qator uchun taklif hajmi kuzatilmagan"
+            missing = "Taklif hajmi kuzatuvlari: bu qator uchun kuzatilmagan"
             self.factors["supply_change"] = _not_evaluated("supply_change", "competition", missing)
             self.unavailable.append(
                 {"factor": "supply_change", "label_uz": LABELS["supply_change"], "missing_source": missing}

@@ -16,6 +16,7 @@ override the directive text where the two conflict.
 | `09-master-optimization.md` | Master optimization: one connected Observe → Explain → Investigate → Simulate → Evaluate system; reference audit; implementation matrix from execution; canonical data foundation; a retail intelligence engine (collection, product identity, availability, promotion, substitution, international benchmark); UZEX, Market DNA, hypotheses, explanation, local market and digital twin optimization; a unified investigation canvas with market replay; the adaptive analyst workspace; measured performance; security; consolidation; acceptance workflows A-G; a final report. Carries the user's answers: hide the intro's NAMUNA panel; the mascot is Mezon. |
 | `10-cinematic-intro-signature-navigation.md` | Cinematic intro and signature navigation: a Gradient ASCII field behind the State Emblem in the intro, synchronised with its phases; a line-based sidebar with a travelling active marker, contextual groups and collapse; the real-versus-simulation context in navigation; one motion language from the intro into the workspace; performance and accessibility checks. |
 | `11-spatial-market-intelligence-financial-terminal.md` | The user's critical dashboard task ("Dashboard uchun juda muhim critical topshiriq bor"): one market intelligence terminal with seven synchronised views over a full-screen 3D map of Uzbekistan, TradingView Lightweight Charts for price series and ECharts for analytical graphics, a ticker, a market watch table, heatmaps, Market Replay across charts and map, investigation, simulation and the analyst in context; data quality first; measured performance. |
+| `12-final-frontend.md` | The final frontend task (Uzbek): Bricolage Grotesque and IBM Plex Sans, a two-level navigation, deep redesigns of Monitoring, Mahalliy bozorlar and the signal evidence, a real 3D optical-instrument mascot, the scope, region-label and unit fixes from the 2026-12-03 monitoring audit, and acceptance at 1440×900 and 390×844. Round F2 (decision 71). |
 
 ## User decisions that override the directives
 
@@ -358,6 +359,42 @@ The user's orders of 2026-12-03, verbatim: "intro pagedagi frame shart emas o'tk
 70. **Third-party agent skills are audited before installation.** The TradingView Lightweight Charts skill is read in
     full by xray-review (commands, scripts, external fetches, overlap with existing skills) and installed only after the
     user approves, because it changes the persistent setup.
+71. **Directive 12 is round F2 (2026-12-03, about 23:27).**
+    - It runs after F1, the clean-up round in `docs/PRODUCT.md`.
+    - It is the user's latest order. Within its own scope it overrides PRODUCT.md's "no new features" rule. That scope is:
+      - typography;
+      - the two-level navigation;
+      - the redesign of Monitoring, Mahalliy bozorlar and the signal evidence;
+      - the 3D mascot;
+      - the business-logic fixes in its section 5.
+    - Nothing else is added.
+    - The current dashboard shows the latest observation. The dates in the directive are regression examples.
+72. **Every working section is reachable.**
+    - The bottom «Ma’lumotlar» node holds Manbalar, Fiskal cheklar and Chakana narxlar, with their labels unchanged:
+      - the «Namuna ma’lumot» banner on the synthetic retail sample;
+      - analyst-entered samples on receipts.
+    - Boshqaruv stays a role-gated bottom item.
+    - Fiskal cheklar and Chakana narxlar stay outside the core chain, and no core screen links to them.
+    - Qayta ko‘rish, the one-month price scenario and the international benchmark stay hidden: they do not work correctly
+      on real data today. They are listed as open in the F2 report.
+73. **Type and art direction.**
+    - Headings: Bricolage Grotesque. UI and numbers: IBM Plex Sans.
+    - Both come as local WOFF2 from `@fontsource` (OFL-1.1), with only the weights in use loaded.
+    - Bricolage Grotesque has no Cyrillic: Fontsource lists only latin, latin-ext and vietnamese. A heading in Cyrillic
+      script falls back to IBM Plex Sans through the font stack.
+    - The three Focotik reference images were not supplied. The art direction follows the directive's text: a cool
+      off-white background, warm white panels, ink text, one cobalt accent, thin borders. The missing images are recorded
+      as open.
+    - Colours change only in `design-system/tokens.css`.
+74. **The mascot becomes the optical instrument.**
+    - It replaces the voxel robot as Mezon's form, and the name stays.
+    - The form is one local GLB: at most 1.5 MB and 15k triangles, built by a committed script.
+    - It has three states:
+      - Kutish;
+      - Tanlash;
+      - Dalil tayyor, only after real data has loaded and never on an error or an empty result.
+    - It has a poster fallback and a static pose for reduced motion, and its render loop pauses off screen.
+    - It sits only beside the «Dalilni ochish» action, never over a table or the map.
 
 ## Supervisor clarifications for 04 (audit of the repo and data, 2026-12-02)
 

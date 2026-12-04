@@ -90,6 +90,17 @@ export interface EntityRow {
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const str = (v: unknown) => (typeof v === 'string' ? v : null)
 
+/** Printed where a price's unit belongs but the source publishes none. */
+export const NO_UNIT_UZ = 'birlik ko‘rsatilmagan'
+
+/**
+ * A unit as published, or null. The server sends the word `unknown` for prices published without a unit (uzex.uz lot
+ * prices); that is no unit, as PriceChart treats lot prices, never a unit to print.
+ */
+export function unitOf(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() !== '' && v.trim().toLowerCase() !== 'unknown' ? v : null
+}
+
 /** The `entities` table as typed rows, in the server's order. */
 export function entityRows(result: AnalyticResult | undefined): EntityRow[] {
   const t = tableOf(result, 'entities')
@@ -98,7 +109,7 @@ export function entityRows(result: AnalyticResult | undefined): EntityRow[] {
     entity_id: String(cellOf(t, row, 'entity_id')),
     base_date: str(cellOf(t, row, 'base_date')),
     base_price: num(cellOf(t, row, 'base_price')),
-    unit: str(cellOf(t, row, 'unit')),
+    unit: unitOf(cellOf(t, row, 'unit')),
     modelled_change_pct: num(cellOf(t, row, 'modelled_change_pct')),
     scenario_price: num(cellOf(t, row, 'scenario_price')),
     diff: num(cellOf(t, row, 'diff')),
@@ -229,7 +240,7 @@ export function scenarioChart(lookback: ResultTable, row: EntityRow, entityLabel
   const base = row.base_date?.slice(0, 10) ?? null
   const baseIndex = base ? points.findIndex((p) => p.date === base) : -1
   const hasScenario = baseIndex >= 0 && row.scenario_price !== null
-  const unit = row.unit ?? null
+  const unit = row.unit ?? NO_UNIT_UZ
   const columns: ResultColumn[] = [
     { name: 'day', type: 'string', role: 'dimension', label_uz: 'Kun' },
     { name: 'observed', type: 'number', role: 'measure', label_uz: `Kuzatilgan narx · ${entityLabel}`, unit },

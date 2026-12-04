@@ -15,13 +15,15 @@ from uuid import UUID
 import pytest
 from sqlalchemy import select, text, update
 
+from xray.contracts.retail import DATASETS as RETAIL_DATASETS
 from xray.core.objectstore import LocalObjectStore
 from xray.db.schema import ana
+from xray.modules.fiscal.mxik import DATASET_BY_SOURCE as FISCAL_DATASETS
 from xray.modules.ops.jobs import claim, run_one
 from xray.modules.regulatory import service as regulatory
 from xray.modules.regulatory.cli import reference_dir
 from xray.modules.regulatory.reference import read_reference
-from xray.modules.sources import ingest, verify
+from xray.modules.sources import catalog, ingest, verify
 from xray.modules.sources import service as sources_service
 from xray.modules.sources.adapters.common import parse_decimal
 from xray.settings import get_settings
@@ -78,7 +80,8 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
     assert uzex["freshness"]["expected_cadence"] == "P1D"
     assert (
         uzex["integration_state"] == "manual_upload"
-        and "XRAY_ALLOW_NETWORK_SOURCES" in uzex["integration_note"]
+        and "jonli yangilash o‘chirilgan" in uzex["integration_note"]
+        and "XRAY_" not in uzex["integration_note"]  # plain Uzbek on /manbalar, no setting names
     )
     assert client.get(f"{BASE}/uzex_monitoring").json()["id"] == "uzex_monitoring"
     assert client.get(f"{BASE}/no_such_source").status_code == 404
@@ -91,7 +94,10 @@ def test_sources_list_and_detail(client: Any, users: Any, seeded: None) -> None:
     assert {f["source_id"]: f["status"] for f in fresh}["price_observation_csv"] == "static"
     fiscal = sources["soliq_fiscal"]  # a documented prerequisite, not an integration
     assert fiscal["integration_state"] == "awaiting_authorization" and fiscal["files_ingested"] == 0
-    assert "01.F7" in fiscal["integration_note"] and fiscal["freshness"]["status"] == "never"
+    note = fiscal[
+        "integration_note"
+    ]  # the prerequisite in plain Uzbek, no internal GAPS references on screen
+    assert "kirish huquqi" in note and "GAPS" not in note and fiscal["freshness"]["status"] == "never"
 
 
 def test_upload_permissions_and_guards(
@@ -410,9 +416,12 @@ def test_reparse_proves_snapshot_rows_from_the_stored_raw_files(
 ) -> None:
     snapshot_id, path = _current(engine)
     con = open_snapshot(snapshot_id, path)
+    # rows of the sources' adapters; other modules' hook datasets (retail exports, fiscal receipts) have their own
     refs = con.execute(
-        "SELECT dataset_id, observation_id FROM obs.price_observations WHERE data_class <> 'synthetic_evaluation'"
-        " ORDER BY 1, 2"
+        "SELECT o.dataset_id, o.observation_id FROM obs.price_observations o JOIN meta.datasets d USING (dataset_id) "
+        "WHERE o.data_class <> 'synthetic_evaluation' AND d.source_id IN (SELECT unnest(?)) "
+        "AND o.dataset_id NOT IN (SELECT unnest(?)) ORDER BY 1, 2",
+        [[s.id for s in catalog.SOURCES], [*RETAIL_DATASETS, *FISCAL_DATASETS.values()]],
     ).fetchall()
     factors = con.execute(
         "SELECT dataset_id, factor_id, obs_date FROM obs.factor_observations WHERE factor_id = 'usd_uzs' ORDER BY 3"

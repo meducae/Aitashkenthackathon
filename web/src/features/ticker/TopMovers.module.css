@@ -15,6 +15,7 @@
 
 .side {
   min-width: 0;
+  container-type: inline-size;
   padding: var(--tz-space-2) var(--tz-space-3);
   border: 1px solid var(--tz-color-border);
   border-radius: var(--tz-radius-sm);
@@ -77,6 +78,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: var(--tz-weight-medium);
+}
+
+/* In a narrow column (the terminal's inspector) the name takes its own line instead of shrinking to «B…». */
+@container (max-width: 22rem) {
+  .name {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
 }
 
 .price {

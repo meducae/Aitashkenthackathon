@@ -39,7 +39,7 @@ export interface LayerExtrusion {
 export interface LayerMissing {
   /** `none`: hatched, no value for this unit and period; `neutral`: drawn quiet, no claim (not collected here). */
   fill: 'none' | 'neutral'
-  /** The legend's words for it, e.g. «kuzatuv yo‘q», «ma’lumot yo‘q», «mavjud emas». */
+  /** The legend's words for it, e.g. «kuzatuv yo‘q» or «mavjud emas»; the observed-data layers say «kuzatuv yo‘q». */
   label: string
 }
 

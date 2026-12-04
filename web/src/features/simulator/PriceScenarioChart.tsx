@@ -5,7 +5,7 @@
  */
 import { useMemo } from 'react'
 import { ResultChart } from '../../charts/ResultChart'
-import { scenarioChart, type EntityRow } from './priceScenario'
+import { type EntityRow, NO_UNIT_UZ, scenarioChart } from './priceScenario'
 import type { ResultTable } from './types'
 import styles from './Simulator.module.css'
 
@@ -31,7 +31,7 @@ export function PriceScenarioChart({
       <figcaption className={styles.figcaption}>
         <span className={styles.figTitle}>
           {descriptor.title}
-          {row.unit ? `, ${row.unit}` : ''}
+          {`, ${row.unit ?? NO_UNIT_UZ}`}
         </span>
       </figcaption>
       <ResultChart descriptor={descriptor} table={table} height={280} />

@@ -80,10 +80,6 @@ def money(value: Decimal) -> Decimal:
     return value.quantize(CENT, rounding=ROUND_HALF_EVEN)
 
 
-def has_more_than_cents(value: Decimal) -> bool:
-    return value != value.quantize(CENT)
-
-
 def merchant_pseudonym(key: bytes, tin: str) -> str:
     """Seller and committent TINs share one namespace, so a firm has one code in both roles."""
     return pseudonym(key, "merchant_tin", tin)

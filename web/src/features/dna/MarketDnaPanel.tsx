@@ -21,7 +21,7 @@ export default function MarketDnaPanel() {
   const datasetsQ = useObservationDatasets()
   const ds = datasetsQ.data?.find((d) => d.dataset_id === state.dataset_id)
   const synthetic = state.origin === 'synthetic'
-  const allowed = ds !== undefined && state.origin !== 'simulated' && classAllowed(ds.data_class, synthetic)
+  const allowed = ds !== undefined && !ds.demo && state.origin !== 'simulated' && classAllowed(ds.data_class, synthetic)
   const ready = Boolean(state.entity && state.product_key && ds && allowed)
   const base = ready
     ? {

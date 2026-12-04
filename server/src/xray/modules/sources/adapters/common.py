@@ -188,10 +188,8 @@ def spec_key_text(text: str) -> str:
 
 
 _LEGAL_FORMS = r"ООО с УИК|ООО|ОАО|АО|АЖ|МЧЖ|ЧП|УП|ИП|СП|ХК|ҚК|MChJ|MCHJ|OOO|AJ|QK|XK|AO|JSC|LLC"
-_SELLER_TAIL = re.compile(rf"(?:,\s*|\s)((?:{_LEGAL_FORMS})\b.*)$")
 
 
-_FORM_ONLY = re.compile(rf"(?:{_LEGAL_FORMS})[\s.]*")
 _QUOTED_END = re.compile(r"(?:«[^«»]+»|\"[^\"]+\"|“[^“”]+”)$")
 # A word of a Latin seller name: capitalised and without digits ("Indorama", "QARSHI"), or a connector. Lower-case
 # words ("industry"), words with a digit (grades such as "M400", "D20", "2081") and Cyrillic ones end the name; a

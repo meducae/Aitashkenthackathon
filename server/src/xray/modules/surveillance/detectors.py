@@ -28,7 +28,14 @@ from xray.modules.surveillance.engine import (
     TradingCalendar,
     pct_change,
 )
-from xray.modules.surveillance.rules import APPLICATION_716_UZ, LEGAL_BASIS_716, RuleSet, persistent_condition
+from xray.modules.surveillance.rules import (
+    APPLICATION_716_UZ,
+    LEGAL_BASIS_716,
+    MODE_LABEL_UZ,
+    RuleSet,
+    persistent_condition,
+    uz_decimal,
+)
 
 MAX_EVIDENCE = 500
 LEAD_NOTE_UZ = "Signal — tahlil uchun yo‘nalish, qoidabuzarlik isboti emas."
@@ -215,7 +222,7 @@ def _common_market_alt(
         "explanation": name,
         "status": "supported" if moved else "tested",
         "detail": (
-            f"{bench.members} ta taqqoslanadigan qator medianasi shu sanalarda {bench.median_pct:.2f} % o‘zgargan; "
+            f"{bench.members} ta taqqoslanadigan qator medianasi shu sanalarda {uz_decimal(bench.median_pct)}% o‘zgargan; "
             + (
                 "farq og‘ish chegarasidan kichik — umumiy harakat bilan mos."
                 if moved
@@ -328,7 +335,7 @@ def sudden_signals(
                 rule_id=rid,
                 rule_version=rules.version(rid),
                 **_subject(series),
-                title=f"Keskin narx o‘sishi {c.pct:.2f} % — {_title_suffix(series)}",
+                title=f"Keskin narx o‘sishi {uz_decimal(c.pct)}% — {_title_suffix(series)}",
                 start_date=c.obs_date,
                 end_date=c.obs_date,
                 direction="up",
@@ -402,7 +409,7 @@ def persistent_signals(
                 rule_id=rid,
                 rule_version=rules.version(rid),
                 **_subject(series),
-                title=f"Barqaror narx o‘sishi: {e.increases} marta, jami {e.cumulative_pct:.2f} % — {_title_suffix(series)}",
+                title=f"Barqaror narx o‘sishi: {e.increases} marta, jami {uz_decimal(e.cumulative_pct)}% — {_title_suffix(series)}",
                 start_date=e.start_date,
                 end_date=e.end_date,
                 direction="up",
@@ -433,7 +440,7 @@ def persistent_signals(
                     "benchmark_series": bench.members if bench else 0,
                 },
                 method="Epizod: oxirgi o‘smagan kundan keyingi birinchi o‘sishdan oxirgi o‘sishgacha "
-                f"(rejim {mode}); R = 100 × (P_oxirgi / P_oldin − 1), kunlik foizlar yig‘indisi emas. Uzun "
+                f"(rejim {MODE_LABEL_UZ.get(mode, mode)}); R = 100 × (P_oxirgi / P_oldin − 1), kunlik foizlar yig‘indisi emas. Uzun "
                 "bo‘shliqdan o‘tgan o‘zgarish epizodga kirmaydi: epizod bo‘shliqdan keyingi birinchi kuzatuvdan "
                 "boshlanadi.",
                 data_quality=_quality(
@@ -478,7 +485,7 @@ def deviation_signals(
                 rule_id=rid,
                 rule_version=rules.version(rid),
                 **_subject(series),
-                title=f"Bozordan og‘ish +{deviation:.2f} foiz punkti — {_title_suffix(series)}",
+                title=f"Bozordan og‘ish {uz_decimal(deviation, signed=True)} foiz punkti — {_title_suffix(series)}",
                 start_date=e.start_date,
                 end_date=e.end_date,
                 direction="up",
@@ -562,8 +569,8 @@ def swing_signals(
                 rule_id=rid,
                 rule_version=rules.version(rid),
                 **_subject(series),
-                title=f"Narxlarning keskin o‘zgarishi: {window} kunda +{peak.rise_pct:.2f} % (asosiy stavka "
-                f"{peak.base_rate:g} %) — {_title_suffix(series)}",
+                title=f"Narxlarning keskin o‘zgarishi: {window} kunda {uz_decimal(peak.rise_pct, signed=True)}% "
+                f"(asosiy stavka {f'{peak.base_rate:g}'.replace('.', ',')}%) — {_title_suffix(series)}",
                 start_date=first.ref_date,
                 end_date=last.obs_date,
                 direction="up",
@@ -637,7 +644,7 @@ def structural_signals(
                 rule_id=rid,
                 rule_version=rules.version(rid),
                 **_subject(series),
-                title=f"Tuzilmaviy narx o‘zgarishi {b.shift_pct:+.2f} % — {_title_suffix(series)}",
+                title=f"Tuzilmaviy narx o‘zgarishi {uz_decimal(b.shift_pct, signed=True)}% — {_title_suffix(series)}",
                 start_date=at.obs_date,
                 end_date=at.obs_date,
                 direction="up" if up else "down",
@@ -705,7 +712,7 @@ def guard_signals(
                 rule_version=rules.version(rid),
                 **_subject(series),
                 subject_key=f"{series.key.key}|scale_break",
-                title=f"Ma’lumot muammosi: narx miqyosi uzilishi (×{ratio:.4g}) — {_title_suffix(series)}",
+                title=f"Ma’lumot muammosi: narx miqyosi uzilishi (×{f'{ratio:.4g}'.replace('.', ',')}) — {_title_suffix(series)}",
                 start_date=c.prev_date,
                 end_date=c.obs_date,
                 observed={
@@ -982,7 +989,7 @@ def supply_signals(
                     entity_id=entity_id,
                     entity_label=label,
                     product_key=product_key,
-                    title=f"Taklif hajmi qisqardi {worst[1]:.1f} % — {label} · {product_key}",
+                    title=f"Taklif hajmi qisqardi {uz_decimal(worst[1], 1)}% — {label} · {product_key}",
                     start_date=run[0][0] - timedelta(days=window - 1),
                     end_date=run[-1][0],
                     direction="down",
@@ -1092,7 +1099,7 @@ def premium_signals(
                     entity_id=entity_id,
                     entity_label=label,
                     product_key=product_key,
-                    title=f"G‘ayrioddiy auksion ustamasi {top[1]:.1f} % — {label} · {product_key}",
+                    title=f"G‘ayrioddiy auksion ustamasi {uz_decimal(top[1], 1)}% — {label} · {product_key}",
                     start_date=min(dates),
                     end_date=max(dates),
                     direction="up",

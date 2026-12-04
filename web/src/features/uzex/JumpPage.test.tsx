@@ -116,6 +116,11 @@ describe('JumpPage', () => {
     expect(evidence).toMatch(/^\/uzex\/E1\?/)
     expect(evidence).toContain('episode=E1%3A2024-01-03')
     expect(evidence.endsWith('#dalil')).toBe(true)
+    // GAPS 04.5: the episode's price explanation, prefilled on dna's request page
+    const explain = new URL(within(e1).getByRole('link', { name: 'Narx izohi' }).getAttribute('href')!, 'http://x')
+    expect(explain.pathname).toBe('/narx-izohi')
+    expect(explain.searchParams.get('entity')).toBe('E1')
+    expect(explain.searchParams.get('start')).toBe('2024-01-03')
     expect(within(e1).getByRole('img').getAttribute('aria-label')).toContain('2 ta ketma-ket')
     // A seller without a rise on those days says so; nothing ties it to the other seller's episode.
     expect(within(e2).getByText('Tanlangan kunlarda o‘sish epizodi yo‘q.')).toBeTruthy()
@@ -123,7 +128,7 @@ describe('JumpPage', () => {
 
     // Source and export are one step away; the panels are stated as separate series.
     expect(screen.getAllByRole('link', { name: /www\.uzex\.uz/ }).length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: 'Excel (XLSX)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Excel (.xlsx)' })).toBeTruthy()
     expect(screen.getByText(/tovar oqimi yoki sabab bog‘liqligi ko‘rsatilmaydi/)).toBeTruthy()
     expect(screen.getByText(/ko‘rsatilgan davr 02\.01\.2024 – 08\.01\.2024/)).toBeTruthy()
   })

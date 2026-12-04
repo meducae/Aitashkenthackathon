@@ -139,167 +139,169 @@ export function RegionMap({
   const unselectRow = (setter: typeof setHoverRow, soato: string) => setter((current) => (current === soato ? null : current))
 
   return (
-    <section className={styles.regionMap} aria-label={title} data-layout={tableLayout}>
-      <div className={styles.regionMain}>
-      {failure ? (
-        <Notice tone="info" title="Xarita ko‘rsatilmadi" live="off">
-          {failure} Jadval xuddi shu qiymatlar va tanlov bilan ishlaydi.
-        </Notice>
-      ) : (
-        <div className={styles.regionFrame} ref={frame}>
-          <MapBoundary onError={() => setFailure('Xarita moduli yuklanmadi.')}>
-            <Suspense fallback={<Skeleton shape="block" height="100%" />}>
-              <RegionMapCanvas
-                regions={regions}
-                selected={selected}
-                focused={hoverRow ?? focusRow ?? hoveredElsewhere}
-                // As in the table: only a region with a value can be selected, unless the host opens every region.
-                onSelect={(soato) => {
-                  if (selectable.has(soato)) onSelect?.(soato)
-                }}
-                onHover={(soato, point) => {
-                  const el = frame.current
-                  setHover(soato && point && el ? { soato, ...point, width: el.clientWidth, height: el.clientHeight } : null)
-                  shareHover(soato)
-                }}
-                onFailure={setFailure}
-                onVerified={setVerified}
-                scale={scale}
-              />
-            </Suspense>
-          </MapBoundary>
-          {hover && hovered ? (
-            // Pointer-only: the table carries the same name, value and change for everyone.
-            <div className={styles.regionTooltip} style={tooltipPosition(hover)} aria-hidden="true">
-              <strong>{hovered.key.label}</strong>
-              <span>{hovered.entry ? hovered.entry.text : missingLabel}</span>
-              {hovered.entry?.direction && hovered.entry.changeText ? (
-                <span>
-                  {DIRECTION_MARK[hovered.entry.direction]} {hovered.entry.changeText}
-                </span>
-              ) : null}
-              {hovered.entry?.note ? <span className={styles.muted}>{hovered.entry.note}</span> : null}
-            </div>
-          ) : null}
-        </div>
-      )}
+    <div className={styles.regionHost}>
+      <section className={styles.regionMap} aria-label={title} data-layout={tableLayout}>
+        <div className={styles.regionMain}>
+        {failure ? (
+          <Notice tone="info" title="Xarita ko‘rsatilmadi" live="off">
+            {failure} Jadval xuddi shu qiymatlar va tanlov bilan ishlaydi.
+          </Notice>
+        ) : (
+          <div className={styles.regionFrame} ref={frame}>
+            <MapBoundary onError={() => setFailure('Xarita moduli yuklanmadi.')}>
+              <Suspense fallback={<Skeleton shape="block" height="100%" />}>
+                <RegionMapCanvas
+                  regions={regions}
+                  selected={selected}
+                  focused={hoverRow ?? focusRow ?? hoveredElsewhere}
+                  // As in the table: only a region with a value can be selected, unless the host opens every region.
+                  onSelect={(soato) => {
+                    if (selectable.has(soato)) onSelect?.(soato)
+                  }}
+                  onHover={(soato, point) => {
+                    const el = frame.current
+                    setHover(soato && point && el ? { soato, ...point, width: el.clientWidth, height: el.clientHeight } : null)
+                    shareHover(soato)
+                  }}
+                  onFailure={setFailure}
+                  onVerified={setVerified}
+                  scale={scale}
+                />
+              </Suspense>
+            </MapBoundary>
+            {hover && hovered ? (
+              // Pointer-only: the table carries the same name, value and change for everyone.
+              <div className={styles.regionTooltip} style={tooltipPosition(hover)} aria-hidden="true">
+                <strong>{hovered.key.label}</strong>
+                <span>{hovered.entry ? hovered.entry.text : missingLabel}</span>
+                {hovered.entry?.direction && hovered.entry.changeText ? (
+                  <span>
+                    {DIRECTION_MARK[hovered.entry.direction]} {hovered.entry.changeText}
+                  </span>
+                ) : null}
+                {hovered.entry?.note ? <span className={styles.muted}>{hovered.entry.note}</span> : null}
+              </div>
+            ) : null}
+          </div>
+        )}
 
-      <div className={styles.legends}>
-        <DataClassBadge value={dataClass} size="sm" />
-        <div className={styles.legend} data-scale={scale}>
-          <span className={styles.legendTitle}>
-            {legend.label}
-            {legend.unit ? `, ${legend.unit}` : ''}
-          </span>
-          <span className={styles.legendScale} aria-hidden="true">
-            {Array.from({ length: LEVEL_CLASSES }, (_, i) => (
-              <span key={i} className={styles.legendSwatch} style={{ background: swatchBackground(scale, i) }} />
-            ))}
-          </span>
-          {extremes ? (
-            <span className={styles.legendRange}>
-              {extremes.min} – {extremes.max}
+        <div className={styles.legends}>
+          <DataClassBadge value={dataClass} size="sm" />
+          <div className={styles.legend} data-scale={scale}>
+            <span className={styles.legendTitle}>
+              {legend.label}
+              {legend.unit ? `, ${legend.unit}` : ''}
             </span>
-          ) : null}
-          <span className={styles.legendNoData}>
-            <span className={styles.legendHatch} aria-hidden="true" /> {missingLabel}
-          </span>
+            <span className={styles.legendScale} aria-hidden="true">
+              {Array.from({ length: LEVEL_CLASSES }, (_, i) => (
+                <span key={i} className={styles.legendSwatch} style={{ background: swatchBackground(scale, i) }} />
+              ))}
+            </span>
+            {extremes ? (
+              <span className={styles.legendRange}>
+                {extremes.min} – {extremes.max}
+              </span>
+            ) : null}
+            <span className={styles.legendNoData}>
+              <span className={styles.legendHatch} aria-hidden="true" /> {missingLabel}
+            </span>
+          </div>
+          <BoundaryAttribution what="Viloyat chegaralari" verified={verified} />
         </div>
-        <BoundaryAttribution what="Viloyat chegaralari" verified={verified} />
-      </div>
-      {notes.map((line) => (
-        <p key={line} className={styles.caption}>
-          {line}
-        </p>
-      ))}
-      {unmatched ? (
-        <p className={styles.caption}>{unmatched} ta qiymatning kodi viloyatlar ro‘yxatida yo‘q: xaritada ko‘rsatilmadi.</p>
-      ) : null}
-      </div>
+        {notes.map((line) => (
+          <p key={line} className={styles.caption}>
+            {line}
+          </p>
+        ))}
+        {unmatched ? (
+          <p className={styles.caption}>{unmatched} ta qiymatning kodi viloyatlar ro‘yxatida yo‘q: xaritada ko‘rsatilmadi.</p>
+        ) : null}
+        </div>
 
-      <div className={styles.regionTable}>
-        <table className={styles.table}>
-          {/* The host's panel shows the title; the caption names the table for assistive technology. */}
-          <caption className={styles.visuallyHidden}>{title}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Hudud</th>
-              <th scope="col" className={styles.num}>
-                {legend.label}
-              </th>
-              {changeColumn ? (
+        <div className={styles.regionTable}>
+          <table className={styles.table}>
+            {/* The host's panel shows the title; the caption names the table for assistive technology. */}
+            <caption className={styles.visuallyHidden}>{title}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Hudud</th>
                 <th scope="col" className={styles.num}>
-                  O‘zgarish
+                  {legend.label}
                 </th>
-              ) : null}
-            </tr>
-          </thead>
-          <tbody>
-            {ranked.map(({ key, entry }) => {
-              const isSelected = key.soato === selected
-              const name =
-                selectable.has(key.soato) && onSelect ? (
-                  <button
-                    type="button"
-                    className={styles.rowButton}
-                    aria-pressed={isSelected}
-                    onClick={() => onSelect(key.soato)}
-                    onFocus={() => setFocusRow(key.soato)}
-                    onBlur={() => unselectRow(setFocusRow, key.soato)}
-                  >
-                    {key.label}
-                  </button>
-                ) : (
-                  key.label
-                )
-              return (
-                <tr
-                  key={key.soato}
-                  data-selected={isSelected || undefined}
-                  className={entry ? undefined : styles.rowEmpty}
-                  data-hovered={key.soato === hoveredElsewhere || undefined}
-                  onPointerEnter={() => {
-                    setHoverRow(key.soato)
-                    shareHover(key.soato)
-                  }}
-                  onPointerLeave={() => {
-                    unselectRow(setHoverRow, key.soato)
-                    shareHover(null)
-                  }}
-                >
-                  <th scope="row">{name}</th>
-                  {entry ? (
-                    <>
-                      <td className={styles.num}>{entry.text}</td>
-                      {changeColumn ? (
-                      <td className={styles.num}>
-                        {entry.direction && entry.changeText ? (
-                          <span className={styles.change} data-direction={entry.direction}>
-                            <span aria-hidden="true">
-                              {DIRECTION_MARK[entry.direction]} {entry.changeText}
-                            </span>
-                            <span className={styles.visuallyHidden}>
-                              {DIRECTION_WORD[entry.direction]}, {entry.changeText}
-                            </span>
-                          </span>
-                        ) : (
-                          <span className={styles.muted}>–</span>
-                        )}
-                      </td>
-                      ) : null}
-                    </>
+                {changeColumn ? (
+                  <th scope="col" className={styles.num}>
+                    O‘zgarish
+                  </th>
+                ) : null}
+              </tr>
+            </thead>
+            <tbody>
+              {ranked.map(({ key, entry }) => {
+                const isSelected = key.soato === selected
+                const name =
+                  selectable.has(key.soato) && onSelect ? (
+                    <button
+                      type="button"
+                      className={styles.rowButton}
+                      aria-pressed={isSelected}
+                      onClick={() => onSelect(key.soato)}
+                      onFocus={() => setFocusRow(key.soato)}
+                      onBlur={() => unselectRow(setFocusRow, key.soato)}
+                    >
+                      {key.label}
+                    </button>
                   ) : (
-                    <td colSpan={changeColumn ? 2 : 1} className={styles.muted}>
-                      {missingLabel}
-                    </td>
-                  )}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
+                    key.label
+                  )
+                return (
+                  <tr
+                    key={key.soato}
+                    data-selected={isSelected || undefined}
+                    className={entry ? undefined : styles.rowEmpty}
+                    data-hovered={key.soato === hoveredElsewhere || undefined}
+                    onPointerEnter={() => {
+                      setHoverRow(key.soato)
+                      shareHover(key.soato)
+                    }}
+                    onPointerLeave={() => {
+                      unselectRow(setHoverRow, key.soato)
+                      shareHover(null)
+                    }}
+                  >
+                    <th scope="row">{name}</th>
+                    {entry ? (
+                      <>
+                        <td className={styles.num}>{entry.text}</td>
+                        {changeColumn ? (
+                        <td className={styles.num}>
+                          {entry.direction && entry.changeText ? (
+                            <span className={styles.change} data-direction={entry.direction}>
+                              <span aria-hidden="true">
+                                {DIRECTION_MARK[entry.direction]} {entry.changeText}
+                              </span>
+                              <span className={styles.visuallyHidden}>
+                                {DIRECTION_WORD[entry.direction]}, {entry.changeText}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className={styles.muted}>–</span>
+                          )}
+                        </td>
+                        ) : null}
+                      </>
+                    ) : (
+                      <td colSpan={changeColumn ? 2 : 1} className={styles.muted}>
+                        {missingLabel}
+                      </td>
+                    )}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   )
 }
 

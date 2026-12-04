@@ -166,7 +166,7 @@ export function actionProps(actions: RecommendedActions) {
  * and its band in the observed series' unit. Periods without a decomposition are absent, never interpolated. Read
  * structurally, so the generated ObservedExpected fits it as it gains the field.
  */
-export interface ExpectedPathPointLike {
+interface ExpectedPathPointLike {
   date: string
   observed: number | null
   expected: number
@@ -182,7 +182,7 @@ function modelName(kind: string, version: string | null | undefined): string {
 }
 
 /** The additive observed-expected fields of xray-hypotheses 882d87f (directive 11); absent on older servers. */
-export interface ObservedExpectedChartFields {
+interface ObservedExpectedChartFields {
   expected_path?: readonly ExpectedPathPointLike[]
   dataset_id?: string | null
   period?: { start: string; end: string } | null
@@ -205,7 +205,10 @@ export function observedExpectedProps(oe: ObservedExpected & ObservedExpectedCha
         baseDate: e.base_date,
         endDate: e.end_date,
         model: modelName(e.model.kind, e.model.model_version),
-        fitWindow: e.model.fit_window ?? null,
+        // Only fit_window.end (the base period, where training stops) and the row count are the training's own.
+        training: e.model.fit_window?.end
+          ? { end: e.model.fit_window.end, periods: typeof e.model.diagnostics?.training_rows === 'number' ? e.model.diagnostics.training_rows : null }
+          : null,
       }
     : null
   const observed: SeriesPoint[] = oe.observed.map((p) => ({ date: p.date, value: p.value, ref: p.observation_id }))

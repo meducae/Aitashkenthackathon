@@ -52,7 +52,7 @@ function retry(count: number, error: unknown): boolean {
   return !(error instanceof ApiProblem && error.status < 500) && count < 2
 }
 
-export const fiscalKeys = {
+const fiscalKeys = {
   all: ['fiscal'] as const,
   sources: ['fiscal', 'sources'] as const,
   demo: ['fiscal', 'demo'] as const,
@@ -85,7 +85,7 @@ export function useFiscalDemo(enabled: boolean) {
 }
 
 /** One ledger page of the sample: the same filter and order as GET /fiscal/receipts (newest first). */
-export function demoPage(demo: FiscalDemoOut, state: string | null, offset: number): Page<ReceiptSummary> {
+function demoPage(demo: FiscalDemoOut, state: string | null, offset: number): Page<ReceiptSummary> {
   const items = state ? demo.receipts.filter((r) => r.reliability_state === state) : demo.receipts
   return { items: items.slice(offset, offset + RECEIPTS_PAGE_SIZE), total: items.length, limit: RECEIPTS_PAGE_SIZE, offset }
 }
@@ -148,7 +148,7 @@ export function useMxik() {
 }
 
 /** Snapshot analytics over one receipt dataset (modules/fiscal/analytics): daily series, sampling coverage, exclusion impact. */
-export type FiscalResultKind = 'series' | 'sampling' | 'impact'
+type FiscalResultKind = 'series' | 'sampling' | 'impact'
 
 export function useFiscalResult(kind: FiscalResultKind, datasetId: string, enabled = true) {
   const isDemo = datasetId === DEMO_DATASET

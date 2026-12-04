@@ -100,6 +100,7 @@ export function MatrixFiltersForm({ filters, datasets, dataset, onChange, demo =
     <div className={styles.filterGrid}>
       <Select
         label="Ma’lumotlar to‘plami"
+        name="dataset"
         options={datasets.map((d) => ({ id: d.dataset_id, label: d.label }))}
         selectedKey={dataset?.dataset_id ?? null}
         onSelectionChange={(key) =>
@@ -110,6 +111,7 @@ export function MatrixFiltersForm({ filters, datasets, dataset, onChange, demo =
       />
       <Select
         label="Reyestr"
+        name="registry"
         options={[{ id: ALL, label: 'Barcha tovarlar' }, ...REGISTRY_IDS.map((id) => ({ id, label: registryName(id) }))]}
         selectedKey={filters.registry ?? ALL}
         onSelectionChange={(key) =>
@@ -118,6 +120,7 @@ export function MatrixFiltersForm({ filters, datasets, dataset, onChange, demo =
       />
       <Select
         label="Narx turi"
+        name="price_type"
         options={priceTypes}
         selectedKey={filters.priceType ?? primaryPriceType}
         onSelectionChange={(key) => key !== null && onChange({ priceType: String(key) === primaryPriceType ? null : String(key) })}
@@ -139,6 +142,7 @@ export function MatrixFiltersForm({ filters, datasets, dataset, onChange, demo =
       />
       <DateField
         label="Sanadan"
+        name="from"
         value={toCalendar(filters.from)}
         minValue={min}
         maxValue={max}
@@ -146,6 +150,7 @@ export function MatrixFiltersForm({ filters, datasets, dataset, onChange, demo =
       />
       <DateField
         label="Sanagacha"
+        name="to"
         value={toCalendar(filters.to)}
         minValue={min}
         maxValue={max}
@@ -177,6 +182,7 @@ export function MatrixFiltersForm({ filters, datasets, dataset, onChange, demo =
       {/* Without observed series the sample is what is shown: the switch says so and cannot be turned off. */}
       <div>
         <Switch
+          name="synthetic"
           isSelected={filters.synthetic || demo}
           isDisabled={demo && !filters.synthetic}
           onChange={(on) => onChange({ synthetic: on, dataset: null, products: [], entities: [], priceType: null })}

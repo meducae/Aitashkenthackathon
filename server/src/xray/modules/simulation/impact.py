@@ -48,7 +48,14 @@ from xray.core.timeutil import utcnow
 from xray.db.schema import sim
 from xray.modules.screening.signals.common import col, table
 from xray.modules.simulation.artifacts import open_artifact
-from xray.modules.simulation.results import NOTE_MONTE_CARLO, interval_label, interval_note, sim_context
+from xray.modules.simulation.results import (
+    NOTE_MONTE_CARLO,
+    interval_label,
+    interval_note,
+    quantity_unit,
+    row_unit,
+    sim_context,
+)
 
 METHOD = MethodInfo(
     method_id="consumer_impact",
@@ -188,8 +195,13 @@ def _mask(frame: pd.DataFrame, keys: list[str], key: tuple[Any, ...]) -> Any:
 
 
 def consumer_impact(
-    scenario_row: dict[str, Any], baseline_row: dict[str, Any] | None, q: ImpactQuery
+    scenario_row: dict[str, Any],
+    baseline_row: dict[str, Any] | None,
+    q: ImpactQuery,
+    unit: str | None = None,
 ) -> AnalyticResult:
+    price_unit = unit or row_unit(scenario_row)
+    qunit = quantity_unit(price_unit)
     context = sim_context(scenario_row)
     params = q.model_dump(mode="json")
     if baseline_row is None or not scenario_row.get("artifact_key"):
@@ -222,24 +234,28 @@ def consumer_impact(
     columns.append(col("days", ColumnType.integer, ColumnRole.annotation, "Kunlar"))
     labels = {
         "fixed_basket_diff": ("Qat’iy savat farqi Σ(Ps−Pb)·Q_mos", "so‘m"),
-        "per_unit_diff": ("Bir birlikka farq", "so‘m/birlik"),
+        "per_unit_diff": ("Bir birlikka farq", price_unit),
         "exp_baseline": ("Bazaviy simulyatsiya xarajati", "so‘m"),
         "exp_scenario": ("Ssenariy simulyatsiya xarajati", "so‘m"),
         "exp_change": ("Simulyatsiya xarajati o‘zgarishi", "so‘m"),
-        "q_ref": ("Q_mos (bazaviy simulyatsiya miqdori)", "birlik"),
+        "q_ref": ("Q_mos (bazaviy simulyatsiya miqdori)", qunit),
         "q_change_pct": ("Miqdor o‘zgarishi", "%"),
         "dcs": ("Iste’molchi ortiqchaligi o‘zgarishi", "so‘m"),
     }
-    for name, (label, unit) in labels.items():
-        columns.append(col(name, ColumnType.number, ColumnRole.measure, label, unit))
-        columns.append(col(f"{name}_lo", ColumnType.number, ColumnRole.measure, f"{label} — 2,5%", unit))
-        columns.append(col(f"{name}_hi", ColumnType.number, ColumnRole.measure, f"{label} — 97,5%", unit))
+    for name, (label, column_unit) in labels.items():
+        columns.append(col(name, ColumnType.number, ColumnRole.measure, label, column_unit))
+        columns.append(
+            col(f"{name}_lo", ColumnType.number, ColumnRole.measure, f"{label} — 2,5%", column_unit)
+        )
+        columns.append(
+            col(f"{name}_hi", ColumnType.number, ColumnRole.measure, f"{label} — 97,5%", column_unit)
+        )
     columns.append(
         col(
             "illustrative_basket_diff",
             ColumnType.number,
             ColumnRole.measure,
-            f"Namunaviy savat farqi ({q.illustrative_units_per_day:g} birlik/kun)",
+            f"Namunaviy savat farqi ({q.illustrative_units_per_day:g} {qunit}/kun)",
             "so‘m",
             "Namunaviy: bir birlikka farq × kunlik birliklar × kunlar. Uy xo‘jaligi iste’moli bahosi emas.",
         )
@@ -260,8 +276,8 @@ def consumer_impact(
             name="per_unit_diff",
             label_uz="Bir birlikka o‘rtacha farq",
             value=total.get("per_unit_diff"),
-            unit="so‘m/birlik",
-            note=_interval(total, "per_unit_diff", "so‘m/birlik"),
+            unit=price_unit,
+            note=_interval(total, "per_unit_diff", price_unit),
         ),
         Fact(
             name="exp_change",
@@ -304,7 +320,7 @@ def consumer_impact(
                     total,
                     [
                         ("fixed_basket_diff", "so‘m"),
-                        ("per_unit_diff", "so‘m/birlik"),
+                        ("per_unit_diff", price_unit),
                         ("exp_change", "so‘m"),
                         *([] if logit else [("dcs", "so‘m")]),
                     ],
@@ -334,14 +350,14 @@ def consumer_impact(
     )
 
 
-DECIMALS = {"so‘m": 0, "so‘m/birlik": 2}  # so‘m totals carry no decimals
+DECIMALS = {"so‘m": 0}  # so‘m totals carry no decimals; amounts per unit (so‘m/kg, so‘m/birlik) carry 2
 
 
 def _interval(row: dict[str, Any], name: str, unit: str) -> str | None:
     lo, hi = row.get(f"{name}_lo"), row.get(f"{name}_hi")
     if not _finite(lo, hi):
         return None
-    return interval_note(int(row.get("replicates") or 0), float(lo), float(hi), DECIMALS[unit])  # type: ignore[arg-type]
+    return interval_note(int(row.get("replicates") or 0), float(lo), float(hi), DECIMALS.get(unit, 2))  # type: ignore[arg-type]
 
 
 def _interval_data(row: dict[str, Any], names: list[tuple[str, str]]) -> dict[str, dict[str, Any]]:

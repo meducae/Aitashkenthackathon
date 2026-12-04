@@ -57,6 +57,17 @@ FAMILY_LABELS = {
     "cross_seller": "bir necha sotuvchi bo‘yicha skrining",
 }
 DATA_QUALITY_KINDS = frozenset({"insufficient_data"})
+# Surveillance signal kinds by the names of their titles (surveillance/detectors.py); another kind shows its code.
+KIND_LABELS_UZ = {
+    "sudden_price_increase": "Keskin narx o‘sishi",
+    "persistent_price_increase": "Barqaror narx o‘sishi",
+    "abnormal_market_deviation": "Bozordan og‘ish",
+    "sharp_price_swing": "Narxlarning keskin o‘zgarishi",
+    "structural_price_change": "Tuzilmaviy narx o‘zgarishi",
+    "offered_supply_reduction": "Taklif hajmining qisqarishi",
+    "unusual_auction_premium": "G‘ayrioddiy auksion ustamasi",
+    "insufficient_data": "Ma’lumot cheklovi",
+}
 
 
 def _tier(signal: SignalRow) -> Priority:
@@ -122,7 +133,8 @@ def assess(signals: Iterable[SignalRow]) -> PriorityAssessment:
     if high:
         tier = "high"
         reasons.append(
-            f"1-qoida: {len(high)} ta signal yuqori darajada ({', '.join(sorted({c.kind for c in high}))})."
+            f"1-qoida: {len(high)} ta signal yuqori darajada "
+            f"({', '.join(sorted({KIND_LABELS_UZ.get(c.kind, c.kind) for c in high}))})."
         )
     elif corroborated:
         tier = "high"
@@ -158,10 +170,10 @@ def _reliability(signals: Iterable[SignalRow], quality: list[SignalRow]) -> list
     for c in classes:
         label = DATA_CLASS_LABELS_UZ.get(c, c)
         if c in OBSERVED_FAMILY:
-            out.append(f"Ma’lumot sinfi: {label} ({c}).")
+            out.append(f"Ma’lumot sinfi: {label}.")
         else:
             out.append(
-                f"Ma’lumot sinfi: {label} ({c}) — usul sinovi uchun; bozor narxi yoki xulosa sifatida talqin qilinmaydi."
+                f"Ma’lumot sinfi: {label} — usul sinovi uchun; bozor narxi yoki xulosa sifatida talqin qilinmaydi."
             )
     for s in quality:
         out.append(f"Ma’lumot yetarli emas: {s.title}.")

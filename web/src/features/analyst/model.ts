@@ -4,6 +4,7 @@
  */
 import type {
   BlockEvent,
+  ObservationDatasetOut,
   RunEvent,
   ToolFinished,
   Usage,
@@ -13,25 +14,6 @@ export type Block = BlockEvent['block']
 export type BlockType = NonNullable<Block['type']>
 export type BlockOf<K extends BlockType> = Extract<Block, { type?: K }>
 export type Mode = 'standard' | 'deep'
-
-export const BLOCK_TYPES: readonly BlockType[] = [
-  'summary',
-  'narrative',
-  'key_metric',
-  'finding',
-  'chart',
-  'data_table',
-  'evidence',
-  'methodology',
-  'limitation',
-  'economic_context',
-  'alternative_explanation',
-  'follow_up',
-]
-
-export function isBlockType(value: unknown): value is BlockType {
-  return typeof value === 'string' && (BLOCK_TYPES as readonly string[]).includes(value)
-}
 
 /** Every stored result a block cites (refs, the key metric and its comparison, a chart's result, a table's result). */
 export function blockResultIds(block: Block): string[] {
@@ -256,4 +238,18 @@ export function metricDirection(value: unknown, comparison: unknown): 'up' | 'do
   const b = typeof comparison === 'number' ? comparison : typeof comparison === 'string' ? Number(comparison) : NaN
   if (!Number.isFinite(a) || !Number.isFinite(b)) return null
   return a > b ? 'up' : a < b ? 'down' : 'flat'
+}
+
+/** A session scope's dataset and products by their catalogue names; an id the catalogue does not name stays as it is. */
+export function scopeNames(
+  datasetId: string | null | undefined,
+  productKeys: readonly string[],
+  datasets: readonly ObservationDatasetOut[] | undefined,
+): { dataset: string | null; products: string[] } {
+  const own = datasets?.find((d) => d.dataset_id === datasetId)
+  const product = (key: string) =>
+    (own ?? datasets?.find((d) => d.product_keys.some((p) => p.product_key === key)))?.product_keys.find(
+      (p) => p.product_key === key,
+    )?.label || key
+  return { dataset: datasetId ? (own?.label ?? datasetId) : null, products: productKeys.map(product) }
 }

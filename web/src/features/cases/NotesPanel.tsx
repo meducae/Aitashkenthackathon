@@ -61,6 +61,7 @@ function NoteForm({ detail, correcting, onDone }: { detail: CaseDetail; correcti
       ) : (
         <Select
           label="Izoh turi"
+          name="note_kind"
           options={kinds.map((k) => ({ id: k, label: NOTE_KIND[k] }))}
           selectedKey={kind}
           onSelectionChange={(k) => setKind(k as NoteKind)}
@@ -70,6 +71,7 @@ function NoteForm({ detail, correcting, onDone }: { detail: CaseDetail; correcti
         <div className={styles.formRow}>
           <TextField
             label="Omil"
+            name="factor"
             description="Masalan: valyuta kursi, mavsumiylik, xomashyo narxi, tarif."
             value={factor}
             onChange={setFactor}
@@ -78,13 +80,14 @@ function NoteForm({ detail, correcting, onDone }: { detail: CaseDetail; correcti
           />
           <Select
             label="Tekshiruv holati"
+            name="factor_status"
             options={FACTOR_STATUSES.map((s) => ({ id: s, label: FACTOR_STATUS[s] }))}
             selectedKey={factorStatus}
             onSelectionChange={(k) => setFactorStatus(k as FactorStatus)}
           />
         </div>
       )}
-      <TextArea label="Matn" value={body} onChange={setBody} isRequired rows={4} />
+      <TextArea label="Matn" name="body" value={body} onChange={setBody} isRequired rows={4} />
       {add.isError && (
         <Notice tone="critical" title="Izoh saqlanmadi">
           {problemMessage(add.error)}

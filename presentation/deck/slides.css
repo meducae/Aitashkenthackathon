@@ -1,0 +1,916 @@
+/* Per-slide compositions. Shared type, colour and the proof line live in deck.css. */
+
+/* 01 Opening: the title on night, the emblem relief as context at the right edge. */
+.s01 .emblem {
+  position: absolute;
+  right: -260px;
+  top: 50%;
+  width: 1180px;
+  transform: translateY(-50%);
+  opacity: 0.32;
+}
+.s01 .title {
+  margin-top: 220px;
+}
+.s01 .sub {
+  margin-top: 48px;
+  max-width: 26ch;
+}
+.s01 .credit {
+  position: absolute;
+  left: var(--pad-x);
+  bottom: 48px;
+  font-size: 14px;
+  text-transform: none;
+  letter-spacing: 0.04em;
+}
+
+/* 02 Problem: the analyst's chain across the slide, each step with the limit it hits. */
+.s02 .title {
+  margin-top: 28px;
+  max-width: 26ch;
+}
+.chain {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0;
+  margin: 88px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chain li {
+  display: grid;
+  grid-template-rows: auto 150px auto;
+  padding: 0 32px 0 0;
+  border-top: 3px solid var(--ink);
+}
+.chain li + li {
+  padding-left: 28px;
+  border-left: 1px solid var(--paper-rule);
+}
+.chain .n {
+  padding-top: 18px;
+  color: var(--meta);
+  font-family: var(--mono);
+  font-size: 18px;
+  letter-spacing: 0.08em;
+}
+.chain .step {
+  padding-top: 12px;
+  font-size: 31px;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+.chain .limit {
+  padding-top: 20px;
+  border-top: 2px dashed var(--copper);
+  color: var(--copper);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.s02 .coda {
+  position: absolute;
+  left: var(--pad-x);
+  bottom: 132px;
+  max-width: none;
+  font-size: 32px;
+  font-weight: 600;
+}
+
+/* 03 Approach: one line of five stages across the night slide. */
+.s03 .title {
+  margin-top: 28px;
+  max-width: 24ch;
+}
+.stages {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 96px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: stage;
+}
+.stages li {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding: 28px 24px 0 0;
+  border-top: 2px solid var(--night-rule);
+}
+.stages li::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  background: var(--ice);
+}
+.stages .q {
+  color: var(--on-night-2);
+  font-size: 28px;
+  font-weight: 500;
+}
+.stages .w {
+  font-size: 46px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+.stages .m {
+  color: var(--ice);
+  font-family: var(--mono);
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+.s03 .thread {
+  position: absolute;
+  left: var(--pad-x);
+  bottom: 132px;
+  max-width: 44ch;
+}
+
+/* 05 Data: the provenance ledger, synthetic apart below a rule. */
+.s05 .title {
+  margin-top: 28px;
+  font-size: 64px;
+}
+.ledger {
+  margin-top: 40px;
+}
+.ledger .row {
+  display: grid;
+  grid-template-columns: 56px 300px 1fr 340px;
+  align-items: baseline;
+  column-gap: 32px;
+  padding: 10px 0;
+  border-top: 1px solid var(--paper-rule);
+}
+.ledger .row .mark {
+  align-self: center;
+}
+.ledger .fig {
+  font-size: 58px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.ledger .what {
+  font-size: 28px;
+  font-weight: 600;
+}
+.ledger .what small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 20px;
+  font-weight: 420;
+}
+.ledger .cls {
+  color: var(--meta);
+  font-family: var(--mono);
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: right;
+}
+.ledger .apart {
+  margin-top: 18px;
+  border-top: 3px double var(--copper);
+}
+.ledger .apart .fig,
+.ledger .apart .cls {
+  color: var(--copper);
+}
+.quality {
+  display: flex;
+  gap: 40px;
+  margin: 18px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--paper-rule);
+  list-style: none;
+  color: var(--ink-2);
+  font-size: 21px;
+}
+.quality b {
+  color: var(--ink);
+  font-weight: 750;
+}
+
+/* 06 Screening: the real case on the left, the common-shock logic on the right. */
+.s06 .title {
+  margin-top: 28px;
+  font-size: 60px;
+}
+.s06 .case {
+  position: absolute;
+  left: var(--pad-x);
+  top: 268px;
+  width: 940px;
+}
+.s06 .who {
+  margin: 0;
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: 20px;
+  letter-spacing: 0.04em;
+}
+.s06 .r {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 14px;
+}
+.s06 .r .fig {
+  font-size: 140px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+}
+.s06 .r .from {
+  font-size: 34px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.s06 .ep {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: 22px;
+}
+.s06 code {
+  font-family: var(--mono);
+  font-size: 0.85em;
+}
+.s06 .not {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  row-gap: 10px;
+  margin: 28px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--paper-rule);
+}
+.s06 .not dt {
+  font-size: 30px;
+  font-weight: 800;
+}
+.s06 .not dd {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.35;
+  padding-top: 4px;
+}
+.s06 .caption,
+.s09 .caption {
+  display: inline-block;
+  margin: 22px 0 0;
+  padding: 8px 16px;
+  border: 2px solid var(--copper);
+  color: var(--copper);
+  font-family: var(--mono);
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.s06 .shock {
+  position: absolute;
+  right: var(--pad-x);
+  top: 268px;
+  width: 620px;
+  padding-left: 40px;
+  border-left: 1px solid var(--paper-rule);
+}
+.s06 .shock .h {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.s06 .shock .note {
+  margin: 8px 0 18px;
+  color: var(--ink-2);
+  font-size: 21px;
+  line-height: 1.35;
+}
+.s06 table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 21px;
+}
+.s06 th {
+  padding: 0 0 8px;
+  color: var(--meta);
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.s06 td {
+  padding: 10px 12px 10px 0;
+  border-top: 1px solid var(--paper-rule);
+  white-space: nowrap;
+}
+.s06 td:last-child {
+  white-space: normal;
+}
+.s06 .src {
+  margin: 8px 0 0;
+  color: var(--meta);
+  font-family: var(--mono);
+  font-size: 14px;
+}
+.s06 .live {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  column-gap: 16px;
+  align-items: start;
+  margin: 22px 0 0;
+  font-size: 20px;
+  line-height: 1.35;
+}
+.s06 .live .mark {
+  margin-top: 2px;
+}
+.s06 .live em {
+  color: var(--copper);
+  font-style: normal;
+  font-weight: 650;
+}
+.s06 .why {
+  margin: 14px 0 0;
+  color: var(--ink-2);
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+/* 09 Twin: two simulated figures, the configuration as a ledger, the forecast disclaimer. */
+.s09 .title {
+  margin-top: 28px;
+  max-width: 24ch;
+  font-size: 72px;
+}
+.s09 .result {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  column-gap: 28px;
+  width: 900px;
+  margin-top: 56px;
+}
+.s09 .result.second {
+  margin-top: 32px;
+}
+.s09 .result .mark {
+  align-self: center;
+  border-color: var(--on-night-2);
+}
+.s09 .result .fig {
+  font-size: 128px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+}
+.s09 .result.second .fig {
+  color: var(--on-night);
+  font-size: 96px;
+}
+.s09 .result .unit {
+  font-size: 40px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.s09 .result .what {
+  grid-column: 2;
+  margin-top: 10px;
+  font-size: 28px;
+  font-weight: 600;
+}
+.s09 .result .what small {
+  display: block;
+  margin-top: 6px;
+  color: var(--on-night-2);
+  font-size: 20px;
+  font-weight: 420;
+}
+.s09 .config {
+  position: absolute;
+  right: var(--pad-x);
+  top: 400px;
+  width: 640px;
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  row-gap: 18px;
+  margin: 0;
+  padding-left: 40px;
+  border-left: 1px solid var(--night-rule);
+}
+.s09 .config dt {
+  color: var(--on-night-meta);
+  font-family: var(--mono);
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding-top: 4px;
+}
+.s09 .config dd {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.35;
+}
+.s09 .caption {
+  position: absolute;
+  left: var(--pad-x);
+  bottom: 120px;
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+/* 13 Demo: Mezon presents, the QR code on a white tile with the URL under it. */
+.s13 .mezon {
+  position: absolute;
+  left: 40px;
+  bottom: 40px;
+  height: 860px;
+}
+.s13 .close {
+  position: absolute;
+  left: 700px;
+  top: 150px;
+  width: 560px;
+}
+.s13 .close .title {
+  margin-top: 20px;
+  font-size: 80px;
+}
+.s13 .close .lead {
+  margin-top: 28px;
+  font-size: 30px;
+}
+.s13 .path {
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: p;
+}
+.s13 .path li {
+  counter-increment: p;
+  padding: 14px 0;
+  border-top: 1px solid var(--night-rule);
+  font-size: 28px;
+  font-weight: 600;
+}
+.s13 .path li::before {
+  content: counter(p, decimal-leading-zero);
+  margin-right: 20px;
+  color: var(--ice);
+  font-family: var(--mono);
+  font-size: 18px;
+}
+.s13 .qr {
+  position: absolute;
+  right: var(--pad-x);
+  top: 150px;
+  width: 520px;
+  margin: 0;
+}
+.s13 .qr img {
+  display: block;
+  width: 520px;
+  height: 520px;
+  background: #fff;
+}
+.s13 .qr figcaption {
+  margin-top: 20px;
+  color: var(--on-night);
+  font-family: var(--mono);
+  font-size: 27px;
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Real screenshots, cropped and scaled, never retouched: --x/--y are the crop origin in the screenshot's CSS pixels
+   (the captures are 1920 wide at 2x), --s the scale on the slide. */
+.shot {
+  position: absolute;
+  overflow: hidden;
+  background: #fff;
+  outline: 1px solid var(--paper-rule);
+}
+.slide[data-ground='night'] .shot {
+  outline-color: var(--night-rule);
+}
+.shot img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(1920px * var(--s));
+  transform: translate(calc(var(--x) * -1px * var(--s)), calc(var(--y) * -1px * var(--s)));
+}
+.shot.inset {
+  position: relative;
+}
+.pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+  background: var(--ice);
+  color: var(--night);
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* Terminal */
+.s-term .title {
+  margin-top: 14px;
+  font-size: 46px;
+}
+.callouts {
+  position: absolute;
+  left: var(--pad-x);
+  top: 200px;
+  width: 260px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.callouts li {
+  padding: 14px 0 18px;
+  border-top: 1px solid var(--night-rule);
+  color: var(--on-night-2);
+  font-size: 19px;
+  line-height: 1.35;
+}
+.callouts b {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  background: var(--ice);
+  color: var(--night);
+  font-family: var(--mono);
+  font-size: 17px;
+}
+
+/* Where */
+.s-where .title {
+  margin-top: 14px;
+  font-size: 52px;
+}
+.s-where .trace {
+  position: absolute;
+  left: 1180px;
+  top: 236px;
+  width: 620px;
+}
+.s-where .trace .meta {
+  margin: 0;
+}
+.s-where .fig {
+  margin: 8px 0 0;
+  font-size: 104px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.s-where .unit,
+.s-dna .unit {
+  font-size: 36px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.s-where .from {
+  margin: 10px 0 20px;
+  font-size: 24px;
+  font-weight: 600;
+}
+.s-where .trace .body {
+  margin-top: 18px;
+  font-size: 22px;
+}
+.s-where .unitnote {
+  margin: 14px 0 0;
+  color: var(--copper);
+  font-family: var(--mono);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+/* DNA */
+.s-dna .title {
+  margin-top: 14px;
+  font-size: 52px;
+}
+.s-dna .real {
+  position: absolute;
+  left: var(--pad-x);
+  top: 250px;
+  width: 760px;
+}
+.s-dna .bar {
+  display: flex;
+  height: 56px;
+  margin-top: 18px;
+  border: 2px solid var(--ink);
+}
+.s-dna .seg.obs {
+  background: var(--cobalt);
+}
+.s-dna .seg.est {
+  border-left: 2px solid var(--paper);
+  background: repeating-linear-gradient(90deg, transparent 0 6px, var(--cobalt) 6px 8px);
+}
+.s-dna .seg.ni {
+  background: repeating-linear-gradient(-45deg, var(--paper-rule) 0 2px, transparent 2px 12px);
+}
+.s-dna .split {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  row-gap: 8px;
+  margin: 24px 0 0;
+}
+.s-dna .split dt {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.s-dna .split dt .mark {
+  width: 36px;
+  height: 22px;
+}
+.mark[data-class='none'] {
+  border: 2px solid var(--paper-rule);
+  background: repeating-linear-gradient(-45deg, var(--paper-rule) 0 2px, transparent 2px 8px);
+}
+.s-dna .split dd {
+  margin: 0;
+  align-self: center;
+  font-size: 24px;
+}
+.s-dna .real .body {
+  margin-top: 26px;
+  font-size: 24px;
+}
+.s-dna .sample {
+  position: absolute;
+  right: var(--pad-x);
+  top: 250px;
+  width: 720px;
+}
+.s-dna .sample .meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 14px;
+  color: var(--copper);
+}
+.s-dna .sample .meta .mark,
+.s-hyp .case-label .mark {
+  width: 36px;
+  height: 20px;
+}
+.s-dna .sample .shot {
+  position: relative;
+}
+.s-dna .sample .body {
+  margin-top: 16px;
+  font-size: 21px;
+}
+
+/* Hypotheses */
+.s-hyp .title {
+  margin-top: 14px;
+  font-size: 50px;
+}
+.s-hyp .case-label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 18px 0 0;
+  color: var(--copper);
+  font-size: 20px;
+  font-weight: 600;
+}
+.matrix {
+  position: absolute;
+  left: var(--pad-x);
+  top: 300px;
+  width: 1100px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, auto);
+  column-gap: 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.matrix li {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--paper-rule);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.matrix b {
+  grid-row: span 2;
+  color: var(--meta);
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 500;
+  padding-top: 2px;
+}
+.matrix i {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 17px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.matrix i::before {
+  content: '';
+  flex: none;
+  width: 22px;
+  height: 14px;
+}
+.matrix [data-s='sup'] i::before {
+  background: var(--cobalt);
+}
+.matrix [data-s='sup'] i {
+  color: var(--cobalt);
+  font-weight: 700;
+}
+.matrix [data-s='con'] i::before {
+  background: linear-gradient(to bottom right, transparent 45%, var(--ink) 45% 55%, transparent 55%);
+  border: 2px solid var(--ink);
+}
+.matrix [data-s='con'] i {
+  color: var(--ink);
+  font-weight: 700;
+}
+.matrix [data-s='mix'] i::before {
+  background: linear-gradient(90deg, var(--cobalt) 50%, transparent 50%);
+  border: 2px solid var(--cobalt);
+}
+.matrix [data-s='inc'] i::before {
+  border: 2px solid var(--ink-2);
+}
+.matrix [data-s='ins'] i::before {
+  border: 2px dashed var(--copper);
+}
+.matrix [data-s='ins'] i {
+  color: var(--copper);
+}
+.matrix [data-s='cons'] i::before {
+  border: 2px solid var(--cobalt);
+}
+.matrix [data-s='gate'] i::before {
+  background: repeating-linear-gradient(-45deg, var(--ink-2) 0 2px, transparent 2px 6px);
+  border: 2px solid var(--ink-2);
+}
+.matrix [data-s='gate'] i {
+  color: var(--ink);
+  font-weight: 650;
+}
+.matrix [data-s='na'] {
+  color: var(--meta);
+}
+.matrix [data-s='na'] i::before {
+  height: 2px;
+  background: var(--meta);
+}
+.s-hyp .next {
+  position: absolute;
+  right: var(--pad-x);
+  top: 300px;
+  width: 500px;
+  padding-left: 36px;
+  border-left: 1px solid var(--paper-rule);
+}
+.s-hyp .next .meta {
+  margin: 0;
+}
+.s-hyp .next .first {
+  margin: 10px 0 26px;
+  font-size: 23px;
+  font-weight: 600;
+}
+.s-hyp .quote {
+  margin: 14px 0 0;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.s-hyp .next .body {
+  margin-top: 16px;
+  font-size: 21px;
+}
+.s-hyp .caption {
+  display: inline-block;
+  margin: 24px 0 0;
+  padding: 8px 14px;
+  border: 2px solid var(--copper);
+  color: var(--copper);
+  font-family: var(--mono);
+  font-size: 16px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* AI analyst */
+.s-ai .mezon {
+  position: absolute;
+  left: -40px;
+  bottom: 60px;
+  height: 760px;
+}
+.s-ai .title {
+  position: relative;
+  margin-top: 14px;
+  max-width: 30ch;
+  font-size: 50px;
+}
+.s-ai .note {
+  position: absolute;
+  left: 760px;
+  top: 846px;
+  width: 1040px;
+  max-width: none;
+  color: var(--on-night-2);
+  font-size: 21px;
+}
+
+/* Differentiation */
+.s-diff .title {
+  margin-top: 14px;
+  font-size: 52px;
+}
+.cmp {
+  width: 100%;
+  margin-top: 44px;
+  border-collapse: collapse;
+  font-size: 21px;
+}
+.cmp thead th {
+  padding: 0 16px 12px;
+  color: var(--meta);
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+  vertical-align: bottom;
+}
+.cmp thead th:last-child {
+  color: var(--cobalt);
+}
+.cmp tbody th {
+  width: 520px;
+  padding: 13px 16px 13px 0;
+  border-top: 1px solid var(--paper-rule);
+  font-weight: 600;
+  text-align: left;
+}
+.cmp td {
+  padding: 13px 16px;
+  border-top: 1px solid var(--paper-rule);
+  font-family: var(--mono);
+  font-size: 18px;
+}
+.cmp td.nv {
+  color: var(--meta);
+}
+.cmp td.ours {
+  color: var(--cobalt);
+  font-weight: 700;
+  border-left: 3px solid var(--cobalt);
+}
+.s-diff .legend {
+  margin: 18px 0 0;
+  color: var(--ink-2);
+  font-size: 18px;
+}
+.s-diff .claim {
+  margin-top: 30px;
+  max-width: 52ch;
+  font-size: 30px;
+  font-weight: 550;
+}

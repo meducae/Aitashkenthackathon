@@ -95,12 +95,16 @@ export const EVENT_LABEL: Record<string, string> = {
   evidence_added: 'Dalil qo‘shildi',
   report_requested: 'Hisobot so‘raldi',
   report_generated: 'Hisobot tayyorlandi',
-  // recorded by the hypothesis engine through investigations/api.py (hypothesis.*)
-  'hypothesis.event_added': 'Gipotezaga hodisa qo‘shildi',
-  'hypothesis.run': 'Gipotezalar hisoblandi',
-  'hypothesis.review': 'Gipoteza ko‘rib chiqildi',
-  'hypothesis.request_status': 'Ma’lumot so‘rovi holati o‘zgardi',
-  'hypothesis.evidence_added': 'Gipotezaga dalil qo‘shildi',
+  // Recorded by the hypothesis engine through investigations/api.py: the exact types of hypotheses/service.py and
+  // hypotheses/counterfactual.py.
+  'hypothesis.event_created': 'Gipotezalar uchun hodisa yaratildi',
+  'hypothesis.run_completed': 'Gipotezalar hisoblandi',
+  'hypothesis.reviewed': 'Gipoteza bahosi ko‘rib chiqildi',
+  'hypothesis.record_added': 'Tahlilchi dalili qo‘shildi',
+  'hypothesis.record_withdrawn': 'Tahlilchi dalili qaytarib olindi',
+  'hypothesis.request_reviewed': 'Dalil so‘rovi ko‘rib chiqildi',
+  'hypothesis.counterfactual_issued': 'Kontrfaktual sinov topshirildi',
+  'hypothesis.counterfactual_compared': 'Kontrfaktual natijalar solishtirildi',
 }
 
 export function look<K extends string>(table: Record<K, Look>, key: string, fallback?: Look): Look {
@@ -180,6 +184,12 @@ export const TIER: Record<string, Look> = {
 
 /** The engine of daily exchange surveillance (surveillance/rules.py METHOD_ID): its signals open in /uzex. */
 export const SURVEILLANCE_ENGINE = 'uzex_daily_surveillance'
+
+/** The engines whose signals a case links (ana.screening_runs.method_id); another engine shows its code. */
+export const ENGINE_LABEL: Record<string, string> = {
+  [SURVEILLANCE_ENGINE]: 'Kunlik narx kuzatuvi',
+  cartel_screens: 'Parallel harakat skrininglari',
+}
 
 /**
  * Where a linked signal came from: the enterprise series at the episode (when the signal names one seller's series)

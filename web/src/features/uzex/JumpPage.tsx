@@ -28,7 +28,7 @@ import { downloadFile } from '../shared/download'
 import { freshnessOf, useFreshness } from '../shared/sourcesApi'
 import { matrixExportHref, useDatasets, useEpisodes, useMatrix } from './api'
 import { formatPrice } from './matrixModel'
-import { focusEpisodes, jumpTitle, jumpWindow, latestObserved, panelSeries, sharedPriceRange } from './jumpModel'
+import { explanationHref, focusEpisodes, jumpTitle, jumpWindow, latestObserved, panelSeries, sharedPriceRange } from './jumpModel'
 import type { Episode, EpisodeQuery, MatrixRequest, MatrixRow } from './types'
 import styles from './JumpPage.module.css'
 
@@ -175,7 +175,7 @@ export default function JumpPage() {
         }
         actions={
           <Button iconStart="download" onPress={doExport} isLoading={exporting} isDisabled={data.total_rows === 0}>
-            Excel (XLSX)
+            Excel (.xlsx)
           </Button>
         }
       />
@@ -283,6 +283,8 @@ function SellerPanel({
             </div>
             <div className={styles.factLink}>
               <Link href={`${episodeHref(episode, synthetic)}#dalil`}>Tahlil va manba dalillari</Link>
+              {' · '}
+              <Link href={explanationHref(episode)}>Narx izohi</Link>
             </div>
           </dl>
         ))

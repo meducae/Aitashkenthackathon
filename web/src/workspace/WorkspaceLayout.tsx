@@ -8,11 +8,11 @@
  * choice is kept. On the simulator the group's spine turns dashed and says «Simulyatsiya — kuzatuv emas» (decision 59).
  */
 import { LayoutGroup, motion } from 'motion/react'
-import { useCallback, useEffect, useState, type DOMAttributes, type ReactElement } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type DOMAttributes, type ReactElement } from 'react'
 import { Dialog, Focusable, Modal, ModalOverlay, type FocusableElement } from 'react-aria-components'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../app/auth'
-import { PRODUCT_NAME } from '../content'
+import { PRODUCT_NAME, footer } from '../content'
 import { Tooltip } from '../design-system/components'
 import { Icon } from '../design-system/icons/Icon'
 import { EASE_STANDARD, motionS } from '../design-system/motion'
@@ -57,6 +57,21 @@ function useCollapsedRail(): [boolean, (collapsed: boolean) => void] {
 
 /** Routes whose screens show simulated markets, never observations (decision 59). */
 const SIMULATION_ROUTES = ['/simulyator']
+
+/** The shown run's live context on those routes (directive 10 §04, GAPS 10.SIM): lazy, so the shell's chunk stays small. */
+const SimulationNavContext = lazy(() => import('../features/simulator/SimulationNavContext'))
+
+/** The simulation label alone: the rail's line while the run's context loads. */
+function SimulationLabel() {
+  return (
+    <p className={styles.simContext}>
+      <span className={styles.simFull}>Simulyatsiya — kuzatuv emas</span>
+      <span className={styles.simShort} aria-hidden="true">
+        SIM
+      </span>
+    </p>
+  )
+}
 
 /** In the collapsed rail a destination's name is its tooltip (hover and keyboard focus); expanded, the label shows. */
 function RailTip({ show, label, children }: { show: boolean; label: string; children: ReactElement }) {
@@ -125,12 +140,9 @@ function Navigation({ collapsed = false, onNavigate }: { collapsed?: boolean; on
                   })}
                 </ul>
                 {simulated && (
-                  <p className={styles.simContext}>
-                    <span className={styles.simFull}>Simulyatsiya — kuzatuv emas</span>
-                    <span className={styles.simShort} aria-hidden="true">
-                      SIM
-                    </span>
-                  </p>
+                  <Suspense fallback={<SimulationLabel />}>
+                    <SimulationNavContext collapsed={collapsed} />
+                  </Suspense>
                 )}
               </div>
             </div>
@@ -231,9 +243,9 @@ export function WorkspaceLayout() {
             <Outlet />
           </Swap>
         </main>
+        {/* The shared disclaimer (one copy, content.ts), then what the workspace adds about its signals. */}
         <footer className={styles.footer}>
-          Mustaqil tahliliy vosita. Davlat organlari tomonidan tasdiqlanmagan va ularning rasmiy xizmati emas. Statistik
-          signallar huquqiy xulosa emas: qarorni vakolatli tahlilchi qabul qiladi.
+          {footer.disclaimer} Statistik signallar huquqiy xulosa emas: qarorni vakolatli tahlilchi qabul qiladi.
         </footer>
       </div>
       {/* The phone and tablet navigation: a modal drawer. React Aria keeps focus inside it, hides the page behind it

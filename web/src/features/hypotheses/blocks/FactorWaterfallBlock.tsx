@@ -13,7 +13,7 @@ import { formatNumber, formatPercent } from '../../../lib/format'
 import { DataClassBadge } from '../../shared/DataClassBadge'
 import { buildWaterfall } from '../charts'
 import styles from '../HypothesesPage.module.css'
-import { decompositionOf } from '../model'
+import { decompositionOf, modelLabel } from '../model'
 import { BlockHeading } from './BlockHeading'
 import type { HeadingLevel } from './types'
 
@@ -61,7 +61,7 @@ export function FactorWaterfallBlock({ explanation: ex, title, headingLevel }: F
       <p className={styles.inline}>
         <DataClassBadge value="estimated_parameters" size="sm" />
         <span className={styles.muted}>
-          model {ex.model_version} · kuzatilgan {formatPercent(ex.observed_change_pct, 2)}
+          <span title={ex.model_version}>{modelLabel(ex.model_version)}</span> · kuzatilgan {formatPercent(ex.observed_change_pct, 2)}
         </span>
       </p>
       {!attributable ? (

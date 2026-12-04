@@ -9,6 +9,7 @@ import { Badge, Button, Link, Notice } from '../../design-system/components'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
 import { useAddEvidence } from './api'
+import { signalKindLabel } from '../uzex/present'
 import { signalDrilldown, TIER } from './model'
 import styles from './CasePage.module.css'
 import type { CaseDetail, CaseSignalOut } from './types'
@@ -70,7 +71,7 @@ export function SignalsPanel({ detail }: { detail: CaseDetail }) {
               </span>
             </div>
             <p className={styles.muted}>
-              <code>{s.kind}</code> · {formatDate(s.period_start)} — {formatDate(s.period_end)} · bog‘langan{' '}
+              {signalKindLabel(s.kind)} · {formatDate(s.period_start)} — {formatDate(s.period_end)} · bog‘langan{' '}
               {formatDateTime(s.linked_at)}
             </p>
             {drill.map((d) => (

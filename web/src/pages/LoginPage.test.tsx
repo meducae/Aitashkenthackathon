@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cameFromEntry, FROM_INTRO, FROM_SIGN_IN } from '../app/introHandover'
-import { footer, PRODUCT_NAME } from '../content'
+import { definition, footer, PRODUCT_NAME } from '../content'
 import { RAIL_COLLAPSED_KEY } from '../workspace/railPrefs'
 import { JUDGES_PATH, LEAVE_FALLBACK_MS, LoginPage, type JudgePersona } from './LoginPage'
 
@@ -85,6 +85,18 @@ describe('LoginPage', () => {
     expect(within(form).getByRole('heading', { level: 1, name: 'Ish maydoniga kirish' })).toBeTruthy()
     expect(form.textContent).toContain(PRODUCT_NAME)
     expect(form.textContent).toContain(footer.disclaimer)
+  })
+
+  it('says what the product is and names its data classes with the labels every screen shows', () => {
+    open()
+    const form = screen.getByRole('main')
+    expect(form.textContent).toContain(definition)
+    const classes = within(form).getByTestId('data-classes').textContent ?? ''
+    for (const label of ['Kuzatilgan · ochiq manba', 'Sintetik baholash', 'Simulyatsiya']) expect(classes).toContain(label)
+    expect(classes).toContain('Sinflar aralashtirilmaydi.')
+    // The organizer's sample is synthetic evaluation, never «Namuna ma’lumot» and never retail.
+    expect(classes).not.toContain('Namuna ma’lumot')
+    expect(classes).not.toMatch(/chakana/i)
   })
 
   it('sends a signed-in visitor on, as before, with no entry (nobody signed in here)', () => {

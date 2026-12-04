@@ -52,13 +52,18 @@ import {
   profileFor,
   resolveMode,
   scopeHref,
+  chartDecisions,
+  markerNote,
+  openingType,
   seriesPoints,
+  seriesSource,
   tableRecords,
 } from './model'
 import { DecisionBars } from './DecisionBars'
 import { ParameterIntervals } from './ParameterIntervals'
 import { UnitRail } from './UnitRail'
 import styles from './DnaPage.module.css'
+import { OpenAnalystLink } from '../analyst/OpenAnalyst'
 
 const price = (v: number) => formatNumber(v, Number.isInteger(v) ? 0 : 2)
 const pct = (v: number) => formatPercent(v, 2)
@@ -125,7 +130,7 @@ function SeriesChart({ h, at, onSelect }: { h: DecisionHistoryOut; at: string | 
   const periods = useMemo(() => h.periods ?? [], [h.periods])
   const observed = useMemo(() => seriesPoints(periods), [periods])
   const markers = useMemo(
-    () => h.decisions.map((d) => ({ date: d.obs_date, label: `${d.direction === 'up' ? '▲' : '▼'} ${pct(d.change_pct)}` })),
+    () => chartDecisions(h.decisions).map((d) => ({ date: d.obs_date, label: `${d.direction === 'up' ? '▲' : '▼'} ${pct(d.change_pct)}` })),
     [h.decisions],
   )
   const selectedRef = periods.find((p) => p.period === at)?.observation_ids[0] ?? null
@@ -135,6 +140,11 @@ function SeriesChart({ h, at, onSelect }: { h: DecisionHistoryOut; at: string | 
       unit={h.unit_label ?? 'narx'}
       observed={observed}
       markers={markers}
+      disclosure={{
+        source: seriesSource(h.context.provenance, h.context.demo, h.context.dataset_label),
+        freq: h.freq,
+        period: h.first_date && h.last_date ? { start: h.first_date, end: h.last_date } : null,
+      }}
       selectedRef={selectedRef}
       onSelectPoint={(ref) => {
         const period = periods.find((p) => p.observation_ids.includes(ref))
@@ -423,22 +433,35 @@ export default function EntityPage() {
   const ds = datasetsQ.data?.find((d) => d.dataset_id === datasetId)
   // The dataset's class is checked against the mode before any request, and a dataset the list does not name is never
   // fetched; the class of every answer is checked again below.
-  const blockedClass = ds && !classAllowed(ds.data_class, mode.synthetic) ? ds.data_class : null
+  const demoData = ds?.demo === true // generated demo data: simulation and evaluation only, never requested here
+  const blockedClass = ds && (demoData || !classAllowed(ds.data_class, mode.synthetic)) ? ds.data_class : null
   const listed = datasetsQ.isSuccess && ds !== undefined
   const allowed = listed && blockedClass === null
-  const query: HistoryQuery | null =
-    entityId && datasetId && productKey && allowed
-      ? { dataset_id: datasetId, entity_id: entityId, product_key: productKey, price_type: priceType }
-      : null
-  const historyQ = useDecisionHistory(query)
-  const profilesQ = useEntityProfiles(entityId, datasetId, allowed)
-  const h = historyQ.data
   // The rail lists the units of the dataset and product in view (the mode's first when the link names another).
   const railDataset = mode.datasets.find((d) => d.dataset_id === datasetId) ?? mode.datasets[0]
   const railProduct =
     railDataset?.product_keys.find((k) => k.product_key === productKey) ?? railDataset?.product_keys[0]
   // The rail lists the mode's own datasets only, so it is shown (and fetched) whatever the link names.
   const unitsQ = useUnits(railDataset?.dataset_id ?? null, railProduct?.product_key ?? null)
+  // The history is asked for a type the unit has, from the units list, so it never answers price_type_required and the
+  // page opens with data (openingType). A unit the list does not name is asked without a type, and the 422's types
+  // decide the same way. Types are never mixed: the header names the type and switches to the unit's others.
+  const unitsForUnit = railDataset?.dataset_id === datasetId && railProduct?.product_key === productKey
+  const unitRow = unitsForUnit ? tableRecords(unitsQ.data, 'units').find((u) => String(u.entity_id) === entityId) : undefined
+  const unitTypes = String(unitRow?.price_types ?? '')
+    .split(', ')
+    .filter(Boolean)
+  // One display name: the list's, in every state (the history's own label once it loads is the same name).
+  const unitName = (unitRow?.entity_label ? String(unitRow.entity_label) : null) ?? entityId
+  const ownType = openingType(unitTypes, ds?.price_types ?? [])
+  const waitingForTypes = !priceType && unitsForUnit && unitsQ.isPending
+  const query: HistoryQuery | null =
+    entityId && datasetId && productKey && allowed && !waitingForTypes
+      ? { dataset_id: datasetId, entity_id: entityId, product_key: productKey, price_type: priceType ?? ownType }
+      : null
+  const historyQ = useDecisionHistory(query)
+  const profilesQ = useEntityProfiles(entityId, datasetId, allowed)
+  const h = historyQ.data
 
   useEffect(() => {
     document.title = h ? `${h.entity_label} · Market DNA` : 'Market DNA'
@@ -450,21 +473,15 @@ export default function EntityPage() {
     setParams(next, { replace: true, state: location.state })
   }
 
-  // A unit with several price types: the dataset's primary type is opened when the unit has it (an explicit, labelled
-  // choice the header can switch; types are never mixed). Otherwise the page asks which type to read.
+  // The type a unit with several opens is stated in the link (an explicit, labelled choice the header can switch).
   const offered = offeredPriceTypes(historyQ.error)
-  const primary = ds?.price_types.find((p) => p.primary)?.price_type ?? null
-  const autoType = !priceType && primary && offered.includes(primary) ? primary : null
+  const autoType = priceType ? null : openingType(offered, ds?.price_types ?? [])
+  const linkType = priceType ? null : unitTypes.length > 1 ? ownType : autoType
   useEffect(() => {
-    if (autoType) set('price_type', autoType)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- set changes every render; autoType decides
-  }, [autoType])
+    if (linkType) set('price_type', linkType)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- set changes every render; linkType decides
+  }, [linkType])
   const typeLabel = (t: string) => ds?.price_types.find((p) => p.price_type === t)?.label_uz ?? t
-  const unitTypes = String(
-    tableRecords(unitsQ.data, 'units').find((u) => String(u.entity_id) === entityId)?.price_types ?? '',
-  )
-    .split(', ')
-    .filter(Boolean)
 
   const rail =
     railDataset && railProduct ? (
@@ -494,7 +511,12 @@ export default function EntityPage() {
       <EmptyState headingLevel={1} icon="layer" title="Narx qatori tanlanmagan" description="Birlikni chapdagi ro‘yxatdan tanlang." />,
     )
   }
-  const heading = <PageHeader title={entityId} />
+  const heading = (
+    <PageHeader
+      title={unitName}
+      meta={ds ? <span className={styles.meta}><DataClassBadge value={ds.data_class} /></span> : undefined}
+    />
+  )
   if (datasetsQ.isError) {
     return frame(
       <>
@@ -514,6 +536,16 @@ export default function EntityPage() {
         {heading}
         <Notice tone="warning" title="Maʼlumotlar to‘plami topilmadi">
           «{datasetId}» joriy snapshotda yo‘q. <Link href={scopeHref({ dataset: null, product: null, eval: mode.synthetic })}>Birliklar ro‘yxati</Link>
+        </Notice>
+      </>,
+    )
+  }
+  if (demoData) {
+    return frame(
+      <>
+        {heading}
+        <Notice tone="warning" title="Bu bo‘limda ko‘rsatilmaydi">
+          Sintetik demo maʼlumotlar faqat simulyatsiya va baholashda ishlatiladi.
         </Notice>
       </>,
     )
@@ -563,22 +595,6 @@ export default function EntityPage() {
       <>
         {heading}
         <Skeleton shape="block" height="16rem" />
-      </>,
-    )
-  }
-  if (offered.length > 0) {
-    return frame(
-      <>
-        <PageHeader title={entityId} description="Bir nechta narx turi bor: turlar aralashtirilmaydi." />
-        <div className={styles.filters}>
-          <Select
-            label="Narx turi"
-            placeholder="Narx turini tanlang"
-            selectedKey={null}
-            options={offered.map((t) => ({ id: t, label: ds?.price_types.find((p) => p.price_type === t)?.label_uz ?? t }))}
-            onSelectionChange={(key) => set('price_type', String(key))}
-          />
-        </div>
       </>,
     )
   }
@@ -636,7 +652,14 @@ export default function EntityPage() {
     <>
       <PageHeader
         title={h.entity_label}
-        actions={hypotheses}
+        actions={
+          <>
+            {hypotheses}
+            <OpenAnalystLink
+              context={{ kind: 'dna_profile', entity: entityId ?? null, dataset_id: h.context.dataset_id, product_key: productKey, price_type: h.price_type ?? null }}
+            />
+          </>
+        }
         eyebrow={`${productName}${h.price_type ? ` · ${typeLabel(h.price_type)}` : ''}${h.unit_label ? ` · ${h.unit_label}` : ''}`}
         meta={
           <span className={styles.meta}>
@@ -676,15 +699,16 @@ export default function EntityPage() {
           title="Bu do‘kon uchun kuzatuv yuklanmagan"
           description="Do‘kon narx tarixi faqat uning o‘z e’lon qilingan narxlaridan tuziladi."
           action={
-            // Retail prices are uploaded on the retail page (session fiscal), others on the sources page.
-            <Link href={ds?.market_type === 'retail' ? '/chakana?yuklash=1' : '/manbalar'}>Narx kuzatuvlarini yuklash</Link>
+            // The sources page lists every source, its freshness and its loads. No screen in the final stores a store's
+            // own prices into its history, so the action promises no upload.
+            <Link href="/manbalar">Ma’lumot va metodologiya</Link>
           }
         />
       ) : (
         <>
           <KeyFigures h={h} />
           <WithInspector inspector={inspector}>
-            <Panel level="primary" title="Narx qatori" meta={`${formatNumber((h.periods ?? []).length)} ta davr · ${formatNumber(h.decisions.length)} ta qaror`}>
+            <Panel level="primary" title="Narx qatori" meta={`${formatNumber((h.periods ?? []).length)} ta davr · ${formatNumber(h.decisions.length)} ta qaror${markerNote(h.decisions.length)}`}>
               <SeriesChart h={h} at={at} onSelect={(date) => set('at', date)} />
             </Panel>
           </WithInspector>

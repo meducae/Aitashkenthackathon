@@ -30,6 +30,55 @@ class Dataset:
     observation_kind: str
     freq: str  # day | week | month
     notes: tuple[str, ...] = ()
+    demo: bool = False  # generated demo data (decision 53): DemoGenerator datasets only, never a source's
+
+
+# Demo data (decision 53): where real data is missing, a feature may run on labelled synthetic data. Every demo
+# dataset is its own `demo_*` dataset of class synthetic_evaluation, built by a registered generator and marked in
+# the snapshot's meta.dataset_demo; it is never presented as real and never mixed with observed data.
+DEMO_LABEL = "Namuna ma’lumot"
+DEMO_CLASS = "synthetic_evaluation"
+DEMO_PREFIX = "demo_"
+
+
+@dataclass(frozen=True)
+class DemoGenerator:
+    """A deterministic demo-data generator owned by a module. The builder imports `entry` ("module:function") lazily
+    after every real stage and calls it as `generate(con, ctx) -> list[DemoOut]` (xray.warehouse.build.demo).
+    `seed` is fixed here, not per snapshot; bump `version` whenever the output changes."""
+
+    id: str  # "<owner area>.<name>", e.g. "fiscal.retail_demo"
+    version: str
+    seed: str
+    entry: str
+    owner: str  # the session that owns the generator's module
+    description: str  # Uzbek: what it generates and why real data is missing there
+    datasets: tuple[Dataset, ...]  # demo=True, ids start with DEMO_PREFIX
+
+
+# One entry per owner request (the owner writes the generator in its own module).
+DEMO_GENERATORS: tuple[DemoGenerator, ...] = (
+    DemoGenerator(
+        id="fiscal.retail_demo",
+        version="1",
+        seed="retail-demo-1",
+        entry="xray.modules.retail.demo:generate",
+        owner="xray-fiscal",
+        description="Sintetik chakana tarmoqlari, filiallar va javon narxlari: hech bir chakana manba yig‘ishga ruxsat "
+        "bermagan, ruxsatli eksport hali yuklanmagan.",
+        datasets=(
+            Dataset(
+                "demo_retail",
+                "Namuna ma’lumot: sintetik chakana tarmoqlar (haqiqiy emas)",  # retail.snapshot.LABELS
+                "retail_observations",
+                "day",
+                demo=True,
+            ),
+        ),
+    ),
+    # intl.benchmark_demo was removed for the final (PRODUCT.md: synthetic demo data only for simulation and
+    # evaluation); without intl_demo the international comparison answers that it was not computed.
+)
 
 
 @dataclass(frozen=True)
@@ -86,7 +135,7 @@ SOURCES: tuple[SourceSpec, ...] = (
             "o‘ylab topilganini aytadi: faqat sintetik baholash rejimida ko‘rsatiladi, sotuvchilar kod bilan."
         ),
         integration_state="manual_upload",
-        integration_note="XRAY_REGISTRY_DIR orqali joyida o‘qiladi; git va obyekt omboriga nusxalanmaydi.",
+        integration_note="Tashkilotchi fayllari joyida o‘qiladi; repozitoriy va obyekt omboriga nusxalanmaydi.",
         expected_cadence="static",
         homepage_url=None,
         license="Hakaton tashkilotchisi; faqat musobaqa doirasida",
@@ -126,13 +175,13 @@ SOURCES: tuple[SourceSpec, ...] = (
         adapter_version="1",
         description=(
             "Tovar-xom ashyo birjasining ochiq sahifasi: shartnoma bo‘yicha har bir savdoga qo‘yish sanasidagi "
-            "minimal va maksimal narx. Bitim yoki taklif chegarasi ekanligi ko‘rsatilmagan, shuning uchun range_min va "
-            "range_max sifatida saqlanadi va o‘rtacha olinmaydi."
+            "minimal va maksimal narx. Bitim yoki taklif chegarasi ekanligi ko‘rsatilmagan, shuning uchun minimal va "
+            "maksimal narx alohida saqlanadi va o‘rtacha olinmaydi."
         ),
         integration_state="connected",
         integration_note=(
-            "Jonli yuklash XRAY_ALLOW_NETWORK_SOURCES=true bilan, sozlangan shartnoma raqamlari uchun, sekundiga ko‘pi "
-            "bilan 1 so‘rov (robots.txt /Home/Monitoring ga ruxsat beradi)."
+            "Jonli yuklash kuzatiladigan shartnomalar uchun, sekundiga ko‘pi bilan 1 so‘rov "
+            "(robots.txt /Home/Monitoring ga ruxsat beradi)."
         ),
         expected_cadence="P1D",
         homepage_url="https://uzex.uz/home/monitoring",
@@ -467,8 +516,8 @@ SOURCES: tuple[SourceSpec, ...] = (
         adapter="regulatory",
         adapter_version="1",
         description=(
-            "Markaziy bankning asosiy stavkasi tarixi (cbu.uz rasmiy jadvali). Normativ modul (reg.reference_rates) "
-            "yuklaydi; 716-son qaror Nizomining 3-bandi chegarasi."
+            "Markaziy bankning asosiy stavkasi tarixi (cbu.uz rasmiy jadvali). Normativ modul yuklaydi; "
+            "716-son qaror Nizomining 3-bandi chegarasi."
         ),
         integration_state="connected",
         expected_cadence="P1M",
@@ -521,9 +570,9 @@ SOURCES: tuple[SourceSpec, ...] = (
         file_kinds=(),
         datasets=(),
         integration_note=(
-            "Integratsiya yo‘q; import formati (fiscal_export v1) tayyor, kirish kutilmoqda. Shart: Soliq bilan "
+            "Integratsiya yo‘q; ruxsatli eksportni qabul qilish formati tayyor, kirish kutilmoqda. Shart: Soliq bilan "
             "ma’lumot almashish kelishuvi va API kirish huquqi. Shu shartsiz "
-            "fiskal cheklar yaxlitligi (GAPS 01.F7) va keshbek namunasining siljishi (01.D6) baholanmaydi."
+            "fiskal cheklar yaxlitligi va keshbek namunasining siljishi baholanmaydi."
         ),
     ),
     SourceSpec(

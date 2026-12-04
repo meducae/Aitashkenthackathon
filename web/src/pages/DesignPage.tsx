@@ -4,7 +4,7 @@ import { ICONS } from '../design-system/icons/registry'
 import { ProductIcon, type ProductIconName } from '../design-system/icons/ProductIcon'
 import styles from './DesignPage.module.css'
 
-// Reference sheet for the design kit taken from UZEX-final (docs/design): colour tokens,
+// Reference sheet for the design kit taken from the team's earlier project (UZEX-final; docs/design): colour tokens,
 // the Iconsax icon set and the in-house product glyphs. Not linked from the nav; open /dizayn.
 
 const ICON_NAMES = Object.keys(ICONS) as IconName[]
@@ -35,7 +35,7 @@ export function DesignPage() {
         <header className={styles.head}>
           <h1 className={styles.title}>Dizayn to‘plami</h1>
           <p className={styles.lede}>
-            UZEX-final loyihasidan olingan tokenlar va ikonkalar. Qoidalar: <code>docs/design/DESIGN_SYSTEM.md</code>.
+            Jamoaning avvalgi loyihasidan olingan tokenlar va ikonkalar. Qoidalar: <code>docs/design/DESIGN_SYSTEM.md</code>.
           </p>
         </header>
 

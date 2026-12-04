@@ -119,25 +119,9 @@ def _split_suffix(folded: str) -> tuple[str, str | None]:
     return folded, None
 
 
-def strict_key(name: str) -> str:
-    base, suffix = _split_suffix(_drop_quotes(fold_script(name)))
-    return f"{base} {suffix}".strip() if suffix else base
-
-
 def base_key(name: str) -> str:
     return _split_suffix(_drop_quotes(fold_script(name)))[0]
 
 
 def loose_key(name: str) -> str:
     return re.sub(r"\s+", " ", base_key(name).replace("'", "")).strip()
-
-
-def phonetic_key(name: str) -> str:
-    key = loose_key(name)
-    key = key.replace("KH", "H").replace("X", "H").replace("Q", "K").replace("SH", "S").replace("CH", "S")
-    key = key.replace("YO", "O").replace("YE", "E").replace("YU", "U").replace("YA", "A")
-    return re.sub(r"(.)\1+", r"\1", key)
-
-
-def legal_form(name: str) -> str | None:
-    return _split_suffix(_drop_quotes(fold_script(name)))[1]

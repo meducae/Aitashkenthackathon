@@ -70,11 +70,15 @@ export function useDataFreshness(enabled: boolean) {
   })
 }
 
-/** The number of open cases the user may see (GET /cases over the open statuses; the page total). */
+/**
+ * The open cases the user may see (GET /cases over the open statuses): the page total, and the cases themselves so the
+ * figure can say how many come from the organizer's sample (each case's `demo`). One page holds the server's maximum.
+ */
 export function useOpenCaseCount(enabled: boolean) {
   return useQuery({
     queryKey: ['cases', 'open-count'] as const,
-    queryFn: () => getJson<{ total: number }>('/api/v1/cases', { status: [...OPEN_CASE_STATUSES], limit: 1 }),
+    queryFn: () =>
+      getJson<{ total: number; items?: { demo: boolean }[] }>('/api/v1/cases', { status: [...OPEN_CASE_STATUSES], limit: 200 }),
     enabled,
     staleTime: 60_000,
   })

@@ -351,7 +351,7 @@ def evaluate_factor(ctx: EvalContext, version: HypothesisVersionOut) -> Outcome:
     ]
     if hid == "H03" and not _cpi_available(ctx):
         return insufficient(
-            "Rasmiy iste’mol narxlari indeksi yuklanmagan (README qarori 19): inflyatsiya baholanmaydi.",
+            "Rasmiy iste’mol narxlari indeksi yuklanmagan: inflyatsiya baholanmaydi.",
             [
                 requirement(
                     version, "H03.R1", False, "obs.factor_observations da cpi_* qatori yo‘q (as-of bo‘yicha)"

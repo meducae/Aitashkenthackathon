@@ -1,0 +1,127 @@
+{
+  "kirish": {
+    "url": "https://xray.86-106-181-114.sslip.io/kirish",
+    "captured_at": "2026-12-03T09:28:24.507Z",
+    "persona": null,
+    "snapshot": null,
+    "expect": "Hakamlar uchun",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "grafik-sugar": {
+    "url": "https://xray.86-106-181-114.sslip.io/grafik?product_key=sugar~25740219&dataset_id=narxstat_weekly&price_type=average_market",
+    "captured_at": "2026-12-03T09:26:29.318Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Shakar",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "hududlar-change": {
+    "url": "https://xray.86-106-181-114.sslip.io/hududlar?product_key=sugar~25740219&layer=data.price_change",
+    "captured_at": "2026-12-03T09:26:38.824Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Toshkent shahri",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "hududlar-yashnobod": {
+    "url": "https://xray.86-106-181-114.sslip.io/hududlar?product_key=sugar~25740219&region=1726&district=1726290",
+    "captured_at": "2026-12-03T09:26:48.841Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Yashnobod",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "tovarlar-sugar": {
+    "url": "https://xray.86-106-181-114.sslip.io/tovarlar/01a23a6c-8422-7d34-89dc-236c33a95903",
+    "captured_at": "2026-12-03T09:26:59.737Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Shakar",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "simulyator": {
+    "url": "https://xray.86-106-181-114.sslip.io/simulyator",
+    "captured_at": "2026-12-03T09:27:08.779Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Simulyatsiya natijasi",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "ai-analyst-sugar": {
+    "url": "https://xray.86-106-181-114.sslip.io/ai-analyst/01a23b1a-720a-79f6-9282-16b6c0d3d7fe",
+    "captured_at": "2026-12-03T09:27:18.225Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "11 895 000",
+    "found": true,
+    "errors": [],
+    "failed": []
+  },
+  "monitoring": {
+    "url": "https://xray.86-106-181-114.sslip.io/monitoring",
+    "captured_at": "2026-12-03T09:32:45.853Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Monitoring markazi",
+    "found": true,
+    "masked": 16,
+    "errors": [],
+    "failed": []
+  },
+  "uzex-episode": {
+    "url": "https://xray.86-106-181-114.sslip.io/uzex/MAKSAM%20CHIRCHIK?dataset=uzex_monitoring&product=ammonium_nitrate~78f38dfe&price_type=range_max&episode=3d3b6369a0d36ed5602fcd0c03c83d65",
+    "captured_at": "2026-12-03T09:34:28.107Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Narx izohi",
+    "found": true,
+    "masked": 11,
+    "errors": [],
+    "failed": []
+  },
+  "uzex-matrix": {
+    "url": "https://xray.86-106-181-114.sslip.io/uzex?dataset=uzex_monitoring",
+    "captured_at": "2026-12-03T09:34:15.040Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Kuzatilgan",
+    "found": true,
+    "masked": 26,
+    "errors": [],
+    "failed": []
+  },
+  "dna-sample": {
+    "url": "https://xray.86-106-181-114.sslip.io/korxonalar/S-0561706e?dataset=uzex_registry_sample&product=aluminium_profile~ca4dfbc0&eval=1&price_type=executed",
+    "captured_at": "2026-12-03T09:30:34.661Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Sintetik",
+    "found": true,
+    "masked": 0,
+    "errors": [],
+    "failed": []
+  },
+  "monitoring-map": {
+    "url": "https://xray.86-106-181-114.sslip.io/monitoring",
+    "captured_at": "2026-12-03T09:33:19.055Z",
+    "persona": "Tahlilchi (hakam)",
+    "snapshot": "snp_20261203T092100_4b0329",
+    "expect": "Monitoring markazi",
+    "found": true,
+    "masked": 16,
+    "errors": [],
+    "failed": []
+  }
+}

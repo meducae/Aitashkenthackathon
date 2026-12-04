@@ -6,7 +6,8 @@
 import { Badge } from '../../design-system/components'
 import { formatDate } from '../../lib/format'
 import { DataClassBadge } from '../shared/DataClassBadge'
-import { PRIORITY, TIER } from './model'
+import { signalKindLabel } from '../uzex/present'
+import { ENGINE_LABEL, PRIORITY, TIER } from './model'
 import styles from './CasePage.module.css'
 import type { CaseDetail } from './types'
 
@@ -59,7 +60,7 @@ export function PriorityPanel({ detail }: { detail: CaseDetail }) {
                     </span>
                   </div>
                   <p className={styles.muted}>
-                    <code>{c.kind}</code> · {c.engine}
+                    {signalKindLabel(c.kind)} · {ENGINE_LABEL[c.engine] ?? c.engine}
                     {c.period_start ? ` · ${formatDate(c.period_start)} — ${formatDate(c.period_end)}` : ''}
                   </p>
                 </li>

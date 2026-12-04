@@ -62,7 +62,7 @@ export const NOTES: NoteOut[] = [
 export const ASSESSMENT: CaseSummary['priority_assessment'] = {
   tier: 'high',
   rule_version: '1',
-  reasons: ['1-qoida: 1 ta signal yuqori darajada (sudden_price_increase).'],
+  reasons: ['1-qoida: 1 ta signal yuqori darajada (Keskin narx o‘sishi).'],
   contributors: [
     {
       engine: 'uzex_daily_surveillance',
@@ -76,7 +76,7 @@ export const ASSESSMENT: CaseSummary['priority_assessment'] = {
       reason: 'Shakar narxi 12 kunda 18% oshdi — change_pct 18 (chegara 5)',
     },
   ],
-  reliability: ['Ma’lumot sinfi: sintetik baholash (synthetic_evaluation).'],
+  reliability: ['Ma’lumot sinfi: Sintetik baholash — usul sinovi uchun; bozor narxi yoki xulosa sifatida talqin qilinmaydi.'],
   note: 'Daraja tekshiruv navbatini tartiblaydi; u qoidabuzarlik ehtimoli emas.',
 }
 

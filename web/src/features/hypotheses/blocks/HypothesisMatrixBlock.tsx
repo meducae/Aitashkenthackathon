@@ -3,11 +3,11 @@
  * against (shared evidence counted once), what is missing, the method and the next evidence request. Optional filters
  * by assessment and by evidence availability. No score and no probability: there is none to show.
  */
-import { Fragment, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChoiceChips, Notice, SegmentedControl, VisuallyHidden } from '../../../design-system/components'
 import { formatNumber } from '../../../lib/format'
 import styles from '../HypothesesPage.module.css'
-import { assessmentCounts, filterRows, supportedTogether, type AssessmentFilter, type DataFilter } from '../model'
+import { assessmentCounts, filterRows, methodLabel, supportedTogether, type AssessmentFilter, type DataFilter } from '../model'
 import { RetrospectiveLabel, StatusPair } from '../parts'
 import { EVIDENCE_ASSESSMENT, NO_ASSESSMENT } from '../status'
 import { BlockHeading } from './BlockHeading'
@@ -131,31 +131,6 @@ export function HypothesisMatrixBlock({
   )
 }
 
-/**
- * A method id (name@version) that breaks only after the dots of its name, so the column keeps a readable width instead
- * of wrapping per letter; the version stays whole.
- */
-function MethodId({ id }: { id: string }) {
-  const at = id.indexOf('@')
-  const name = at < 0 ? id : id.slice(0, at)
-  const version = at < 0 ? '' : id.slice(at)
-  return (
-    <code className={`${styles.code} ${styles.methodId}`}>
-      {name.split('.').map((part, i) => (
-        <Fragment key={i}>
-          {i > 0 && (
-            <>
-              .<wbr />
-            </>
-          )}
-          {part}
-        </Fragment>
-      ))}
-      {version}
-    </code>
-  )
-}
-
 function MatrixLine({
   row,
   compact,
@@ -232,7 +207,7 @@ function MatrixLine({
       </td>
       {!compact && (
         <td>
-          {row.method ? <MethodId id={row.method} /> : <code className={styles.code}>–</code>}
+          {row.method ? <span title={row.method}>{methodLabel(row.method)}</span> : <span className={styles.muted}>–</span>}
         </td>
       )}
       {!compact && (

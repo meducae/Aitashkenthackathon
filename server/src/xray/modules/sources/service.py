@@ -26,7 +26,7 @@ from xray.contracts.sources import (
 from xray.core.errors import NotFound, UnprocessableData
 from xray.core.ids import uuid7
 from xray.core.objectstore import LocalObjectStore
-from xray.core.schemas import Provenance
+from xray.core.schemas import Provenance, is_demo_dataset
 from xray.core.timeutil import tashkent_today, utcnow
 from xray.db.schema import ana, iam, ops, src
 from xray.modules.sources import catalog, ingest, products
@@ -163,8 +163,8 @@ def integration(
         return state, note
     if source_id not in LIVE_SOURCES or not network:
         return "manual_upload", (
-            "Jonli yangilash o‘chirilgan (XRAY_ALLOW_NETWORK_SOURCES=false): ma’lumot saqlangan ma’lumotnoma "
-            "fayllaridan, qamrovi to‘plam sanalarida ko‘rsatilgan."
+            "Bu serverda jonli yangilash o‘chirilgan: ma’lumot saqlangan manba fayllaridan, qamrovi to‘plam "
+            "sanalarida ko‘rsatilgan."
             if source_id in LIVE_SOURCES
             else "Jonli yangilash yo‘q: ma’lumot saqlangan ma’lumotnoma fayllaridan."
         )
@@ -910,6 +910,7 @@ def data_freshness(con: duckdb.DuckDBPyConnection, snapshot_id: str) -> DataFres
                 source_id=d[1],
                 label=d[2],
                 data_class=Provenance(d[3]),
+                demo=is_demo_dataset(d[0], d[3]),
                 rows=d[4],
                 freq=freq,
                 newest_obs_date=last,

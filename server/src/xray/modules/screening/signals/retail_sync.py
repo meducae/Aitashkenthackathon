@@ -34,7 +34,6 @@ A result for a date uses only observations up to that date."""
 
 from __future__ import annotations
 
-import math
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -659,24 +658,4 @@ def export_card(result: RetailResult, episode: Episode) -> dict[str, Any]:
         "classification": gd.classification,
         "pairs": rows(members, search, "group") + rows(controls, control_regions, "control"),
         "jumps": episode.jumps,
-    }
-
-
-def category_change(
-    value_a: float, date_a: date, value_b: float, date_b: date, *, label: str, source: str, url: str | None
-) -> dict[str, Any]:
-    """Change between two observations of one series (e.g. a published category price): the difference in so‘m and
-    percent with both dates, values and the source, so a judge can recompute it."""
-    if not (value_a > 0 and value_b > 0) or math.isnan(value_a) or math.isnan(value_b):
-        raise ValueError("both observations must be positive prices")
-    return {
-        "date_a": date_a,
-        "value_a": value_a,
-        "date_b": date_b,
-        "value_b": value_b,
-        "diff": value_b - value_a,
-        "diff_pct": 100.0 * (value_b / value_a - 1.0),
-        "label": label,
-        "source": source,
-        "url": url,
     }

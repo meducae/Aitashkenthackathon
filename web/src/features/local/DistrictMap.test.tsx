@@ -4,7 +4,7 @@ import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createChoropleth, loadBoundaries, type Boundaries } from './choropleth'
 import DistrictMap, { type MapDistrict } from './DistrictMap'
-import { TASHKENT_DISTRICTS } from './districts'
+import { TASHKENT_DISTRICTS } from './districts.test-helpers'
 
 // MapLibre is replaced: markers are appended to the map's container, and the map core is a stub whose events the tests
 // fire. These tests cover the label layout wiring: measure at full size, shrink the losers, and lay out again on the

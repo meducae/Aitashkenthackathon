@@ -101,7 +101,9 @@ export function directionOf(change: MarketWatchChange): Direction | null {
 }
 
 export function changeText(change: MarketWatchChange): string {
-  return formatPercent(change.pct_change ?? null, 2)
+  const pct = change.pct_change ?? null
+  // A change that rounds to 0,00 % prints as 0,00 %, never −0,00 % (it is also flat in directionOf).
+  return formatPercent(pct !== null && Math.abs(pct) < 0.005 ? 0 : pct, 2)
 }
 
 /** A period at the change's own grain: dd.mm for days and weeks, "okt 2026" for months. */

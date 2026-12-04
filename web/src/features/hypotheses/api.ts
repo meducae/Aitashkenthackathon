@@ -27,7 +27,7 @@ export interface CaseAttachment {
 }
 
 /** The fields of the investigations module's CaseDetail (contracts/investigations.py) this workspace reads. */
-export interface CaseSignalRef {
+interface CaseSignalRef {
   signal_key: string
   signal_id: string
   title: string
@@ -66,7 +66,7 @@ export interface CaseRef {
 const V1 = '/api/v1'
 const enc = encodeURIComponent
 
-export const hypKeys = {
+const hypKeys = {
   case: (caseId: string) => ['cases', caseId] as const,
   events: (caseId: string) => ['hypotheses', caseId, 'events'] as const,
   matrix: (caseId: string, eventId: string, runId?: string) => ['hypotheses', caseId, 'matrix', eventId, runId ?? 'latest'] as const,

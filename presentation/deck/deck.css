@@ -1,0 +1,252 @@
+/*
+ * The deck's art direction (presentation/README.md): two families from the product (Onest, JetBrains Mono; SIL OFL
+ * 1.1, web/public/fonts), night and paper grounds, cobalt/ice for "ours", copper/gold for synthetic data and attention.
+ * Every slide is 1920 × 1080 CSS px; the renderer prints one per page.
+ */
+@font-face {
+  font-family: 'Onest';
+  src: url('../../web/public/fonts/onest-variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('../../web/public/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: block;
+}
+
+:root {
+  --night: #06142b;
+  --night-rule: #22395e;
+  --paper: #f3f6fb;
+  --paper-rule: #c9d5e6;
+  --ink: #0e1a2e;
+  --ink-2: #3a4a63;
+  --meta: #6b7c96;
+  --cobalt: #1f4fd0;
+  --copper: #a9541f;
+  --up: #00874f;
+  --down: #d12c3a;
+  --on-night: #f5f9ff;
+  --on-night-2: #a9b8cf;
+  --on-night-meta: #7d8faa;
+  --ice: #74d8ff;
+  --gold: #ffd479;
+  --up-night: #3dd68c;
+  --down-night: #ff6b76;
+
+  --sans: 'Onest', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --pad-x: 120px;
+  --pad-y: 96px;
+}
+
+@page {
+  size: 1920px 1080px;
+  margin: 0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: #000;
+}
+
+body {
+  font-family: var(--sans);
+  font-feature-settings: 'tnum' 1, 'case' 1;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.slide {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  padding: var(--pad-y) var(--pad-x);
+  break-after: page;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 28px;
+  line-height: 1.4;
+}
+
+.slide[data-ground='night'] {
+  color: var(--on-night);
+  background: var(--night);
+}
+
+/* Type scale (1920 px slide). */
+.display {
+  margin: 0;
+  font-size: 168px;
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+}
+
+.h1 {
+  margin: 0;
+  font-size: 88px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.h2 {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+
+.lead {
+  margin: 0;
+  max-width: 30ch;
+  font-size: 36px;
+  font-weight: 450;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.body {
+  margin: 0;
+  max-width: 42ch;
+  font-size: 28px;
+  font-weight: 420;
+}
+
+.figure {
+  font-weight: 800;
+  font-size: 200px;
+  line-height: 0.85;
+  letter-spacing: -0.05em;
+}
+
+.kicker,
+.meta,
+.proof {
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.kicker {
+  color: var(--cobalt);
+}
+
+.slide[data-ground='night'] .kicker {
+  color: var(--ice);
+}
+
+.meta {
+  color: var(--meta);
+}
+
+.slide[data-ground='night'] .meta {
+  color: var(--on-night-meta);
+}
+
+/* The proof line: where a claim on this slide comes from (endpoint, snapshot, run, test). Always bottom left. */
+.proof {
+  position: absolute;
+  left: var(--pad-x);
+  right: var(--pad-x);
+  bottom: 48px;
+  display: flex;
+  gap: 32px;
+  color: var(--meta);
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  text-transform: none;
+}
+
+.proof span {
+  white-space: nowrap;
+}
+
+.proof::before {
+  content: 'MANBA';
+  color: var(--ink);
+  letter-spacing: 0.12em;
+}
+
+.slide[data-ground='night'] .proof {
+  color: var(--on-night-meta);
+}
+
+.slide[data-ground='night'] .proof::before {
+  color: var(--on-night);
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+.slide[data-ground='night'] .muted {
+  color: var(--on-night-2);
+}
+
+.ours {
+  color: var(--cobalt);
+}
+
+.slide[data-ground='night'] .ours {
+  color: var(--ice);
+}
+
+/* Provenance marks: never colour alone; the pattern and the label carry the class too. */
+.mark {
+  display: inline-block;
+  width: 56px;
+  height: 28px;
+  vertical-align: middle;
+}
+
+.mark[data-class='observed'] {
+  background: var(--cobalt);
+}
+
+.mark[data-class='aggregated'] {
+  background: color-mix(in srgb, var(--cobalt) 45%, var(--paper));
+}
+
+.mark[data-class='estimated'] {
+  border: 3px solid var(--cobalt);
+}
+
+.mark[data-class='synthetic'] {
+  background: repeating-linear-gradient(-45deg, var(--copper) 0 4px, transparent 4px 10px);
+  border: 2px solid var(--copper);
+}
+
+.mark[data-class='simulated'] {
+  border: 3px dashed var(--ink-2);
+}
+
+/* Web presentation mode (?present): one slide at a time, scaled to the window. */
+body.present {
+  overflow: hidden;
+}
+
+body.present .slide {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(var(--fit, 1));
+  display: none;
+}
+
+body.present .slide[data-current] {
+  display: block;
+}

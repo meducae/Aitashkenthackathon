@@ -54,7 +54,7 @@ export const EVENT: Record<string, string> = {
   decline_before_increase: 'Narx oshishidan oldin kamayish',
 }
 
-export const AFTER: Record<string, string> = {
+const AFTER: Record<string, string> = {
   returned_to_regular: 'Odatiy narxga qaytdi',
   structural_increase: 'Tarkibiy oshish',
   lower_regular: 'Odatiy narx pasaydi',
@@ -87,7 +87,7 @@ export function label(column: string, value: unknown): string | null {
   return null
 }
 
-export interface ProductChoice {
+interface ProductChoice {
   key: string
   label: string
 }

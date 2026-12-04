@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="utf-8" />
+    <title>Narxlar skriningi — AI-11</title>
+    <link rel="stylesheet" href="deck.css" />
+    <link rel="stylesheet" href="slides.css" />
+  </head>
+  <body>
+    <!--
+      Deck v1 draft. Every number comes from docs/presentation/evidence/<area>.md and carries its proof line; the
+      numbers were read on snapshot snp_20261203T092100_4b0329 and are re-read on the deployed build before export.
+      Slides waiting for evidence (terminal, DNA, hypotheses, validation, AI analyst, differentiation and
+      architecture) are not in the file yet: a slot is never shown as finished.
+    -->
+
+    <!-- 01 Opening -->
+    <section class="slide s01" data-ground="night" data-slide="01">
+      <img class="emblem" src="../assets/emblem/emblem-relief-2048.webp" alt="" />
+      <p class="kicker">FairTech · AI Competition &amp; Consumer Protection Challenge 2026 · AI-11</p>
+      <h1 class="display title">Narxlar<br />skriningi</h1>
+      <p class="lead muted sub">Bozor kuzatuvlaridan tergov uchun dalilgacha: narx kelishuvini skrining qilish va raqobatni tahlil qilish platformasi</p>
+      <p class="meta credit">Davlat gerbi tasviri: Wikimedia Commons, jamoat mulki. Milliy kontekst sifatida; mahsulot davlat yoki UZEX xizmati emas.</p>
+    </section>
+
+    <!-- 02 The operational problem (stakeholder context, no figures) -->
+    <section class="slide s02" data-slide="02">
+      <p class="kicker">Muammo</p>
+      <h1 class="h1 title">Raqobat tahlilchisi bugun narx o‘zgarishini qo‘lda kuzatadi</h1>
+      <ol class="chain">
+        <li>
+          <span class="n">01</span>
+          <span class="step">Har kuni UZEX ma’lumotini ochadi</span>
+          <span class="limit">Manbalar tarqoq: birja, statistika va valyuta kursi alohida</span>
+        </li>
+        <li>
+          <span class="n">02</span>
+          <span class="step">Korxona va mahsulot bo‘yicha guruhlaydi</span>
+          <span class="limit">Iqtisodiy jihatdan taqqoslanadigan mahsulotni ajratish qiyin</span>
+        </li>
+        <li>
+          <span class="n">03</span>
+          <span class="step">Tarixni Excel jadvalida yuritadi</span>
+          <span class="limit">Har kuni takrorlanadigan qo‘l mehnati</span>
+        </li>
+        <li>
+          <span class="n">04</span>
+          <span class="step">Ketma-ket o‘sishlarni qidiradi</span>
+          <span class="limit">Davomli va sinxron harakatlar ko‘zdan qochadi</span>
+        </li>
+        <li>
+          <span class="n">05</span>
+          <span class="step">Qaysi holatni tekshirishni tanlaydi</span>
+          <span class="limit">Muqobil iqtisodiy izohlar ko‘rinmaydi, ustuvorlik kechikadi</span>
+        </li>
+      </ol>
+      <p class="body coda">Skrining algoritmini sinab ko‘radigan nazoratli muhit esa umuman yo‘q.</p>
+      <p class="proof"><span>Jamoa aniqlagan ish jarayoni (stakeholder konteksti)</span><span>vaqt, xodim va zarar raqamlari ataylab keltirilmaydi</span></p>
+    </section>
+
+    <!-- 03 Beyond monitoring: the five stages -->
+    <section class="slide s03" data-ground="night" data-slide="03">
+      <p class="kicker">Yondashuv</p>
+      <h1 class="h1 title">Narxni ko‘rsatish emas, narx o‘zgarishini tergov qilish</h1>
+      <ol class="stages">
+        <li><span class="q">Nima bo‘ldi?</span><span class="w">Kuzatish</span><span class="m">Monitoring markazi · Narx terminali</span></li>
+        <li><span class="q">Qayerda?</span><span class="w">Tushunish</span><span class="m">Mahalliy bozorlar · Market DNA</span></li>
+        <li><span class="q">Nega?</span><span class="w">Tergov</span><span class="m">Narx izohi · Tekshiruvlar</span></li>
+        <li><span class="q">Agar…?</span><span class="w">Simulyatsiya</span><span class="m">Bozor simulyatori</span></li>
+        <li><span class="q">Keyin nima?</span><span class="w">Harakat</span><span class="m">Tekshiruvlar · AI tahlilchi</span></li>
+      </ol>
+      <p class="lead muted thread">Taqdimot davomida bitta misol: <span class="ours">shakar</span>. Birja kotirovkasi, viloyat va tuman narxlari, SIAT tarixi va kalibrlangan raqamli egizak.</p>
+      <p class="proof"><span>Ish maydoni menyusi: web/src/workspace/nav.ts</span><span>tovar tanlovi: lead, dalil fayllari asosida</span></p>
+    </section>
+
+    <!-- 05 Data foundation and provenance -->
+    <section class="slide s05" data-slide="04">
+      <p class="kicker">Ma’lumot asosi</p>
+      <h1 class="h1 title">Har bir yozuv o‘z sinfida, sinflar hech qachon qo‘shilmaydi</h1>
+      <div class="ledger">
+        <div class="row">
+          <span class="mark" data-class="observed"></span>
+          <span class="fig">2&#8239;035</span>
+          <span class="what">kuzatilgan birja narxi<small>uzex.uz: 1&#8239;804 kunlik monitoring va 231 haftalik kotirovka · 05.10–02.12.2026</small></span>
+          <span class="cls">Kuzatilgan · ochiq manba</span>
+        </div>
+        <div class="row">
+          <span class="mark" data-class="observed"></span>
+          <span class="fig">729</span>
+          <span class="what">kunlik rasmiy USD/UZS kursi<small>cbu.uz · 29.12.2023–03.12.2026</small></span>
+          <span class="cls">Kuzatilgan · ochiq manba</span>
+        </div>
+        <div class="row">
+          <span class="mark" data-class="aggregated"></span>
+          <span class="fig">67&#8239;575</span>
+          <span class="what">agregat statistik narx<small>narx.stat.uz: 14 viloyat va 206 tuman, 9 hafta · SIAT: Toshkent bozorlaridagi oylik o‘rtacha narx, 2013-yildan</small></span>
+          <span class="cls">Agregat kuzatuv</span>
+        </div>
+        <div class="row">
+          <span class="mark" data-class="estimated"></span>
+          <span class="fig">30</span>
+          <span class="what">simulyatsiya parametri<small>7 tasi ma’lumotdan baholangan, 23 tasi ssenariy farazi · 3 ta kalibrlash muvaffaqiyatli</small></span>
+          <span class="cls">Baholangan</span>
+        </div>
+        <div class="row apart">
+          <span class="mark" data-class="synthetic"></span>
+          <span class="fig">500&#8239;000</span>
+          <span class="what">tashkilotchining namunaviy birja bitimlari<small>haqiqiy emas, chakana narx emas · faqat skrining usullarini sinash uchun</small></span>
+          <span class="cls">Sintetik baholash</span>
+        </div>
+      </div>
+      <ul class="quality">
+        <li><b>21</b> sifat topilmasi</li>
+        <li><b>6</b> qator karantinda (so‘m qatorida USD)</li>
+        <li><b>1&#8239;325</b> bo‘sh SIAT katagi to‘ldirilmaydi</li>
+        <li>Har bir qator sha256 bilan saqlangan faylga bog‘langan va qayta o‘qib tekshiriladi</li>
+      </ul>
+      <p class="proof"><span>GET /api/v1/sources/data-freshness · /sources/datasets · /sources/datasets/{id}/quality</span><span>snapshot snp_20261203T092100_4b0329</span></p>
+    </section>
+
+    <!-- Terminal: the dominant real screenshot, numbered callouts -->
+    <section class="slide s-term" data-ground="night" data-slide="05">
+      <p class="kicker">Kuzatish · narx terminali</p>
+      <h1 class="h2 title">Bitta holat: grafik, xarita va bozor ro‘yxati birga o‘zgaradi</h1>
+      <ol class="callouts">
+        <li><b>1</b>Haftaning eng katta harakatlari</li>
+        <li><b>2</b>Shakar, narx.stat.uz: 12&#8239;655&#8239;261 → 12&#8239;222&#8239;712 so‘m/t, 9 hafta (hududlar medianasi)</li>
+        <li><b>3</b>Har bir grafik ostida manba, chastota, birlik va davr</li>
+        <li><b>4</b>Hududni bosish URL’ga yoziladi, barcha panellar ergashadi</li>
+        <li><b>5</b>Bozor kuzatuvi: har bir narx o‘z ma’lumot sinfi bilan</li>
+      </ol>
+      <div class="shot" style="left: 456px; top: 226px; width: 1344px; height: 756px; --s: 0.7; --x: 0; --y: 0">
+        <img src="../screens/grafik-sugar.png" alt="Narx terminali: shakar, narx.stat.uz haftalik" />
+      </div>
+      <span class="pin" style="left: 890px; top: 321px">1</span>
+      <span class="pin" style="left: 1040px; top: 376px">2</span>
+      <span class="pin" style="left: 820px; top: 684px">3</span>
+      <span class="pin" style="left: 862px; top: 822px">4</span>
+      <span class="pin" style="left: 848px; top: 562px">5</span>
+      <p class="proof"><span>/grafik?product_key=sugar~25740219&amp;dataset_id=narxstat_weekly · «Tahlilchi (hakam)»</span><span>snapshot snp_20261203T092100_4b0329</span></p>
+    </section>
+
+    <!-- Where: the regional change and one district traced to its source rows -->
+    <section class="slide s-where" data-slide="06">
+      <p class="kicker">Qayerda? · shakar, 23-noyabr haftasi</p>
+      <h1 class="h2 title">13 viloyatda shakar arzonladi, Toshkent shahrida +0,68&#8239;%</h1>
+      <div class="shot" style="left: 120px; top: 260px; width: 1005px; height: 435px; --s: 0.75; --x: 560; --y: 300">
+        <img src="../screens/hududlar-change.png" alt="Mahalliy bozorlar: shakar narxining haftalik o‘zgarishi viloyatlar bo‘yicha" />
+      </div>
+      <div class="trace">
+        <p class="meta">Yashnobod tumani · Toshkent shahri</p>
+        <p class="fig">−83,33 <span class="unit">so‘m/kg</span></p>
+        <p class="from">13&#8239;000 → 12&#8239;916,67 so‘m/kg · 18 → 25-noyabr</p>
+        <div class="shot inset" style="width: 620px; height: 236px; --s: 0.86; --x: 1180; --y: 340">
+          <img src="../screens/hududlar-yashnobod.png" alt="Yashnobod: dalil varag‘i" />
+        </div>
+        <p class="body">Farq ikki manba satridan qayta hisoblanadi: 4515 va 4522-satrlar, fayllar sha256 bilan saqlangan.</p>
+        <p class="unitnote">Bu slaydda tuman narxi so‘m/kg; terminaldagi mahsulot darajasi so‘m/t</p>
+      </div>
+      <p class="proof"><span>GET /api/v1/observations/regions · /geographic-markets/observations · /sources/lineage</span><span>narx.stat.uz · Agregat kuzatuv</span></p>
+    </section>
+
+    <!-- 06 Cartel screening: the worked example on real data, the common shock on the labelled sample -->
+    <section class="slide s06" data-slide="07">
+      <p class="kicker">Skrining · haqiqiy uzex.uz monitoringi</p>
+      <h1 class="h1 title">Signal tahlilchiga yo‘l ko‘rsatadi, hukm chiqarmaydi</h1>
+      <div class="case">
+        <p class="who">Sotuvchi A · ammiakli selitra «Б», qopda · kunlik narxning yuqori chegarasi</p>
+        <p class="r"><span class="fig">+4,15&#8239;%</span><span class="from">3&#8239;701&#8239;234 → 3&#8239;855&#8239;000 so‘m/t</span></p>
+        <p class="ep">Davom etayotgan o‘sish epizodi · 24.11–02.12.2026 · 7 ta o‘sish · <code>price_episode</code> v3</p>
+        <p class="ep">Bir kunlik sakrash: +8,08&#8239;% (11.11.2026) · <code>sudden_price_increase</code> v1</p>
+        <dl class="not">
+          <dt>0</dt><dd>taqqoslanadigan sotuvchi: bozor bo‘ylab harakatni ajratib bo‘lmaydi, va signal buni yozib qo‘yadi</dd>
+          <dt>4</dt><dd>muqobil izoh: bozor harakati, xarajat yoki USD/UZS, mavsumiylik, ma’lumot xatosi</dd>
+          <dt>—</dt><dd>egalik aloqasi tasdiqlanmagan: mustaqillik tekshirilmagan deb ko‘rsatiladi</dd>
+        </dl>
+        <p class="caption">statistik signal — qoidabuzarlik dalili emas</p>
+      </div>
+      <div class="shock">
+        <p class="h">Umumiy shokmi yoki guruhgami?</p>
+        <p class="note">Nazorat guruhi natijadan oldin belgilanadi va nomzodlarni o‘z ichiga olmaydi</p>
+        <table>
+          <thead><tr><th>Guruh</th><th>Nazorat</th><th>Natija</th></tr></thead>
+          <tbody>
+            <tr><td>+8 +8 +8&#8239;%</td><td>0 0 0&#8239;%</td><td><b>guruhga xos</b>, d&#8239;=&#8239;+8,0 p.p.</td></tr>
+            <tr><td>+8 +8 +8&#8239;%</td><td>+8 +8 +8&#8239;%</td><td><b>umumiy shok</b>, signal yo‘q</td></tr>
+            <tr><td>+4 +4 +4&#8239;%</td><td>+2 +2 +2&#8239;%</td><td><b>farq yetarli emas</b></td></tr>
+          </tbody>
+        </table>
+        <p class="src">test qiymatlari · server/tests/screening/signals/test_signals_grouping.py</p>
+        <p class="live"><span class="mark" data-class="synthetic"></span><span>Namunada: suyultirilgan gaz, 03.08.2026 haftasi. Guruh +6,07&#8239;%, nazorat +7,41&#8239;% → umumiy shok, signal yo‘q. <em>Sintetik baholash</em></span></p>
+        <p class="why">Haqiqiy oynada har bir mahsulot spetsifikatsiyasida bitta sotuvchi bor, shuning uchun bu farq hozircha faqat namunada ko‘rsatiladi.</p>
+      </div>
+      <p class="proof"><span>GET /api/v1/surveillance/signals?dataset_id=uzex_monitoring · /analysis/synchronization</span><span>rules.py · snapshot snp_20261203T092100_4b0329</span></p>
+    </section>
+
+    <!-- Market DNA: honest partial profiles on real data, the rich profile on the labelled sample -->
+    <section class="slide s-dna" data-slide="08">
+      <p class="kicker">Tushunish · Market DNA</p>
+      <h1 class="h2 title">Korxona narxni qanday belgilaydi, va ma’lumot qayerda yetmaydi</h1>
+      <div class="real">
+        <p class="meta">Haqiqiy uzex.uz monitoringi · 554 profil · 15&#8239;512 parametr</p>
+        <div class="bar" role="img" aria-label="1 392 kuzatilgan, 44 baholangan, 14 076 aniqlab bo‘lmaydi">
+          <span class="seg obs" style="flex: 1392"></span><span class="seg est" style="flex: 44"></span><span class="seg ni" style="flex: 14076"></span>
+        </div>
+        <dl class="split">
+          <dt><span class="mark" data-class="observed"></span>1&#8239;392</dt><dd>kuzatilgan</dd>
+          <dt><span class="mark" data-class="estimated"></span>44</dt><dd>baholangan</dd>
+          <dt><span class="mark" data-class="none"></span>14&#8239;076</dt><dd>aniqlab bo‘lmaydi, sababi bilan</dd>
+        </dl>
+        <p class="body">28 kunlik oynada sezgirliklar aniqlanmaydi. Tizim bo‘sh joyni raqam bilan to‘ldirmaydi: har bir parametrda usul, manba, davr, noaniqlik va holat yoziladi.</p>
+      </div>
+      <div class="sample">
+        <p class="meta"><span class="mark" data-class="synthetic"></span>Sintetik baholash · tashkilotchi namunasi</p>
+        <div class="shot" style="width: 720px; height: 363px; --s: 0.595; --x: 680; --y: 470">
+          <img src="../screens/dna-sample.png" alt="Market DNA: namunaviy korxona profili" />
+        </div>
+        <p class="body">Uzoq tarixda profil to‘ladi: oshish chastotasi 49,5&#8239;% (95&#8239;% Wilson oralig‘i 44,7–54,4&#8239;%), 406 o‘zgarish.</p>
+      </div>
+      <p class="proof"><span>GET /api/v1/market-dna/profiles?latest=true · /market-dna/decision-history · market_dna/1.1.0</span><span>snapshot snp_20261203T082107_8e42ed</span></p>
+    </section>
+
+    <!-- Hypotheses: the 14-row evidence matrix of the sugar demo case TK-2026-0003 (labelled synthetic sample) -->
+    <section class="slide s-hyp" data-slide="09">
+      <p class="kicker">Tergov · gipotezalar dvigateli</p>
+      <h1 class="h2 title">14 ta raqobatlashuvchi izoh: nima tasdiqlaydi, nima zid, nima yetishmaydi</h1>
+      <p class="case-label"><span class="mark" data-class="synthetic"></span>Namuna ma’lumot · TK-2026-0003 · shakar, ingliz auksioni · 26.06.2026: 14&#8239;948&#8239;480 → 18&#8239;360&#8239;259 so‘m/t, +22,82&#8239;% · birja bitim narxi, chakana emas</p>
+      <ol class="matrix">
+        <li data-s="sup"><b>H14</b>Ma’lumot yaxlitligi yoki kuzatuv xatosi<i>Qo‘llab-quvvatlovchi dalil bor: bir kunda 2 ta zid narx</i></li>
+        <li data-s="con"><b>H07</b>Mahsulot tarkibi yoki qadoq o‘zgarishi<i>Mavjud ma’lumot zid: bir xil mahsulot</i></li>
+        <li data-s="sup"><b>H13</b>Auksion mexanizmi va talab bosimi<i>Qo‘llab-quvvatlovchi dalil bor: ustama 17,67&#8239;%</i></li>
+        <li data-s="cons"><b>H02</b>Valyuta kursining uzatilishi<i>Mavjud ma’lumotga zid emas</i></li>
+        <li data-s="inc"><b>H04</b>Taklifning qisqarishi yoki uzilishi<i>Xulosa chiqarib bo‘lmaydi</i></li>
+        <li data-s="inc"><b>H05</b>Mavsumiy talab o‘zgarishi<i>Xulosa chiqarib bo‘lmaydi</i></li>
+        <li data-s="ins"><b>H03</b>Umumiy inflyatsion bosim<i>Ma’lumot yetarli emas</i></li>
+        <li data-s="ins"><b>H12</b>Korxonaga xos xarajat yoki narx siyosati<i>Ma’lumot yetarli emas</i></li>
+        <li data-s="gate"><b>H10</b>Narx yetakchiligi va raqobatchi javobi<i>Baholanmagan: H14 to‘xtatdi</i></li>
+        <li data-s="gate"><b>H11</b>G‘ayrioddiy qoldiq sinxronligi<i>Baholanmagan: H14 to‘xtatdi</i></li>
+        <li data-s="na"><b>H01</b>Umumiy ulgurji xarajat shoki<i>Birjaga qo‘llanmaydi</i></li>
+        <li data-s="na"><b>H06</b>Aksiyaning tugashi yoki tijorat tuzatishi<i>Birjaga qo‘llanmaydi</i></li>
+        <li data-s="na"><b>H08</b>Markazlashgan tarmoq narxlashi<i>Birjaga qo‘llanmaydi</i></li>
+        <li data-s="na"><b>H09</b>Mahalliy raqobat tuzilmasi<i>Birjaga qo‘llanmaydi</i></li>
+      </ol>
+      <div class="next">
+        <p class="meta">Ma’lumot muammosi birinchi</p>
+        <p class="body first">Kelishuvga o‘xshash harakatni tekshiradigan H10 va H11 ma’lumot muammosi hal bo‘lmaguncha baholanmaydi.</p>
+        <p class="meta">Yetishmayotgan dalil → 1-o‘rindagi so‘rov</p>
+        <p class="quote">«Rasmiy oylik iste’mol narxlari indeksi (stat.uz yoki SIAT): fayl, URL, yuklab olingan sana va sha256 bilan»</p>
+        <p class="body">H03 ni H12 dan ajratadi. Bu hodisa uchun 8 ta so‘rov, ahamiyati bo‘yicha tartiblangan.</p>
+        <p class="caption">ehtimollik ham, ball ham yo‘q · huquqbuzarlik xulosasi emas</p>
+      </div>
+      <p class="proof"><span>GET /api/v1/cases/01a23b3c-031d…/hypotheses · /missing-evidence · registry 1.0.0</span><span>run 01a23b3c-1253… · snapshot snp_20261203T092100_4b0329</span></p>
+    </section>
+
+    <!-- 09 Market digital twin: the calibrated sugar showcase -->
+    <section class="slide s09" data-ground="night" data-slide="10">
+      <p class="kicker">Bozor simulyatori · kalibrlangan shakar bozori</p>
+      <h1 class="h1 title">Agar ulgurji narx 10&#8239;% oshsa, iste’molchi qancha to‘laydi?</h1>
+      <div class="result">
+        <span class="mark" data-class="simulated"></span>
+        <span class="fig">+5,37&#8239;%</span>
+        <span class="what">virtual do‘konlardagi narx farqi, bir yildan keyin: ssenariy va bazaviy holat<small>20 juft takrorlash oralig‘i: 4,94…5,70&#8239;% · Simulyatsiya</small></span>
+      </div>
+      <div class="result second">
+        <span class="mark" data-class="simulated"></span>
+        <span class="fig">+541,77 <span class="unit">so‘m/kg</span></span>
+        <span class="what">har bir kilogramm uchun o‘rtacha qo‘shimcha narx<small>oraliq: 497,67…598,15 so‘m/kg · kuniga 1 kg oladigan xaridor uchun yiliga +197&#8239;746 so‘m · Simulyatsiya</small></span>
+      </div>
+      <dl class="config">
+        <dt>Agentlar</dt><dd>89 virtual agent, 11 virtual hudud (<span class="nowrap">V&#8209;1…V&#8209;11</span>, haqiqiy tuman emas)</dd>
+        <dt>Shok</dt><dd>ulgurji narx +10&#8239;%, 90-kundan: ssenariy farazi, chunki ochiq uzex.uz oynasida shakar bitimi yo‘q</dd>
+        <dt>Kalibrlash</dt><dd>SIAT oylik narxlari bo‘yicha; joriy snapshotda yaroqli</dd>
+        <dt>Takrorlash</dt><dd>365 kun · seed 20261202 · <span class="nowrap">sim&#8209;engine.3</span> · bazaviy va ssenariy bir xil tasodifiy sonlar bilan juftlangan</dd>
+      </dl>
+      <p class="caption">Prognoz emas: virtual agentlar ustidagi simulyatsiya natijasi</p>
+      <p class="proof"><span>POST /api/v1/simulation/compare · GET /simulation/runs/{run}/consumer-impact</span><span>run 01a23b03-556b… · kalibrlash snp_20261203T082107_8e42ed</span></p>
+    </section>
+
+    <!-- AI analyst and Mezon -->
+    <section class="slide s-ai" data-ground="night" data-slide="11">
+      <img class="mezon" src="../assets/mezon/mezon-thinking.png" alt="Mezon, AI tahlilchi" />
+      <p class="kicker">AI tahlilchi · Mezon</p>
+      <h1 class="h2 title">Claude savolni dvigatellarga beradi, raqamni dvigatel beradi</h1>
+      <div class="shot" style="left: 760px; top: 250px; width: 1040px; height: 572px; --s: 0.8; --x: 250; --y: 70">
+        <img src="../screens/ai-analyst-sugar.png" alt="AI tahlilchi: shakar TS-2 bo‘yicha saqlangan sessiya" />
+      </div>
+      <p class="body note">Javob: 11&#8239;895&#8239;000 → 11&#8239;920&#8239;000, taxminan +0,2&#8239;%, 7 haftadan 4 tasida kuzatuv; birlik e’lon qilinmagan. Demo uchun oldindan saqlangan sessiya (03.12.2026, 13:52), shunday deb aytiladi.</p>
+      <p class="proof"><span>/ai-analyst/01a23b1a-720a… · GET /analyst/sessions/{id}</span><span>uzex_weekly_quotes · Kuzatilgan · ochiq manba</span></p>
+    </section>
+
+    <!-- Differentiation and architecture -->
+    <section class="slide s-diff" data-slide="12">
+      <p class="kicker">Farq</p>
+      <h1 class="h2 title">Skrining hamma joyda bor. Biz undan keyingi qadamlarni qo‘shamiz</h1>
+      <table class="cmp">
+        <thead>
+          <tr><th></th><th>HCC, Gretsiya</th><th>Nasdaq Market Surveillance</th><th>Tender skriningi (BRIAS, Cérebro)</th><th>Narxlar skriningi</th></tr>
+        </thead>
+        <tbody>
+          <tr><th>Narx ma’lumotini keng yig‘ish</th><td>C</td><td>C</td><td>C</td><td class="ours">OV</td></tr>
+          <tr><th>Skrining qoidalari yoki ogohlantirishlar</th><td>C</td><td>C</td><td>C</td><td class="ours">OV · 10 versiyalangan qoida</td></tr>
+          <tr><th>Raqobatlashuvchi izohlar va keyingi qadam</th><td class="nv">NV</td><td class="nv">NV</td><td class="nv">NV</td><td class="ours">OV · 14 gipoteza</td></tr>
+          <tr><th>Bozorning kontrfaktual simulyatsiyasi</th><td class="nv">NV</td><td class="nv">NV</td><td class="nv">NV</td><td class="ours">OV · kalibrlangan egizak</td></tr>
+          <tr><th>Detektorni yashirin haqiqatga qarshi tekshirish</th><td class="nv">NV</td><td>C</td><td class="nv">NV</td><td class="ours">OV · sintetik ssenariylarda</td></tr>
+          <tr><th>Har bir yozuvda ma’lumot sinfi</th><td class="nv">NV</td><td class="nv">NV</td><td class="nv">NV</td><td class="ours">OV · 6 sinf</td></tr>
+        </tbody>
+      </table>
+      <p class="legend"><b>C</b> tashkilotning o‘z sahifasi aytadi (vendor uchun: vendor bayonoti) · <b>NV</b> ochiq manbada topilmadi, «yo‘q» degani emas · <b>OV</b> bizda: kod, endpoint yoki test bilan</p>
+      <p class="lead claim">O‘qigan rasmiy materiallarimizda bu tizimlarning hech biri gipotezalarni baholash, simulyatsiya va detektor tekshiruvini bitta jarayonda tasvirlamaydi.</p>
+      <p class="proof"><span>docs/presentation/evidence/differentiation.md · epant.gr, 13.04.2021 · OECD DAF/COMP/WP3 (2022)</span><span>tekshirilgan: 03.12.2026</span></p>
+    </section>
+    <!-- 13 Live demo -->
+    <section class="slide s13" data-ground="night" data-slide="13">
+      <img class="mezon" src="../assets/mezon/mezon-presenting.png" alt="Mezon, mahsulotning AI tahlilchisi" />
+      <div class="close">
+        <p class="kicker">Jonli demo</p>
+        <h1 class="h1 title">O‘zingiz tekshirib ko‘ring</h1>
+        <p class="lead muted">Hakam rolini tanlang: bir bosishda kirasiz, login va parol kerak emas.</p>
+        <ol class="path">
+          <li>Kirish sahifasi</li>
+          <li>«Tergovchi (hakam)»</li>
+          <li>Monitoring markazi</li>
+        </ol>
+      </div>
+      <figure class="qr">
+        <img src="../assets/qr/demo-qr.svg" alt="QR kod: https://xray.86-106-181-114.sslip.io" />
+        <figcaption>xray.86-106-181-114.sslip.io</figcaption>
+      </figure>
+      <p class="proof"><span>Demo manzili: supervisor tomonidan jonli tekshirilgan, 03.12.2026</span><span>QR qayta o‘qildi: presentation/tools/qr.mjs</span></p>
+    </section>
+
+    <script>
+      // ?present: one slide at a time, scaled to the window; arrows, space and PageUp/PageDown move.
+      if (new URLSearchParams(location.search).has('present')) {
+        document.body.classList.add('present')
+        const slides = [...document.querySelectorAll('.slide')]
+        let i = Math.max(0, Number(location.hash.slice(1)) - 1 || 0)
+        const fit = () => document.body.style.setProperty('--fit', Math.min(innerWidth / 1920, innerHeight / 1080))
+        const show = () => {
+          slides.forEach((s, n) => s.toggleAttribute('data-current', n === i))
+          history.replaceState(null, '', `#${i + 1}`)
+        }
+        addEventListener('resize', fit)
+        addEventListener('keydown', (e) => {
+          if (['ArrowRight', 'PageDown', ' '].includes(e.key)) i = Math.min(slides.length - 1, i + 1)
+          else if (['ArrowLeft', 'PageUp'].includes(e.key)) i = Math.max(0, i - 1)
+          else return
+          e.preventDefault()
+          show()
+        })
+        fit()
+        show()
+      }
+    </script>
+  </body>
+</html>

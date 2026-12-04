@@ -129,24 +129,3 @@ def declines_before_increases(points: Sequence[Point]) -> list[DeclineBeforeIncr
             out.append(DeclineBeforeIncrease(b.day, a.regular_price, b.regular_price, pct.quantize(Decimal("0.1")),
                                              declines, gaps))  # fmt: skip
     return out
-
-
-def assortment_changes(
-    runs: Iterable[RunFacts], listed: Iterable[Stated]
-) -> list[tuple[str, date, frozenset[str], frozenset[str]]]:
-    """Per retailer, between consecutive complete listings: (retailer, day, products added, products removed)."""
-    by_run: dict[str, set[str]] = defaultdict(set)
-    for s in listed:
-        by_run[s.run_id].add(s.source_product_id)
-    out = []
-    previous: dict[str, set[str]] = {}
-    for run in sorted(runs, key=lambda r: (r.run_date, r.run_id)):
-        if run.status != "complete" or not run.listing_complete:
-            continue
-        now = by_run.get(run.run_id, set())
-        if run.retailer_id in previous:
-            before = previous[run.retailer_id]
-            if now != before:
-                out.append((run.retailer_id, run.run_date, frozenset(now - before), frozenset(before - now)))
-        previous[run.retailer_id] = now
-    return out

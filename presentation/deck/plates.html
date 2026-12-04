@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="utf-8" />
+    <title>Art direction plates (internal, not a deck slide)</title>
+    <link rel="stylesheet" href="deck.css" />
+    <style>
+      .row { display: flex; gap: 24px; align-items: flex-end; margin-top: 40px; }
+      .chip { width: 200px; height: 120px; padding: 12px; font-family: var(--mono); font-size: 15px; display: flex; align-items: flex-end; }
+      .classes { display: grid; grid-template-columns: auto 1fr; gap: 20px 28px; align-items: center; margin-top: 48px; font-size: 28px; }
+    </style>
+  </head>
+  <body>
+    <section class="slide" data-ground="night" data-slide="P1">
+      <p class="kicker">Plate 1 · type on night</p>
+      <p class="display" style="margin-top: 40px">Bozor → dalil</p>
+      <p class="h2" style="margin-top: 48px">Raqobat tahlili: kuzatuv, tushunish, tergov, simulyatsiya</p>
+      <p class="lead muted" style="margin-top: 32px">O‘zbekcha harflar: oʻ gʻ Oʻ Gʻ — sh ch ng; so‘m/kg, −0,64%, 12 222 712</p>
+      <div class="row">
+        <div class="chip" style="background: #06142b; color: #f5f9ff; border: 1px solid #22395e">night #06142B</div>
+        <div class="chip" style="background: #74d8ff; color: #06142b">ice #74D8FF</div>
+        <div class="chip" style="background: #ffd479; color: #06142b">gold #FFD479</div>
+        <div class="chip" style="background: #3dd68c; color: #06142b">up #3DD68C</div>
+        <div class="chip" style="background: #ff6b76; color: #06142b">down #FF6B76</div>
+      </div>
+      <p class="proof">Plate only: no figure on it is a claim</p>
+    </section>
+    <section class="slide" data-slide="P2">
+      <p class="kicker">Plate 2 · paper, provenance marks</p>
+      <p class="h1" style="margin-top: 24px">Har bir raqamning manbasi bor</p>
+      <div class="classes">
+        <span class="mark" data-class="observed"></span><span>Kuzatilgan <span class="meta">observed_public / observed_authorized</span></span>
+        <span class="mark" data-class="aggregated"></span><span>Agregat kuzatuv <span class="meta">aggregated_observations</span></span>
+        <span class="mark" data-class="estimated"></span><span>Baholangan <span class="meta">estimated_parameters</span></span>
+        <span class="mark" data-class="synthetic"></span><span>Sintetik baholash <span class="meta">synthetic_evaluation</span></span>
+        <span class="mark" data-class="simulated"></span><span>Simulyatsiya <span class="meta">simulation_output</span></span>
+      </div>
+      <div class="row">
+        <div class="chip" style="background: #f3f6fb; border: 1px solid #c9d5e6">paper #F3F6FB</div>
+        <div class="chip" style="background: #0e1a2e; color: #f5f9ff">ink #0E1A2E</div>
+        <div class="chip" style="background: #1f4fd0; color: #fff">cobalt #1F4FD0</div>
+        <div class="chip" style="background: #a9541f; color: #fff">copper #A9541F</div>
+      </div>
+      <p class="proof">GET /api/v1/… · snapshot snp_… · test file:line (format of the proof line)</p>
+    </section>
+  </body>
+</html>

@@ -217,8 +217,6 @@ def test_a_failed_collection_is_never_a_stockout() -> None:
     assert availability.transitions(points) == [] and availability.disappearances(points) == []
     gone = [*points, availability.Point(D0 + timedelta(3), "NOT_LISTED")]
     assert availability.disappearances(gone) == [D0 + timedelta(3)]
-    changes = availability.assortment_changes(runs, stated)
-    assert changes == [("R1", D0 + timedelta(3), frozenset(), frozenset({"p"}))]
 
 
 def test_a_decline_before_an_increase_is_a_lead_and_failures_do_not_count() -> None:

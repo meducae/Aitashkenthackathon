@@ -375,7 +375,11 @@ def test_red_cells_only_where_the_persistent_signal_holds(steps: list[str], red:
     raw = "\n".join(body).encode()
     out = verify(raw, Provenance.observed_public)
     assert [e.increases for e in out.episodes] == [3]
-    assert bool([s for s in out.signals if s.kind == "persistent_price_increase"]) is red
+    persistent = [s for s in out.signals if s.kind == "persistent_price_increase"]
+    assert bool(persistent) is red
+    if red:  # R = 100 × (103 / 100 − 1) in Uzbek number style; the mode by its Uzbek name
+        assert persistent[0].title.startswith("Barqaror narx o‘sishi: 3 marta, jami 3,00% — ")
+        assert "(rejim qat’iy)" in persistent[0].method
     up = parse_upload(raw, Provenance.observed_public, RECEIVED)
     con = upload.load_into_duckdb(up)
     try:

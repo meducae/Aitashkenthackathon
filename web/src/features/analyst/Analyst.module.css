@@ -54,6 +54,19 @@
   min-width: 0;
 }
 
+/* the folded rail's toggle reads as a vertical tab in the 2 rem column; one column (below 760 px) lays it flat */
+.railTab {
+  justify-self: center;
+  writing-mode: vertical-rl;
+}
+
+@media (max-width: 760px) {
+  .railTab {
+    justify-self: start;
+    writing-mode: horizontal-tb;
+  }
+}
+
 .muted {
   color: var(--tz-color-ink-3);
   font-size: var(--tz-text-sm);

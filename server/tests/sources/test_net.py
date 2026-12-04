@@ -147,3 +147,48 @@ def test_robots_groups_merge_and_the_longest_rule_wins() -> None:
         "User-agent: *\nDisallow: /\n\nUser-agent: xray-public-data-client\nAllow: /\n"
     )
     assert own.allowed("https://x.test/anything")  # a group naming this client replaces the * groups
+
+
+def test_an_unreachable_host_fails_once_then_at_once() -> None:
+    """2026-12-03 on the VPS: uzex.uz dropped every connection, and each URL retried robots.txt (30 s × 4 attempts),
+    so one daily pass ran 3h44m. Now a host that refuses every connection attempt fails its later requests at once,
+    with an Uzbek reason; other hosts are untouched."""
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(f"{request.url.host}{request.url.path}")
+        if request.url.host == "down.test":
+            raise httpx.ConnectTimeout("timed out", request=request)
+        return (
+            httpx.Response(404) if request.url.path == "/robots.txt" else httpx.Response(200, content=b"ok")
+        )
+
+    client, _ = _client(handler, retries=3, min_interval_s=0.0)
+    with pytest.raises(net.FetchFailed) as first:
+        client.get("https://down.test/a")
+    assert calls == ["down.test/robots.txt"] * 4  # the robots check, with its retries
+    assert "serverga ulanib bo‘lmadi: javob kutish vaqti tugadi (ConnectTimeout)" in str(first.value)
+    for path in ("/b", "/c", "/robots.txt"):
+        with pytest.raises(net.FetchFailed) as again:
+            client.get(f"https://down.test{path}")
+        assert "so‘rov yuborilmadi" in str(again.value)
+    assert len(calls) == 4  # no further attempt
+    assert client.get("https://up.test/a").content == b"ok"
+
+
+def test_a_slow_page_does_not_mark_the_host_down() -> None:
+    attempts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        attempts.append(request.url.path)
+        if request.url.path == "/slow":
+            raise httpx.ReadTimeout("read timed out", request=request)
+        return httpx.Response(200, content=b"ok")
+
+    client, _ = _client(handler, retries=1, min_interval_s=0.0)
+    with pytest.raises(net.FetchFailed) as info:
+        client.get("https://x.test/slow")
+    assert "server javobi kutilgan vaqtda kelmadi (ReadTimeout)" in str(info.value)
+    assert client.get("https://x.test/fast").content == b"ok"

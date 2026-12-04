@@ -42,8 +42,11 @@ export interface ExpectedEndPoint {
   endDate?: string | null
   /** The model's name and version, as the engine reports it. */
   model?: string | null
-  /** The window the model was fitted on. */
-  fitWindow?: { start: string; end: string } | null
+  /**
+   * The model's training: it ends at the base period (`end`) and covers `periods` grid periods before it. No start is
+   * served: the reference's fit_window.start is the event's own baseline, not where training begins (xray-dna).
+   */
+  training?: { end: string; periods: number | null } | null
 }
 
 export interface FactorSeries {
@@ -168,7 +171,7 @@ export interface NoteView {
   tags?: readonly { label: string; tone: 'neutral' | 'info' | 'success' | 'warning' }[]
 }
 
-export type FlowStepId = 'alert' | 'event' | 'hypotheses' | 'tests' | 'evidence' | 'missing' | 'next'
+type FlowStepId = 'alert' | 'event' | 'hypotheses' | 'tests' | 'evidence' | 'missing' | 'next'
 
 /** One step of the investigation flow (directive 09 §9) with its count from the APIs; null when not known yet. */
 export interface FlowStep {
@@ -221,7 +224,7 @@ export interface ReplayValueLike {
   observation_ids: readonly string[]
 }
 
-export interface ReplayEpisodeLike {
+interface ReplayEpisodeLike {
   episode_key: string
   series_key: string
   start_date: string
@@ -232,7 +235,7 @@ export interface ReplayEpisodeLike {
   status: 'ongoing' | 'closed'
 }
 
-export interface ReplaySignalLike {
+interface ReplaySignalLike {
   signal_key: string
   kind: string
   title: string

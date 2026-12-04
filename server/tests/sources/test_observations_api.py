@@ -12,8 +12,10 @@ from typing import Any
 import pytest
 from sqlalchemy import select, update
 
+from xray.contracts.retail import DATASETS as RETAIL_DATASETS
 from xray.core.objectstore import LocalObjectStore
 from xray.db.schema import ana
+from xray.modules.fiscal.mxik import DATASET_BY_SOURCE as FISCAL_DATASETS
 from xray.modules.observations import service as observations
 from xray.modules.regulatory import service as regulatory
 from xray.modules.regulatory.cli import reference_dir
@@ -25,6 +27,8 @@ from xray.warehouse.access import context_for, invalidate_cache
 from xray.warehouse.build import build_snapshot
 from xray.warehouse.contract import CONTRACT_VERSION
 
+# Datasets other modules' snapshot hooks register (warehouse/build/snapshot.py HOOKS)
+HOOK_DATASETS = (*RETAIL_DATASETS, *FISCAL_DATASETS.values())
 BASE = "/api/v1/observations"
 
 
@@ -108,6 +112,20 @@ def test_every_listed_combination_serves_a_series(client: Any, users: Any, snaps
                 body = r.json()
                 assert body["context"]["provenance"] == d["data_class"]
                 assert body["tables"][0]["name"] == "series"
+
+
+def test_demo_datasets_are_flagged(client: Any, users: Any, snapshot: str) -> None:
+    """Decision 53: the builder's demo datasets are listed with demo=true; observed datasets and the organizer's sample
+    are not."""
+    users.login(client, ["analyst"])
+    listed = {d["dataset_id"]: d for d in client.get(f"{BASE}/datasets").json()}
+    assert (
+        listed["demo_retail"]["demo"] is True
+        and listed["demo_retail"]["data_class"] == "synthetic_evaluation"
+    )
+    assert not any(d["demo"] for k, d in listed.items() if k != "demo_retail")
+    series = client.get(f"{BASE}/datasets", params={"data_class": "synthetic_evaluation"}).json()
+    assert {d["dataset_id"] for d in series if d["demo"]} == {"demo_retail"}
 
 
 def test_labels_are_latin_with_the_source_text_beside_them(client: Any, users: Any, snapshot: str) -> None:
@@ -265,9 +283,12 @@ def test_contract_2_4_tables_in_a_built_snapshot(snapshot: str) -> None:
         assert publication["narxstat_weekly"] == (2, "lower_bound")
         assert publication["siat_3780"] == (46, "observed")
         assert publication["uzex_monitoring"] == (0, "lower_bound")
+        # the sources' files; other modules' hook datasets (retail exports, fiscal receipts) keep their own records
         no_receipt = con.execute(
             "SELECT f.name FROM meta.source_files f ANTI JOIN meta.source_file_receipts r USING (file_id) "
             "WHERE f.dataset_id <> 'cbu_base_rate'"  # the base rate comes from reg.reference_rates, not a file row
+            " AND f.dataset_id NOT IN (SELECT unnest(?))",
+            [list(HOOK_DATASETS)],
         ).fetchall()
         assert no_receipt == []
         stated = con.execute(
@@ -344,6 +365,9 @@ def test_data_freshness_and_exchange_coverage(
         members = [d for d in out["datasets"] if d["data_class"] == data_class]
         assert (c["datasets"], c["rows"]) == (len(members), sum(d["rows"] for d in members))
         assert c["overdue"] == sum(1 for d in members if d["overdue"])
+    # decision 53: the builder's demo datasets are flagged, so screens can leave them out without naming ids
+    assert {k for k, d in ds.items() if d["demo"]} == {"demo_retail"}
+    assert ds["demo_retail"]["data_class"] == "synthetic_evaluation"
 
     cov = client.get("/api/v1/sources/exchange-coverage").json()
     assert (cov["snapshot_id"], cov["data_class"], cov["supported"]) == (snapshot, "observed_public", True)

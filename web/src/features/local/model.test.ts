@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decimalSign, decimalsEqual, isDecimal, normalizeDecimal, numberToDecimal, subtractDecimal } from './decimal'
 import { observationsResult, SOURCE_ROWS } from './fixtures.test-helpers'
-import { DIRECTION_MARK, ROUNDING_RULE, changeSpoken, exactText, formatChange, formatDayMonthUz, formatDayUz, formatPrice, formatWeekUz, linkText } from './format'
+import { DIRECTION_MARK, ROUNDING_RULE, changeSpoken, exactText, sourceText, formatChange, formatDayMonthUz, formatDayUz, formatPrice, formatWeekUz, linkText } from './format'
 import {
   LEVEL_CLASSES,
   benchmarkOf,
@@ -61,7 +61,10 @@ describe('format', () => {
     expect(formatChange('250')).toBe('+250')
     expect(formatChange('0')).toBe('0')
     expect(formatChange('-0.5')).toBe('−0,50')
-    expect(exactText('-83.333333333334')).toBe('−83.333333333334')
+    expect(exactText('-83.333333333334')).toBe('−83,333333333334')
+    expect(exactText('-83333.3333')).toBe('−83\u202f333,3333')
+    expect(exactText('13000')).toBe('13\u202f000')
+    expect(sourceText('-83.333333333334')).toBe('−83.333333333334')
     expect(ROUNDING_RULE).toContain('butun so‘mgacha')
   })
 

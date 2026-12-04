@@ -48,6 +48,7 @@ import {
   freshnessStatus,
   lastObservation,
   parseMonitoringParams,
+  sampleCases,
   seriesLabel,
   signalHref,
   surveillancePool,
@@ -248,6 +249,7 @@ function StatusStrip({
   const leadsQ = useSignals(canSignals && dataset ? leadsQuery(dataset) : null)
   const episodesQ = useEpisodes(dataset ? episodesQuery(dataset) : null)
   const casesQ = useOpenCaseCount(canCases)
+  const cases = sampleCases(casesQ.data)
   // Without a surveillance dataset (and not loading one) its two figures have no source to read.
   const noDataset = !dataset && !surveillancePending
   // Each surveillance figure names its data class and source: the organizer's sample carries the Kpi's own demo badge.
@@ -281,7 +283,16 @@ function StatusStrip({
         }
         demo={surveillance?.demo}
       />
-      {canCases && <Kpi label="Ochiq tekshiruvlar" {...countCell(casesQ)} unit="ta" meta="Sizga ko‘rinadiganlari" />}
+      {canCases && (
+        // Cases opened on the organizer's sample carry its label, as every figure read from it does.
+        <Kpi
+          label="Ochiq tekshiruvlar"
+          {...countCell(casesQ)}
+          unit="ta"
+          demo={cases.all}
+          meta={cases.count > 0 && !cases.all ? `Sizga ko‘rinadiganlari · ${cases.count} tasi namuna maʼlumot` : 'Sizga ko‘rinadiganlari'}
+        />
+      )}
       {dataFreshness && <OverdueKpi query={dataFreshness} />}
     </KpiStrip>
   )

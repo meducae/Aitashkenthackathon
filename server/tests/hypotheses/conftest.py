@@ -9,12 +9,12 @@ from pathlib import Path
 
 import duckdb
 import pytest
+from hypothesis_world import EventSpec, build_hypothesis_world
 
 from xray.contracts.hypotheses import EventOriginRef, HypothesisEvaluation
 from xray.modules.hypotheses import asof, context, engine, events
 from xray.modules.hypotheses.evaluators.base import RecordIn
 from xray.modules.hypotheses.registry import load_registry
-from xray.modules.hypotheses.testing import EventSpec, build_hypothesis_world
 from xray.modules.market_dna.testing import build_reference_snapshot
 
 REFERENCE_DIR = Path(__file__).resolve().parents[3] / "data" / "reference"

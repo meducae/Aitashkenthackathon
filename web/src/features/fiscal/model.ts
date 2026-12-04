@@ -56,7 +56,7 @@ export function stateLook(state: string): Look {
 /** Display order of reliability states: eligible first, then pending, held and closed. */
 export const STATE_ORDER: readonly string[] = Object.keys(STATE_LOOK)
 
-export type StateRole = 'eligible' | 'caution' | 'critical' | 'muted'
+type StateRole = 'eligible' | 'caution' | 'critical' | 'muted'
 
 /** Chart role of a state; whether it enters analysis comes from the server's `eligible` column, not from here. */
 export function stateRole(state: string, eligible: boolean): StateRole {
@@ -228,7 +228,7 @@ export function tashkentTime(text: string): string | null {
   return back.startsWith(`${m[1]}T${m[2]}:${m[3]}`) ? iso : null
 }
 
-export interface DraftCheck {
+interface DraftCheck {
   problems: string[] // block submission
   warnings: string[] // shown; the server records the matching integrity signal
 }

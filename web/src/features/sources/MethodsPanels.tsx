@@ -37,7 +37,7 @@ export function DocumentsPanel() {
   const state = queryState(docsQ, 'Me’yoriy hujjatlar', 'market.read')
   if (state) return state
   const docs = docsQ.data ?? []
-  if (!docs.length) return <p className={styles.muted}>Me’yoriy hujjatlar hali yuklanmagan (`xray regulatory load`).</p>
+  if (!docs.length) return <p className={styles.muted}>Me’yoriy hujjatlar hali yuklanmagan.</p>
   return (
     <div className={styles.stack}>
       <p className={styles.muted}>
@@ -136,8 +136,8 @@ export function MethodsPanel() {
   return (
     <div className={styles.stack}>
       <p className={styles.muted}>
-        Usullar va cheklovlar <RouterLink to="/manbalar?tab=usul">“Detektor usuli” bo‘limida</RouterLink>; ma’lumot qatlamlari va moslik
-        tekshiruvlari <code>docs/data</code> hisobotlarida.
+        Usullar va cheklovlar <RouterLink to="/manbalar?tab=usul">“Detektor usuli” bo‘limida</RouterLink>; to‘plamlar va sifat
+        tekshiruvlari <RouterLink to="/manbalar?tab=toplamlar">“To‘plamlar va sifat” bo‘limida</RouterLink>.
       </p>
       <Section level={3} title="Simulyatsiya parametrlari va ularning kelib chiqishi"
                description="Har bir qiymat: bevosita kuzatilgan, ma’lumotdan baholangan, tadqiqotdan olingan yoki ssenariy farazi.">

@@ -44,7 +44,7 @@ from sqlalchemy import Engine, or_, select, text
 
 from xray.core.errors import ApiError, Conflict, UnprocessableData
 from xray.core.objectstore import LocalObjectStore
-from xray.core.timeutil import tashkent_today
+from xray.core.timeutil import tashkent_today, utcnow
 from xray.db.schema import reg, src
 from xray.modules.ops.jobs import JobCancelled
 from xray.modules.sources import ingest
@@ -418,6 +418,27 @@ def _discovery(engine: Engine, cursor: dict[str, Any], config: dict[str, Any], t
     }
 
 
+ORPHANED_RUN_UZ = (
+    "Yuklash tugallanmadi: jarayon to‘xtab qolgan (masalan, server qayta ishga tushirilgan). "
+    "Keyingi yuklash boshlanganda yopildi."
+)
+
+
+def close_orphaned_runs(engine: Engine, source_id: str) -> int:
+    """Close as failed the runs of this source still marked running. Called while the source's advisory lock is held, so
+    none of them is alive: a fetch run commits its row at the start, and a process stopped mid-run (a restart) leaves
+    it running for ever. File ingests commit their run only when finished, so they are never seen here."""
+    with engine.begin() as conn:
+        closed = conn.execute(
+            src.ingestion_runs.update()
+            .where(src.ingestion_runs.c.source_id == source_id, src.ingestion_runs.c.status == "running")
+            .values(
+                status="failed", finished_at=utcnow(), error={"type": "orphaned", "message": ORPHANED_RUN_UZ}
+            )
+        ).rowcount
+    return int(closed or 0)
+
+
 def refresh(
     engine: Engine,
     source_id: str,
@@ -441,6 +462,7 @@ def refresh(
             lock.commit()
             if not acquired:
                 raise Conflict(f"Bu manba hozir yangilanmoqda: {source_id}.", code="refresh_running")
+            close_orphaned_runs(engine, source_id)
             return _refresh(
                 engine, source_id, client=client, job_id=job_id, triggered_by=triggered_by, today=today,
                 overrides=overrides, progress=progress, check_cancelled=check_cancelled,

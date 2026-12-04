@@ -146,8 +146,6 @@ REGIONS: tuple[Region, ...] = (
     ),
 )
 
-BY_UZ = {r.uz: r for r in REGIONS}
-BY_RU = {r.ru: r for r in REGIONS}
 BY_ID = {r.id: r for r in REGIONS}
 _APOSTROPHES = re.compile("[‘’ʻʼ`´']")
 

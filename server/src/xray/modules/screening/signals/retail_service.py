@@ -37,7 +37,6 @@ from xray.modules.screening.signals import retail_sync
 from xray.modules.screening.signals.common import DatasetInfo, col, data_context, require_dataset, table
 from xray.modules.screening.signals.grouping import Thresholds
 
-SERVICE_NAME = "retail_synchronization"
 PATH = "/analysis/retail-synchronization"
 PERMISSION = "signals.read"
 KIND = "screening.retail_synchronization"

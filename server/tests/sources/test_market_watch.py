@@ -188,8 +188,11 @@ def test_scope_and_gaps(client: Any, users: Any, snapshot: str) -> None:
     chosen = client.get(f"{BASE}/market-watch", params={"dataset_id": upload}).json()
     assert _rows(chosen) and {r["dataset_id"] for r in _rows(chosen)} == {upload}
     assert chosen["default_dataset_id"] == upload and not any(r["primary"] for r in _rows(chosen))
-    # synthetic origin: no observed row, and the organizer's sample is not in this test build
-    assert _rows(client.get(f"{BASE}/market-watch", params={"origin": "synthetic"}).json()) == []
+    # synthetic origin: no observed row, and the organizer's sample is not in this test build; the generated demo
+    # datasets (decision 53) are their own group
+    synthetic = _rows(client.get(f"{BASE}/market-watch", params={"origin": "synthetic"}).json())
+    assert [r for r in synthetic if r["group"] != "demo"] == []
+    assert all(r["data_class"] == "synthetic_evaluation" for r in synthetic)
 
 
 def test_providers_fill_only_their_fields_and_never_break_the_view(snapshot: str, monkeypatch: Any) -> None:

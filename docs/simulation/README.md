@@ -75,3 +75,18 @@ uv run python -m xray.modules.simulation.benchmark [--detectors all] [--out FILE
   agent model.
 - **Signals are leads.** A flagged pair, group or repetition is a statistical pattern for an analyst to review, not
   evidence of an agreement.
+
+## Next stage
+
+Not built; each is named here so that nothing reads as finished.
+- **Promotion, availability and substitution shocks.** A scenario takes the twelve shock targets of `ScenarioSpecV1`
+  (`server/src/xray/contracts/simulation.py`); these three are not among them.
+- **Market DNA in the engine.** The engine does not read the `market_dna` profiles. Its behaviour comes from the
+  calibrated set and stated assumptions.
+- **Per-district `/paths`.** `/paths` has one path per product. Per-district paths exist only in `/results`, as the
+  `region_paths` table for the virtual districts V-1..V-11.
+- **A per-period detector-response time axis.** The evaluation measures each matched event's detection delay
+  (`detection_delay_days`), not detector response by period.
+- **More detector evaluation on the server:** a development-split evaluation, a robustness sweep and the harder
+  mechanisms (DETECTORS_AND_EVALUATION.md, "Measured results").
+- **The exchange target** (`exchange_daily_moves`), once the open-window archive holds the 30 moves it needs.

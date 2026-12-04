@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useAgents, useCalibrationRun, useCards, useCompare, useConsumerImpact, useParameters, useRunResults, useRuns } from './api'
+import { useAgents, useCalibrationRun, useCompare, useConsumerImpact, useParameters, useRunResults, useRuns } from './api'
 import { BASELINE_RUN, CALIBRATION_ID, SCENARIO_RUN, stubApi } from './fixtures.test-helpers'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -20,7 +20,6 @@ function Artefacts() {
   useCompare(BASELINE_RUN, SCENARIO_RUN, 'week')
   useConsumerImpact(SCENARIO_RUN, 'total')
   useAgents(SCENARIO_RUN)
-  useCards(SCENARIO_RUN)
   useCalibrationRun(CALIBRATION_ID)
   return null
 }
@@ -47,7 +46,6 @@ describe('simulator reads under StrictMode (§17)', () => {
         'POST /simulation/compare',
         `GET /simulation/runs/${SCENARIO_RUN}/consumer-impact`,
         `GET /simulation/runs/${SCENARIO_RUN}/agents`,
-        `GET /simulation/runs/${SCENARIO_RUN}/cards`,
         `GET /calibration/runs/${CALIBRATION_ID}`,
       ].sort(),
     )

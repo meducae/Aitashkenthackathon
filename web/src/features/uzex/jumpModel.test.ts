@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { episode, row } from './fixtures.test-helpers'
-import { addDays, focusEpisodes, formatDayRange, jumpHref, jumpTitle, jumpWindow, latestObserved, panelSeries, sharedPriceRange } from './jumpModel'
+import { addDays, explanationHref, focusEpisodes, formatDayRange, jumpHref, jumpTitle, jumpWindow, latestObserved, panelSeries, sharedPriceRange } from './jumpModel'
 
 describe('jump model', () => {
   it('writes the chosen days the Uzbek way', () => {
@@ -61,5 +61,47 @@ describe('jump model', () => {
     expect(range.max).toBeGreaterThan(1200)
     expect(sharedPriceRange([row({ cells: [] })])).toBeNull()
     expect(latestObserved([a, b])).toBe('2024-01-09')
+  })
+})
+
+describe('explanationHref (GAPS 04.5)', () => {
+  it('prefills dna’s request page with the episode’s dataset, product, enterprise, price type and window', () => {
+    const href = explanationHref({
+      dataset_id: 'uzex_monitoring',
+      product_key: 'sugar~t',
+      entity_id: 'E-1',
+      price_type: 'range_min',
+      start_date: '2026-10-01',
+      end_date: '2026-10-09',
+      data_class: 'observed_public',
+    })
+    const url = new URL(href, 'http://x')
+    expect(url.pathname).toBe('/narx-izohi')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      dataset: 'uzex_monitoring',
+      product: 'sugar~t',
+      entity: 'E-1',
+      price_type: 'range_min',
+      start: '2026-10-01',
+      end: '2026-10-09',
+    })
+  })
+
+  it('keeps the synthetic mode for the organizer’s sample and leaves out what the item lacks', () => {
+    const url = new URL(
+      explanationHref({
+        dataset_id: 'uzex_registry_sample',
+        product_key: 'urea',
+        entity_id: null,
+        price_type: null,
+        start_date: '2026-10-01',
+        end_date: '2026-10-02',
+        data_class: 'synthetic_evaluation',
+      }),
+      'http://x',
+    )
+    expect(url.searchParams.get('eval')).toBe('1')
+    expect(url.searchParams.has('entity')).toBe(false)
+    expect(url.searchParams.has('price_type')).toBe(false)
   })
 })

@@ -14,7 +14,7 @@ import statistics
 from dataclasses import dataclass
 from datetime import date, timedelta
 from math import exp
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy import Connection, RowMapping, select
@@ -28,6 +28,7 @@ from xray.contracts.hypotheses import (
     EvidenceItem,
     ExpectedMovement,
     ExpectedPathPoint,
+    FactorClass,
     FactorPoint,
     MarketEvent,
     ModelReference,
@@ -194,7 +195,7 @@ def _factors(
                 date=r[0],
                 factor=str(role),
                 label_uz=LABELS.get(str(role), str(role)),
-                factor_class=classes.get(str(role), "external"),  # type: ignore[arg-type]
+                factor_class=cast(FactorClass, classes.get(str(role), "external")),
                 value=float(r[1]),
                 unit=str(r[2]),
                 dataset_id=str(r[3]),

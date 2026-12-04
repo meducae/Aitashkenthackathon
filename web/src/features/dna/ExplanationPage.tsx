@@ -23,7 +23,6 @@ import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import { FactorWaterfallBlock, ObservedExpectedBlock, fromExplanation } from '../hypotheses/blocks'
 import { HypothesisEntry } from '../hypotheses/entry'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
-import { OBSERVED_FAMILY, type DataClass } from '../shared/dataClass'
 import { isForbidden, useExplanation, useObservationDatasets, type ExplanationOut } from './api'
 import {
   benchmarkView,
@@ -33,10 +32,11 @@ import {
   logToPct,
   missingEvidence,
   modelCheck,
+  runObserved,
+  runShown,
   VERDICT_LABEL,
   type ComparisonRow,
 } from './explanation'
-import { classAllowed } from './model'
 import styles from './DnaPage.module.css'
 
 const pct = (value: number | null | undefined, decimals = 1) => (value == null ? '—' : formatPercent(value, decimals))
@@ -215,7 +215,7 @@ function Comparison({ ex, rows }: { ex: ExplanationOut; rows: ComparisonRow[] })
           : 'Bir xil xronologik tekshiruv nuqtalarida omillar modeli oddiy modellar bilan solishtirildi.'}
       </p>
       <div className={styles.tableScroll}>
-        <table className={styles.table}>
+        <table className={`${styles.table} ${styles.compare}`}>
           <caption className={styles.srOnly}>Modellar taqqoslovi</caption>
           <thead>
             <tr>
@@ -286,8 +286,10 @@ export default function ExplanationPage() {
   const datasetsQ = useObservationDatasets() // the run's dataset, for the source its terms require (decision 54)
   const ex = runQ.data
   const back = `/narx-izohi${synthetic ? '?eval=1' : ''}`
-  const shown = ex !== undefined && classAllowed(ex.context.provenance, synthetic)
-  const who = ex && shown ? (ex.entity_label ?? 'Bozor medianasi') : ''
+  // The run's class is its output class: estimated_parameters for a run on observed prices.
+  const shown = ex !== undefined && runShown(ex.context.provenance, synthetic) && !ex.context.demo
+  // A run without a unit explains the market series (the server's «bozor qatori»): a published average or the units' median.
+  const who = ex && shown ? (ex.entity_label ?? 'Bozor qatori') : ''
 
   useEffect(() => {
     document.title = who ? `${who}: narx izohi` : 'Narx izohi'
@@ -334,11 +336,15 @@ export default function ExplanationPage() {
       <div className={styles.page}>
         {crumbs}
         <PageHeader title="Narx izohi" />
-        {dataClass === 'synthetic_evaluation' ? (
+        {ex.context.demo ? (
+          <Notice tone="warning" title="Bu bo‘limda ko‘rsatilmaydi">
+            Sintetik demo maʼlumotlar faqat simulyatsiya va baholashda ishlatiladi.
+          </Notice>
+        ) : dataClass === 'synthetic_evaluation' ? (
           <Notice tone="warning" title="Sintetik baholash maʼlumoti">
             Bu izoh faqat baholash rejimida ko‘rsatiladi. <Link href={`${run}?eval=1`}>Baholash rejimida ochish</Link>
           </Notice>
-        ) : OBSERVED_FAMILY.has(dataClass as never) ? (
+        ) : runObserved(dataClass) ? (
           <Notice tone="warning" title="Kuzatilgan maʼlumot">
             Baholash rejimida faqat sintetik namuna ko‘rsatiladi. <Link href={run}>Kuzatilgan narxlar bilan ochish</Link>
           </Notice>
@@ -352,6 +358,9 @@ export default function ExplanationPage() {
     )
   }
 
+  const runDataset = datasetsQ.data?.find((d) => d.dataset_id === ex.context.dataset_id)
+  // The product as the dataset names it; the key only until the datasets arrive (or for a product they no longer list).
+  const product = runDataset?.product_keys.find((p) => p.product_key === ex.product_key)?.label ?? ex.product_key
   const caseId = params.get('case')
   const main = ex.path.length > 0 || ex.decomposition_valid
   const hypotheses = caseId ? (
@@ -359,7 +368,7 @@ export default function ExplanationPage() {
   ) : (
     <HypothesisEntry
       scope={{
-        title: `${who} · ${ex.product_key}: narx izohi`,
+        title: `${who} · ${product}: narx izohi`,
         summary: `${who} narxining ${formatDate(ex.event_start)} – ${formatDate(ex.event_end)} o‘zgarishi bo‘yicha raqobatlashuvchi izohlarni tekshirish.`,
         dataset_id: ex.context.dataset_id,
         product_key: ex.product_key,
@@ -375,7 +384,7 @@ export default function ExplanationPage() {
       {crumbs}
       <PageHeader
         title={`${who}: narx izohi`}
-        eyebrow={`${ex.product_key} · ${formatDate(ex.event_start)} – ${formatDate(ex.event_end)}`}
+        eyebrow={`${product} · ${formatDate(ex.event_start)} – ${formatDate(ex.event_end)}`}
         actions={hypotheses}
       />
       <p className={styles.meta}>
@@ -384,7 +393,7 @@ export default function ExplanationPage() {
         <span>{ex.context.dataset_label}</span>
         {ex.unit_label && <span>narx birligi: {ex.unit_label}</span>}
         {/* The source's link only for its own observations: the organizer's synthetic sample is not uzex.uz data. */}
-        <SourceLink url={OBSERVED_FAMILY.has(dataClass as DataClass) ? datasetsQ.data?.find((d) => d.dataset_id === ex.context.dataset_id)?.source_url : null} />
+        <SourceLink url={runObserved(dataClass) ? runDataset?.source_url : null} />
       </p>
       <NonObservedNotice value={dataClass} datasetLabel={ex.context.dataset_label} />
       <KeyFigures ex={ex} />

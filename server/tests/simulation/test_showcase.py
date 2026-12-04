@@ -119,6 +119,34 @@ def test_showcase_is_calibrated_reproducible_and_findable(client, users, engine,
     made = client.get(f"{API}/simulation/runs", params={"evaluation": True, "limit": 200}).json()["items"]
     assert made and all("evaluation_job_id" in r["summary"] for r in made)
 
+    # one unit per run: the showcase records so‘m/kg in its summary; an evaluation run records none and takes it from
+    # the price level its parameter set gives sugar. Quantities follow (kg); the numbers are unchanged.
+    def price_units(run_id: str) -> tuple[set[str], str]:
+        tables = {
+            t["name"]: t for t in client.get(f"{API}/simulation/runs/{run_id}/results").json()["tables"]
+        }
+        units = {c["name"]: c.get("unit") for c in tables["price_paths"]["columns"]}
+        return {units["price_wavg"], units["price_wavg_lo"], units["price_p90"]}, units["sales"]
+
+    assert "unit" not in made[0]["summary"]
+    for run_id in (scenario_run, made[0]["id"]):
+        assert price_units(run_id) == ({"so‘m/kg"}, "kg")
+    impact = client.get(
+        f"{API}/simulation/runs/{scenario_run}/consumer-impact", params={"group_by": "total"}
+    ).json()
+    assert {f["name"]: f["unit"] for f in impact["facts"]}["per_unit_diff"] == "so‘m/kg"
+    assert impact["quality"]["coverage"]["intervals"]["per_unit_diff"]["unit"] == "so‘m/kg"
+    differences = client.post(
+        f"{API}/simulation/compare",
+        json={
+            "baseline_run_id": first["runs"]["baseline"]["id"],
+            "scenario_run_id": scenario_run,
+            "freq": "week",
+        },
+    ).json()
+    units = {c["name"]: c.get("unit") for t in differences["tables"] for c in t["columns"]}
+    assert units["price_baseline"] == units["diff"] == "so‘m/kg"
+
     paths = _paths(client, scenario_run)
     assert paths[0][2] == pytest.approx(level["estimate"], rel=0.15)  # the run starts at the calibrated level
     calib = client.get(f"{API}/calibration/runs/{first['calibration_run_id']}").json()

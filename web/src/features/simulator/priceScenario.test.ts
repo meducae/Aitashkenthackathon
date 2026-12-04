@@ -8,8 +8,10 @@ import {
   changedEntities,
   changedInput,
   eligibleDatasets,
+  NO_UNIT_UZ,
   prefillFromSearch,
   scenarioChart,
+  unitOf,
   type EntityRow,
   type Inputs,
   type ObservationDataset,
@@ -159,5 +161,25 @@ describe('scenario chart (chart.v1, series role scenario)', () => {
     expect(hasScenario).toBe(false)
     expect(descriptor.series.map((s) => s.role)).toEqual(['primary'])
     expect(table.rows.some((r) => r[0] === AFTER_ONE_MONTH)).toBe(false)
+  })
+})
+
+describe('a price published without a unit (uzex.uz lot prices)', () => {
+  it('reads the server\'s `unknown` as no unit, never as a unit to print', () => {
+    expect(unitOf('unknown')).toBeNull()
+    expect(unitOf('Unknown ')).toBeNull()
+    expect(unitOf('')).toBeNull()
+    expect(unitOf(null)).toBeNull()
+    expect(unitOf('so‘m/kg')).toBe('so‘m/kg')
+  })
+
+  it('prints «birlik ko‘rsatilmagan» where the chart prints a unit', () => {
+    const lookback = {
+      name: 'lookback',
+      columns: [{ name: 'obs_date' }, { name: 'price' }],
+      rows: [['2026-11-30', 378_182]],
+    } as unknown as Parameters<typeof scenarioChart>[0]
+    const { table } = scenarioChart(lookback, { ...row('S-1', 378_182), unit: null }, 'S-1', 'x')
+    expect(table.columns.filter((c) => c.role === 'measure').map((c) => c.unit)).toEqual([NO_UNIT_UZ, NO_UNIT_UZ])
   })
 })

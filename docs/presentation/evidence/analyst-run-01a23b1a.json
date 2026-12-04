@@ -1,0 +1,1559 @@
+{
+ "run": {
+  "id": "01a23b1a-73a9-76f5-b287-c1789c348264",
+  "session_id": "01a23b1a-720a-79f6-9282-16b6c0d3d7fe",
+  "turn_id": "01a23b1a-73a9-7217-acc9-ccf7ac851ee1",
+  "mode": "standard",
+  "model": "claude-sonnet-5-5",
+  "status": "succeeded",
+  "started_at": "2026-12-03T08:51:59.017634Z",
+  "first_output_at": "2026-12-03T08:52:21.250317Z",
+  "finished_at": "2026-12-03T08:52:24.103741Z",
+  "tool_call_count": 2,
+  "usage": {
+   "input_tokens": 10,
+   "output_tokens": 1468,
+   "cache_read_tokens": 55023,
+   "cache_write_tokens": 22319,
+   "estimated_cost_usd": 0.075999
+  },
+  "error_category": null,
+  "error_detail": null,
+  "cancel_reason": null,
+  "stages": {}
+ },
+ "question": "uzex.uz haftalik birja kotirovkasida shakar (TS-2) narxi 2026-10-05 – 2026-11-16 davrda qanday o‘zgardi?",
+ "number_check": "Raqamlar tekshiruvi: javob bloklaridagi har bir raqam keltirilgan natijalarda, yozilgan aniqlikda borligi tekshirilgan. Bu moslik tekshiruvi, tasdiq emas: raqam qaysi sotuvchi yoki davrga tegishli ekanini natijalardan tekshiring.",
+ "blocks": [
+  {
+   "refs": [
+    {
+     "path": "column.value.first",
+     "result_id": "01a23b1a-ae9c-71b9-9a3d-f4f2b8ebc2ba"
+    },
+    {
+     "path": "column.value.last",
+     "result_id": "01a23b1a-ae9c-71b9-9a3d-f4f2b8ebc2ba"
+    },
+    {
+     "path": "facts.periods_with_data",
+     "result_id": "01a23b1a-ae9c-71b9-9a3d-f4f2b8ebc2ba"
+    }
+   ],
+   "text": "uzex.uz haftalik kotirovkasida shakar (TS-2) narxi deyarli o‘zgarmadi: birinchi kuzatuv (2026-10-19) 11 895 000, oxirgisi (2026-11-16) 11 920 000. Bu taxminan 0,2 % ga oshish. 7 haftadan faqat 4 tasida kuzatuv bor.",
+   "type": "summary"
+  },
+  {
+   "type": "chart",
+   "chart": {
+    "table": "series",
+    "title": "Shakar (TS-2) birja kotirovkasi, haftalik",
+    "units": {},
+    "series": [
+     {
+      "axis": "left",
+      "band": null,
+      "kind": "line",
+      "role": "primary",
+      "label": "Birja kotirovkasi",
+      "group_by": null,
+      "y_column": "value"
+     }
+    ],
+    "x_axis": {
+     "label": null,
+     "scale": "time",
+     "column": "period",
+     "zero_based": null
+    },
+    "y_axes": [
+     {
+      "label": null,
+      "scale": "linear",
+      "column": "value",
+      "zero_based": null
+     }
+    ],
+    "filters": {},
+    "chart_id": "01a23b1a-ca91-7119-b367-c4cec77d47a7",
+    "currency": "UZS",
+    "chart_type": "line",
+    "dataset_id": "uzex_weekly_quotes",
+    "annotations": [],
+    "description": null,
+    "analysis_run_id": "01a23b1a-73a9-76f5-b287-c1789c348264",
+    "query_result_id": "01a23b1a-ae9c-71b9-9a3d-f4f2b8ebc2ba",
+    "protocol_version": "chart.v1",
+    "source_references": [
+     {
+      "table": "obs.price_observations",
+      "filters": {
+       "date_to": "2026-11-16",
+       "date_from": "2026-10-05",
+       "dataset_id": "uzex_weekly_quotes",
+       "price_type": "exchange_quote",
+       "product_key": "sugar~ee79ebe7"
+      },
+      "method_id": "observations.series",
+      "dataset_id": "uzex_weekly_quotes",
+      "period_end": "2026-11-16",
+      "provenance": "observed_public",
+      "snapshot_id": "snp_20261203T082107_8e42ed",
+      "period_start": "2026-10-05",
+      "source_files": [
+       {
+        "name": "weekly_quotes_114_p8.html",
+        "sha256": "26de08667f48e1e738f840ade8b41dcfdfe9d4f0d911daf46ed95f6ddc2829e3",
+        "file_id": "01a23afd-f367-7d63-a88a-37311bc4b77f"
+       },
+       {
+        "name": "weekly_quotes_110_p9.html",
+        "sha256": "c59a618cec25927a65a891d919786c0f46778ffc2b61bfe64156879429513e6d",
+        "file_id": "01a23afd-f5e2-7526-9ad9-feaabcb58e73"
+       },
+       {
+        "name": "weekly_quotes_106_p9.html",
+        "sha256": "dfcb940a56f71a06c842015b4b4b40e58db51dc09b6777bf1cd4eeac560380f3",
+        "file_id": "01a23afd-f890-7f2c-ae99-d26d00d1daf5"
+       },
+       {
+        "name": "weekly_quotes_102_p9.html",
+        "sha256": "644a26315004a7aae8573ff4dd04d0ad45b886869876056fbf063fcd85289cf8",
+        "file_id": "01a23afd-fb25-7e36-a1e5-75a946eb9f17"
+       }
+      ],
+      "method_version": "1.0",
+      "observation_ids": [
+       "domestic:shakarts2toifali:2026-10-19:exchange_quote",
+       "domestic:shakarts2toifali:2026-11-02:exchange_quote",
+       "domestic:shakarts2toifali:2026-11-09:exchange_quote",
+       "domestic:shakarts2toifali:2026-11-16:exchange_quote"
+      ],
+      "observation_count": 4,
+      "observation_ids_truncated": false
+     }
+    ],
+    "aggregation_method": null,
+    "data_quality_notes": [
+     "Manba narx birligini ko‘rsatmaydi (birlik ko‘rsatilmagan); birlik taxmin qilinmagan.",
+     "Mahsulot darajasi: har bir davrda har bir subyektning qiymati (davrdagi kuzatuvlari medianasi), so‘ng subyektlar bo‘yicha mediana; subyektlar soni ko‘rsatilgan.",
+     "E’lon qilingan birja kotirovkasi: manba bu taklif narximi yoki bitim narximi ekanini ko‘rsatmaydi."
+    ],
+    "benchmark_reference": null,
+    "export_configuration": {
+     "formats": [
+      "csv",
+      "json",
+      "png"
+     ]
+    }
+   }
+  },
+  {
+   "refs": [
+    {
+     "path": "column.value.min",
+     "result_id": "01a23b1a-ae9c-71b9-9a3d-f4f2b8ebc2ba"
+    },
+    {
+     "path": "column.value.max",
+     "result_id": "01a23b1a-ae9c-71b9-9a3d-f4f2b8ebc2ba"
+    },
+    {
+     "path": "facts.observations",
+     "result_id": "01a23b1a-ae9c-71b9-9a3d-f4f2b8ebc2ba"
+    }
+   ],
+   "type": "evidence",
+   "title": null,
+   "sources": [
+    {
+     "table": "obs.price_observations",
+     "filters": {
+      "date_to": "2026-11-16",
+      "date_from": "2026-10-05",
+      "dataset_id": "uzex_weekly_quotes",
+      "price_type": "exchange_quote",
+      "product_key": "sugar~ee79ebe7"
+     },
+     "method_id": "observations.series",
+     "dataset_id": "uzex_weekly_quotes",
+     "period_end": "2026-11-16",
+     "provenance": "observed_public",
+     "snapshot_id": "snp_20261203T082107_8e42ed",
+     "period_start": "2026-10-05",
+     "source_files": [
+      {
+       "name": "weekly_quotes_114_p8.html",
+       "sha256": "26de08667f48e1e738f840ade8b41dcfdfe9d4f0d911daf46ed95f6ddc2829e3",
+       "file_id": "01a23afd-f367-7d63-a88a-37311bc4b77f"
+      },
+      {
+       "name": "weekly_quotes_110_p9.html",
+       "sha256": "c59a618cec25927a65a891d919786c0f46778ffc2b61bfe64156879429513e6d",
+       "file_id": "01a23afd-f5e2-7526-9ad9-feaabcb58e73"
+      },
+      {
+       "name": "weekly_quotes_106_p9.html",
+       "sha256": "dfcb940a56f71a06c842015b4b4b40e58db51dc09b6777bf1cd4eeac560380f3",
+       "file_id": "01a23afd-f890-7f2c-ae99-d26d00d1daf5"
+      },
+      {
+       "name": "weekly_quotes_102_p9.html",
+       "sha256": "644a26315004a7aae8573ff4dd04d0ad45b886869876056fbf063fcd85289cf8",
+       "file_id": "01a23afd-fb25-7e36-a1e5-75a946eb9f17"
+      }
+     ],
+     "method_version": "1.0",
+     "observation_ids": [
+      "domestic:shakarts2toifali:2026-10-19:exchange_quote",
+      "domestic:shakarts2toifali:2026-11-02:exchange_quote",
+      "domestic:shakarts2toifali:2026-11-09:exchange_quote",
+      "domestic:shakarts2toifali:2026-11-16:exchange_quote"
+     ],
+     "observation_count": 4,
+     "observation_ids_truncated": false
+    }
+   ]
+  },
+  {
+   "text": "Oktyabr oyining uchta haftasida (boshlang‘ich, ikkinchi va yakuniy hafta) kuzatuv yo‘q: bo‘sh qiymat «o‘zgarmadi» degani emas. Har davrda bitta subyekt kuzatuvi bor. Manba birlikni ko‘rsatmaydi va bu taklif narxi yoki bitim narxi ekani noma’lum. Bu birja (ulgurji) kotirovkasi, chakana narx emas.",
+   "type": "limitation",
+   "severity": "material",
+   "missing_prerequisite": null
+  }
+ ],
+ "results": [
+  {
+   "result_id": "01a23b1a-a5e7-73a0-884d-ef205bc8be73",
+   "tool": "list_available_datasets",
+   "dataset_id": "catalog:aggregated_observations",
+   "dataset_label": "Snapshotdagi to‘plamlar (Agregat kuzatuv)",
+   "provenance": "aggregated_observations",
+   "snapshot_id": "snp_20261203T082107_8e42ed",
+   "params": {
+    "query": "shakar",
+    "data_class": null
+   },
+   "columns": [
+    {
+     "name": "dataset_id",
+     "type": "string",
+     "role": "identifier",
+     "label_uz": "To‘plam",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Nomi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "market_type",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Bozor turi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "entity_level",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Daraja",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "geography",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Hudud darajasi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "freq",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Chastota",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "price_types",
+     "type": "string",
+     "role": "annotation",
+     "label_uz": "Narx turlari",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "unit",
+     "type": "string",
+     "role": "annotation",
+     "label_uz": "Birlik",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "coverage_start",
+     "type": "date",
+     "role": "dimension",
+     "label_uz": "Boshlanishi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "coverage_end",
+     "type": "date",
+     "role": "dimension",
+     "label_uz": "Tugashi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "product_count",
+     "type": "integer",
+     "role": "measure",
+     "label_uz": "Mahsulot kalitlari",
+     "unit": "kalit",
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "source_url",
+     "type": "string",
+     "role": "annotation",
+     "label_uz": "Manba",
+     "unit": null,
+     "currency": null,
+     "description": null
+    }
+   ],
+   "rows": [
+    [
+     "narxstat_weekly",
+     "narx.stat.uz: hudud va tuman o‘rtacha narxlari (haftalik)",
+     "retail",
+     "product",
+     "region",
+     "week",
+     "average_market, district_average",
+     "birliklar har xil: har bir qator o‘z birligida",
+     "2026-09-28",
+     "2026-11-23",
+     37,
+     "https://narx.stat.uz/data"
+    ],
+    [
+     "siat_3780",
+     "SIAT: Toshkent bozorlaridagi o‘rtacha narxlar (oylik)",
+     "retail",
+     "product",
+     "city",
+     "month",
+     "average_market",
+     "birliklar har xil: har bir qator o‘z birligida",
+     "2013-01-01",
+     "2026-10-01",
+     41,
+     "https://siat.stat.uz/data/3780/"
+    ]
+   ],
+   "row_count": 2,
+   "facts": {
+    "datasets": {
+     "name": "datasets",
+     "note": null,
+     "unit": "to‘plam",
+     "exact": false,
+     "value": 2,
+     "label_uz": "To‘plamlar"
+    },
+    "products_matched": {
+     "name": "products_matched",
+     "note": null,
+     "unit": "kalit",
+     "exact": false,
+     "value": 2,
+     "label_uz": "Mos mahsulot kalitlari"
+    }
+   },
+   "source_refs": [
+    {
+     "dataset_id": "narxstat_weekly",
+     "provenance": "aggregated_observations",
+     "snapshot_id": "snp_20261203T082107_8e42ed",
+     "table": "obs.price_observations",
+     "observation_ids": [],
+     "observation_count": 0,
+     "observation_ids_truncated": false,
+     "period_start": "2026-09-28",
+     "period_end": "2026-11-23",
+     "filters": {},
+     "method_id": null,
+     "method_version": null,
+     "source_files": []
+    },
+    {
+     "dataset_id": "siat_3780",
+     "provenance": "aggregated_observations",
+     "snapshot_id": "snp_20261203T082107_8e42ed",
+     "table": "obs.price_observations",
+     "observation_ids": [],
+     "observation_count": 0,
+     "observation_ids_truncated": false,
+     "period_start": "2013-01-01",
+     "period_end": "2026-10-01",
+     "filters": {},
+     "method_id": null,
+     "method_version": null,
+     "source_files": []
+    }
+   ],
+   "quality": {
+    "coverage": {},
+    "warnings": [],
+    "limitations": [],
+    "exclusion_reasons": {},
+    "eligible_observations": 0,
+    "excluded_observations": 0
+   },
+   "method": {
+    "version": "1",
+    "method_id": "analyst.dataset_catalog",
+    "parameters": {},
+    "requirements": {},
+    "description_uz": "Joriy snapshotdagi kuzatuv to‘plamlari (observations.datasets), sinf bo‘yicha."
+   },
+   "created_at": "2026-12-03T08:52:11.882133Z",
+   "kind": "analyst.dataset_catalog",
+   "title": "To‘plamlar (Agregat kuzatuv)",
+   "table": "datasets",
+   "eligibility": {
+    "eligible": true,
+    "reasons": [],
+    "requirements": {}
+   },
+   "truncated": false,
+   "demo": false,
+   "data_class_label": "Agregat kuzatuv"
+  },
+  {
+   "result_id": "01a23b1a-a5ef-797d-a6d0-b1520bfbd390",
+   "tool": "list_available_datasets",
+   "dataset_id": "catalog:aggregated_observations",
+   "dataset_label": "Snapshotdagi to‘plamlar (Agregat kuzatuv)",
+   "provenance": "aggregated_observations",
+   "snapshot_id": "snp_20261203T082107_8e42ed",
+   "params": {
+    "query": "shakar",
+    "data_class": null
+   },
+   "columns": [
+    {
+     "name": "dataset_id",
+     "type": "string",
+     "role": "identifier",
+     "label_uz": "To‘plam",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "product_key",
+     "type": "string",
+     "role": "identifier",
+     "label_uz": "Mahsulot kaliti",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Mahsulot",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "spec_label",
+     "type": "string",
+     "role": "annotation",
+     "label_uz": "Spetsifikatsiya",
+     "unit": null,
+     "currency": null,
+     "description": null
+    }
+   ],
+   "rows": [
+    [
+     "narxstat_weekly",
+     "sugar~25740219",
+     "Shakar",
+     "Shakar"
+    ],
+    [
+     "siat_3780",
+     "sugar~62e875a1",
+     "Shakar",
+     "Shakar"
+    ]
+   ],
+   "row_count": 2,
+   "facts": {
+    "datasets": {
+     "name": "datasets",
+     "note": null,
+     "unit": "to‘plam",
+     "exact": false,
+     "value": 2,
+     "label_uz": "To‘plamlar"
+    },
+    "products_matched": {
+     "name": "products_matched",
+     "note": null,
+     "unit": "kalit",
+     "exact": false,
+     "value": 2,
+     "label_uz": "Mos mahsulot kalitlari"
+    }
+   },
+   "source_refs": [
+    {
+     "dataset_id": "narxstat_weekly",
+     "provenance": "aggregated_observations",
+     "snapshot_id": "snp_20261203T082107_8e42ed",
+     "table": "obs.price_observations",
+     "observation_ids": [],
+     "observation_count": 0,
+     "observation_ids_truncated": false,
+     "period_start": "2026-09-28",
+     "period_end": "2026-11-23",
+     "filters": {},
+     "method_id": null,
+     "method_version": null,
+     "source_files": []
+    },
+    {
+     "dataset_id": "siat_3780",
+     "provenance": "aggregated_observations",
+     "snapshot_id": "snp_20261203T082107_8e42ed",
+     "table": "obs.price_observations",
+     "observation_ids": [],
+     "observation_count": 0,
+     "observation_ids_truncated": false,
+     "period_start": "2013-01-01",
+     "period_end": "2026-10-01",
+     "filters": {},
+     "method_id": null,
+     "method_version": null,
+     "source_files": []
+    }
+   ],
+   "quality": {
+    "coverage": {},
+    "warnings": [],
+    "limitations": [],
+    "exclusion_reasons": {},
+    "eligible_observations": 0,
+    "excluded_observations": 0
+   },
+   "method": {
+    "version": "1",
+    "method_id": "analyst.dataset_catalog",
+    "parameters": {},
+    "requirements": {},
+    "description_uz": "Joriy snapshotdagi kuzatuv to‘plamlari (observations.datasets), sinf bo‘yicha."
+   },
+   "created_at": "2026-12-03T08:52:11.882133Z",
+   "kind": "analyst.dataset_catalog",
+   "title": "Mahsulot kalitlari (Agregat kuzatuv)",
+   "table": "products",
+   "eligibility": {
+    "eligible": true,
+    "reasons": [],
+    "requirements": {}
+   },
+   "truncated": false,
+   "demo": false,
+   "data_class_label": "Agregat kuzatuv"
+  },
+  {
+   "result_id": "01a23b1a-a5f1-7d8f-b40f-80b7c39f9231",
+   "tool": "list_available_datasets",
+   "dataset_id": "catalog:observed_public",
+   "dataset_label": "Snapshotdagi to‘plamlar (Kuzatilgan · ochiq manba)",
+   "provenance": "observed_public",
+   "snapshot_id": "snp_20261203T082107_8e42ed",
+   "params": {
+    "query": "shakar",
+    "data_class": null
+   },
+   "columns": [
+    {
+     "name": "dataset_id",
+     "type": "string",
+     "role": "identifier",
+     "label_uz": "To‘plam",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Nomi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "market_type",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Bozor turi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "entity_level",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Daraja",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "geography",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Hudud darajasi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "freq",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Chastota",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "price_types",
+     "type": "string",
+     "role": "annotation",
+     "label_uz": "Narx turlari",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "unit",
+     "type": "string",
+     "role": "annotation",
+     "label_uz": "Birlik",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "coverage_start",
+     "type": "date",
+     "role": "dimension",
+     "label_uz": "Boshlanishi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "coverage_end",
+     "type": "date",
+     "role": "dimension",
+     "label_uz": "Tugashi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "product_count",
+     "type": "integer",
+     "role": "measure",
+     "label_uz": "Mahsulot kalitlari",
+     "unit": "kalit",
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "source_url",
+     "type": "string",
+     "role": "annotation",
+     "label_uz": "Manba",
+     "unit": null,
+     "currency": null,
+     "description": null
+    }
+   ],
+   "rows": [
+    [
+     "uzex_monitoring",
+     "uzex.uz narx darajalari (shartnoma bo‘yicha min/maks)",
+     "exchange",
+     "seller",
+     "national",
+     "day",
+     "range, range_min, range_max",
+     "birliklar har xil: har bir qator o‘z birligida",
+     "2026-11-05",
+     "2026-12-02",
+     277,
+     "https://uzex.uz/home/monitoring"
+    ],
+    [
+     "uzex_weekly_quotes",
+     "uzex.uz haftalik kotirovkalari (mahsulot darajasi)",
+     "exchange",
+     "product",
+     "national",
+     "week",
+     "exchange_quote",
+     "birliklar har xil: har bir qator o‘z birligida",
+     "2026-10-05",
+     "2026-11-16",
+     108,
+     "https://uzex.uz/WeeklyQuotes"
+    ]
+   ],
+   "row_count": 2,
+   "facts": {
+    "datasets": {
+     "name": "datasets",
+     "note": null,
+     "unit": "to‘plam",
+     "exact": false,
+     "value": 2,
+     "label_uz": "To‘plamlar"
+    },
+    "products_matched": {
+     "name": "products_matched",
+     "note": null,
+     "unit": "kalit",
+     "exact": false,
+     "value": 1,
+     "label_uz": "Mos mahsulot kalitlari"
+    }
+   },
+   "source_refs": [
+    {
+     "dataset_id": "uzex_monitoring",
+     "provenance": "observed_public",
+     "snapshot_id": "snp_20261203T082107_8e42ed",
+     "table": "obs.price_observations",
+     "observation_ids": [],
+     "observation_count": 0,
+     "observation_ids_truncated": false,
+     "period_start": "2026-11-05",
+     "period_end": "2026-12-02",
+     "filters": {},
+     "method_id": null,
+     "method_version": null,
+     "source_files": []
+    },
+    {
+     "dataset_id": "uzex_weekly_quotes",
+     "provenance": "observed_public",
+     "snapshot_id": "snp_20261203T082107_8e42ed",
+     "table": "obs.price_observations",
+     "observation_ids": [],
+     "observation_count": 0,
+     "observation_ids_truncated": false,
+     "period_start": "2026-10-05",
+     "period_end": "2026-11-16",
+     "filters": {},
+     "method_id": null,
+     "method_version": null,
+     "source_files": []
+    }
+   ],
+   "quality": {
+    "coverage": {},
+    "warnings": [],
+    "limitations": [],
+    "exclusion_reasons": {},
+    "eligible_observations": 0,
+    "excluded_observations": 0
+   },
+   "method": {
+    "version": "1",
+    "method_id": "analyst.dataset_catalog",
+    "parameters": {},
+    "requirements": {},
+    "description_uz": "Joriy snapshotdagi kuzatuv to‘plamlari (observations.datasets), sinf bo‘yicha."
+   },
+   "created_at": "2026-12-03T08:52:11.882133Z",
+   "kind": "analyst.dataset_catalog",
+   "title": "To‘plamlar (Kuzatilgan · ochiq manba)",
+   "table": "datasets",
+   "eligibility": {
+    "eligible": true,
+    "reasons": [],
+    "requirements": {}
+   },
+   "truncated": false,
+   "demo": false,
+   "data_class_label": "Kuzatilgan · ochiq manba"
+  },
+  {
+   "result_id": "01a23b1a-a5f4-70b4-b40a-e0496f2916e0",
+   "tool": "list_available_datasets",
+   "dataset_id": "catalog:observed_public",
+   "dataset_label": "Snapshotdagi to‘plamlar (Kuzatilgan · ochiq manba)",
+   "provenance": "observed_public",
+   "snapshot_id": "snp_20261203T082107_8e42ed",
+   "params": {
+    "query": "shakar",
+    "data_class": null
+   },
+   "columns": [
+    {
+     "name": "dataset_id",
+     "type": "string",
+     "role": "identifier",
+     "label_uz": "To‘plam",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "product_key",
+     "type": "string",
+     "role": "identifier",
+     "label_uz": "Mahsulot kaliti",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Mahsulot",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "spec_label",
+     "type": "string",
+     "role": "annotation",
+     "label_uz": "Spetsifikatsiya",
+     "unit": null,
+     "currency": null,
+     "description": null
+    }
+   ],
+   "rows": [
+    [
+     "uzex_weekly_quotes",
+     "sugar~ee79ebe7",
+     "Shakar (TS-2 toifali)",
+     "Shakar (TS-2 toifali)"
+    ]
+   ],
+   "row_count": 1,
+   "facts": {
+    "datasets": {
+     "name": "datasets",
+     "note": null,
+     "unit": "to‘plam",
+     "exact": false,
+     "value": 2,
+     "label_uz": "To‘plamlar"
+    },
+    "products_matched": {
+     "name": "products_matched",
+     "note": null,
+     "unit": "kalit",
+     "exact": false,
+     "value": 1,
+     "label_uz": "Mos mahsulot kalitlari"
+    }
+   },
+   "source_refs": [
+    {
+     "dataset_id": "uzex_monitoring",
+     "provenance": "observed_public",
+     "snapshot_id": "snp_20261203T082107_8e42ed",
+     "table": "obs.price_observations",
+     "observation_ids": [],
+     "observation_count": 0,
+     "observation_ids_truncated": false,
+     "period_start": "2026-11-05",
+     "period_end": "2026-12-02",
+     "filters": {},
+     "method_id": null,
+     "method_version": null,
+     "source_files": []
+    },
+    {
+     "dataset_id": "uzex_weekly_quotes",
+     "provenance": "observed_public",
+     "snapshot_id": "snp_20261203T082107_8e42ed",
+     "table": "obs.price_observations",
+     "observation_ids": [],
+     "observation_count": 0,
+     "observation_ids_truncated": false,
+     "period_start": "2026-10-05",
+     "period_end": "2026-11-16",
+     "filters": {},
+     "method_id": null,
+     "method_version": null,
+     "source_files": []
+    }
+   ],
+   "quality": {
+    "coverage": {},
+    "warnings": [],
+    "limitations": [],
+    "exclusion_reasons": {},
+    "eligible_observations": 0,
+    "excluded_observations": 0
+   },
+   "method": {
+    "version": "1",
+    "method_id": "analyst.dataset_catalog",
+    "parameters": {},
+    "requirements": {},
+    "description_uz": "Joriy snapshotdagi kuzatuv to‘plamlari (observations.datasets), sinf bo‘yicha."
+   },
+   "created_at": "2026-12-03T08:52:11.882133Z",
+   "kind": "analyst.dataset_catalog",
+   "title": "Mahsulot kalitlari (Kuzatilgan · ochiq manba)",
+   "table": "products",
+   "eligibility": {
+    "eligible": true,
+    "reasons": [],
+    "requirements": {}
+   },
+   "truncated": false,
+   "demo": false,
+   "data_class_label": "Kuzatilgan · ochiq manba"
+  },
+  {
+   "result_id": "01a23b1a-a5f6-7b0e-a6c5-8b37e27470a8",
+   "tool": "list_available_datasets",
+   "dataset_id": "catalog:synthetic_evaluation",
+   "dataset_label": "Snapshotdagi to‘plamlar (Sintetik baholash)",
+   "provenance": "synthetic_evaluation",
+   "snapshot_id": "snp_20261203T082107_8e42ed",
+   "params": {
+    "query": "shakar",
+    "data_class": null
+   },
+   "columns": [
+    {
+     "name": "dataset_id",
+     "type": "string",
+     "role": "identifier",
+     "label_uz": "To‘plam",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Nomi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "market_type",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Bozor turi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "entity_level",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Daraja",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "geography",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Hudud darajasi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "freq",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Chastota",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "price_types",
+     "type": "string",
+     "role": "annotation",
+     "label_uz": "Narx turlari",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "unit",
+     "type": "string",
+     "role": "annotation",
+     "label_uz": "Birlik",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "coverage_start",
+     "type": "date",
+     "role": "dimension",
+     "label_uz": "Boshlanishi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "coverage_end",
+     "type": "date",
+     "role": "dimension",
+     "label_uz": "Tugashi",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "product_count",
+     "type": "integer",
+     "role": "measure",
+     "label_uz": "Mahsulot kalitlari",
+     "unit": "kalit",
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "source_url",
+     "type": "string",
+     "role": "annotation",
+     "label_uz": "Manba",
+     "unit": null,
+     "currency": null,
+     "description": null
+    }
+   ],
+   "rows": [
+    [
+     "uzex_registry_sample",
+     "Sintetik baholash — tashkilotchi namunasi",
+     "exchange",
+     "seller",
+     "national",
+     "day",
+     "executed, initial_offered",
+     "birliklar har xil: har bir qator o‘z birligida",
+     "2022-01-03",
+     "2026-10-30",
+     178,
+     null
+    ]
+   ],
+   "row_count": 1,
+   "facts": {
+    "datasets": {
+     "name": "datasets",
+     "note": null,
+     "unit": "to‘plam",
+     "exact": false,
+     "value": 1,
+     "label_uz": "To‘plamlar"
+    },
+    "products_matched": {
+     "name": "products_matched",
+     "note": null,
+     "unit": "kalit",
+     "exact": false,
+     "value": 4,
+     "label_uz": "Mos mahsulot kalitlari"
+    }
+   },
+   "source_refs": [
+    {
+     "dataset_id": "uzex_registry_sample",
+     "provenance": "synthetic_evaluation",
+     "snapshot_id": "snp_20261203T082107_8e42ed",
+     "table": "obs.price_observations",
+     "observation_ids": [],
+     "observation_count": 0,
+     "observation_ids_truncated": false,
+     "period_start": "2022-01-03",
+     "period_end": "2026-10-30",
+     "filters": {},
+     "method_id": null,
+     "method_version": null,
+     "source_files": []
+    }
+   ],
+   "quality": {
+    "coverage": {},
+    "warnings": [],
+    "limitations": [],
+    "exclusion_reasons": {},
+    "eligible_observations": 0,
+    "excluded_observations": 0
+   },
+   "method": {
+    "version": "1",
+    "method_id": "analyst.dataset_catalog",
+    "parameters": {},
+    "requirements": {},
+    "description_uz": "Joriy snapshotdagi kuzatuv to‘plamlari (observations.datasets), sinf bo‘yicha."
+   },
+   "created_at": "2026-12-03T08:52:11.882133Z",
+   "kind": "analyst.dataset_catalog",
+   "title": "To‘plamlar (Sintetik baholash)",
+   "table": "datasets",
+   "eligibility": {
+    "eligible": true,
+    "reasons": [],
+    "requirements": {}
+   },
+   "truncated": false,
+   "demo": false,
+   "data_class_label": "Sintetik baholash"
+  },
+  {
+   "result_id": "01a23b1a-a5f8-7ee9-9330-67d460ffb839",
+   "tool": "list_available_datasets",
+   "dataset_id": "catalog:synthetic_evaluation",
+   "dataset_label": "Snapshotdagi to‘plamlar (Sintetik baholash)",
+   "provenance": "synthetic_evaluation",
+   "snapshot_id": "snp_20261203T082107_8e42ed",
+   "params": {
+    "query": "shakar",
+    "data_class": null
+   },
+   "columns": [
+    {
+     "name": "dataset_id",
+     "type": "string",
+     "role": "identifier",
+     "label_uz": "To‘plam",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "product_key",
+     "type": "string",
+     "role": "identifier",
+     "label_uz": "Mahsulot kaliti",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "role": "dimension",
+     "label_uz": "Mahsulot",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "spec_label",
+     "type": "string",
+     "role": "annotation",
+     "label_uz": "Spetsifikatsiya",
+     "unit": null,
+     "currency": null,
+     "description": null
+    }
+   ],
+   "rows": [
+    [
+     "uzex_registry_sample",
+     "sugar~05a8c43d",
+     "Shakar · ikki tomonlama auksion",
+     null
+    ],
+    [
+     "uzex_registry_sample",
+     "sugar~332cb7c5",
+     "Shakar · ikki tomonlama auksion",
+     null
+    ],
+    [
+     "uzex_registry_sample",
+     "sugar~8d8cc1a3",
+     "Shakar · ingliz auksioni",
+     null
+    ],
+    [
+     "uzex_registry_sample",
+     "sugar~d73afc36",
+     "Shakar · ingliz auksioni",
+     null
+    ]
+   ],
+   "row_count": 4,
+   "facts": {
+    "datasets": {
+     "name": "datasets",
+     "note": null,
+     "unit": "to‘plam",
+     "exact": false,
+     "value": 1,
+     "label_uz": "To‘plamlar"
+    },
+    "products_matched": {
+     "name": "products_matched",
+     "note": null,
+     "unit": "kalit",
+     "exact": false,
+     "value": 4,
+     "label_uz": "Mos mahsulot kalitlari"
+    }
+   },
+   "source_refs": [
+    {
+     "dataset_id": "uzex_registry_sample",
+     "provenance": "synthetic_evaluation",
+     "snapshot_id": "snp_20261203T082107_8e42ed",
+     "table": "obs.price_observations",
+     "observation_ids": [],
+     "observation_count": 0,
+     "observation_ids_truncated": false,
+     "period_start": "2022-01-03",
+     "period_end": "2026-10-30",
+     "filters": {},
+     "method_id": null,
+     "method_version": null,
+     "source_files": []
+    }
+   ],
+   "quality": {
+    "coverage": {},
+    "warnings": [],
+    "limitations": [],
+    "exclusion_reasons": {},
+    "eligible_observations": 0,
+    "excluded_observations": 0
+   },
+   "method": {
+    "version": "1",
+    "method_id": "analyst.dataset_catalog",
+    "parameters": {},
+    "requirements": {},
+    "description_uz": "Joriy snapshotdagi kuzatuv to‘plamlari (observations.datasets), sinf bo‘yicha."
+   },
+   "created_at": "2026-12-03T08:52:11.882133Z",
+   "kind": "analyst.dataset_catalog",
+   "title": "Mahsulot kalitlari (Sintetik baholash)",
+   "table": "products",
+   "eligibility": {
+    "eligible": true,
+    "reasons": [],
+    "requirements": {}
+   },
+   "truncated": false,
+   "demo": false,
+   "data_class_label": "Sintetik baholash"
+  },
+  {
+   "result_id": "01a23b1a-ae9c-71b9-9a3d-f4f2b8ebc2ba",
+   "tool": "get_observed_price_series",
+   "dataset_id": "uzex_weekly_quotes",
+   "dataset_label": "uzex.uz haftalik kotirovkalari (mahsulot darajasi)",
+   "provenance": "observed_public",
+   "snapshot_id": "snp_20261203T082107_8e42ed",
+   "params": {
+    "freq": "week",
+    "date_to": "2026-11-16",
+    "date_from": "2026-10-05",
+    "entity_id": null,
+    "dataset_id": "uzex_weekly_quotes",
+    "price_type": "exchange_quote",
+    "product_key": "sugar~ee79ebe7"
+   },
+   "columns": [
+    {
+     "name": "period",
+     "type": "date",
+     "role": "dimension",
+     "label_uz": "Davr",
+     "unit": null,
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "value",
+     "type": "decimal",
+     "role": "measure",
+     "label_uz": "Birja kotirovkasi (joriy narx)",
+     "unit": null,
+     "currency": "UZS",
+     "description": null
+    },
+    {
+     "name": "observations",
+     "type": "integer",
+     "role": "measure",
+     "label_uz": "Kuzatuvlar",
+     "unit": "kuzatuv",
+     "currency": null,
+     "description": null
+    },
+    {
+     "name": "entities",
+     "type": "integer",
+     "role": "measure",
+     "label_uz": "Subyektlar",
+     "unit": "subyekt",
+     "currency": null,
+     "description": null
+    }
+   ],
+   "rows": [
+    [
+     "2026-10-05",
+     null,
+     0,
+     0
+    ],
+    [
+     "2026-10-12",
+     null,
+     0,
+     0
+    ],
+    [
+     "2026-10-19",
+     "11895000",
+     1,
+     1
+    ],
+    [
+     "2026-10-26",
+     null,
+     0,
+     0
+    ],
+    [
+     "2026-11-02",
+     "11920000",
+     1,
+     1
+    ],
+    [
+     "2026-11-09",
+     "11920000",
+     1,
+     1
+    ],
+    [
+     "2026-11-16",
+     "11920000",
+     1,
+     1
+    ]
+   ],
+   "row_count": 7,
+   "facts": {
+    "periods": {
+     "name": "periods",
+     "note": null,
+     "unit": "davr",
+     "exact": false,
+     "value": 7,
+     "label_uz": "Davrlar"
+    },
+    "product": {
+     "name": "product",
+     "note": null,
+     "unit": null,
+     "exact": false,
+     "value": "Shakar",
+     "label_uz": "Mahsulot"
+    },
+    "observations": {
+     "name": "observations",
+     "note": null,
+     "unit": "kuzatuv",
+     "exact": false,
+     "value": 4,
+     "label_uz": "Kuzatuvlar"
+    },
+    "periods_with_data": {
+     "name": "periods_with_data",
+     "note": null,
+     "unit": "davr",
+     "exact": false,
+     "value": 4,
+     "label_uz": "Kuzatuvi bor davrlar"
+    }
+   },
+   "source_refs": [
+    {
+     "dataset_id": "uzex_weekly_quotes",
+     "provenance": "observed_public",
+     "snapshot_id": "snp_20261203T082107_8e42ed",
+     "table": "obs.price_observations",
+     "observation_ids": [
+      "domestic:shakarts2toifali:2026-10-19:exchange_quote",
+      "domestic:shakarts2toifali:2026-11-02:exchange_quote",
+      "domestic:shakarts2toifali:2026-11-09:exchange_quote",
+      "domestic:shakarts2toifali:2026-11-16:exchange_quote"
+     ],
+     "observation_count": 4,
+     "observation_ids_truncated": false,
+     "period_start": "2026-10-05",
+     "period_end": "2026-11-16",
+     "filters": {
+      "date_to": "2026-11-16",
+      "date_from": "2026-10-05",
+      "dataset_id": "uzex_weekly_quotes",
+      "price_type": "exchange_quote",
+      "product_key": "sugar~ee79ebe7"
+     },
+     "method_id": "observations.series",
+     "method_version": "1.0",
+     "source_files": [
+      {
+       "file_id": "01a23afd-f367-7d63-a88a-37311bc4b77f",
+       "name": "weekly_quotes_114_p8.html",
+       "sha256": "26de08667f48e1e738f840ade8b41dcfdfe9d4f0d911daf46ed95f6ddc2829e3"
+      },
+      {
+       "file_id": "01a23afd-f5e2-7526-9ad9-feaabcb58e73",
+       "name": "weekly_quotes_110_p9.html",
+       "sha256": "c59a618cec25927a65a891d919786c0f46778ffc2b61bfe64156879429513e6d"
+      },
+      {
+       "file_id": "01a23afd-f890-7f2c-ae99-d26d00d1daf5",
+       "name": "weekly_quotes_106_p9.html",
+       "sha256": "dfcb940a56f71a06c842015b4b4b40e58db51dc09b6777bf1cd4eeac560380f3"
+      },
+      {
+       "file_id": "01a23afd-fb25-7e36-a1e5-75a946eb9f17",
+       "name": "weekly_quotes_102_p9.html",
+       "sha256": "644a26315004a7aae8573ff4dd04d0ad45b886869876056fbf063fcd85289cf8"
+      }
+     ]
+    }
+   ],
+   "quality": {
+    "coverage": {
+     "periods": 7,
+     "calendar_basis": null,
+     "periods_with_data": 4
+    },
+    "warnings": [],
+    "limitations": [
+     "Manba narx birligini ko‘rsatmaydi (birlik ko‘rsatilmagan); birlik taxmin qilinmagan.",
+     "Mahsulot darajasi: har bir davrda har bir subyektning qiymati (davrdagi kuzatuvlari medianasi), so‘ng subyektlar bo‘yicha mediana; subyektlar soni ko‘rsatilgan.",
+     "E’lon qilingan birja kotirovkasi: manba bu taklif narximi yoki bitim narximi ekanini ko‘rsatmaydi."
+    ],
+    "exclusion_reasons": {},
+    "eligible_observations": 4,
+    "excluded_observations": 0
+   },
+   "method": {
+    "version": "1.0",
+    "method_id": "observations.series",
+    "parameters": {
+     "freq": "week",
+     "range": "envelope_then_median",
+     "aggregation": "median_of_entity_medians"
+    },
+    "requirements": {},
+    "description_uz": "Kuzatilgan narx qatori: bitta to‘plam, mahsulot kaliti, narx turi, chastota va ma’lumot sinfi. Mahsulot darajasida subyektlar bo‘yicha mediana."
+   },
+   "created_at": "2026-12-03T08:52:14.109295Z",
+   "kind": "observations.series",
+   "title": "Shakar (TS-2 toifali): Birja kotirovkasi (joriy narx)",
+   "table": "series",
+   "eligibility": {
+    "eligible": true,
+    "reasons": [],
+    "requirements": {}
+   },
+   "truncated": false,
+   "demo": false,
+   "data_class_label": "Kuzatilgan · ochiq manba"
+  }
+ ],
+ "tool_calls": [
+  {
+   "seq": 1,
+   "tool": "list_available_datasets",
+   "status": "succeeded",
+   "args": {
+    "query": "shakar",
+    "data_class": null
+   },
+   "started_at": "2026-12-03T08:52:11.609421+00:00",
+   "finished_at": "2026-12-03T08:52:11.910099+00:00",
+   "error": null
+  },
+  {
+   "seq": 2,
+   "tool": "get_observed_price_series",
+   "status": "succeeded",
+   "args": {
+    "freq": null,
+    "date_to": "2026-11-16",
+    "date_from": "2026-10-05",
+    "entity_id": null,
+    "dataset_id": "uzex_weekly_quotes",
+    "price_type": "exchange_quote",
+    "product_key": "sugar~ee79ebe7"
+   },
+   "started_at": "2026-12-03T08:52:14.079621+00:00",
+   "finished_at": "2026-12-03T08:52:14.121921+00:00",
+   "error": null
+  }
+ ]
+}

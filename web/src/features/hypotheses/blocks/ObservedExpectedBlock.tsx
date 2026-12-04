@@ -88,7 +88,8 @@ export function ObservedExpectedBlock(props: ObservedExpectedBlockProps) {
         <DataClassBadge value={dataClass} size="sm" />
         {factor && <DataClassBadge value={factor.dataClass} size="sm" />}
         <span className={styles.muted}>
-          {formatNumber(observed.filter((p) => p.value !== null).length)} ta kuzatuv · {unit}
+          {/* Plotted grid periods, not rows: a period can hold several observations (dna's panel meta says "ta davr" too). */}
+          {formatNumber(observed.filter((p) => p.value !== null).length)} ta davr · {unit}
           {disclosure &&
             ` · manba ${disclosure.source}${disclosure.freq ? ` · ${FREQ_UZ[disclosure.freq]}` : ''}${disclosure.period ? ` · ${formatDate(disclosure.period.start)} – ${formatDate(disclosure.period.end)}` : ''}${disclosure.asOf ? ` · ${formatDate(disclosure.asOf)} holatiga` : ''}`}
         </span>
@@ -156,7 +157,9 @@ export function ObservedExpectedBlock(props: ObservedExpectedBlockProps) {
             {expected.baseDate && expected.endDate ? `${formatDate(expected.baseDate)} – ${formatDate(expected.endDate)}` : ''}
             {movement ? ` · ${formatNumber(movement.level * 100)} % bashorat oralig‘i, hodisa ehtimoli emas` : ''}
             {expected.model ? ` · ${expected.model}` : ''}
-            {expected.fitWindow ? ` · moslash ${formatDate(expected.fitWindow.start)} – ${formatDate(expected.fitWindow.end)}` : ''}
+            {expected.training
+              ? ` · o‘qitish: bazaviy davr ${formatDate(expected.training.end)} gacha${expected.training.periods != null ? `, ${formatNumber(expected.training.periods)} davr` : ''}`
+              : ''}
           </p>
         </>
       )}

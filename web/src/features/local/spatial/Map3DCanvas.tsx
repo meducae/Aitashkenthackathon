@@ -7,15 +7,15 @@
 import { Marker, type LngLat, type Map as MapLibreMap } from 'maplibre-gl'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { AREA_SOURCE, createChoropleth, loadBoundaries, setAreaState, type BoundaryFeature } from '../choropleth'
-import { token } from '../colors'
 import { DIRECTION_MARK } from '../format'
 import { bounds, labelPoint, planarArea } from '../geometry'
 import { collapsedLabels } from '../labelLayout'
 import { REGION_BOUNDARIES_SHA256, REGION_BOUNDARIES_URL, regionByRelation, UZBEKISTAN_REGIONS } from '../regions'
+import { paintColor } from './ramps'
 import type { Region3D } from './regions3d'
 import styles from './Map3D.module.css'
 
-export const PITCH_3D = 45
+const PITCH_3D = 45
 const EXTRUSION = 'area-extrusion'
 
 export interface Map3DCanvasProps {
@@ -38,7 +38,7 @@ function labelElement(name: string, region: Region3D | undefined): HTMLElement {
   if (!region) {
     const missing = document.createElement('span')
     missing.className = styles.missing
-    missing.textContent = 'ma’lumot yo‘q'
+    missing.textContent = 'kuzatuv yo‘q'
     el.append(missing)
     return el
   }
@@ -117,10 +117,10 @@ export default function Map3DCanvas({ regions, selected, resetKey, onOpen, onHov
           features.current = data.features
           const current = instance
           current.on('load', () => {
-            const up = token(el, '--tz-color-up', '#00874f')
-            const down = token(el, '--tz-color-down', '#d12c3a')
-            const flat = token(el, '--tz-chart-flat', '#8ea6c4')
-            const none = token(el, '--tz-color-surface', '#ffffff')
+            const up = paintColor(el, '--tz-color-up')
+            const down = paintColor(el, '--tz-color-down')
+            const flat = paintColor(el, '--tz-chart-flat')
+            const none = paintColor(el, '--tz-color-surface')
             current.addLayer({
               id: EXTRUSION,
               type: 'fill-extrusion',

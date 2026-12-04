@@ -502,15 +502,6 @@ def finish_run(
     )
 
 
-def runs_of_turns(conn: Connection, owner_id: str, run_ids: list[str]) -> dict[str, RunOut]:
-    if not run_ids:
-        return {}
-    rows = conn.execute(
-        select(r).where(r.c.owner_id == _uuid(owner_id), r.c.id.in_([_uuid(x) for x in run_ids]))
-    ).all()
-    return {str(row.id): run_out(row) for row in rows}
-
-
 def tool_calls_of_run(conn: Connection, owner_id: str, run_id: str) -> list[Any]:
     return list(
         conn.execute(

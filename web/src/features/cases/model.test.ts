@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { SIGNAL, NOTES } from './fixtures.test-helpers'
-import { noteChain, parseQueue, queueParams, queueQuery, signalDrilldown } from './model'
+import { EVENT_LABEL, noteChain, parseQueue, queueParams, queueQuery, signalDrilldown } from './model'
+
+describe('case history', () => {
+  it('names in Uzbek every event type the server records on a case', () => {
+    const recorded = [
+      // investigations/service.py, reports.py and evidence.py
+      'created', 'updated', 'status_changed', 'member_set', 'member_removed', 'note_added', 'signal_linked',
+      'evidence_added', 'report_requested', 'report_generated',
+      // hypotheses/service.py and hypotheses/counterfactual.py
+      'hypothesis.event_created', 'hypothesis.run_completed', 'hypothesis.reviewed', 'hypothesis.record_added',
+      'hypothesis.record_withdrawn', 'hypothesis.request_reviewed', 'hypothesis.counterfactual_issued',
+      'hypothesis.counterfactual_compared',
+    ]
+    expect(recorded.filter((type) => !EVENT_LABEL[type])).toEqual([])
+    expect(Object.keys(EVENT_LABEL).filter((type) => !recorded.includes(type))).toEqual([])
+  })
+})
 
 describe('queue filters', () => {
   it('defaults to active cases and leaves defaults out of the URL', () => {

@@ -6,10 +6,11 @@ A suggestion is offered as answerable (`requires == []`) only when the snapshot 
   * it asks about that price type in the dataset's own words (a quote is never asked about as a min/max range);
   * it asks about enterprises or sellers only when the dataset is seller-level;
   * it carries the product's own observed period.
-A question whose data is not available lists the missing prerequisite in `requires` instead.
+A question whose data is not available is not offered. No question points at an area hidden in the final (fiscal
+receipts, docs/PRODUCT.md), so `requires` stays empty.
 
 README decision 53: a demo dataset is offered for a question only when no real dataset answers it, flagged `demo` so
-the screen shows its "Namuna maʼlumot" badge."""
+the screen shows its "Namuna ma’lumot" badge."""
 
 from __future__ import annotations
 
@@ -27,7 +28,6 @@ from xray.core.schemas import DATA_CLASS_LABELS_UZ
 
 log = logging.getLogger("xray.analyst.suggestions")
 
-FISCAL_REQUIREMENT = "Soliq fiskal cheklari: ruxsat etilgan integratsiya hali yo‘q (awaiting_authorization)"
 MIN_PERIODS = 2
 _CYRILLIC = re.compile(r"[Ѐ-ӿ]")
 
@@ -250,12 +250,4 @@ def suggestions(
                 state=SessionState(dataset_id=d.dataset_id, market_type="exchange_wholesale"),
             )
         )
-    out.append(
-        Suggestion(
-            label="Tranzaksiya ma’lumotlarining ishonchliligini tahlil qilish",
-            question="Fiskal cheklar bo‘yicha takroriy va tuzatilgan cheklar ulushi qanday?",
-            state=SessionState(market_type="fiscal_retail"),
-            requires=[FISCAL_REQUIREMENT],
-        )
-    )
     return out

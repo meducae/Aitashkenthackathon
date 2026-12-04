@@ -1,0 +1,10 @@
+{
+  "name": "xray-presentation-tools",
+  "private": true,
+  "description": "Deck build tools (directive 12): the QR code. Not part of the product.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "qrcode": "1.5.4"
+  }
+}

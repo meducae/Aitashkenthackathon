@@ -181,7 +181,7 @@ describe('LocalMarketsPage', () => {
     // Seen: «▼ −83 so‘m · oldingi kuzatuv 18-noyabr 2026»; heard: «pasayish, −83 so‘m/kg».
     expect(plain(change.textContent)).toBe('▼ −83 so‘mpasayish, −83 so‘m/kg · oldingi kuzatuv 18-noyabr 2026')
     expect(plain(within(sheet).getByText(/Aniq farq/).textContent)).toBe(
-      'Aniq farq: −83.333333333334 so‘m/kg (manba qatorlaridan qayta hisoblangan); butun so‘mgacha yaxlitlangan, yarmi juft songa.',
+      'Aniq farq: −83,333333333334 so‘m/kg (manba qatorlaridan qayta hisoblangan); butun so‘mgacha yaxlitlangan, yarmi juft songa.',
     )
     // Both stored rows: file, line, sha256 and the verbatim narx_som text.
     await within(sheet).findByText('narxtahlil-2026-11-25.csv')
@@ -354,7 +354,7 @@ describe('LocalMarketsPage', () => {
     expect({ ...body, summary: plain(String(body.summary)) }).toEqual({
       title: 'Yashnobod · Shakar: mahalliy narx',
       summary:
-        'Yashnobod tumani, Shakar: 13 000 → 12 917 so‘m/kg, 18-noyabr 2026 → 25-noyabr 2026; farq −83 so‘m/kg (aniq −83.333333333334). Manba: ' +
+        'Yashnobod tumani, Shakar: 13 000 → 12 917 so‘m/kg, 18-noyabr 2026 → 25-noyabr 2026; farq −83 so‘m/kg (aniq −83,333333333334). Manba: ' +
         NARXSTAT.label +
         '.',
       dataset_id: 'narxstat_weekly',
@@ -413,8 +413,10 @@ describe('LocalMarketsPage: the demo path (frames 4–6)', () => {
     expect(asked.length).toBeGreaterThan(0)
     expect(asked.every((u) => u.searchParams.get('dataset_id') === 'uzex_sugar' && u.searchParams.get('limit') === '1')).toBe(true)
     // Frames 5 and 6: the store decision histories and the one-month scenario, one action each.
-    expect(within(next).getByRole('link', { name: /Do‘kon DNKsi/ }).getAttribute('href')).toBe('/korxonalar')
-    expect(within(next).getByRole('link', { name: /Bir oylik narx ssenariysi/ }).getAttribute('href')).toBe('/simulyator/bir-oylik')
+    expect(within(next).getByRole('link', { name: /Korxonalar va Market DNA/ }).getAttribute('href')).toBe('/korxonalar')
+    // The one-month scenario is hidden in the final (docs/PRODUCT.md): the step opens the market simulator.
+    expect(within(next).getByRole('link', { name: /Bozor simulyatori/ }).getAttribute('href')).toBe('/simulyator')
+    expect(within(next).queryByRole('link', { name: /Bir oylik/ })).toBeNull()
   })
 
   it('without district rows in the snapshot: says so, links to the sources, and keeps the next steps one action away', async () => {
@@ -423,8 +425,8 @@ describe('LocalMarketsPage: the demo path (frames 4–6)', () => {
     expect(await screen.findByText('Tuman darajasidagi kuzatuv yo‘q')).toBeTruthy()
     expect(screen.getByRole('link', { name: /^Manbalar/ }).getAttribute('href')).toBe('/manbalar')
     const next = screen.getByRole('navigation', { name: 'Keyingi tekshiruv' })
-    expect(within(next).getByRole('link', { name: /Do‘kon DNKsi/ }).getAttribute('href')).toBe('/korxonalar')
-    expect(within(next).getByRole('link', { name: /Bir oylik narx ssenariysi/ })).toBeTruthy()
+    expect(within(next).getByRole('link', { name: /Korxonalar va Market DNA/ }).getAttribute('href')).toBe('/korxonalar')
+    expect(within(next).getByRole('link', { name: /Bozor simulyatori/ })).toBeTruthy()
     // No product is known, so no exchange episode is asked for or offered.
     expect(within(next).queryByRole('link', { name: /Birja/ })).toBeNull()
     expect(calls.some((u) => u.pathname.endsWith('/surveillance/price-episodes'))).toBe(false)
@@ -743,7 +745,7 @@ describe('LocalMarketsPage: republic, region, district (directive 09 §11)', () 
     renderAt('/hududlar?layer=data.price_change')
     const table = await republicTable('23–29-noyabr 2026 haftasi')
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Hudud', 'O‘zgarish'])
-    expect(screen.getByText('ma’lumot yo‘q')).toBeTruthy()
+    expect(screen.getByText('kuzatuv yo‘q')).toBeTruthy()
     fireEvent.click(within(table).getByRole('button', { name: 'Andijon' }))
     expect(Object.fromEntries(where())).toEqual({ layer: 'data.price_change', region: '1703' })
     expect(await districtTable('Andijon viloyati')).toBeTruthy()

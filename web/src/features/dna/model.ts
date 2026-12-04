@@ -36,20 +36,17 @@ export function resolveMode(all: readonly ObservationDatasetOut[], synthetic: bo
   return chooseMode(datasetsForMode(all, false), datasetsForMode(all, true), synthetic)
 }
 
-/** Decided by the snapshot, not the URL (a demo stays a demo after its links add eval=1): with no observed dataset,
- * the generated demo datasets (contract 2.5.0 `demo`) stand in, else the organizer's sample; evaluation mode lists
- * every synthetic dataset, the organizer's sample first, so a link into a demo dataset finds it in the rail. */
+/** Decided by the snapshot, not the URL (a stand-in stays one after its links add eval=1): evaluation mode, and a
+ * snapshot with no observed dataset, show the organizer's sample. Generated demo datasets (contract 2.5.0 `demo`)
+ * never appear here: synthetic demo data serves simulation and evaluation only (PRODUCT.md, final round). */
 export function chooseMode<T extends { demo?: boolean }>(
   observed: T[],
   sample: T[],
   synthetic: boolean,
 ): { datasets: T[]; synthetic: boolean; demo: boolean } {
-  const demos = sample.filter((d) => d.demo)
   const organizer = sample.filter((d) => !d.demo)
-  if (observed.length === 0 && sample.length > 0) {
-    return { datasets: demos.length > 0 ? demos : organizer, synthetic: true, demo: true }
-  }
-  return { datasets: synthetic ? [...organizer, ...demos] : observed, synthetic, demo: false }
+  if (observed.length === 0 && organizer.length > 0) return { datasets: organizer, synthetic: true, demo: true }
+  return { datasets: synthetic ? organizer : observed, synthetic, demo: false }
 }
 
 /**
@@ -242,4 +239,44 @@ export function inDistrict(units: readonly TableRecord[], district: string | nul
   if (!district) return [...units]
   const want = district.trim().toLowerCase()
   return units.filter((u) => String(u.district ?? '').trim().toLowerCase() === want)
+}
+
+/** The source a unit's series names in its chart footer: the organizer's sample by name, generated demo data
+ * (decision 53) and observed datasets by their own label. The dataset is always known here, so the footer never reads
+ * "source not shown". */
+export function seriesSource(dataClass: string, demo: boolean, datasetLabel: string): string {
+  if (dataClass !== 'synthetic_evaluation') return datasetLabel
+  return demo ? `${datasetLabel} (sintetik)` : 'tashkilotchi namunasi (sintetik)'
+}
+
+/** Past this many decisions the unit's chart marks only the largest moves: a label on every decision of a long history
+ * is unreadable. The decision bars and the table keep all of them. */
+const CHART_MARKER_LIMIT = 40
+const CHART_MARKER_LARGEST = 12
+
+/** The decisions the unit's chart marks, in date order: all of them up to the limit, otherwise the largest moves. */
+export function chartDecisions<T extends { obs_date: string; change_pct: number }>(decisions: readonly T[]): T[] {
+  if (decisions.length <= CHART_MARKER_LIMIT) return [...decisions]
+  return [...decisions]
+    .sort((a, b) => Math.abs(b.change_pct) - Math.abs(a.change_pct))
+    .slice(0, CHART_MARKER_LARGEST)
+    .sort((a, b) => a.obs_date.localeCompare(b.obs_date))
+}
+
+/** The chart panel's note when it marks only the largest moves. */
+export function markerNote(decisions: number): string {
+  return decisions > CHART_MARKER_LIMIT ? ` · eng katta ${CHART_MARKER_LARGEST} tasi belgilangan; hammasi jadvalda` : ''
+}
+
+/** The price type a unit's history opens on: the dataset's primary type when the unit has it, else the first of the
+ * dataset's own types (in the dataset's order) that the unit has, else the unit's first. One type at a time, named on
+ * the page, with the switch to the unit's others; null only when the unit's types are unknown. */
+export function openingType(
+  unitTypes: readonly string[],
+  datasetTypes: readonly { price_type: string; primary?: boolean | null }[],
+): string | null {
+  if (unitTypes.length === 0) return null
+  const primary = datasetTypes.find((t) => t.primary)?.price_type
+  if (primary && unitTypes.includes(primary)) return primary
+  return datasetTypes.map((t) => t.price_type).find((t) => unitTypes.includes(t)) ?? unitTypes[0]
 }

@@ -1,0 +1,3 @@
+# Renders are rebuilt from deck/ by tools/render.mjs; only the final, verified exports are committed (exports/final/).
+exports/*
+!exports/final/

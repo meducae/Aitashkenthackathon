@@ -348,6 +348,15 @@ def _catalog(ctx: ToolContext, req: DatasetCatalogInput) -> list[AnalyticResult]
     env = env_of(ctx)
     con = env.duck()
     items = observations.datasets(con, None, [req.data_class.value] if req.data_class else None)
+    notes: list[str] = []
+    if req.data_class and not items:
+        # A class the snapshot has no dataset of is an answer, not a tool error: the catalogue says so and lists the
+        # classes it has, so the model can tell the user what exists instead of stopping on an error row.
+        asked = DATA_CLASS_LABELS_UZ.get(req.data_class.value, req.data_class.value)
+        notes.append(
+            f"«{asked}» sinfidagi to‘plam joriy snapshotda yo‘q; mavjud sinflardagi to‘plamlar ko‘rsatildi."
+        )
+        items = observations.datasets(con, None, None)
     built_at = _snapshot_built_at(con)
     needle = req.query.strip().casefold()
     by_class: dict[str, list[Any]] = {}
@@ -396,6 +405,7 @@ def _catalog(ctx: ToolContext, req: DatasetCatalogInput) -> list[AnalyticResult]
                 ),
                 params=req.model_dump(mode="json"),
                 eligibility=Eligibility(eligible=True),
+                quality=QualityReport(limitations=list(notes)),
                 tables=[
                     table(
                         "datasets",
@@ -1290,8 +1300,9 @@ def _spec(
 
 
 SYNTHETIC_NOTE = (
-    "It reads the organizer's sample registry (data class synthetic_evaluation: every deal is invented). Its prices "
-    "are never market or retail prices; say so whenever you use it."
+    "It reads the organizer's sample registry: data class synthetic_evaluation, labelled «Sintetik baholash — "
+    "tashkilotchi namunasi» (the organizer's synthetic sample of exchange deals). Its prices are never market or "
+    "retail prices; say so whenever you use it."
 )
 
 
@@ -1607,11 +1618,17 @@ def all_tools() -> list[tuple[ToolSpec[Any], Callable[[], bool]]]:
     ]
 
 
+# Next stage, not offered in the final (docs/PRODUCT.md): the one-month price scenario is development-only there (the
+# web's PRICE_SCENARIO_READY=false, which the server cannot read). The tool stays registered and tested; release it
+# by removing its name here when the scenario ships.
+NOT_IN_FINAL = frozenset({"simulate_price_scenario"})
+
+
 def build_registry(ctx: ToolContext) -> list[ToolSpec[Any]]:
-    """The tools this user may call in this run: implemented, permitted and with data in the snapshot."""
+    """The tools this user may call in this run: implemented, permitted, released and with data in the snapshot."""
     out: list[ToolSpec[Any]] = []
     for spec, resolves in all_tools():
-        if spec.permission not in ctx.permissions:
+        if spec.name in NOT_IN_FINAL or spec.permission not in ctx.permissions:
             continue
         try:
             if not resolves() or not spec.available(ctx):

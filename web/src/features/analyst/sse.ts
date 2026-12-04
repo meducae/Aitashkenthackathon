@@ -6,7 +6,7 @@ import { rawFetch } from '../../api/client'
 import type { RunEvent } from '../../api/generated/contracts'
 import type { TurnCreate } from '../../api/generated/openapi'
 
-export interface SseMessage {
+interface SseMessage {
   id: string | null
   event: string
   data: string

@@ -4,7 +4,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import '../../design-system/testing/render'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
 import { useState } from 'react'
+import { formatDecimalString } from '../../lib/format'
 import { MarketReplayBlock, REPLAY_LABEL, REPLAY_STEP_MS, replayView, type ReplayLike } from './blocks'
+import { AREA_READY } from '../registry'
+import { TERMINAL_MODES, isModeAvailable } from '../../workspace/terminal/modes'
 import { annotationsOf, axisRange, buildReplayCrossSection, buildReplayTimeline, focusOf, issuesOn, markedOn, recordedDates, snapToRecorded } from './blocks/replay'
 
 vi.mock('../../charts/PriceChart', () => ({
@@ -216,7 +219,10 @@ describe('MarketReplayBlock', () => {
     expect((screen.getByRole('slider', { name: 'Sana' }) as HTMLInputElement).getAttribute('aria-valuetext')).toBe('06.11.2026')
     fireEvent.change(screen.getByRole('slider', { name: 'Sana' }), { target: { value: '1' } })
     expect(screen.getByText(/Keskin oshish · Do‘kon A · 1 kg · ustuvorlik: yuqori/)).toBeTruthy()
-    expect(screen.getByText(/10000\.00 → 10500 so‘m\/kg · 1 marta oshgan · jami 5,0 % · davom etmoqda/)).toBeTruthy()
+    // Episode prices as the rest of the page shows prices (grouped, two decimals), never the API's raw decimal strings.
+    const episode = screen.getByText(/1 marta oshgan · jami 5,0 % · davom etmoqda/)
+    expect(episode.textContent).toContain(`${formatDecimalString('10000.00', 2)} → ${formatDecimalString('10500', 2)} so‘m/kg`)
+    expect(episode.textContent).not.toContain('10000.00')
     expect((screen.getByRole('button', { name: 'Keyingi kuzatuv' }) as HTMLButtonElement).disabled).toBe(true)
 
     fireEvent.click(screen.getByText(/kuni qiymatlari \(1 \/ 3\)/))
@@ -376,5 +382,15 @@ describe('MarketReplayBlock driven by the terminal state', () => {
     act(() => vi.advanceTimersByTime(REPLAY_STEP_MS))
     expect(readout().textContent).toContain('2 / 4')
     expect(screen.getByRole('button', { name: 'To‘xtatish' })).toBeTruthy()
+  })
+})
+
+describe('the Replay mode in the final round', () => {
+  it('is hidden in production and listed in development only (docs/PRODUCT.md: review found defects on the live demo)', () => {
+    const replay = TERMINAL_MODES.find((m) => m.id === 'replay')
+    expect(replay?.path).toBe('/qayta-korish')
+    expect(AREA_READY['/qayta-korish']).toBe(false)
+    expect(isModeAvailable(replay!, AREA_READY, false)).toBe(false)
+    expect(isModeAvailable(replay!, AREA_READY, true)).toBe(true)
   })
 })

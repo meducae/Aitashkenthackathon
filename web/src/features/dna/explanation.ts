@@ -6,6 +6,7 @@
  */
 import { parseDate } from '@internationalized/date'
 import type { components } from '../../api/generated/openapi'
+import { formatDate } from '../../lib/format'
 import { OBSERVED_FAMILY } from '../shared/dataClass'
 import { chooseMode } from './model'
 
@@ -28,7 +29,7 @@ export const DRIVER_OPTIONS: readonly { id: Driver; label: string }[] = [
 /** The server's default (contracts/dna.py DEFAULT_DRIVERS). */
 export const DEFAULT_DRIVERS: readonly Driver[] = ['usd_uzs', 'wholesale_price', 'seasonality', 'common_market_shock']
 
-export const FACTOR_CLASS_LABEL: Record<string, string> = {
+const FACTOR_CLASS_LABEL: Record<string, string> = {
   external: 'Tashqi omil',
   internal: 'Ichki omil',
   competition: 'Raqobat omili',
@@ -109,6 +110,19 @@ export function explanationMode<T extends { data_class: string; demo?: boolean }
   return chooseMode(explanationDatasets(all, false), explanationDatasets(all, true), synthetic)
 }
 
+/** Whether every input of a stored run is observed-family. A run carries its output class (server
+ * obs_series.output_class): estimated_parameters only when every input is observed-family; an observed class itself
+ * on runs that carry their input class. */
+export function runObserved(provenance: string): boolean {
+  return provenance === 'estimated_parameters' || OBSERVED_FAMILY.has(provenance as never)
+}
+
+/** The run page's mode gate: a run on observed prices outside evaluation mode, a synthetic run only in it, simulation
+ * outputs never. */
+export function runShown(provenance: string, synthetic: boolean): boolean {
+  return synthetic ? provenance === 'synthetic_evaluation' : runObserved(provenance)
+}
+
 /** Log points as percent: 100·(e^x − 1). */
 export function logToPct(value: number | null | undefined): number | null {
   return value === null || value === undefined || !Number.isFinite(value) ? null : 100 * Math.expm1(value)
@@ -144,7 +158,7 @@ export function factorRows(ex: ExplanationOut): FactorRow[] {
       lowPct: logToPct(f.interval?.ci_low),
       highPct: logToPct(f.interval?.ci_high),
       minorShare: num(details.minor_contribution),
-      reason: text(details.reason),
+      reason: storedText(text(details.reason)),
     }
   })
 }
@@ -157,13 +171,28 @@ export interface MissingEvidence {
 
 /** What would be needed to tell the explanations apart: the variables without a source, then the requested factors
  * the run could not evaluate, each with the server's own reason. */
+/** Runs stored before the final round name two sources as warehouse tables; they read as new runs do. */
+const STORED_SOURCE_TEXT: readonly [old: string, plain: string][] = [
+  ['obs.price_observations.promo: hodisa davrida aksiya belgisi kuzatilmagan (manba bermaydi)', 'Narx kuzatuvlaridagi aksiya belgisi: hodisa davrida kuzatilmagan (manba bermaydi)'],
+  ['obs.supply_observations: bu qator uchun taklif hajmi kuzatilmagan', 'Taklif hajmi kuzatuvlari: bu qator uchun kuzatilmagan'],
+]
+
+/** A source or reason as the page states it: the stored text, with the old table names replaced. */
+export function sourceText(value: string): string {
+  return STORED_SOURCE_TEXT.find(([old]) => value === old)?.[1] ?? value
+}
+
+function storedText(value: string | null): string | null {
+  return value === null ? null : sourceText(value)
+}
+
 export function missingEvidence(ex: ExplanationOut): MissingEvidence[] {
   const out: MissingEvidence[] = []
   for (const raw of ex.unavailable_variables) {
     const item = raw as Record<string, unknown>
     const factor = text(item.factor) ?? ''
     const need = text(item.missing_source)
-    if (need) out.push({ factor, label: text(item.label_uz) ?? factor, need })
+    if (need) out.push({ factor, label: text(item.label_uz) ?? factor, need: sourceText(need) })
   }
   const listed = new Set(out.map((m) => m.factor))
   for (const row of factorRows(ex)) {
@@ -192,14 +221,32 @@ const DIAGNOSTIC_LABELS: readonly [key: string, label: string][] = [
   ['residual_z', 'Qoldiq / prognoz SD'],
 ]
 
+const FREQ_LABEL: Record<string, string> = { day: 'kunlik', week: 'haftalik', month: 'oylik' }
+const STABILITY_LABEL: Record<string, string> = { stable: 'barqaror', unstable: 'beqaror', not_evaluated: 'baholanmadi' }
+const MODEL_TERM_LABEL: Record<string, string> = {
+  trend: 'trend (drift)',
+  ...Object.fromEntries(DRIVER_OPTIONS.map((d) => [d.id, d.label])),
+}
+
+/** How a diagnostic reads: frequency and stability in Uzbek, periods as dates, model terms by their labels, and a
+ * p-value under 0.0001 as a bound (four decimals would read as zero). Unknown values stay as the server sent them. */
+function diagnosticValue(key: string, value: string | number): string | number {
+  if (typeof value === 'number') return (key === 'ljung_box_p' || key === 'adf_p') && value < 1e-4 ? '< 0,0001' : value
+  if (key === 'freq') return FREQ_LABEL[value] ?? value
+  if (key === 'stability') return STABILITY_LABEL[value] ?? value
+  if (key === 'base_period' || key === 'end_period') return formatDate(value) || value
+  if (key === 'drivers_in_model') return value.split(',').map((t) => MODEL_TERM_LABEL[t.trim()] ?? t.trim()).join(', ')
+  return value
+}
+
 /** The run's diagnostics with labels, in a fixed order; keys the run does not carry are left out. */
 export function diagnosticRows(ex: ExplanationOut): { key: string; label: string; value: string | number }[] {
   const d = (ex.diagnostics ?? {}) as Record<string, unknown>
   const rows: { key: string; label: string; value: string | number }[] = []
   for (const [key, label] of DIAGNOSTIC_LABELS) {
     const value = d[key]
-    if (typeof value === 'string' && value) rows.push({ key, label, value })
-    else if (typeof value === 'number' && Number.isFinite(value)) rows.push({ key, label, value })
+    if (typeof value === 'string' && value) rows.push({ key, label, value: diagnosticValue(key, value) })
+    else if (typeof value === 'number' && Number.isFinite(value)) rows.push({ key, label, value: diagnosticValue(key, value) })
   }
   return rows
 }

@@ -21,7 +21,7 @@ import {
   legendMap,
   sparkSegments,
 } from './matrixModel'
-import { formatLines, formatValue } from './present'
+import { flagLabels, formatLines, formatValue } from './present'
 import { evidencePoints, pickEpisode, rulesForEpisode, signalsForEpisode, zoomWindow } from './seriesModel'
 import type { MatrixCell } from './types'
 
@@ -244,6 +244,14 @@ describe('signal values', () => {
     expect(formatValue('2024-07-05')).toBe('05.07.2024')
     expect(formatValue('weekday_rule')).toBe('weekday_rule')
     expect(formatValue(null)).toBe('–')
+  })
+
+  it('names the day flags of the evidence table as the API legend does', () => {
+    expect(flagLabels(['increase', 'episode_start', 'episode', 'consecutive_increase'])).toBe(
+      'Narx oshdi, O‘sish epizodi boshlandi, O‘sish epizodi ichida, Ketma-ket o‘sishlar',
+    )
+    expect(flagLabels([])).toBe('–')
+    expect(flagLabels(undefined)).toBe('–')
   })
 })
 

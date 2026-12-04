@@ -16,8 +16,18 @@ vi.mock('../../charts/Chart', () => ({
   Chart: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }))
 vi.mock('../../charts/PriceChart', () => ({
-  PriceChart: ({ title, series, unit }: { title: string; series: { id: string; label: string; points: unknown[] }[]; unit: string | null }) => (
-    <figure aria-label={title}>
+  PriceChart: ({
+    title,
+    series,
+    unit,
+    pointNoun = 'kuzatuv',
+  }: {
+    title: string
+    series: { id: string; label: string; points: unknown[] }[]
+    unit: string | null
+    pointNoun?: string
+  }) => (
+    <figure aria-label={title} data-point-noun={pointNoun}>
       {series.map((s) => (
         <span key={s.id}>{`${s.label}: ${s.points.length} · ${unit ?? ''}`}</span>
       ))}
@@ -266,15 +276,17 @@ describe('SimulatorPage (recorded calibrated run)', () => {
       return recorded(call)
     })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ssenariy muharriri' }))
-    const drawer = await screen.findByRole('dialog', { name: 'Ssenariy muharriri' })
+    // Each step is a request and a render; on a loaded machine one can outlast the default second.
+    const slow = { timeout: 8000 }
+    fireEvent.click(await screen.findByRole('button', { name: 'Ssenariy muharriri' }, slow))
+    const drawer = await screen.findByRole('dialog', { name: 'Ssenariy muharriri' }, slow)
     fireEvent.click(within(drawer).getByRole('button', { name: 'Tekshirish va saqlash' }))
-    fireEvent.click(await within(drawer).findByRole('button', { name: 'Ishga tushirish' }))
-    expect(await screen.findByRole('heading', { level: 2, name: otherName })).toBeTruthy()
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(await within(drawer).findByRole('button', { name: 'Ishga tushirish' }, slow))
+    expect(await screen.findByRole('heading', { level: 2, name: otherName }, slow)).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), slow)
     const started = calls.find((c) => c.method === 'POST' && c.url.pathname.endsWith('/simulation/runs'))
     expect((started?.body as { scenario_id: string } | undefined)?.scenario_id).toBe(valid.id)
-  })
+  }, 40_000)
 
   it('opens the editor when a one-month link arrives while the page is open', async () => {
     permissions.add('simulation.run')
@@ -442,6 +454,8 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     expect(within(panel).getByText(/Kalibrlash manbalari joriy snapshotda o‘zgarmagan/)).toBeTruthy()
     expect(within(panel).getByText('Kuzatilgan narx qatori yo‘q')).toBeTruthy()
     const sim = await within(panel).findByRole('figure', { name: 'Simulyatsiya: shakar · bazaviy va ssenariy (o‘rtacha, ssenariy oralig‘i 2,5–97,5%)' })
+    // Its summary counts simulated periods, never «kuzatuv».
+    expect(sim.getAttribute('data-point-noun')).toBe('davr (simulyatsiya)')
     expect(sim.textContent).toContain(`Ssenariy: ${weeks.length}`)
     expect(sim.textContent).toContain('Bazaviy:')
     expect(sim.textContent).toContain('Oraliq 2,5%:')
@@ -456,7 +470,7 @@ describe('SimulatorPage (recorded calibrated run)', () => {
       tables: [
         {
           name: 'series',
-          title_uz: '',
+          title_uz: 'Shakar · Shakar: O‘rtacha bozor narxi',
           columns: [
             { name: 'period', type: 'date', role: 'dimension', label_uz: 'Davr', unit: null },
             { name: 'value', type: 'decimal', role: 'measure', label_uz: 'O‘rtacha bozor narxi', unit: 'so‘m/t' },
@@ -482,7 +496,9 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     })
     renderPage()
     fireEvent.click(await screen.findByRole('tab', { name: 'Kuzatilgan va hisoblangan' }))
-    const observed = await screen.findByRole('figure', { name: 'Kuzatilgan: sugar~62e875a1 · oylik o‘rtacha bozor narxi' })
+    // titled by the series' own Uzbek name from the server, never the raw product key
+    const observed = await screen.findByRole('figure', { name: 'Kuzatilgan: Shakar · Shakar: O‘rtacha bozor narxi · oylik' })
+    expect(observed.getAttribute('data-point-noun')).toBe('kuzatuv')
     expect(observed.textContent).toContain('Kuzatilgan narx: 2 · so‘m/t')
     const q = calls.find((c) => c.url.pathname.endsWith('/observations/series'))!.url.searchParams
     expect([q.get('dataset_id'), q.get('product_key'), q.get('price_type'), q.get('freq')]).toEqual(['siat_3780', 'sugar~62e875a1', 'average_market', 'month'])
@@ -500,6 +516,34 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     })
     renderPage('/simulyator')
     expect(await screen.findByRole('region', { name: scenarioName })).toBeTruthy()
+  })
+
+  it('labels a detector evaluation\'s synthetic runs «sintetik», in the list and on the run (PRODUCT.md)', async () => {
+    stubApi()
+    renderPage('/simulyator?run=01a236c9-2cc7-710f-a50c-73e5ff7d8943')
+    // On the run: beside its title and status.
+    const badge = await screen.findByText('Sintetik')
+    expect(badge.closest('header')?.querySelector('#sim-run-title')).not.toBeNull()
+    const list = screen.getByRole('list', { name: 'Simulyatsiya hisoblari' })
+    // the list shows the evaluation run in view (the others behind its switch), labelled in full
+    expect(within(list).getAllByText('Sintetik baholash').length).toBeGreaterThan(0)
+    expect(within(list).queryByText('Baholash')).toBeNull()
+  })
+
+  it('opens on the detector evaluations when the link asks for that tab', async () => {
+    stubApi()
+    renderPage('/simulyator?run=01a236c9-2cc7-710f-a50c-73e5ff7d8943&tab=detectors')
+    const tab = await screen.findByRole('tab', { name: 'Detektor baholash' })
+    expect(tab.getAttribute('aria-selected')).toBe('true')
+    expect(await within(screen.getByRole('tabpanel')).findByRole('table')).toBeTruthy()
+  })
+
+  it('opens the lab without a run on the one-month path where that page is not routed, never «?run=bir-oylik»', async () => {
+    stubApi()
+    renderPage('/simulyator/bir-oylik?product_key=shakar')
+    expect(await screen.findByRole('region', { name: scenarioName })).toBeTruthy()
+    await waitFor(() => expect(where()).toBe('/simulyator?product_key=shakar'))
+    expect(screen.queryByText('Havoladagi hisob ro‘yxatda topilmadi')).toBeNull()
   })
 
   it('says so when the run in the link is not listed', async () => {

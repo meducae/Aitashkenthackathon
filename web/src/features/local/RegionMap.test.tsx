@@ -100,6 +100,21 @@ describe('RegionMap', () => {
     expect(soatoByRegionId('nowhere')).toBeNull()
   })
 
+  it('sits in its own host, the size container the layout rule reads, in both table layouts', () => {
+    // The rule itself (side only when the host is at least 48rem wide) is checked in RegionMap.layout.test.ts.
+    for (const layout of ['side', 'below'] as const) {
+      const { unmount } = render(
+        <RegionMap tableLayout={layout} values={VALUES} title={`Xarita: ${layout}`} legend={{ label: 'O‘rtacha narx', unit: 'so‘m/kg' }} dataClass="aggregated_observations" />,
+      )
+      const section = screen.getByRole('region', { name: `Xarita: ${layout}` })
+      expect(section.getAttribute('data-layout')).toBe(layout)
+      // The section is the only child of its host, the size container the query reads.
+      expect(section.parentElement?.tagName).toBe('DIV')
+      expect(section.parentElement?.children).toHaveLength(1)
+      unmount()
+    }
+  })
+
   describe('with WebGL (stub canvas)', () => {
     async function renderWithCanvas(onSelect = vi.fn()) {
       vi.mocked(webglAvailable).mockReturnValue(true)

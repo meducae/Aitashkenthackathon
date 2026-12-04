@@ -346,6 +346,14 @@ def cards_frame(cards: list[Card]) -> pd.DataFrame:
     return frame
 
 
+def surveillance_skip_reason(n_series: int) -> str | None:
+    """Why daily surveillance is not screened in-run on an observation replicate with this many series (None: it is
+    screened). The run and the benchmark apply this one rule."""
+    if n_series <= SURVEILLANCE_MAX_SERIES:
+        return None
+    return f"{n_series} ta seriya > {SURVEILLANCE_MAX_SERIES}: kunlik kuzatuv hisob ichida tekshirilmadi"
+
+
 def run_detectors_on_artifact(
     con: duckdb.DuckDBPyConnection, detectors: tuple[str, ...] = tuple(DETECTORS)
 ) -> dict[str, Any]:
@@ -357,11 +365,10 @@ def run_detectors_on_artifact(
         obs = load_observations(con, replicate)
         active = detectors
         n_series = series_count(obs)
-        if "daily_surveillance" in detectors and n_series > SURVEILLANCE_MAX_SERIES:
+        reason = surveillance_skip_reason(n_series) if "daily_surveillance" in detectors else None
+        if reason is not None:
             active = tuple(d for d in detectors if d != "daily_surveillance")
-            skipped["daily_surveillance"] = (
-                f"{n_series} series > {SURVEILLANCE_MAX_SERIES}: not screened in-run"
-            )
+            skipped["daily_surveillance"] = reason
         cards.extend(detect_cards(obs, start, replicate, active))
     frame = cards_frame(cards)
     con.execute("CREATE SCHEMA IF NOT EXISTS eval")

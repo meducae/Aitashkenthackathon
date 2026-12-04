@@ -40,7 +40,7 @@ describe('TerminalLayout', () => {
     renderAt('/monitoring?product_key=shakar~0a1b2c3d&region=1726&tab=csv')
     const modes = screen.getByRole('navigation', { name: 'Terminal rejimlari' })
     const links = within(modes).getAllByRole('link')
-    expect(links.map((a) => a.textContent)).toEqual(['Bozor sharhi', 'Hududlar', 'Grafiklar', 'Issiqlik xaritasi', 'Tekshiruv', 'Simulyatsiya'])
+    expect(links.map((a) => a.textContent)).toEqual(['Bozor sharhi', 'Hududlar', 'Grafiklar', 'Issiqlik xaritasi', 'Tekshiruv', 'Qayta ko‘rish', 'Simulyatsiya'])
     expect(within(modes).getByRole('link', { name: 'Bozor sharhi' }).getAttribute('aria-current')).toBe('page')
     expect(within(modes).getByRole('link', { name: 'Hududlar' }).getAttribute('href')).toBe(
       '/hududlar?product_key=shakar%7E0a1b2c3d&region=1726',
@@ -227,5 +227,14 @@ describe('terminal modes', () => {
     expect(isModeAvailable(charts, { '/grafik': false }, false)).toBe(false)
     expect(isModeAvailable(charts, { '/grafik': false }, true)).toBe(true)
     expect(isModeAvailable(charts, { '/grafik': true }, false)).toBe(true)
+  })
+})
+
+describe('TerminalLayout mode switch on a phone', () => {
+  it('wraps the modes instead of a sideways strip that cuts a label', async () => {
+    const { readFileSync } = await import('node:fs')
+    // By path from the web root (vitest's working directory): jsdom gives import.meta.url no file scheme.
+    const css = readFileSync('src/workspace/terminal/TerminalLayout.module.css', 'utf8')
+    expect(css).toMatch(/@media \(max-width: 767\.98px\) \{\s*\.modes \{\s*overflow-x: visible;\s*\}\s*\.modes ul \{\s*flex-wrap: wrap;/)
   })
 })

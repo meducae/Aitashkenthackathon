@@ -108,11 +108,11 @@ describe('RegionLayerMap', () => {
     expect(t.querySelector('tr[data-hovered]')).toBeNull()
   })
 
-  it('marks a region without a value «ma’lumot yo‘q»', async () => {
+  it('marks a region without a value «kuzatuv yo‘q»', async () => {
     renderAt('/monitoring?layer=data.price_change', '2026-11-16')
     // The first week has no earlier one: no change anywhere.
     const t = await table()
-    expect(within(t).getAllByText('ma’lumot yo‘q')).toHaveLength(14)
+    expect(within(t).getAllByText('kuzatuv yo‘q')).toHaveLength(14)
   })
 
   it('shows the default layer for a layer id the registry does not have, and says so', async () => {
