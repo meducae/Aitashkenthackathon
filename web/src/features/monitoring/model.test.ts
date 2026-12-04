@@ -101,4 +101,13 @@ describe('monitoring model', () => {
     // The stored title (the source's Russian product label) never shows.
     expect(sudden('2026-11-16')).not.toContain('Сжиженный')
   })
+
+  it('names an episode’s product with the catalogue’s Uzbek label when it has one, else the dataset’s own (web9)', () => {
+    const dataset = DATASETS[0]
+    const key = dataset.products[0].product_key
+    const own = dataset.products[0].label
+    expect(seriesLabel(dataset, key, null, 'Shakar · TS-2')).toBe('Shakar · TS-2')
+    expect(seriesLabel(dataset, key, null)).toBe(own)
+    expect(seriesLabel(dataset, key, null, undefined)).toBe(own)
+  })
 })

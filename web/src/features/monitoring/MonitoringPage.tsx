@@ -409,8 +409,8 @@ function FocusCards({ surveillance }: { surveillance: Surveillance }) {
             <Link href={episodeHref(e, demo)} className={styles.clamp}>
               <span title={e.entity_label}>{e.entity_label}</span>
             </Link>
-            <span className={styles.mutedClamp} title={seriesLabel(dataset, e.product_key, e.price_type)}>
-              {seriesLabel(dataset, e.product_key, e.price_type)}
+            <span className={styles.mutedClamp} title={seriesLabel(dataset, e.product_key, e.price_type, labelOf(e.product_key))}>
+              {seriesLabel(dataset, e.product_key, e.price_type, labelOf(e.product_key))}
             </span>
             <span className={styles.focusMeta}>
               <span className={styles.focusR} data-direction={e.cumulative_pct > 0 ? 'up' : e.cumulative_pct < 0 ? 'down' : undefined}>
@@ -481,6 +481,7 @@ function uzexHref({ dataset, demo }: Surveillance): string {
 
 function EpisodesPanel({ surveillance, freshness }: { surveillance: Surveillance; freshness: FreshnessOut | undefined }) {
   const { dataset, demo } = surveillance
+  const labelOf = productLabelOf(useObservationCatalogue().data, dataset.dataset_id)
   const stale = freshness?.status === 'stale'
   const episodesQ = useEpisodes(episodesQuery(dataset))
   const columns: TableColumn<Episode>[] = [
@@ -493,8 +494,8 @@ function EpisodesPanel({ surveillance, freshness }: { surveillance: Surveillance
           <Link href={episodeHref(e, demo)} className={styles.clamp}>
             <span title={e.entity_label}>{e.entity_label}</span>
           </Link>
-          <span className={styles.mutedClamp} title={seriesLabel(dataset, e.product_key, e.price_type)}>
-            {seriesLabel(dataset, e.product_key, e.price_type)}
+          <span className={styles.mutedClamp} title={seriesLabel(dataset, e.product_key, e.price_type, labelOf(e.product_key))}>
+            {seriesLabel(dataset, e.product_key, e.price_type, labelOf(e.product_key))}
           </span>
         </span>
       ),

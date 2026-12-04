@@ -193,8 +193,16 @@ export function daysBefore(today: string, days: number): string {
 }
 
 /** The dataset's names for a product key and a price type (codes when the dataset does not name them). */
-export function seriesLabel(dataset: SurveillanceDataset, productKey: string | null | undefined, priceType?: string | null): string {
-  const product = productKey ? (dataset.products.find((p) => p.product_key === productKey)?.label ?? productKey) : null
+export function seriesLabel(
+  dataset: SurveillanceDataset,
+  productKey: string | null | undefined,
+  priceType?: string | null,
+  /** The observation catalogue's Uzbek product label (productLabelOf), preferred over the surveillance dataset's own. */
+  catalogueLabel?: string,
+): string {
+  const product = productKey
+    ? (catalogueLabel ?? dataset.products.find((p) => p.product_key === productKey)?.label ?? productKey)
+    : null
   const price = priceType ? (dataset.price_types.find((p) => p.price_type === priceType)?.label_uz ?? priceType) : null
   return [product, price].filter(Boolean).join(' · ')
 }
