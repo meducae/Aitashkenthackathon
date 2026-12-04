@@ -211,7 +211,7 @@ function withRow(data: MarketWatchOut, match: (r: MarketWatchRow) => boolean, ch
 }
 
 describe('MarketTickerView in motion (the user’s order)', () => {
-  it('loops two copies, the second hidden from assistive technology and the keyboard, and pauses with its button', () => {
+  it('loops two copies, the second hidden from assistive technology and the keyboard, with no pause button', () => {
     motion.reduced = false
     try {
       const picked: string[] = []
@@ -222,18 +222,13 @@ describe('MarketTickerView in motion (the user’s order)', () => {
       expect(copies[1].hasAttribute('inert')).toBe(true)
       // Each product is offered once to the keyboard and to screen readers, however many copies move.
       const visible = within(copies[0] as HTMLElement).getAllByRole('button')
-      const offered = screen.getAllByRole('button').filter((b) => !/^Lentani /.test(b.getAttribute('aria-label') ?? ''))
+      const offered = screen.getAllByRole('button')
       expect(offered).toHaveLength(visible.length)
       // A product still selects while the strip moves.
       fireEvent.click(visible[0])
       expect(picked).toHaveLength(1)
-      // The pause button stops and restarts the loop (WCAG 2.2.2).
-      const marquee = container.querySelector('[class*="marquee"]') as HTMLElement
-      expect(marquee.hasAttribute('data-paused')).toBe(false)
-      fireEvent.click(screen.getByRole('button', { name: 'Lentani to‘xtatish' }))
-      expect(marquee.hasAttribute('data-paused')).toBe(true)
-      fireEvent.click(screen.getByRole('button', { name: 'Lentani davom ettirish' }))
-      expect(marquee.hasAttribute('data-paused')).toBe(false)
+      // No pause button (the user's order): the strip pauses on hover and on focus inside it.
+      expect(screen.queryByRole('button', { name: /^Lentani / })).toBeNull()
     } finally {
       motion.reduced = true
     }
@@ -267,7 +262,11 @@ describe('MarketTickerView in motion (the user’s order)', () => {
     }
   })
 
-  it('stays still under reduced motion: one copy and the arrows, no loop and no pause button', () => {
+  it('pauses on hover and on focus inside it, and stays still under reduced motion with its arrows', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/features/ticker/MarketTicker.module.css', 'utf8')
+    expect(css).toMatch(/\.viewport:hover \.marquee,\s*\.viewport:focus-within \.marquee \{\s*animation-play-state: paused;/)
+
     const { container } = render(<MarketTickerView data={retail} onSelect={() => undefined} />)
     expect(container.querySelectorAll('[class*="copy"]')).toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Keyingi mahsulotlar' })).toBeTruthy()

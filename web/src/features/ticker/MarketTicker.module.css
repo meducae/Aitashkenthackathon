@@ -298,7 +298,7 @@ button.body:focus-visible {
 }
 
 /* The moving strip: a viewport that clips, and a track of two identical copies moved by half its width, so the loop
-   has no seam. It pauses while the pointer is over it, while focus is inside it, and with its pause button. */
+   has no seam. It pauses while the pointer is over it and while focus is inside it. */
 .viewport {
   flex: 1;
   min-width: 0;
@@ -321,8 +321,7 @@ button.body:focus-visible {
 }
 
 .viewport:hover .marquee,
-.viewport:focus-within .marquee,
-.marquee[data-paused] {
+.viewport:focus-within .marquee {
   animation-play-state: paused;
 }
 
