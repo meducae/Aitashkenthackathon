@@ -97,7 +97,9 @@ export function eventHref(event: QueueEvent, synthetic: boolean): string | null 
 
 /** A dataset's product names from the observation catalogue (the Uzbek labels the queue shows), by product key. */
 export function productLabelOf(catalogue: readonly ObservationDatasetOut[] | undefined, datasetId: string) {
-  const keys = (catalogue ?? []).find((d) => d.dataset_id === datasetId)?.product_keys ?? []
+  // A response that is not the catalogue (a stub, an error body) names nothing.
+  const list: readonly ObservationDatasetOut[] = Array.isArray(catalogue) ? catalogue : []
+  const keys = list.find((d) => d.dataset_id === datasetId)?.product_keys ?? []
   const labels = new Map(keys.map((k) => [k.product_key, k.label]))
   return (productKey: string | null | undefined): string | undefined => (productKey ? labels.get(productKey) : undefined)
 }

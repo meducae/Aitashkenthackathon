@@ -37,6 +37,29 @@ function Harness({ data, onOpenEpisode = () => {}, onOpenSeries = () => {}, onSo
 const plain = (s: string | null) => (s ?? '').replace(/ /g, ' ')
 
 describe('MatrixGrid', () => {
+  it('names the product with the catalogue’s Uzbek label, keeping the exchange’s own spec in the title (web9)', () => {
+    const data = matrix()
+    const first = data.rows[0]
+    render(
+      <MatrixGrid
+        data={data}
+        view="both"
+        sort="consecutive_desc"
+        onSortChange={() => {}}
+        active={null}
+        onActiveChange={() => {}}
+        onOpenEpisode={() => {}}
+        onOpenSeries={() => {}}
+        caption="Narx matritsasi"
+        productLabel={(key) => (key === first.product_key ? 'Ammiak selitrasi · marki «B», v meshkax' : undefined)}
+      />,
+    )
+    const header = screen.getAllByRole('rowheader')[0]
+    expect(header.textContent).toContain('Ammiak selitrasi · marki «B», v meshkax')
+    expect(header.textContent).not.toContain(first.spec_label)
+    expect(header.getAttribute('title')).toBe(`${first.entity_label} · Ammiak selitrasi · marki «B», v meshkax · Manba matni: ${first.spec_label}`)
+  })
+
   it('is a labelled grid with date headers, a row header and cells named by the API legend', () => {
     render(<Harness data={matrix()} />)
     const grid = screen.getByRole('grid', { name: 'Narx matritsasi' })
