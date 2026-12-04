@@ -40,7 +40,7 @@ from xray.modules.simulation.engine import (
     AgentTrace,
     ReplicateOutput,
 )
-from xray.modules.simulation.plan import RunPlan
+from xray.modules.simulation.plan import RunPlan, contamination_factor
 from xray.modules.simulation.seeds import run_stream
 from xray.settings import get_settings
 
@@ -85,11 +85,11 @@ def observation_model(plan: RunPlan) -> ObservationModel:
     factor = np.ones((t_count, n, k_count))
     if mech.mismatch_agents is not None:
         factor[mech.mismatch_day :, mech.mismatch_agents, mech.mismatch_product] *= mech.mismatch_ratio
-    if mech.contaminated_rate > 0:
-        rng = run_stream(plan.spec.seed, "contamination")
-        hit = rng.random((t_count, n, k_count)) < mech.contaminated_rate
-        up = rng.random((t_count, n, k_count)) < 0.5
-        factor = np.where(hit, factor * np.where(up, 1000.0, 0.001), factor)
+    contaminated = contamination_factor(plan.spec.seed, (t_count, n, k_count), mech.contaminated_rate)
+    if (
+        contaminated is not None
+    ):  # the records the truth names as contaminated_records (plan.contamination_factor)
+        factor = factor * contaminated
     return ObservationModel(missing=missing, factor=factor)
 
 

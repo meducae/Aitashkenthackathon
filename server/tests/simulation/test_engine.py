@@ -368,6 +368,39 @@ def test_promotions_discount_the_shelf_price_and_end_together() -> None:
     assert attribute(card, plan.truth["baseline"]) == "promotion_effect"
 
 
+def test_contaminated_records_in_the_truth_are_the_records_the_artefact_corrupts() -> None:
+    """Regression: contaminated records were planted in the observations but missing from the truth, so a card on a
+    unit error was scored as unexplained."""
+    from xray.modules.simulation.artifacts import observation_model
+    from xray.modules.simulation.mechanisms import EvaluationMechanisms
+
+    population = PopulationSpec(
+        owners=12, branches_per_owner=[1, 2], regions=["r1", "r2"], strategy_mix={"partial_adjustment": 1.0}
+    )
+    spec = make_spec(population=population)
+    plan = make_plan(spec, mechanisms=EvaluationMechanisms(contaminated_rate=0.01), params=FLAT)
+    factor = observation_model(plan).factor
+    assert set(np.unique(factor)) == {0.001, 1.0, 1000.0}  # no mismatch planted: unit errors only
+    ids, products = plan.population.agent_ids, spec.products
+    corrupted = {(int(t), ids[i], products[k]) for t, i, k in zip(*np.nonzero(factor != 1.0), strict=True)}
+    events = [e for e in plan.truth["baseline"] if e["mechanism"] == "contaminated_records"]
+    named = {(e["start_day"], a, e["product_key"]) for e in events for a in e["agents"]}
+    assert named == corrupted and len(events) == len({(e["start_day"], e["product_key"]) for e in events})
+    assert events == [e for e in plan.truth["scenario"] if e["mechanism"] == "contaminated_records"]
+    for e in events:
+        assert e["expected_classification"] == "data_quality"
+        assert e["end_day"] == min(spec.horizon_days - 1, e["start_day"] + 7)
+        owner_of = dict(zip(plan.population.agent_ids, plan.population.owner_ids, strict=True))
+        assert e["owners"] == sorted({owner_of[a] for a in e["agents"]})
+    # the jump on the day and the return on the next are both attributed to the error
+    regions = sorted(set(plan.population.regions))
+    e = events[0]
+    for day in (e["start_day"], e["start_day"] + 1):
+        card = {"product_key": e["product_key"], "direction": "up", "regions": regions, "start_day": day}
+        card |= {"end_day": day, "agents": e["agents"][:1]}
+        assert attribute(card, plan.truth["baseline"]) == "data_quality"
+
+
 def test_component_streams_are_distinct_even_with_a_shared_prefix() -> None:
     from xray.modules.simulation import seeds
 

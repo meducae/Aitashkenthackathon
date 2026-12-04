@@ -347,6 +347,23 @@ def _plan_coordination(
                 )
 
 
+CONTAMINATION_WINDOW_DAYS = 7  # a wrong record enters the day-on-day changes of its day and the next, and the
+# week-on-week changes of its week and the next: day + 7 always falls in the next week
+
+
+def contamination_factor(seed: int, shape: tuple[int, int, int], rate: float) -> np.ndarray | None:
+    """Recorded price / true price of the unit-error records, per (day, agent, product): x1000 or /1000 where a record
+    is contaminated, 1 elsewhere; None at rate 0. One run-level stream (identical for every replicate and both
+    variants), read by the artefact's observations (artifacts.observation_model) and by the truth (_plan_mechanisms),
+    so the two always name the same records."""
+    if rate <= 0:
+        return None
+    rng = run_stream(seed, "contamination")
+    hit = rng.random(shape) < rate
+    up = rng.random(shape) < 0.5
+    return np.where(hit, np.where(up, 1000.0, 0.001), 1.0)
+
+
 def _plan_mechanisms(
     spec: ScenarioSpecV1,
     mech: EvaluationMechanisms,
@@ -446,6 +463,24 @@ def _plan_mechanisms(
             truth[v].append(event)
 
     plan.contaminated_rate = mech.contaminated_rate
+    contaminated = contamination_factor(spec.seed, (horizon, n, k_count), mech.contaminated_rate)
+    if contaminated is not None:
+        # one event per day and product with every agent whose record carries the unit error (a record that is also
+        # missing yields no observation, so its event explains no card)
+        hit = contaminated != 1.0
+        for day, k in zip(*np.nonzero(hit.any(axis=1)), strict=True):
+            wrong = np.flatnonzero(hit[day, :, k])
+            event = _event(
+                "contaminated_records",
+                [population.agent_ids[i] for i in wrong],
+                sorted({population.owner_ids[i] for i in wrong}),
+                spec.products[k],
+                sorted({population.regions[population.region_idx[i]] for i in wrong}),
+                int(day),
+                min(horizon - 1, int(day) + CONTAMINATION_WINDOW_DAYS),
+            )
+            for v in all_variants:
+                truth[v].append(event)
 
 
 def _plan_promotions(
