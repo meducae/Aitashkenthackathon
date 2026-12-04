@@ -45,10 +45,9 @@
   top: var(--tz-space-2);
 }
 
-/* The rail's geometry (decision 58): spines on one x, icons on another; the collapsed rail keeps both, so nothing
-   moves sideways when it folds. */
+/* The rail's geometry: icons and group names on one x, which the folded rail keeps, so nothing moves sideways when it
+   folds. */
 .rail {
-  --rail-axis: 10px; /* the spines, ticks and the current marker */
   --rail-icon: 18px; /* icons' leading edge */
   --rail-item: var(--tz-control-height);
 }
@@ -160,40 +159,21 @@
   gap: var(--tz-space-4);
 }
 
-/* Group names set on the spine's x in mono capitals, the instrument's scale labels. */
+/* Group names in the product's sans, in normal case, over the icons (the user's feedback of 4 December: no mono
+   capitals). */
 .navGroupLabel {
   margin: 0 0 var(--tz-space-1);
-  padding-left: var(--rail-axis);
-  font: var(--tz-weight-medium) 0.6875rem / 1.4 var(--tz-font-mono);
+  padding-left: var(--rail-icon);
+  font: var(--tz-weight-semibold) var(--tz-text-xs) / 1.33 var(--tz-font-sans);
   font-variant-numeric: tabular-nums;
-  color: var(--tz-shell-accent);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: var(--tz-shell-text-2);
   white-space: nowrap;
   transition: opacity var(--tz-motion-hover) var(--tz-ease-standard);
 }
 
-/* The spine: from the first destination's tick to the last one's (and through the simulation context). */
+/* A group's destinations and, on the simulator, the «Simulyatsiya — kuzatuv emas» line under them (decision 59). */
 .navBody {
   position: relative;
-}
-
-.navBody::before {
-  content: '';
-  position: absolute;
-  left: var(--rail-axis);
-  top: calc(var(--rail-item) / 2);
-  bottom: calc(var(--rail-item) / 2);
-  width: 1px;
-  background: var(--tz-shell-rule);
-}
-
-/* Simulated markets (decision 59): a dashed spine running down to the «Simulyatsiya — kuzatuv emas» line; shape and
-   text, never colour alone. */
-.navGroup[data-simulated] .navBody::before {
-  bottom: var(--tz-space-2);
-  background: none;
-  border-left: 1px dashed var(--tz-shell-accent);
 }
 
 .navBody ul {
@@ -219,7 +199,7 @@
   transition: color var(--tz-motion-hover) var(--tz-ease-standard);
 }
 
-/* Hover: the name brightens and the tick lengthens; nothing moves or grows. */
+/* Hover: the name brightens; nothing moves or grows. The current destination keeps its highlight. */
 .navItem:hover,
 .navItem[data-current] {
   color: var(--tz-shell-text);
@@ -245,57 +225,6 @@
 .navGroup + .navGroup {
   padding-top: var(--tz-space-3);
   border-top: 1px solid var(--tz-shell-rule);
-}
-
-.navTick {
-  position: absolute;
-  left: var(--rail-axis);
-  top: 50%;
-  width: 4px;
-  height: 1px;
-  background: var(--tz-shell-rule);
-  transform-origin: left center;
-  transition:
-    transform var(--tz-motion-hover) var(--tz-ease-standard),
-    background-color var(--tz-motion-hover) var(--tz-ease-standard);
-}
-
-.navItem:hover .navTick {
-  transform: scaleX(1.5);
-  background: var(--tz-shell-text-2);
-}
-
-/* The current destination: one marker on the spine that travels between destinations (shared layout), with its tick
-   in the accent. */
-.navMarker {
-  position: absolute;
-  left: calc(var(--rail-axis) - 0.5px);
-  top: calc(50% - 8px);
-  width: 2px;
-  height: 16px;
-  border-radius: 1px;
-  background: var(--tz-shell-accent);
-}
-
-.navMarker::after {
-  content: '';
-  position: absolute;
-  left: 2px;
-  top: 7.5px;
-  width: 5px;
-  height: 1px;
-  background: var(--tz-shell-accent);
-}
-
-/* A page inside the section (an episode, a run): a branch off the marker. */
-.navBranch {
-  position: absolute;
-  left: var(--rail-axis);
-  top: calc(50% + 8px);
-  width: 6px;
-  height: 6px;
-  border-left: 1px solid var(--tz-shell-accent);
-  border-bottom: 1px solid var(--tz-shell-accent);
 }
 
 .navLabel {
@@ -339,8 +268,7 @@
 
 .rail[data-collapsed] .simShort {
   display: inline;
-  font-family: var(--tz-font-mono);
-  letter-spacing: 0.06em;
+  font-weight: var(--tz-weight-semibold);
 }
 
 /* Fold and unfold, at the rail's foot. */

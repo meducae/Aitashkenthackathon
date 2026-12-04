@@ -6,12 +6,11 @@
  * right edge or folds to its icon axis; width and fold are kept per browser (useSidebarPrefs). Tablets get the icon
  * rail only (§10). The workspace is the grid's second column, so it never sits under the sidebar and resizes with it.
  *
- * The rail is a line instrument (README decision 58, directive 10 §03): each workflow group is a spine with a short
- * tick per destination; one marker on the spine travels to the current destination; a sub-page (an episode, a run)
- * adds a branch tick. No pills or fills. It collapses to its icon axis (labels clipped, names in tooltips), and the
- * choice is kept. On the simulator the group's spine turns dashed and says «Simulyatsiya — kuzatuv emas» (decision 59).
+ * Each workflow group is a named list of its destinations; the current one is highlighted, and a page inside a section
+ * (an episode, a run) keeps that section current. No drawn spine, ticks or markers (the user's feedback of 4 December).
+ * The rail folds to its icons (names in tooltips), and the choice is kept. On the simulator the group says
+ * «Simulyatsiya — kuzatuv emas» (decision 59).
  */
-import { LayoutGroup, motion } from 'motion/react'
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type DOMAttributes, type ReactElement } from 'react'
 import { Focusable, type FocusableElement } from 'react-aria-components'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
@@ -19,7 +18,6 @@ import { useAuth } from '../app/auth'
 import { PRODUCT_NAME, footer } from '../content'
 import { Tooltip } from '../design-system/components'
 import { Icon } from '../design-system/icons/Icon'
-import { EASE_STANDARD, motionS } from '../design-system/motion'
 import { Swap, WorkspaceMotion } from '../design-system/motionPrimitives'
 import { MobileNav } from './MobileNav'
 import { NAV, canSee, isCurrent, isListed } from './nav'
@@ -150,65 +148,51 @@ function Navigation({ collapsed = false }: { collapsed?: boolean }) {
   const { can } = useAuth()
   const { pathname } = useLocation()
   return (
-    // The current marker moves within the sidebar's own layout group.
-    <LayoutGroup id="nav-rail">
-      <nav id="ws-nav" aria-label="Ish maydoni bo‘limlari" className={styles.nav}>
-        {NAV.map((group, index) => {
-          const items = group.items.filter((item) => canSee(can, item) && isListed(item))
-          if (!items.length) return null
-          const labelId = `nav-rail-group-${index}`
-          const simulated = items.some((item) => SIMULATION_ROUTES.includes(item.to) && isCurrent(item, pathname))
-          return (
-            <div key={group.label} className={styles.navGroup} data-simulated={simulated || undefined}>
-              <p id={labelId} className={styles.navGroupLabel}>
-                {group.label}
-              </p>
-              {/* The spine runs through the group's destinations (and the simulation context below them). */}
-              <div className={styles.navBody}>
-                <ul aria-labelledby={labelId}>
-                  {items.map((item) => {
-                    const current = isCurrent(item, pathname)
-                    // A page inside the section (an episode, a run): the section is current, the page is not its root.
-                    const nested = current && pathname !== item.to
-                    return (
-                      <li key={item.to}>
-                        <RailTip show={collapsed} label={item.label}>
-                          <NavLink
-                            to={item.to}
-                            className={styles.navItem}
-                            data-current={current || undefined}
-                            aria-current={current ? (nested ? 'true' : 'page') : undefined}
-                          >
-                            <span className={styles.navTick} aria-hidden="true" />
-                            {current && (
-                              // Shared layout: the marker travels along the spine from the previous destination.
-                              <motion.span
-                                layoutId="nav-current"
-                                className={styles.navMarker}
-                                transition={{ duration: motionS('control'), ease: EASE_STANDARD }}
-                                aria-hidden="true"
-                              />
-                            )}
-                            {nested && <span className={styles.navBranch} aria-hidden="true" />}
-                            <Icon name={item.icon} size={20} filled={current} />
-                            <span className={styles.navLabel}>{item.label}</span>
-                          </NavLink>
-                        </RailTip>
-                      </li>
-                    )
-                  })}
-                </ul>
-                {simulated && (
-                  <Suspense fallback={<SimulationLabel />}>
-                    <SimulationNavContext collapsed={collapsed} />
-                  </Suspense>
-                )}
-              </div>
+    <nav id="ws-nav" aria-label="Ish maydoni bo‘limlari" className={styles.nav}>
+      {NAV.map((group, index) => {
+        const items = group.items.filter((item) => canSee(can, item) && isListed(item))
+        if (!items.length) return null
+        const labelId = `nav-rail-group-${index}`
+        const simulated = items.some((item) => SIMULATION_ROUTES.includes(item.to) && isCurrent(item, pathname))
+        return (
+          <div key={group.label} className={styles.navGroup} data-simulated={simulated || undefined}>
+            <p id={labelId} className={styles.navGroupLabel}>
+              {group.label}
+            </p>
+            {/* The group's destinations and, on the simulator, its context line under them. */}
+            <div className={styles.navBody}>
+              <ul aria-labelledby={labelId}>
+                {items.map((item) => {
+                  const current = isCurrent(item, pathname)
+                  // A page inside the section (an episode, a run): the section is current, the page is not its root.
+                  const nested = current && pathname !== item.to
+                  return (
+                    <li key={item.to}>
+                      <RailTip show={collapsed} label={item.label}>
+                        <NavLink
+                          to={item.to}
+                          className={styles.navItem}
+                          data-current={current || undefined}
+                          aria-current={current ? (nested ? 'true' : 'page') : undefined}
+                        >
+                          <Icon name={item.icon} size={20} filled={current} />
+                          <span className={styles.navLabel}>{item.label}</span>
+                        </NavLink>
+                      </RailTip>
+                    </li>
+                  )
+                })}
+              </ul>
+              {simulated && (
+                <Suspense fallback={<SimulationLabel />}>
+                  <SimulationNavContext collapsed={collapsed} />
+                </Suspense>
+              )}
             </div>
-          )
-        })}
-      </nav>
-    </LayoutGroup>
+          </div>
+        )
+      })}
+    </nav>
   )
 }
 
