@@ -2,12 +2,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../design-system/testing/render'
 import { footer } from '../content'
 import { NAV } from './nav'
-import { SIDEBAR_KEY } from './useSidebarPrefs'
+import { TopbarPortal } from './TopbarPortal'
+import { NAV_GROUPS_KEY, SIDEBAR_KEY } from './useSidebarPrefs'
 import { RAIL_COLLAPSED_KEY, WorkspaceLayout } from './WorkspaceLayout'
 
 // jsdom has no PointerEvent: a MouseEvent with a pointer id is enough for the resize edge.
@@ -283,6 +284,112 @@ describe('WorkspaceLayout phone navigation (directive 15 §9)', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Ko‘proq bo‘limlar' })
     await user.click(within(sheet).getByRole('link', { name: 'Muhim tovarlar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+})
+
+describe('WorkspaceLayout top-bar slot (F2e)', () => {
+  function renderPage(page: React.ReactNode) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/monitoring']}>
+          <Routes>
+            <Route element={<WorkspaceLayout />}>
+              <Route path="*" element={page} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('puts a page’s content into the top bar, before the account menu, and not into the page', async () => {
+    renderPage(
+      <>
+        <TopbarPortal>
+          <span>Bozor tikeri</span>
+        </TopbarPortal>
+        <p>Sahifa</p>
+      </>,
+    )
+    const banner = screen.getByRole('banner')
+    const ticker = await within(banner).findByText('Bozor tikeri')
+    expect(screen.getByRole('main').contains(ticker)).toBe(false)
+    const account = within(banner).getByRole('button', { name: /Web tekshiruv/ })
+    expect(ticker.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('leaves the top bar empty when no page fills it, and renders nothing outside the shell', () => {
+    renderPage(<p>Sahifa</p>)
+    expect(screen.queryByText('Bozor tikeri')).toBeNull()
+    const outside = render(
+      <TopbarPortal>
+        <span>Tashqarida</span>
+      </TopbarPortal>,
+    )
+    expect(outside.container.textContent).toBe('')
+    expect(screen.queryByText('Tashqarida')).toBeNull()
+  })
+})
+
+describe('WorkspaceLayout collapsible groups (F2e)', () => {
+  const groupButton = (name: string) => within(rail()).getByRole('button', { name })
+  const stored = () => JSON.parse(localStorage.getItem(NAV_GROUPS_KEY) ?? '[]') as string[]
+
+  it('folds and unfolds a group from its name, by pointer or keyboard, and remembers the choice', async () => {
+    const user = userEvent.setup()
+    renderAt('/monitoring')
+    const button = groupButton('Tekshiruv')
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    const body = document.getElementById(button.getAttribute('aria-controls')!)!
+    expect(within(body).getByRole('list', { name: 'Tekshiruv' })).toBeTruthy()
+    await user.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(within(rail()).queryByRole('list', { name: 'Tekshiruv' })).toBeNull()
+    expect(within(rail()).queryByRole('link', { name: 'Tekshiruvlar' })).toBeNull()
+    expect(stored()).toEqual(['Tekshiruv'])
+    button.focus()
+    await user.keyboard('{Enter}')
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(within(rail()).getByRole('link', { name: 'Tekshiruvlar' })).toBeTruthy()
+    expect(stored()).toEqual([])
+  })
+
+  it('opens with the groups folded last time, except the one holding the current page', () => {
+    localStorage.setItem(NAV_GROUPS_KEY, JSON.stringify(['Kuzatish', 'Tizim']))
+    renderAt('/uzex/E1')
+    expect(groupButton('Kuzatish').getAttribute('aria-expanded')).toBe('true')
+    expect(within(rail()).getByRole('link', { name: 'UZEX kuzatuvi' }).getAttribute('aria-current')).toBe('true')
+    expect(groupButton('Tizim').getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('opens a folded group when the user navigates into it', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(NAV_GROUPS_KEY, JSON.stringify(['Tekshiruv']))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/monitoring']}>
+          <Routes>
+            <Route element={<WorkspaceLayout />}>
+              <Route path="*" element={<Link to="/tekshiruvlar">Navbatga o‘tish</Link>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(groupButton('Tekshiruv').getAttribute('aria-expanded')).toBe('false')
+    await user.click(screen.getByRole('link', { name: 'Navbatga o‘tish' }))
+    expect(groupButton('Tekshiruv').getAttribute('aria-expanded')).toBe('true')
+    expect(within(rail()).getByRole('link', { name: 'Tekshiruvlar' }).getAttribute('aria-current')).toBe('page')
+  })
+
+  it('keeps every destination on the folded rail, which has no group buttons', () => {
+    localStorage.setItem(SIDEBAR_KEY, JSON.stringify({ width: 240, collapsed: true }))
+    localStorage.setItem(NAV_GROUPS_KEY, JSON.stringify(['Tizim']))
+    renderAt('/monitoring')
+    expect(within(rail()).queryByRole('button', { name: 'Tizim' })).toBeNull()
+    expect(within(rail()).getByRole('list', { name: 'Tizim' })).toBeTruthy()
   })
 })
 

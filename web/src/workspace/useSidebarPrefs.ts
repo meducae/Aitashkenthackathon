@@ -72,6 +72,54 @@ export function useSidebarPrefs(): [SidebarPrefs, (change: Partial<SidebarPrefs>
   return [prefs, update]
 }
 
+export const NAV_GROUPS_KEY = 'xray.workspace.navGroups.v1'
+
+function readFoldedGroups(): Set<string> {
+  try {
+    const raw = localStorage.getItem(NAV_GROUPS_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    return new Set(Array.isArray(parsed) ? parsed.filter((g): g is string => typeof g === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+/**
+ * The sidebar groups the user folded (F2e), kept per browser; every group starts open. On each navigation the group
+ * holding the current page opens, so the current destination is never hidden behind a folded name.
+ */
+export function useFoldedGroups(pathname: string, currentGroup: string | null): [ReadonlySet<string>, (group: string) => void] {
+  const [folded, setFolded] = useState(readFoldedGroups)
+  // React's pattern for reacting to a changed value during render: no frame shows the current group folded.
+  const [seenPath, setSeenPath] = useState<string | null>(null)
+  let shown: ReadonlySet<string> = folded
+  if (pathname !== seenPath) {
+    setSeenPath(pathname)
+    if (currentGroup && folded.has(currentGroup)) {
+      const next = new Set(folded)
+      next.delete(currentGroup)
+      setFolded(next)
+      shown = next
+    }
+  }
+  useEffect(() => {
+    try {
+      localStorage.setItem(NAV_GROUPS_KEY, JSON.stringify([...folded]))
+    } catch {
+      // Storage unavailable: the groups stay as chosen until the page is closed.
+    }
+  }, [folded])
+  const toggle = useCallback((group: string) => {
+    setFolded((current) => {
+      const next = new Set(current)
+      if (next.has(group)) next.delete(group)
+      else next.add(group)
+      return next
+    })
+  }, [])
+  return [shown, toggle]
+}
+
 /** Whether a media query matches now; false without matchMedia (tests, old browsers). */
 export function useMedia(query: string): boolean {
   return useSyncExternalStore(
