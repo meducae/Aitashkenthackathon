@@ -348,3 +348,30 @@ button.body:focus-visible {
     stroke-dashoffset: 0;
   }
 }
+
+/* In the shell's top bar (/monitoring): the strip takes the bar's free width and fits its height. Each product is two
+   short lines, its name over its price and change, with the sparkline beside them; the source line and the spec stay
+   in the product's title and on the page below. */
+.ticker[data-placement='topbar'] {
+  flex: 1;
+  height: calc(var(--tz-ws-topbar-height) - var(--tz-space-2));
+  padding: 0 var(--tz-space-1);
+}
+
+.ticker[data-placement='topbar'] .body {
+  min-width: 8rem;
+  padding: 0 var(--tz-space-2);
+  row-gap: 0;
+}
+
+.ticker[data-placement='topbar'] .meta,
+.ticker[data-placement='topbar'] .spec,
+.ticker[data-placement='topbar'] .interval,
+.ticker[data-placement='topbar'] .groupLabel {
+  display: none;
+}
+
+.ticker[data-placement='topbar'] .price {
+  font: var(--tz-type-label);
+  font-variant-numeric: tabular-nums;
+}

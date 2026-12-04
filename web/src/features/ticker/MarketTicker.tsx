@@ -63,15 +63,28 @@ const DEFAULT_QUERY: MarketWatchQuery = { registry: TICKER_REGISTRY }
  * The ticker outside the terminal (the monitoring page): the curated default, read only. It neither reads nor writes
  * the terminal state, so the page's own query keys (product, dataset, eval) are never rewritten as legacy keys.
  */
-export function MarketTickerStandalone() {
-  return <TickerOver query={DEFAULT_QUERY} />
+/** Where the strip sits: in the page, or in the shell's top bar (/monitoring, the user's order), one compact line. */
+export type TickerPlacement = 'page' | 'topbar'
+
+export function MarketTickerStandalone({ placement = 'page' }: { placement?: TickerPlacement }) {
+  return <TickerOver query={DEFAULT_QUERY} placement={placement} />
 }
 
-function TickerOver({ query, selected, onSelect }: { query: MarketWatchQuery; selected?: TickerSelection; onSelect?: (row: MarketWatchRow) => void }) {
+function TickerOver({
+  query,
+  selected,
+  onSelect,
+  placement = 'page',
+}: {
+  query: MarketWatchQuery
+  selected?: TickerSelection
+  onSelect?: (row: MarketWatchRow) => void
+  placement?: TickerPlacement
+}) {
   const q = useMarketWatch(query)
   if (q.isPending) {
     return (
-      <section className={styles.ticker} aria-label={LABEL} aria-busy="true">
+      <section className={styles.ticker} aria-label={LABEL} aria-busy="true" data-placement={placement}>
         <div className={styles.track}>
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} width="12rem" height="2.75rem" shape="block" />
@@ -95,6 +108,7 @@ function TickerOver({ query, selected, onSelect }: { query: MarketWatchQuery; se
   }
   return (
     <MarketTickerView
+      placement={placement}
       data={q.data}
       datasetId={query.dataset_id}
       selected={selected}
@@ -108,10 +122,11 @@ export interface MarketTickerViewProps {
   datasetId?: string | null
   selected?: TickerSelection
   onSelect?: (row: MarketWatchRow) => void
+  placement?: TickerPlacement
 }
 
 /** The ticker over one read-model response. */
-export function MarketTickerView({ data, datasetId, selected, onSelect }: MarketTickerViewProps) {
+export function MarketTickerView({ data, datasetId, selected, onSelect, placement = 'page' }: MarketTickerViewProps) {
   const groups = useMemo(() => tickerGroups(data, datasetId), [data, datasetId])
   const fresh = useNewObservations(data)
   const track = useRef<HTMLDivElement>(null)
@@ -181,7 +196,7 @@ export function MarketTickerView({ data, datasetId, selected, onSelect }: Market
 
   if (!reduced && !empty) {
     return (
-      <section className={styles.ticker} aria-label={LABEL} data-marquee="">
+      <section className={styles.ticker} aria-label={LABEL} data-marquee="" data-placement={placement}>
         <div className={styles.viewport}>
           <div className={styles.marquee} data-paused={paused || undefined} style={{ '--marquee-duration': `${duration}s` } as CSSProperties}>
             <div ref={loop} className={styles.copy}>
@@ -204,7 +219,7 @@ export function MarketTickerView({ data, datasetId, selected, onSelect }: Market
   }
 
   return (
-    <section className={styles.ticker} aria-label={LABEL}>
+    <section className={styles.ticker} aria-label={LABEL} data-placement={placement}>
       <IconButton label="Oldingi mahsulotlar" icon="chevron-left" size="sm" isDisabled={edges.start} onPress={() => scroll(-1)} />
       <div ref={track} className={styles.track} onScroll={measure}>
         {empty && <p className={styles.message}>Tanlangan doirada kuzatilgan narx yo‘q.</p>}
