@@ -255,6 +255,7 @@
 
 .chip {
   display: inline-flex;
+  text-decoration: none;
   align-items: center;
   gap: var(--tz-space-1);
   min-height: 2rem;
@@ -269,7 +270,7 @@
   cursor: pointer;
 }
 
-.chip[aria-pressed='true'] {
+.chip[aria-current='true'] {
   border-color: var(--tz-color-focus);
   background: var(--tz-color-surface-sunken);
 }
