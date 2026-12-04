@@ -251,6 +251,11 @@
   background: var(--tz-color-surface);
   border: var(--tz-border-width) solid var(--tz-color-border-subtle);
   border-radius: var(--tz-radius-panel);
+}
+
+/* directive 15 §17: a block that arrives while the run streams fades in once, whole; text is never revealed word by
+   word, because every number in it is checked by the server before the block is shown */
+:global([data-streaming]) .block {
   animation: block-in var(--tz-motion-panel) var(--tz-ease-standard);
 }
 
@@ -273,12 +278,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .block {
+  :global([data-streaming]) .block {
     animation: none;
   }
 }
 
-:global(html[data-reduced-motion='true']) .block {
+:global(html[data-reduced-motion='true']) :global([data-streaming]) .block {
   animation: none;
 }
 
