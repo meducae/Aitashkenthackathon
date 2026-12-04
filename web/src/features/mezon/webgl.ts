@@ -1,7 +1,6 @@
 /**
- * WebGL detection, the engine cap and media queries for Mezon. The same rules as the voxel mascot's webgl.ts, which
- * goes with the robot (decision 74): probe once per page without keeping a context, and run only a few engines at once
- * so the page never reaches the browser's context cap.
+ * WebGL detection, the engine cap and media queries for Mezon: probe once per page without keeping a context, and run
+ * only a few engines at once so the page never reaches the browser's context cap.
  */
 let probed: boolean | undefined
 
