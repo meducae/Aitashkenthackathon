@@ -266,10 +266,11 @@ describe('MonitoringPage', () => {
     // The leads: the service's first page in priority order (any tier), each linked to its series on /uzex; a lead
     // without a seller has no series to open. One with an open case links to it (one batched lookup for the list).
     const leads = screen.getByRole('region', { name: 'Tekshiruv ustuvorliklari' })
-    expect((await within(leads).findByRole('link', { name: 'Keskin kunlik o‘sish' })).getAttribute('href')).toBe(
+    expect((await within(leads).findByRole('link', { name: /^Keskin narx o‘sishi, minimal narx \+6,93% .* — Korxona E1/ })).getAttribute('href')).toBe(
       '/uzex/E1?dataset=uzex_sugar&product=sugar&price_type=range_min&date=2024-01-05',
     )
-    expect(within(leads).getByText('Mahsulot bo‘yicha o‘sish').closest('a')).toBeNull()
+    // The product-level signal (no enterprise) is its composed line, shown without a link.
+    expect(within(leads).getAllByText(/^Keskin narx o‘sishi, minimal narx \+6,93%/).some((el) => el.closest('a') === null)).toBe(true)
     expect(within(leads).getByRole('link', { name: 'Barchasi (40)' }).getAttribute('href')).toMatch(/^\/uzex/)
     const leadsCall = calls.find((u) => u.pathname.endsWith('/surveillance/signals') && !u.searchParams.has('tier'))!
     expect(leadsCall.searchParams.get('limit')).toBe('5')
@@ -294,11 +295,12 @@ describe('MonitoringPage', () => {
     const focus = await screen.findByRole('region', { name: 'Diqqat markazida' })
     expect((await within(focus).findByRole('link', { name: 'Korxona E1' })).getAttribute('href')).toMatch(/^\/uzex\/E1\?/)
     expect(plain(within(focus).getByText(/^Jami R /).textContent)).toBe('Jami R +3,10%')
-    expect((await within(focus).findByRole('link', { name: 'Keskin kunlik o‘sish' })).getAttribute('href')).toBe(
+    expect((await within(focus).findByRole('link', { name: /^Keskin narx o‘sishi, minimal narx \+6,93% .* — Korxona E1/ })).getAttribute('href')).toBe(
       '/uzex/E1?dataset=uzex_sugar&product=sugar&price_type=range_min&date=2024-01-05',
     )
     // A lead without a seller has no series to open.
-    expect(within(focus).getByText('Mahsulot bo‘yicha o‘sish').closest('a')).toBeNull()
+    // The product-level signal (no enterprise) is its composed line, shown without a link.
+    expect(within(focus).getAllByText(/^Keskin narx o‘sishi, minimal narx \+6,93%/).some((el) => el.closest('a') === null)).toBe(true)
     // Each surveillance figure names its source; observed data carries no demo badge.
     expect(within(screen.getByLabelText('Monitoring holati')).getAllByText(/^Manba: /)).toHaveLength(2)
     expect(within(focus).queryByText('Namuna maʼlumot')).toBeNull()

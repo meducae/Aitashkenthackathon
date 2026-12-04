@@ -54,6 +54,8 @@ import {
   freshnessStatus,
   lastObservation,
   monitoringSelection,
+  productLabelOf,
+  signalLine,
   SCOPE_LABEL,
   sampleCases,
   seriesLabel,
@@ -376,6 +378,7 @@ const FOCUS = 3
  */
 function FocusCards({ surveillance }: { surveillance: Surveillance }) {
   const { dataset, demo } = surveillance
+  const labelOf = productLabelOf(useObservationCatalogue().data, dataset.dataset_id)
   const { can } = useAuth()
   const canSignals = can('signals.read')
   const episodesQ = useEpisodes(episodesQuery(dataset))
@@ -420,6 +423,8 @@ function FocusCards({ surveillance }: { surveillance: Surveillance }) {
         {!leadsReady && <li className={styles.focusCard} aria-busy="true"><Skeleton shape="block" height="4.5rem" /></li>}
         {leads.map((s) => {
           const href = signalHref(s, dataset.dataset_id, demo)
+          // Built from the signal's own fields, not its stored title (web9).
+          const line = signalLine(s, labelOf(s.product_key))
           return (
             <li key={`s-${s.id}`} className={styles.focusCard} data-kind="signal">
               <span className={styles.focusKind}>
@@ -429,11 +434,11 @@ function FocusCards({ surveillance }: { surveillance: Surveillance }) {
               </span>
               {href ? (
                 <Link href={href} className={styles.clamp2}>
-                  <span title={s.title}>{s.title}</span>
+                  <span title={line}>{line}</span>
                 </Link>
               ) : (
-                <span className={styles.clamp2} title={s.title}>
-                  {s.title}
+                <span className={styles.clamp2} title={line}>
+                  {line}
                 </span>
               )}
               <span className={styles.focusMeta}>
@@ -558,6 +563,7 @@ function EpisodesPanel({ surveillance, freshness }: { surveillance: Surveillance
 
 function LeadsPanel({ surveillance }: { surveillance: Surveillance }) {
   const { dataset, demo } = surveillance
+  const labelOf = productLabelOf(useObservationCatalogue().data, dataset.dataset_id)
   const { can } = useAuth()
   const allowed = can('signals.read')
   const leadsQ = useSignals(allowed ? leadsQuery(dataset) : null)
@@ -597,15 +603,16 @@ function LeadsPanel({ surveillance }: { surveillance: Surveillance }) {
           {leads.map((s) => {
             const href = signalHref(s, dataset.dataset_id, demo)
             const open = cases.byKey.get(s.signal_key)
+            const line = signalLine(s, labelOf(s.product_key))
             return (
               <li key={s.id} className={styles.lead}>
                 {href ? (
                   <Link href={href} className={styles.clamp2}>
-                    <span title={s.title}>{s.title}</span>
+                    <span title={line}>{line}</span>
                   </Link>
                 ) : (
-                  <span className={styles.clamp2} title={s.title}>
-                    {s.title}
+                  <span className={styles.clamp2} title={line}>
+                    {line}
                   </span>
                 )}
                 <span className={styles.leadMeta}>
