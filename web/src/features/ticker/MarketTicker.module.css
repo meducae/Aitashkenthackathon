@@ -384,3 +384,11 @@ button.body:focus-visible {
   font: var(--tz-type-label);
   font-variant-numeric: tabular-nums;
 }
+
+/* On phones the shell hides the top-bar slot (visibility: hidden, which does not stop animations) and the page runs
+   its own strip under the bar: the top-bar copy is not displayed at all, so nothing in it animates (review, 390 px). */
+@media (max-width: 767.98px) {
+  .ticker[data-placement='topbar'] {
+    display: none;
+  }
+}
