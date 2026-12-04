@@ -29,6 +29,29 @@
   border-color: var(--tz-color-focus);
 }
 
+/* The compact header: one small line (web's layout already shows the product, week and coverage above the map). */
+.compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--tz-space-2);
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--tz-text-secondary);
+  font-size: var(--tz-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.compact strong {
+  color: var(--tz-text-primary);
+  font-weight: var(--tz-weight-semibold, 600);
+}
+
+.compactValue {
+  color: var(--tz-text-primary);
+}
+
 .cardName {
   font-size: var(--tz-text-lg);
   font-weight: var(--tz-weight-semibold, 600);
