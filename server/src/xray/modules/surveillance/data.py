@@ -352,12 +352,20 @@ def multi_observation_days(series: list[Series]) -> int:
 
 
 def load_products(con: Any, dataset_id: str) -> list[tuple[str, str, list[str]]]:
-    """(product_key, label, registry_ids) of the dataset's daily series."""
+    """(product_key, label, registry_ids) of the dataset's daily series. The label is the catalogue's Uzbek title
+    (norm.product_keys.label_uz), as observations, the market watch and the pickers serve it; the source's own text
+    (spec_label, often Russian) only where no title is stated. The source text stays on the rows and series as
+    spec_label."""
+    titled = _has_column(con, "norm", "product_keys", "label_uz")
+    title = "min(NULLIF(k.label_uz, ''))" if titled else "NULL"
+    join = "LEFT JOIN norm.product_keys k ON k.product_key = o.product_key" if titled else ""
     rows = con.execute(
-        """
-        SELECT o.product_key, min(o.spec_label), list(DISTINCT m.registry_id) FILTER (WHERE m.registry_id IS NOT NULL)
+        f"""
+        SELECT o.product_key, coalesce({title}, min(o.spec_label)),
+               list(DISTINCT m.registry_id) FILTER (WHERE m.registry_id IS NOT NULL)
         FROM obs.price_observations o
         LEFT JOIN obs.monitored_products m ON m.product_id = o.product_id
+        {join}
         WHERE o.dataset_id = ? AND o.freq = 'day' AND o.eligible
         GROUP BY o.product_key ORDER BY o.product_key
         """,
