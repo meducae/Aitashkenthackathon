@@ -21,12 +21,18 @@ function Probe() {
 }
 
 /** The regional endpoint's answer, with the series' largest weekly |change| as the service states it, or without. */
-function mount(url: string, seriesBound: number | null = null) {
+function mount(url: string, seriesBound: number | null = null, districtOnly = false) {
+  const calls: URL[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string) => {
       const u = new URL(input, 'http://localhost')
-      let body: unknown = [NARXSTAT]
+      calls.push(u)
+      // A product published by district only: its own listing names only the district price type (the real fuels).
+      let body: unknown =
+        districtOnly && u.searchParams.has('product_id')
+          ? [{ ...NARXSTAT, price_types: NARXSTAT.price_types.filter((p) => p.geography === 'district') }]
+          : [NARXSTAT]
       if (!u.pathname.endsWith('/datasets')) {
         const result: AnalyticResult = regionsResult({ period: u.searchParams.get('period'), published: true })
         if (seriesBound !== null) {
@@ -47,6 +53,7 @@ function mount(url: string, seriesBound: number | null = null) {
     </QueryClientProvider>
   )
   render(<RouterProvider router={createMemoryRouter([{ path: '*', element }], { initialEntries: [url] })} />)
+  return calls
 }
 
 afterEach(() => {
@@ -89,6 +96,16 @@ describe('MonitoringMap (the Monitoring screen’s map)', () => {
     mount(`/monitoring?product_key=${encodeURIComponent(NARXSTAT_KEY)}`)
     await screen.findByText('O‘zbekiston · Shakar')
     expect(screen.getByText(/^Balandlik:/).textContent).toContain('seriya shkalasi berilmagan')
+  })
+
+  it('says a product published by district only is at district level, never «kuzatuv yo‘q», and asks no region rows', async () => {
+    const calls = mount(`/monitoring?product_key=${encodeURIComponent(NARXSTAT_KEY)}`, null, true)
+    expect(await screen.findByText('Hudud qatorlari yo‘q')).toBeTruthy()
+    expect(screen.getByText(/faqat tuman darajasida: faqat asos/)).toBeTruthy()
+    const list = screen.getByRole('list', { name: 'Hududlar' })
+    expect(within(list).getAllByText('faqat tuman darajasida')).toHaveLength(14)
+    expect(within(list).queryByText('kuzatuv yo‘q')).toBeNull()
+    expect(calls.some((u) => u.pathname.endsWith('/observations/regions'))).toBe(false)
   })
 
   it('never shows another product’s values: a product the regional dataset lacks gets a labelled empty state', async () => {

@@ -219,6 +219,7 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
                   setHover(soato && point && el ? { soato, ...point, width: el.clientWidth, height: el.clientHeight } : null)
                 }}
                 onFailure={setFailure}
+                missingLabel={missing}
               />
             </Suspense>
           </MapBoundary>
@@ -244,7 +245,7 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
           ) : null}
         </div>
       )}
-      <Legend bound={shown.bound} boundSource={shown.boundSource} dataset={dataset} week={week} />
+      <Legend bound={shown.bound} boundSource={shown.boundSource} dataset={dataset} week={week} missing={missing} />
       <ul className={styles.list} aria-label="Hududlar">
         {[...UZBEKISTAN_REGIONS]
           .sort((a, b) => Math.abs(regions.get(b.soato)?.pct ?? 0) - Math.abs(regions.get(a.soato)?.pct ?? 0) || a.statName.localeCompare(b.statName, 'uz'))
@@ -280,11 +281,13 @@ function Legend({
   boundSource,
   dataset,
   week,
+  missing,
 }: {
   bound: number | null
   boundSource: 'series' | 'week' | null
   dataset: ObservationDatasetOut
   week: string | null
+  missing: string
 }) {
   const edges = bound ? stepBounds(bound) : []
   const pct = (v: number) => formatPercent(v, 2, false).replace('%', '')
@@ -301,7 +304,7 @@ function Legend({
           ))}
         </div>
         <span className={styles.key}>
-          <i className={styles.keySwatch} style={{ background: changeSwatch(null) }} /> kuzatuv yo‘q: faqat asos
+          <i className={styles.keySwatch} style={{ background: changeSwatch(null) }} /> {missing}: faqat asos
         </span>
       </div>
       <p>
