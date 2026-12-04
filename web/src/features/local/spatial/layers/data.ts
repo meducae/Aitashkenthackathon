@@ -25,6 +25,11 @@ const directionOf = (pct: number): 'up' | 'down' | 'flat' => (pct > 0 ? 'up' : p
 
 function useRegionLayer(query: LayerQuery, kind: 'level' | 'change'): LayerValues {
   const usable = query.resolution === 'region' && Boolean(query.priceType)
+  // At the region resolution, no region price type means the source publishes the product by district only.
+  const unavailable =
+    query.resolution === 'region'
+      ? 'Manba bu mahsulotni hududlar bo‘yicha emas, faqat tumanlar bo‘yicha e’lon qiladi.'
+      : 'Bu ko‘rsatkich faqat hudud darajasida.'
   const { data, error, isError, isPending } = useRegionObservations(
     query.datasetId,
     query.productKey,
@@ -32,7 +37,7 @@ function useRegionLayer(query: LayerQuery, kind: 'level' | 'change'): LayerValue
     query.frame,
   )
   return useMemo((): LayerValues => {
-    if (!usable) return { status: 'unavailable', reason: 'Bu mahsulotning hudud qatorlari yo‘q.', ...NOTHING }
+    if (!usable) return { status: 'unavailable', reason: unavailable, ...NOTHING }
     if (isError) return { status: 'error', reason: problemMessage(error), ...NOTHING }
     if (isPending || !data) return { status: 'pending', ...NOTHING }
     const published = publishedBasis(data.rows)
@@ -80,7 +85,7 @@ function useRegionLayer(query: LayerQuery, kind: 'level' | 'change'): LayerValue
       source: { label: context.dataset_label },
       domain,
     }
-  }, [usable, isError, error, isPending, data, kind])
+  }, [usable, unavailable, isError, error, isPending, data, kind])
 }
 
 function usePriceLevel(query: LayerQuery): LayerValues {
