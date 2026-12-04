@@ -245,6 +245,12 @@ describe('MarketTickerView in motion (the user’s order)', () => {
     expect(css).toMatch(/\.viewport \{[^}]*mask-image: linear-gradient\(\s*to right,\s*transparent,\s*currentColor var\(--tz-space-6\)/)
   })
 
+  it('stops the hidden top-bar copy on phones, where the page runs its own strip under the bar (review)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/features/ticker/MarketTicker.module.css', 'utf8')
+    expect(css).toMatch(/@media \(max-width: 767\.98px\) \{\s*\.ticker\[data-placement='topbar'\] \{\s*display: none;/)
+  })
+
   it('keeps each price’s source and date in its title and accessible name in the compact top-bar strip', () => {
     motion.reduced = false
     try {
