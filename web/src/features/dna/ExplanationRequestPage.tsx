@@ -175,7 +175,7 @@ export default function ExplanationRequestPage() {
           «{params.get('event')}» bu sahifada ochilmaydi: narx harakatini quyidagi so‘rovda tanlang.
         </Notice>
       )}
-      <StoredRuns dataset={dataset} synthetic={mode.synthetic} />
+      <StoredRuns datasets={datasets} synthetic={mode.synthetic} />
 
       <Section title="Qaysi narx harakati izohlanadi" description="Model faqat hodisagacha bo‘lgan davrlarda o‘qitiladi.">
         <form
@@ -265,17 +265,26 @@ export default function ExplanationRequestPage() {
   )
 }
 
-/** The dataset's stored runs, newest first: a judge opens an explanation without starting a new one (read-only). The
- * mode's own runs only: a run on observed prices outside evaluation mode, the sample's in it, demo data never. */
-function StoredRuns({ dataset, synthetic }: { dataset: ObservationDatasetOut; synthetic: boolean }) {
-  const runsQ = useStoredExplanations(dataset.dataset_id)
-  if (!runsQ.data) return null // the list never holds up the request form
-  const runs = runsQ.data.items.filter((r) => runShown(r.data_class, synthetic) && !r.demo)
-  const product = (key: string) => dataset.product_keys.find((k) => k.product_key === key)?.label ?? key
+/** The mode's stored runs from every one of its datasets: decomposed (reconciled) runs first, then newest, so the
+ * default view leads with an explanation that adds up and hides none. A judge opens a run without starting a new one
+ * (read-only): a run on observed prices outside evaluation mode, the sample's in it, demo data never. */
+function StoredRuns({ datasets, synthetic }: { datasets: readonly ObservationDatasetOut[]; synthetic: boolean }) {
+  const lists = useStoredExplanations(datasets.map((d) => d.dataset_id))
+  if (lists.some((q) => q.isPending) || lists.every((q) => !q.data)) return null // never holds up the request form
+  const runs = lists
+    .flatMap((q) => q.data?.items ?? [])
+    .filter((r) => runShown(r.data_class, synthetic) && !r.demo)
+    .sort((a, b) => Number(b.decomposition_valid) - Number(a.decomposition_valid) || Date.parse(b.created_at) - Date.parse(a.created_at))
+    .slice(0, 10)
+  const product = (datasetId: string, key: string) =>
+    datasets.find((d) => d.dataset_id === datasetId)?.product_keys.find((k) => k.product_key === key)?.label ?? key
   return (
-    <Section title="Saqlangan izohlar" description="Shu to‘plam bo‘yicha oxirgi izohlar: ochish yangi hisob boshlamaydi.">
+    <Section
+      title="Saqlangan izohlar"
+      description="Barcha to‘plamlar bo‘yicha: avval tarkibiy qismlarga ajratilgan izohlar, eng yangisi birinchi. Ochish yangi hisob boshlamaydi."
+    >
       {runs.length === 0 ? (
-        <p className={styles.muted}>Bu to‘plam bo‘yicha saqlangan izoh hali yo‘q.</p>
+        <p className={styles.muted}>Bu rejimda saqlangan izoh hali yo‘q.</p>
       ) : (
         <div className={styles.tableScroll}>
           <table className={styles.table}>
@@ -284,6 +293,7 @@ function StoredRuns({ dataset, synthetic }: { dataset: ObservationDatasetOut; sy
               <tr>
                 <th scope="col">Tovar</th>
                 <th scope="col">Birlik</th>
+                <th scope="col">Ma’lumotlar to‘plami</th>
                 <th scope="col">Davr</th>
                 <th scope="col" className={styles.num}>
                   Kuzatilgan
@@ -299,10 +309,11 @@ function StoredRuns({ dataset, synthetic }: { dataset: ObservationDatasetOut; sy
                 <tr key={r.id}>
                   <th scope="row">
                     <Link href={`/narx-izohi/${encodeURIComponent(r.id)}${synthetic ? '?eval=1' : ''}`}>
-                      {product(r.product_key)}
+                      {product(r.dataset_id, r.product_key)}
                     </Link>
                   </th>
                   <td>{r.entity_label ?? 'Bozor qatori'}</td>
+                  <td>{r.dataset_label ?? r.dataset_id}</td>
                   <td>
                     {formatDate(r.event_start)} – {formatDate(r.event_end)}
                   </td>

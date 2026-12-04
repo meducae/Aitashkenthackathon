@@ -134,7 +134,7 @@ describe('ExplanationRequestPage', () => {
     ])
   })
 
-  it('lists the dataset’s stored runs of this mode, each opening its run', async () => {
+  it('lists the mode’s stored runs from every dataset, decomposed first, each opening its run', async () => {
     const stored = (id: string, over: object = {}) => ({
       id, created_at: '2026-12-03T14:26:00Z', dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari',
       data_class: 'estimated_parameters', demo: false, product_key: 'sugar', entity_id: 'E1', entity_label: 'Do‘kon 1',
@@ -142,22 +142,33 @@ describe('ExplanationRequestPage', () => {
       expected_change_pct: 1.2, decomposition_valid: true, attribution_defensible: true, snapshot_id: 's',
       model_version: 'price_explanation/1.1.0', ...over,
     })
-    const list = {
-      items: [stored('run-1'), stored('run-s', { data_class: 'synthetic_evaluation' }), stored('run-m', { entity_id: null, entity_label: null })],
-      total: 3, limit: 10, offset: 0,
-    }
-    stubApi((call) => (call.url.pathname.endsWith('/price-explanations') && call.method === 'GET' ? { body: list } : api()(call)))
+    const runs = [
+      stored('run-new', { created_at: '2026-12-04T05:00:00Z', decomposition_valid: false, expected_change_pct: null }),
+      stored('run-1'),
+      stored('run-s', { data_class: 'synthetic_evaluation' }),
+      stored('run-m', { entity_id: null, entity_label: null, created_at: '2026-12-03T10:00:00Z' }),
+      stored('run-siat', { dataset_id: 'siat_retail', dataset_label: 'SIAT chakana narxlari', created_at: '2026-12-02T09:00:00Z' }),
+    ]
+    stubApi((call) => {
+      if (!call.url.pathname.endsWith('/price-explanations') || call.method !== 'GET') return api()(call)
+      const items = runs.filter((r) => r.dataset_id === call.url.searchParams.get('dataset_id'))
+      return { body: { items, total: items.length, limit: 10, offset: 0 } }
+    })
     renderAt('/narx-izohi?dataset=retail_shelf&product=sugar')
     const table = await screen.findByRole('table', { name: 'Saqlangan izohlar' })
-    // The sample's run is not listed outside evaluation mode; a market run reads «Bozor qatori».
-    expect(within(table).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/narx-izohi/run-1', '/narx-izohi/run-m'])
+    // Decomposed runs first, newest first, from every observed dataset; the sample's run is not listed outside
+    // evaluation mode; a market run reads «Bozor qatori»; each row names its dataset.
+    expect(within(table).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
+      '/narx-izohi/run-1', '/narx-izohi/run-m', '/narx-izohi/run-siat', '/narx-izohi/run-new',
+    ])
     expect(within(table).getByText('Bozor qatori')).toBeTruthy()
+    expect(within(table).getByText('SIAT chakana narxlari')).toBeTruthy()
   })
 
-  it('says when the dataset has no stored runs yet', async () => {
+  it('says when the mode has no stored runs yet', async () => {
     stubApi(api())
     renderAt('/narx-izohi?dataset=retail_shelf&product=sugar')
-    expect(await screen.findByText('Bu to‘plam bo‘yicha saqlangan izoh hali yo‘q.')).toBeTruthy()
+    expect(await screen.findByText('Bu rejimda saqlangan izoh hali yo‘q.')).toBeTruthy()
   })
 
   it('says an event key it cannot open, and puts no other event in its place', async () => {
