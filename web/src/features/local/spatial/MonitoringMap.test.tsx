@@ -62,13 +62,13 @@ afterEach(() => {
 })
 
 describe('MonitoringMap (the Monitoring screen’s map)', () => {
-  it('shows the country card, the legend and every region; a region from the list writes `region` and fills the card', async () => {
+  it('shows the country card, the legend and every region; a region from the list opens it on /hududlar', async () => {
     mount(`/monitoring?product_key=${encodeURIComponent(NARXSTAT_KEY)}`, 1.8)
     const list = await screen.findByRole('list', { name: 'Hududlar' })
-    expect(within(list).getAllByRole('button')).toHaveLength(14)
+    expect(within(list).getAllByRole('link')).toHaveLength(14)
     // While the week loads the card says so and no region claims «kuzatuv yo‘q»; then the country card.
     expect(await screen.findByText('O‘zbekiston · Shakar')).toBeTruthy()
-    expect(within(list).getByRole('button', { name: /^Namangan/ }).textContent).toContain('−1,16%')
+    expect(within(list).getByRole('link', { name: /^Namangan/ }).textContent).toContain('−1,16%')
     // jsdom has no WebGL: the 2D map cannot draw either, so its own notice and table are the one fallback.
     expect(screen.getByText('Xarita ko‘rsatilmadi')).toBeTruthy()
     expect(screen.queryByText('3D xarita ko‘rsatilmadi')).toBeNull()
@@ -77,8 +77,26 @@ describe('MonitoringMap (the Monitoring screen’s map)', () => {
     expect(legend.textContent).toContain('1,80%')
     expect(legend.textContent).toContain('barcha haftalar uchun bir xil')
     expect(legend.textContent).toContain('Asos qalinligi ma’lumot emas')
-    fireEvent.click(within(list).getByRole('button', { name: /^Toshkent shahri/ }))
-    expect(new URL(seen.path, 'http://localhost').searchParams.get('region')).toBe('1726')
+    // A region from the list opens its districts on /hududlar with the product (the map's click does the same after
+    // the camera's flight, flight.ts).
+    fireEvent.click(within(list).getByRole('link', { name: /^Toshkent shahri/ }))
+    const opened = new URL(seen.path, 'http://localhost')
+    expect(opened.pathname).toBe('/hududlar')
+    expect(Object.fromEntries(opened.searchParams)).toEqual({ product_key: NARXSTAT_KEY, region: '1726' })
+  })
+
+  it('without WebGL, a click on the 2D map opens the region on /hududlar directly', async () => {
+    mount(`/monitoring?product_key=${encodeURIComponent(NARXSTAT_KEY)}`, 1.8)
+    await screen.findByText('O‘zbekiston · Shakar')
+    const table = screen.getByRole('table')
+    fireEvent.click(within(table).getByRole('button', { name: 'Andijon' }))
+    const opened = new URL(seen.path, 'http://localhost')
+    expect(opened.pathname).toBe('/hududlar')
+    expect(opened.searchParams.get('region')).toBe('1703')
+  })
+
+  it('fills the card for the region the state selects (the «Hudud» choice above the map), with its link', async () => {
+    mount(`/monitoring?product_key=${encodeURIComponent(NARXSTAT_KEY)}&region=1726`, 1.8)
     const open = await screen.findByRole('link', { name: 'Mahalliy bozorlarda ochish' })
     const card = open.parentElement!
     expect(within(card).getByText('Toshkent shahri')).toBeTruthy()
@@ -89,7 +107,8 @@ describe('MonitoringMap (the Monitoring screen’s map)', () => {
     const href = new URL(open.getAttribute('href')!, 'http://localhost')
     expect(href.searchParams.get('region')).toBe('1726')
     expect(href.searchParams.has('layer')).toBe(false)
-    expect(within(list).getByRole('button', { name: /^Toshkent shahri/ }).getAttribute('aria-pressed')).toBe('true')
+    const list = screen.getByRole('list', { name: 'Hududlar' })
+    expect(within(list).getByRole('link', { name: /^Toshkent shahri/ }).getAttribute('aria-current')).toBe('true')
   })
 
   it('says when the scale is the shown week’s, because the service states no series bound', async () => {

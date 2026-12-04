@@ -11,7 +11,7 @@
  * Default export for lazy import; one prop, `height` (a CSS length for the map frame).
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { ApiProblem, problemMessage } from '../../../api/client'
 import type { ObservationDatasetOut } from '../../../api/generated/contracts'
 import { EmptyState, IconButton, Notice, Skeleton } from '../../../design-system/components'
@@ -79,7 +79,7 @@ interface Hover {
 }
 
 function MonitoringMapView({ dataset, productKey, frame, selected, height }: ViewProps) {
-  const [, update] = useTerminalState()
+  const navigate = useNavigate()
   const { priceType, pending } = useRegionPriceType(dataset, productKey)
   const result = useRegionObservations(dataset.dataset_id, productKey, priceType, frame)
   const loading = pending || (result.isPending && Boolean(priceType))
@@ -107,7 +107,10 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
   // A product the source publishes by district only has no region value: never «kuzatuv yo‘q» for it.
   const missing = districtOnly ? 'faqat tuman darajasida' : 'kuzatuv yo‘q'
   const selectedKey = selected ? regionBySoato(selected) : null
-  const choose = (soato: string) => update({ region: soato, district: null })
+  // A region clicked on the map (after the camera's flight), its label or the list opens it on /hududlar, with the
+  // product (its district view; a district-only product is said so there). Back returns to this page as it was. The
+  // «Hudud» choice above the map stays an in-place selection (web's top row).
+  const openRegion = (soato: string) => navigate(hududlarHref(productKey, soato))
   const hoverRegion = (soato: string | null) => setTerminalHover(soato ? { source: 'map', region: soato } : null)
   const regions = loading ? new Map<string, Region3D>() : shown.regions
   const hovered = hover ? regions.get(hover.soato) : undefined
@@ -195,8 +198,8 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
             bound={shown.bound}
             changeColumn={false}
             selected={selected}
-            onSelect={choose}
-            missingLabel="kuzatuv yo‘q"
+            onSelect={openRegion}
+            missingLabel={missing}
           />
         </>
       ) : (
@@ -212,7 +215,7 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
                 regions={regions}
                 selected={selectedKey?.soato ?? null}
                 resetKey={resetKey}
-                onSelect={choose}
+                onOpen={openRegion}
                 onHover={(soato, point) => {
                   const el = frameRef.current
                   hoverRegion(soato)
@@ -253,11 +256,10 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
             const region = regions.get(key.soato)
             return (
               <li key={key.soato}>
-                <button
-                  type="button"
+                <Link
+                  to={hududlarHref(productKey, key.soato)}
                   className={styles.chip}
-                  aria-pressed={key.soato === selectedKey?.soato}
-                  onClick={() => choose(key.soato)}
+                  aria-current={key.soato === selectedKey?.soato ? 'true' : undefined}
                   onMouseEnter={() => hoverRegion(key.soato)}
                   onMouseLeave={() => hoverRegion(null)}
                 >
@@ -267,7 +269,7 @@ function MonitoringMapView({ dataset, productKey, frame, selected, height }: Vie
                     {/* While a week loads nothing is claimed: «kuzatuv yo‘q» only once the week has answered. */}
                     {loading ? '…' : region?.changeText && region.sign !== 'none' ? `${DIRECTION_MARK[region.sign]} ${region.changeText}` : missing}
                   </span>
-                </button>
+                </Link>
               </li>
             )
           })}
